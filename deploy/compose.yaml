@@ -4,8 +4,11 @@
 # This file and deploy/Dockerfile were written on a machine with no Docker daemon. The images were
 # never built and the stack was never started. See deploy/README.md.
 #
-# Networks: "edge" holds Caddy and the API. "backend" holds everything but Caddy. Only Caddy
-# publishes ports. Postgres, MinIO, and the API have none.
+# Networks: "edge" holds Caddy and the API, and is their way out (ACME, the optional scan and SSO
+# providers). "backend" holds everything but Caddy and is internal: it has no route out, so
+# Postgres, MinIO and the one-shot jobs cannot reach the internet. "egress" is the worker's way
+# out (the rate provider, an outside S3 store). Only Caddy publishes ports. Postgres, MinIO, and
+# the API have none.
 
 name: balance
 
@@ -32,6 +35,11 @@ services:
       BALANCE_ENV: ${BALANCE_ENV:-production}
     network_mode: none
     restart: 'no'
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ['sh', '-c']
     command:
       - |
@@ -44,6 +52,23 @@ services:
     image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     env_file: ../config/postgres.env
     restart: unless-stopped
+    # The entry point starts as root, fixes the owner of the data folder and drops to the
+    # postgres user: these are the only capabilities it needs. The socket folder and /tmp are in
+    # memory; the data is on the volume.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     networks: [backend]
     depends_on:
       preflight:
@@ -64,6 +89,11 @@ services:
     command: server /data --console-address ":9001"
     env_file: ../config/minio.env
     restart: unless-stopped
+    # Runs as root in the image, on a volume it owns, and listens above port 1024: no capability.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     networks: [backend]
     depends_on:
       preflight:
@@ -217,7 +247,8 @@ services:
     environment:
       LIMITS_FILE: /etc/balance/limits.json
       WORKER_HEALTH_FILE: /tmp/balance-worker-alive
-    networks: [backend]
+    # backend has no route out: egress carries the rate fetch and an outside S3 store.
+    networks: [backend, egress]
     stop_grace_period: 40s
     depends_on:
       migrate:
@@ -282,6 +313,8 @@ services:
 networks:
   edge:
   backend:
+    internal: true
+  egress:
 
 volumes:
   # balance_pgdata held Postgres 17 at /var/lib/postgresql/data. It is no longer mounted. Remove it

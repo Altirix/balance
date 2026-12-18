@@ -17,7 +17,12 @@ import {
   type LogLevel,
   type ObjectStorageConfig,
 } from '@balance/api/store';
-import { PROVIDER_KEY_PATTERN, type RatesFallback } from './rates/frankfurter';
+import {
+  DEFAULT_FRANKFURTER_URL,
+  DEFAULT_REFERENCE_PROVIDER,
+  PROVIDER_KEY_PATTERN,
+  type RatesFallback,
+} from './rates/frankfurter';
 
 /** Run modes. Only `development` may use the placeholder passwords of the example env files. */
 const WORKER_ENVS = ['development', 'production'] as const;
@@ -52,10 +57,6 @@ const INTS = {
 
 /** Default UTC time after which the daily rate fetch runs (ECB publishes about 16:00 CET). */
 const DEFAULT_RATES_PUBLISH_UTC = '16:30';
-/** Default rate provider URL (Frankfurter API version 2, D12). Version 1 is deprecated. */
-const DEFAULT_RATES_PROVIDER_URL = 'https://api.frankfurter.dev/v2';
-/** Default reference provider of the rates: the European Central Bank (key `ECB`). */
-const DEFAULT_RATES_REFERENCE_PROVIDER = 'ECB';
 /** Default for currencies the reference provider does not publish: leave them out. */
 const DEFAULT_RATES_FALLBACK: RatesFallback = 'none';
 
@@ -122,14 +123,13 @@ export class WorkerConfigError extends ConfigError {
 
 function readRates(get: Get, issues: string[], development: boolean) {
   const ratesEnabled = readSwitch(get, issues, 'RATES_ENABLED', 'true');
-  const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_RATES_PROVIDER_URL;
+  const ratesProviderUrl = get('RATES_PROVIDER_URL') ?? DEFAULT_FRANKFURTER_URL;
   if (!isPlainUrl(ratesProviderUrl, development)) {
     issues.push('RATES_PROVIDER_URL must be an https:// URL without credentials or query');
   } else if (/\/v1\/*$/.test(new URL(ratesProviderUrl).pathname)) {
     issues.push('RATES_PROVIDER_URL ends in /v1, which this worker no longer speaks: use /v2');
   }
-  const ratesReferenceProvider =
-    get('RATES_REFERENCE_PROVIDER') ?? DEFAULT_RATES_REFERENCE_PROVIDER;
+  const ratesReferenceProvider = get('RATES_REFERENCE_PROVIDER') ?? DEFAULT_REFERENCE_PROVIDER;
   if (!PROVIDER_KEY_PATTERN.test(ratesReferenceProvider)) {
     issues.push('RATES_REFERENCE_PROVIDER must be a provider key such as ECB');
   }

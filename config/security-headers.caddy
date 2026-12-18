@@ -12,6 +12,9 @@
 # Cross-Origin-Opener-Policy with Cross-Origin-Embedder-Policy makes the page cross-origin isolated,
 # so the receipt reader runs ONNX Runtime on up to 4 threads instead of 1 (about 3 times faster).
 # require-corp asks nothing of same-origin files, and the CSP allows no other origin.
+# Cross-Origin-Resource-Policy same-origin: no other site may embed a response of this origin
+# (a picture, a script, an API answer) in its own page, which keeps them out of another
+# process's memory (Spectre) and stops hotlinking. The app loads only its own origin's files.
 header {
 	Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	Referrer-Policy "no-referrer"
@@ -20,5 +23,6 @@ header {
 	Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()"
 	Cross-Origin-Opener-Policy "same-origin"
 	Cross-Origin-Embedder-Policy "require-corp"
+	Cross-Origin-Resource-Policy "same-origin"
 	-Server
 }

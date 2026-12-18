@@ -237,11 +237,13 @@ jobs:
       # A part of the tests covers only some of the lines: the floor is checked on the merged report.
       - name: Unit tests with coverage, part ${{ matrix.shard }} of 5
         run: >-
-          pnpm vitest run --shard=${{ matrix.shard }}/5 --reporter=blob --retry 2 --coverage
-          --sequence.shuffle --sequence.seed=${{ github.run_id }}
+          pnpm vitest run --shard="$SHARD/5" --reporter=blob --retry 2 --coverage
+          --sequence.shuffle --sequence.seed="$RUN_ID"
           --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
           --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
         env:
+          SHARD: ${{ matrix.shard }}
+          RUN_ID: ${{ github.run_id }}
           # Only the request audit tests open a browser: the runner's own Chrome saves the
           # Playwright download and its apt packages, about 45 seconds a part.
           BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
@@ -431,9 +433,9 @@ jobs:
     if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
-      actions: read
-      contents: read
-      pull-requests: read
+      actions: read # the failed jobs of this run and of main's latest run
+      contents: read # the checkout
+      pull-requests: read # the pull request's base and number
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
