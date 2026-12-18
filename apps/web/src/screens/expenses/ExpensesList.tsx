@@ -7,6 +7,7 @@ import { PlusIcon, ReceiptIcon, SearchIcon } from '../../components/icons';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
+import { useMoreOnScroll } from '../../components/useNearView';
 import { dateInZone } from '../../group/events';
 import { daysBetween, formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../features/currency/format';
@@ -33,7 +34,7 @@ import {
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
 
-/** Rows drawn first, and added by each "Show more". */
+/** Rows drawn first, and added each time the list's end nears the screen (or "Show more"). */
 export const PAGE_SIZE = 50;
 /** Wait after the last key press before the search runs, in milliseconds. */
 const SEARCH_DELAY_MS = 150;
@@ -92,6 +93,8 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const days = useMemo(() => groupDays(filtered.slice(0, limit), filtered), [filtered, limit]);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
+  // More rows load while scrolling, before the button comes into view.
+  const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
 
   useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0 && !behindPanel);
   // The search runs a moment after the last key press.
@@ -175,9 +178,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           ))}
           {filtered.length > limit ? (
             <button
+              ref={more.ref}
               type="button"
               className="button button--secondary button--block"
-              onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              onClick={more.more}
             >
               {s.showMore(limit, filtered.length)}
             </button>
