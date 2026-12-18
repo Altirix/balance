@@ -182,6 +182,20 @@ export const activity = {
     noChanges: 'No visible changes.',
     balanceLine: (name: string, amount: string) => `${name}: ${amount}`,
     confirmRestoreBefore: 'Restore the version before this change',
+    /** Undo of a change that made an item: the item is deleted. */
+    remove: {
+      title: {
+        expense: 'Delete this expense?',
+        settlement: 'Delete this payment?',
+        recurring: 'Delete this recurring bill?',
+      },
+      body: (name: string) => `${name} is deleted. Check the changes below.`,
+      refunds: (n: number) =>
+        n === 1 ? 'Its refund is deleted too.' : `Its ${n} refunds are deleted too.`,
+      /** A recurring bill: what it already added stays. */
+      billRuns: 'Expenses this bill already added stay.',
+      confirm: 'Yes, delete it',
+    },
     confirmOther: 'Restore other version',
     cancel: 'Keep as is',
     unavailable: 'This change cannot be undone now. Reload and try again.',

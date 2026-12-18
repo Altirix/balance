@@ -460,3 +460,13 @@
   padding: var(--space-2) 0;
   color: var(--color-text);
 }
+
+/* The "What changed" card floats with the window under the header while the list beside it
+   scrolls (as the desktop side panel), and scrolls itself when it is taller than the window. */
+.app-side:has(> .activity-changed) {
+  --activity-side-top: calc(var(--size-header-space) + var(--space-6) + env(safe-area-inset-top));
+  position: sticky;
+  top: var(--activity-side-top);
+  max-height: calc(100dvh - var(--activity-side-top) - var(--space-8));
+  overflow-y: auto;
+}

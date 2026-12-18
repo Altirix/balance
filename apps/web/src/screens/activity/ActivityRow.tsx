@@ -81,6 +81,8 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
       ? { text: s.restoreConfirm, label: s.restoreActionLabel(entry.sentence) }
       : { text: t.common.undoImport, label: s.actionLabel(entry.sentence) };
   }
+  if (undo.kind === 'remove')
+    return { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) };
   return undo.newest
     ? { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) }
     : { text: t.activity.panel.restoreBefore, label: u.restoreBeforeLabel(entry.sentence) };
