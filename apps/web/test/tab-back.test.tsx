@@ -11,11 +11,8 @@ afterEach(async () => {
   await resetAll();
 });
 
-function renderAt(...entries: string[]) {
-  const router = createMemoryRouter(routes, {
-    initialEntries: entries,
-    initialIndex: entries.length - 1,
-  });
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<App router={router} />);
   return router;
 }
