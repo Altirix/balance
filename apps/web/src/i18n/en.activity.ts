@@ -37,6 +37,29 @@ export const activity = {
     viewDeleted: 'View deleted',
     restoreBefore: 'Restore the version before',
     editedLater: (who: string) => `Edited again later by ${who}`,
+    /** The change card of a wide window (board DesktopActivity). */
+    card: {
+      label: (time: string) => `What changed · ${time}`,
+      section: 'Change',
+      what: 'What',
+      by: 'By',
+      when: 'When',
+      later: 'Later',
+      editedAgain: (who: string) => `Edited again by ${who}`,
+      byOnDevice: (who: string) => `${who} · this device`,
+      undo: 'Undo change',
+    },
+    /** The kind of change, by the action of its event type; other actions use the sentence. */
+    actions: {
+      created: 'Added',
+      updated: 'Edited',
+      deleted: 'Deleted',
+      restored: 'Restored',
+      rolled_back: 'Undone',
+      archived: 'Archived',
+      paused: 'Paused',
+      resumed: 'Resumed',
+    },
   },
   today: (time: string) => `Today ${time}`,
   yesterday: (time: string) => `Yesterday ${time}`,
@@ -182,6 +205,20 @@ export const activity = {
     noChanges: 'No visible changes.',
     balanceLine: (name: string, amount: string) => `${name}: ${amount}`,
     confirmRestoreBefore: 'Restore the version before this change',
+    /** Undo of a change that made an item: the item is deleted. */
+    remove: {
+      title: {
+        expense: 'Delete this expense?',
+        settlement: 'Delete this payment?',
+        recurring: 'Delete this recurring bill?',
+      },
+      body: (name: string) => `${name} is deleted. Check the changes below.`,
+      refunds: (n: number) =>
+        n === 1 ? 'Its refund is deleted too.' : `Its ${n} refunds are deleted too.`,
+      /** A recurring bill: what it already added stays. */
+      billRuns: 'Expenses this bill already added stay.',
+      confirm: 'Yes, delete it',
+    },
     confirmOther: 'Restore other version',
     cancel: 'Keep as is',
     unavailable: 'This change cannot be undone now. Reload and try again.',

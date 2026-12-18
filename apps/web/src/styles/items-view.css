@@ -67,8 +67,9 @@
   cursor: pointer;
 }
 
-.items-view__line[aria-pressed='true'] {
-  background: var(--color-accent-tint);
+/* A picked item: the tint behind the row reaches the card's edges (split-card.css). */
+.items-view__item:has(> .items-view__line[aria-pressed='true'])::before {
+  opacity: 1;
 }
 
 .items-view__qty {

@@ -24,6 +24,7 @@ import { useLocation } from '../../app/router';
 import { useWide } from '../../features/layout/wide';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
+import { GroupsBack } from '../../components/GroupsBack';
 import { EmptyState } from '../../components/EmptyState';
 import { ChartIcon } from '../../components/icons';
 import { PeriodControl } from '../../components/PeriodControl';
@@ -35,6 +36,7 @@ import { MemberRows } from './MemberRows';
 import { MonthBars } from './MonthBars';
 import { SummaryCrumbs } from './SummaryCrumbs';
 import { WeekBars } from './WeekBars';
+import { swapContent } from '../../app/screen-move';
 import '../../styles/summary.css';
 
 /** The periods the Summary offers (gap 82): other months, weeks and days are opened from them. */
@@ -67,17 +69,19 @@ export function Summary() {
 
   const range = useMemo(() => rangeOfView(view, today), [view, today]);
   const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
+  // A new period or a drill into a month, week or day fades the summary over (styles/motion.css).
+  const show = (next: readonly SummaryView[]) => swapContent(() => setTrail(next));
   const pick = (key: RangeKey) =>
-    setTrail([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
-  const open = (next: SummaryView) => setTrail([...trail, next]);
+    show([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
+  const open = (next: SummaryView) => show([...trail, next]);
 
   const preset = view.kind === 'preset' ? view.key : null;
 
   return (
     <section aria-labelledby="screen-title" className="summary">
       <ScreenBar>
+        <GroupsBack />
         <p className="app-brand">
-          <span className="group-dot" aria-hidden="true" />
           <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
         {wide ? <p className="page-header__title">{t.nav.summaries}</p> : null}
@@ -90,8 +94,8 @@ export function Summary() {
         <SummaryCrumbs
           trail={trail}
           today={today}
-          onStep={(index) => setTrail(trail.slice(0, index + 1))}
-          onClose={() => setTrail([base])}
+          onStep={(index) => show(trail.slice(0, index + 1))}
+          onClose={() => show([base])}
         />
       ) : (
         <PeriodControl
@@ -102,12 +106,7 @@ export function Summary() {
         />
       )}
       {base.kind === 'custom' && !opened && state ? (
-        <CustomRange
-          view={base}
-          today={today}
-          state={state}
-          onChange={(next) => setTrail([next])}
-        />
+        <CustomRange view={base} today={today} state={state} onChange={(next) => show([next])} />
       ) : null}
 
       {!state ? (

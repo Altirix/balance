@@ -36,6 +36,15 @@ interface FieldChange {
 /** A line of a diff: a field change, or a sentence such as "Receipt items changed". */
 export type DiffLine = string | FieldChange;
 
+/**
+ * One row of the wide window's change card (board DesktopActivity): a fact of a new item, a
+ * changed field, or a line that has no label of its own.
+ */
+export type PanelRow = { label: string; value: string } | FieldChange | { text: string };
+
+export const panelRowOf = (line: DiffLine): PanelRow =>
+  typeof line === 'string' ? { text: line } : line;
+
 export function lineText(line: DiffLine): string {
   return typeof line === 'string' ? line : d.change(line.label, line.from, line.to);
 }
@@ -374,6 +383,8 @@ interface EntityKind<D> {
   created?: (data: D, ctx: LineContext) => string[];
   /** Full content of one version, for the deleted view and a conflict. Default: `created`. */
   facts?: (data: D, ctx: LineContext) => string[];
+  /** A new entity's fields as label and value for the change card, as its detail shows them. */
+  rows?: (data: D, ctx: LineContext) => PanelRow[];
   /** Amount for the row and a delete line. */
   amount?: (data: D, ctx: LineContext) => string;
   diff?: readonly DiffPart<D>[];
@@ -410,6 +421,15 @@ const ENTITIES = {
       `${t.common.amount} ${moneyText(ctx, x)}`,
       ...expenseFacts(x, ctx),
     ],
+    rows: (x, ctx) => [
+      { label: t.common.paidBy, value: payersText(ctx, x) },
+      { label: t.common.date, value: date(ctx, x.expense_date) },
+      { label: t.common.category, value: categoryName(ctx, x.category_id) },
+      {
+        label: t.common.split,
+        value: t.expenses.detail.splitLine(t.expenses.methods[x.split.method], x.shares.length),
+      },
+    ],
     amount: (x, ctx) => moneyText(ctx, x),
     diff: EXPENSE_DIFF,
   },
@@ -418,6 +438,11 @@ const ENTITIES = {
     created: (x, ctx) => [
       a.facts.transfer(who(ctx, x.from_member_id), who(ctx, x.to_member_id), moneyText(ctx, x)),
       a.facts.date(date(ctx, x.settled_date)),
+    ],
+    rows: (x, ctx) => [
+      { label: t.common.from, value: who(ctx, x.from_member_id) },
+      { label: t.common.to, value: who(ctx, x.to_member_id) },
+      { label: t.common.date, value: date(ctx, x.settled_date) },
     ],
     amount: (x, ctx) => moneyText(ctx, x),
   },
@@ -455,6 +480,14 @@ export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineCon
 
 export function amountOf(type: EntityType, record: EntityRecord, ctx: LineContext): string {
   return kindOf(type)?.amount?.(dataOf(record), ctx) ?? '';
+}
+
+/** Rows of a new entity for the change card: its fields, or its key facts as plain lines. */
+export function createdRows(type: EntityType, record: EntityRecord, ctx: LineContext): PanelRow[] {
+  const rows = kindOf(type)?.rows;
+  return rows === undefined
+    ? createdLines(type, record, ctx).map(panelRowOf)
+    : rows(dataOf(record), ctx);
 }
 
 /** Key facts of a new entity: what a "created" entry shows. */

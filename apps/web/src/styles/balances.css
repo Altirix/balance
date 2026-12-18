@@ -48,8 +48,9 @@
 .balance-row,
 .payment-row,
 .shared-row {
+  --row-reach: var(--space-2);
   min-height: 54px;
-  margin-inline: -8px;
+  margin-inline: calc(-1 * var(--row-reach));
   padding: 0 var(--space-2);
   border-radius: var(--radius-row);
   color: var(--color-text);

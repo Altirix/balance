@@ -60,7 +60,10 @@
   text-align: center;
 }
 
+/* No price yet: £0.00 greys like an empty amount (money-hero.css), holding the total's room. */
 .item-sheet__each {
+  /* Kept one line tall at a quantity of 1 too, so a count past one does not push the sheet down. */
+  min-height: 1lh;
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-xs);

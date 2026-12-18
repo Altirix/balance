@@ -203,6 +203,34 @@ test('large amounts stay inside the Summary cards, on one line', async ({ newDev
   expect(await page.evaluate(overflowingCards)).toEqual([]);
 });
 
+test('a large total on the group card keeps clear of the expense count beside it', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Deposit', amount: '1234567.89' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/group');
+  const stats = page.getByRole('region', { name: 'The group' }).locator('dd');
+  await expect(stats.first()).toContainText('1,234,567.89');
+
+  // The space between one number's text and the next (not their columns, which text can spill out of).
+  const gaps = await stats.evaluateAll((numbers) =>
+    numbers
+      .map((dd) => {
+        const range = document.createRange();
+        range.selectNodeContents(dd);
+        return range.getBoundingClientRect();
+      })
+      .flatMap((box, i, boxes) => (i === 0 ? [] : [box.left - (boxes[i - 1]?.right ?? 0)])),
+  );
+  expect(gaps).toHaveLength(2);
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
+});
+
 test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
   newDevice,
   watch,
@@ -216,7 +244,7 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   const item = page.getByRole('region', { name: 'Item', exact: true });
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
-  await item.getByRole('button', { name: 'Done' }).click();
+  await item.getByRole('button', { name: 'Save item' }).click();
   await page.getByRole('button', { name: 'Use these items' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 
@@ -237,7 +265,7 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await expect(item).toHaveCount(0);
 });
 
-test('an item open beside the receipt on a wide window closes with Done', async ({
+test('a new item beside the receipt on a wide window is saved into the list', async ({
   newDevice,
   watch,
 }) => {
@@ -251,9 +279,10 @@ test('an item open beside the receipt on a wide window closes with Done', async 
   const item = page.getByRole('region', { name: 'Item', exact: true });
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
-  await item.getByRole('button', { name: 'Done' }).click();
+  // Not in the list until it is saved.
+  await expect(page.getByText('Tea', { exact: true })).toHaveCount(0);
+  await item.getByRole('button', { name: 'Save item' }).click();
   await expect(item).toHaveCount(0);
-  // The change was kept: the line is in the list.
   await expect(page.getByText('Tea', { exact: true })).toBeVisible();
 });
 
@@ -309,7 +338,7 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
   }
 });
 
-test('on a wide window Back leads the header, and the group name stays put with or without it', async ({
+test('on a wide window Back leads the header in one slot, and the group name stays put', async ({
   newDevice,
   watch,
 }) => {
@@ -319,7 +348,7 @@ test('on a wide window Back leads the header, and the group name stays put with 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/more/members');
   const header = page.getByRole('banner');
-  const back = header.getByRole('link', { name: 'Back' });
+  const back = header.getByRole('link', { name: 'Back', exact: true });
   const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
   const backBox = await back.boundingBox();
   const groupBox = await group.boundingBox();
@@ -328,7 +357,10 @@ test('on a wide window Back leads the header, and the group name stays put with 
   expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
 
   await page.goto('/group');
-  await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
+  // A tab's Back goes up to the group list, from the same slot.
+  const groupsBack = header.getByRole('link', { name: 'Back to your groups' });
+  await expect(groupsBack).toBeVisible();
+  expect((await groupsBack.boundingBox())?.x).toBe(backBox!.x);
   const topLevel = await group.boundingBox();
   // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
   const title = header.locator('.page-header__title').filter({ visible: true });

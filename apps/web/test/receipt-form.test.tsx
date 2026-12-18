@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import {
   newSplitDraft,
 } from '../src/features/expenses/split-draft';
 import { en } from '../src/i18n/en';
-import { chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
+import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
@@ -175,10 +175,18 @@ describe('Assign items with a discount line', () => {
     ]);
   });
 
-  it('a letter in the price still shows the price message', async () => {
+  it('a price that does not read shows the price message, and the new item cannot be saved', async () => {
     const user = userEvent.setup();
     await openEmptyItemEditor(user);
-    await typeItem('Soup', '0', user);
-    expect(await screen.findByText(e.items.errorPrice)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: en.sheets.items.add }));
+    const sheet = within(itemSheet());
+    await user.type(sheet.getByLabelText(en.sheets.item.name), 'Soup');
+    await user.type(sheet.getByLabelText(en.sheets.item.total), '0');
+    // Shown once the price is left, not while it is typed.
+    const message = en.sheets.item.zero;
+    expect(screen.queryByText(message)).toBeNull();
+    await user.tab();
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(sheet.getByRole('button', { name: en.sheets.item.save })).toBeDisabled();
   });
 });

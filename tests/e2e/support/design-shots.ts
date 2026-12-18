@@ -31,7 +31,9 @@ import { fallbackText } from './painted-fonts.ts';
  *
  * DESIGN_THEMES lists the themes to take (default `light`; `light,dark` for both). Dark is the
  * system setting (prefers-color-scheme), which the app follows when no theme is picked, so no
- * patch is needed. DESIGN_BOARD_DIRS adds folders to look for board pictures in (dark boards are
+ * patch is needed. DESIGN_DARK_BOARDS lists boards (by name) whose screens are also taken dark
+ * when DESIGN_THEMES leaves dark out: a pull request scores dark only for the boards it changes.
+ * DESIGN_BOARD_DIRS adds folders to look for board pictures in (dark boards are
  * not in docs/design/boards yet).
  */
 
@@ -46,6 +48,19 @@ const THEMES = (process.env.DESIGN_THEMES ?? 'light')
   .split(',')
   .map((t) => t.trim())
   .filter((t): t is ShotTheme => t === 'light' || t === 'dark');
+const DARK_BOARDS = new Set(
+  (process.env.DESIGN_DARK_BOARDS ?? '')
+    .split(',')
+    .map((b) => b.trim())
+    .filter((b) => b !== ''),
+);
+
+/** The themes a screen is taken in: DESIGN_THEMES, and dark when one of its boards changed. */
+function themesOf(screen: DesignScreen): ShotTheme[] {
+  const changed = Object.values(screen.boards).some((b) => b !== undefined && DARK_BOARDS.has(b));
+  return changed && !THEMES.includes('dark') ? [...THEMES, 'dark'] : THEMES;
+}
+
 const BOARD_DIRS = [
   BOARDS_DIR,
   ...(process.env.DESIGN_BOARD_DIRS ?? '').split(delimiter).filter((d) => d !== ''),
@@ -175,7 +190,7 @@ export async function captureDesign(
   const viewport = page.viewportSize();
   // The pointer stays where the last step clicked: a hover tint there would change the score.
   await page.mouse.move(0, 0);
-  for (const theme of THEMES) {
+  for (const theme of themesOf(screen)) {
     const boardPath = boardPicture(boardFor(screen, theme));
     if (boardPath === undefined && COMPARE_DIR === '' && SHOTS_DIR === '') continue;
     const board = boardPath === undefined ? undefined : readFileSync(boardPath);

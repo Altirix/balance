@@ -44,6 +44,12 @@ export async function openTab(
 }
 
 /**
+ * A screen's own Back (up to its parent), not the tabs' "Back to your groups" (up to the group
+ * list).
+ */
+export const SCREEN_BACK = /^Back(?! to your groups)/;
+
+/**
  * Leaves a full-screen sheet (Add expense, Edit expense, Settle up, D44) with its Back control.
  * Sheets have no tab bar, so a test leaves one before it opens a tab.
  */
@@ -51,8 +57,8 @@ export async function leaveSheet(page: Page): Promise<void> {
   // Back sits in the header pill (the banner landmark), beside the screen title.
   const bar = page.getByRole('banner');
   const back = bar
-    .getByRole('link', { name: /^Back/ })
-    .or(bar.getByRole('button', { name: /^Back/ }));
+    .getByRole('link', { name: SCREEN_BACK })
+    .or(bar.getByRole('button', { name: SCREEN_BACK }));
   const nav = page.getByRole('navigation', { name: 'Group' });
   await back.first().click();
   // Edit expense goes back to the expense detail, itself a sheet (board ExpenseDetail): once more.
@@ -351,12 +357,12 @@ export async function enterReceiptByHand(
   await chooseOption(page.getByLabel('Paid by', { exact: true }), paidBy);
 }
 
-/** The open item sheet (board ScanItemsSheet): its name and total, then closed. */
+/** The open new item sheet (board ScanItemsSheet): its name and total, then Save item. */
 export async function typeItemInSheet(page: Page, line: HandLine): Promise<void> {
   const sheet = page.getByRole('dialog', { name: 'Item' });
   await sheet.getByLabel('Item name').fill(line.name);
   await sheet.getByRole('textbox', { name: 'Total' }).fill(line.price);
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Save item' }).click();
 }
 
 /**

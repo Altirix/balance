@@ -443,3 +443,35 @@ test('a mouse drag on the cut-out of an item read in several places shows the ne
   await a.page.mouse.up();
   await expect(sheet.getByText('2 of 2 on the receipt · swipe')).toBeVisible();
 });
+
+test('on a wide window the scan starts in the New expense panel and takes the window once read', async ({
+  newDevice,
+  watch,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { a } = await startFlat(newDevice, watch);
+  await a.page.setViewportSize({ width: 1440, height: 900 });
+  await a.page.getByRole('link', { name: 'Balances' }).first().click();
+  const greeting = a.page.getByRole('heading', { name: /^Hi, / });
+  await expect(greeting).toBeVisible();
+  // Scan receipt on Balances: Read a receipt opens beside Balances, in the panel.
+  await a.page.getByRole('link', { name: 'Scan receipt' }).first().click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Read a receipt' })).toBeVisible();
+  await expect(greeting).toBeVisible();
+  const pdf = await htmlPdf(browser, tillHtml(TILL), {
+    width: '302px',
+    height: `${TILL_HEIGHT}px`,
+  });
+  await pick(a.page, [pdfPart('grocer.pdf', pdf)]);
+  await reviewOpen(a.page);
+  // Read: the scan has the whole window, with the receipt beside the list.
+  await expect(greeting).toBeHidden();
+  await expect(a.page.locator('.receipt-pane')).toBeVisible();
+  expect(await lines(a.page)).toEqual(TILL_ITEMS.map(([n, p]) => [n, p]));
+  // Its New expense keeps the receipt beside it.
+  await a.page.getByRole('button', { name: 'Use these items' }).click();
+  await expect(a.page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
+  await expect(a.page.locator('.receipt-pane')).toBeVisible();
+  await expect(greeting).toBeHidden();
+});

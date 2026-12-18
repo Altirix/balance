@@ -6,7 +6,6 @@ import { loadReviewDraft } from '../src/features/scan/draft-store';
 import {
   applyTotalFix,
   canAddLine,
-  deleteLine,
   editLine,
   emptyReview,
   evaluateReview,
@@ -221,8 +220,7 @@ describe('evaluateReview', () => {
   });
 
   it('needs a line, a title, a date, and a payer', () => {
-    const empty = emptyReview(defaults());
-    const e = evaluateReview(deleteLine(empty, empty.lines[0]?.key ?? ''), ctx());
+    const e = evaluateReview(emptyReview(defaults()), ctx());
     expect(e.structure).toBe('RECEIPT_NO_ITEMS');
     const s = {
       ...reviewFromScan(gbpDraft(), [], defaults()),
@@ -546,8 +544,10 @@ describe('saveReceipt', () => {
   });
 
   it('saves a receipt typed by hand', async () => {
-    let s = withTitle(emptyReview(defaults()));
-    s = editLine(s, s.lines[0]?.key ?? '', { name: 'Coffee', price: '3.20' });
+    const s = newLine(withTitle(emptyReview(defaults())), 'item', {
+      name: 'Coffee',
+      price: '3.20',
+    });
     await saveReceipt({
       state: s,
       ...who(),

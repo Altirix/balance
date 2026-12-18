@@ -50,7 +50,7 @@ export function ScanFormDesk(props: {
             : {
                 ...pane,
                 onLine: (id: string) => {
-                  setOpen({ line: id, isNew: false });
+                  setOpen({ line: id });
                   props.onLine();
                 },
               }

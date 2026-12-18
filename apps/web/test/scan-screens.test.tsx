@@ -533,13 +533,16 @@ describe('the Scanned receipt screen', () => {
     expect(totalCheckSentence()).toBe(tc.more('£ 1.00'));
   });
 
-  it('adds an item, and deletes one', async () => {
+  it('adds an item once it is saved, and deletes one', async () => {
     await openReview();
     const user = userEvent.setup();
     await user.click(within(itemsCard()).getByRole('button', { name: en.sheets.items.add }));
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.name }), 'Water');
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '1.00');
-    await closeItem(user);
+    // Not in the list while it is being typed.
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    await user.click(itemSheet().getByRole('button', { name: en.sheets.item.save }));
+    expect(screen.queryByRole('dialog', { name: en.sheets.item.title })).toBeNull();
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', 'Water 1.00']);
     expect(totalCheckSentence()).toBe(tc.more('£ 1.00'));
     await openItem('Water', user);
@@ -568,12 +571,39 @@ describe('the Scanned receipt screen', () => {
     expect(column().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
   });
 
-  it('drops a new item closed with nothing typed', async () => {
+  it('saves a new item from the column beside the list on a wide window', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     await openReview();
     const user = userEvent.setup();
     await user.click(within(itemsCard()).getByRole('button', { name: en.sheets.items.add }));
-    await closeItem(user);
-    expect(itemRowNames()).toHaveLength(2);
+    const column = within(screen.getByRole('region', { name: en.sheets.item.title }));
+    await user.type(column.getByRole('textbox', { name: en.sheets.item.name }), 'Water');
+    await user.type(column.getByRole('textbox', { name: en.sheets.item.total }), '1.00');
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    await user.click(column.getByRole('button', { name: en.sheets.item.save }));
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00', 'Water 1.00']);
+  });
+
+  it('drops a new item closed without saving, and has no Delete item for it', async () => {
+    await openReview();
+    const user = userEvent.setup();
+    await user.click(within(itemsCard()).getByRole('button', { name: en.sheets.items.add }));
+    const sheet = itemSheet();
+    expect(sheet.queryByRole('button', { name: en.sheets.item.delete })).toBeNull();
+    // Saving waits for a name and a price.
+    expect(sheet.getByRole('button', { name: en.sheets.item.save })).toBeDisabled();
+    await user.type(sheet.getByRole('textbox', { name: en.sheets.item.name }), 'Water');
+    await user.type(sheet.getByRole('textbox', { name: en.sheets.item.total }), '1.00');
+    await user.click(sheet.getByRole('button', { name: en.common.cancel }));
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
   });
 
   it('"Add an adjustment line" fixes a mismatch with one new line', async () => {
@@ -681,14 +711,15 @@ describe('the Scanned receipt screen', () => {
     expect(screen.getByLabelText(en.common.amount)).toHaveValue('39.90');
   });
 
-  it('opens the one empty item of a receipt typed by hand', async () => {
+  it('opens a new item on a receipt typed by hand', async () => {
     renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: s.capture.byHand }));
     await expectScanned();
+    expect(itemRowNames()).toEqual([]);
     const user = userEvent.setup();
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.name }), 'Coffee');
     await user.type(itemSheet().getByRole('textbox', { name: en.sheets.item.total }), '3.20');
-    await closeItem(user);
+    await user.click(itemSheet().getByRole('button', { name: en.sheets.item.save }));
     expect(itemRowNames()).toEqual(['Coffee 3.20']);
     // Typed by hand: no photo, compare or keep, so no Receipt card.
     expect(screen.queryByRole('region', { name: new RegExp(`^${sc.receipt}`) })).toBeNull();

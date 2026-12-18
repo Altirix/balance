@@ -37,6 +37,8 @@ CI runs these. Run them before you open a pull request:
 | Duplication                          | `pnpm duplication`                                                                                            |
 | Bundle size                          | `pnpm --filter @balance/web build`, then `pnpm --filter @balance/tools-ci bundle-size`                        |
 
+A pull request merges green. It may merge past a red check only when that check also fails on `main` for the same screens and the pull request touches none of them. `pnpm ci:red-vs-main --pr <number>` (and the `red-vs-main` job of a red run) says whether that holds. See section 10.9 of the [developer guide](docs/guide/developer-guide.md#109-merging-past-red-checks).
+
 Run one package with `pnpm vitest run --project @balance/core`. Section 10 of the [developer guide](docs/guide/developer-guide.md#10-code-quality-checks) explains each quality check, and section 11 the release.
 
 ## Rules that the checks enforce

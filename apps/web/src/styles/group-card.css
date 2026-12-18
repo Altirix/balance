@@ -21,10 +21,12 @@
   font-size: var(--text-label);
 }
 
-/* Spent, expenses, members: the number over its word, in three equal columns. */
+/* Spent, expenses, members: the number over its word, in three equal columns. A column
+   grows to fit a long amount (never shrinks under its number), with a gap so numbers never touch. */
 .group-card__stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  column-gap: var(--space-4);
   margin: var(--space-6) 0 var(--space-3);
 }
 

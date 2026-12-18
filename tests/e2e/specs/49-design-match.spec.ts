@@ -40,6 +40,7 @@ import {
   pickInSheet,
   syncByReload,
   chooseOption,
+  SCREEN_BACK,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -211,7 +212,7 @@ async function typeItem(page: Page, name: string, price: string): Promise<void> 
   await sheet.getByLabel('Item name').fill(name);
   if (price === '') return;
   await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Save item' }).click();
 }
 
 /**
@@ -234,7 +235,7 @@ async function scannedByHand(page: Page): Promise<void> {
       await sheet.getByRole('button', { name: 'One more' }).click();
     }
     await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Save item' }).click();
   }
   await addReceiptExtra(page, 'Tax', '2.07');
 }
@@ -335,6 +336,34 @@ async function openDateSheet(page: Page) {
 async function openSettleUp(page: Page) {
   await tab(page, 'Balances');
   await page.getByRole('link', { name: 'Settle up' }).click();
+}
+
+/**
+ * The scan boards show the reader part way down. Hold its third file until the picture is taken,
+ * so the bar stops at the same point in every run instead of wherever the download got to. Returns
+ * the release: the held file goes on, and the route lets every later request straight through.
+ */
+async function holdReader(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  // On the context, not the page: once the app's service worker controls the page, the reader
+  // files are fetched through it, and only a context route sees those requests.
+  await page.context().route('**/det.onnx', async (route: Route) => {
+    await held;
+    await route.continue();
+  });
+  // An earlier scan may have kept the reader on this device (the order of screens varies), and
+  // then the screen says it is ready instead. Forget the kept copy (Cache Storage `balance-ocr-*`),
+  // so the download always runs.
+  await page.evaluate(async (prefix) => {
+    for (const name of await caches.keys()) if (name.startsWith(prefix)) await caches.delete(name);
+  }, 'balance-ocr-');
+  return release;
+}
+
+/** The reader's bar stopped at the held file. */
+async function readerHeld(page: Page): Promise<void> {
+  await expect(page.getByRole('status').filter({ hasText: /^Reader 14 of 21 MB$/ })).toBeVisible();
 }
 
 const REACH: Record<string, Reach> = {
@@ -765,36 +794,17 @@ const REACH: Record<string, Reach> = {
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'scan-receipt': async (page) => {
-    // The board shows the reader part way down. Hold its third file until the picture is taken,
-    // so the bar stops at the same point in every run instead of wherever the download got to.
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const holdReader = async (route: Route) => {
-      await held;
-      await route.continue();
-    };
-    // On the context, not the page: once the app's service worker controls the page, the reader
-    // files are fetched through it, and only a context route sees those requests.
-    await page.context().route('**/det.onnx', holdReader);
-    // An earlier scan may have kept the reader on this device (the order of screens varies), and
-    // then the screen says it is ready instead. Forget the kept copy (Cache Storage `balance-ocr-*`),
-    // so the download always runs.
-    await page.evaluate(async (prefix) => {
-      for (const name of await caches.keys())
-        if (name.startsWith(prefix)) await caches.delete(name);
-    }, 'balance-ocr-');
+    const release = await holdReader(page);
     await newExpense(page);
     await scanFromForm(page);
     // The scan screen is a lazy chunk: picture it once it is drawn, not the shell before it.
     await expect(page.getByRole('button', { name: 'Enter the items by hand' })).toBeVisible();
-    await expect(
-      page.getByRole('status').filter({ hasText: /^Reader 14 of 21 MB$/ }),
-    ).toBeVisible();
+    await readerHeld(page);
     // Back from the scan goes to the form, itself a sheet: one step here, the form's after.
     return async () => {
       // The held file goes on now; the route stays, letting every later request straight through.
       release();
-      await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
+      await page.getByRole('banner').getByRole('link', { name: SCREEN_BACK }).first().click();
       await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
     };
   },
@@ -880,6 +890,15 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Add expense' }).click();
     await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
   },
+  'scan-panel-desktop': async (page) => {
+    await REACH['add-expense-desktop']!(page);
+    // The scan starts in the same panel, in place of New expense.
+    const release = await holdReader(page);
+    await page.locator('.desk-panel').getByRole('link', { name: /^Scan/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Read a receipt' }).waitFor();
+    await readerHeld(page);
+    return async () => release();
+  },
   'settle-up-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Settle up' }).click();
@@ -887,7 +906,7 @@ const REACH: Record<string, Reach> = {
   },
   'activity-desktop': async (page) => {
     await page.goto('/activity');
-    await page.getByRole('heading', { name: /^What changed · / }).waitFor();
+    await page.getByRole('region', { name: /^What changed · / }).waitFor();
   },
   'summary-desktop': async (page) => {
     await page.goto('/summaries');
@@ -2365,7 +2384,7 @@ for (let part = 1; part <= PARTS; part++)
       }
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
       if (undo !== undefined) await undo();
-      if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
+      if (await page.getByRole('link', { name: SCREEN_BACK }).count()) await leaveSheet(page);
       if (screen.wide === true) await page.setViewportSize(PHONE);
     };
     // What the screens of the earlier parts leave in the group, made here too.

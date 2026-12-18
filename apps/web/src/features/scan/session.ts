@@ -892,6 +892,28 @@ export class ScanSession {
     };
   };
 
+  // Set while the screen moves to another place in the page (the wide window's panel or the whole
+  // window): the screen that comes next takes this session as it is, so nothing is read again.
+  private moving = false;
+
+  get groupId(): string {
+    return this.env.ctx.groupId;
+  }
+
+  /** The screen is about to move: its next mount takes this session (handOverScan). */
+  markMoving = () => {
+    this.moving = true;
+  };
+
+  /** The screen that moved lets go of its session; the one that took it keeps it. */
+  letGo = () => {
+    if (this.moving) {
+      this.moving = false;
+      return;
+    }
+    this.dispose();
+  };
+
   /** Leaving the screen stops the read. A server job is not cancelled (it has no route). */
   dispose = () => {
     const { review, list, pieces, prepared, photo, lastFile, readings } = this.state;
@@ -936,14 +958,29 @@ function serverReaderOf(scanLimits: ScanLimits | null, demo: boolean) {
   };
 }
 
+/** The session of a screen that is moving, for the screen that comes next. */
+let handedOver: ScanSession | null = null;
+
+/** The scan screen moves (panel <-> whole window): its next mount carries on with this session. */
+export function handOverScan(session: ScanSession): void {
+  session.markMoving();
+  handedOver = session;
+}
+
+function takeHandedOver(groupId: string): ScanSession | null {
+  const session = handedOver;
+  handedOver = null;
+  return session !== null && session.groupId === groupId ? session : null;
+}
+
 /** The scan session of the screen, with the server reader of the group. */
 export function useScanSession(ctx: ExpenseScreenContext, auth: ScanEnv['auth']) {
   const reader = serverReaderOf(useScanLimits(), useIsDemoGroup());
   const { online } = syncInputs.use();
   const env: ScanEnv = { ctx, auth, limits: reader.limits, serverMax: reader.serverMax, online };
-  const [session] = useState(() => new ScanSession(env));
+  const [session] = useState(() => takeHandedOver(ctx.groupId) ?? new ScanSession(env));
   useEffect(() => session.setEnv(env));
-  useEffect(() => () => session.dispose(), [session]);
+  useEffect(() => () => session.letGo(), [session]);
   const snapshot = useSyncExternalStore(session.subscribe, session.get);
   const canTryServer = tryServerOffered(snapshot, reader.limits);
   return { session, snapshot, reader, online, canTryServer };

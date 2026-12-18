@@ -175,7 +175,9 @@ export const sheets = {
     noTax: 'No tax',
     taxRate: (rate: string) => `${rate}%`,
     delete: 'Delete item',
+    save: 'Save item',
     invalid: 'Enter an amount, for example 2.75.',
+    zero: 'Enter an amount other than 0. A minus sign makes it a discount line.',
     discountTooBig: 'The discount is more than the price.',
   },
 };

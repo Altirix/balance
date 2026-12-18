@@ -236,9 +236,12 @@ export function newLine(
   return { ...state, lines: [...state.lines, line], nextKey: state.nextKey + 1 };
 }
 
-/** The review for "Enter the items by hand": one empty line, no scan values. */
+/**
+ * The review for "Enter the items by hand": no lines and no scan values. Scanned receipt opens a
+ * new item to type, which joins the lines once saved.
+ */
 export function emptyReview(defaults: ReviewDefaults): ReviewState {
-  return newLine(baseState(defaults));
+  return baseState(defaults);
 }
 
 /** Text of a minor amount for a field, empty for 0 (an absent value). */
