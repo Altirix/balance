@@ -337,9 +337,6 @@ export interface ReviewContext {
   groupMemberIds: readonly string[];
 }
 
-/** What the review says about itself now. Every value is derived, never stored. */
-export type ReviewEvaluation = ReturnType<typeof evaluateReview>;
-
 /** Problems of a line, by field. A coupon of more than its price is `true`. */
 interface LineIssue {
   name?: true;
@@ -677,7 +674,7 @@ export type WarningPlace =
   'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
 
 /**
- * Codes of the tax checks that the review runs again on every edit (`ReviewEvaluation.taxWarnings`).
+ * Codes of the tax checks that the review runs again on every edit (`evaluateReview(...).taxWarnings`).
  * The copy that came with the scan is out of date after an edit, so it is not shown.
  */
 export const LIVE_TAX_WARNINGS: readonly ScanWarning['code'][] = [
