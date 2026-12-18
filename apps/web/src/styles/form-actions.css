@@ -115,3 +115,14 @@ html:has(.app-shell--sheet .form-actions) {
 :is(.app-main, .app-desk__main, .desk-panel--form) .form-actions {
   margin-top: auto;
 }
+
+/* A window wider than the 640px column (or the desktop side panel): the footer no longer spans
+   the screen, so a bar with a top line reads as a box. It fades in over the content instead,
+   in the page's colour. The modal panel is a card of its own and keeps its bar. */
+@media (min-width: 641px) {
+  .form-actions:not(.desk-panel--modal .form-actions) {
+    padding-top: var(--space-6);
+    border-top: 0;
+    background: linear-gradient(to bottom, transparent, var(--color-bg) var(--space-6));
+  }
+}

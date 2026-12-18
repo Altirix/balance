@@ -44,6 +44,12 @@
   text-transform: lowercase;
 }
 
+/* A title first in its bar (no Back, no hidden brand: Expenses) keeps no phone inset, so it sits
+   as close to the group name as on every other screen. */
+.app-shell--wide .app-header .page-header__title:first-child {
+  padding-inline-start: 0;
+}
+
 .app-shell--wide .app-header .page-header__title::before {
   content: '/ ';
 }
@@ -55,8 +61,26 @@
   padding-inline-end: calc(var(--space-1) + var(--size-touch) + var(--space-3));
 }
 
+/* Back leads the pill, where it sits on a phone and where people look for it, in a slot kept at
+   the pill's start on every screen: the group name stays in the same place with or without Back.
+   The end slot is only for the screen's action. */
+.app-shell--wide .app-header__inner {
+  padding-inline-start: calc(var(--space-1) + var(--size-touch) + var(--space-3));
+}
+
+.app-shell--wide .app-header .app-brand {
+  padding-inline-start: 0;
+}
+
+.app-shell--wide .app-header .screen-bar > .screen-bar__back {
+  position: absolute;
+  inset-inline-start: var(--space-1);
+  top: 50%;
+  translate: 0 -50%;
+}
+
 .app-shell--wide .app-header .screen-bar > .page-header__action,
-.app-shell--wide .app-header .screen-bar > .icon-button {
+.app-shell--wide .app-header .screen-bar > .icon-button:not(.screen-bar__back) {
   position: absolute;
   inset-inline-end: var(--space-1);
   top: 50%;
