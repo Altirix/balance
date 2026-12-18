@@ -1,7 +1,8 @@
 import { ClientEvent } from '@balance/schema';
-import { pushEvents } from '../../api/client';
+import { groupAuth, pushEvents } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
-import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
+import { refreshPendingCount } from '../../group/local';
+import { setStorageFull, syncInputs } from '../../state/sync-status';
 import { isStorageFull, StorageFullError } from '../../sync/storage-full';
 
 const MAX_ORDER = Number.MAX_SAFE_INTEGER;
@@ -41,7 +42,7 @@ export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Pr
     return valid;
   }
   setStorageFull(false);
-  setPendingCount(await db.outbox.count());
+  await refreshPendingCount(db);
   return valid;
 }
 
@@ -51,11 +52,7 @@ async function sendWithoutStoring(event: ClientEvent, db: BalanceDb): Promise<vo
   const group = await db.groups.get(event.group_id);
   if (group === undefined) throw new StorageFullError();
   try {
-    const outcome = await pushEvents(
-      event.group_id,
-      { token: group.token, grant: group.grant ?? null },
-      [event],
-    );
+    const outcome = await pushEvents(event.group_id, groupAuth(group), [event]);
     if (outcome.kind !== 'accepted') throw new StorageFullError();
   } catch (error) {
     if (error instanceof StorageFullError) throw error;

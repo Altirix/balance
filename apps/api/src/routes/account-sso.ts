@@ -109,14 +109,20 @@ export function ssoRoutes(kit: Kit, sso: SsoSetup): void {
     if (!groupsAllowed(config.allowedGroups, identity.groups)) return 'not_allowed';
     const date = today();
     if (flow.sessionHash !== null) {
-      const signedIn = await ssoSignIn(db, {
-        identityHash: identity.identityHash,
-        sessionHash: flow.sessionHash,
-        newAccountId: randomUUID(),
-        date,
-        expiresOn: addDays(date, config.sessionDays),
-      });
-      return signedIn.created ? 'created' : 'signed_in';
+      try {
+        const signedIn = await ssoSignIn(db, {
+          identityHash: identity.identityHash,
+          sessionHash: flow.sessionHash,
+          newAccountId: randomUUID(),
+          date,
+          expiresOn: addDays(date, config.sessionDays),
+        });
+        return signedIn.created ? 'created' : 'signed_in';
+      } catch (err) {
+        // The flow's session token is held by another account: refused, nothing changed.
+        if (err instanceof AccountRefusal) return 'failed';
+        throw err;
+      }
     }
     if (flow.accountId === null) return 'failed';
     try {

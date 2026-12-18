@@ -84,11 +84,6 @@
       "count": 1
     }
   },
-  "apps/api/src/routes/events.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "apps/api/src/routes/group-security.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -839,7 +834,7 @@
   },
   "apps/web/src/features/scan/review.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 17
+      "count": 16
     }
   },
   "apps/web/src/features/scan/run.ts": {
@@ -1412,17 +1407,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/expenses/PaidByField.tsx": {
-    "@eslint-react/no-array-index-key": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/expenses/PayersCard.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -1471,11 +1455,6 @@
     },
     "react-risk/no-prop-drilling": {
       "count": 3
-    }
-  },
-  "apps/web/src/screens/expenses/fields.tsx": {
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "apps/web/src/screens/export/BackupParts.tsx": {
