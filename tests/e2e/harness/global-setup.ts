@@ -18,6 +18,7 @@ function buildWeb(): void {
 }
 
 /** Builds the web app, starts the API and the static server, and returns the teardown. */
+// eslint-disable-next-line no-restricted-exports -- Playwright loads globalSetup by default export
 export default async function globalSetup(): Promise<() => Promise<void>> {
   buildWeb();
   clearScores();

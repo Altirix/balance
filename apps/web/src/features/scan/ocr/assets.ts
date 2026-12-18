@@ -175,6 +175,7 @@ export async function downloadFileSet(
   options: DownloadOptions,
   deps: ReaderDeps = {},
 ): Promise<void> {
+  // eslint-disable-next-line no-restricted-globals -- reader model files from the same origin, not the server API
   const doFetch = deps.fetch ?? fetch;
   const total = fileSetBytes(set);
   const cache = await openCache(set.cacheName, deps);

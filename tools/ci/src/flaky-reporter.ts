@@ -34,6 +34,7 @@ export function flakyMarkdown(tests: readonly FlakyTest[]): string | null {
   ].join('\n');
 }
 
+// eslint-disable-next-line no-restricted-exports -- Vitest loads a reporter file by default export
 export default class FlakyReporter implements Reporter {
   private readonly flaky: FlakyTest[] = [];
   private root = process.cwd();
