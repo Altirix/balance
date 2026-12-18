@@ -1,7 +1,13 @@
 import type { Page } from '@playwright/test';
 import { addExpense, createGroup } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
-import { glitchesOf, recordMoves, settled, takeMoves } from '../support/transitions.ts';
+import {
+  glitchesOf,
+  recordMoves,
+  settled,
+  takeMoves,
+  type RecordedMove,
+} from '../support/transitions.ts';
 
 /*
  * Every move between screens, as drawn (support/transitions.ts): no part doubles up, flickers,
@@ -53,8 +59,11 @@ async function groupWithMoves(
   await takeMoves(page);
 }
 
-/** Walks the moves of a group: tabs both ways, filters, periods, a detail, the start page. */
-async function walk(page: Page, wide: boolean): Promise<void> {
+/**
+ * Walks the moves of a group: tabs both ways, filters, periods, a detail, the start page. Returns
+ * every move it recorded.
+ */
+async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
   const tabs = ['Expenses', 'Activity', 'Summary', 'More', 'Balances'];
   for (const name of tabs) await tab(page, name);
   for (const name of [...tabs].reverse().slice(1)) await tab(page, name);
@@ -94,10 +103,16 @@ async function walk(page: Page, wide: boolean): Promise<void> {
   }
   await back(page);
 
-  await tap(page, page.getByRole('link', { name: /groups/i }).first());
+  // Back on a tab with no earlier screen (as after a reload) leads to the group list.
+  const moves = await takeMoves(page);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await settled(page);
+  await tap(page, page.getByRole('link', { name: 'Back to previous screen' }));
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await tap(page, page.getByRole('link', { name: /^Flat\b/ }).first());
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  return [...moves, ...(await takeMoves(page))];
 }
 
 test('screens move on a wide window without doubling, flicker, jumps or late content', async ({
@@ -108,9 +123,7 @@ test('screens move on a wide window without doubling, flicker, jumps or late con
   await createGroup(a, { group: 'Flat', you: 'Ana', others: ['Ben', 'Cai'] }, watch);
   await groupWithMoves(a.page, a.context, WIDE);
 
-  await walk(a.page, true);
-
-  const moves = await takeMoves(a.page);
+  const moves = await walk(a.page, true);
   expect(new Set(moves.map((m) => m.kind)), 'every kind of move was walked').toEqual(
     new Set(['forward', 'back', 'across', 'swap', 'side', 'page']),
   );
@@ -127,9 +140,7 @@ test('screens move on a phone without doubling, flicker, jumps or late content',
   await createGroup(a, { group: 'Flat', you: 'Ana', others: ['Ben', 'Cai'] }, watch);
   await groupWithMoves(a.page, a.context, phone);
 
-  await walk(a.page, false);
-
-  const moves = await takeMoves(a.page);
+  const moves = await walk(a.page, false);
   expect(new Set(moves.map((m) => m.kind)), 'every kind of move was walked').toEqual(
     new Set(['forward', 'back', 'across', 'swap', 'page']),
   );
