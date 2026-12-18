@@ -35,6 +35,7 @@ import { MemberRows } from './MemberRows';
 import { MonthBars } from './MonthBars';
 import { SummaryCrumbs } from './SummaryCrumbs';
 import { WeekBars } from './WeekBars';
+import { swapContent } from '../../app/screen-move';
 import '../../styles/summary.css';
 
 /** The periods the Summary offers (gap 82): other months, weeks and days are opened from them. */
@@ -67,9 +68,11 @@ export function Summary() {
 
   const range = useMemo(() => rangeOfView(view, today), [view, today]);
   const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
+  // A new period or a drill into a month, week or day fades the summary over (styles/motion.css).
+  const show = (next: readonly SummaryView[]) => swapContent(() => setTrail(next));
   const pick = (key: RangeKey) =>
-    setTrail([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
-  const open = (next: SummaryView) => setTrail([...trail, next]);
+    show([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
+  const open = (next: SummaryView) => show([...trail, next]);
 
   const preset = view.kind === 'preset' ? view.key : null;
 
@@ -90,8 +93,8 @@ export function Summary() {
         <SummaryCrumbs
           trail={trail}
           today={today}
-          onStep={(index) => setTrail(trail.slice(0, index + 1))}
-          onClose={() => setTrail([base])}
+          onStep={(index) => show(trail.slice(0, index + 1))}
+          onClose={() => show([base])}
         />
       ) : (
         <PeriodControl
@@ -102,12 +105,7 @@ export function Summary() {
         />
       )}
       {base.kind === 'custom' && !opened && state ? (
-        <CustomRange
-          view={base}
-          today={today}
-          state={state}
-          onChange={(next) => setTrail([next])}
-        />
+        <CustomRange view={base} today={today} state={state} onChange={(next) => show([next])} />
       ) : null}
 
       {!state ? (

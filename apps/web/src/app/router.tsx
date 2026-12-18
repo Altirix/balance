@@ -12,7 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
+import { moveScreens, screensMove, type MoveKind } from './screen-move';
 
 /*
  * The app's router: a route table matched against the address, links, and the History API. It
@@ -210,10 +210,7 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
   return router;
 }
 
-/** A move deeper (a list to one of its rows), back up, or across (one tab to another). */
-type Direction = 'forward' | 'back' | 'across';
-
-function directionOf(from: string, to: string): Direction {
+function directionOf(from: string, to: string): MoveKind {
   const depth = (path: string) => path.split('/').filter(Boolean).length;
   const [a, b] = [depth(from), depth(to)];
   return b > a ? 'forward' : b < a ? 'back' : 'across';
@@ -223,39 +220,6 @@ function directionOf(from: string, to: string): Direction {
 const SCREEN_WAIT_MS = 1000;
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * Draws the move between two screens as a view transition (styles/motion.css), marked with its
- * direction on <html>. Browsers without view transitions, and reduced motion, just change the screen.
- */
-/**
- * Whether a move between screens is drawn: not in a browser without view transitions (nor in
- * tests), and not under reduced motion. Then the screen changes at once, as it always did, and a
- * screen opened for the first time shows its own loading state while its code comes.
- */
-function screensMove(): boolean {
-  return (
-    typeof document !== 'undefined' &&
-    document.startViewTransition !== undefined &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-function moveScreens(apply: () => void, direction: Direction) {
-  const root = document.documentElement;
-  root.dataset['nav'] = direction;
-  const move = document.startViewTransition(() => flushSync(apply));
-  const clear = () => {
-    if (root.dataset['nav'] === direction) delete root.dataset['nav'];
-  };
-  move.finished.then(clear, clear);
-  // A move that starts before the last one ends skips the last one's animation, and its `ready`
-  // rejects ("Transition was skipped"). The screen still changed: nothing is wrong.
-  move.ready.then(
-    () => undefined,
-    () => undefined,
-  );
-}
 
 export const createBrowserRouter = (routes: RouteObject[], options?: RouterOptions) =>
   createRouter(routes, browserEntries(), options);
