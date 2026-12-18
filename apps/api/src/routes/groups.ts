@@ -95,7 +95,7 @@ export function groupRoutes(
   db: Database,
   loader: GroupStateLoader,
   quota: GroupQuota,
-  limits: Pick<RateLimits, 'reserveGroupCreate' | 'chargeAuthFailure'>,
+  limits: Pick<RateLimits, 'reserveGroupCreate' | 'chargeAuthFailure' | 'pull'>,
   options: GroupRoutesOptions,
 ): Hono<GroupAuthEnv> {
   const routes = new Hono<GroupAuthEnv>();
@@ -211,7 +211,8 @@ export function groupRoutes(
     return demoInfo(current, options.demo?.resetHours ?? DEFAULT_DEMO_RESET_HOURS);
   }
 
-  routes.get('/groups/:id', groupAuth(db, limits), async (c) => {
+  // The pull budgets, like every other read of a group: the answer takes several reads.
+  routes.get('/groups/:id', groupAuth(db, limits), limits.pull, async (c) => {
     const group = c.get('group');
     // A token for another group gets the same 401 as a bad token: no group existence leak.
     const retention = options.retention;
