@@ -112,11 +112,7 @@ describe('restore a backup into this group', () => {
     await userEvent.click(screen.getByRole('button', { name: s.next }));
 
     const balances = screen.getByRole('list', { name: en.exportData.import.previewBalances });
-    const names = within(balances)
-      .getAllByRole('listitem')
-      .map((row) => row.firstChild?.textContent);
-    expect(names).toContain('Ana');
-    expect(names.filter((name) => name === 'Ana')).toHaveLength(2);
+    expect(within(balances).getAllByText('Ana', { exact: true })).toHaveLength(2);
   });
 
   it('confirms, and replaces the data for everyone', async () => {

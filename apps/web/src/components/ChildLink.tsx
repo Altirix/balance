@@ -9,6 +9,8 @@ interface ChildLinkProps {
   direction?: string;
   /** Accessible name, for a link that shows only an icon. */
   'aria-label'?: string;
+  /** Marks the link as the one open now (a list row shown in the panel beside the list). */
+  'aria-current'?: 'true';
   children: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function ChildLink({
   direction,
   children,
   'aria-label': label,
+  'aria-current': current,
 }: ChildLinkProps) {
   const location = useLocation();
   return (
@@ -30,6 +33,7 @@ export function ChildLink({
       to={to}
       className={className}
       aria-label={label}
+      aria-current={current}
       state={originState(location)}
       {...(direction === undefined ? {} : { 'data-direction': direction })}
     >

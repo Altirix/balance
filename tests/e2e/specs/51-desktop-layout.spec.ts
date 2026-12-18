@@ -1,4 +1,4 @@
-import { addExpense, createGroup, openTab } from '../support/app.ts';
+import { activityEntry, addExpense, createGroup, openTab } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 test('a new group on a wide window keeps its side cards inside the side column', async ({
@@ -66,6 +66,38 @@ test('opening expenses beside the list on a wide window keeps the list where it 
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 2' })).toHaveCount(0);
   await expect(page).toHaveURL(/\/expenses$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('an expense opened from Activity is brought into view in the list beside it, and marked', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  for (let i = 1; i <= 10; i += 1)
+    await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto('/activity');
+  // The oldest expense is last in the list, far below a short window.
+  await activityEntry(page, /added Shop 1\b/).click();
+  await page
+    .getByRole('region', { name: /^What changed · / })
+    .getByRole('link', { name: /Shop 1\b/ })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop 1' })).toBeVisible();
+
+  const row = page.getByRole('link', { name: /^Shop 1\b/ });
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row).toBeInViewport({ ratio: 1 });
+  // In full view: clear of the header that floats over the top of the page.
+  const gap = await row.evaluate((el) => {
+    const header = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0;
+    return el.getBoundingClientRect().top - header;
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('.expense-row[aria-current]')).toHaveCount(1);
 });
 
 test('a long expense title beside the list wraps clear of the edit and close buttons', async ({

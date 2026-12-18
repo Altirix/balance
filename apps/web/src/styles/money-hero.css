@@ -15,7 +15,7 @@
   text-transform: uppercase;
 }
 
-/* Expense detail: the expense's name as the screen's title. */
+/* Expense detail and Member: the expense's or member's name as the screen's title. */
 .amount-hero__title {
   margin: 0;
   font-family: var(--font-sans);
@@ -24,7 +24,13 @@
   overflow-wrap: anywhere;
 }
 
-/* Member: "Member since 15 Dec · is owed overall". */
+/* Member: the name a size up, as a name is short and is what the screen is about. */
+.amount-hero__title--big {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+/* A plain muted line above the amount (Bill check). */
 .amount-hero__line {
   margin: 0;
   color: var(--color-text-muted);

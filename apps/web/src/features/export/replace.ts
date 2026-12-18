@@ -21,6 +21,7 @@ import {
   type MemberPeriod,
 } from '@balance/schema';
 import { buildEnvelope } from '../../group/envelope';
+import { memberTones } from '../../group/local';
 import { buildIdMap, idsOf, mapIds } from './plan';
 import type { LivePhoto, PreparedImport } from './restore';
 
@@ -92,7 +93,8 @@ export interface ReplacePlan {
   readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
   readonly replaced: ReplacedCounts;
   /** Balances once every event applies. */
-  readonly balances: readonly { memberId: string; name: string; amount: number }[];
+  /** `tone`: the member's avatar tone in the group after the restore (join order). */
+  readonly balances: readonly { memberId: string; name: string; tone: number; amount: number }[];
 }
 
 export type ReplaceRefusal =
@@ -463,9 +465,11 @@ export function planReplace(
   if (failed !== undefined) {
     return { ok: false, code: 'replay', detail: `${failed.event.type}: ${failed.error.message}` };
   }
+  const tones = memberTones(view.state);
   const balances = [...computeBalances(view.state)].map(([memberId, amount]) => ({
     memberId,
     name: view.state.members[memberId]?.data.name ?? '?',
+    tone: tones.get(memberId) ?? 0,
     amount,
   }));
   const photos = prepared.photos.map((x) => ({

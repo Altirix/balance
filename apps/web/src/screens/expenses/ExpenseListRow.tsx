@@ -86,10 +86,17 @@ function WaitMark() {
   );
 }
 
-export function ExpenseListRow({ row, today }: { row: ExpenseRow; today: string }) {
+/** `open`: the row is open in the panel beside the list (screens/expenses/found-row.ts). */
+interface RowProps {
+  today: string;
+  open?: boolean;
+}
+
+export function ExpenseListRow({ row, today, open }: RowProps & { row: ExpenseRow }) {
   return (
     <Link
       className="expense-row"
+      aria-current={open === true ? 'true' : undefined}
       to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
       aria-label={rowLabel(row, today)}
     >
@@ -149,7 +156,7 @@ function RowMoney({
  * back-arrow tile on the right. It opens the payment on Balances, whose Back returns here, or on a
  * wide window in the side panel beside the list.
  */
-export function PaymentListRow({ row, today }: { row: PaymentRow; today: string }) {
+export function PaymentListRow({ row, today, open }: RowProps & { row: PaymentRow }) {
   const s = t.expenses.list;
   // A wide window opens it in the side panel beside the list, like an expense.
   const wide = useWide();
@@ -159,6 +166,7 @@ export function PaymentListRow({ row, today }: { row: PaymentRow; today: string 
   return (
     <ChildLink
       className="expense-row expense-row--payment"
+      aria-current={open === true ? 'true' : undefined}
       to={wide ? paymentPath(row.id) : `/group?payment=${encodeURIComponent(row.id)}`}
       aria-label={label}
     >

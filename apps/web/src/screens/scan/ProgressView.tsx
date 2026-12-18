@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import type { DeviceStage } from '../../features/scan/stitch/read-page';
 import { readerDownloadMb } from '../../features/scan/ocr/device';
 import type { ScanStage } from '../../features/scan/run';
+import { ProgressBar } from '../../components/ProgressBar';
 
 interface ProgressViewProps {
   stage: ScanStage | DeviceStage;
@@ -48,11 +49,7 @@ export function ProgressView({
     <section aria-labelledby="scan-title" className="scan">
       <PageHeader title={p.title} titleId="scan-title" titleFocusable />
       <div className="stack">
-        {percent === null ? (
-          <progress className="scan-progress" aria-label={p.label} />
-        ) : (
-          <progress className="scan-progress" aria-label={p.label} max={100} value={percent} />
-        )}
+        <ProgressBar label={p.label} value={percent ?? undefined} />
         {photo !== null && photo.count > 1 ? (
           <p role="status" className="scan-stage" data-testid="scan-photo-progress">
             {p.photo(photo.index, photo.count)}

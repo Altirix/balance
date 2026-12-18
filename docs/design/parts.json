@@ -512,11 +512,6 @@
           "why": "The desktop top bar: wider, with the header tabs."
         },
         {
-          "file": "src/styles/landing.css",
-          "class": "app-header",
-          "why": "Landing on a wide screen: the header spans the hero."
-        },
-        {
           "file": "src/styles/balances.css",
           "class": "home-hero",
           "why": "The group title block of Balances, not an amount."
@@ -635,6 +630,26 @@
           "label": "Option",
           "selector": "#part-dropdown .dropdown__option",
           "props": ["padding", "font-size"]
+        }
+      ]
+    },
+    {
+      "id": "progress",
+      "name": "Progress bar",
+      "board": "PartProgress",
+      "what": "The one bar for work done in steps: restoring a backup (history, then photos), the Settle Up and Splitwise import, reading a receipt, the camera's way to the next photo and the reader download. A rounded track with the primary fill; the count in words sits under it and is read out as it moves. With no total yet (making the group) a short fill sweeps the track (a still, faded bar under reduced motion).",
+      "components": [{ "name": "ProgressBar", "file": "apps/web/src/components/ProgressBar.tsx" }],
+      "css": ["progress-bar", "progress"],
+      "measure": [
+        {
+          "label": "Bar",
+          "selector": "#part-progress .progress-bar",
+          "props": ["height", "border-radius"]
+        },
+        {
+          "label": "Count",
+          "selector": "#part-progress .progress__status",
+          "props": ["font-size"]
         }
       ]
     }

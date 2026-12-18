@@ -59,14 +59,6 @@
 
 .scan__reader-bar {
   flex: 1;
-  height: 4px;
-  accent-color: var(--color-primary);
-}
-
-.scan-progress {
-  width: 100%;
-  height: var(--space-3);
-  accent-color: var(--color-primary);
 }
 
 .scan-stage {
@@ -98,12 +90,6 @@
 
 .scan-warning__prefix {
   font-weight: 600;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scan-progress {
-    animation: none;
-  }
 }
 
 /* The photos of one receipt: a numbered list with a small picture and two buttons each. */

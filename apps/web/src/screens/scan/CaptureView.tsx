@@ -11,6 +11,7 @@ import { ActionRow, Rows } from '../../components/Card';
 import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/icons';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
+import { ProgressBar } from '../../components/ProgressBar';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
@@ -179,11 +180,11 @@ function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }
     const done = Math.floor(download.share * total);
     return (
       <div className="scan__reader" data-testid="scan-reader-state">
-        <progress
-          className="scan__reader-bar"
-          aria-label={capture.readerProgress(done, total)}
-          max={100}
+        <ProgressBar
+          label={capture.readerProgress(done, total)}
           value={Math.round(download.share * 100)}
+          size="thin"
+          className="scan__reader-bar"
         />
         <span role="status">{capture.readerProgress(done, total)}</span>
       </div>
