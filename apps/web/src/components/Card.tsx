@@ -303,6 +303,47 @@ export function ActionRow(props: ActionRowProps) {
   );
 }
 
+interface FilePickRowProps extends RowTextProps {
+  /** The file input's name; the sub line describes it. */
+  name: string;
+  accept: string;
+  disabled?: boolean;
+  onFile: (file: File) => void;
+}
+
+/**
+ * A More-style row that opens the file picker straight away: the input covers the row, so a tap,
+ * a click or Enter on it picks the file, and a test can set its files by the row's name.
+ */
+export function FilePickRow(props: FilePickRowProps) {
+  const { name, accept, disabled, onFile, ...text } = props;
+  const subId = useId();
+  return (
+    <div
+      className={
+        disabled ? 'more__row more__row--disabled pick-row' : 'more__row more__row--file pick-row'
+      }
+    >
+      <RowText {...text} subId={subId} />
+      <ChevronRightIcon className="icon more__row-chevron" />
+      <input
+        className="pick-row__input"
+        type="file"
+        accept={accept}
+        disabled={disabled}
+        aria-label={name}
+        aria-describedby={text.sub === undefined ? undefined : subId}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Cleared, so picking the same file again (after a refusal) is a change too.
+          event.target.value = '';
+          if (file !== undefined) onFile(file);
+        }}
+      />
+    </div>
+  );
+}
+
 interface OpenRowProps {
   label: ReactNode;
   sub?: ReactNode;

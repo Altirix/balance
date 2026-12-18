@@ -108,7 +108,7 @@ describe('Settle Up rates and steps', () => {
     });
     expect(ratesAreOptional(base)).toBe(true);
     expect(stepsFor([], true)).toEqual(['file', 'members', 'rates', 'repeats', 'preview']);
-    expect(stepNumber(base)).toEqual({ n: 2, total: 5 });
+    expect(stepNumber(base)).toEqual({ n: 1, total: 4 });
     const own = reducer(base, {
       type: 'fileRates',
       use: false,

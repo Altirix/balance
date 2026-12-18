@@ -2078,7 +2078,7 @@
     {
       "id": "restore-into",
       "route": "/more/restore",
-      "state": "Your data › Restore a backup: pick a file",
+      "state": "Restore a backup without a file (opened again, or the file was refused): pick a file",
       "boards": {
         "light": "RestoreInto",
         "dark": "RestoreIntoDark"
@@ -3232,6 +3232,7 @@
     {
       "id": "import-other",
       "route": "/more/import",
+      "state": "without a file (opened again, or the app cannot be told): the file step",
       "boards": {
         "light": "ImportOther",
         "dark": "ImportOtherDark"
@@ -3240,7 +3241,7 @@
     {
       "id": "import-members",
       "route": "/more/import",
-      "state": "step 2: match the members",
+      "state": "step 1: match the members (the file picked on Your data)",
       "boards": {
         "light": "ImportMembers",
         "dark": "ImportMembersDark"
@@ -3249,7 +3250,7 @@
     {
       "id": "import-rates",
       "route": "/more/import",
-      "state": "step 3: rates for the other currencies",
+      "state": "step 2: rates for the other currencies",
       "boards": {
         "light": "ImportRates",
         "dark": "ImportRatesDark"
@@ -3267,7 +3268,7 @@
     {
       "id": "import-check",
       "route": "/more/import",
-      "state": "step 5: the check before the import",
+      "state": "step 4: the check before the import",
       "boards": {
         "light": "ImportCheck",
         "dark": "ImportCheckDark"

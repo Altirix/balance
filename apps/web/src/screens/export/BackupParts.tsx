@@ -65,14 +65,23 @@ export function BalancesAfterCard({ title, currency, rows }: BalancesAfterProps)
 interface PickStepProps {
   /** What the restore does, under the file card. */
   intro: string;
+  /** A handed file is being checked: only the progress shows until it moves on or is refused. */
+  quiet?: boolean;
   checking: boolean;
   error: string | null;
   onFile: (file: File) => Promise<void>;
 }
 
 /** Pick the file, with the check running and the refusal. */
-export function PickStep({ intro, checking, error, onFile }: PickStepProps) {
+export function PickStep({ intro, quiet = false, checking, error, onFile }: PickStepProps) {
   const s = t.exportData.import;
+  if (quiet && checking) {
+    return (
+      <p role="status" className="field__hint">
+        {s.checking}
+      </p>
+    );
+  }
   return (
     <>
       <Card id="restore-file-title" title={s.fileTitle}>

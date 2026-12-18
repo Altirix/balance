@@ -14,6 +14,9 @@ import { getDb, type BalanceDb } from '../../db/schema';
 import { sha256Hex } from '../attachments/image';
 import { buildExportResult, loadExportInput } from './json';
 import type { ImportRefusal, LivePhoto } from './restore';
+import { looksLikeZip } from '../data-file/kind';
+
+export { looksLikeZip };
 
 /*
  * The backup zip (F13): the JSON export as `balance.json`, and the file of each photo that the
@@ -26,9 +29,6 @@ const JSON_INDENT = 2;
 
 /** Deflate level of the JSON. Photos are compressed already, so they are stored as they are. */
 const JSON_DEFLATE_LEVEL = 6;
-
-/** The first bytes of a zip file (a local file header). */
-const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
 
 /** Name of a photo file in the zip. */
 export function backupFileName(id: string, mime: AttachmentAddedPayload['mime']): string {
@@ -52,11 +52,6 @@ function fileLimit(name: string): number | null {
   const ext = PHOTO_NAME.exec(name)?.[2];
   const mime = ext === undefined ? undefined : MIME_OF_EXTENSION.get(ext);
   return mime === undefined ? null : maxAttachmentBytes(mime);
-}
-
-/** True when the first bytes are those of a zip file. */
-export function looksLikeZip(head: Uint8Array): boolean {
-  return ZIP_MAGIC.every((byte, i) => head[i] === byte);
 }
 
 /** The photos that the group shows now: not removed, and their expense or payment not deleted. */

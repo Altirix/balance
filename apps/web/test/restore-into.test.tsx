@@ -9,6 +9,7 @@ import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { LogMaker, richLog, seedLog } from './export-support';
 import { expectHeading, resetAll, TOKEN, chooseOption } from './helpers';
+import { fixtureFile } from './import-support';
 import { FakeServer } from './sync/fake-server';
 
 const s = en.exportData.into;
@@ -57,14 +58,53 @@ afterEach(() => {
 });
 
 describe('restore a backup into this group', () => {
-  it('opens from Your data', async () => {
+  it('opens the file picker on Your data and goes straight to matching the members', async () => {
     await flat12();
     renderAt('/more/export');
-    await userEvent.click(
-      await screen.findByRole('link', { name: new RegExp(`^${en.common.restoreABackup}`) }),
-    );
+    await userEvent.upload(await screen.findByLabelText(en.common.restoreABackup), backupFile());
+
     await expectHeading({ level: 1, name: en.common.restoreABackup });
+    expect(await screen.findByText(s.step(1))).toBeVisible();
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toBeVisible();
+    expect(screen.queryByLabelText(en.exportData.import.fileLabel, { exact: true })).toBeNull();
+  });
+
+  it('sends a CSV picked as a backup to the import from another app', async () => {
+    await flat12();
+    renderAt('/more/export');
+    await userEvent.upload(
+      await screen.findByLabelText(en.common.restoreABackup),
+      fixtureFile('payments'),
+    );
+
+    await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
+  });
+
+  it('shows the picker again with the reason when the handed file is refused', async () => {
+    await flat12();
+    renderAt('/more/export');
+    await userEvent.upload(
+      await screen.findByLabelText(en.common.restoreABackup),
+      new File(['{"not":"a backup"}'], 'other.json', { type: 'application/json' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      en.exportData.import.errors.notExport,
+    );
+    expect(screen.getByLabelText(en.exportData.import.fileLabel, { exact: true })).toBeVisible();
     expect(screen.getByText(s.intro)).toBeVisible();
+  });
+
+  it('says a JSON backup brings photo details only, on the check', async () => {
+    await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: s.next }));
+
+    expect(screen.getByText(en.exportData.import.photosNote)).toBeVisible();
   });
 
   it('asks for the members first, matched by name, and sends nothing yet', async () => {

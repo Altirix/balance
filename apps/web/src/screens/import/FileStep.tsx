@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { BottomSheet } from '../../components/BottomSheet';
 import { Card, FileRow, OpenRow, Rows, SelectRow } from '../../components/Card';
-import { useModal } from '../../components/useModal';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import {
   readFileBytes,
@@ -10,6 +8,8 @@ import {
   type SourceId,
 } from '../../features/import';
 import { t } from '../../i18n';
+import { useOnHandedFile } from '../../features/data-file';
+import { HowSheet } from './HowSheet';
 import { StepTitle } from './StepHeading';
 
 /** Bytes in one megabyte, for the size line. */
@@ -31,15 +31,23 @@ interface Props {
   runner: ImportRunner;
   /** A file was read and has no file-level problem. */
   onLoaded: (loaded: LoadedFile) => void;
+  /** A file picked on Your data or dropped on the app: read at once, without this step. */
+  handed?: File | null;
 }
 
 /**
- * Step 1: choose the file. The size limit is checked before the file is read. The bytes go to the
+ * Choose the file. A file handed from Your data or a drop is read at once, and this step shows
+ * only when it cannot be (no file, unknown app, a file problem): then with the app choice.
+ * The size limit is checked before the file is read. The bytes go to the
  * worker, which parses them (core `parseSplitwiseCsv`, strict UTF-8, hard limits). A file problem
  * shows the fixed message of the parser, never text from the file.
  */
-export function FileStep({ runner, onLoaded }: Props) {
+export function FileStep({ runner, onLoaded, handed = null }: Props) {
   const [busy, setBusy] = useState(false);
+  // While the handed file is read only the progress shows: a problem shows the step, a good file moves on.
+  const [view, setView] = useState<'reading-handed' | 'step'>(
+    handed === null ? 'step' : 'reading-handed',
+  );
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<SourceId | 'auto'>('auto');
   const [how, setHow] = useState(false);
@@ -94,9 +102,19 @@ export function FileStep({ runner, onLoaded }: Props) {
     }
   }
 
+  useOnHandedFile((file) => onFile(file).finally(() => setView('step')));
+
   function onChoice(next: SourceId | 'auto') {
     setChoice(next);
     if (bytes !== null) void load(bytes, next);
+  }
+
+  if (view === 'reading-handed') {
+    return (
+      <p role="status" className="field__hint">
+        {s.reading}
+      </p>
+    );
   }
 
   return (
@@ -137,22 +155,5 @@ export function FileStep({ runner, onLoaded }: Props) {
       )}
       {how ? <HowSheet onClose={() => setHow(false)} /> : null}
     </>
-  );
-}
-
-/** "How to get the file": where each app exports its CSV, and what the import does with it. */
-function HowSheet({ onClose }: { onClose: () => void }) {
-  const { rootRef, onKeyDown } = useModal<HTMLButtonElement>(onClose, false);
-  return (
-    <BottomSheet
-      modal={{ rootRef, onKeyDown }}
-      titleId="import-how-title"
-      title={s.howTitle}
-      closeLabel={t.common.close}
-      onClose={onClose}
-    >
-      <p>{t.splitwise.intro}</p>
-      <p>{s.how}</p>
-    </BottomSheet>
   );
 }

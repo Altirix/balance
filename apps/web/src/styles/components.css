@@ -537,7 +537,8 @@ button.more__row--danger:hover {
 }
 
 a.more__row:hover,
-button.more__row:hover {
+button.more__row:hover,
+.more__row--file:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
 }

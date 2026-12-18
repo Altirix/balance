@@ -25,11 +25,8 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   // Step 1: the entry is in Your data. Choose the file.
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: /^Your data/ }).click();
-  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
-  await expect(
-    a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
-  ).toBeVisible();
-  await a.page.getByLabel('File', { exact: true }).setInputFiles({
+  // The row opens the file picker; the file goes straight to the members.
+  await a.page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer,

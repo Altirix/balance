@@ -9,6 +9,7 @@ import { BottomNav, HeaderTabs } from './BottomNav';
 import { BrandMark } from './BrandMark';
 import { SyncPill } from './SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
+import { DropFiles } from '../features/data-file/DropFiles';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
@@ -148,6 +149,8 @@ export function AppShell({ withNav }: AppShellProps) {
             )}
           </main>
           {withNav && !sheet && !wide ? <BottomNav /> : null}
+          {/* A backup or a CSV dropped on a group's screens opens the restore or the import. */}
+          <DropFiles enabled={withNav} />
         </div>
       </SideSlotProvider>
     </HeaderSlotProvider>
