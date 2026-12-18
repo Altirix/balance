@@ -433,7 +433,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payers-many.light": {
-      "max": 16,
+      "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "edit-expense-payers-sheet.dark": {

@@ -54,9 +54,8 @@ export const sheets = {
     notInNotice: (name: string) =>
       `${name} is not in the group on this date. Remove ${name}, or change the date.`,
     addLabel: 'Add a member:',
-    addOne: (name: string) => `+ ${name}`,
     addOneLabel: (name: string) => `Add ${name} to the split`,
-    everyone: '+ Everyone',
+    everyone: 'Everyone',
     everyoneLabel: 'Add everyone to the split',
     allMembers: (n: number) => `All ${n} members…`,
     /** The sheet (board AddExpenseMembers). */
