@@ -10,7 +10,7 @@ import {
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
 import type { BalanceDb, EventRow, OutboxRow } from '../db/schema';
 import { rateCacheSignature } from '../fx/cache';
-import { isWaiting, loadOutbox } from '../group/local';
+import { groupRange, isWaiting } from '../group/local';
 import {
   DATA_REJECTED_REJECT_CODE,
   EVENT_TOO_LARGE_CODE,
@@ -300,10 +300,27 @@ async function afterFailedPush(
   return null;
 }
 
+/**
+ * Rows of a group after `after` in local order, at most `count`: the window that the next batch
+ * comes from. One request, so a long outbox is never read whole for one push.
+ */
+function outboxWindow(db: BalanceDb, groupId: string, after: number, count: number) {
+  return db.outbox
+    .where('[group_id+local_order]')
+    .between(...groupRange(groupId, after + 1))
+    .limit(count)
+    .toArray();
+}
+
 /** The waiting rows that may go to the server. A row that is not a valid event is rejected. */
-async function sendableRows(db: BalanceDb, groupId: string, summary: PushSummary) {
+async function sendableRows(
+  db: BalanceDb,
+  groupId: string,
+  rows: readonly OutboxRow[],
+  summary: PushSummary,
+) {
   const sendable: OutboxRow[] = [];
-  for (const row of (await loadOutbox(groupId, db)).filter(isWaiting)) {
+  for (const row of rows.filter(isWaiting)) {
     if (ClientEvent.safeParse(row.event).success && row.event.group_id === groupId) {
       sendable.push(row);
     } else {
@@ -320,6 +337,11 @@ async function sendableRows(db: BalanceDb, groupId: string, summary: PushSummary
  * pushed again without the failing ones, in the same relative order, so events of one entity
  * stay in order. Network and server errors throw after the rows return to `pending`; the next
  * run retries the same event IDs (D06). `beforeRequest` renews the sync lock.
+ *
+ * Each round reads one window of rows after `done`: the local order up to which every row is
+ * confirmed, rejected, or was not waiting. New rows only ever come after it, and a row that goes
+ * back to `pending` keeps `done` where it was, so a long outbox (an import of 10,000 events) is
+ * read and checked once, not once for each batch.
  */
 export async function pushOutbox(
   db: BalanceDb,
@@ -330,10 +352,19 @@ export async function pushOutbox(
   summary: PushSummary = { requests: 0, confirmed: 0, rejected: 0, clockAhead: false },
 ): Promise<PushSummary> {
   let maxEvents = PUSH_BATCH_MAX_EVENTS;
-  for (let round = 0; round < PUSH_MAX_ROUNDS; round++) {
-    const sendable = await sendableRows(db, groupId, summary);
+  let done = 0;
+  // A round is one batch. A window with nothing to send moves `done` on and is not a round.
+  for (let round = 0; round < PUSH_MAX_ROUNDS;) {
+    const window = await outboxWindow(db, groupId, done, PUSH_BATCH_MAX_EVENTS);
+    const last = window.at(-1);
+    if (last === undefined) return summary;
+    const sendable = await sendableRows(db, groupId, window, summary);
     const batch = selectBatch(sendable, maxEvents, PUSH_BATCH_MAX_BYTES);
-    if (batch.length === 0) return summary;
+    if (batch.length === 0) {
+      done = last.local_order;
+      continue;
+    }
+    round += 1;
     await beforeRequest();
     const events = await markSending(
       db,
@@ -358,6 +389,8 @@ export async function pushOutbox(
     if (tally.unknown > 0 || tally.confirmed + tally.rejected + tally.gone === 0) {
       invalidResponse(outcome.kind === 'accepted' ? 200 : 422);
     }
+    // Every row of the batch has moved on: the next window starts after it.
+    if (tally.aborted === 0) done = batch.at(-1)?.local_order ?? done;
   }
   return invalidResponse(200);
 }
