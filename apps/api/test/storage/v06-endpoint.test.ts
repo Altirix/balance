@@ -8,7 +8,7 @@ const env: Record<string, string> = {
 
 function endpointIssues(endpoint: string): string[] {
   const issues: string[] = [];
-  const all = { ...env, OBJECT_STORAGE_ENDPOINT: endpoint };
+  const all: Record<string, string> = { ...env, OBJECT_STORAGE_ENDPOINT: endpoint };
   parseObjectStorageConfig((key) => all[key], false, issues);
   return issues;
 }

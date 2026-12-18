@@ -8,7 +8,7 @@ const A1 = '0190a1b2-c3d4-7e5f-8a6b-111111111111';
 /** A store whose list pages never end: every page is truncated and names `token` as the next. */
 function endlessStore(page: (call: number) => { keys: string[]; token: string }) {
   let lists = 0;
-  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     if (init?.method === 'GET' && url.searchParams.get('list-type') === '2') {
       lists += 1;
@@ -21,14 +21,14 @@ function endlessStore(page: (call: number) => { keys: string[]; token: string })
       return new Response(body, { status: 200 });
     }
     return new Response(null, { status: 204 });
-  }) as typeof fetch;
+  }) as typeof globalThis.fetch;
   const s3 = createS3Storage({
     endpoint: 'http://store.invalid',
     bucket: 'balance-attachments',
     region: 'us-east-1',
     accessKey: 'balance',
     secretKey: 'test-secret-key-1234',
-    fetch,
+    fetch: fetchStub,
   });
   return { s3, lists: () => lists };
 }
