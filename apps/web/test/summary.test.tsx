@@ -246,9 +246,9 @@ describe('summary screen', () => {
     renderSummary();
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    const from = screen.getByRole('button', { name: new RegExp(`^${en.common.from}`) });
+    const from = screen.getByRole('button', { name: en.common.from });
     expect(from).toHaveTextContent(formatDayShort(`${TODAY.slice(0, 7)}-01`));
-    expect(screen.getByRole('button', { name: new RegExp(`^${en.common.to}`) })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: en.common.to })).toHaveTextContent(
       formatDayShort(TODAY),
     );
     expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
@@ -259,7 +259,7 @@ describe('summary screen', () => {
     renderSummary();
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${en.common.from}`) }));
+    await userEvent.click(screen.getByRole('button', { name: en.common.from }));
     const sheet = await screen.findByRole('dialog', { name: en.common.from });
     await userEvent.click(
       within(sheet).getByRole('button', { name: en.search.dateSheet.previous }),

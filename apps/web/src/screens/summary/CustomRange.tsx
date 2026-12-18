@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { formatDayShort, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';
@@ -24,6 +24,7 @@ export function CustomRange({
   state: ProjectionState;
   onChange: (next: Custom) => void;
 }) {
+  const uid = useId();
   const [open, setOpen] = useState<End | null>(null);
   const set = (end: End, value: string) => {
     const next = { ...view, [end]: value };
@@ -36,15 +37,22 @@ export function CustomRange({
   return (
     <div className="summary-custom">
       {(['from', 'to'] as const).map((end) => (
+        // Named "From" or "To", like the form's date rows; the day is read as its description.
         <button
           key={end}
           type="button"
           className="summary-custom__box"
           aria-haspopup="dialog"
+          aria-labelledby={`${uid}-${end}`}
+          aria-describedby={`${uid}-${end}-day`}
           onClick={() => setOpen(end)}
         >
-          <span className="summary-custom__label">{t.common[end]}</span>
-          <span className="summary-custom__value">{formatDayShort(view[end])}</span>
+          <span id={`${uid}-${end}`} className="summary-custom__label">
+            {t.common[end]}
+          </span>
+          <span id={`${uid}-${end}-day`} className="summary-custom__value">
+            {formatDayShort(view[end])}
+          </span>
         </button>
       ))}
       {open === null ? null : (
