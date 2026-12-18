@@ -1,3 +1,4 @@
+import type { ServiceSplit } from '@balance/schema';
 import { useEffect, useId, useRef, useState } from 'react';
 import { PlusIcon } from '../../components/icons';
 import { amountToInputText } from '../../features/expenses/format';
@@ -98,7 +99,7 @@ export function ExtraRows(props: ExtrasProps) {
         <ClosedRow
           key={field}
           label={c().extras[field]}
-          sub={fieldSub(field)}
+          sub={fieldSub(props, field)}
           amount={`${field === 'discount' ? '−' : ''}${amountToInputText(
             extraAmount(items, field, currency),
             currency,
@@ -134,17 +135,24 @@ function taxSub(items: ItemsDraft, line: TaxLine, currency: string): string {
   return names.length === 0 ? c().onNoItems : c().onItems(line.rate, names.join(', '));
 }
 
-function fieldSub(field: ExtraField): string {
-  return field === 'discount' ? c().discountByValue : c().byValue;
-}
-
-function feeSub(props: ExtrasProps, fee: FeeDraft, amount: number): string {
-  const { split } = fee;
-  if (split.mode === 'equal') return c().serviceEqual;
-  if (split.mode === 'member') {
+/** How a split rule other than by item value reads on its row, or null for by item value. */
+function ruleSub(props: ExtrasProps, split: ServiceSplit | undefined): string | null {
+  if (split?.mode === 'equal') return c().serviceEqual;
+  if (split?.mode === 'member') {
     const name = props.members.find((m) => m.id === split.member_id)?.name ?? '?';
     return c().serviceTo(split.member_id === props.meId ? c().you : name);
   }
+  return null;
+}
+
+function fieldSub(props: ExtrasProps, field: ExtraField): string {
+  const rule = ruleSub(props, field === 'tip' ? props.items.tipSplit : props.items.discountSplit);
+  return rule ?? (field === 'discount' ? c().discountByValue : c().byValue);
+}
+
+function feeSub(props: ExtrasProps, fee: FeeDraft, amount: number): string {
+  const rule = ruleSub(props, fee.split);
+  if (rule !== null) return rule;
   const rate = rateOf(itemsValue(props.items, props.currency), amount);
   return rate === null ? c().byValue : c().withRate(rate, c().byValue);
 }

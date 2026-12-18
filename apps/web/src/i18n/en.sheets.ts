@@ -139,6 +139,9 @@ export const sheets = {
     allItems: 'All items',
     someItems: 'Some items',
     splitIt: 'Split it',
+    // Under the amount of tax or a tip, and of a discount: they have no choice of split.
+    sharedByValue: 'Shared by item value',
+    takenByValue: 'Taken off by item value',
     serviceModes: { proportional: 'By item value', equal: 'Equally', member: 'One person' },
     // The charge sheet (boards ScanItemsChargeTax, ScanItemsChargeSome, ScanItemsChargeFee).
     charge: 'Charge',

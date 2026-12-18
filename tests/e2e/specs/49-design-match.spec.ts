@@ -449,7 +449,9 @@ const REACH: Record<string, Reach> = {
     await threeItems(page);
     await page.getByRole('button', { name: /^Tax / }).click();
     await page.getByRole('button', { name: 'Some items' }).click();
-    await page.getByRole('checkbox', { name: 'Vinho verde' }).check();
+    // Some items starts on every item: keep the wine only.
+    await page.getByRole('checkbox', { name: 'Bacalhau 2x' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Sardinhas' }).uncheck();
     await page.getByLabel('Rate %').fill('23');
   },
   'add-expense-items-extras': async (page) => {

@@ -53,7 +53,9 @@ describe('Assign items: changing items and the extras', () => {
     await addExtra('tax', '', user);
     const rate = screen.getByLabelText(it_.rateLabel);
     await user.click(screen.getByRole('button', { name: it_.someItems }));
-    await user.click(screen.getByRole('checkbox', { name: 'Salad' }));
+    // Some items starts on every item; the last one ticked cannot be unticked.
+    await user.click(screen.getByRole('checkbox', { name: 'Pizza' }));
+    expect(screen.getByRole('checkbox', { name: 'Salad' })).toBeDisabled();
     await user.type(screen.getByLabelText(it_.rateLabel), '20');
     expect(screen.getByLabelText(it_.amount(it_.extras.tax))).toHaveValue('2.00');
     expect(rate).not.toBeInTheDocument();

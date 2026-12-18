@@ -249,15 +249,40 @@ export function serviceSplitInput(
   return { service_split: rule.mode === 'member' ? { ...rule } : { mode: rule.mode } };
 }
 
+/** The rule of the tip or the receipt discount, with the default for an absent field (I26). */
+export function chargeSplitOf(
+  inputs: Pick<ItemSplitInputs, 'tip_split' | 'discount_split'>,
+  charge: 'tip' | 'discount',
+): ServiceSplit {
+  return (charge === 'tip' ? inputs.tip_split : inputs.discount_split) ?? SPLIT_SERVICE_DEFAULT;
+}
+
+/**
+ * The `tip_split` or `discount_split` field to write: none when the amount is 0 or the rule is the
+ * default, so a receipt that keeps the default gives the same inputs as before the fields existed.
+ */
+export function chargeSplitInput(
+  charge: 'tip' | 'discount',
+  amount: number,
+  rule: ServiceSplit | null | undefined,
+): { tip_split?: ServiceSplit } | { discount_split?: ServiceSplit } {
+  const { service_split: split } = serviceSplitInput(amount, rule);
+  if (split === undefined) return {};
+  return charge === 'tip' ? { tip_split: split } : { discount_split: split };
+}
+
 /**
  * Member IDs that an item split names: every assignee, and each member who pays a whole fee or
  * the whole service charge (I26). Group membership of each is checked (I06).
  */
 export function itemSplitMemberIds(
-  inputs: Pick<ItemSplitInputs, 'items' | 'service' | 'service_split' | 'fees'>,
+  inputs: Pick<
+    ItemSplitInputs,
+    'items' | 'service' | 'service_split' | 'fees' | 'tip_split' | 'discount_split'
+  >,
 ): string[] {
   const ids = inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id as string));
-  for (const fee of feeRules(inputs)) {
+  for (const fee of [...feeRules(inputs), ...chargeRules(inputs)]) {
     if (fee.split.mode === 'member') ids.push(fee.split.member_id);
   }
   return ids;
@@ -277,6 +302,19 @@ function feeRules(
   inputs: Pick<ItemSplitInputs, 'service' | 'service_split' | 'fees'>,
 ): readonly FeeRule[] {
   return inputs.fees ?? [{ amount: inputs.service ?? 0, split: serviceSplitOf(inputs) }];
+}
+
+/** The tip and the receipt discount as rules (the discount as its amount, 0 or more). */
+function chargeRules(
+  inputs: Pick<ItemSplitInputs, 'tip_split' | 'discount_split'> & {
+    tip?: number;
+    discount?: number;
+  },
+): readonly FeeRule[] {
+  return [
+    { amount: inputs.tip ?? 0, split: chargeSplitOf(inputs, 'tip') },
+    { amount: inputs.discount ?? 0, split: chargeSplitOf(inputs, 'discount') },
+  ];
 }
 
 /**
@@ -481,7 +519,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const { subtotals, withItems } = checkAssignees(items, context);
   // I26: the member who pays a whole fee is a group member and gets a share line, with or without
   // items. A fee of 0 adds no line, as for the other rules.
-  for (const fee of fees) addFeePayer(fee, context, subtotals);
+  for (const fee of [...fees, ...chargeRules(inputs)]) addFeePayer(fee, context, subtotals);
   // Positive and negative lines each stay in range, so every partial sum is a safe integer.
   assertSumInRange(exactSum(items.map((i) => Math.max(i.price, 0))), 'item prices');
   assertSumInRange(exactSum(items.map((i) => Math.min(i.price, 0))), 'discount lines');
@@ -534,12 +572,18 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     // No item value at all: nothing to spread over, so the whole line stays unassigned.
     return keys.map(() => 0);
   };
-  const spread = (amount: number): number[] => spreadOver(amount, weights);
   // The untyped tax goes over the lines with no code; when they carry no value, over all lines.
   const untypedWeights = memberIds.map((id) => Math.max(untypedSubtotals.get(id) ?? 0, 0));
   if (unassignedItems > 0) untypedWeights.push(Math.max(unassignedUntyped, 0));
   const untypedBase = untypedWeights.some((w) => w > 0) ? untypedWeights : weights;
-  const discountParts = spread(0 - discount);
+  // The discount and the tip follow their rules (I26); in proportion unless they say otherwise.
+  const discountParts = serviceParts(
+    0 - discount,
+    chargeSplitOf(inputs, 'discount'),
+    keys,
+    weights,
+    withItems,
+  );
   const untypedParts = spreadOver(plan.untyped, untypedBase);
   // Each fee follows its own rule (I26); a member's fee part is the sum over the fees.
   const feeParts = keys.map(() => 0);
@@ -548,7 +592,7 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
       feeParts[i] = (feeParts[i] as number) + part;
     });
   }
-  const tipParts = spread(tip);
+  const tipParts = serviceParts(tip, chargeSplitOf(inputs, 'tip'), keys, weights, withItems);
   const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number));
   const taxAdded = taxIncluded ? 0 : tax;
 
