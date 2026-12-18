@@ -105,7 +105,13 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
  * A screen that is fetched on first use. It needs no props from the route table.
  * Every lazy chunk is in the service worker precache, so this also works offline.
  */
-export function lazyScreen(loadScreen: Loader): ComponentType {
+export function lazyScreen(
+  loadScreen: Loader,
+  options: {
+    /** Loads what the screen shows, so it moves in whole rather than filling in after. */
+    prepare?: () => Promise<unknown>;
+  } = {},
+): ComponentType {
   // The copy of the screens that load on first use (i18n/en.lazy.ts) comes first: some of their
   // modules read it as they load.
   let loaded: { default: Screen } | null = null;
@@ -147,7 +153,7 @@ export function lazyScreen(loadScreen: Loader): ComponentType {
       </LazyBoundary>
     );
   }
-  screenLoads.set(LazyScreen, load);
+  screenLoads.set(LazyScreen, () => Promise.all([load(), options.prepare?.()]));
   return LazyScreen;
 }
 

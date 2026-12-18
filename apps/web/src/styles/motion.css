@@ -78,7 +78,7 @@
 /* A picked day's line in the Summary calendar rises in as it changes. */
 .heat__readout-day {
   display: inline-block;
-  animation: motion-rise-in var(--motion-screen) var(--ease-out);
+  animation: motion-fade var(--motion-screen) var(--ease-out);
 }
 
 /* The ring round the picked day moves with it. */
@@ -126,11 +126,11 @@
  * Names are set only while a move runs: a named element is its own stacking context, which would
  * trap a sheet drawn inside the page under the tab bar.
  */
-:root[data-nav] .app-main {
+:root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-main {
   view-transition-name: screen;
 }
 
-:root[data-nav] .bottom-nav {
+:root[data-nav]:not([data-nav='page'], [data-nav='side']) .bottom-nav {
   view-transition-name: tab-bar;
 }
 
@@ -154,11 +154,11 @@
 ::view-transition-new(desk-page) {
   height: auto;
   object-fit: none;
-  object-position: top;
+  object-position: left top;
 }
 
-/* Across (one tab to another) and a swap in place (a filter, a period): the old content goes
-   quickly and the new rises a little into place, so the two never blur into each other. */
+/* Across (one tab to another) and a swap in place (a filter, a period): the old content fades
+   out, then the new fades in where it will stay. The two never show at once and nothing moves. */
 ::view-transition-old(screen),
 :root:is([data-nav='across'], [data-nav='swap'])::view-transition-old(desk-page) {
   animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
@@ -166,7 +166,23 @@
 
 ::view-transition-new(screen),
 :root:is([data-nav='across'], [data-nav='swap'])::view-transition-new(desk-page) {
-  animation: motion-rise-in var(--motion-screen) var(--ease-out) both;
+  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
+}
+
+/* The periods of a swap stay where they are while what is under them changes (the Activity
+   filters do the same, activity.css). */
+:root[data-nav='swap'] .period-control {
+  view-transition-name: swap-controls;
+}
+
+/* Into a group from the start page, or back out: the two pages share no parts, so the whole page
+   fades out, then the new one fades in. */
+:root[data-nav='page']::view-transition-old(root) {
+  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
+}
+
+:root[data-nav='page']::view-transition-new(root) {
+  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
 }
 
 /* Deeper (a list to a detail): the new screen comes in from the right. */
@@ -187,17 +203,81 @@
   animation-name: motion-out-to-right;
 }
 
+/* A new pick on a wide window changes only the side column: its old content fades out, then the
+   new fades in; the list beside it stays. */
+:root[data-nav='side'] .app-side {
+  view-transition-name: side;
+}
+
+::view-transition-group(side) {
+  animation: none;
+}
+
+::view-transition-old(side),
+::view-transition-new(side) {
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(side) {
+  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
+}
+
+::view-transition-new(side) {
+  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
+}
+
 /*
  * Wide window: a panel (features/layout/panels.ts) slides in beside the page it opened from, and
  * the page under it stays still (the same picture on both sides). Moving between two panels
  * cross-fades.
  */
-:root[data-nav] .app-desk__main {
+:root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-desk__main {
   view-transition-name: desk-page;
 }
 
-:root[data-nav] .desk-panel {
+:root[data-nav]:not([data-nav='page'], [data-nav='side']) .desk-panel {
   view-transition-name: desk-panel;
+}
+
+/* The page beside a panel that opens or closes takes its new width at once: its old and new
+   pictures never show together, which would double every line that moved. */
+:root:is([data-nav='forward'], [data-nav='back'])::view-transition-old(desk-page) {
+  display: none;
+}
+
+:root:is([data-nav='forward'], [data-nav='back'])::view-transition-new(desk-page) {
+  animation: none;
+}
+
+/* From one panel to another (New expense to Scan): the page beside stays still, and the panel's
+   old content fades out before the new fades in, without stretching between their sizes. */
+:root[data-nav='across']:has(.desk-panel)::view-transition-old(desk-page) {
+  display: none;
+}
+
+:root[data-nav='across']:has(.desk-panel)::view-transition-new(desk-page) {
+  animation: none;
+}
+
+::view-transition-group(desk-panel) {
+  animation: none;
+}
+
+::view-transition-old(desk-panel),
+::view-transition-new(desk-panel) {
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(desk-panel) {
+  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
+}
+
+::view-transition-new(desk-panel) {
+  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
 }
 
 ::view-transition-new(desk-panel):only-child {
@@ -206,13 +286,6 @@
 
 ::view-transition-old(desk-panel):only-child {
   animation: motion-out-to-right var(--motion-screen) var(--ease-in) both;
-}
-
-@keyframes motion-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--rise-shift));
-  }
 }
 
 @keyframes motion-fade-out {

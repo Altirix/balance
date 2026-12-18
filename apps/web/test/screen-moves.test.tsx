@@ -7,7 +7,8 @@ import {
   type RouteObject,
   type RouterOptions,
 } from '../src/app/router';
-import { swapContent } from '../src/app/screen-move';
+import { swapContent, swapSide } from '../src/app/screen-move';
+import { useLiveQuery } from '../src/db/live';
 import { toggleTheme } from '../src/features/theme/theme';
 
 /*
@@ -43,13 +44,33 @@ function fakeViewTransitions({ skipped = false } = {}): Move[] {
   return moves;
 }
 
+/** A screen whose list comes from a query that answers when the test says so. */
+let answer: (rows: string) => void = () => {};
+function SlowList() {
+  const rows = useLiveQuery(
+    () =>
+      new Promise<string>((resolve) => {
+        answer = resolve;
+      }),
+    [],
+    null,
+  );
+  return <p>{rows === null ? 'Slow list' : `Slow list: ${rows}`}</p>;
+}
+
 const routes: RouteObject[] = [
+  {
+    // The start page has a frame of its own: it shares no parts with a group's tabs.
+    element: <Outlet />,
+    children: [{ path: '/', element: <p>Start page</p> }],
+  },
   {
     element: <Outlet />,
     children: [
       { path: '/expenses', element: <p>Expenses list</p> },
       { path: '/expenses/:id', element: <p>One expense</p> },
       { path: '/balances', element: <p>Balances</p> },
+      { path: '/slow', element: <SlowList /> },
     ],
   },
 ];
@@ -77,6 +98,43 @@ describe('moving between screens', () => {
     await expect.poll(() => moves.length).toBe(3);
     expect(moves.map((m) => m.direction)).toEqual(['forward', 'back', 'across']);
     expect(screen.getByText('Balances')).toBeInTheDocument();
+  });
+
+  it('takes the new picture once the new screen has its data, so it never moves in empty', async () => {
+    const moves = fakeViewTransitions();
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/slow'));
+    // The query answers a moment later, as IndexedDB does.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      answer('Rent, Gas');
+    });
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(moves[0]?.drawn).toContain('Slow list: Rent, Gas');
+  });
+
+  it('does not move when the screen stays the same (only its search changes)', async () => {
+    const moves = fakeViewTransitions();
+    const router = open('/expenses');
+
+    await act(() => router.navigate('/expenses?q=rent'));
+
+    expect(router.state.location.search).toBe('?q=rent');
+    expect(moves).toEqual([]);
+  });
+
+  it('fades the whole page between the start page and a group, in both directions', async () => {
+    const moves = fakeViewTransitions();
+    const router = open('/');
+
+    await act(() => router.navigate('/balances'));
+    await act(() => router.navigate(-1));
+
+    await expect.poll(() => moves.length).toBe(2);
+    expect(moves.map((m) => m.direction)).toEqual(['page', 'page']);
+    expect(screen.getByText('Start page')).toBeInTheDocument();
   });
 
   it('keeps the old screen until the opened one is ready to draw, then moves to it whole', async () => {
@@ -159,6 +217,19 @@ describe('moving between screens', () => {
     await expect.poll(() => moves.length).toBe(1);
     expect(moves[0]?.direction).toBe('swap');
     expect(shown).toBe('mine');
+  });
+
+  it('marks a new pick on a wide window as a change of the side column only', async () => {
+    const moves = fakeViewTransitions();
+    let picked = 'first';
+
+    swapSide(() => {
+      picked = 'second';
+    });
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(moves[0]?.direction).toBe('side');
+    expect(picked).toBe('second');
   });
 
   it('changes in place at once where moves are off', () => {

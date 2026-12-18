@@ -299,8 +299,6 @@
   /* How far a pressed control sinks, and how far a new screen slides in from. */
   --press-scale: 0.96;
   --screen-shift: 24px;
-  /* How far new content rises as it fades in (a tab, a filter). */
-  --rise-shift: 8px;
 }
 
 @media (min-width: 48rem) {
