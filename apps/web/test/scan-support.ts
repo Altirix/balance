@@ -60,3 +60,12 @@ export function apiError(code: string, status: number, retryAfter?: number): Res
 export function doneJob(draft: ScanDraft, warnings: ScanWarning[] = []) {
   return { job_id: JOB_ID, status: 'done', draft, warnings };
 }
+
+/** The review with one line's fields set, as the review card would hold them after typing. */
+export function withLine<S extends { lines: readonly { key: string }[] }>(
+  state: S,
+  key: string,
+  change: Partial<S['lines'][number]>,
+): S {
+  return { ...state, lines: state.lines.map((l) => (l.key === key ? { ...l, ...change } : l)) };
+}
