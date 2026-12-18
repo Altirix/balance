@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from '../../app/router';
 import { navigateUp, originState } from '../../features/navigation/up';
 import type { ExpenseRecord } from '@balance/core';
@@ -69,7 +78,7 @@ const NewCategoryView = lazy(() =>
   import('./NewCategoryView').then((m) => ({ default: m.NewCategoryView })),
 );
 import { NotFound } from './NotFound';
-import type { SplitDraft } from '../../features/expenses/split-draft';
+import type { ItemLineDraft, SplitDraft } from '../../features/expenses/split-draft';
 import {
   applyPresetToExpense,
   createPreset,
@@ -116,6 +125,18 @@ export function EditExpense() {
     return <Navigate to={`/expenses/${record.id}`} replace />;
   }
   return <ExpenseForm key={record.id} ctx={ctx} expense={record} />;
+}
+
+/** On a wide window a scan's form sits in its desk frame, beside the receipt. */
+function ScanFrame(props: {
+  frame: ScanStep['frame'] | undefined;
+  lines: readonly ItemLineDraft[];
+  onLine: () => void;
+  children: ReactNode;
+}) {
+  return props.frame === undefined
+    ? props.children
+    : props.frame(props.children, props.lines, props.onLine);
 }
 
 interface ExpenseFormProps {
@@ -383,127 +404,139 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
         }
       />
 
-      <form className="stack" onSubmit={(e) => void save(e)} noValidate>
-        {expense === undefined ? null : (
-          <RefundedNote state={state} expense={expense} today={today} />
-        )}
-        {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
-        <div className="amount-hero">
-          <MoneyField
-            id={FIELD_IDS.amount}
-            hero
-            label={t.common.amount}
-            unit=""
-            prefix={currencySymbol(currency)}
-            placeholder="0.00"
-            value={draft.amount}
-            onChange={(amount) => patch({ amount })}
-            error={errors.amount}
+      <ScanFrame
+        frame={scan?.frame}
+        lines={draft.split.items.lines}
+        onLine={() => setView('items')}
+      >
+        <form className="stack" onSubmit={(e) => void save(e)} noValidate>
+          {expense === undefined ? null : (
+            <RefundedNote state={state} expense={expense} today={today} />
+          )}
+          {/* The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */}
+          <div className="amount-hero">
+            <MoneyField
+              id={FIELD_IDS.amount}
+              hero
+              label={t.common.amount}
+              unit=""
+              prefix={currencySymbol(currency)}
+              placeholder="0.00"
+              value={draft.amount}
+              onChange={(amount) => patch({ amount })}
+              error={errors.amount}
+            />
+            <CurrencyPicker
+              id={FIELD_IDS.currency}
+              pill
+              value={currency}
+              onChange={changeCurrency}
+            />
+          </div>
+
+          <DetailsCard
+            title={draft.title}
+            date={draft.date}
+            categoryId={draft.categoryId}
+            errors={{ title: errors.title, date: errors.date }}
+            today={today}
+            state={state}
+            recent={recentCategoryIds}
+            suggested={isSuggestedCategory(draft)}
+            onTitle={(title) => patch({ title })}
+            onDate={changeDate}
+            onCategory={(categoryId) => patch({ categoryId, categoryTouched: true })}
+            onCreate={setCreating}
           />
-          <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={changeCurrency} />
-        </div>
 
-        <DetailsCard
-          title={draft.title}
-          date={draft.date}
-          categoryId={draft.categoryId}
-          errors={{ title: errors.title, date: errors.date }}
-          today={today}
-          state={state}
-          recent={recentCategoryIds}
-          suggested={isSuggestedCategory(draft)}
-          onTitle={(title) => patch({ title })}
-          onDate={changeDate}
-          onCategory={(categoryId) => patch({ categoryId, categoryTouched: true })}
-          onCreate={setCreating}
-        />
+          <RateCard
+            id={FIELD_IDS.rate}
+            currency={currency}
+            baseCurrency={baseCurrency}
+            rate={rate}
+            total={evaluation.total}
+            manual={manual}
+            onManual={setManual}
+            manualOpen={manualOpen}
+            onManualOpen={setManualOpen}
+            today={today}
+            date={draft.date}
+            attempted={attempted}
+          />
+          <PayersCard
+            value={{ payerId: draft.payerId, payers: draft.payers }}
+            evaluation={payersEvaluation}
+            total={evaluation.total}
+            currency={currency}
+            members={payerOptions}
+            addable={payers}
+            pickerId={FIELD_IDS.payer}
+            error={errors.payer}
+            absent={payersAbsent}
+            tones={tones}
+            onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
+          />
 
-        <RateCard
-          id={FIELD_IDS.rate}
-          currency={currency}
-          baseCurrency={baseCurrency}
-          rate={rate}
-          total={evaluation.total}
-          manual={manual}
-          onManual={setManual}
-          manualOpen={manualOpen}
-          onManualOpen={setManualOpen}
-          today={today}
-          date={draft.date}
-          attempted={attempted}
-        />
-        <PayersCard
-          value={{ payerId: draft.payerId, payers: draft.payers }}
-          evaluation={payersEvaluation}
-          total={evaluation.total}
-          currency={currency}
-          members={payerOptions}
-          addable={payers}
-          pickerId={FIELD_IDS.payer}
-          error={errors.payer}
-          absent={payersAbsent}
-          tones={tones}
-          onChange={(next: PaidBy) => patch({ payerId: next.payerId, payers: next.payers })}
-        />
-
-        {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
+          {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
             changed here. New refunds start from Refund on a saved expense. */}
-        {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
+          {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
 
-        <SplitSection
-          draft={draft}
-          evaluation={evaluation}
-          state={state}
-          meId={ctx.memberId}
-          currency={currency}
-          today={today}
-          presets={presets}
-          livePreset={livePreset}
-          application={application}
-          error={footer.blocked ? null : errors.split}
-          onChange={changeSplit}
-          onChoosePreset={choosePreset}
-          onSavePreset={savePreset}
-          onOpenItems={() => setView('items')}
-          scan={
-            expense || scan !== undefined ? null : (
-              <ScanEntry location={location} row onPark={park} />
-            )
-          }
-        />
+          <SplitSection
+            draft={draft}
+            evaluation={evaluation}
+            state={state}
+            meId={ctx.memberId}
+            currency={currency}
+            today={today}
+            presets={presets}
+            livePreset={livePreset}
+            application={application}
+            error={footer.blocked ? null : errors.split}
+            onChange={changeSplit}
+            onChoosePreset={choosePreset}
+            onSavePreset={savePreset}
+            onOpenItems={() => setView('items')}
+            scan={
+              expense || scan !== undefined ? null : (
+                <ScanEntry location={location} row onPark={park} />
+              )
+            }
+          />
 
-        <PhotoSection
-          groupId={ctx.groupId}
-          memberId={ctx.memberId}
-          state={state}
-          ownerType="expense"
-          ownerId={photoOwnerId}
-          draft
-          discardOnLeave={false}
-          held={held}
-        />
+          <PhotoSection
+            groupId={ctx.groupId}
+            memberId={ctx.memberId}
+            state={state}
+            ownerType="expense"
+            ownerId={photoOwnerId}
+            draft
+            discardOnLeave={false}
+            held={held}
+            coming={scan?.kept}
+          />
 
-        {inactiveNames.length > 0 ? (
-          <Notice role="status" id="inactive-warning">
-            {t.expenses.inactiveWarning(
-              joinNames(inactiveNames),
-              inactiveNames.length,
-              formatShortDate(draft.date, today),
-            )}
-          </Notice>
-        ) : null}
+          {inactiveNames.length > 0 ? (
+            <Notice role="status" id="inactive-warning">
+              {t.expenses.inactiveWarning(
+                joinNames(inactiveNames),
+                inactiveNames.length,
+                formatShortDate(draft.date, today),
+              )}
+            </Notice>
+          ) : null}
 
-        <SaveFooter
-          attempted={attempted}
-          valid={evaluation.valid}
-          failed={failed}
-          rateBlocked={rateBlocked}
-          busy={busy}
-          errors={errors}
-          footer={footer}
-          editing={expense !== undefined}
-        />
-      </form>
+          <SaveFooter
+            attempted={attempted}
+            valid={evaluation.valid}
+            failed={failed}
+            rateBlocked={rateBlocked}
+            busy={busy}
+            errors={errors}
+            footer={footer}
+            editing={expense !== undefined}
+          />
+        </form>
+      </ScanFrame>
     </section>
   );
 }

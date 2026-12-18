@@ -142,6 +142,9 @@ export default function ItemsView(props: ItemsViewProps) {
                 setOpenState(null);
                 props.onChange(toggled(tidy(items), id, chosenId, members));
               }}
+              people={rowPeople(desk.desk !== undefined, members, (id, memberId) =>
+                props.onChange(toggled(tidy(items), id, memberId, members)),
+              )}
             />
             <li>
               <AddRow label={c.add} disabled={atLimit} onClick={add} />
@@ -237,6 +240,7 @@ function OpenItem(
           tones={props.tones}
           presets={props.presets}
           onPatch={props.onPatch}
+          chips={desk.desk !== undefined}
         />
       }
       onPatch={props.onPatch}
@@ -372,8 +376,10 @@ function ItemRows(props: {
   desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
+  /** On a wide window: every member's initials on each row, one tap gives or takes the item. */
+  people: RowPeople | undefined;
 }) {
-  const { currency, desk } = props;
+  const { currency, desk, people } = props;
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -388,8 +394,30 @@ function ItemRows(props: {
       onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
+      people={
+        people === undefined
+          ? undefined
+          : { members: people.members, onToggle: (memberId) => people.onToggle(line.id, memberId) }
+      }
     />
   ));
+}
+
+/** Past this many members the row toggles would squeeze the item's name: rows show avatars. */
+const ROW_PEOPLE = 6;
+
+/** The row toggles on a wide window, with few enough members to fit beside the name. */
+function rowPeople(
+  wide: boolean,
+  members: readonly MemberOption[],
+  onToggle: RowPeople['onToggle'],
+): RowPeople | undefined {
+  return wide && members.length <= ROW_PEOPLE ? { members, onToggle } : undefined;
+}
+
+interface RowPeople {
+  members: readonly MemberOption[];
+  onToggle: (lineId: string, memberId: string) => void;
 }
 
 /** How a row shows on a wide window: open beside the list, or under the pointer. */
@@ -510,6 +538,7 @@ function ItemLine(props: {
   onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
   onEdit: () => void;
+  people: { members: readonly MemberOption[]; onToggle: (memberId: string) => void } | undefined;
 }) {
   const { line } = props;
   const c = t.sheets.items;
@@ -548,11 +577,29 @@ function ItemLine(props: {
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
         </button>
-        <span className="items-view__avatars" aria-hidden="true">
-          {line.assignees.map((id) => (
-            <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
-          ))}
-        </span>
+        {props.people === undefined ? (
+          <span className="items-view__avatars" aria-hidden="true">
+            {line.assignees.map((id) => (
+              <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
+            ))}
+          </span>
+        ) : (
+          <span role="group" aria-label={c.whoHad(line.name)} className="items-view__toggles">
+            {props.people.members.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="items-view__toggle"
+                aria-pressed={line.assignees.includes(m.id)}
+                aria-label={m.name}
+                title={m.name}
+                onClick={() => props.people?.onToggle(m.id)}
+              >
+                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+              </button>
+            ))}
+          </span>
+        )}
         <button
           type="button"
           className="items-view__price"

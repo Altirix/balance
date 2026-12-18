@@ -387,6 +387,11 @@ export const scan = {
     compareDevice: 'Compare with on-device OCR',
     compareServer: 'Compare with the LLM',
     compareSub: 'Read it again, side by side',
+    keptBadge: 'Scan',
+    keptTile: (n: number, total: number) =>
+      total === 1
+        ? 'The scanned receipt, kept when you save'
+        : `Scanned receipt picture ${n} of ${total}, kept when you save`,
     items: 'Items',
     charges: 'Charges',
     footer: 'Items',
