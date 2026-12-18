@@ -227,7 +227,6 @@ function LiveView({
       {target.kind === 'pan' ? (
         <ModePicker mode={mode} disabled={phase !== 'ready'} onMode={onMode} />
       ) : null}
-      <p className="field__hint">{introText(retaking, sweeping)}</p>
       {notice !== null ? <Notice role="status">{notice}</Notice> : null}
       {scanner.lowResolution ? (
         <p className="field__hint scan-camera__warn" data-testid="camera-lowres">
@@ -264,6 +263,7 @@ function LiveView({
         hasPieces={pieces.length > 0}
         onReview={onReview}
       />
+      <p className="field__hint">{introText(retaking, sweeping)}</p>
       {!sweeping ? (
         <label className="scan-camera__auto">
           <input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />

@@ -149,20 +149,20 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "scan-desk-item.dark": {
-      "max": 22,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "max": 11,
+      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk-item.light": {
-      "max": 17,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "max": 10,
+      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk.dark": {
-      "max": 19,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "max": 11,
+      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk.light": {
-      "max": 11,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs. Read from drawn photos by the real reader: the score moved by up to 3.2 points between two CI runs (receipt pane and photo strips), so the limit sits in the middle of both runs until the shot waits for a steady pane."
+      "max": 10,
+      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-receipt.dark": {
       "max": 16,

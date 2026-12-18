@@ -163,11 +163,17 @@
 /* Guided receipt camera: the live picture with the paper outline, the guidance, the controls,
    and the strip of photos. The picture keeps its shape (contain), and the outline uses the same
    shape (viewBox with meet), so the two line up at any size. Portrait first. */
+.scan-camera {
+  --scan-camera-chrome: 16rem;
+}
+
 .scan-camera__stage {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
-  max-height: 60vh;
+  /* The picture shrinks to the room left under the header, the mode, the guidance and the
+     buttons, so Start and Done show without scrolling (the how-to sits below them). */
+  max-height: max(220px, calc(100dvh - var(--size-header-space) - var(--scan-camera-chrome)));
   overflow: hidden;
   border-radius: var(--radius-md);
   background: #000;

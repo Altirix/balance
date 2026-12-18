@@ -218,7 +218,8 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await expect(page.getByRole('button', { name: 'Open items' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Choosing items for' })).toBeVisible();
   const tea = page.getByRole('button', { name: /^Tea, / });
-  await tea.click();
+  // The row's start, by its tick: the member toggles sit on the row too.
+  await tea.click({ position: { x: 12, y: 12 } });
   await expect(tea).toHaveAttribute('aria-pressed', 'true');
 
   // Edit opens the item beside the form, which stays on screen.

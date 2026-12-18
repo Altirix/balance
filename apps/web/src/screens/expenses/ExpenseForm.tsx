@@ -1,4 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from '../../app/router';
 import { navigateUp, originState } from '../../features/navigation/up';
 import type { ExpenseRecord } from '@balance/core';
@@ -45,7 +54,7 @@ import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
 import { SplitSection } from './SplitSection';
-import { FormDesk, useFormDesk } from '../scan/FormDesk';
+import { useFormDesk } from '../scan/form-desk';
 import { type ScanStep } from './scan-step';
 import {
   changeDraftDate,
@@ -70,7 +79,7 @@ const NewCategoryView = lazy(() =>
   import('./NewCategoryView').then((m) => ({ default: m.NewCategoryView })),
 );
 import { NotFound } from './NotFound';
-import type { SplitDraft } from '../../features/expenses/split-draft';
+import type { ItemLineDraft, SplitDraft } from '../../features/expenses/split-draft';
 import {
   applyPresetToExpense,
   createPreset,
@@ -117,6 +126,18 @@ export function EditExpense() {
     return <Navigate to={`/expenses/${record.id}`} replace />;
   }
   return <ExpenseForm key={record.id} ctx={ctx} expense={record} />;
+}
+
+/** On a wide window a scan's form sits in its desk frame, beside the receipt. */
+function ScanFrame(props: {
+  frame: ScanStep['frame'] | undefined;
+  lines: readonly ItemLineDraft[];
+  onLine: () => void;
+  children: ReactNode;
+}) {
+  return props.frame === undefined
+    ? props.children
+    : props.frame(props.children, props.lines, props.onLine);
 }
 
 interface ExpenseFormProps {
@@ -184,8 +205,8 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     [draft, currency, groupMemberIds, openReceipt],
   );
   const today = dateInZone(ctx.timeZone);
-  // A scan's form on a wide window: the receipt and the open item beside it (FormDesk).
-  const deskForm = useFormDesk(scan?.desk !== undefined);
+  // A scan's form on a wide window: the receipt and the open item beside it (ScanFormDesk).
+  const deskForm = useFormDesk(scan?.frame !== undefined);
   const tones = useMemo(() => memberTones(state), [state]);
   const payersAbsent = useMemo(() => {
     const ids = payerIdsOf({ payerId: draft.payerId, payers: draft.payers }, []);
@@ -382,31 +403,39 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     draft.amount.trim() === '',
   );
   return (
-    <FormDesk on={deskForm}>
-      <section aria-labelledby="screen-title">
-        <PageHeader
-          title={expense ? t.common.editExpense : f.titleAdd}
-          backLabel={t.common.back}
-          {...(scan === undefined
-            ? { backTo: expense ? `/expenses/${expense.id}` : '/expenses' }
-            : { onBack: scan.onBack })}
-          action={
-            scan !== undefined ? (
-              <ScanEntry location={location} onBack={scan.onBack} />
-            ) : expense ? (
-              <DeleteAction
-                groupId={ctx.groupId}
-                memberId={ctx.memberId}
-                state={state}
-                record={expense}
-                today={today}
-              />
-            ) : (
-              <ScanEntry location={location} onPark={park} />
-            )
-          }
-        />
+    <section aria-labelledby="screen-title">
+      <PageHeader
+        title={expense ? t.common.editExpense : f.titleAdd}
+        backLabel={t.common.back}
+        {...(scan === undefined
+          ? { backTo: expense ? `/expenses/${expense.id}` : '/expenses' }
+          : { onBack: scan.onBack })}
+        action={
+          scan !== undefined ? (
+            <ScanEntry location={location} onBack={scan.onBack} />
+          ) : expense ? (
+            <DeleteAction
+              groupId={ctx.groupId}
+              memberId={ctx.memberId}
+              state={state}
+              record={expense}
+              today={today}
+            />
+          ) : (
+            <ScanEntry location={location} onPark={park} />
+          )
+        }
+      />
 
+      <ScanFrame
+        frame={scan?.frame}
+        lines={draft.split.items.lines}
+        onLine={lineOpener(
+          deskForm,
+          () => setView('items'),
+          () => changeSplit({ ...draft.split, method: 'item' }),
+        )}
+      >
         <form className="stack" onSubmit={(e) => void save(e)} noValidate>
           {expense === undefined ? null : (
             <RefundedNote state={state} expense={expense} today={today} />
@@ -511,6 +540,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
             draft
             discardOnLeave={false}
             held={held}
+            coming={scan?.kept}
           />
 
           {inactiveNames.length > 0 ? (
@@ -534,9 +564,17 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
             editing={expense !== undefined}
           />
         </form>
-      </section>
-    </FormDesk>
+      </ScanFrame>
+    </section>
   );
+}
+
+/**
+ * What a tap on a read line of the receipt does besides opening its item: on a scan's form with
+ * the items in place, show the Items tab; otherwise open Assign items.
+ */
+function lineOpener(inPlace: boolean, openItems: () => void, itemsTab: () => void) {
+  return inPlace ? itemsTab : openItems;
 }
 
 /** The draft with a new item split; the amount follows a receipt total given, as Done does. */

@@ -28,6 +28,13 @@ export interface ScanStep {
   peekOf: (line: ItemLineDraft) => ReactNode;
   /** On a wide window, the whole receipt beside Assign items (board ScanItemsDeskAssign). */
   desk: ScanDesk;
+  /** The receipt pictures the save will keep, as tiles shown first under Photos. */
+  kept?: { count: number; tiles: ReactNode } | undefined;
+  /**
+   * The form in the scan's frame: on a wide window, beside the receipt (board ScanItemsDeskForm),
+   * where a tap on a read line calls `onLine`.
+   */
+  frame: (form: ReactNode, lines: readonly ItemLineDraft[], onLine: () => void) => ReactNode;
 }
 
 /** The receipt pane and the places of the open item, for Assign items on a wide window. */

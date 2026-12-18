@@ -1569,9 +1569,15 @@ const DESK_SCAN: Record<string, Reach> = {
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);
   },
-  'scan-desk-assign': async (page) => {
+  'scan-desk-form': async (page) => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Use these items' }).click();
+    // New expense keeps the receipt on the left, and the picture it keeps first under Photos.
+    await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
+    await page.locator('.receipt-pane').waitFor();
+    await picturesReady(page);
+  },
+  'scan-desk-assign': async (page) => {
     // A wide window gives out the items in the form: no Assign items screen.
     await page.getByRole('button', { name: 'Change Croissant' }).click();
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();

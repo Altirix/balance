@@ -99,6 +99,7 @@ export const sheets = {
     of: 'of',
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,
     nobody: 'no one yet',
+    whoHad: (name: string) => `Who had ${name}`,
     shared: (names: string) => `shared by ${names}`,
     done: 'Done',
     summary: 'Items so far',

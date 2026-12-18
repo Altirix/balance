@@ -388,7 +388,8 @@ test('on a wide window a magnifying glass follows the mouse and shows a whole re
   await expect(lens).toBeVisible();
   const onLine = await lens.locator('.magnifier__rim').boundingBox();
   expect(onLine!.width).toBeGreaterThan(line.width);
-  expect(onLine!.width).toBeLessThanOrEqual(pane.width + 2);
+  // At most the receipt's width and the rim; boxes come in sub-pixels, so a hair over counts.
+  expect(onLine!.width).toBeLessThanOrEqual(pane.width + 2 + 0.01);
   expect(onLine!.y).toBeLessThan(line.y + line.height / 2);
   expect(onLine!.y + onLine!.height).toBeGreaterThan(line.y + line.height / 2);
   // The line under it can still be clicked through the lens.

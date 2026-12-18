@@ -171,3 +171,46 @@
 .items-view__sum .items-view__over {
   color: var(--color-error);
 }
+
+/* On a wide window each row has every member's initials (board ScanItemsDeskAssign): a toned disc
+   had the item, a dashed ring did not; one tap gives or takes it. */
+.items-view__toggles {
+  display: flex;
+  gap: var(--space-1);
+  /* Between the toggles a click falls through to the row, which ticks the chosen person. */
+  pointer-events: none;
+}
+
+.items-view__toggle {
+  display: flex;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.items-view__toggle .member-avatar {
+  width: 26px;
+  height: 26px;
+  font-size: var(--text-2xs);
+}
+
+.items-view__toggle[aria-pressed='false'] .member-avatar {
+  border: 1.5px dashed var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.items-view__toggle:hover .member-avatar {
+  border-color: var(--color-text-muted);
+}
+
+/* Who had it on a wide window: every member as a chip, wrapping. */
+.item-who__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
