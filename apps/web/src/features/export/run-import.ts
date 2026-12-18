@@ -235,13 +235,6 @@ export interface PhotoRestoreDeps extends ImportDeps {
 }
 
 /**
- * The photos of a backup restore, after `runImport` replayed the history: each file is stored on
- * this device as a waiting photo with the IDs of the plan, the upload queue sends the files, and
- * their `attachment.added` events go out like the rest of the history. A retry with the same plan
- * stores nothing twice and sends the same IDs. Photos the run cannot send stay queued, and the app
- * sends them later on its own. Reports `onProgress(done, total)` over the files.
- */
-/**
  * How long a restore waits before the next run of the upload queue: until the latest retry time
  * of its photos after a rate limit or server error (the queue stopped on it), else the soonest.
  */
@@ -258,6 +251,13 @@ function retryWait(
   return Math.max(BUSY_WAIT_MS, at - now);
 }
 
+/**
+ * The photos of a backup restore, after `runImport` replayed the history: each file is stored on
+ * this device as a waiting photo with the IDs of the plan, the upload queue sends the files, and
+ * their `attachment.added` events go out like the rest of the history. A retry with the same plan
+ * stores nothing twice and sends the same IDs. Photos the run cannot send stay queued, and the app
+ * sends them later on its own. Reports `onProgress(done, total)` over the files.
+ */
 export async function restorePhotos(
   plan: Pick<ImportPlan, 'groupId' | 'photos'>,
   /** Checked photo files by the attachment ID of the file (`matchBackupPhotos`). */

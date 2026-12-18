@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { MemberLinksResponse, SecurityLogResponse, type MemberLinkInfo } from '@balance/schema';
-import { call, getGroup, groupPath, type GroupAuth } from '../../api/client';
+import { call, getGroup, groupAuth, groupPath } from '../../api/client';
 import type { GroupRow } from '../../db/schema';
 import { createStore } from '../../state/create-store';
 import { syncInputs } from '../../state/sync-status';
@@ -16,11 +16,6 @@ const links = createStore<Readonly<Record<string, MemberLinksResponse>>>({});
 const EMPTY: MemberLinksResponse = { member_links: [], acting_member_id: null, admins: [] };
 
 type GroupRef = Pick<GroupRow, 'group_id' | 'token' | 'grant'>;
-
-/** The credentials of a stored group. */
-function groupAuth(group: Pick<GroupRow, 'token' | 'grant'>): GroupAuth {
-  return { token: group.token, grant: group.grant ?? null };
-}
 
 const keep = (groupId: string, next: MemberLinksResponse) =>
   links.set((all) => ({ ...all, [groupId]: next }));

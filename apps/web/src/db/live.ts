@@ -18,8 +18,17 @@ function deliver(stores: Stores): void {
   for (const listener of listeners) listener(stores);
 }
 
-channel?.addEventListener('message', (event: MessageEvent<string[]>) => {
-  deliver(new Set(event.data));
+/** Store names from a message of another tab, or null for a message of any other shape. */
+function storesOf(data: unknown): Stores | null {
+  return Array.isArray(data) && data.every((name) => typeof name === 'string')
+    ? new Set(data)
+    : null;
+}
+
+// Another tab of the app sends the names of the stores it changed. Anything else is dropped.
+channel?.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const stores = storesOf(event.data);
+  if (stores !== null) deliver(stores);
 });
 // Node (tests) would otherwise keep running for the channel.
 (channel as { unref?: () => void } | null)?.unref?.();

@@ -74,7 +74,7 @@ export function parseBlock(block: string): StreamMessage {
 
 /**
  * Reads a stream body as Server-Sent Events, block by block. Handles `\n`, `\r\n` and `\r` line
- * ends and blocks split across chunks. Throws `SseFormatError` for a block that is too long or a
+ * ends and blocks split across chunks. Throws `SseFormatError` for a block that is too long (whole or unfinished) or a
  * `head` without a valid seq.
  */
 export async function* readEventStream(
@@ -92,11 +92,15 @@ export async function* readEventStream(
       carry = !done && text.endsWith('\r') ? '\r' : '';
       if (carry !== '') text = text.slice(0, -1);
       buffer += text.replace(/\r\n?/g, '\n');
-      for (let i = buffer.indexOf('\n\n'); i >= 0; i = buffer.indexOf('\n\n')) {
-        const block = buffer.slice(0, i);
-        buffer = buffer.slice(i + 2);
+      let start = 0;
+      for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n', start)) {
+        // A whole block can arrive in one chunk: it has the same limit as an unfinished one.
+        if (end - start > SSE_MAX_BLOCK_CHARS) throw new SseFormatError();
+        const block = buffer.slice(start, end);
+        start = end + 2;
         yield parseBlock(block);
       }
+      buffer = buffer.slice(start);
       if (done) return;
       if (buffer.length > SSE_MAX_BLOCK_CHARS) throw new SseFormatError();
     }
