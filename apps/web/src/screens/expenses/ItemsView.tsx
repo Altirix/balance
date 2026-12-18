@@ -3,6 +3,7 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
@@ -459,16 +460,14 @@ function People(props: {
       </p>
       <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
         {props.members.map((m) => (
-          <button
+          <MemberChip
             key={m.id}
-            type="button"
-            className="items-view__person"
+            name={m.name}
+            tone={props.tones.get(m.id) ?? 0}
+            text={m.id === props.meId ? c.you : m.name}
             aria-pressed={m.id === props.chosenId}
             onClick={() => props.onChoose(m.id)}
-          >
-            <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-            {m.id === props.meId ? c.you : m.name}
-          </button>
+          />
         ))}
       </div>
     </>

@@ -35,34 +35,6 @@
   scrollbar-width: none;
 }
 
-.items-view__person {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 var(--space-4) 0 var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.items-view__person .member-avatar {
-  width: 32px;
-  height: 32px;
-  font-size: var(--text-2xs);
-}
-
-.items-view__person[aria-pressed='true'] {
-  border-color: var(--color-text);
-  background: var(--color-text);
-  color: var(--color-surface);
-}
-
 .items-view__sum {
   margin: 0;
   color: var(--color-text-muted);
