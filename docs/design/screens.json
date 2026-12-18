@@ -277,8 +277,12 @@
           "name": "Edits"
         },
         {
-          "role": "heading",
+          "role": "region",
           "name": "/^What changed · /"
+        },
+        {
+          "role": "button",
+          "name": "/^Undo this change/"
         }
       ]
     },

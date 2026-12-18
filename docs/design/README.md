@@ -737,8 +737,8 @@ Route `/activity` · a desktop window: the newest change in the side column
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivity.png" width="320" alt="Board DesktopActivity"></td><td><img src="app/light/desktop/activity-desktop.webp" width="320" alt="App, activity-desktop, light"></td><td>2.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDark.png" width="320" alt="Board DesktopActivityDark"></td><td><img src="app/dark/desktop/activity-desktop.webp" width="320" alt="App, activity-desktop, dark"></td><td>2.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivity.png" width="320" alt="Board DesktopActivity"></td><td><img src="app/light/desktop/activity-desktop.webp" width="320" alt="App, activity-desktop, light"></td><td>2.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDark.png" width="320" alt="Board DesktopActivityDark"></td><td><img src="app/dark/desktop/activity-desktop.webp" width="320" alt="App, activity-desktop, dark"></td><td>2.2%</td></tr>
 </table>
 
 ### activity

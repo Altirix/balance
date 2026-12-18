@@ -49,7 +49,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 48 files: screens/account (5), screens/activity, screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 47 files: screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -590,7 +590,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `Money`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/balances (2), screens/expenses (2), screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
