@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  addEveryoneToSplit,
   addExpense,
   expectBalances,
   expenseRow,
@@ -81,6 +82,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
     .click();
   await a.page.getByLabel('Amount', { exact: true }).fill('40.00');
   await a.page.getByLabel('Description').fill('Cleaning');
+  await addEveryoneToSplit(a.page);
   const split = a.page.getByRole('list', { name: 'People in the split' });
   await expect(split).toContainText('Ben');
   await expect(split).not.toContainText('Chloe');

@@ -240,11 +240,17 @@ export async function openAddExpense(page: Page): Promise<void> {
   await clickAddExpense(page);
 }
 
-/** Opens Add expense and types the amount and the description. The caller saves. */
+/** A new expense starts with nobody in the split: the Everyone chip adds all who can join. */
+export async function addEveryoneToSplit(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Add everyone to the split' }).click();
+}
+
+/** Opens Add expense, types the amount and the description, and splits among everyone. */
 export async function startExpense(page: Page, title: string, amount: string): Promise<void> {
   await openAddExpense(page);
   await page.getByLabel('Amount', { exact: true }).fill(amount);
   await page.getByLabel('Description').fill(title);
+  await addEveryoneToSplit(page);
 }
 
 /** Opens Scan receipt from Add expense. */
@@ -302,6 +308,7 @@ export async function addExpense(page: Page, input: ExpenseInput): Promise<void>
   await page.getByLabel('Description').fill(input.title);
   if (input.paidBy !== undefined)
     await chooseOption(page.getByLabel('Paid by', { exact: true }), input.paidBy);
+  await addEveryoneToSplit(page);
   if (input.shares !== undefined) {
     // The split card on the form (board AddExpenseShares): no Apply step.
     await page.getByRole('tab', { name: 'Shares' }).click();
@@ -596,7 +603,7 @@ export function addDays(date: string, k: number): string {
   return new Date(Date.UTC(year, month - 1, day + k)).toISOString().slice(0, 10);
 }
 
-/** Opens Add expense, picks a currency, and fills the form. The caller saves. */
+/** Opens Add expense, picks a currency, fills the form, and splits among everyone. The caller saves. */
 export async function fillForeignExpense(
   page: Page,
   input: { title: string; amount: string; currency: string },
@@ -605,6 +612,7 @@ export async function fillForeignExpense(
   await pickCurrency(page, input.currency);
   await page.getByLabel('Amount', { exact: true }).fill(input.amount);
   await page.getByLabel('Description').fill(input.title);
+  await addEveryoneToSplit(page);
 }
 
 /** Saves the open expense form and waits for the Expenses list to show `title`. */
