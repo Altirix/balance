@@ -1,6 +1,6 @@
 import { useContext, type ReactNode, type Ref } from 'react';
 import { Link, useLocation, useNavigate } from '../app/router';
-import { panelOf } from '../features/layout/panels';
+import { isMorePage } from '../features/layout/panels';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon, CloseIcon } from './icons';
@@ -61,11 +61,11 @@ export function PageHeader({
   titleRef,
   plainTitle = false,
 }: PageHeaderProps) {
-  // In a desktop panel Back closes it: × and "Close" (components/DeskPanel.tsx). Back to a page
-  // that opens in the panel too (More's Categories from a category) stays an arrow.
+  // In a desktop panel Back closes it: × and "Close" (components/DeskPanel.tsx). Back to one of
+  // More's pages, which stays in the panel (Categories from a category), is an arrow.
   const inPanel = useContext(InPanel);
   const closes =
-    inPanel && (backTo !== undefined ? panelOf(backTo.split('?')[0] ?? '') === null : !backWithin);
+    inPanel && (backTo !== undefined ? !isMorePage(backTo.split('?')[0] ?? '') : !backWithin);
   const label = closes ? t.common.close : backLabel;
   const icon = closes ? <CloseIcon /> : <ChevronLeftIcon />;
   return (

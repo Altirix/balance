@@ -56,6 +56,11 @@ const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
   ...MORE_PAGES.map((path) => ({ path, behind: MORE, look: 'form' as const })),
 ];
 
+/** One of More's pages, which open in the panel beside the More list. */
+export function isMorePage(pathname: string): boolean {
+  return panelOf(pathname)?.behind === MORE;
+}
+
 /** The panel a path opens as on a wide window, or null when it is a page of its own. */
 export function panelOf(pathname: string): { behind: string; look: PanelLook } | null {
   return PANELS.find((p) => matchPath(p.path, pathname) !== null) ?? null;
