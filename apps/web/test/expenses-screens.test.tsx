@@ -20,7 +20,7 @@ import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus, setOnline } from '../src/state/sync-status';
-import { resetAll, expectHeading } from './helpers';
+import { addEveryoneToSplit, resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { findHeroAmount } from './hero-support';
 
@@ -66,6 +66,7 @@ describe('add expense form', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12.50');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
+    await addEveryoneToSplit();
     setOnline(false);
     const add = IDBObjectStore.prototype.add;
     vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
@@ -86,6 +87,7 @@ describe('add expense form', () => {
     await seedWithDan();
     renderAt('/group/add');
     const amount = await amountField();
+    await addEveryoneToSplit();
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     // No amount yet: Save waits, and the line above it says why (board AddExpenseNoAmount).
     const save = screen.getByRole('button', { name: e.form.save });
@@ -106,6 +108,7 @@ describe('add expense form', () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12.50');
+    await addEveryoneToSplit();
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     const field = screen.getByLabelText(en.common.description);
     expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -191,6 +194,7 @@ describe('add expense form', () => {
     const router = renderAt('/group/add');
     await userEvent.type(await amountField(), '48');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Groceries');
+    await addEveryoneToSplit();
 
     const card = screen.getByRole('list', { name: en.sheets.split.rows });
     expect(within(card).getAllByRole('listitem').map(rowText)).toEqual([
@@ -259,22 +263,26 @@ describe('add expense form', () => {
     );
   });
 
-  it('default participants follow the date: Dan joins on 15 Oct 2025', async () => {
+  it('starts with nobody in the split; Everyone adds those in the group on the date', async () => {
     await seedWithDan();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '30');
-    const card = () => screen.getByRole('list', { name: en.sheets.split.rows });
-    expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.queryByRole('list', { name: en.sheets.split.rows })).toBeNull();
+    const save = screen.getByRole('button', { name: e.form.save });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(en.sheets.expense.noPeople);
 
+    // Dan joins on 15 Oct 2025.
     await pickFormDate('2025-10-01');
-    expect(within(card()).getAllByRole('listitem').map(rowText)).toEqual([
+    expect(screen.queryByRole('list', { name: en.sheets.split.rows })).toBeNull();
+    await addEveryoneToSplit();
+    const card = screen.getByRole('list', { name: en.sheets.split.rows });
+    expect(within(card).getAllByRole('listitem').map(rowText)).toEqual([
       'Ana£10.00',
       'Ben£10.00',
       'Chloe£10.00',
     ]);
-
-    await pickFormDate('2025-10-15');
-    expect(within(card()).getAllByRole('listitem')).toHaveLength(4);
+    expect(save).toBeEnabled();
   });
 });
 
@@ -285,6 +293,7 @@ describe('split card', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), amount);
     await userEvent.type(screen.getByLabelText(en.common.description), 'Groceries');
+    await addEveryoneToSplit();
     return screen.getByRole('list', { name: c.rows });
   }
 
@@ -371,7 +380,6 @@ describe('split card', () => {
     expect(screen.queryByRole('group', { name: en.common.addAMember })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
     await userEvent.click(screen.getByRole('button', { name: c.remove('Chloe') }));
-    await userEvent.click(screen.getByRole('button', { name: en.common.addAMember }));
     const chips = within(screen.getByRole('group', { name: en.common.addAMember }));
     expect(chips.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       c.everyoneLabel,
@@ -598,6 +606,7 @@ describe('category picker', () => {
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Kayak');
+    await addEveryoneToSplit();
     await openCategorySheet(more());
     await userEvent.type(
       screen.getByRole('searchbox', { name: en.common.searchCategories }),
@@ -647,6 +656,7 @@ describe('category picker', () => {
     expect(more()).toHaveFocus();
     await userEvent.type(await amountField(), '20');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
+    await addEveryoneToSplit();
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const [event] = await outboxEvents();

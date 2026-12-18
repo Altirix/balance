@@ -111,11 +111,25 @@ export function expenseErrors(
       payers !== null && total !== null && !payers.valid
         ? payersProblem(payers, currency, true)
         : null,
-    split:
-      total !== null || draft.split.method === 'item'
-        ? splitProblem(evaluation.split, currency)
-        : null,
+    split: splitMessage(draft, evaluation, attempted, currency),
   };
+}
+
+/**
+ * The split's message. A split that has nobody yet (a new expense) says nothing until Save:
+ * people are added with the chips.
+ */
+function splitMessage(
+  draft: ExpenseDraft,
+  evaluation: ExpenseEvaluation,
+  attempted: boolean,
+  currency: string,
+): string | null {
+  if (evaluation.total === null && draft.split.method !== 'item') return null;
+  if (draft.split.method !== 'item' && draft.split.included.length === 0 && !attempted) {
+    return null;
+  }
+  return splitProblem(evaluation.split, currency);
 }
 
 /** The first field with a problem, in the order of the form. */

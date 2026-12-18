@@ -502,8 +502,8 @@
           "name": "Equal"
         },
         {
-          "role": "list",
-          "name": "People in the split"
+          "role": "group",
+          "name": "Add a member"
         }
       ]
     },

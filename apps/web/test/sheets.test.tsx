@@ -38,7 +38,9 @@ describe('full-screen sheets', () => {
     renderAt('/group/add');
     const save = await screen.findByRole('button', { name: en.expenses.form.save });
     expect(screen.queryByRole('navigation', { name: en.common.group })).not.toBeInTheDocument();
-    expect(save.closest('.form-actions')).toHaveTextContent(/^Split \d ways · enter the amount/);
+    expect(save.closest('.form-actions')).toHaveTextContent(
+      new RegExp(`^${en.sheets.expense.noPeople}`),
+    );
   });
 
   it('the group home keeps the tab bar', async () => {

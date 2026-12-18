@@ -188,11 +188,18 @@ async function scanFromForm(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Scan receipt', description: /^Take a photo/ }).click();
 }
 
-async function newExpense(page: Page, amount?: string, description?: string): Promise<void> {
+async function newExpense(
+  page: Page,
+  amount?: string,
+  description?: string,
+  everyone = true,
+): Promise<void> {
   await tab(page, 'Balances');
   await page.getByRole('link', { name: 'Add expense' }).first().click();
   if (amount !== undefined) await page.getByLabel('Amount', { exact: true }).fill(amount);
   if (description !== undefined) await page.getByLabel('Description').fill(description);
+  // A new expense starts with nobody in the split (board AddExpense); the others share it.
+  if (everyone) await page.getByRole('button', { name: 'Add everyone to the split' }).click();
 }
 
 /**
@@ -367,7 +374,7 @@ const REACH: Record<string, Reach> = {
     await tab(page, 'Balances');
   },
   'add-expense': async (page) => {
-    await newExpense(page);
+    await newExpense(page, undefined, undefined, false);
   },
   'add-expense-shares': async (page) => {
     await newExpense(page, '38.00');
@@ -504,7 +511,6 @@ const REACH: Record<string, Reach> = {
       .getByRole('button', { name: /^Remove .* from the split$/ })
       .last()
       .click();
-    await page.getByRole('button', { name: 'Add a member' }).click();
   },
   'add-expense-category': async (page) => {
     await newExpense(page);
@@ -1137,6 +1143,8 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Description').fill('Taxi');
     await pickFormDate(page, daysAgo(5));
     await chooseOption(page.getByLabel('Paid by', { exact: true }), 'Dan');
+    // Only Dan is in the group on that day (board: Split · 1 person).
+    await page.getByRole('button', { name: 'Add Dan to the split' }).click();
     await page.getByRole('button', { name: 'Save expense' }).click();
     await expenseRow(page, 'Taxi').waitFor();
     await tab(page, 'More');

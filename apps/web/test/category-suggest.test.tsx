@@ -9,7 +9,7 @@ import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
-import { resetAll } from './helpers';
+import { addEveryoneToSplit, resetAll } from './helpers';
 
 /*
  * Category suggestion in the expense form (D41): the category follows the description until the
@@ -60,6 +60,7 @@ describe('category suggestion in the expense form', () => {
   it('follows the description with a mark, and goes back to Other with no suggestion', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
     expect(chosen('Other')).toBeInTheDocument();
     expect(mark()).toBeNull();
@@ -119,6 +120,7 @@ describe('category suggestion in the expense form', () => {
   it('stops for the form once a category is picked by hand', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Tesco');
     expect(chosen('Food')).toBeInTheDocument();

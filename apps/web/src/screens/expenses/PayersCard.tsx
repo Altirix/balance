@@ -269,8 +269,8 @@ function PaidProblem(
 }
 
 /**
- * The one payer (G122): their name and the whole amount, muted while there is none, and a ▾. The
- * row is a picker: the app's dropdown over it changes who paid.
+ * The one payer (G122): their name with a ▾, which opens the app's dropdown under the name to
+ * change who paid, and the whole amount on the right, muted while there is none.
  */
 function OnePayer(props: PayersCardProps & { id: string; order: readonly string[] }) {
   const { value, members, id, currency } = props;
@@ -282,7 +282,22 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
   const errorId = `${props.pickerId}-error`;
   return (
     <li className="split-line payer-one">
-      <Who name={own?.name ?? ''} absent={props.absent} id={id} />
+      <Dropdown
+        id={props.pickerId}
+        className="payer-one__pick"
+        label={t.common.paidBy}
+        invalid={Boolean(props.error)}
+        describedBy={props.error ? errorId : undefined}
+        value={id}
+        options={options.map((o) => o.id)}
+        name={(o) => options.find((m) => m.id === o)?.name ?? ''}
+        onChange={(next) => props.onChange(replacePayer(value, id, next, props.order))}
+      >
+        <Who name={own?.name ?? ''} absent={props.absent} id={id} />
+        <span className="payer-one__caret" aria-hidden="true">
+          ▾
+        </span>
+      </Dropdown>
       <span
         className={
           props.total === null ? 'payer-one__amount payer-one__amount--none' : 'payer-one__amount'
@@ -291,20 +306,6 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
       >
         {formatAmount(Math.abs(props.total ?? 0), currency)}
       </span>
-      <span className="payer-one__caret" aria-hidden="true">
-        ▾
-      </span>
-      <Dropdown
-        id={props.pickerId}
-        className="payer-one__select"
-        label={t.common.paidBy}
-        invalid={Boolean(props.error)}
-        describedBy={props.error ? errorId : undefined}
-        value={id}
-        options={options.map((o) => o.id)}
-        name={(o) => options.find((m) => m.id === o)?.name ?? ''}
-        onChange={(next) => props.onChange(replacePayer(value, id, next, props.order))}
-      />
       {props.error ? (
         <p id={errorId} className="field__error payer-one__error">
           {props.error}
