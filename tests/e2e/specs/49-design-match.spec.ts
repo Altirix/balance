@@ -1798,12 +1798,15 @@ const RESTORED: Record<string, Reach> = {
     };
   },
   'expense-photos-desktop': async (page) => {
-    // On a wide window the Photos sheet is a large panel; the narrow sheet closes on the resize.
-    await page.setViewportSize(DESKTOP);
+    // On a wide window the Photos sheet is a large panel. The phone's sheet closes first (a
+    // resize closes it too, but not at a fixed time), then the PDF opens again at desktop size.
     const sheet = page.getByRole('dialog', { name: 'Photos' });
-    if (!(await sheet.isVisible()))
-      await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    await page.setViewportSize(DESKTOP);
+    await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
     await sheet.getByText('Page 1 of 3').waitFor();
+    await sheet.getByRole('group', { name: 'PDF, page 1 of 3' }).waitFor();
     return async () => {
       await page.setViewportSize(PHONE);
     };
