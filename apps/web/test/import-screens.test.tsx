@@ -69,9 +69,9 @@ describe('entry points', () => {
     expect(screen.queryByLabelText(s.file.label)).toBeNull();
   });
 
-  it('opens the import for a CSV dropped on a More page', async () => {
+  it.each(['/more', '/more/export'])('opens the import for a CSV dropped on %s', async (path) => {
     await seedWorld();
-    renderAt('/more');
+    renderAt(path);
     await screen.findByRole('heading', { level: 1 });
 
     dropOnWindow(fixtureFile('payments'));

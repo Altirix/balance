@@ -4457,6 +4457,42 @@
    "h": 368,
    "title": "Part: progress bar, dark",
    "page": "parts"
+  },
+  "DropData.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Drop a backup or CSV",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "DropDataDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Drop a backup or CSV, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "DropReceipt.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Drop a receipt",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "DropReceiptDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "export",
+   "title": "Drop a receipt, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 0
   }
  },
  "createdOnFiles": {
