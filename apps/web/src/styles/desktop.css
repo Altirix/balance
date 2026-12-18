@@ -35,14 +35,19 @@
   display: none;
 }
 
-/* As specific as the phone's first-child inset, which would push the title away from the name. */
-.app-shell--wide .app-header .screen-bar > .page-header__title {
+.app-shell--wide .app-header .page-header__title {
   flex: 0 1 auto;
   padding-inline-start: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   font-weight: 400;
   text-transform: lowercase;
+}
+
+/* A title first in its bar (no Back, no hidden brand: Expenses) keeps no phone inset, so it sits
+   as close to the group name as on every other screen. */
+.app-shell--wide .app-header .page-header__title:first-child {
+  padding-inline-start: 0;
 }
 
 .app-shell--wide .app-header .page-header__title::before {
