@@ -49,7 +49,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 48 files: screens/account (5), screens/activity, screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 47 files: screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -590,7 +590,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `Money`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/balances (2), screens/expenses (2), screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -744,7 +744,7 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.st
 
 <a id="part-header"></a>
 
-The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add).
+The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes up to the group list (GroupsBack).
 
 Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.page-header`, `.app-header`, `.header-tabs`.
 
@@ -766,11 +766,16 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 | `backTo?` | `string` | The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up" (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the history when the parent is the entry below, and replaces this entry otherwise. |
 | `backState?` | `unknown` | Router state given to the parent when Back has to open it again (not a pop). |
 | `onBack?` | `() => void` | For a view that is not a route: a back button that calls this instead of a link. |
+| `groupsBack?` | `boolean` | A top-level group tab: Back goes up to the group list (`GroupsBack`). |
 | `backLabel?` | `string` | Accessible name of the back button. Default "Back". |
 | `action?` | `ReactNode` | Optional trailing control (a button or link). Wraps under the title at large text sizes. |
 | `titleFocusable?` | `boolean` | Makes the h1 focusable by script (tabIndex -1) so a screen can move focus to it. |
 | `titleRef?` | `Ref<HTMLHeadingElement>` |  |
 | `plainTitle?` | `boolean` | The pill shows a kind ("Expense") and the screen draws its own h1 below (board ExpenseDetail): the pill title is then plain text, not a heading. |
+
+### `GroupsBack`
+
+[components/GroupsBack.tsx](../../apps/web/src/components/GroupsBack.tsx). 3 files: components, screens/balances, screens/summary.
 
 ### `ScreenBar`
 

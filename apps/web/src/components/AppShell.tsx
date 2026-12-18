@@ -18,7 +18,8 @@ import {
   useSideSlotState,
 } from './HeaderSlot';
 import { useWide } from '../features/layout/wide';
-import { panelOf } from '../features/layout/panels';
+import { panelOf, SCAN_PANEL } from '../features/layout/panels';
+import { setScanWhole, useScanWhole } from '../features/layout/scan-panel';
 import '../styles/desktop.css';
 
 // A screen opened as a panel on a wide window, with the screen it belongs to; loads only there.
@@ -62,7 +63,13 @@ export function AppShell({ withNav }: AppShellProps) {
   const session = useGroupSession();
   const wideWindow = useWide();
   // On a wide window some sheets open as a panel beside the screen they belong to.
-  const panel = wideWindow && withNav ? panelOf(pathname) : null;
+  const onScan = pathname === SCAN_PANEL;
+  const scanWhole = useScanWhole() && onScan;
+  const panel = wideWindow && withNav && !scanWhole ? panelOf(pathname) : null;
+  // A scan that ended (saved, left) starts in the panel next time.
+  useEffect(() => {
+    if (!onScan) setScanWhole(false);
+  }, [onScan]);
   const sheet = withNav && isSheetPath(pathname) && panel === null;
   // The history trail that Back uses to tell "pop" from "replace" (features/navigation/up.ts).
   useRecordTrail();

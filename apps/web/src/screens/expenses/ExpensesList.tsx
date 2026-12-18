@@ -45,6 +45,9 @@ export const RESTORE_LIST = { restoreList: true } as const;
 /** What the list keeps while another screen is open, so Back finds it as it was. */
 let memory: { groupId: string; y: number; limit: number; query: string } | null = null;
 
+/** How many lists are on screen. Opening a panel draws the list again while the old one is up. */
+let listsShown = 0;
+
 /** Expenses tab: newest first by day, with search and filters (board Expenses). */
 export function Expenses() {
   const ctx = useExpenseScreenContext();
@@ -52,7 +55,7 @@ export function Expenses() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.expenses} />
+        <PageHeader title={t.common.expenses} groupsBack />
       </section>
     );
   }
@@ -64,9 +67,11 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const location = useLocation();
   const asked = location.state as { restoreList?: boolean; query?: unknown } | null;
   // Beside or under a panel (an expense or payment opened from this list on a wide window) the
-  // list is drawn again: it is the same list, so it keeps its search.
+  // list is drawn again: it is the same list, so it keeps its search. A panel opened from another
+  // screen (Balances' Recently) starts a fresh list: the old search was left behind with the list.
   const behindPanel = location.pathname !== '/expenses';
-  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true || behindPanel;
+  const fromList = behindPanel && listsShown > 0;
+  const comingBack = useNavigationType() === 'POP' || asked?.restoreList === true || fromList;
   // Read once: Back returns to the same place; Summary's "See in Expenses" asks for a query.
   const [start] = useState(() => (comingBack && memory?.groupId === ctx.groupId ? memory : null));
   const [query, setQuery] = useState(
@@ -113,7 +118,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   if (rows.length === 0 && payments.length === 0) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.expenses} />
+        <PageHeader title={t.common.expenses} groupsBack />
         <EmptyState
           icon={<ReceiptIcon className="icon" />}
           title={s.empty}
@@ -131,6 +136,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     <section aria-labelledby="screen-title" aria-busy={typed !== query}>
       <PageHeader
         title={t.common.expenses}
+        groupsBack
         action={
           <ChildLink
             className="icon-button icon-button--framed header-add"
@@ -210,7 +216,11 @@ function useKeptPlace(
       scrollY.current = window.scrollY;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    listsShown += 1;
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      listsShown -= 1;
+    };
   }, []);
   // Keep what Back needs. Kept as it changes, not only when the list is left: opening a panel
   // draws the list again before this one is gone, and the new one reads it straight away.

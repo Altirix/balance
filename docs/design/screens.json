@@ -196,6 +196,21 @@
       ]
     },
     {
+      "id": "scan-panel-desktop",
+      "route": "/group/scan",
+      "state": "Scan from the desktop New expense panel: Read a receipt in the panel, Balances beside it",
+      "wide": true,
+      "boards": {
+        "light": "DesktopScanPanel",
+        "dark": "DesktopScanPanelDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Read a receipt" },
+        { "role": "button", "name": "Scan with camera" },
+        { "role": "heading", "name": "Recently" }
+      ]
+    },
+    {
       "id": "settle-up-desktop",
       "route": "/group/settle",
       "state": "a desktop window: Balances 40%, Settle up 60%",
@@ -277,8 +292,12 @@
           "name": "Edits"
         },
         {
-          "role": "heading",
+          "role": "region",
           "name": "/^What changed · /"
+        },
+        {
+          "role": "button",
+          "name": "/^Undo this change/"
         }
       ]
     },

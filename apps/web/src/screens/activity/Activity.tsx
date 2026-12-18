@@ -20,24 +20,31 @@ import {
 } from '../../features/activity';
 import {
   prepareBatchRollback,
+  prepareRemoval,
   prepareRollback,
   submitBatchRollback,
   type PreparedBatchRollback,
+  type PreparedRemoval,
   type PreparedRollback,
 } from '../../features/activity/rollback';
 import { ActivityRow, type RowAvatar } from './ActivityRow';
-import { ListSection, RollbackDialog, UndoShell } from './UndoDialog';
+import { ListSection, RemovalDialog, RollbackDialog, UndoShell } from './UndoDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ActivityIcon } from '../../components/icons';
 import { useWide } from '../../features/layout/wide';
+import { swapContent } from '../../app/screen-move';
 
 /** Entries that the feed renders first, and how many more load as its end nears the screen. */
 const PAGE_SIZE = 50;
 
-/** The confirm step that is open: an undo of one change (of the newest or not), or an import. */
+/**
+ * The confirm step that is open: an undo of one change (of the newest or not), the delete of a
+ * new item, or an import.
+ */
 type Dialog =
   | { kind: 'entity'; prepared: PreparedRollback; newest: boolean }
   | { kind: 'batch'; prepared: PreparedBatchRollback }
+  | { kind: 'remove'; prepared: PreparedRemoval }
   | null;
 
 /** Plans the undo of an entry on the state with pending changes; null when it no longer fits. */
@@ -46,6 +53,10 @@ function planUndo(model: ActivityModel, entry: ActivityEntry): Dialog {
   if (undo?.kind === 'batch') {
     const prepared = prepareBatchRollback(model.state, undo.batchId, model.timeZone);
     return prepared === null ? null : { kind: 'batch', prepared };
+  }
+  if (undo?.kind === 'remove') {
+    const prepared = prepareRemoval(model.state, undo.entityType, undo.entityId, model.timeZone);
+    return prepared === null ? null : { kind: 'remove', prepared };
   }
   if (undo?.kind !== 'available') return null;
   const prepared = prepareRollback(model.state, undo.target, model.timeZone, undo.versionAt);
@@ -98,23 +109,16 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <PageHeader title={t.common.activity} />
-      <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
-        {FILTER_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="activity-pill"
-            aria-pressed={filter === key}
-            onClick={() => {
-              setFilter(key);
-              setLimit(PAGE_SIZE);
-            }}
-          >
-            {a.filters[key]}
-          </button>
-        ))}
-      </div>
+      <PageHeader title={t.common.activity} groupsBack />
+      <FilterPills
+        filter={filter}
+        onPick={(key) =>
+          swapContent(() => {
+            setFilter(key);
+            setLimit(PAGE_SIZE);
+          })
+        }
+      />
 
       {unavailable ? (
         <p className="activity-notice" role="alert">
@@ -165,7 +169,17 @@ export function Activity() {
         </button>
       ) : null}
 
-      {who !== null && dialog?.kind === 'entity' ? (
+      {who === null ? null : <OpenDialog dialog={dialog} who={who} close={close} />}
+    </section>
+  );
+}
+
+/** The confirm step that is open, if any. */
+function OpenDialog({ dialog, who, close }: { dialog: Dialog; who: Who; close: () => void }) {
+  const a = t.activity;
+  return (
+    <>
+      {dialog?.kind === 'entity' ? (
         <RollbackDialog
           prepared={dialog.prepared}
           who={who}
@@ -175,10 +189,13 @@ export function Activity() {
           onCancel={close}
         />
       ) : null}
-      {who !== null && dialog?.kind === 'batch' ? (
+      {dialog?.kind === 'remove' ? (
+        <RemovalDialog prepared={dialog.prepared} who={who} onDone={close} onCancel={close} />
+      ) : null}
+      {dialog?.kind === 'batch' ? (
         <BatchRollbackDialog prepared={dialog.prepared} who={who} onDone={close} onCancel={close} />
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -262,4 +279,24 @@ function usePick(shown: readonly { key: string }[]) {
   const [picked, setPicked] = useState<string | null>(null);
   const current = shown.some((e) => e.key === picked) ? picked : (shown[0]?.key ?? null);
   return (key: string) => (wide ? { on: key === current, set: () => setPicked(key) } : undefined);
+}
+
+/** The filter pills above the log; a pick fades the list over to the new one. */
+function FilterPills({ filter, onPick }: { filter: FilterKey; onPick: (key: FilterKey) => void }) {
+  const a = t.activity;
+  return (
+    <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
+      {FILTER_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          className="activity-pill"
+          aria-pressed={filter === key}
+          onClick={() => onPick(key)}
+        >
+          {a.filters[key]}
+        </button>
+      ))}
+    </div>
+  );
 }

@@ -3,6 +3,7 @@ import {
   assignmentSessions,
   diffItemAssignments,
   emptyState,
+  getRecord,
   project,
   revisionsOf,
   rollbackBlockReason,
@@ -28,6 +29,8 @@ import {
   amountOf,
   categoryStateLabel,
   createdLines,
+  createdRows,
+  panelRowOf,
   diffChanges,
   entityLabel,
   entityTypeOf,
@@ -39,13 +42,15 @@ import {
 } from './lines';
 import { memberName } from '../expenses/members';
 import { categoryVisual } from '../categories/visual';
-import type {
-  ActivityEntry,
-  ActivityModel,
-  ActivityTarget,
-  EntryTile,
-  EntryUndo,
-  FilterKey,
+import {
+  REMOVABLE_TYPES,
+  type ActivityEntry,
+  type ActivityModel,
+  type ActivityTarget,
+  type EntryTile,
+  type EntryUndo,
+  type FilterKey,
+  type RemovableType,
 } from './types';
 
 const a = t.activity;
@@ -425,6 +430,23 @@ function undoOf(e: LooseEvent, located: Located | undefined, feed: Feed): EntryU
   return reason === 'NO_CHANGE' ? { kind: 'done' } : null;
 }
 
+const REMOVABLE: ReadonlySet<EntityType | null> = new Set<EntityType>(REMOVABLE_TYPES);
+const isRemovable = (type: EntityType | null): type is RemovableType => REMOVABLE.has(type);
+
+/**
+ * Undo of the change that made an expense, payment or recurring bill (a recurring run too): it
+ * deletes the item. Done once the item is deleted; none inside an import (its batch has the undo).
+ */
+function removeOf(e: LooseEvent, feed: Feed): EntryUndo | null {
+  const type = entityTypeOf(e);
+  if (!e.type.endsWith('.created') || e.batch_id !== null || !isRemovable(type)) return null;
+  const record = getRecord(feed.ctx.state, type, e.entity_id);
+  if (record === undefined) return null;
+  return record.deleted
+    ? { kind: 'done' }
+    : { kind: 'remove', entityType: type, entityId: e.entity_id };
+}
+
 const whenOf = (item: Item) =>
   (item.pending ? undefined : item.event.server_ts) ?? item.event.client_ts;
 
@@ -449,12 +471,22 @@ function entryOf(items: readonly Item[], author: string, meId: string | undefine
     amount: null,
     tile: null,
     lines: [],
+    what: '',
+    rows: [],
     conflict: null,
     filters: [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))],
     target: null,
     undo: null,
     entityId: null,
   };
+}
+
+const ACTIONS: Readonly<Record<string, string>> = a.panel.actions;
+
+/** "Added", "Edited"... by the action of an event type ("expense.created"), or ''. */
+function actionOf(type: string): string {
+  const action = type.slice(type.indexOf('.') + 1);
+  return Object.hasOwn(ACTIONS, action) ? (ACTIONS[action] ?? '') : '';
 }
 
 /** The entry of one event, from its row of the event table. */
@@ -491,9 +523,14 @@ function single(item: Item, feed: Feed): ActivityEntry {
         : null,
     tile: tileOf(type, after, ctx),
     lines: lines.map(lineText),
+    what: actionOf(e.type),
+    rows:
+      kind.lines === 'created' && type !== null && after !== undefined
+        ? createdRows(type, after, ctx)
+        : lines.map(panelRowOf),
     conflict: !item.pending && e.conflict === true ? conflictOf(e, located, ctx) : null,
     target: targetOf(e, ctx.state),
-    undo: undoOf(e, located, feed),
+    undo: undoOf(e, located, feed) ?? removeOf(e, feed),
     entityId: e.entity_id,
   };
 }

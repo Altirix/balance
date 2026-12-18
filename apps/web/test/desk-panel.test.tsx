@@ -82,17 +82,46 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
   });
 
+  it('starts a clean list beside an expense opened from Balances, not the search left earlier', async () => {
+    const router = renderAt('/expenses');
+    const box = await screen.findByRole('searchbox', { name: en.expenses.list.search });
+    await userEvent.type(box, 'is:payment');
+    await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+    await userEvent.click(screen.getAllByRole('link', { name: en.common.balances })[0]!);
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+    // Recently on Balances lists the expense (board Desktop).
+    const recent = await screen.findByRole('region', { name: en.summary.desk.recently });
+    await userEvent.click(within(recent).getByRole('link', { name: /^Taxi/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('');
+  });
+
   it('shows the changes of the newest Activity entry in the side column, then of the picked one', async () => {
     renderAt('/activity');
     const changed = await screen.findByRole('region', { name: /^What changed · / });
-    expect(within(changed).getByText(/^New expense /)).toBeInTheDocument();
+    expect(within(changed).getByRole('heading', { name: 'Taxi' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /created the group/ }));
     await vi.waitFor(() =>
-      expect(screen.getByRole('region', { name: /^What changed · / })).not.toHaveTextContent(
-        /New expense/,
-      ),
+      expect(
+        within(screen.getByRole('region', { name: /^What changed · / })).queryByRole('heading', {
+          name: 'Taxi',
+        }),
+      ).toBeNull(),
     );
     expect(screen.getAllByRole('region', { name: /^What changed · / })).toHaveLength(1);
+  });
+
+  it('shows the picked change as the Expense detail parts, with its undo and the expense link', async () => {
+    renderAt('/activity');
+    const card = await screen.findByRole('region', { name: /^What changed · / });
+    const field = (label: string) => within(card).getByText(label).nextElementSibling;
+    expect(field(en.common.paidBy)).toHaveTextContent('Ana');
+    expect(field(en.activity.panel.card.what)).toHaveTextContent(en.activity.panel.actions.created);
+    expect(within(card).getByRole('link', { name: /Taxi/ })).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: /^Undo this change/ }));
+    expect(
+      await screen.findByRole('dialog', { name: en.activity.undo.remove.title.expense }),
+    ).toBeInTheDocument();
   });
 
   it('puts By category and By member of Summary in the side column', async () => {

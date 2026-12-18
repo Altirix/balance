@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { InPanel } from '../../components/HeaderSlot';
+import { useScanPlace } from '../../features/layout/scan-panel';
 import { useGoUp } from '../../features/navigation/up';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useGroupSession } from '../../group/session';
 import { useReaderState } from '../../features/scan/ocr/device';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import { photosInMemory } from '../../features/scan/results';
-import { useScanSession, type ScanEnv } from '../../features/scan/session';
+import { handOverScan, useScanSession, type ScanEnv } from '../../features/scan/session';
 import { browserCamera } from '../../features/scan/camera/browser';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { CameraView } from './CameraView';
@@ -51,6 +53,11 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   // Their decodes stay for the peeks while the flow is open. A picture that is replaced, "Start
   // over", and leaving the screen close them at once.
   useHeldPictures([...snapshot.prepared.values()].map((p) => p.image));
+
+  // A read receipt needs the whole window on a wide one; until then the scan sits in the panel.
+  // The move opens the screen again in its new place, which carries on with this session.
+  const read = phase.kind === 'review' || phase.kind === 'form' || phase.kind === 'compare';
+  useScanPlace(read, useContext(InPanel), () => handOverScan(session));
 
   // The heading takes focus when the view changes, so a screen reader hears the new view.
   useEffect(() => {

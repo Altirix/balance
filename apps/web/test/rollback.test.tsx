@@ -316,8 +316,79 @@ describe('undo in the activity log', () => {
   });
 });
 
+describe('undo a new expense, payment or recurring bill', () => {
+  const r = u.remove;
+
+  async function confirmRemove(sentence: string, title: string) {
+    await userEvent.click(await findUndo(sentence));
+    const dialog = await screen.findByRole('dialog', { name: title });
+    await userEvent.click(within(dialog).getByRole('button', { name: r.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+
+  it('deletes an expense a recurring bill added, and shows the balances after', async () => {
+    const log = new LogBuilder();
+    log.createGroup();
+    const water = log.expense('Water', 3000, 'Ana', ['Ana', 'Ben'], { author: null });
+    await log.save();
+    renderActivity();
+
+    await userEvent.click(await findUndo('Balance added Water'));
+    const dialog = await screen.findByRole('dialog', { name: r.title.expense });
+    expect(dialog).toHaveTextContent(r.body('Water'));
+    expect(dialog).toHaveTextContent('Ana: \u2212£ 15.00');
+    expect(dialog).toHaveTextContent('Ben: +£ 15.00');
+    await userEvent.click(within(dialog).getByRole('button', { name: r.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect((await loadState(log.groupId)).expenses[water.entity_id]?.deleted).toBe(true);
+    expect((await outboxEvents()).map((e) => e.type)).toEqual(['expense.deleted']);
+    // The delete has its own undo, and the add is marked as undone.
+    await waitFor(() => expect(entryOf('You deleted Water')).toBeVisible());
+    expect(within(entryOf('Balance added Water')).getByText(u.alreadyUndone)).toBeVisible();
+  });
+
+  it('deletes the refunds of an expense with it, refunds first', async () => {
+    const { log, id } = dinnerLog();
+    const refund = log.add({
+      type: 'expense.created',
+      entity_type: 'expense',
+      entity_id: '00000000-0000-7000-8000-0000000000bb',
+      payload: {
+        ...log.expensePayload('Dinner refund', -1000, 'Ana', ['Ana', 'Ben'], -500),
+        refund_of: id,
+      },
+      ts: '2025-11-24T09:00:00.000Z',
+    });
+    await log.save();
+    renderActivity();
+
+    await userEvent.click(await findUndo('You added Dinner'));
+    const dialog = await screen.findByRole('dialog', { name: r.title.expense });
+    expect(dialog).toHaveTextContent(r.refunds(1));
+    await userEvent.click(within(dialog).getByRole('button', { name: r.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const events = await outboxEvents();
+    expect(events.map((e) => e.entity_id)).toEqual([refund.entity_id, id]);
+    const state = await loadState(log.groupId);
+    expect(state.expenses[id]?.deleted).toBe(true);
+    expect(state.expenses[refund.entity_id]?.deleted).toBe(true);
+  });
+
+  it('deletes a new payment', async () => {
+    const log = new LogBuilder();
+    log.createGroup();
+    const paid = log.settlement('Ben', 'Ana', 1500);
+    await log.save();
+    renderActivity();
+    await confirmRemove('You recorded a payment', r.title.settlement);
+    expect((await loadState(log.groupId)).settlements[paid.entity_id]?.deleted).toBe(true);
+  });
+});
+
 describe('blocked undo', () => {
-  it('has no undo on first versions, group entries, and import batches', async () => {
+  it('has no undo on group entries or on the items of an import batch', async () => {
     const { log } = dinnerLog();
     const batch = 'b0000000-0000-7000-8000-000000000001';
     log.add({
@@ -337,10 +408,8 @@ describe('blocked undo', () => {
     });
     await log.save();
     renderActivity();
-    expect(await undoButton('You added Dinner')).toBeNull();
     expect(await undoButton('You imported 1 expense from Splitwise')).toBeNull();
     expect(await undoButton('You created the group Flat 12')).toBeNull();
-    // Only the edit has an undo.
     expect(await undoButton('You edited Dinner')).not.toBeNull();
   });
 
@@ -352,8 +421,12 @@ describe('blocked undo', () => {
       outbox: [],
     }).entries;
     const bySentence = (s: string) => entries.find((e) => e.sentence === s);
-    // TARGET_NOT_FOUND / no earlier version: no undo.
-    expect(bySentence('Ana added Dinner')?.undo).toBeNull();
+    // No earlier version: the undo deletes the new item.
+    expect(bySentence('Ana added Dinner')?.undo).toEqual({
+      kind: 'remove',
+      entityType: 'expense',
+      entityId: id,
+    });
     expect(bySentence('Ana edited Dinner')?.undo).toMatchObject({
       kind: 'available',
       target: { id: dinner.id, entity_id: id, entity_type: 'expense' },

@@ -11,10 +11,15 @@ export type PanelLook = 'side' | 'form';
 /** A payment opened from the Expenses list (screens/balances/Payments.tsx ExpensesPayment). */
 export const PAYMENT_FROM_EXPENSES = '/expenses/payments/:paymentId';
 
+/** The scan: Read a receipt, the camera and the reading open in the New expense panel. */
+export const SCAN_PANEL = '/group/scan';
+
 const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
   { path: PAYMENT_FROM_EXPENSES, behind: '/expenses', look: 'form' },
   { path: '/group/add', behind: '/group', look: 'form' },
   { path: '/group/settle', behind: '/group', look: 'form' },
+  // Until the receipt is read (features/layout/scan-panel.ts).
+  { path: SCAN_PANEL, behind: '/group', look: 'form' },
   { path: '/expenses/:expenseId', behind: '/expenses', look: 'side' },
   { path: '/expenses/:expenseId/edit', behind: '/expenses', look: 'form' },
 ];

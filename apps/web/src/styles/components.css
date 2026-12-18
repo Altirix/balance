@@ -387,6 +387,11 @@ a.app-brand:hover {
   flex: 1;
 }
 
+/* After Back (up to the group list) the name sits at the gap, as a title after Back does. */
+.screen-bar > .screen-bar__back + .app-brand {
+  padding-inline-start: 0;
+}
+
 /* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
 .header-add .icon {
   width: 20px;
@@ -869,7 +874,14 @@ button.more__row:hover {
   margin-top: var(--space-3);
 }
 
-/* The banners of the column. Empty (no banner) it takes no room. */
+/* The banners of the column: clear of the header pill above, with the same gap between
+   stacked banners as the board (HeaderNotices). Empty (no banner) it takes no room. */
+.app-notices {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+
 .app-notices:empty {
   display: none;
 }

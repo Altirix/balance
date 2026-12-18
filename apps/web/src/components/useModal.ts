@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { leaveSheet } from './sheet-leave';
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -36,12 +37,14 @@ export function useModal<T extends HTMLElement = HTMLButtonElement>(
     const opener = document.activeElement as HTMLElement | null;
     const back = returnRef?.current ?? opener;
     const root = document.documentElement;
+    const leave = leaveSheet(rootRef.current);
     openModals += 1;
     root.classList.add(OPEN_CLASS);
     keepRef.current?.focus({ preventScroll: true });
     return () => {
       openModals -= 1;
       if (openModals === 0) root.classList.remove(OPEN_CLASS);
+      leave();
       if (back !== null && back.isConnected) back.focus();
     };
     // Runs once per open: the opener is the element focused at that moment.

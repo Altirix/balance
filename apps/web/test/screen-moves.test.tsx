@@ -7,6 +7,8 @@ import {
   type RouteObject,
   type RouterOptions,
 } from '../src/app/router';
+import { swapContent } from '../src/app/screen-move';
+import { toggleTheme } from '../src/features/theme/theme';
 
 /*
  * Moving between screens (app/router.tsx, styles/motion.css): each move is a view transition marked
@@ -144,5 +146,39 @@ describe('moving between screens', () => {
 
     expect(screen.getByText('Balances')).toBeInTheDocument();
     expect(document.documentElement.dataset['nav']).toBeUndefined();
+  });
+
+  it('marks a change in place (a filter, a period) as a swap', async () => {
+    const moves = fakeViewTransitions();
+    let shown = 'all';
+
+    swapContent(() => {
+      shown = 'mine';
+    });
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(moves[0]?.direction).toBe('swap');
+    expect(shown).toBe('mine');
+  });
+
+  it('changes in place at once where moves are off', () => {
+    let shown = 'all';
+
+    swapContent(() => {
+      shown = 'mine';
+    });
+
+    expect(shown).toBe('mine');
+  });
+
+  it('fades the whole page from one theme to the other', async () => {
+    const moves = fakeViewTransitions();
+    const before = document.documentElement.dataset['theme'];
+
+    toggleTheme();
+
+    await expect.poll(() => moves.length).toBe(1);
+    expect(moves[0]?.direction).toBe('theme');
+    expect(document.documentElement.dataset['theme']).not.toBe(before);
   });
 });
