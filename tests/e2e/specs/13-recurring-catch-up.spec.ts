@@ -123,6 +123,8 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   await a.page.getByRole('button', { name: 'New recurring bill' }).click();
   await a.page.getByLabel('Amount', { exact: true }).fill('90.00');
   await a.page.getByLabel('Description').fill('Rent');
+  // A new bill splits among nobody until people are added.
+  await a.page.getByRole('button', { name: 'Add everyone to the split' }).click();
   await pickFormDate(a.page, first, 'First date');
   await expect(a.page.getByRole('heading', { name: 'Next 3 dates' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();

@@ -1,3 +1,4 @@
+import type { CategoryVisual } from '../categories/visual';
 import type { ProjectionState, RollbackTarget } from '@balance/core';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
@@ -37,7 +38,8 @@ export type EntryUndo =
     }
   | { kind: 'done' }
   /** An import batch that can be undone as a whole with `batch.rolled_back` (D30). */
-  | { kind: 'batch'; batchId: string };
+  /** `restore`: a backup restored into the group, whose undo also brings its data back. */
+  | { kind: 'batch'; batchId: string; restore: boolean };
 
 /** One entry of the feed. One entry can stand for several events (a batch, a new group). */
 export interface ActivityEntry {
@@ -69,6 +71,11 @@ export interface ActivityEntry {
    * entries that are not about one expense or payment.
    */
   amount: string | null;
+  /**
+   * The tile the row leads with, as on the Expenses list: the expense's category or the payment
+   * mark. Null for entries about anything else, which show the author's avatar.
+   */
+  tile: EntryTile | null;
   /** Short facts or the field diff, all lines. */
   lines: readonly string[];
   /** Present when the server flagged a conflict (D07). */
@@ -88,3 +95,6 @@ export interface ActivityModel {
   state: ProjectionState;
   timeZone: string;
 }
+
+/** The leading tile of an entry about one expense or payment (board Activity). */
+export type EntryTile = { kind: 'category'; visual: CategoryVisual } | { kind: 'payment' };

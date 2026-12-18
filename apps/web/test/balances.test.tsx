@@ -11,7 +11,7 @@ import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
-import { resetAll, expectHeading } from './helpers';
+import { resetAll, expectHeading, chooseOption } from './helpers';
 
 const s = en.balances;
 const g = en.balances.settle;
@@ -194,6 +194,31 @@ describe('balances screen', () => {
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
   });
 
+  it('starts each balance and payment row with its member avatar, one tone per member', async () => {
+    await seedBalancesGroup({
+      ...FLAT,
+      settlements: [{ from: 'Chloe', to: 'Ana', amount: 1000, date: '2025-09-03' }],
+    });
+    renderAt('/group');
+    // The tone of the decorative avatar in the row that holds `text`.
+    const toneIn = (scope: HTMLElement, text: RegExp) =>
+      within(scope)
+        .getAllByRole('listitem')
+        .find((row) => text.test(row.textContent ?? ''))
+        ?.querySelector('.member-avatar[aria-hidden="true"]')
+        ?.getAttribute('data-tone');
+    const balances = await balancesSection();
+    // Tones follow join order, as on every other screen (memberTones).
+    expect(['Ana', 'Ben', 'Chloe'].map((n) => toneIn(balances, new RegExp(`^.${n}`)))).toEqual([
+      '0',
+      '1',
+      '2',
+    ]);
+    const payments = screen.getByRole('heading', { level: 2, name: en.common.payments });
+    // A payment shows who paid: Chloe's tone.
+    expect(toneIn(payments.closest('section')!, /Chloe paid Ana/)).toBe('2');
+  });
+
   it('shows the latest expenses in the Recently card, not a loose line', async () => {
     await seedBalancesGroup(FLAT);
     renderAt('/group');
@@ -313,8 +338,8 @@ describe('settle up', () => {
     await screen.findByLabelText(g.amountLabel);
     // Choose a payment (board SettleUpPick): another pair than the suggested ones.
     await user.click(screen.getByRole('button', { name: /^Choose a payment/ }));
-    await user.selectOptions(screen.getByLabelText(en.common.from), 'Chloe');
-    await user.selectOptions(screen.getByLabelText(en.common.to), 'Ben');
+    await chooseOption(screen.getByLabelText(en.common.from), 'Chloe', user);
+    await chooseOption(screen.getByLabelText(en.common.to), 'Ben', user);
     expect(screen.getByRole('radio', { name: /^Chloe → Ana/ })).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: g.usePayment }));
     expect(screen.getByRole('heading', { name: s.transferText('Chloe', 'Ben') })).toBeVisible();
@@ -464,7 +489,7 @@ describe('big groups', () => {
     const names = () =>
       within(section)
         .getAllByRole('listitem')
-        .map((row) => /^M\d+( \(you\))?/.exec(row.textContent ?? '')?.[0]);
+        .map((row) => within(row).getByText(/^M\d+( \(you\))?$/).textContent);
     expect(names()).toEqual(['M1', 'M3', 'M6', 'M2', 'M7']);
     // Show all sits under the card, outside the section.
     await user.click(screen.getByRole('button', { name: s.showAll(8) }));
@@ -499,7 +524,10 @@ describe('payments list', () => {
     date: `2025-09-${day}`,
   }));
 
-  it('shows the latest three and a link to all payments', async () => {
+  /** The Expenses rows of payments: "Ben paid Ana £1.00, 1 Sept". */
+  const paymentRows = () => screen.queryAllByRole('link', { name: /^Ben paid Ana .*, / });
+
+  it('shows the latest three and a link to all of them in Expenses', async () => {
     await seedBalancesGroup({ ...FLAT, settlements });
     const user = userEvent.setup();
     renderAt('/group');
@@ -508,10 +536,13 @@ describe('payments list', () => {
     expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
     expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£ 5.00'))).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: s.allPayments(5) }));
-    // The title sits in the header pill; the list is in the main landmark.
-    await screen.findByRole('heading', { name: en.common.payments, level: 1 });
-    const all = screen.getByRole('main');
-    expect(within(all).getAllByRole('link', { name: /^Open/ })).toHaveLength(5);
+    // Expenses, searched for payments: every payment and no expense.
+    await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue(
+      'is:payment',
+    );
+    await waitFor(() => expect(paymentRows()).toHaveLength(5));
+    expect(screen.getByText(/^5 payments$/)).toBeVisible();
   });
 
   it('has no All payments link for three payments or fewer', async () => {
@@ -521,16 +552,32 @@ describe('payments list', () => {
     expect(screen.queryByRole('link', { name: /^All payments/ })).not.toBeInTheDocument();
   });
 
-  it('opens one payment and goes back to the list it came from', async () => {
+  it('opens one payment from Expenses and goes back to the payments search', async () => {
     await seedBalancesGroup({ ...FLAT, settlements });
     const user = userEvent.setup();
-    renderAt('/group?payments=all');
-    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana £\u202f1.00/ }));
+    renderAt('/group');
+    await user.click(await screen.findByRole('link', { name: s.allPayments(5) }));
+    await waitFor(() => expect(paymentRows()).toHaveLength(5));
+    await user.click(screen.getByRole('link', { name: /^Ben paid Ana £\u202f1.00, / }));
     expect(await screen.findByRole('heading', { name: en.common.payment })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: s.paymentsBack }));
-    expect(
-      await screen.findByRole('heading', { name: en.common.payments, level: 1 }),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: en.common.back }));
+    await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue(
+      'is:payment',
+    );
+    await waitFor(() => expect(paymentRows()).toHaveLength(5));
+  });
+
+  it('deletes a payment opened from Expenses and goes back there', async () => {
+    await seedBalancesGroup({ ...FLAT, settlements });
+    const user = userEvent.setup();
+    renderAt('/expenses');
+    await user.click(await screen.findByRole('link', { name: /^Ben paid Ana £\u202f1.00, / }));
+    const line = s.paymentLine('Ben', 'Ana', '£\u202f1.00');
+    await user.click(await screen.findByRole('button', { name: s.deleteLabel(line) }));
+    await user.click(screen.getByRole('button', { name: s.deleteConfirm }));
+    await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
+    await waitFor(() => expect(paymentRows()).toHaveLength(4));
   });
 });
 
@@ -548,10 +595,7 @@ describe('settle up when everyone is settled', () => {
     // The newest payment (board SettleUpSettled).
     const last = screen.getByRole('region', { name: g.lastPayment });
     expect(last).toHaveTextContent(/^Last paymentChloe → Ana · .*£ 40\.00$/);
-    expect(screen.getByRole('link', { name: g.viewPayments })).toHaveAttribute(
-      'href',
-      '/group?payments=all',
-    );
+    expect(screen.getByRole('link', { name: g.viewPayments })).toHaveAttribute('href', '/expenses');
     expect(screen.queryByRole('button', { name: en.common.markAsPaid })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(g.amountLabel)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: en.common.backToBalances })).toHaveAttribute(

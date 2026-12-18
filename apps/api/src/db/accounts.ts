@@ -5,11 +5,13 @@ import {
   accountDeviceCodes,
   accountPasskeys,
   accountSessions,
+  accountSsoLinks,
   accounts,
   memberLinks,
 } from './schema/index';
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
+import { utcDate } from '../local-date';
 
 /**
  * Store of accounts (D52). Only SHA-256 hashes of sessions, pairing codes, device codes and
@@ -21,7 +23,15 @@ const MAX_SESSIONS_PER_ACCOUNT = 20;
 const MAX_PASSKEYS_PER_ACCOUNT = 20;
 
 /** Why the store refused a change. The account routes turn each into a fixed error response. */
-export type AccountRefusalReason = 'in_use' | 'passkey_limit' | 'last_passkey';
+export type AccountRefusalReason =
+  | 'in_use'
+  | 'passkey_limit'
+  | 'last_passkey'
+  | 'sso_only'
+  | 'sso_in_use'
+  | 'sso_linked'
+  | 'no_sso'
+  | 'last_way_in';
 
 export class AccountRefusal extends Error {
   constructor(readonly reason: AccountRefusalReason) {
@@ -90,12 +100,21 @@ async function insertPasskey(tx: Transaction, accountId: string, key: NewPasskey
   );
 }
 
+/** How long a session lasts and what it opens (D57). Left out: until signed out, everything. */
+export interface SessionTerms {
+  /** Last day the session works: SSO sessions go back to the provider after it. */
+  expiresOn?: string | null;
+  /** Opens the account screen only (an unlinked account on an SSO-only server). */
+  linkOnly?: boolean;
+}
+
 /** Stores the session of a device. At the cap the oldest sessions of the account go. */
-async function putSession(
+export async function putSession(
   tx: Transaction,
   accountId: string,
   sessionHash: Uint8Array,
   date: string,
+  terms: SessionTerms = {},
 ) {
   const ofAccount = eq(accountSessions.accountId, accountId);
   const [held] = await tx.select({ n: count() }).from(accountSessions).where(ofAccount);
@@ -111,7 +130,13 @@ async function putSession(
   }
   await tx
     .insert(accountSessions)
-    .values({ sessionHash, accountId, createdOn: date })
+    .values({
+      sessionHash,
+      accountId,
+      createdOn: date,
+      expiresOn: terms.expiresOn ?? null,
+      linkOnly: terms.linkOnly ?? false,
+    })
     .onConflictDoNothing();
 }
 
@@ -159,31 +184,79 @@ export async function findPasskey(
   return { ...row, transports: row.transports === '' ? [] : row.transports.split(',') };
 }
 
+/** True when the account is linked to SSO (D57), which is a way in of its own. */
+async function hasSsoLink(tx: Pick<Database, 'select'>, accountId: string): Promise<boolean> {
+  const [link] = await tx
+    .select({ id: accountSsoLinks.accountId })
+    .from(accountSsoLinks)
+    .where(eq(accountSsoLinks.accountId, accountId));
+  return link !== undefined;
+}
+
+/**
+ * The terms of a session made without SSO (passkey or recovery code). On an SSO-only server
+ * (D57) an account linked to SSO must sign in there, and an unlinked one gets a link-only session.
+ */
+async function passkeyTerms(
+  tx: Transaction,
+  accountId: string,
+  ssoOnly: boolean,
+): Promise<SessionTerms> {
+  if (!ssoOnly) return {};
+  if (await hasSsoLink(tx, accountId)) throw new AccountRefusal('sso_only');
+  return { linkOnly: true };
+}
+
 /** Records a checked sign-in: the new counter of the passkey, and the session of the device. */
 export async function storeSignIn(
   db: Database,
   key: StoredPasskey,
-  input: { counter: number; sessionHash: Uint8Array; date: string },
+  input: { counter: number; sessionHash: Uint8Array; date: string; ssoOnly: boolean },
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    const terms = await passkeyTerms(tx, key.accountId, input.ssoOnly);
     await tx
       .update(accountPasskeys)
       .set({ counter: input.counter, lastUsedOn: input.date })
       .where(eq(accountPasskeys.id, key.id));
-    await putSession(tx, key.accountId, input.sessionHash, input.date);
+    await putSession(tx, key.accountId, input.sessionHash, input.date, terms);
   });
 }
 
-/** The account of a session hash, or null. The hashes are compared in constant time. */
-export async function findSession(
+/** A session that still works on `today`, with what it opens. */
+export interface FoundSession {
+  accountId: string;
+  linkOnly: boolean;
+}
+
+/**
+ * The session of a hash, or null when there is none or it ran out (D57). The hashes are compared
+ * in constant time. A `linkOnly` session opens the account routes only.
+ */
+export async function findAccountSession(
   db: Pick<Database, 'select'>,
   sessionHash: Uint8Array,
-): Promise<string | null> {
+  today: string = utcDate(new Date()),
+): Promise<FoundSession | null> {
   const [row] = await db
     .select()
     .from(accountSessions)
     .where(eq(accountSessions.sessionHash, sessionHash));
-  return row !== undefined && tokenHashesEqual(row.sessionHash, sessionHash) ? row.accountId : null;
+  if (row === undefined || !tokenHashesEqual(row.sessionHash, sessionHash)) return null;
+  if (row.expiresOn !== null && row.expiresOn < today) return null;
+  return { accountId: row.accountId, linkOnly: row.linkOnly };
+}
+
+/**
+ * The account a session acts for in a group, or null. A `linkOnly` session acts for no one: on an
+ * SSO-only server an account must link SSO before it can change its members (D57).
+ */
+export async function findSession(
+  db: Pick<Database, 'select'>,
+  sessionHash: Uint8Array,
+): Promise<string | null> {
+  const found = await findAccountSession(db, sessionHash);
+  return found === null || found.linkOnly ? null : found.accountId;
 }
 
 /** What the owner sees of an account. */
@@ -245,7 +318,7 @@ export async function changePasskeys(
       .where(and(ofAccount, eq(accountPasskeys.id, change.remove)))
       .returning();
     if (removed.length === 0) return false;
-    if (n <= 1) throw new AccountRefusal('last_passkey');
+    if (n <= 1 && !(await hasSsoLink(tx, accountId))) throw new AccountRefusal('last_passkey');
     return true;
   });
 }
@@ -261,6 +334,7 @@ export async function recoverAccount(
     newRecoveryHash: Uint8Array;
     sessionHash: Uint8Array;
     date: string;
+    ssoOnly: boolean;
   },
 ): Promise<string | null> {
   return db.transaction(async (tx) => {
@@ -269,10 +343,13 @@ export async function recoverAccount(
       .from(accounts)
       .where(eq(accounts.recoveryHash, input.recoveryHash))
       .for('update');
-    if (row === undefined || !tokenHashesEqual(row.recoveryHash, input.recoveryHash)) return null;
+    if (row?.recoveryHash == null || !tokenHashesEqual(row.recoveryHash, input.recoveryHash)) {
+      return null;
+    }
+    const terms = await passkeyTerms(tx, row.id, input.ssoOnly);
     await replaceRecovery(tx, row.id, input.newRecoveryHash);
     await tx.delete(accountSessions).where(eq(accountSessions.accountId, row.id));
-    await putSession(tx, row.id, input.sessionHash, input.date);
+    await putSession(tx, row.id, input.sessionHash, input.date, terms);
     return row.id;
   });
 }

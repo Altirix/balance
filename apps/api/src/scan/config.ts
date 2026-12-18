@@ -4,6 +4,7 @@ import {
   SCAN_RESPONSE_FORMATS,
   type ScanConfig,
   type ScanProvider,
+  type ScanRuntime,
   type ScanSharedSettings,
 } from './provider';
 import { SCAN_PROVIDER_REGISTRY } from './providers';
@@ -120,6 +121,21 @@ export function scanProviderOf(
   const provider = registry.get(config.provider);
   if (provider === undefined) throw new Error(`No scan provider named ${config.provider}`);
   return provider;
+}
+
+/**
+ * The model call alone of the chosen provider, for the eval (tests/eval): the same prompt and
+ * output reader as the API. Throws for a provider that has none.
+ */
+export function scanRuntimeOf(config: ScanConfig): ScanRuntime {
+  const runtime = scanProviderOf(config).runtime?.(config);
+  if (runtime === undefined) throw new Error(`Scan provider ${config.provider} has no model call`);
+  return runtime;
+}
+
+/** The env key of the model of a provider, or undefined. */
+export function scanModelKey(provider: string): string | undefined {
+  return SCAN_PROVIDER_REGISTRY.get(provider)?.modelKey;
 }
 
 /**

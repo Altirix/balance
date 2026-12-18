@@ -57,14 +57,15 @@ describe('several payers with many members', () => {
     const p = e.form.payers;
     // One payer so far: no amount field, and the empty field offers the 11 others.
     expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
-    const empty = screen.getByLabelText(en.common.addAPayer);
-    expect(within(empty).getAllByRole('option')).toHaveLength(12);
-    await userEvent.selectOptions(empty, 'Member 05');
+    await userEvent.click(screen.getByLabelText(en.common.addAPayer));
+    // "Add a person", then the 11 others.
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(12);
+    await userEvent.click(screen.getByRole('option', { name: 'Member 05' }));
     expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(2);
     expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('30.00');
-    expect(within(screen.getByLabelText(en.common.addAPayer)).getAllByRole('option')).toHaveLength(
-      11,
-    );
+    await userEvent.click(screen.getByLabelText(en.common.addAPayer));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(11);
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: p.remove('Member 05') }));
     expect(screen.queryByLabelText(p.amountLabel('Member 05'))).toBeNull();
     expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);

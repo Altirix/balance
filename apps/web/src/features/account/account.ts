@@ -11,6 +11,9 @@ import {
   DEVICE_CODE_WAITING,
   DeviceCodeInfo,
   LAST_PASSKEY_CODE,
+  LAST_WAY_IN_CODE,
+  SSO_ONLY_CODE,
+  SSO_UNAVAILABLE_CODE,
   PAIR_CODE_TTL_SECONDS,
   PASSKEY_FAILED_CODE,
   PasskeyOptionsResponse,
@@ -44,7 +47,17 @@ const DEVICE_CODE_POLL_SECONDS = 3;
 
 /** Why an account step failed, for the screen. */
 export type AccountProblem =
-  'cancelled' | 'passkey' | 'session' | 'code' | 'last_passkey' | 'busy' | 'offline' | 'failed';
+  | 'cancelled'
+  | 'passkey'
+  | 'session'
+  | 'code'
+  | 'last_passkey'
+  | 'last_way_in'
+  | 'sso_only'
+  | 'sso_unavailable'
+  | 'busy'
+  | 'offline'
+  | 'failed';
 
 const PROBLEMS: ErrorTable<AccountProblem> = [
   [(e) => e.kind === 'network', 'offline'],
@@ -53,6 +66,9 @@ const PROBLEMS: ErrorTable<AccountProblem> = [
   [(e) => e.code === PASSKEY_FAILED_CODE, 'passkey'],
   [(e) => e.code === CODE_INCORRECT_CODE, 'code'],
   [(e) => e.code === LAST_PASSKEY_CODE, 'last_passkey'],
+  [(e) => e.code === LAST_WAY_IN_CODE, 'last_way_in'],
+  [(e) => e.code === SSO_ONLY_CODE, 'sso_only'],
+  [(e) => e.code === SSO_UNAVAILABLE_CODE, 'sso_unavailable'],
 ];
 
 /** Maps any error of a step to a problem. The browser throws NotAllowedError when its prompt closes. */

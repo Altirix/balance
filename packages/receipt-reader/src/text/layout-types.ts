@@ -92,6 +92,13 @@ export interface LayoutTotals {
   readonly serviceMinor: number | null;
   /** Discounts of the whole receipt, under the item list ("Store Coupon 3.00-"). Positive. */
   readonly discountMinor: number | null;
+  /**
+   * B1: the account balance of a bill before it ("Balance brought forward -£49.88"), signed as
+   * printed. Suppliers print a credit with a minus or as a plain amount, so only the sums tell.
+   */
+  readonly openingBalanceMinor: number | null;
+  /** B1: the account balance after the bill, what the account owes: a credit is negative. */
+  readonly closingBalanceMinor: number | null;
   /** True when a tax row says the tax is in the prices ("incl. VAT 1.68"), else null. */
   readonly taxIncludedStated: true | null;
   readonly taxGroups: readonly LayoutTaxGroup[];
@@ -131,6 +138,8 @@ type ReceiptLayoutWarningCode =
   | 'seam_line_dropped'
   /** A line read once where two photos meet is listed twice: the printed numbers need it. */
   | 'seam_line_split'
+  /** A price with no name, or the total read again as a line, was left out by the numbers. */
+  | 'line_not_item'
   /** The count of items differs from the printed count. */
   | 'items_sold_mismatch'
   /** The lines do not add up to the printed total. */
@@ -246,6 +255,8 @@ export const TOTAL_NUMBER_FIELDS = [
   'tipMinor',
   'serviceMinor',
   'discountMinor',
+  'openingBalanceMinor',
+  'closingBalanceMinor',
 ] as const satisfies readonly (keyof LayoutTotals)[];
 
 /** A totals block with nothing read. */
@@ -260,6 +271,8 @@ export const EMPTY_TOTALS: LayoutTotals = {
   tipMinor: null,
   serviceMinor: null,
   discountMinor: null,
+  openingBalanceMinor: null,
+  closingBalanceMinor: null,
   taxIncludedStated: null,
   taxGroups: [],
 };

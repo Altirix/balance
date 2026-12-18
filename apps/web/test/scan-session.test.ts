@@ -110,6 +110,24 @@ describe('scan session', () => {
     expect(session.get().list.photos).toHaveLength(2);
   });
 
+  it('keeps the photos of the draft when the screen closes and opens again in the page', async () => {
+    const session = new ScanSession(envOf({ limits, serverMax: 3 }));
+    scanServer.reads(restaurantDraft());
+    session.pick([photo('a.jpg'), photo('b.jpg')], { mode: 'server', both: false });
+    await serverAnswers();
+    await vi.waitFor(() => expect(session.get().phase.kind).toBe('review'));
+    session.dispose();
+
+    const back = new ScanSession(envOf({ limits, serverMax: 3 }));
+    expect(back.get().list.photos.map((p) => p.file.name)).toEqual(['a.jpg', 'b.jpg']);
+    expect(back.get().restored).toBe(false);
+
+    // Starting over ends the scan: its photos go with the draft.
+    back.startOver();
+    back.dispose();
+    expect(new ScanSession(envOf()).get().list.photos).toHaveLength(0);
+  });
+
   it('says no to the consent step by going back to the review', () => {
     const session = new ScanSession(envOf());
     session.byHand();

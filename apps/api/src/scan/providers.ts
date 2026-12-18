@@ -1,4 +1,5 @@
 import { anthropicProvider } from './anthropic';
+import { openAiCompatibleProvider } from './openai-compatible';
 import type { ScanProvider } from './provider';
 
 /*
@@ -6,7 +7,7 @@ import type { ScanProvider } from './provider';
  * provider: one module that exports a `ScanProvider` (see provider.ts), one line here, and its
  * keys in the config examples (docs/guide/developer-guide.md, "Adding a receipt reader").
  */
-const PROVIDERS: readonly ScanProvider[] = [anthropicProvider];
+const PROVIDERS: readonly ScanProvider[] = [anthropicProvider, openAiCompatibleProvider];
 
 export const SCAN_PROVIDER_REGISTRY: ReadonlyMap<string, ScanProvider> = new Map(
   PROVIDERS.map((p) => [p.id, p]),

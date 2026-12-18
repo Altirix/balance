@@ -10,7 +10,7 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(46 now). Screens: [Board vs app](README.md).
+(43 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 7 follow-ups
 - [Text rows](#part-rows) · 2 follow-ups
@@ -18,7 +18,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
 - [Buttons](#part-buttons) · 6 follow-ups
 - [Chips](#part-chips) · 3 follow-ups
-- [Member avatars and category tiles](#part-avatars) · 8 follow-ups
+- [Member avatars and category tiles](#part-avatars) · 5 follow-ups
 - [Text field](#part-fields) · 2 follow-ups
 - [Amount field and amount hero](#part-amounts) · 2 follow-ups
 - [Copy pill](#part-pills)
@@ -28,6 +28,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Day head and day gap](#part-day-list) · 1 follow-up
 - [Sticky form footer](#part-footer) · 3 follow-ups
 - [Bottom sheet](#part-sheet) · 4 follow-ups
+- [Dropdown](#part-dropdown)
 
 ## Card and section label
 
@@ -48,7 +49,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 45 files: screens/account (4), screens/activity, screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export, screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 48 files: screens/account (5), screens/activity, screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (3), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -116,7 +117,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: screens/account (4), screens/categories (2), screens/create-group, screens/expenses (7), screens/export, screens/import (5), screens/members (4), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 40 files: screens/account (5), screens/categories (2), screens/create-group, screens/expenses (7), screens/export (3), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -125,7 +126,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 20 files: screens/account (3), screens/expenses (6), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: screens/account (4), screens/expenses (6), screens/export (2), screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -162,7 +163,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `SelectRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/create-group, screens/expenses, screens/import (3).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/create-group, screens/expenses, screens/export, screens/import (3).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -207,7 +208,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 19 files: screens/account, screens/categories, screens/create-group, screens/expenses (5), screens/members (4), screens/presets (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 20 files: screens/account (2), screens/categories, screens/create-group, screens/expenses (5), screens/members (4), screens/presets (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -251,12 +252,13 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 | `to` | `string` |  |
 | `disabled?` | `boolean` | Shown muted and not a link, such as Open the summary while the period runs backwards. |
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/scan, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 11 files: screens/account (4), screens/export, screens/members (3), screens/pay, screens/scan, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -265,6 +267,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 | `End?` | `ComponentType<{ className?: string }> \| null` | The mark on the right: › by default, a download arrow for a file, none for a step done here. |
 | `danger?` | `boolean` | Red: a step that removes something, such as Delete account. |
 | `disabled?` | `boolean` |  |
@@ -273,7 +276,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 ### `InfoRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 1 files: screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/More.tsx, screens/export, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -282,6 +285,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `value?` | `ReactNode` | A short value before the end mark, such as "GBP" or "None". |
 | `Icon?` | `ComponentType<{ className?: string }> \| null` | The mark on the left; without it an empty slot keeps the text in line with the rows above. null: no slot, for a card whose rows have no marks at all. |
 | `tile?` | `'primary' \| 'plain'` | The icon in a 40px round tile, for a short list of ways to start something (board ScanReceipt): `primary` fills it with the accent, for the way most people take. |
+| `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar (board Members). |
 
 ### `PickRow`
 
@@ -416,7 +420,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 | Spacing | Measured in the app |
 | --- | --- |
 | Chip | min-height auto · padding 0px 16px 0px 12px · font-size 13px |
-| Member chip | min-height 44px · padding 0px 16px 0px 7px · font-size 14px |
+| Member chip | min-height 44px · padding 0px 16px 0px 5px · font-size 14px |
 | Search chip | min-height auto · padding 0px 4px 0px 0px · font-size 13px |
 
 No component yet: screens write the classes above by hand.
@@ -435,7 +439,7 @@ No component yet: screens write the classes above by hand.
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. Both are decorative: the name is always written beside them.
+A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.cat-tile`.
 
@@ -445,21 +449,23 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 | Spacing | Measured in the app |
 | --- | --- |
 | Avatar | width 40px · height 40px · font-size 15px |
+| Avatar (row) | width 32px · height 32px · font-size 13px |
 | Category tile (row) | width 36px · height 36px |
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 11 files: screens/More.tsx, screens/activity, screens/balances (3), screens/expenses (5), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 19 files: screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (6), screens/members, screens/receipt-assign (4), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `name` | `string` |  |
 | `index` | `number` | Position of the member in join order: picks the tone, so a member keeps one colour. |
+| `size?` | `'row' \| 'mini'` | `row`: the tile at the start of a list row or chip (Balances, Payments, Members, Assign items). `mini`: the overlapping marks of who has a receipt line. |
 | `className?` | `string` |  |
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 10 files: components (2), screens/categories (5), screens/expenses (2), screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 11 files: components (2), screens/activity, screens/categories (5), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -470,12 +476,9 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 - [ ] `styles/activity.css` `.member-avatar`: Avatar resized to 32px: give MemberAvatar a size prop (sm 32).
 - [ ] `styles/balances.css` `.member-avatar`: Avatar resized to 56px on Member: MemberAvatar size lg.
-- [ ] `styles/filter-sheet.css` `.member-avatar`: Avatar resized to 32px: MemberAvatar size sm.
 - [ ] `styles/group-card.css` `.member-avatar`: Avatar resized to 34px: snap to sm 32.
 - [ ] `styles/items-view.css` `.member-avatar`: Avatars resized to 32px and 22px: sizes sm and xs.
 - [ ] `styles/settle-up.css` `.member-avatar`: Avatar resized to 48px: snap to lg.
-- [ ] `styles/expenses.css` `.avatar`: Own 28px .avatar (fields.tsx Avatar) with other tones: use MemberAvatar.
-- [ ] `styles/receipt.css` `.avatar`: Stacked .avatar in Assign items: use MemberAvatar xs.
 
 ## Text field
 
@@ -656,7 +659,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 32 files: components, screens/account (3), screens/attachments, screens/categories (3), screens/create-group, screens/expenses (5), screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 34 files: components, screens/account (5), screens/attachments, screens/categories (3), screens/create-group, screens/expenses (5), screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -668,7 +671,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `FieldError`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 12 files: features/retention, screens/balances (2), screens/expenses, screens/export, screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 13 files: features/retention, screens/balances (2), screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -677,7 +680,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Toast`
 
-[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 6 files: screens/account, screens/categories (2), screens/members, screens/presets, screens/recurring.
+[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 7 files: screens/account, screens/categories (2), screens/members (2), screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -750,7 +753,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (3), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -875,7 +878,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 9 files: screens/account, screens/expenses, screens/members (2), screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 11 files: screens/account (2), screens/expenses, screens/export, screens/members (2), screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -899,3 +902,59 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 - [ ] `styles/item-sheet.css` `.sheet`: Item sheet restyles the sheet head and ×.
 - [ ] `styles/photos-sheet.css` `.sheet`: Photos sheet restyles the sheet head.
 - [ ] `styles/versions-sheet.css` `.sheet`: Versions sheet restyles the sheet head.
+
+## Dropdown
+
+<a id="part-dropdown"></a>
+
+The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel.
+
+Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dropdown-field`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/dropdown.light.webp" width="300" alt="Dropdown, light"></td><td><img src="parts/dropdown.dark.webp" width="300" alt="Dropdown, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Panel | padding 4px 0px · border-radius 12px |
+| Option | padding 8px 16px · font-size 14px |
+
+### `Dropdown`
+
+[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 5 files: components, screens/balances, screens/expenses (2), screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option. |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `label?` | `string` | The trigger's name when no `<label htmlFor>` names it. |
+| `labelledBy?` | `string` |  |
+| `describedBy?` | `string` |  |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `className` | `string` | The trigger: a row-wide clear button (`pick-row__input`) or a visible value. |
+| `children?` | `ReactNode` | What the trigger shows; the chosen option's words by default. |
+| `onChange` | `(option: T) => void` |  |
+
+### `SelectRow`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/create-group, screens/expenses, screens/export, screens/import (3).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `value` | `T` |  |
+| `options` | `readonly T[]` |  |
+| `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
+| `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
+| `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
+| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `invalid?` | `boolean` |  |
+| `disabled?` | `boolean` |  |
+| `onChange` | `(option: T) => void` |  |

@@ -10,7 +10,7 @@ import { getDb } from '../src/db/schema';
 import { deviceTimeZone } from '../src/group/events';
 import { loadEvents } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { json, resetAll, GROUP_HOME_TITLE, expectHeading } from './helpers';
+import { json, resetAll, GROUP_HOME_TITLE, expectHeading, chooseOption } from './helpers';
 
 const s = en.screens.createGroup;
 
@@ -56,7 +56,7 @@ afterEach(() => {
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(en.common.groupName), 'Flat 12');
-  await user.selectOptions(screen.getByLabelText(s.baseCurrency), 'EUR');
+  await chooseOption(screen.getByLabelText(s.baseCurrency), /^EUR/, user);
   await user.type(screen.getByLabelText(en.common.yourName), 'Ana');
   await user.click(screen.getByRole('button', { name: en.common.addAMember }));
   await user.type(screen.getByLabelText(s.otherMemberLabel(1)), 'Ben{Enter}');
@@ -69,7 +69,7 @@ describe('create group', () => {
     const user = userEvent.setup();
     const router = renderAt('/new');
     await fillForm(user);
-    expect(screen.getByLabelText(en.common.timeZone)).toHaveValue(deviceTimeZone());
+    expect(screen.getByLabelText(en.common.timeZone)).toHaveTextContent(deviceTimeZone());
     await user.click(screen.getByRole('button', { name: en.common.createGroup }));
 
     await expectHeading({ name: s.shareTitle });
@@ -186,13 +186,13 @@ describe('create group', () => {
 
   it('lists common currencies first and defaults the time zone to the device zone', async () => {
     renderAt('/new');
-    const select = await screen.findByLabelText(s.baseCurrency);
-    const groups = within(select).getAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('label'))).toEqual([
+    await userEvent.click(await screen.findByLabelText(s.baseCurrency));
+    const groups = within(screen.getByRole('listbox')).getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
       en.common.commonCurrencies,
       en.common.allCurrencies,
     ]);
-    expect(within(groups[0]!).getAllByRole('option')[0]).toHaveValue('GBP');
+    expect(within(groups[0]!).getAllByRole('option')[0]).toHaveTextContent(/^GBP/);
     expect(within(groups[1]!).queryByRole('option', { name: /^GBP/ })).not.toBeInTheDocument();
   });
 

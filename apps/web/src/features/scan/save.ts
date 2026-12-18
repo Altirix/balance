@@ -43,7 +43,7 @@ export interface SaveReceiptInput {
   photo: Blob | null;
   /** The original photos in memory, in list order. Kept only when "Keep the original photos" is on. */
   originals?: readonly Blob[];
-  /** The processed strips of a device reading of these photos, for "Keep the photos with the expense". */
+  /** The processed strips of a device reading of these photos, for "Keep the scanned lines". */
   pictures?: SavePictures | null;
 }
 
@@ -74,8 +74,8 @@ export interface KeepSummary {
   keptStrips: number;
   /** Kept original photos. */
   originals: number;
-  /** False when the photos would pass the limit of one expense: none is kept then. */
-  fits: boolean;
+  /** Original photos asked for but left out: with the receipt they pass the limit of one expense. */
+  originalsLeft: number;
   /** True when the kept pictures are cut to the items and totals. */
   cropped: boolean;
 }
@@ -137,14 +137,15 @@ export function keepSummary(
 
 function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: number): KeepSummary {
   const strips = plan?.pictures.length ?? 0;
-  const kept = choices.keepOriginals ? originals : 0;
+  const asked = choices.keepOriginals ? originals : 0;
+  const kept = keptCount(strips, asked).originals;
   return {
     strips,
     needed: plan?.needed ?? 0,
     allStrips: plan?.strips ?? 0,
     keptStrips: plan?.cuts.length ?? 0,
     originals: kept,
-    fits: keptCount(strips, kept).fits,
+    originalsLeft: asked - kept,
     cropped: plan?.cropped ?? false,
   };
 }
@@ -215,7 +216,7 @@ async function preparedStrips(
               })),
               picture.aspect,
             );
-      out.push(await (deps.prepare ?? ((f) => prepareImage(f)))(made));
+      out.push(await (deps.prepare ?? ((f) => prepareImage(f, { picture: true })))(made));
     }
   } catch {
     return null;
@@ -302,7 +303,7 @@ async function addKeptPhotos(
  * the same path as the expense form (`addExpense`). A line with no member gives an open receipt
  * (I21), so the expense is stored and the members tap their items on the assign screen.
  *
- * Pictures: with "Keep the photos with the expense" on, the processed strips of the
+ * Pictures: with "Keep the scanned lines" on, the processed strips of the
  * device reading are cut to the items and totals (unless the member keeps the whole receipt),
  * prepared by the attachment pipeline, named on the expense with each line's position, and queued
  * after the expense. With "Keep the original photos" on, the originals join them. When the photos
@@ -387,9 +388,11 @@ async function keepPictures(
   },
 ): Promise<KeptPictures> {
   const { choices, pictures, deps } = input;
-  const originals = choices.keepOriginals ? input.originals : [];
+  const asked = choices.keepOriginals ? input.originals : [];
   const plan = keepPlanOf(choices, input.positions, pictures);
-  const fits = keptCount(plan?.pictures.length ?? 0, originals.length).fits;
+  const counted = keptCount(plan?.pictures.length ?? 0, asked.length);
+  const originals = asked.slice(0, counted.originals);
+  const fits = counted.fits;
   let strips: KeptStrip[] = [];
   let out = payload;
   if (fits && plan !== null && pictures !== null) {

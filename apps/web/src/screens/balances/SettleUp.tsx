@@ -5,6 +5,7 @@ import { useLiveQuery } from '../../db/live';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Dropdown } from '../../components/Dropdown';
 import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -28,7 +29,13 @@ import { PhotoSection } from '../attachments/PhotoSection';
 import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
 import { MoneyField } from '../expenses/fields';
 import { RateSection } from '../expenses/RateSection';
-import { usePaymentForm, useGroupView, type GroupView, type PaymentForm } from './shared';
+import {
+  ALL_PAYMENTS,
+  usePaymentForm,
+  useGroupView,
+  type GroupView,
+  type PaymentForm,
+} from './shared';
 import { FieldError } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
@@ -477,7 +484,7 @@ function SettledState({ g }: { g: GroupView }) {
         </section>
       )}
       <div className="form-actions">
-        <Link className="button button--secondary button--block" to="/group?payments=all">
+        <Link className="button button--secondary button--block" {...ALL_PAYMENTS}>
           {s.viewPayments}
         </Link>
       </div>
@@ -646,20 +653,14 @@ function SettlePick(props: SettlePickProps) {
               {t.common[side]}
             </label>
             <span className="settle-pick__select">
-              <select
+              <Dropdown
                 id={`settle-${side}`}
-                className="input"
+                className="input dropdown-field"
                 value={picked[side]}
-                onChange={(e) =>
-                  setPick({ chosen: 'other', other: { ...picked, [side]: e.target.value } })
-                }
-              >
-                {view.rows.map((r) => (
-                  <option key={r.memberId} value={r.memberId}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
+                options={view.rows.map((r) => r.memberId)}
+                name={(id) => view.rows.find((r) => r.memberId === id)?.name ?? ''}
+                onChange={(id) => setPick({ chosen: 'other', other: { ...picked, [side]: id } })}
+              />
             </span>
           </div>
         ))}

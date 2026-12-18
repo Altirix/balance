@@ -20,6 +20,9 @@ import type { Who } from '../../group/queue';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 
+/** The Expenses search that lists every payment: "All payments" and "View payments" open it. */
+export const ALL_PAYMENTS = { to: '/expenses', state: { query: 'is:payment' } } as const;
+
 /** What every screen of the slice reads: the group, me, its state and its balances. */
 export interface GroupView {
   group: GroupRow;

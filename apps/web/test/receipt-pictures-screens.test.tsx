@@ -15,7 +15,6 @@ import {
   closeItem,
   itemSheet,
   openItem,
-  saveScanned,
   saveScannedAsItems,
   sc,
   useItems,
@@ -256,7 +255,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(screen.getByRole('switch', { name: p.keep.whole })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
     // One choice: no second "keep" switch of its own.
-    expect(screen.getAllByRole('switch', { name: /^Keep the photo/ })).toHaveLength(1);
+    expect(screen.getAllByRole('switch', { name: r.keepPhoto })).toHaveLength(1);
     await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
     await userEvent.click(keep);
     expect(screen.queryByRole('switch', { name: p.keep.whole })).toBeNull();
@@ -325,25 +324,38 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(itemSheet().queryByRole('button', { name: sc.places.notA('Tea') })).toBeNull();
   });
 
-  it('says when the pictures pass the limit of one expense, and saves without them', async () => {
-    // Four photos of a receipt with no totals, each overlapping the one before.
+  it('keeps the receipt and leaves the original photos out when together they pass the limit', async () => {
+    // Five photos of a receipt with no totals, each overlapping the one before.
     deviceOcr.reads(
       receiptPage('CORNER SHOP', 'Apples 1.00', 'Bread 1.10'),
       receiptPage('Apples 1.00', 'Bread 1.10', 'Cheese 1.20'),
       receiptPage('Bread 1.10', 'Cheese 1.20', 'Dates 1.30'),
       receiptPage('Cheese 1.20', 'Dates 1.30', 'Eggs 1.40'),
+      receiptPage('Dates 1.30', 'Eggs 1.40', 'Figs 1.50'),
     );
     const router = renderScan();
-    await choosePhotos(photo('a.jpg'), photo('b.jpg'), photo('c.jpg'), photo('d.jpg'));
+    await choosePhotos(
+      photo('a.jpg'),
+      photo('b.jpg'),
+      photo('c.jpg'),
+      photo('d.jpg'),
+      photo('e.jpg'),
+    );
     await screen.findByRole('heading', { name: en.scan.scanned.title });
     // No totals: the whole receipt is kept, and the screen says so.
     expect(screen.getByText(p.keep.wholeNoTotals)).toBeVisible();
-    expect(screen.queryByText(p.keep.tooMany(8, 5))).toBeNull();
+    expect(screen.queryByTestId('scan-keep-originals-left')).toBeNull();
     await userEvent.click(screen.getByRole('switch', { name: p.keep.originals }));
-    expect(screen.getByText(p.keep.tooMany(8, 5))).toBeVisible();
-    await saveScanned('Shop');
+    expect(screen.getByTestId('scan-keep-originals-left')).toBeVisible();
+    await saveScannedAsItems('Shop');
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
-    expect(await getDb().attachments.count()).toBe(0);
+    const event = (await outboxEvents()).find((e) => e.type === 'expense.created');
+    const payload = ExpenseCreatedPayload.parse(event?.payload);
+    if (payload.split.method !== 'item') throw new Error('not an item split');
+    // Only the processed receipt pictures, no original photo.
+    const kept = payload.split.inputs.receipt_pictures ?? [];
+    expect(kept.length).toBeGreaterThan(0);
+    await waitFor(async () => expect(await getDb().attachments.count()).toBe(kept.length));
   });
 });
 
@@ -354,7 +366,7 @@ describe('what the Scanned receipt says it keeps', () => {
     allStrips: 1,
     keptStrips: 1,
     originals: 0,
-    fits: true,
+    originalsLeft: 0,
     cropped: true,
     ...over,
   });
@@ -363,12 +375,16 @@ describe('what the Scanned receipt says it keeps', () => {
   it('says how many of how many pictures are kept when the receipt is too long', () => {
     show(summary({ strips: 5, needed: 7, allStrips: 9, keptStrips: 7 }));
     expect(screen.getByText(p.keep.partial(5, 7))).toBeVisible();
-    expect(screen.getByText(p.keep.joined)).toBeVisible();
   });
 
-  it('says nothing more when everything fits, one strip a picture', () => {
-    show(summary({ strips: 3, needed: 3, allStrips: 3, keptStrips: 3 }));
-    expect(screen.queryByText(p.keep.partial(3, 3))).toBeNull();
-    expect(screen.queryByText(p.keep.joined)).toBeNull();
+  it('says when the original photos are left out', () => {
+    show(summary({ strips: 1, originalsLeft: 5 }));
+    expect(screen.getByText(p.keep.originalsLeft(6, 5))).toBeVisible();
+  });
+
+  it('says nothing more when everything fits', () => {
+    show(summary({ strips: 1, needed: 1, allStrips: 3, keptStrips: 3, originals: 2 }));
+    expect(screen.queryByTestId('scan-keep-partial')).toBeNull();
+    expect(screen.queryByTestId('scan-keep-originals-left')).toBeNull();
   });
 });

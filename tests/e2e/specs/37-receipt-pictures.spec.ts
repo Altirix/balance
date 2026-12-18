@@ -24,7 +24,7 @@ import { PHONE, expect, test } from '../support/fixtures.ts';
  * number, a merchant number, a membership number), reads them on the device, and checks:
  * - a line's peek shows a crop of the processed picture around the place it was read;
  * - the viewer shows the joined strips with the read lines outlined;
- * - the expense is saved with the processed strips, cut at the totals, so the payment slip is not
+ * - the expense is saved with one processed picture of the joined strips, cut at the totals, so the payment slip is not
  *   in the stored picture;
  * - the second phone syncs the expense and peeks at the same line.
  *
@@ -61,6 +61,8 @@ const itemRows = (list: readonly number[]): Row[] =>
 const PHOTO_1: Row[] = [['WAREHOUSE CLUB', ''], ...itemRows([0, 1, 2, 3])];
 /** Photo 2: two items shared with photo 1, the rest, the totals, then the payment slip. */
 const SLIP_FROM = 12;
+/** Rows photo 2 shares with the foot of photo 1: items 2 and 3, two rows each. */
+const SHARED_ROWS = 4;
 const PHOTO_2: Row[] = [
   ...itemRows([2, 3, 4, 5]),
   ['**** TOTAL(INCL. VAT)', TOTAL],
@@ -186,41 +188,40 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await sheet.getByRole('button', { name: 'Done' }).click();
 
   // The defaults: keep the processed picture cut at the totals, not the originals.
+  await expect(a.page.getByRole('switch', { name: 'Keep the scanned lines' })).toBeChecked();
   await expect(
-    a.page.getByRole('switch', { name: 'Keep the photos with the expense' }),
-  ).toBeChecked();
-  await expect(a.page.getByRole('switch', { name: 'Keep the whole receipt' })).not.toBeChecked();
-  await expect(
-    a.page.getByRole('switch', { name: 'Keep the original photos too' }),
+    a.page.getByRole('switch', { name: 'Keep the whole redacted receipt' }),
   ).not.toBeChecked();
+  await expect(a.page.getByRole('switch', { name: 'Keep the original receipt' })).not.toBeChecked();
   await expect(receiptCard(a.page)).toContainText('Uploaded to the server with the expense');
   await saveScanned(a.page, 'Warehouse');
 
-  // The server holds two processed strips, in order, and each line's position.
+  // The server holds one processed picture, the two photos joined, and each line's position.
   await expect
     .poll(
       async () =>
         (await serverLog(apiUrl, link)).filter((e) => e.type === 'attachment.added').length,
       { timeout: 60_000 },
     )
-    .toBe(2);
+    .toBe(1);
   const log = await serverLog(apiUrl, link);
   const created = log.find((e) => e.type === 'expense.created');
   const inputs = (created?.payload['split'] as { inputs: Record<string, unknown> }).inputs;
   const kept = inputs['receipt_pictures'] as { attachment_id: string; top: number }[];
-  expect(kept).toHaveLength(2);
+  expect(kept).toHaveLength(1);
   const items = inputs['items'] as { position?: { picture: number } }[];
-  expect(items.every((i) => i.position !== undefined)).toBe(true);
+  expect(items.every((i) => i.position?.picture === 0)).toBe(true);
   const added = log.filter((e) => e.type === 'attachment.added');
-  const second = added.find((e) => e.entity_id === kept[1]?.attachment_id)?.payload;
-  const ratio = Number(second?.['height']) / Number(second?.['width']);
-  // Photo 2 is drawn 1000 px wide: the totals end at row 10, the payment slip starts at row 12.
-  const totalsEnd = (TOP + 10 * ROW) / WIDTH;
-  const slipTop = (TOP + SLIP_FROM * ROW) / WIDTH;
-  console.log(`receipt pictures e2e: kept strip 2 ratio ${ratio.toFixed(3)}`);
-  expect(ratio).toBeGreaterThan(totalsEnd * 0.9);
-  expect(ratio).toBeLessThan(slipTop);
-  expect(second?.['mime']).toMatch(/^image\/(webp|jpeg)$/);
+  const joined = added.find((e) => e.entity_id === kept[0]?.attachment_id)?.payload;
+  const ratio = Number(joined?.['height']) / Number(joined?.['width']);
+  // Both photos are drawn 1000 px wide. Joined, photo 2 carries on under photo 1 after the
+  // rows they share: the totals end at its row 10, the payment slip starts at its row 12. The
+  // processing trims the margins and the join, so the picture comes out a little shorter.
+  const below = (row: number) => (TOP + (PHOTO_1.length + row - SHARED_ROWS) * ROW) / WIDTH;
+  console.log(`receipt pictures e2e: kept picture ratio ${ratio.toFixed(3)}`);
+  expect(ratio).toBeGreaterThan(below(10) * 0.8);
+  expect(ratio).toBeLessThan(below(SLIP_FROM));
+  expect(joined?.['mime']).toMatch(/^image\/(webp|jpeg)$/);
   await expect(pill(a.page)).toHaveText('Synced');
 
   // The other phone syncs, and peeks at the same line from the stored picture.

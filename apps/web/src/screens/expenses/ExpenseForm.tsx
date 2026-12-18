@@ -80,9 +80,9 @@ import {
   presetNameProblem,
 } from '../../features/presets';
 import { joinNames } from '../../group/format';
-import { releaseDrafts } from '../../features/attachments/photos';
+import { discardDrafts, releaseDrafts, removePhoto } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
-import { PhotoSection } from '../attachments/PhotoSection';
+import { PhotoSection, type HeldPhoto } from '../attachments/PhotoSection';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { Notice } from '../../components/Notice';
 import { StorageFullError } from '../../sync/storage-full';
@@ -150,6 +150,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   const baseVersion = useRef(expense?.version ?? 0);
   // A new expense has its ID from the start, so photos picked in the form can name their owner.
   const [photoOwnerId] = useState(() => expense?.id ?? parked?.photoOwnerId ?? newId());
+  const { heldPhotos, held } = useFormPhotos(photoOwnerId);
 
   const { state } = ctx;
   /** The group currency. `currency` below is the currency of this expense. */
@@ -284,7 +285,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       );
       const to = await storeExpense(
         ctx,
-        { expense, baseVersion: baseVersion.current, scan },
+        { expense, baseVersion: baseVersion.current, scan, heldPhotos },
         payload,
         photoOwnerId,
       );
@@ -477,7 +478,9 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
           state={state}
           ownerType="expense"
           ownerId={photoOwnerId}
-          draft={!expense}
+          draft
+          discardOnLeave={false}
+          held={held}
         />
 
         {inactiveNames.length > 0 ? (
@@ -505,16 +508,49 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   );
 }
 
+/**
+ * Photos picked in the form wait as drafts until Save, on a new expense and on an edit alike.
+ * Leaving the form (not only its Items or New category view) drops them; saved ones are queued by
+ * then. Photos of the saved expense that the member removes are held and go when it is saved.
+ */
+function useFormPhotos(photoOwnerId: string) {
+  useEffect(
+    () => () => void discardDrafts(getDb(), photoOwnerId).catch(() => undefined),
+    [photoOwnerId],
+  );
+  const [heldPhotos, setHeldPhotos] = useState<readonly HeldPhoto[]>([]);
+  const held = useMemo(
+    () => ({
+      ids: new Set(heldPhotos.map((p) => p.id)),
+      onHold: (photo: HeldPhoto) => setHeldPhotos((was) => [...was, photo]),
+    }),
+    [heldPhotos],
+  );
+  return { heldPhotos, held };
+}
+
 /** Saves the expense and says where to go next: its detail after an edit, the list after an add. */
 async function storeExpense(
   ctx: ExpenseScreenContext,
-  { expense, baseVersion, scan }: { expense?: ExpenseRecord; baseVersion: number; scan?: ScanStep },
+  step: {
+    expense?: ExpenseRecord;
+    baseVersion: number;
+    scan?: ScanStep;
+    heldPhotos: readonly HeldPhoto[];
+  },
   payload: ReturnType<typeof buildExpensePayload>,
   photoOwnerId: string,
 ): Promise<string> {
+  const { expense, baseVersion, scan } = step;
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   if (expense) {
     await updateExpense(who, expense.id, baseVersion, payload);
+    // The photo changes of the edit land with it: removals, then the new photos upload.
+    for (const photo of step.heldPhotos) {
+      await removePhoto(who, photo.id, photo.version === null ? null : { version: photo.version });
+    }
+    await releaseDrafts(getDb(), photoOwnerId);
+    kickUploads(ctx.groupId);
     return `/expenses/${expense.id}`;
   }
   // A scan keeps its pictures: named in the payload, stored once the expense is queued.

@@ -92,6 +92,20 @@
       "when": 1797488509619,
       "tag": "0012_pdf_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797531789021,
+      "tag": "0013_receipt_picture_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797539149480,
+      "tag": "0014_sso",
+      "breakpoints": true
     }
   ]
 }

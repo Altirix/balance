@@ -75,7 +75,7 @@ describe('group creation closed', () => {
     expect(await screen.findByText(landing.creationClosed)).toBeVisible();
     expect(screen.getByText(landing.closedTitle)).toBeVisible();
     expect(screen.queryByRole('link', { name: en.common.createGroup })).toBeNull();
-    expect(screen.queryByRole('link', { name: en.common.restoreFromAFile })).toBeNull();
+    expect(screen.queryByRole('link', { name: en.common.restoreABackup })).toBeNull();
   });
 
   it('landing keeps "Create group" when the server cannot be asked or is older', async () => {

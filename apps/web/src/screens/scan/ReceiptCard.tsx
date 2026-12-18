@@ -5,8 +5,8 @@ import { SwitchRow } from '../expenses/fields';
 interface ReceiptCardProps {
   /** Which reader read it: the card's name says so. */
   source: 'device' | 'server' | 'hand';
-  /** The server reads with the hosted Claude API: the card names it. */
-  hosted?: boolean;
+  /** Where the server sent the photos on to: the card names it. */
+  sentTo?: string | null;
   /** How many photos the scan holds; 0 hides "See the photo". */
   photos: number;
   onPhotos: () => void;
@@ -33,7 +33,8 @@ interface ReceiptCardProps {
  */
 export function ReceiptCard(props: ReceiptCardProps) {
   const s = t.scan.scanned;
-  const server = props.hosted === true ? s.readServerHosted : s.readServer;
+  const sentTo = props.sentTo ?? null;
+  const server = sentTo !== null ? s.readServerHosted(sentTo) : s.readServer;
   const read = { device: s.readDevice, server, hand: s.readHand }[props.source];
   // Typed by hand with nothing to see or keep: no card, only empty rows would show.
   if (props.photos === 0 && props.compare === undefined && props.keep === undefined) return null;

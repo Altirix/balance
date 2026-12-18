@@ -6,4 +6,6 @@ export {
   useDemoAvailable,
   useGroupCreationClosed,
   useKnownGroupCreationClosed,
+  useSso,
+  type SsoInfo,
 } from './group-creation';

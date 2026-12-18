@@ -2,7 +2,7 @@ import { currencyExponent, type ProjectionState } from '@balance/core';
 import { t } from '../../../i18n';
 import { allCategoryOptions } from '../../categories';
 import { memberName } from '../members';
-import type { ExpenseRow } from '../view';
+import type { ExpenseRow, PaymentRow } from '../view';
 import {
   filterMatches,
   type QueryCategory,
@@ -123,6 +123,54 @@ export function queryDocOf(
   };
 }
 
+/**
+ * Search data of a payment row (`is:payment`): the words the row shows (both names, the currency
+ * and "Payment"), the date, the amounts, and the payer and the payee. `paid:` names who paid it,
+ * `with:` who got it, `@` either of them. It has no category, split, note or receipt lines.
+ */
+export function paymentDocOf(row: PaymentRow): QueryDoc {
+  const totals = [{ minor: row.amount, exponent: exponentOf(row.currency) }];
+  if (row.currency !== row.baseCurrency) {
+    totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
+  }
+  const none = new Set<string>();
+  return {
+    text: foldText([t.common.payment, row.fromName, row.toName, row.currency].join('\n')),
+    date: row.date,
+    totals,
+    categoryId: '',
+    people: {
+      paid: new Set([row.fromId]),
+      with: new Set([row.toId]),
+      involved: new Set([row.fromId, row.toId]),
+      owes: none,
+      owed: none,
+    },
+    flags: new Set(row.pending ? ['payment', 'pending'] : ['payment']),
+    items: '',
+    currency: row.currency,
+  };
+}
+
+/**
+ * True when the query asks for payments: an `is:payment` that is not under a minus. Payments
+ * join the search only then, so a plain word or filter keeps to expenses as before.
+ */
+export function asksForPayments(parsed: ParsedQuery): boolean {
+  const asks = (node: QueryNode): boolean => {
+    switch (node.kind) {
+      case 'filter':
+        return node.filter.key === 'is' && node.filter.word === 'payment';
+      case 'not':
+      case 'text':
+        return false;
+      default:
+        return node.children.some(asks);
+    }
+  };
+  return parsed.terms.some(asks);
+}
+
 /** Search data for every row, by expense ID. */
 export function queryDocs(
   state: ProjectionState,
@@ -152,7 +200,7 @@ function nodeMatches(doc: QueryDoc, node: QueryNode): boolean {
 export function queryMatcher(
   docs: ReadonlyMap<string, QueryDoc>,
   parsed: ParsedQuery,
-): (row: ExpenseRow) => boolean {
+): (row: { id: string }) => boolean {
   if (parsed.terms.length === 0) return () => true;
   return (row) => {
     const doc = docs.get(row.id);

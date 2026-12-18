@@ -1,13 +1,15 @@
 import type { ReceiptAssignView } from '@balance/core';
 import { t } from '../../i18n';
 import { formatAmount } from '../../features/expenses/format';
-import { initialOf } from '../../features/expenses/members';
-import { Avatar } from '../expenses/fields';
+
+import { MemberAvatar } from '../../components/MemberAvatar';
 
 interface TotalsProps {
   view: ReceiptAssignView;
   currency: string;
   nameOf: (memberId: string) => string;
+  /** Avatar tones by member, in join order. */
+  tones: ReadonlyMap<string, number>;
   /** Members shown even with a total of 0. */
   listed: ReadonlySet<string>;
 }
@@ -45,7 +47,7 @@ function partsText(
 }
 
 /** Each member total, the part nobody has yet, and the receipt total. All from core. */
-export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
+export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
   const s = t.receipt.assign;
   const rows = view.members.filter((m) => listed.has(m.member_id) || m.total !== 0);
   const open = view.unassigned.length;
@@ -62,7 +64,11 @@ export function Totals({ view, currency, nameOf, listed }: TotalsProps) {
           return (
             <li key={m.member_id} className="assign-totals__row">
               <span className="assign-totals__who">
-                <Avatar letter={initialOf(nameOf(m.member_id))} />
+                <MemberAvatar
+                  name={nameOf(m.member_id)}
+                  index={tones.get(m.member_id) ?? 0}
+                  size="row"
+                />
                 <span>
                   <span className="assign-totals__name">{nameOf(m.member_id)}</span>
                   {parts === '' ? null : (

@@ -19,7 +19,7 @@ import { groups } from './groups';
  * the upload transaction, before the object. A file with no `attachment.added` event after a
  * grace time is an orphan and is deleted by `collectOrphanAttachments`. The group delete cascades
  * to these rows; the objects go by prefix. The limits below match `MAX_ATTACHMENT_BYTES`,
- * `MAX_PDF_ATTACHMENT_BYTES`, `MAX_ATTACHMENT_SIDE`, and `AttachmentMime` in packages/schema. A
+ * `MAX_PDF_ATTACHMENT_BYTES`, the picture limits of `attachmentSizeFits`, and `AttachmentMime` in packages/schema. A
  * PDF has no picture size: its `width` and `height` are null, and a photo always has both.
  */
 export const attachmentObjects = pgTable(
@@ -53,8 +53,12 @@ export const attachmentObjects = pgTable(
       'attachment_objects_size_by_type',
       sql`(${t.mime} = 'application/pdf') = (${t.width} is null and ${t.height} is null)`,
     ),
-    check('attachment_objects_width_range', sql`${t.width} between 1 and 1600`),
-    check('attachment_objects_height_range', sql`${t.height} between 1 and 1600`),
+    check('attachment_objects_width_range', sql`${t.width} between 1 and 12000`),
+    check('attachment_objects_height_range', sql`${t.height} between 1 and 12000`),
+    check(
+      'attachment_objects_picture_size',
+      sql`least(${t.width}, ${t.height}) <= 1600 and ${t.width} * ${t.height} <= 10240000`,
+    ),
   ],
 );
 

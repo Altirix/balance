@@ -9,6 +9,7 @@ import {
   serverLog,
   startFlat,
   syncByReload,
+  chooseOption,
 } from '../support/app.ts';
 
 const FIXTURE = resolve(import.meta.dirname, '../../fixtures/splitwise/payments.csv');
@@ -21,10 +22,10 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   const { a, b, link } = await startFlat(newDevice, watch);
   const buffer = await readFile(FIXTURE);
 
-  // Step 1: the entry is in Settings. Choose the file.
+  // Step 1: the entry is in Your data. Choose the file.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: 'Settings and privacy' }).click();
-  await a.page.getByRole('link', { name: 'Import from another app' }).click();
+  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
   await expect(
     a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
   ).toBeVisible();
@@ -36,8 +37,8 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
 
   // Step 2: Ana and Ben match by name. Cleo is mapped to the existing member Chloe.
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await expect(a.page.getByLabel('Match for Ana')).toHaveValue(/^member:/);
-  await a.page.getByLabel('Match for Cleo').selectOption({ label: 'Chloe' });
+  await expect(a.page.getByLabel('Match for Ana')).toHaveText('Ana');
+  await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.
   await expect(a.page.getByRole('heading', { name: 'Repeat bills' })).toBeVisible();

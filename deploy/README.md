@@ -23,7 +23,7 @@ flowchart LR
 | Before you rely on it | [Status](#status), [First deploy checklist](#first-deploy-checklist), [Backups and updates](#backups-and-updates) |
 | The stack | [Stack reference](#stack-reference): services, ports, files, local runs |
 | Settings | [Passwords](#passwords), [The client IP and the proxy](#the-client-ip-and-the-proxy), [Same origin only](#same-origin-only) |
-| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted) |
+| Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted), [Receipt scan with an OpenAI-compatible endpoint](#receipt-scan-with-an-openai-compatible-endpoint-optional) |
 | Parts of the stack | [Images](#images), [Migrations](#migrations), [The attachment bucket and its user](#the-attachment-bucket-and-its-user), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Live updates](#live-updates-server-sent-events) |
 | Limits and retention | [Limits](#limits), [Group delete and retention](#group-delete-and-retention) |
 | Troubleshooting | [Errors that a client can see](#errors-that-a-client-can-see-on-a-full-server), [Reasons that a scan fails](#reasons-that-a-scan-fails), [Failure details of the hosted provider](#failure-details-of-the-hosted-provider), [exit codes of the operator tool](#list-inspect-and-delete-groups) |
@@ -322,6 +322,7 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
 | `config/worker.env.example` | Worker: tick, health file, exchange rates, clean up, retention. |
 | `config/web.env.example` | Caddy: the site address (your domain) and the API upstream. |
+| `config/sso.env.example` | Optional single sign-on for accounts. Copy it to `config/sso.env` to turn it on. See [SSO sign-in (optional)](#sso-sign-in-optional). |
 | `config/*.env` | Your real settings, copied from the examples. Ignored by git. Never commit them. |
 
 ## First deploy checklist
@@ -623,7 +624,7 @@ The app reads receipt PDFs on the phone with pdf.js (Apache-2.0, see `apps/web/o
 
 ## Receipt scan with the Claude API (optional, hosted)
 
-The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The one that ships uses the hosted Claude API of Anthropic. It is off by default. It reads up to 12 photos of one long receipt in one scan. Another provider is a code change: [Adding a receipt reader](../docs/guide/developer-guide.md#8-adding-a-receipt-reader).
+The app reads receipts on the phone by default (see [On-device reader files](#on-device-reader-files)). The server reader is optional (decision D20). The Claude API of Anthropic is described here. An [OpenAI-compatible endpoint](#receipt-scan-with-an-openai-compatible-endpoint-optional) is the other. Both are off by default. It reads up to 12 photos of one long receipt in one scan. A provider of another kind is a code change: [Adding a receipt reader](../docs/guide/developer-guide.md#8-adding-a-receipt-reader).
 
 **The receipt photos leave your server.** They go to Anthropic over HTTPS for each scan that a person starts with "Read on the server". A receipt can show personal data, such as a shop address, a date and time, and the last digits of a card. Tell the people of your groups before you turn it on. The on-device reader stays the default of the app (D33).
 
@@ -748,6 +749,25 @@ ANTHROPIC_API_KEY=your-key pnpm --filter @balance/eval claude-receipts
 ```
 
 Use `--dir` and `--truth` for another folder and truth file. Each photo must be at most 5 MB.
+
+## Receipt scan with an OpenAI-compatible endpoint (optional)
+
+`SCAN_PROVIDER=openai-compatible` sends the photos to any endpoint that speaks the OpenAI Chat Completions API with image input: a gateway such as Bifrost or LiteLLM, a router such as OpenRouter, a local server such as Ollama or vLLM, or OpenAI itself. Everything above about jobs, limits, budgets, the one API process, and retries holds for it too.
+
+**Measure each endpoint and model before members use it.** Not every endpoint, or every model behind one, takes images or `response_format` with a JSON schema. A model that ignores the schema can still answer in the right shape, and the API checks every answer, but a weak model gives poor drafts that look done. Run the eval of `tests/eval` with your settings (`SCAN_PROVIDER=openai-compatible ... pnpm --filter @balance/eval eval -- --dir <photos> --models a,b`) and keep the numbers.
+
+**Say where the photos go.** `SCAN_OPENAI_SENT_TO` is shown to members before they send, as in "sent on to OpenRouter". Name who reads the photos in the end: behind a gateway, that is the provider the gateway routes the model to, not the gateway.
+
+| Where | Key | Default | Meaning |
+|---|---|---|---|
+| `config/api.env` | `SCAN_OPENAI_BASE_URL` | none | Required. The base of the API, the part before `/chat/completions`, such as `https://openrouter.ai/api/v1` or `http://gateway.example.com:4000/v1`. `http` is allowed for an endpoint on your own network. No user, password, query, or fragment. Redirects are refused. |
+| `config/api.env` | `SCAN_OPENAI_MODEL` | none | Required. The model name as the endpoint knows it. |
+| `config/api.env` | `SCAN_OPENAI_SENT_TO` | none | Required. Where the photos go, in members' words, at most 60 characters. |
+| `config/api.env` | `SCAN_OPENAI_API_KEY` | none | Sent as `Authorization: Bearer`. Leave it unset for an endpoint that takes no key. At most 512 printable characters, no spaces. |
+| `config/api.env` | `SCAN_OPENAI_MAX_TOKENS` | `16000` | Most output tokens of one answer, 1024 to 32000. |
+| `config/api.env` | `SCAN_OPENAI_TIMEOUT_SECONDS` | `60` | Most seconds of one request, each try. At most `SCAN_TIMEOUT_SECONDS`. |
+
+The shared keys (`SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`, `SCAN_RESPONSE_FORMAT`) and the `scan` limits are those of the table above. `scan.maxImageSide` has no cap of its own here: set it to what your model takes. Set `SCAN_RESPONSE_FORMAT=none` for an endpoint that refuses `response_format`.
 
 ## Images
 
@@ -1067,6 +1087,62 @@ Choose the address with care. A passkey works only on the address it was made on
 | Worker | The worker finishes due resets. It clears the payment details of the member and unlinks it. Run the worker when accounts are on. |
 | Group delete | The purge removes the links, admins, claims, resets, and log of the group. Accounts stay. |
 | A person lost every passkey and the recovery code | Another linked member starts a reset in the app. With too few linked members, it ends after 7 days by itself. |
+
+## SSO sign-in (optional)
+
+With accounts on, people can also sign in with your own OpenID Connect provider (D57), and so with the passkey they already keep there. People with no login at the provider keep using Balance's own passkeys. An operator can allow provider users only.
+
+The settings live in their own file. Compose reads `config/sso.env` when it exists, so the file being there is the switch. It needs Docker Compose 2.24 or newer.
+
+```bash
+cp config/sso.env.example config/sso.env
+docker compose -f deploy/compose.yaml up -d api
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SSO_ISSUER` | unset (off) | The issuer URL. `https`, no query. Balance reads `<issuer>/.well-known/openid-configuration`. |
+| `SSO_CLIENT_ID` | none | The client ID at the provider. |
+| `SSO_CLIENT_SECRET` or `SSO_CLIENT_SECRET_FILE` | none | The client secret, or a file that holds it. Set one, or neither for a public client. |
+| `SSO_NAME` | `SSO` | The name on the button, "Continue with Kanidm". |
+| `SSO_ONLY` | `false` | `true`: new accounts only through the provider. Passkey sign-in, recovery codes and device codes are closed. An older account with no link keeps its locked members, but can only link the provider. |
+| `SSO_ALLOWED_GROUPS` | unset | A comma list. The ID token `groups` claim must hold one of them. |
+| `SSO_SESSION_DAYS` | `30` | Days a session made through the provider lasts. Then the device signs in at the provider again. |
+
+Register this redirect URI at the provider, with your `PASSKEY_ORIGIN` in front:
+
+```
+https://balance.example.org/v1/accounts/sso/callback
+```
+
+### Kanidm
+
+Kanidm gives each client its own issuer, wants PKCE S256, and signs ID tokens with ES256. Balance handles all three. Limit who may sign in with a scope map on a group, and leave `SSO_ALLOWED_GROUPS` unset. Run these with the Kanidm CLI, signed in as an admin:
+
+```bash
+kanidm group create balance_users
+kanidm group add-members balance_users <your-login>
+kanidm system oauth2 create balance "Balance" https://balance.example.org
+kanidm system oauth2 add-redirect-url balance https://balance.example.org/v1/accounts/sso/callback
+kanidm system oauth2 update-scope-map balance balance_users openid
+kanidm system oauth2 show-basic-secret balance
+```
+
+Then in `config/sso.env`:
+
+```
+SSO_ISSUER=https://idm.example.org/oauth2/openid/balance
+SSO_CLIENT_ID=balance
+SSO_CLIENT_SECRET=<the secret from show-basic-secret>
+SSO_NAME=Kanidm
+```
+
+| Topic | Detail |
+|---|---|
+| What is stored | The SHA-256 of the issuer and the provider's user ID, and the link and last use dates. No email and no name. A sign-in in progress keeps its state, nonce and PKCE verifier for 10 minutes. |
+| Move to the provider only | A signed-in person links the provider, then picks "Use Kanidm only". That removes the account's app passkeys and its recovery code. Recovery is then done at the provider. |
+| Turning on `SSO_ONLY` | At the next start, every account with no link gets a link-only session: it can open the account screen, link the provider, sign out, or delete the account. Its members stay locked. |
+| Provider down | The button answers "Kanidm can't be reached right now". App passkeys still work unless `SSO_ONLY=true`. |
 
 ## Public demo group
 

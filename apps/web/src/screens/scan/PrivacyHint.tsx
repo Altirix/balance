@@ -5,16 +5,17 @@ import { t } from '../../i18n';
  * The capture screen says the same under its reader choice.
  */
 export function PrivacyHint({
-  hosted,
+  sentTo,
   testId = 'scan-privacy',
 }: {
-  hosted: boolean;
+  /** Where the server sends the photos on to (`sentToOf`), or null. */
+  sentTo: string | null;
   testId?: string;
 }) {
   const c = t.scan.capture;
   return (
     <p className="field__hint" data-testid={testId}>
-      {hosted ? c.privacyHosted : c.privacy}
+      {sentTo !== null ? c.privacyHosted(sentTo) : c.privacy}
     </p>
   );
 }

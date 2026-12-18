@@ -1,65 +1,4 @@
 /* Members and presets screens (F06, F07). Layout only. Colours come from tokens.css. */
-.member-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.member-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-touch);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.member-row__main {
-  display: grid;
-  flex: 1 1 auto;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
-.member-row__name {
-  font-weight: 700;
-  overflow-wrap: break-word;
-}
-
-.member-row__status {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-/* Members list: the whole row is one button that opens the member. */
-.member-item {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-
-.member-row--open {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.member-row__chevron {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--color-text-muted);
-}
-
 /* A card with room around its fields (Lock your member, the claim banner). */
 .member-card {
   display: grid;
@@ -85,12 +24,6 @@
   display: grid;
   justify-items: end;
   padding-block: var(--space-2);
-}
-
-/* Save name: shows under the name once it changed. */
-.details-card__foot {
-  display: grid;
-  padding-block: var(--space-3);
 }
 
 .preset-notes {

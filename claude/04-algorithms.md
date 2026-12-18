@@ -449,7 +449,7 @@ flowchart TD
 |---|---|
 | `draft` | Same fields and limits as `ScanDraft`: items (`name`, `quantity`, `unit_minor`, `line_minor`), `tax_minor`, `tax_included`, `service_minor`, `tip_minor`, `discount_minor`, `total_minor`. Checked by the `ScanDraft` schema. |
 | `warnings` | Server codes where they fit, and five new codes (table below). `index` is the item, `line` the input line. |
-| `confidence` | `mean` (0 to 100), `low_lines`, `check_items`, `check_lines`: the UI says "Check these lines". |
+| `confidence` | `mean` (0 to 100), `low_lines`, `check_items`, `check_lines`: the UI says "Hard to read". An item is checked when its name has fewer than 3 letters, a line of it is under `SCAN_TEXT_LOW_CONFIDENCE`, letters were read as digits, or the facts did not settle two readings of its amount. A row is as sure as its least sure segment of 3 characters or more. A blurred `1x` or tax code beside clear words does not count. |
 | `item_lines` | The input lines of each item, for highlights. |
 
 #### Rules
@@ -690,7 +690,7 @@ The kept crop runs over the joined strips:
 | Bottom | The lower of the end of the totals and the bottom of the last item, plus the same margin |
 | No totals | No crop: the whole receipt is kept |
 | Each strip | The part of the crop that falls on it. A strip with less than 1% of its height in the crop is left out. |
-| More strips than 5 | Neighbouring strips are joined into one picture, in their places of the joined view, while the picture stays at most 1600 / 600 widths tall (taller when its strips are narrower than 600 px). Pictures past 5 are left out. |
+| Joining strips | All strips are joined into one picture, in their places of the joined view, while the picture keeps 600 px of width inside the picture limits: at most 20 widths tall (taller when its strips are narrower than 600 px). Only a longer receipt makes more pictures; pictures past 5 are left out. |
 | Stored positions | Each box is moved and scaled to the cut strip, then to its place on the kept picture, then stored in whole ten-thousandths. The `top` of each picture is its new start in the joined view. A line on a strip that is not kept has no position. |
 
 ---
@@ -741,8 +741,17 @@ Some shops send the receipt as a PDF or show it in their app. The scan reads the
 | D9 | A number of up to 3 digits that ends a name right before the amount is part of the name (`Tomatoes 400`). A longer one is a product code and is dropped. A discount row's percent is never a count. |
 | D10 | The reader can set a gap inside a number of a screenshot (`1.5 8`). A one decimal number followed by one digit is joined (`1.58`). In a row with no other amount, this is done only at the end of the row. In a row with other amounts the gap may part two columns, so the join needs a check from the row. The joined amount equals another amount of the row (`1x 3.49 3.4 9 Z`, `8.00 -8.0 0 Z`), or it is zero at the end of the row (`VAT 0% 25.80 0.0 0`). A rebate row keeps its minus sign this way. |
 | D11 | The reader can also set a gap after the first digits of a total (`TOTAL 45 4.75`). A total or payment row keeps the short number joined in front (454.75) only when the printed parts confirm it: the total before tax plus the tax, or the gross of every tax group. A rate read with the letter O (`O%`) is a rate of 0. |
+| D12 | An invoice table: description, quantity, price before VAT, VAT, price (`Home Broadband 1 £20.83 £4.17 £25.00`). Two or more prices before the line amount are columns, never part of the name; a bare count before them is the quantity. A column is the unit price only when the count times it gives the line. |
 
 A total printed twice (at the top and on the payment line) counts once. Numbers that are not money (distances, times, dates) have no currency form and are not amounts.
+
+**Rules for bills.** A supplier's bill (broadband, phone, energy) read as a PDF has its own shapes. These rules are in the layout reader too.
+
+| Rule | What it does |
+|---|---|
+| B1 | Account balances are not payments. "Balance brought forward", "previous balance" and "opening balance" give the balance before the bill. "Balance", "new balance", "closing balance" and "carried forward" give the balance after it. A balance with "credit" or "CR" on its row is a credit. Suppliers print the opening balance's sign their own way, so only the sums tell a credit from a debt. When the opening balance less the bill's total is the credit left after it, the credit paid the bill. The credit used becomes a discount of the whole bill, and the total is what was left to pay. A £25.00 bill on an account £49.88 in credit, leaving £24.88 of credit, is £0.00 to pay. A debt brought forward leaves the total as printed. |
+| B2 | A row with a price before and after its discounts (`£49.00 £25.00`, the first struck through), with discount rows under it that add up to the gap, is the price before them. The discount rows are that line's discounts. Neither amount is a second reading to choose from. |
+| B3 | "Detail" and "details" are column header words (`Detail Amount`). Rows right above a column header are headings of the table (`Talk`) and are never names. A note under a line ("Offer end date: 29th August 2027", "valid until", "credit goes towards") is neither an item nor part of a name. |
 
 ### 3.14 Joining the photos of a long receipt
 
@@ -764,7 +773,9 @@ The merge keeps one list of lines, the consensus. Each line holds the readings t
 
 A beam of up to 16 candidate lists goes through the photos. Each candidate keeps up to 2 placements of each photo within 4 points of the best. At the end every candidate is checked against the printed facts. These are the item count, the tax group sums, the total, and the savings. The candidate with the most facts that agree wins. On a tie, the best score wins, then the most lines.
 
-Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check.
+Lines read on two photos vote for their text and amount. A doubtful line is kept or dropped by the facts. When the facts cannot decide, it is kept and flagged for the member to check. One fact still holds then: the lines cannot add up to more than the printed total. When they do, doubtful lines go, the last first, until the sum is at or under the total. This happens only when no fact that agreed stops agreeing (the item count, say). If dropping them all still leaves the sum too high, the cause is elsewhere and none goes. A short receipt taken twice gives such a copy, because one line is too little to place a photo.
+
+Some lines only look like items. They are a price with no name, or the total or payment read again next to other items (`Amount 17.88` of a card slip). The facts decide them after the copies and second readings, so a price with no name never stands in for a misread amount. Such a line stays unless the facts agree only without it ("not an item").
 
 Equal lines are not always copies. The same item is often bought twice in a row, or again further down. Rules:
 

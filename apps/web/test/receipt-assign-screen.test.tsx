@@ -92,7 +92,8 @@ describe('assign screen: reading the receipt', () => {
     renderAssign(g.expenseId);
     expect(await screen.findByText(s.open(4))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.queryByText(/Open:/)).toBeNull();
   });
 });
@@ -208,6 +209,55 @@ describe('assign screen: tapping', () => {
     const [event] = await tapEvents();
     expect(event?.author_member_id).toBe(g.ana);
     expect(rowsOf(event)).toEqual([{ item_id: g.lineIds.Beer, member_id: g.ben, weight: 1 }]);
+  });
+
+  it('shows each member with their own avatar tone on chips, lines and totals', async () => {
+    const g = await seedReceipt({
+      assigned: ({ ana, ben }) => ({
+        Pizza: [
+          [ana, 1],
+          [ben, 1],
+        ],
+      }),
+    });
+    renderAssign(g.expenseId);
+    // The tones of the decorative avatars inside `el`, in order.
+    const tones = (el: HTMLElement) =>
+      [
+        ...el.querySelectorAll(
+          '.member-avatar[aria-hidden="true"], [aria-hidden="true"] .member-avatar',
+        ),
+      ].map((a) => a.getAttribute('data-tone'));
+    const group = within(await screen.findByRole('group', { name: s.chooserLabel }));
+    // Join order picks the tone (memberTones): Ana 0, Ben 1, as on Balances and Members.
+    expect(tones(group.getByRole('button', { name: 'Ana, you' }))).toEqual(['0']);
+    expect(tones(group.getByRole('button', { name: 'Ben' }))).toEqual(['1']);
+    expect(tones(screen.getByRole('button', { name: /^Pizza, / }))).toEqual(['0', '1']);
+    const totals = screen.getByRole('region', { name: s.totalsHeading });
+    expect(tones(within(totals).getByText('Ben').closest('li')!)).toEqual(['1']);
+  });
+
+  it("starts the open receipt's member totals with each member's avatar tone", async () => {
+    const g = await seedReceipt({
+      assigned: ({ ana, ben }) => ({
+        Pizza: [
+          [ana, 1],
+          [ben, 1],
+        ],
+      }),
+    });
+    render(
+      <App router={createMemoryRouter(routes, { initialEntries: [`/expenses/${g.expenseId}`] })} />,
+    );
+    const label = await screen.findByRole('heading', { name: en.receipt.detail.totalsOpenHeading });
+    const rows = within(label.nextElementSibling as HTMLElement).getAllByRole('listitem');
+    const tone = (name: RegExp) =>
+      rows
+        .find((r) => name.test(r.textContent ?? ''))
+        ?.querySelector('.member-avatar[aria-hidden="true"]')
+        ?.getAttribute('data-tone');
+    expect(tone(/Ana/)).toBe('0');
+    expect(tone(/Ben/)).toBe('1');
   });
 
   it('sharing: several members on one line with equal weights', async () => {
@@ -328,7 +378,8 @@ describe('assign screen: totals and actions', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.click(line('Pizza'));
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.getByText(s.splitDone(3, 4))).toBeVisible();
     expect(screen.queryByRole('button', { name: s.splitRest })).not.toBeInTheDocument();
     expect(screen.getByText(s.splitRestNone)).toBeVisible();
@@ -348,7 +399,8 @@ describe('assign screen: totals and actions', () => {
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Chloe' }));
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Dan' }));
     await userEvent.click(within(picker).getByRole('button', { name: en.common.splitTheRest }));
-    expect(await screen.findByText(s.counted)).toBeVisible();
+    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana and Ben' })).toBeVisible();
     void g;
   });

@@ -153,9 +153,14 @@
   min-height: 24px;
 }
 
-/* A card keeps a tinted row inside its rounded corners. */
+/* A card keeps a tinted row inside its rounded corners. The charge menu opens above its row, so
+   the card that holds it must not clip it (the person: "Add tax, tip or charge" did nothing). */
 .scan-desk .split-card {
   overflow: clip;
+}
+
+.scan-desk .split-card:has(.items-extras-menu) {
+  overflow: visible;
 }
 
 /* The item column: the sheet's content in a card-coloured panel. */

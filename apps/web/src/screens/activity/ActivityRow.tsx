@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { clockOf, type ActivityEntry } from '../../features/activity';
 import { ChildLink } from '../../components/ChildLink';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
 
 /** Who the avatar shows: a member with their tone, the app itself, or nobody known. */
@@ -75,7 +76,10 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
   if (undo === null || undo.kind === 'done' || onUndo === undefined) return null;
   const u = t.activity.undo;
   if (undo.kind === 'batch') {
-    return { text: t.common.undoImport, label: t.splitwise.undo.actionLabel(entry.sentence) };
+    const s = t.splitwise.undo;
+    return undo.restore
+      ? { text: s.restoreConfirm, label: s.restoreActionLabel(entry.sentence) }
+      : { text: t.common.undoImport, label: s.actionLabel(entry.sentence) };
   }
   return undo.newest
     ? { text: t.common.undoThisChange, label: u.actionLabel(entry.sentence) }
@@ -83,8 +87,9 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
 }
 
 /**
- * One entry of the feed (boards Activity, ActivityUndo, ActivityStates): the author's avatar, the
- * sentence with the names in bold, and one mono line of facts ending in the time. A tap opens the
+ * One entry of the feed (boards Activity, ActivityUndo, ActivityStates), in the Expenses list's
+ * language: the category or payment tile (else the author's avatar), the sentence with the names
+ * in bold over one mono line of facts ending in the time, and the amount at the end. A tap opens the
  * change panel with every change and the undo; the bold name opens the expense (gap 89). A delete
  * shows a round undo button on the row.
  */
@@ -119,27 +124,37 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
           onClick={pick?.set ?? (() => setOpen(!open))}
         />
       ) : null}
-      <Avatar avatar={avatar} />
+      <Lead entry={entry} avatar={avatar} />
       <div className="activity-row__body">
-        <p className="activity-row__sentence">
-          {parts.map((part, i) =>
-            part.subject === true && subjectLinks && path !== null ? (
-              <ChildLink
-                key={i}
-                className="activity-row__subject"
-                to={path}
-                aria-label={entry.target?.label}
-              >
-                {part.text}
-              </ChildLink>
-            ) : part.strong ? (
-              <strong key={i}>{part.text}</strong>
-            ) : (
-              part.text
-            ),
+        {/* The sentence and facts beside the amount, as an expense row; the panel goes under both. */}
+        <div className="activity-row__head">
+          <div className="activity-row__text">
+            <p className="activity-row__sentence">
+              {parts.map((part, i) =>
+                part.subject === true && subjectLinks && path !== null ? (
+                  <ChildLink
+                    key={i}
+                    className="activity-row__subject"
+                    to={path}
+                    aria-label={entry.target?.label}
+                  >
+                    {part.text}
+                  </ChildLink>
+                ) : part.strong ? (
+                  <strong key={i}>{part.text}</strong>
+                ) : (
+                  part.text
+                ),
+              )}
+            </p>
+            <MetaLine entry={entry} timeZone={timeZone} />
+          </div>
+          {entry.amount === null ? null : (
+            <span className="expense-row__money activity-row__money">
+              <span className="expense-row__amount">{entry.amount}</span>
+            </span>
           )}
-        </p>
-        <MetaLine entry={entry} timeZone={timeZone} />
+        </div>
         {entry.conflict === null ? null : (
           <p className="activity-row__conflict">{a.conflict.notice}</p>
         )}
@@ -180,6 +195,16 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
   );
 }
 
+/**
+ * What the row leads with, as on the Expenses list: the category tile of an expense or the payment
+ * tile; for anything else, the author's avatar.
+ */
+function Lead({ entry, avatar }: { entry: ActivityEntry; avatar: RowAvatar }) {
+  if (entry.tile?.kind === 'category') return <CategoryTile visual={entry.tile.visual} />;
+  if (entry.tile?.kind === 'payment') return <PaymentTile />;
+  return <Avatar avatar={avatar} />;
+}
+
 function Avatar({ avatar }: { avatar: RowAvatar }) {
   if (avatar?.kind === 'member') {
     return <MemberAvatar name={avatar.name} index={avatar.tone} className="activity-row__avatar" />;
@@ -191,7 +216,7 @@ function Avatar({ avatar }: { avatar: RowAvatar }) {
   );
 }
 
-/** "€8.40 → €9.60 · 14:05", "€38.00 · split 4 ways · 23:10", then "not synced" when pending. */
+/** "€8.40 → €9.60 · 14:05", "split 4 ways · 23:10", then "not synced" when pending. */
 function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string }) {
   const a = t.activity;
   const preview = entry.preview;
@@ -268,11 +293,11 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
       {ownDevice ? line(t.common.thisDevice, 'device') : null}
       {entry.laterBy === null ? null : line(a.panel.editedLater(entry.laterBy), 'later')}
       {undo === null && conflict.length === 0 && link === null ? null : (
-        <p className="activity-panel__links">
+        <p className="activity-panel__links button-row">
           {undo === null ? null : (
             <button
               type="button"
-              className="activity-link"
+              className="button button--secondary"
               aria-label={undo.label}
               onClick={() => undo.onUndo(entry)}
             >
@@ -283,7 +308,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
           {conflict.length === 0 ? null : (
             <button
               type="button"
-              className="activity-link"
+              className="button button--secondary"
               aria-expanded={versionsOpen}
               aria-controls={versionsId}
               onClick={() => setVersionsOpen(!versionsOpen)}
@@ -292,7 +317,7 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
             </button>
           )}
           {link === null ? null : (
-            <ChildLink className="activity-link" to={link.path} aria-label={link.label}>
+            <ChildLink className="button button--secondary" to={link.path} aria-label={link.label}>
               {link.kind === 'open' ? a.panel.openExpense : a.panel.viewDeleted}
             </ChildLink>
           )}

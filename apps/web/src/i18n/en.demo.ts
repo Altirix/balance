@@ -28,6 +28,7 @@ export const demo = {
     security: 'The demo group has no PIN, and its link cannot be changed.',
     delete: 'The demo group cannot be deleted. It resets by itself.',
     import: 'The demo group takes no imports. Create your own group to import.',
+    restore: 'The demo group takes no backups. Restore yours into your own group.',
     paymentDetails: 'The demo group takes no payment details.',
   },
 } as const;

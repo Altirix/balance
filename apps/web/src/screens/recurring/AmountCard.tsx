@@ -13,7 +13,7 @@ import {
   type StepDraft,
   type StepsError,
 } from '../../features/recurring';
-import { formatShortDate } from '../../group/format';
+import { shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 
 const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
@@ -161,6 +161,7 @@ function StepRows(props: {
     onChange({ steps: sortSteps([...draft.steps, { from, amount: last }]) });
   };
   const rows = draft.steps.map((step, index) => ({ step, index })).reverse();
+  const dayOf = shortDatesFor([draft.anchor, ...draft.steps.map((s) => s.from)], today);
   return (
     <Rows label={a.stepsLabel}>
       {rows.map(({ step, index }) => (
@@ -172,6 +173,7 @@ function StepRows(props: {
           sub={index === now ? a.now : undefined}
           currency={draft.currency}
           today={today}
+          dayOf={dayOf}
           state={props.state}
           onDate={(from) => setStep(index, { from })}
           onAmount={(amount) => setStep(index, { amount })}
@@ -185,6 +187,7 @@ function StepRows(props: {
         sub={now === null ? `${a.firstRun} · ${a.now}` : a.firstRun}
         currency={draft.currency}
         today={today}
+        dayOf={dayOf}
         state={props.state}
         onAmount={(amount) => onChange({ amount })}
       />
@@ -203,6 +206,8 @@ interface StepRowProps {
   sub?: string;
   currency: string;
   today: string;
+  /** The steps' dates, with the year on all of them or none. */
+  dayOf: (isoDate: string) => string;
   state: ProjectionState;
   /** Absent for the first run: its date is the bill's first date, set under Repeats every. */
   onDate?: (date: string) => void;
@@ -214,7 +219,7 @@ interface StepRowProps {
 function StepRow(props: StepRowProps) {
   const a = t.recurring.form.amount;
   const [open, setOpen] = useState(false);
-  const day = props.date === '' ? '–' : formatShortDate(props.date, props.today);
+  const day = props.date === '' ? '–' : props.dayOf(props.date);
   const { onDate } = props;
   return (
     <li className="split-line details-card__row step-row">

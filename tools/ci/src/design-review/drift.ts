@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDesignMap } from '../design-map.js';
 import {
@@ -13,11 +13,18 @@ import {
 
 /**
  * `pnpm design:drift --shots <dir>`: the drift scores spec 49 wrote to `<dir>/scores.json`, worst
- * first, with what fails. `--accept` writes the failing scores into docs/design/drift.json (new
- * entries say they are not reviewed yet), for a person to give each its reason in review.
+ * first, with what fails. The `design-compare` artifact of CI has one file per e2e half
+ * (`scores-<half>.json`): they are read together. `--accept` writes the failing scores into
+ * docs/design/drift.json (new entries say they are not reviewed yet), for a person to give each
+ * its reason in review.
  */
 export function designDrift(shots: string, accept: boolean): string[] {
-  const scores = JSON.parse(readFileSync(join(shots, 'scores.json'), 'utf8')) as Scores;
+  const files = readdirSync(shots).filter((f) => /^scores(-[\w-]+)?\.json$/.test(f));
+  if (files.length === 0) throw new Error(`No scores.json in ${shots}.`);
+  const scores = Object.assign(
+    {},
+    ...files.map((f) => JSON.parse(readFileSync(join(shots, f), 'utf8')) as Scores),
+  ) as Scores;
   return driftReport(scores, accept);
 }
 
@@ -38,9 +45,16 @@ export function scoresFromLog(log: string): Scores {
   return JSON.parse(line.slice(line.indexOf(`${SCORES_MARK}{`) + SCORES_MARK.length)) as Scores;
 }
 
-/** `pnpm design:drift --log <file>`: the same report from the scores in a CI job log. */
-export function designDriftFromLog(log: string, accept: boolean): string[] {
-  return driftReport(scoresFromLog(readFileSync(log, 'utf8')), accept);
+/**
+ * `pnpm design:drift --log <file> [--log <file>]`: the same report from the scores in CI job logs.
+ * Spec 49 runs in parts that may land in either e2e half: pass the log of each half.
+ */
+export function designDriftFromLog(logs: string[], accept: boolean): string[] {
+  const found = logs
+    .map((log) => readFileSync(log, 'utf8'))
+    .filter((text) => text.includes(`${SCORES_MARK}{`));
+  if (found.length === 0) throw new Error(`No "${SCORES_MARK.trim()}" line in the logs.`);
+  return driftReport(Object.assign({}, ...found.map(scoresFromLog)) as Scores, accept);
 }
 
 function driftReport(scores: Scores, accept: boolean): string[] {

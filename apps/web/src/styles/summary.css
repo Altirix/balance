@@ -102,9 +102,18 @@
 }
 
 .cat-bar__chevron {
+  flex: none;
   width: 16px;
   height: 16px;
   color: var(--color-text-muted);
+}
+
+/* When some rows have a chevron, the rows without one keep its room, so every amount and share
+   stays in one column. */
+.cat-bars:has(.cat-bar__chevron) > .cat-bar > .cat-bar__head:not(:has(.cat-bar__chevron))::after {
+  flex: none;
+  width: 16px;
+  content: '';
 }
 
 /* Sub-categories: indented, a 15px icon and a 4px bar in the parent's tone. */
@@ -202,21 +211,29 @@
   font-size: var(--text-xs);
 }
 
-/* By month: label, bar, amount. */
+/* By month and by day of a week: label, bar, amount. The rows share the list's three columns
+   (subgrid), so the amount column is as wide as the widest amount and every bar ends at the same
+   place, whatever the amounts. */
 .month-bars {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.month-bars > li,
 .month-bars__row {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.month-bars__row {
   width: 100%;
   margin: 0;
   align-items: center;
-  gap: var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
@@ -317,12 +334,12 @@
 }
 
 .month-bars__label {
-  width: 30px;
+  min-width: 30px;
   color: var(--color-text-muted);
 }
 
 .month-bars__meter {
-  flex: 1;
+  width: 100%;
   height: 12px;
   --bar-fill: var(--color-primary);
 }
@@ -333,8 +350,9 @@
 }
 
 .month-bars__amount {
-  width: 52px;
+  min-width: 52px;
   text-align: end;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -357,15 +375,22 @@
   border-top: 1px solid var(--color-track);
 }
 
+/* The two money columns take only the room their widest amount needs, on one line at any size,
+   with the card's row gap before each; the name gets the rest. */
+.member-rows .member-rows__paid,
+.member-rows .member-rows__share {
+  width: 1%;
+  padding-inline-start: var(--space-4);
+  white-space: nowrap;
+}
+
 .member-rows__paid {
-  width: 96px;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
 .member-rows .member-rows__share {
-  width: 74px;
   font-family: var(--font-mono);
   font-weight: 700;
   text-align: end;
@@ -383,9 +408,9 @@
   gap: var(--space-2);
 }
 
-/* Seven days, then each week's total (gap 95). */
+/* Seven days, then each week's total (gap 95): at least 52px, wider when a total needs it. */
 .heat__grid--weeks {
-  grid-template-columns: repeat(7, minmax(0, 1fr)) 52px;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(52px, max-content);
 }
 
 .heat__week {
@@ -395,7 +420,7 @@
   gap: 1px;
   min-width: 0;
   height: 34px;
-  padding: 0;
+  padding: 0 var(--space-1);
   border: 1px solid var(--color-accent-soft-border);
   border-radius: var(--radius-cell);
   background: var(--color-accent-soft);
@@ -403,6 +428,7 @@
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -558,5 +584,5 @@
 }
 
 .month-bars__label--day {
-  width: 44px;
+  min-width: 44px;
 }

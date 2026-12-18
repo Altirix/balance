@@ -69,12 +69,6 @@
   outline-offset: -2px;
 }
 
-.member-avatar.filter-sheet__avatar {
-  width: 32px;
-  height: 32px;
-  font-size: var(--text-label);
-}
-
 .filter-sheet__name {
   flex: 1;
   min-width: 0;

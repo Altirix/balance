@@ -1,26 +1,11 @@
 /* The Preset ▾ menu: a card dropping from the pill on the label line, over the card's rows
    (board AddExpenseMore). */
 .preset-menu {
-  position: absolute;
   top: 0;
   right: 4px;
-  z-index: 5;
   width: min(232px, calc(100% - 24px));
-  padding: var(--space-1) 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-row);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-nav);
-}
-
-.preset-menu__title {
-  margin: 0;
-  padding: var(--space-2) var(--space-4) var(--space-2);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  min-width: 0;
+  max-height: none;
 }
 
 .preset-menu__list {

@@ -1,0 +1,142 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/app/App';
+import { createMemoryRouter } from '../src/app/router';
+import { routes } from '../src/app/routes';
+import { getDb } from '../src/db/schema';
+import { buildExportFile } from '../src/features/export';
+import { en } from '../src/i18n/en';
+import { LogMaker, richLog, seedLog } from './export-support';
+import { expectHeading, resetAll, TOKEN, chooseOption } from './helpers';
+import { FakeServer } from './sync/fake-server';
+
+const s = en.exportData.into;
+
+function renderAt(path: string) {
+  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+}
+
+/** A backup file of the rich test group, as Balance downloads it. */
+function backupFile(): File {
+  const { log } = richLog();
+  const text = JSON.stringify(
+    buildExportFile({ confirmed: log.events, pending: [], now: new Date('2026-12-05T00:00:00Z') }),
+  );
+  return new File([text], 'backup.json', { type: 'application/json' });
+}
+
+/** "Flat 12" on this device and on the server: Ana and Ben, one expense and one payment. */
+async function flat12(currency = 'GBP'): Promise<{ log: LogMaker; server: FakeServer }> {
+  const log = new LogMaker();
+  log.group('Flat 12', currency);
+  const ana = log.member('Ana');
+  const ben = log.member('Ben');
+  log.expense({
+    title: 'Old shop',
+    amount: 4000,
+    payers: { [ana]: 4000 },
+    shares: { [ana]: 2000, [ben]: 2000 },
+  });
+  log.settlement({ from: ben, to: ana, amount: 1000 });
+  await seedLog(log, ana);
+  const server = new FakeServer(log.groupId, TOKEN, log.events);
+  vi.stubGlobal('fetch', server.fetch);
+  return { log, server };
+}
+
+const liveTitles = (server: FakeServer) =>
+  Object.values(server.state.expenses)
+    .filter((e) => !e.deleted)
+    .map((e) => e.data.title);
+
+beforeEach(resetAll);
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('restore a backup into this group', () => {
+  it('opens from Your data', async () => {
+    await flat12();
+    renderAt('/more/export');
+    await userEvent.click(
+      await screen.findByRole('link', { name: new RegExp(`^${en.common.restoreABackup}`) }),
+    );
+    await expectHeading({ level: 1, name: en.common.restoreABackup });
+    expect(screen.getByText(s.intro)).toBeVisible();
+  });
+
+  it('shows what the file holds and what it replaces here, and sends nothing yet', async () => {
+    await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+
+    expect(await screen.findByText(s.step(1))).toBeVisible();
+    const replaced = screen.getByRole('region', { name: s.replacedTitle('Flat 12') });
+    expect(within(replaced).getByText(en.common.expenses).closest('li')).toHaveTextContent('1');
+    expect(within(replaced).getByText(en.common.payments).closest('li')).toHaveTextContent('1');
+    expect(screen.getByRole('region', { name: en.exportData.import.previewTitle })).toBeVisible();
+    expect(await getDb().outbox.count()).toBe(0);
+  });
+
+  it('matches members by name, confirms, and replaces the data for everyone', async () => {
+    const { server } = await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: s.next }));
+
+    expect(screen.getByText(s.step(2))).toBeVisible();
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveTextContent(/^Ana$/);
+    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveTextContent(
+      s.optionNew('Chloe'),
+    );
+    expect(liveTitles(server)).toEqual(['Old shop']);
+
+    await userEvent.click(screen.getByRole('button', { name: s.replace('Flat 12') }));
+    const sheet = await screen.findByRole('alertdialog', { name: s.confirmTitle('Flat 12') });
+    expect(sheet).toHaveTextContent(s.confirmKeep);
+    await userEvent.click(within(sheet).getByRole('button', { name: s.confirmYes }));
+
+    expect(await screen.findByText(s.doneBody('Flat 12'))).toBeVisible();
+    expect(liveTitles(server)).not.toContain('Old shop');
+    expect(liveTitles(server).length).toBeGreaterThan(0);
+    expect(server.state.group?.data.name).toBe('Flat 12');
+    expect(screen.getByRole('link', { name: s.openActivity })).toHaveAttribute('href', '/activity');
+  });
+
+  it('stops two backup members from taking the same member', async () => {
+    await flat12();
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: s.next }));
+    const ben = screen.getByRole('combobox', { name: s.choiceLabel('Ben') });
+
+    await chooseOption(ben, /^Ana/);
+
+    expect(screen.getByText(s.twice)).toBeVisible();
+    expect(screen.getByRole('button', { name: s.replace('Flat 12') })).toBeDisabled();
+  });
+
+  it('refuses a backup in another currency before anything is sent', async () => {
+    await flat12('EUR');
+    renderAt('/more/restore');
+    await userEvent.upload(
+      await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
+      backupFile(),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.errors.currency('GBP', 'EUR'));
+    expect(screen.getByRole('button', { name: s.next })).toBeDisabled();
+    expect(await getDb().outbox.count()).toBe(0);
+  });
+});

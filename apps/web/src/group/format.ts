@@ -3,13 +3,30 @@
  * `today`. The date has no time zone, so it is formatted as UTC to avoid a day shift.
  */
 export function formatShortDate(isoDate: string, today: string): string {
+  return shortDate(isoDate, isoDate.slice(0, 4) !== today.slice(0, 4));
+}
+
+/**
+ * Short dates shown together in one list (next dates, steps, payments, periods): when any of them
+ * is in another year than `today`, every one shows its year, "19 Dec 2026, 19 Jan 2027", so a
+ * date in this year does not look out of place next to the others.
+ */
+export function shortDatesFor(
+  isoDates: readonly string[],
+  today: string,
+): (isoDate: string) => string {
+  const year = today.slice(0, 4);
+  const withYear = isoDates.some((d) => d !== '' && d.slice(0, 4) !== year);
+  return (isoDate) => shortDate(isoDate, withYear || isoDate.slice(0, 4) !== year);
+}
+
+function shortDate(isoDate: string, withYear: boolean): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   if (y === undefined || m === undefined || d === undefined) return isoDate;
-  const sameYear = isoDate.slice(0, 4) === today.slice(0, 4);
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' as const }),
+    ...(withYear ? { year: 'numeric' as const } : {}),
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }

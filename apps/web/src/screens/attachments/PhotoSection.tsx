@@ -1,3 +1,4 @@
+import { PlusIcon } from '../../components/icons';
 import {
   useCallback,
   useEffect,
@@ -24,6 +25,7 @@ import {
   retryPhoto,
 } from '../../features/attachments/photos';
 import { kickUploads } from '../../features/attachments/queue';
+import { ATTACHMENT_ACCEPT } from '../../features/attachments/pdf-file';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { t } from '../../i18n';
 import { downloadBlob, fileNamePart } from '../../features/export/download';
@@ -46,6 +48,23 @@ interface Props {
    * `releaseDrafts` after it saves. Drafts that are left unsaved are dropped when this unmounts.
    */
   draft?: boolean;
+  /**
+   * Drop unsaved drafts when this section unmounts (default). A form with sub-views (Items, New
+   * category) sets false and drops them itself when the whole form is left.
+   */
+  discardOnLeave?: boolean;
+  /**
+   * Edit form: removing a photo the expense already has waits for Save as well. The section hides
+   * the held photos and hands each one to `onHold`; the parent removes them when it saves.
+   */
+  held?: { ids: ReadonlySet<string>; onHold: (photo: HeldPhoto) => void };
+}
+
+/** A photo whose removal waits for the form to be saved. */
+export interface HeldPhoto {
+  id: string;
+  /** Projection version for `attachment.removed`, null while the photo's event is not queued. */
+  version: number | null;
 }
 
 /** Why a photo could not be added. */
@@ -60,7 +79,8 @@ function addFailureText(error: unknown): string {
  * The public demo group takes no uploads (D36): its photos are shown only, with the reason.
  */
 export function PhotoSection(props: Props) {
-  const { groupId, memberId, state, ownerType, ownerId, draft = false } = props;
+  const { groupId, memberId, state, ownerType, ownerId, draft = false, held } = props;
+  const discardOnLeave = props.discardOnLeave ?? true;
   const readOnly = useIsDemoGroup();
   const db = getDb();
   const pick = useRef<HTMLInputElement>(null);
@@ -74,9 +94,9 @@ export function PhotoSection(props: Props) {
 
   // A form that is left without saving drops its draft photos. Saved photos are `queued` by then.
   useEffect(() => {
-    if (!draft) return;
+    if (!draft || !discardOnLeave) return;
     return () => void discardDrafts(db, ownerId).catch(() => undefined);
-  }, [db, draft, ownerId]);
+  }, [db, draft, discardOnLeave, ownerId]);
 
   // A photo that reads `uploading` when the screen opens may be a leftover of a reload or a closed
   // tab. The queue puts it back under its lock, so a real upload of another tab is never touched.
@@ -85,9 +105,13 @@ export function PhotoSection(props: Props) {
     if (leftover) kickUploads(groupId);
   }, [groupId, leftover]);
 
+  const heldIds = held?.ids;
   const items = useMemo(
-    () => photoItems(rows, state.attachments, ownerId, groupId),
-    [rows, state.attachments, ownerId, groupId],
+    () =>
+      photoItems(rows, state.attachments, ownerId, groupId).filter(
+        (i) => heldIds?.has(i.photo.id) !== true,
+      ),
+    [rows, state.attachments, ownerId, groupId, heldIds],
   );
   const full = items.length >= MAX_ATTACHMENTS_PER_OWNER;
   const settlement = ownerType === 'settlement';
@@ -112,6 +136,11 @@ export function PhotoSection(props: Props) {
   }
 
   async function removeItem(item: Item) {
+    // A photo the expense had before this edit goes only when the edit is saved.
+    if (held !== undefined && item.local !== 'draft') {
+      held.onHold({ id: item.photo.id, version: item.version });
+      return;
+    }
     const record = item.version === null ? null : { version: item.version };
     await removePhoto({ groupId, memberId }, item.photo.id, record);
   }
@@ -170,7 +199,7 @@ export function PhotoSection(props: Props) {
                 disabled={full || busy}
                 onClick={() => pick.current?.click()}
               >
-                <span aria-hidden="true">+</span>
+                <PlusIcon className="icon" />
               </button>
             </li>
           )}
@@ -181,7 +210,7 @@ export function PhotoSection(props: Props) {
         readOnly={readOnly}
         onRetry={(id) => void retryPhoto(db, id).then(() => kickUploads(groupId))}
       />
-      {draft && items.length > 0 ? (
+      {draft && items.some((i) => i.local === 'draft') ? (
         <p className="field__hint">
           {settlement ? a.section.draftNoteSettlement : a.section.draftNote}
         </p>
@@ -225,6 +254,7 @@ export function PhotoSection(props: Props) {
                     setRemoving(viewingItem.photo.id);
                   },
                   onAdd: (files) => void addFiles(files),
+                  accept: ATTACHMENT_ACCEPT,
                 }
           }
           onView={(id) => {
@@ -297,7 +327,7 @@ function OpenPhotos(props: {
   );
 }
 
-/** "Take a photo" on touch devices, the limit note, and the hidden file inputs. */
+/** "Take a photo" on touch devices, the limit note, and the hidden file inputs (photos or PDFs). */
 function AddControls(props: {
   off: boolean;
   full: boolean;
@@ -305,11 +335,11 @@ function AddControls(props: {
   camera: RefObject<HTMLInputElement | null>;
   onFiles: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
-  const input = (ref: typeof props.pick, extra: object, testId: string) => (
+  const input = (ref: typeof props.pick, accept: string, extra: object, testId: string) => (
     <input
       ref={ref}
       type="file"
-      accept="image/*"
+      accept={accept}
       hidden
       data-testid={testId}
       onChange={props.onFiles}
@@ -335,8 +365,8 @@ function AddControls(props: {
           {a.section.limit(MAX_ATTACHMENTS_PER_OWNER)}
         </p>
       ) : null}
-      {input(props.pick, { multiple: true }, 'photo-file-input')}
-      {input(props.camera, { capture: 'environment' }, 'photo-camera-input')}
+      {input(props.pick, ATTACHMENT_ACCEPT, { multiple: true }, 'photo-file-input')}
+      {input(props.camera, 'image/*', { capture: 'environment' }, 'photo-camera-input')}
     </>
   );
 }
