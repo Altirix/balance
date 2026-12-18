@@ -436,7 +436,6 @@ li:not(:first-child) > .add-row {
   font-size: var(--text-xs);
 }
 
-
 /* A row whose value is a pick ("Period · All ▾", "File · Choose a CSV ›"): a native select or
    file input lies unseen over the row. */
 .pick-row {
