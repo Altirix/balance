@@ -11,7 +11,7 @@ import '../styles/desk-panel.css';
 
 /**
  * The main area of a wide window when the screen opens as a panel: the screen it belongs to,
- * with the panel over it (`modal`) or beside it in place of the side column (`side`).
+ * with the panel over it (`modal`) or beside it in place of the side column (`side`, `form`).
  */
 export default function DeskWithPanel({
   panel,
@@ -25,12 +25,12 @@ export default function DeskWithPanel({
   return (
     <>
       {modal ? <DeskPanel look="modal" /> : null}
-      <div className="app-desk" inert={modal}>
+      <div className={`app-desk app-desk--${panel.look}`} inert={modal}>
         <div className="app-desk__main">{behind}</div>
         {modal ? (
           <aside className="app-side" ref={side.setTarget} hidden={!side.claimed} />
         ) : (
-          <DeskPanel look="side" />
+          <DeskPanel look={panel.look} />
         )}
       </div>
     </>
