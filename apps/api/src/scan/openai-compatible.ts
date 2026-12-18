@@ -5,8 +5,16 @@ import {
   ScanSentTo,
   type ScanOcrLines,
 } from '@balance/schema';
-import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
-import { checkApiKey, checkModel, postWithRetry, stripSchema, type ScanHttpOptions } from './http';
+import { readInt, type Get } from '../env';
+import {
+  checkApiKey,
+  checkModel,
+  jsonPostRuntime,
+  readBaseUrl,
+  readRequestSeconds,
+  stripSchema,
+  type ScanHttpOptions,
+} from './http';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   readerFromAnswers,
@@ -46,7 +54,7 @@ const OPENAI_KEYS = [
 ] as const;
 
 /** The settings of this provider. Holds the key: never log it. */
-export interface OpenAiCompatibleScanConfig extends ScanConfig {
+interface OpenAiCompatibleScanConfig extends ScanConfig {
   provider: 'openai-compatible';
   /** `SCAN_OPENAI_BASE_URL`, the part before `/chat/completions`. No trailing slash. */
   baseUrl: string;
@@ -141,13 +149,7 @@ export function createOpenAiCompatibleRuntime(
     });
   }
 
-  function answerOf(text: string): string {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new ScanRuntimeError('bad_output', 'empty');
-    }
+  function answerOf(parsed: unknown): string {
     const choice = readChoice(parsed);
     if (choice === null) throw new ScanRuntimeError('bad_output', 'empty');
     if (choice.refusal || choice.finishReason === 'content_filter') {
@@ -161,25 +163,12 @@ export function createOpenAiCompatibleRuntime(
     return choice.text;
   }
 
-  return {
-    maxPhotos: SCAN_MAX_PHOTOS,
-    async infer(images, signal, ocr = null) {
-      if (images.length < 1 || images.length > SCAN_MAX_PHOTOS) {
-        throw new ScanRuntimeError('internal', 'photo_count');
-      }
-      const text = await postWithRetry(
-        {
-          url,
-          headers,
-          body: body(images, ocr),
-          requestTimeoutMs: config.requestTimeoutMs,
-        },
-        signal,
-        options,
-      );
-      return answerOf(text);
-    },
-  };
+  return jsonPostRuntime(
+    { url, headers, requestTimeoutMs: config.requestTimeoutMs },
+    body,
+    answerOf,
+    options,
+  );
 }
 
 /**
@@ -196,12 +185,8 @@ function configure(
   let baseUrl: string | null = null;
   if (rawUrl === undefined) {
     issues.push('SCAN_OPENAI_BASE_URL is required when SCAN_PROVIDER is openai-compatible');
-  } else if (isPlainUrl(rawUrl, true)) {
-    baseUrl = rawUrl.replace(/\/+$/, '');
   } else {
-    issues.push(
-      'SCAN_OPENAI_BASE_URL must be an http or https URL with no user, password, query, or fragment',
-    );
+    baseUrl = readBaseUrl('SCAN_OPENAI_BASE_URL', rawUrl, issues);
   }
 
   const apiKey = get('SCAN_OPENAI_API_KEY') ?? null;
@@ -236,17 +221,13 @@ function configure(
     MAX_MAX_TOKENS,
   );
 
-  const jobSeconds = shared.timeoutMs / 1000;
-  const requestSeconds = parseInteger(
-    get('SCAN_OPENAI_TIMEOUT_SECONDS') ?? String(Math.min(DEFAULT_TIMEOUT_SECONDS, jobSeconds)),
-    1,
-    jobSeconds,
+  const requestSeconds = readRequestSeconds(
+    get,
+    'SCAN_OPENAI_TIMEOUT_SECONDS',
+    DEFAULT_TIMEOUT_SECONDS,
+    shared.timeoutMs,
+    issues,
   );
-  if (requestSeconds === undefined) {
-    issues.push(
-      `SCAN_OPENAI_TIMEOUT_SECONDS must be an integer from 1 to SCAN_TIMEOUT_SECONDS (${jobSeconds})`,
-    );
-  }
 
   if (
     baseUrl === null ||
