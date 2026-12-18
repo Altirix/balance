@@ -15,7 +15,7 @@ import {
 } from '../../features/expenses/split-draft';
 import type { MemberOption } from '../../features/expenses/members';
 import { t } from '../../i18n';
-import { ItemSheet } from '../expenses/ItemSheet';
+import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
   AddExtra,
   ExtraRows,
@@ -53,6 +53,8 @@ interface ScannedReceiptProps {
   readsOf: (line: ItemLineDraft) => ReactNode;
   /** The item open in its sheet, or null; the photo viewer opens one too. */
   openId: string | null;
+  /** A receipt typed by hand: the new item it opens on, to type in; its id is the first openId. */
+  firstNew?: ItemLineDraft | null;
   onOpen: (id: string | null) => void;
   onBack: () => void;
   onChange: (items: ItemsDraft) => void;
@@ -106,7 +108,11 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
   const { openId, onOpen: setOpenId } = props;
   const [extra, setExtra] = useState<ExtraKey | null>(null);
   const rowRef = useRef<HTMLElement | null>(null);
-  const open = items.lines.find((l) => l.id === openId) ?? null;
+  const added = useNewItem(props, setOpenId);
+  const open =
+    added.draft !== null && added.draft.id === openId
+      ? added.draft
+      : (items.lines.find((l) => l.id === openId) ?? null);
   const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
 
   const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
@@ -149,10 +155,8 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
               label={t.sheets.items.add}
               disabled={atLimit}
               onClick={() => {
-                const line = newItemLine();
-                setLines([...items.lines, line]);
                 rowRef.current = null;
-                setOpenId(line.id);
+                added.start();
               }}
             />
           </li>
@@ -204,25 +208,46 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           combine={props.combineOf(open)}
           returnRef={rowRef}
           panelTarget={props.desk?.panel}
-          onPatch={(patch) =>
-            setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)))
-          }
+          onPatch={(patch) => {
+            if (open === added.draft) added.patch(patch);
+            else setLines(items.lines.map((l) => (l.id === open.id ? { ...l, ...patch } : l)));
+          }}
+          onSave={open === added.draft ? added.save : undefined}
           onDelete={() => {
             // Beside the list the next item opens, so deleting a run needs no trip back to it.
             setOpenId(props.desk === undefined ? null : lineAfterDelete(items.lines, open.id));
             setLines(items.lines.filter((l) => l.id !== open.id));
           }}
-          onClose={() => {
-            setOpenId(null);
-            // A new item closed with nothing typed goes again.
-            if (open.name.trim() === '' && open.price.trim() === '') {
-              setLines(items.lines.filter((l) => l.id !== open.id));
-            }
-          }}
+          onClose={() => setOpenId(null)}
         />
       )}
     </section>
   );
+}
+
+/**
+ * "Add item": the new item is held here, out of the list, until Save item adds it. It shows while
+ * its id is the open one, so opening another item or closing the sheet drops it.
+ */
+function useNewItem(props: ScannedReceiptProps, setOpenId: (id: string | null) => void) {
+  const { items, currency, onChange } = props;
+  const [draft, setDraft] = useState<ItemLineDraft | null>(props.firstNew ?? null);
+  return {
+    draft,
+    start: () => {
+      const line = newItemLine();
+      setDraft(line);
+      setOpenId(line.id);
+    },
+    patch: (patch: Partial<ItemLineDraft>) =>
+      setDraft((d) => (d === null ? d : { ...d, ...patch })),
+    save: saveOf(draft ?? undefined, currency, () => {
+      if (draft === null) return;
+      setOpenId(null);
+      setDraft(null);
+      onChange({ ...items, lines: [...items.lines, draft] });
+    }),
+  };
 }
 
 /** On a wide window the open item's row is tinted, and the row under the pointer outlined. */

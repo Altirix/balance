@@ -655,7 +655,7 @@
         },
         {
           "role": "button",
-          "name": "Delete item"
+          "name": "Save item"
         }
       ]
     },

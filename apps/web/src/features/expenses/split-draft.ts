@@ -209,8 +209,21 @@ function itemNameProblem(name: string): NameProblem | null {
   return nameProblem(name, MAX_ITEM_LABEL_LENGTH);
 }
 
+/** What is wrong with one item line: its name, and whether its price does not read. */
+export interface ItemLineProblems {
+  name: NameProblem | null;
+  price: boolean;
+}
+
+/** What is wrong with an item line; a new item can be saved once both are fine. */
+export function itemLineProblems(line: ItemLineDraft, currency: string): ItemLineProblems {
+  // A negative price is a discount line.
+  const price = parseAmountText(line.price, currency, { allowNegative: true });
+  return { name: itemNameProblem(line.name), price: !price.ok };
+}
+
 interface ItemFieldErrors {
-  lines: Record<string, { name: NameProblem | null; price: boolean }>;
+  lines: Record<string, ItemLineProblems>;
   discount: boolean;
   tax: boolean;
   tip: boolean;
@@ -430,7 +443,7 @@ function readItemFields(draft: SplitDraft, currency: string) {
     // A negative price is a discount line.
     const price = parseAmountText(line.price, currency, { allowNegative: true });
     if (price.ok) prices[line.id] = price.amount;
-    itemErrors.lines[line.id] = { name: itemNameProblem(line.name), price: !price.ok };
+    itemErrors.lines[line.id] = itemLineProblems(line, currency);
   }
   const amounts = {
     discount: optionalAmount(draft.items.discount, currency),

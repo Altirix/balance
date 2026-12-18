@@ -6,7 +6,11 @@ import { evaluateExpense } from '../../features/expenses/expense-draft';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import { parseAmountText } from '../../features/expenses/money-input';
 import { selectableMembers } from '../../features/expenses/members';
-import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split-draft';
+import {
+  newItemLine,
+  type ItemLineDraft,
+  type ItemsDraft,
+} from '../../features/expenses/split-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { combineWith, partsOf, splitAll, splitOff } from '../../features/scan/combine';
 import { copyFacts, keepBoth, removeCopy } from '../../features/scan/duplicates';
@@ -70,8 +74,7 @@ export function ScannedView(props: ScannedViewProps) {
   const { ctx, flow, review, pictures, thumbs, photosOpen, onPhotosOpen } = props;
   const { session, snapshot } = flow;
   const form = snapshot.form;
-  // A receipt typed by hand starts with its one empty item open, to type it in.
-  const [openId, setOpenId] = useState<string | null>(() => blankOnly(form));
+  const { firstNew, openId, setOpenId } = useOpenId(form);
   // What the reader sees, open at this photo; null when closed.
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -161,6 +164,7 @@ export function ScannedView(props: ScannedViewProps) {
           placesOf={slots.placesOf}
           combineOf={slots.combineOf}
           openId={openId}
+          firstNew={firstNew}
           onOpen={setOpenId}
           onBack={props.onBack}
           onChange={setItems}
@@ -334,12 +338,13 @@ function applyTheseItems(
 }
 
 /** The id of the one item of a form that has nothing typed yet, or null. */
-function blankOnly(form: ScanHandOff | null): string | null {
-  const lines = form?.draft.split.items.lines ?? [];
-  const [only] = lines;
-  return lines.length === 1 && only !== undefined && only.name === '' && only.price === ''
-    ? only.id
-    : null;
+/** The item open in its sheet. A receipt typed by hand starts on a new item, to type it in. */
+function useOpenId(form: ScanHandOff | null) {
+  const [firstNew] = useState(() =>
+    (form?.draft.split.items.lines.length ?? 0) === 0 ? newItemLine() : null,
+  );
+  const [openId, setOpenId] = useState<string | null>(firstNew?.id ?? null);
+  return { firstNew, openId, setOpenId };
 }
 
 /** "Clear the scanned receipt?" (board ScanItemsClear): the items, charges and photos go. */

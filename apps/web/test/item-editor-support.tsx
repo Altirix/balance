@@ -32,13 +32,13 @@ export function itemSheet() {
   return screen.getByRole('dialog', { name: en.sheets.item.title });
 }
 
-/** Type an item in: "Add item", then its name and total in its sheet, and close the sheet. */
+/** Type an item in: "Add item", then its name and total in its sheet, and Save item. */
 export async function typeItem(name: string, price: string, user = userEvent.setup()) {
   await user.click(screen.getByRole('button', { name: items.add }));
   const sheet = within(itemSheet());
   await user.type(sheet.getByLabelText(en.sheets.item.name), name);
   await user.type(sheet.getByLabelText(en.sheets.item.total), price);
-  await user.click(sheet.getByRole('button', { name: en.common.done }));
+  await user.click(sheet.getByRole('button', { name: en.sheets.item.save }));
 }
 
 /** The person whose items a tap changes: "You" for Ana. */

@@ -2,12 +2,12 @@ import { stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { ItemTaxGroup } from '@balance/schema';
-import { Money } from '../../components/AmountHero';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { parseAmountText } from '../../features/expenses/money-input';
 import {
   itemNumbers,
   MAX_QUANTITY,
@@ -16,16 +16,21 @@ import {
   withQuantity,
   withTotal,
 } from '../../features/expenses/item-numbers';
-import type { ItemLineDraft } from '../../features/expenses/split-draft';
+import { itemLineProblems, type ItemLineDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from './DetailsCard';
+import { MoneyField } from './fields';
+import { currencySymbol } from '../../features/currency/format';
 import '../../styles/item-sheet.css';
 
 interface ItemSheetProps {
   line: ItemLineDraft;
-  /** A new item from "Add item": its name takes focus, to type it in. */
-  isNew?: boolean;
+  /**
+   * A new item from "Add item": its name takes focus, and Save item adds it to the list in place
+   * of Delete item. Closing it without saving drops it. Null while the item cannot be saved yet.
+   */
+  onSave?: (() => void) | null;
   /** What is wrong with the name, or null. */
   nameError?: string | null;
   currency: string;
@@ -52,7 +57,12 @@ interface ItemSheetProps {
   onClose: () => void;
 }
 
-type MoneyField = 'each' | 'total' | 'discount';
+/** × of a new item drops it, so it reads Cancel; on a kept item every change is in, so Done. */
+function closeLabelOf(props: ItemSheetProps): string {
+  return props.onSave === undefined ? t.common.done : t.common.cancel;
+}
+
+type MoneyKey = 'each' | 'total' | 'discount';
 
 /**
  * One receipt item in a sheet over the list (board ScanItemsSheet): where it was read, its name
@@ -62,6 +72,20 @@ type MoneyField = 'each' | 'total' | 'discount';
 export function ItemSheet(props: ItemSheetProps) {
   if (props.panelTarget == null) return <ItemModal {...props} />;
   return createPortal(<ItemPanel {...props} />, props.panelTarget);
+}
+
+/**
+ * Save item of a new item: undefined for a kept item (it has Delete item), null while the new
+ * one's name or price is not right yet.
+ */
+export function saveOf(
+  draft: ItemLineDraft | undefined,
+  currency: string,
+  save: () => void,
+): (() => void) | null | undefined {
+  if (draft === undefined) return undefined;
+  const problems = itemLineProblems(draft, currency);
+  return problems.name === null && !problems.price ? save : null;
 }
 
 /** On a phone: the item in a sheet over the list. */
@@ -74,7 +98,7 @@ function ItemModal(props: ItemSheetProps) {
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
       title={t.sheets.item.title}
-      closeLabel={t.common.done}
+      closeLabel={closeLabelOf(props)}
       closeRef={keepRef}
       className="item-sheet"
       onClose={props.onClose}
@@ -108,7 +132,7 @@ function ItemPanel(props: ItemSheetProps) {
         <button
           type="button"
           className="icon-button icon-button--framed"
-          aria-label={t.common.done}
+          aria-label={closeLabelOf(props)}
           onClick={props.onClose}
         >
           <CloseIcon className="icon" />
@@ -126,37 +150,43 @@ function ItemBody(props: ItemSheetProps) {
   const uid = useId();
   const n = itemNumbers(line, currency);
   // Text being typed into a money row, kept until it reads; null shows the line's own value.
-  const [typing, setTyping] = useState<Partial<Record<MoneyField, string>>>({});
-  const [invalid, setInvalid] = useState<MoneyField | null>(null);
+  const [typing, setTyping] = useState<Partial<Record<MoneyKey, string>>>({});
+  const [invalid, setInvalid] = useState<MoneyKey | null>(null);
+  const [leftPrice, setLeftPrice] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const isNew = props.isNew === true;
+  const isNew = props.onSave !== undefined;
   useEffect(() => {
     if (isNew) nameRef.current?.focus();
   }, [isNew]);
 
-  const shown: Record<MoneyField, string> = {
+  const shown: Record<MoneyKey, string> = {
     each: n.each === null ? '' : amountToInputText(n.each, currency),
     total: line.price,
     discount: n.discount === 0 ? '' : amountToInputText(n.discount, currency),
   };
   const apply = { each: withEach, total: withTotal, discount: withDiscount };
 
-  const type = (field: MoneyField, text: string) => {
+  const type = (field: MoneyKey, text: string) => {
     setTyping((x) => ({ ...x, [field]: text }));
     const patch = apply[field](line, text, currency);
     if (patch === null) return;
     setInvalid(null);
     props.onPatch(patch);
   };
-  const leave = (field: MoneyField) => {
+  const leave = (field: MoneyKey) => {
+    if (field !== 'discount') setLeftPrice(true);
     const text = typing[field];
     if (text === undefined) return;
     if (apply[field](line, text, currency) === null && text.trim() !== '') setInvalid(field);
     else setTyping((x) => ({ ...x, [field]: undefined }));
   };
-  const errorOf = (field: MoneyField) =>
-    invalid !== field ? null : field === 'discount' ? s.discountTooBig : s.invalid;
-  const moneyRow = (field: MoneyField, label: string, placeholder = '') => (
+  const errorOf = (field: MoneyKey) => {
+    if (invalid === field) return field === 'discount' ? s.discountTooBig : s.invalid;
+    // A new item is not in the list yet, so the list cannot say why its price does not read.
+    if (field !== 'total' || !isNew || !leftPrice) return null;
+    return newPriceError(line.price, currency);
+  };
+  const moneyRow = (field: MoneyKey, label: string, placeholder = '') => (
     <TextRow
       id={`${uid}-${field}`}
       label={label}
@@ -191,6 +221,13 @@ function ItemBody(props: ItemSheetProps) {
         currency={currency}
         nameError={props.nameError}
         onName={(name) => props.onPatch({ name })}
+        total={{
+          id: `${uid}-total`,
+          value: typing.total ?? shown.total,
+          error: errorOf('total'),
+          onChange: (text) => type('total', text),
+          onBlur: () => leave('total'),
+        }}
       />
       {props.reads}
       <Card id={`${uid}-details`} title={s.details}>
@@ -200,7 +237,6 @@ function ItemBody(props: ItemSheetProps) {
             onChange={(q) => props.onPatch(withQuantity(line, q, currency))}
           />
           {moneyRow('each', s.eachLabel)}
-          {moneyRow('total', s.total)}
           {moneyRow('discount', s.discount, s.none)}
           {props.taxGroups.length === 0 ? null : (
             <SelectRow
@@ -217,24 +253,25 @@ function ItemBody(props: ItemSheetProps) {
       </Card>
       <FieldProblems
         problems={problemsOf(
-          (['each', 'total', 'discount'] as const).map((field) => ({
+          (['each', 'discount'] as const).map((field) => ({
             id: `${uid}-${field}`,
-            label: { each: s.eachLabel, total: s.total, discount: s.discount }[field],
+            label: { each: s.eachLabel, discount: s.discount }[field],
             value: typing[field] ?? shown[field],
             error: errorOf(field),
           })),
         )}
       />
       {props.who}
-      <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
-        <TrashIcon className="icon" />
-        {s.delete}
-      </button>
+      <SaveOrDelete onSave={props.onSave} onDelete={props.onDelete} />
     </>
   );
 }
 
-/** The item's name, typed in place, over its big total (and "n × £each" past one). */
+/**
+ * The item's name, typed in place, over its total, typed in place too (the big amount of New
+ * expense), and "n × £each" past one. That line keeps its room at one, so the sheet does not move
+ * as a count is changed.
+ */
 function ItemHero(props: {
   nameRef: RefObject<HTMLInputElement | null>;
   errorId: string;
@@ -242,8 +279,15 @@ function ItemHero(props: {
   currency: string;
   nameError?: string | null;
   onName: (name: string) => void;
+  total: {
+    id: string;
+    value: string;
+    error: string | null;
+    onChange: (text: string) => void;
+    onBlur: () => void;
+  };
 }) {
-  const { line, currency, nameError } = props;
+  const { line, currency, nameError, total } = props;
   const s = t.sheets.item;
   const n = itemNumbers(line, currency);
   return (
@@ -264,13 +308,57 @@ function ItemHero(props: {
           {nameError}
         </p>
       ) : null}
-      <p className="amount-hero__amount">
-        {n.total === null ? line.price : <Money text={formatAmount(n.total, currency)} />}
+      <MoneyField
+        id={total.id}
+        hero
+        hideLabel
+        label={s.total}
+        unit=""
+        prefix={currencySymbol(currency)}
+        placeholder="0.00"
+        value={total.value}
+        error={total.error}
+        onChange={total.onChange}
+        onBlur={total.onBlur}
+      />
+      <p className="item-sheet__each">
+        {n.quantity > 1 && n.each !== null
+          ? s.each(n.quantity, formatAmount(n.each, currency))
+          : null}
       </p>
-      {n.quantity > 1 && n.each !== null ? (
-        <p className="item-sheet__each">{s.each(n.quantity, formatAmount(n.each, currency))}</p>
-      ) : null}
     </div>
+  );
+}
+
+/** Why a new item's price cannot be saved; null while none is typed, or when it reads. */
+function newPriceError(price: string, currency: string): string | null {
+  if (price.trim() === '') return null;
+  // A negative price is a discount line.
+  const read = parseAmountText(price, currency, { allowNegative: true });
+  if (read.ok) return null;
+  return read.error === 'zero' ? t.sheets.item.zero : t.sheets.item.invalid;
+}
+
+/** Save item under a new item (greyed until its name and price are right); Delete item on a kept one. */
+function SaveOrDelete(props: Pick<ItemSheetProps, 'onSave' | 'onDelete'>) {
+  const s = t.sheets.item;
+  if (props.onSave === undefined) {
+    return (
+      <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
+        <TrashIcon className="icon" />
+        {s.delete}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="button button--block"
+      disabled={props.onSave === null}
+      onClick={props.onSave ?? undefined}
+    >
+      {s.save}
+    </button>
   );
 }
 
