@@ -3,7 +3,8 @@ import { matchPath } from '../../app/router';
 /**
  * Screens that open as a panel on a wide window, beside the screen they came from. `side`: the
  * right column beside the page (board DesktopExpenses). `form`: a form with its own bar and footer,
- * the page 40% and the form 60% (boards DesktopAddExpense, DesktopSettleUp, DesktopEditExpense).
+ * the page 40% and the form 60% (boards DesktopAddExpense, DesktopSettleUp, DesktopEditExpense,
+ * DesktopPayment).
  */
 export type PanelLook = 'side' | 'form';
 
@@ -11,7 +12,7 @@ export type PanelLook = 'side' | 'form';
 export const PAYMENT_FROM_EXPENSES = '/expenses/payments/:paymentId';
 
 const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
-  { path: PAYMENT_FROM_EXPENSES, behind: '/expenses', look: 'side' },
+  { path: PAYMENT_FROM_EXPENSES, behind: '/expenses', look: 'form' },
   { path: '/group/add', behind: '/group', look: 'form' },
   { path: '/group/settle', behind: '/group', look: 'form' },
   { path: '/expenses/:expenseId', behind: '/expenses', look: 'side' },

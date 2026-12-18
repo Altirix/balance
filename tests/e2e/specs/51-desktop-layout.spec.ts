@@ -121,7 +121,7 @@ test('an expense open beside the list never scrolls sideways', async ({ newDevic
   expect(width.scroll).toBeLessThanOrEqual(width.client);
 });
 
-test('a payment in the Expenses list opens beside it on a wide window, and × closes it', async ({
+test('a payment in the Expenses list opens as a form beside it on a wide window, and × closes it', async ({
   newDevice,
   watch,
 }) => {
@@ -139,9 +139,15 @@ test('a payment in the Expenses list opens beside it on a wide window, and × cl
   await page.goto('/expenses');
   await page.getByRole('link', { name: /^Ana paid Ben/ }).click();
   await expect(page).toHaveURL(/\/expenses\/payments\//);
-  // The list stays beside the payment.
+  // The list stays beside the payment, which opens like Edit expense: a form with Save in view.
   await expect(page.getByRole('link', { name: /^Taxi\b/ })).toBeVisible();
   await expect(page.getByText('Ana paid Ben £ 10.00')).toBeVisible();
+  const form = page.locator('.desk-panel');
+  await expect(form.getByRole('button', { name: 'Save changes' })).toBeInViewport();
+  const listBox = await page.locator('.app-desk__main').boundingBox();
+  const formBox = await form.boundingBox();
+  expect(listBox && formBox && listBox.x + listBox.width <= formBox.x).toBe(true);
+  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Close' }).click();
   await expect(page).toHaveURL(/\/expenses$/);
