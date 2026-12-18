@@ -68,6 +68,59 @@ test('opening expenses beside the list on a wide window keeps the list where it 
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
 });
 
+test('a long expense title beside the list wraps clear of the edit and close buttons', async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  const title = 'Energy · 26th Oct. 2026 - 25th Nov. 2026 electricity and gas';
+  await addExpense(page, { title, amount: '354.88' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Energy\b/ }).click();
+  const heading = page.getByRole('heading', { level: 1, name: title });
+  await expect(heading).toBeVisible();
+
+  const titleBox = await heading.boundingBox();
+  const editBox = await page.getByRole('link', { name: 'Edit expense' }).boundingBox();
+  const closeBox = await page.getByRole('link', { name: 'Close' }).boundingBox();
+  if (titleBox === null || editBox === null || closeBox === null) throw new Error('not drawn');
+  // The title wraps (it is taller than one line) and every line ends before the buttons.
+  const lines = await heading.evaluate((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return [...range.getClientRects()].map((r) => ({
+      right: r.right,
+      top: r.top,
+      bottom: r.bottom,
+    }));
+  });
+  for (const button of [editBox, closeBox]) {
+    const beside = lines.filter((l) => l.bottom > button.y && l.top < button.y + button.height);
+    for (const line of beside) expect(line.right).toBeLessThanOrEqual(button.x);
+  }
+  expect(titleBox.height).toBeGreaterThan(30);
+});
+
+test('an expense open beside the list never scrolls sideways', async ({ newDevice, watch }) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await openTab(page, 'Expenses');
+  await addExpense(page, { title: 'Rent', amount: '1395.00' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/expenses');
+  await page.getByRole('link', { name: /^Rent\b/ }).click();
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
+
+  const panel = page.locator('.desk-panel');
+  const width = await panel.evaluate((p) => ({ scroll: p.scrollWidth, client: p.clientWidth }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+});
+
 test('a payment in the Expenses list opens beside it on a wide window, and × closes it', async ({
   newDevice,
   watch,
