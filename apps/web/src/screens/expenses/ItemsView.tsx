@@ -22,6 +22,7 @@ import { useWide } from '../../features/layout/wide';
 import type { MemberOption } from '../../features/expenses/members';
 import { parseAmountText, type AmountError } from '../../features/expenses/money-input';
 import {
+  itemLineProblems,
   lineAfterDelete,
   newItemLine,
   type ItemLineDraft,
@@ -42,13 +43,16 @@ import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { DeskFrame, useDesk } from '../scan/ScanDesk';
 import { useFormDeskState, type FormDeskState } from '../scan/ScanFormDesk';
 import type { ScanDesk } from './scan-step';
-import { ItemSheet } from './ItemSheet';
+import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
 
-/** What is open: an item in its sheet, or a tax, tip, charge or discount row. */
-export type ItemsOpen = { line: string; isNew: boolean } | { extra: ExtraKey } | null;
+/**
+ * What is open: an item in its sheet, or a tax, tip, charge or discount row. A new item from
+ * "Add item" is held here as `draft` and joins the list only once saved.
+ */
+export type ItemsOpen = { line: string; draft?: ItemLineDraft } | { extra: ExtraKey } | null;
 type Open = ItemsOpen;
 
 interface ItemsViewProps {
@@ -92,18 +96,15 @@ export default function ItemsView(props: ItemsViewProps) {
     () => members.find((m) => m.id === props.meId)?.id ?? members[0]?.id ?? '',
   );
   const inline = inlineOf(props.inline, useFormDeskState());
-  const { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit } = useOpenRow(
-    items,
-    currency,
-    props.onChange,
-    inline,
-  );
+  const { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save } =
+    useOpenRow(items, currency, props.onChange, inline);
   const chosen = chosenId === props.meId ? undefined : members.find((m) => m.id === chosenId);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
   const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
-  const patchLine = (id: string, patch: Partial<ItemLineDraft>) =>
-    setLines(items.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  const openLine = editing === null ? undefined : items.lines.find((l) => l.id === editing.line);
+  const openLine =
+    editing === null
+      ? undefined
+      : (editing.draft ?? items.lines.find((l) => l.id === editing.line));
   const desk = deskOf(inline, useDesk(openLine?.id ?? null, props.desk !== undefined));
   const wide = useWide();
   const pane = props.desk?.pane(items.lines) ?? null;
@@ -117,7 +118,7 @@ export default function ItemsView(props: ItemsViewProps) {
   const whose = chosen === undefined ? c.yours : c.theirs(chosen.name);
 
   const deskPane =
-    pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id, isNew: false }) };
+    pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id }) };
   const people = <People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />;
   const lists = (
     <>
@@ -136,7 +137,7 @@ export default function ItemsView(props: ItemsViewProps) {
             tones={props.tones}
             openId={openLine?.id ?? null}
             desk={desk.desk}
-            onEdit={(id) => setOpen({ line: id, isNew: false })}
+            onEdit={(id) => setOpen({ line: id })}
             onToggle={(id) => {
               setOpenState(null);
               props.onChange(toggled(tidy(items), id, chosenId, members));
@@ -169,15 +170,15 @@ export default function ItemsView(props: ItemsViewProps) {
       <OpenItem
         {...props}
         line={openLine}
-        isNew={editing.isNew}
         desk={desk}
         scanDesk={props.desk}
-        onOpen={(id, from) => setOpen(id === null ? null : { line: id, isNew: false }, from)}
-        onPatch={(patch) => patchLine(openLine.id, patch)}
+        onOpen={(id, from) => setOpen(id === null ? null : { line: id }, from)}
+        onPatch={patchOpen}
+        onSave={save}
         onDelete={() => {
           // On a wide window the next item opens, so deleting a run needs no trip back to it.
           const next = wide ? lineAfterDelete(items.lines, openLine.id) : null;
-          setOpenState(next === null ? null : { line: next, isNew: false });
+          setOpenState(next === null ? null : { line: next });
           setLines(items.lines.filter((l) => l.id !== openLine.id));
         }}
       />
@@ -254,11 +255,11 @@ function inlineOf(inline: boolean | undefined, frame: FormDeskState | null): For
 function OpenItem(
   props: Omit<ItemsViewProps, 'desk'> & {
     line: ItemLineDraft;
-    isNew: boolean;
     desk: ReturnType<typeof useDesk>;
     scanDesk: ScanDesk | undefined;
     onOpen: (id: string | null, from?: ItemsDraft) => void;
     onPatch: (patch: Partial<ItemLineDraft>) => void;
+    onSave: (() => void) | null | undefined;
     onDelete: () => void;
   },
 ) {
@@ -272,8 +273,8 @@ function OpenItem(
   return (
     <ItemSheet
       line={line}
-      isNew={props.isNew}
-      nameError={sheetNameError(line, props.evaluation)}
+      onSave={props.onSave}
+      nameError={sheetNameError(line, props.evaluation, currency)}
       currency={currency}
       taxGroups={items.taxGroups ?? []}
       peek={places === undefined ? props.peekOf?.(line) : undefined}
@@ -357,7 +358,7 @@ function storedPlaces(
 
 /**
  * What is open: a new item ("+ Add item"), an item being changed, or an extra; one at a time.
- * Closing it drops an empty new item and extras left with no amount.
+ * Closing it drops an unsaved new item and extras left with no amount.
  */
 function useOpenRow(
   items: ItemsDraft,
@@ -372,21 +373,32 @@ function useOpenRow(
   const extra = open !== null && 'extra' in open ? open.extra : null;
   /** `next` is what opens now: a tax line about to open keeps its group. */
   const tidy = (from: ItemsDraft, next: Open = null): ItemsDraft => {
-    const lines = withoutBlank(from.lines, editing?.isNew === true ? editing.line : null);
     const keep = next !== null && 'extra' in next ? next.extra : null;
-    return withoutEmptyExtras({ ...from, lines }, currency, keep);
+    return withoutEmptyExtras(from, currency, keep);
   };
   const setOpen = (next: Open, from: ItemsDraft = items) => {
     onChange(tidy(from, next));
     setOpenState(next);
   };
   const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
+  /** A change to the open item: held on a new one until it is saved, else on its line at once. */
+  const patchOpen = (patch: Partial<ItemLineDraft>) => {
+    if (editing === null) return;
+    const draft = editing.draft;
+    if (draft !== undefined) return setOpenState({ line: draft.id, draft: { ...draft, ...patch } });
+    const lines = items.lines.map((l) => (l.id === editing.line ? { ...l, ...patch } : l));
+    onChange({ ...items, lines });
+  };
+  const save = saveOf(editing?.draft, currency, () => {
+    if (editing?.draft === undefined) return;
+    setOpenState(null);
+    onChange({ ...items, lines: [...items.lines, editing.draft] });
+  });
   const add = () => {
     if (atLimit) return;
     const line = newItemLine();
-    const tidied = tidy(items);
-    onChange({ ...tidied, lines: [...tidied.lines, line] });
-    setOpenState({ line: line.id, isNew: true });
+    onChange(tidy(items));
+    setOpenState({ line: line.id, draft: line });
   };
   const pick = (kind: ExtraKind) => {
     if (kind === 'service') {
@@ -398,7 +410,7 @@ function useOpenRow(
     const made = addTaxGroup(items);
     setOpen({ extra: taxKey(made.code) }, made.items);
   };
-  return { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit };
+  return { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save };
 }
 
 /** The chosen person's share, and the receipt total so far. */
@@ -575,11 +587,6 @@ function GapText({ gap, currency }: { gap: ItemsGap; currency: string }) {
 
 type LineErrors = SplitEvaluation['itemErrors']['lines'][string];
 
-/** The lines without the one being typed when it is still empty. */
-function withoutBlank(lines: ItemLineDraft[], typing: string | null): ItemLineDraft[] {
-  return lines.filter((l) => l.id !== typing || l.name.trim() !== '' || l.price.trim() !== '');
-}
-
 /**
  * An item: a tap on the row gives it to the chosen person or takes it back; a tap on its name or
  * price opens its sheet (board ScanItemsSheet).
@@ -685,8 +692,14 @@ function priceMessage(error: AmountError, digits: number, currency: string): str
 }
 
 /** A name problem in the sheet; an empty name says nothing while it is being typed. */
-function sheetNameError(line: ItemLineDraft, evaluation: SplitEvaluation): string | null {
-  const problem = evaluation.itemErrors.lines[line.id]?.name ?? null;
+function sheetNameError(
+  line: ItemLineDraft,
+  evaluation: SplitEvaluation,
+  currency: string,
+): string | null {
+  // A new item is not in the split yet, so its name is checked on its own.
+  const known = evaluation.itemErrors.lines[line.id];
+  const problem = (known ?? itemLineProblems(line, currency)).name;
   return problem === null || problem === 'empty' ? null : itemNameMessage(problem);
 }
 

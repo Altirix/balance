@@ -350,12 +350,12 @@ export async function enterReceiptByHand(
   await chooseOption(page.getByLabel('Paid by', { exact: true }), paidBy);
 }
 
-/** The open item sheet (board ScanItemsSheet): its name and total, then closed. */
+/** The open new item sheet (board ScanItemsSheet): its name and total, then Save item. */
 export async function typeItemInSheet(page: Page, line: HandLine): Promise<void> {
   const sheet = page.getByRole('dialog', { name: 'Item' });
   await sheet.getByLabel('Item name').fill(line.name);
   await sheet.getByRole('textbox', { name: 'Total' }).fill(line.price);
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Save item' }).click();
 }
 
 /**

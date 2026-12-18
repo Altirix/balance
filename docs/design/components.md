@@ -555,7 +555,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `MoneyField`
 
-[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 6 files: screens/balances (2), screens/expenses (3), screens/recurring.
+[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 7 files: screens/balances (2), screens/expenses (4), screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -590,7 +590,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `Money`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses (2), screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/activity, screens/balances (2), screens/expenses, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |

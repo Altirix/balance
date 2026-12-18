@@ -244,7 +244,7 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   const item = page.getByRole('region', { name: 'Item', exact: true });
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
-  await item.getByRole('button', { name: 'Done' }).click();
+  await item.getByRole('button', { name: 'Save item' }).click();
   await page.getByRole('button', { name: 'Use these items' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 
@@ -265,7 +265,7 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await expect(item).toHaveCount(0);
 });
 
-test('an item open beside the receipt on a wide window closes with Done', async ({
+test('a new item beside the receipt on a wide window is saved into the list', async ({
   newDevice,
   watch,
 }) => {
@@ -279,9 +279,10 @@ test('an item open beside the receipt on a wide window closes with Done', async 
   const item = page.getByRole('region', { name: 'Item', exact: true });
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
-  await item.getByRole('button', { name: 'Done' }).click();
+  // Not in the list until it is saved.
+  await expect(page.getByText('Tea', { exact: true })).toHaveCount(0);
+  await item.getByRole('button', { name: 'Save item' }).click();
   await expect(item).toHaveCount(0);
-  // The change was kept: the line is in the list.
   await expect(page.getByText('Tea', { exact: true })).toBeVisible();
 });
 

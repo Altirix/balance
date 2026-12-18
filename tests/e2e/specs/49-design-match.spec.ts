@@ -205,7 +205,7 @@ async function typeItem(page: Page, name: string, price: string): Promise<void> 
   await sheet.getByLabel('Item name').fill(name);
   if (price === '') return;
   await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Save item' }).click();
 }
 
 /**
@@ -228,7 +228,7 @@ async function scannedByHand(page: Page): Promise<void> {
       await sheet.getByRole('button', { name: 'One more' }).click();
     }
     await sheet.getByRole('textbox', { name: 'Total' }).fill(price);
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Save item' }).click();
   }
   await addReceiptExtra(page, 'Tax', '2.07');
 }
