@@ -870,12 +870,12 @@ const REACH: Record<string, Reach> = {
   'add-expense-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Add expense' }).click();
-    await page.getByRole('dialog', { name: 'New expense' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
   },
   'settle-up-desktop': async (page) => {
     await REACH['balances-desktop']!(page);
     await page.getByRole('link', { name: 'Settle up' }).click();
-    await page.getByRole('dialog', { name: 'Settle up' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Settle up' }).waitFor();
   },
   'activity-desktop': async (page) => {
     await page.goto('/activity');

@@ -66,8 +66,8 @@ html:has(.app-shell--sheet .form-actions) {
 /* A screen that ends in the footer fills the window, so the footer sits at the bottom edge (above
    the tab bar on a phone) when the screen is short, and has no gap under it at the end of a long
    one. The screen, and its form when the footer is the form's, turn into one flex column with the
-   stack's gap; the space left over goes above the footer. The desktop modal and form panels'
-   screens fill the panel the same way. */
+   stack's gap; the space left over goes above the footer. The desktop form panel's screen fills
+   the panel the same way. */
 .app-main:has(
   > * > .form-actions:last-child,
   > * > form:last-child > .form-actions:last-child,
@@ -84,36 +84,34 @@ html:has(.app-shell--sheet .form-actions) {
   );
 }
 
-:is(.desk-panel--modal, .desk-panel--form) > :has(> form > .form-actions) {
+.desk-panel--form > :has(> form > .form-actions) {
   flex: 1;
 }
 
 /* A screen kept mounted while hidden (Settle up's pick step) stays hidden. */
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form)
+:is(.app-main, .app-desk__main, .desk-panel--form)
   > :not([hidden]):has(> .form-actions:last-child, > form:last-child > .form-actions:last-child),
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form)
+:is(.app-main, .app-desk__main, .desk-panel--form)
   > *
   > form:not([hidden]):last-child:has(> .form-actions:last-child) {
   display: flex;
   flex-direction: column;
 }
 
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form)
+:is(.app-main, .app-desk__main, .desk-panel--form)
   > *
   > form:last-child:has(> .form-actions:last-child) {
   flex: 1;
 }
 
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form)
-  > :has(> .form-actions:last-child)
-  > *,
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form)
+:is(.app-main, .app-desk__main, .desk-panel--form) > :has(> .form-actions:last-child) > *,
+:is(.app-main, .app-desk__main, .desk-panel--form)
   > *
   > form:last-child:has(> .form-actions:last-child)
   > * {
   min-width: 0;
 }
 
-:is(.app-main, .app-desk__main, .desk-panel--modal, .desk-panel--form) .form-actions {
+:is(.app-main, .app-desk__main, .desk-panel--form) .form-actions {
   margin-top: auto;
 }
