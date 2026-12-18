@@ -890,6 +890,11 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: /^Groceries/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Groceries' }).waitFor();
   },
+  'edit-expense-desktop': async (page) => {
+    await REACH['expenses-desktop']!(page);
+    await page.getByRole('link', { name: 'Edit expense' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).waitFor();
+  },
   more: async (page) => {
     // Board More is drawn for a server with accounts on (D52); the screens after it are not.
     const undo = await serverSays(page, { accounts: true });

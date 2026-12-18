@@ -173,7 +173,7 @@
     {
       "id": "add-expense-desktop",
       "route": "/group/add",
-      "state": "a desktop window: the form as a panel over Balances",
+      "state": "a desktop window: Balances 40%, the form 60%",
       "wide": true,
       "boards": {
         "light": "DesktopAddExpense",
@@ -181,8 +181,9 @@
       },
       "elements": [
         {
-          "role": "dialog",
-          "name": "New expense"
+          "role": "heading",
+          "name": "New expense",
+          "level": 1
         },
         {
           "role": "link",
@@ -197,7 +198,7 @@
     {
       "id": "settle-up-desktop",
       "route": "/group/settle",
-      "state": "a desktop window: Settle up as a panel over Balances",
+      "state": "a desktop window: Balances 40%, Settle up 60%",
       "wide": true,
       "boards": {
         "light": "DesktopSettleUp",
@@ -205,8 +206,9 @@
       },
       "elements": [
         {
-          "role": "dialog",
-          "name": "Settle up"
+          "role": "heading",
+          "name": "Settle up",
+          "level": 1
         },
         {
           "role": "button",
@@ -232,6 +234,27 @@
         {
           "role": "link",
           "name": "Edit expense"
+        }
+      ]
+    },
+    {
+      "id": "edit-expense-desktop",
+      "route": "/expenses/:expenseId/edit",
+      "state": "a desktop window: the Expenses list 40%, the form 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopEditExpense",
+        "dark": "DesktopEditExpenseDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Edit expense",
+          "level": 1
+        },
+        {
+          "role": "button",
+          "name": "Save changes"
         }
       ]
     },
