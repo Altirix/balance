@@ -136,11 +136,18 @@ export function createS3Storage(options: S3Options): S3Storage {
       const res = await send('GET', null, q, null);
       if (!res.ok) return fail(res);
       const xml = await res.text();
+      const before = keys.length;
       for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(decodeXml(m[1] ?? ''));
       if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) return keys;
       const next = /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml);
       if (next?.[1] === undefined) return keys;
-      token = decodeXml(next[1]);
+      const nextToken = decodeXml(next[1]);
+      // A store that sends an empty page or the same token again would keep this loop (and a
+      // group delete) running for ever.
+      if (keys.length === before || nextToken === token) {
+        throw new StorageError('Object store sent a list that does not end');
+      }
+      token = nextToken;
     }
   }
 
