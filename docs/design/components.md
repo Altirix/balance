@@ -585,7 +585,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | Prop | Type | |
 | --- | --- | --- |
 | `label` | `ReactNode` |  |
-| `labelKind?` | `'caps' \| 'line' \| { title: string }` | How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail). |
+| `labelKind?` | `'caps' \| 'line' \| { title: string; big?: boolean }` | How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain line (Bill check), or the screen's title (Expense detail; Member: the name, `big`). |
 | `tone?` | `'owes' \| 'owed' \| 'settled' \| 'deleted'` | Red for owes, green for owed, muted with the title struck through for a deleted item. |
 | `sub?` | `ReactNode` | The muted line under the amount. |
 | `children?` | `ReactNode` | The amount, usually `<Money />`; none while there is nothing to show yet. |
