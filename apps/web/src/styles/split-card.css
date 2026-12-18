@@ -70,6 +70,12 @@
   cursor: pointer;
 }
 
+/* A label line whose pill is hidden (the Items tab has no "Preset ▾") keeps the pill's height, so
+   the card below stays put as the tabs switch. */
+.section-label__line:has(> .section-label:only-child) {
+  min-height: 28px;
+}
+
 .split-card__preset[aria-expanded='true'] {
   outline: 1px solid var(--color-accent-soft-border);
 }
