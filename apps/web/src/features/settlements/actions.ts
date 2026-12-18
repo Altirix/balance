@@ -25,7 +25,13 @@ export type SettlementChange =
       date: string;
       foreign?: ForeignPayment;
     }
-  | { kind: 'updated'; record: SettlementRecord; amount: number }
+  | {
+      kind: 'updated';
+      record: SettlementRecord;
+      amount: number;
+      /** A new settled date. Only for a payment in the group currency, whose rate is 1. */
+      date?: string;
+    }
   | { kind: 'deleted'; record: SettlementRecord };
 
 /**
@@ -75,6 +81,7 @@ export function settlementEvent(
     type: 'settlement.updated',
     payload: {
       ...record.data,
+      ...(change.date === undefined ? {} : { settled_date: change.date }),
       amount: change.amount,
       base_amount:
         currency === baseCurrency

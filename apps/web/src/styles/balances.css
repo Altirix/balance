@@ -437,22 +437,6 @@ a.shared-row:hover {
   height: 20px;
   color: var(--color-text-muted);
 }
-.payment-detail__summary {
-  display: grid;
-  gap: var(--space-1);
-}
-.payment-detail__line {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  overflow-wrap: break-word;
-}
-.payment-detail__date {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
 .confirm {
   display: grid;
   gap: var(--space-2);
@@ -572,4 +556,10 @@ a.shared-row:hover {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   pointer-events: none;
+}
+/* Payment detail (board PaymentDetail): a member on its Details card. */
+.payment-detail__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }

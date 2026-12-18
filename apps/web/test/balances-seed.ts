@@ -21,6 +21,8 @@ interface SeedSettlement {
   to: string;
   amount: number;
   date?: string;
+  /** Paid in another currency: its code, the rate to GBP and the GBP amount. Default: GBP. */
+  foreign?: { currency: string; rate: string; baseAmount: number };
 }
 
 export interface SeedOptions {
@@ -173,9 +175,10 @@ export async function seedBalancesGroup(options: SeedOptions): Promise<Seeded> {
           from_member_id: id(s.from),
           to_member_id: id(s.to),
           amount: s.amount,
-          currency: 'GBP',
-          rate: '1',
-          base_amount: s.amount,
+          currency: s.foreign?.currency ?? 'GBP',
+          rate: s.foreign?.rate ?? '1',
+          base_amount: s.foreign?.baseAmount ?? s.amount,
+          ...(s.foreign === undefined ? {} : { rate_source: 'manual' }),
           settled_date: s.date ?? '2025-09-03',
           method: 'manual',
           note: null,

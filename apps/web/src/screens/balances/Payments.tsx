@@ -1,21 +1,25 @@
-import { useState } from 'react';
-import { Card } from '../../components/Card';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Card, Row, Rows } from '../../components/Card';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { Link, useLocation, useParams } from '../../app/router';
 import { readOrigin, useGoUp } from '../../features/navigation/up';
-import { ChevronRightIcon } from '../../components/icons';
+import { ChevronRightIcon, TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
-import { amountToInputText, formatWithBase } from '../../features/currency/format';
+import { amountToInputText, currencySymbol, formatWithBase } from '../../features/currency/format';
 import { saveSettlement } from '../../features/settlements/actions';
 import { readAmount, type PaymentItem } from '../../features/settlements/model';
 import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { ALL_PAYMENTS, AmountField, amountError, useGroupView, type GroupView } from './shared';
-import { FieldError } from '../../components/Notice';
+import { DateRow } from '../expenses/DetailsCard';
+import { MoneyField } from '../expenses/fields';
+import { ALL_PAYMENTS, amountError, useGroupView, type GroupView } from './shared';
+import '../../styles/details-card.css';
 
 /** Payments on the home screen before the "All payments" link. */
 const RECENT_PAYMENTS = 3;
@@ -94,8 +98,9 @@ export function PaymentList({ g }: { g: GroupView }) {
 }
 
 /**
- * One payment: who paid whom, the date, photos, and Edit and Delete with a confirm. Back goes to
- * Balances, or to the screen that opened it (an Expenses row or search).
+ * One payment, laid out like Edit expense (board PaymentDetail): the trash in the header, the
+ * amount big and centred, a Details card (From, To, Date), photos, and Save changes in the footer.
+ * Back goes to Balances, or to the screen that opened it (an Expenses row or search).
  */
 export function PaymentDetail({
   g,
@@ -110,170 +115,222 @@ export function PaymentDetail({
   const s = t.balances;
   const fromElsewhere = readOrigin(useLocation().state) !== null;
   const payment = g.view.payments.find((p) => p.record.id === id);
+  const header = (action?: ReactNode) => (
+    <PageHeader
+      title={t.common.payment}
+      backTo={fromExpenses ? '/expenses' : '/group'}
+      backLabel={
+        fromExpenses
+          ? t.common.backToExpenses
+          : fromElsewhere
+            ? t.common.back
+            : t.common.backToBalances
+      }
+      action={action}
+    />
+  );
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
-      <PageHeader
-        title={t.common.payment}
-        backTo={fromExpenses ? '/expenses' : '/group'}
-        backLabel={
-          fromExpenses
-            ? t.common.backToExpenses
-            : fromElsewhere
-              ? t.common.back
-              : t.common.backToBalances
-        }
-      />
       {payment === undefined ? (
-        <p className="notice">{s.paymentMissing}</p>
+        <>
+          {header()}
+          <p className="notice">{s.paymentMissing}</p>
+        </>
       ) : (
-        <PaymentBody g={g} payment={payment} />
+        <PaymentBody g={g} payment={payment} header={header} />
       )}
     </section>
   );
 }
 
-function PaymentBody({ g, payment }: { g: GroupView; payment: PaymentItem }) {
-  const s = t.balances;
+function PaymentBody({
+  g,
+  payment,
+  header,
+}: {
+  g: GroupView;
+  payment: PaymentItem;
+  header: (action: ReactNode) => ReactNode;
+}) {
   const c = t.common;
   const goUp = useGoUp('/group');
   const { record } = payment;
-  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const { data } = record;
+  const line = lineOf(payment, g.view.currency);
+  const [text, setText] = useState(() => amountToInputText(data.amount, data.currency));
+  const [date, setDate] = useState(data.settled_date);
+  const [attempted, setAttempted] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const line = lineOf(payment, g.view.currency);
+  const amount = readAmount(text, data.currency);
 
-  async function run(change: Parameters<typeof saveSettlement>[1], done: () => void) {
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setAttempted(true);
+    if (amount.minor === null) {
+      document.getElementById(AMOUNT_ID)?.focus();
+      return;
+    }
+    if (amount.minor === data.amount && date === data.settled_date) return goUp();
     setBusy(true);
     setFailed(false);
     try {
-      await saveSettlement(g.who, change);
-      done();
+      await saveSettlement(g.who, { kind: 'updated', record, amount: amount.minor, date });
+      goUp();
     } catch {
       setFailed(true);
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
-    <div className="stack">
-      <div className="card payment-detail__summary">
-        <p className="payment-detail__line">{line}</p>
-        <p className="payment-detail__date">
-          {dateOf(payment, (d) => formatShortDate(d, g.today))}
-        </p>
-      </div>
-      <PhotoSection
-        groupId={g.who.groupId}
-        memberId={g.who.memberId}
-        state={g.state}
-        ownerType="settlement"
-        ownerId={record.id}
-      />
-      {mode === 'view' ? (
-        <div className="button-row">
-          <button
-            type="button"
-            className="button button--secondary"
-            aria-label={s.editLabel(line)}
-            onClick={() => {
-              setFailed(false);
-              setMode('edit');
-            }}
-          >
-            {c.edit}
-          </button>
-          <button
-            type="button"
-            className="button button--danger"
-            aria-label={s.deleteLabel(line)}
-            onClick={() => {
-              setFailed(false);
-              setMode('delete');
-            }}
-          >
-            {c.delete}
-          </button>
+    <>
+      {header(<DeletePayment g={g} payment={payment} line={line} />)}
+      <form className="stack" noValidate onSubmit={(e) => void save(e)}>
+        <div className="amount-hero">
+          <MoneyField
+            id={AMOUNT_ID}
+            hero
+            label={c.amount}
+            unit=""
+            prefix={currencySymbol(data.currency)}
+            placeholder="0.00"
+            value={text}
+            onChange={setText}
+            error={attempted ? amountError(amount.problem, data.currency) : null}
+          />
         </div>
-      ) : null}
-      {mode === 'edit' ? (
-        <EditAmount
-          payment={payment}
-          busy={busy}
-          onSave={(amount) => void run({ kind: 'updated', record, amount }, () => setMode('view'))}
-          onCancel={() => setMode('view')}
+        <PaymentDetailsCard g={g} payment={payment} date={date} onDate={setDate} />
+        <PhotoSection
+          groupId={g.who.groupId}
+          memberId={g.who.memberId}
+          state={g.state}
+          ownerType="settlement"
+          ownerId={record.id}
         />
-      ) : null}
-      {mode === 'delete' ? (
-        <div className="confirm" role="group" aria-label={s.deleteTitle}>
-          <p className="confirm__title">{s.deleteTitle}</p>
-          <p className="field__hint">{s.deleteBody}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setMode('view')}
-            >
-              {c.keepIt}
-            </button>
-            <button
-              type="button"
-              className="button button--danger"
-              disabled={busy}
-              onClick={() => void run({ kind: 'deleted', record }, goUp)}
-            >
-              {s.deleteConfirm}
-            </button>
-          </div>
+        <div className="form-actions">
+          {failed ? (
+            <p id="save-summary" role="alert" className="form-actions__problem">
+              {c.changeNotSaved}
+            </p>
+          ) : (
+            <p id="save-summary" className="form-actions__summary">
+              {line}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="button button--block"
+            disabled={busy}
+            aria-describedby="save-summary"
+          >
+            {busy ? c.saving : failed ? c.tryAgain : t.expenses.form.saveChanges}
+          </button>
         </div>
-      ) : null}
-      <FieldError>{failed && c.changeNotSaved}</FieldError>
-    </div>
+      </form>
+    </>
   );
 }
 
-/** The amount of a payment, in its own currency (F04), with Save and Cancel. */
-function EditAmount(props: {
+const AMOUNT_ID = 'payment-amount';
+
+/** From and To with their avatars, and the Date (board PaymentDetail). */
+function PaymentDetailsCard(props: {
+  g: GroupView;
   payment: PaymentItem;
-  busy: boolean;
-  onSave: (amount: number) => void;
-  onCancel: () => void;
+  date: string;
+  onDate: (date: string) => void;
 }) {
-  const { id, data } = props.payment.record;
-  const [text, setText] = useState(() => amountToInputText(data.amount, data.currency));
-  const [showError, setShowError] = useState(false);
-  const amount = readAmount(text, data.currency);
-  const fieldId = `payment-amount-${id}`;
+  const { g, payment } = props;
+  const { data } = payment.record;
+  const c = t.common;
+  const tones = memberTones(g.state);
+  // The rate of a payment in another currency is the one of its day, so its day stays.
+  const dateFixed = data.currency !== g.view.currency;
   return (
-    <form
-      className="stack"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (amount.minor !== null) return props.onSave(amount.minor);
-        setShowError(true);
-        document.getElementById(fieldId)?.focus();
-      }}
-    >
-      <AmountField
-        id={fieldId}
-        label={t.common.amount}
-        value={text}
-        currency={data.currency}
-        onChange={(value) => {
-          setText(value);
-          setShowError(true);
-        }}
-        error={showError ? amountError(amount.problem, data.currency) : null}
-      />
-      <div className="button-row">
-        <button type="submit" className="button" disabled={props.busy}>
-          {t.common.save}
-        </button>
-        <button type="button" className="button button--secondary" onClick={props.onCancel}>
-          {t.common.cancel}
-        </button>
-      </div>
-    </form>
+    <Card id="payment-details-title" title={t.expenses.form.details}>
+      <Rows>
+        <Row label={c.from}>
+          <Who name={payment.fromName} tone={tones.get(data.from_member_id) ?? 0} />
+        </Row>
+        <Row label={c.to}>
+          <Who name={payment.toName} tone={tones.get(data.to_member_id) ?? 0} />
+        </Row>
+        {dateFixed ? (
+          <Row label={c.date}>
+            <span className="details-card__value">
+              {dateOf(payment, (d) => formatShortDate(d, g.today))}
+            </span>
+          </Row>
+        ) : (
+          <DateRow
+            id="payment-date"
+            label={c.date}
+            date={props.date}
+            error={null}
+            today={g.today}
+            state={g.state}
+            onDate={props.onDate}
+          />
+        )}
+      </Rows>
+    </Card>
+  );
+}
+
+/** The trash in the header and its confirm sheet (board PaymentDelete). */
+function DeletePayment({ g, payment, line }: { g: GroupView; payment: PaymentItem; line: string }) {
+  const s = t.balances;
+  const c = t.common;
+  const goUp = useGoUp('/group');
+  const [open, setOpen] = useState(false);
+  const trash = useRef<HTMLButtonElement>(null);
+  const { record } = payment;
+  return (
+    <>
+      <button
+        ref={trash}
+        type="button"
+        className="icon-button icon-button--framed header-delete"
+        aria-label={s.deletePayment}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <TrashIcon className="icon" />
+      </button>
+      {open
+        ? createPortal(
+            <ConfirmSheet
+              title={s.deleteTitle}
+              closeLabel={c.keepIt}
+              name={line}
+              meta={formatShortDate(record.data.settled_date, g.today)}
+              yes={s.deleteConfirm}
+              yesIcon={<TrashIcon className="icon" />}
+              failed={c.changeNotSaved}
+              returnRef={trash}
+              onClose={() => setOpen(false)}
+              onYes={async () => {
+                await saveSettlement(g.who, { kind: 'deleted', record });
+                goUp();
+              }}
+            >
+              {s.deleteBody}
+            </ConfirmSheet>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
+/** A member on the Details card: their avatar and name. */
+function Who({ name, tone }: { name: string; tone: number }) {
+  return (
+    <span className="payment-detail__who">
+      <MemberAvatar name={name} index={tone} size="mini" />
+      {name}
+    </span>
   );
 }
 
