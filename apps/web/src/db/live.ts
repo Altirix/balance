@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 /*
  * Live queries: a query of the database that runs again when a store it read has changed, in
@@ -105,6 +106,42 @@ listeners.add((stores) => {
   }
 });
 
+/*
+ * A screen move (app/screen-move.ts) takes its picture of the new screen once the screen's live
+ * queries have their first results, so the screen moves in whole instead of filling in after.
+ */
+let loading = 0;
+let holding = false;
+const loaded = new Set<() => void>();
+
+function settle(): void {
+  loading -= 1;
+  if (loading > 0) return;
+  for (const done of loaded) done();
+  loaded.clear();
+}
+
+/**
+ * Resolves once every live query that has started has its first result, or after `limitMs`:
+ * a slow query then fills in on screen. While it waits, results draw at once.
+ */
+export function whenLoaded(limitMs: number): Promise<void> {
+  if (loading === 0) return Promise.resolve();
+  holding = true;
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      holding = false;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      loaded.delete(done);
+      done();
+    }, limitMs);
+    loaded.add(done);
+  });
+}
+
 /**
  * The result of a live query in a component: `initial` until the first result, then the latest.
  * A change of `deps` starts the query again; the last result stays until the new one comes.
@@ -127,18 +164,35 @@ export function useLiveQuery<T, D = undefined>(
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller's deps
   const live = useMemo(() => liveQuery(async () => query()), deps);
   useEffect(() => {
+    // A result kept from before draws at once; any other first result is waited for by a move.
+    let first = key === undefined || !kept.has(key);
+    if (first) loading += 1;
+    const show = () => {
+      if (holding) flushSync(rerender);
+      else rerender();
+      if (first) {
+        first = false;
+        settle();
+      }
+    };
     const subscription = live.subscribe({
       next: (value, reads) => {
         if (key !== undefined) kept.set(key, { value, reads });
         latest.current = { value, error: null };
-        rerender();
+        show();
       },
       error: (error) => {
         latest.current = { ...latest.current, error };
-        rerender();
+        show();
       },
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      if (first) {
+        first = false;
+        settle();
+      }
+    };
   }, [live, key]);
   if (latest.current.error !== null) throw latest.current.error;
   return latest.current.value;

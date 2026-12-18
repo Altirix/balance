@@ -293,14 +293,14 @@
   /* Loops: a loading block breathes, the sync dot blinks while a save is out. */
   --motion-pulse: 1.4s;
   --motion-blink: 1s;
+  /* A list row that just opened beside the list flashes once, long enough to catch the eye. */
+  --motion-found: 1.2s;
   /* Out: starts fast, lands soft (things arriving). In: starts soft (things leaving). */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   /* How far a pressed control sinks, and how far a new screen slides in from. */
   --press-scale: 0.96;
   --screen-shift: 24px;
-  /* How far new content rises as it fades in (a tab, a filter). */
-  --rise-shift: 8px;
 }
 
 @media (min-width: 48rem) {

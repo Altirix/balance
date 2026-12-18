@@ -96,13 +96,7 @@ async function tab(page: Page, name: Parameters<typeof openTab>[1]): Promise<voi
 
 /** Import from another app with the fixture's file: step 2, matching the members. */
 async function importMembers(page: Page): Promise<void> {
-  await openImport(page);
-  await page.getByLabel('File', { exact: true }).setInputFiles({
-    name: basename(FIXTURE.importFile.path),
-    mimeType: 'text/csv',
-    buffer: readFileSync(fixtureFile(FIXTURE.importFile.path)),
-  });
-  await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+  await importFile(page, FIXTURE.importFile.path);
 }
 
 /** Step 3: the rates for the file's other currencies. */
@@ -144,11 +138,16 @@ async function openSettings(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'More' }).waitFor();
 }
 
-/** Your data › Import from another app (Splitwise or Settle Up). */
-async function openImport(page: Page): Promise<void> {
+/** Your data › Splitwise or Settle Up: the row opens the file picker, and the file the import. */
+async function importFile(page: Page, path: string): Promise<void> {
   await moreLink(page, 'Your data');
-  await page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
+  await page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
+    name: basename(path),
+    mimeType: 'text/csv',
+    buffer: readFileSync(fixtureFile(path)),
+  });
   await page.getByRole('heading', { level: 1, name: 'Import from another app' }).waitFor();
+  await page.getByRole('heading', { name: 'Match the members' }).waitFor();
 }
 
 /** The Summary tab with its period control: an opened view closes first (gap 98). */
@@ -722,8 +721,10 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('link', { name: /^Open the summary/ }).click();
     await page.getByRole('button', { name: 'Print or save as PDF' }).waitFor();
   },
+  // The file step shows only without a handed file (a reload) or for a file it cannot read.
   'import-other': async (page) => {
-    await openImport(page);
+    await page.goto('/more/import');
+    await page.getByRole('heading', { level: 1, name: 'Import from another app' }).waitFor();
   },
   'who-are-you-from-settings': async (page) => {
     await openSettings(page);
@@ -783,13 +784,7 @@ const REACH: Record<string, Reach> = {
     await page.getByText('The check passed. The balances match the file.').waitFor();
   },
   'import-repeats': async (page) => {
-    await openImport(page);
-    await page.getByLabel('File', { exact: true }).setInputFiles({
-      name: basename(FIXTURE.importRepeatsFile.path),
-      mimeType: 'text/csv',
-      buffer: readFileSync(fixtureFile(FIXTURE.importRepeatsFile.path)),
-    });
-    await page.getByRole('heading', { name: 'Match the members' }).waitFor();
+    await importFile(page, FIXTURE.importRepeatsFile.path);
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('heading', { name: 'Repeat bills' }).waitFor();
     // The bills show once the file is checked ("Checking the file" until then).
@@ -1872,13 +1867,15 @@ const RESTORED: Record<string, Reach> = {
  * group with one expense of its own, then `fullCopy` replaces its data, step by step.
  */
 const RESTORE_INTO: Record<string, Reach> = {
+  // The picker shows only without a handed file (a reload) or after a refused file.
   'restore-into': async (page) => {
-    await moreLink(page, 'Your data');
-    await page.getByRole('link', { name: /^Restore a backup/ }).click();
+    await page.goto('/more/restore');
     await page.getByRole('heading', { level: 1, name: 'Restore a backup' }).waitFor();
   },
+  // Your data › Restore a backup opens the file picker; the file goes straight to step 1.
   'restore-into-members': async (page) => {
-    await page.getByLabel('File', { exact: true }).setInputFiles({
+    await moreLink(page, 'Your data');
+    await page.getByLabel('Restore a backup', { exact: true }).setInputFiles({
       name: fullCopy.name,
       mimeType: 'application/json',
       buffer: Buffer.from(fullCopy.text, 'utf8'),

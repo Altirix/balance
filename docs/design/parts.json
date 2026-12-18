@@ -478,15 +478,15 @@
       "id": "header",
       "name": "Screen header",
       "board": "PartHeader",
-      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes up to the group list (GroupsBack).",
+      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack).",
       "components": [
         {
           "name": "PageHeader",
           "file": "apps/web/src/components/PageHeader.tsx"
         },
         {
-          "name": "GroupsBack",
-          "file": "apps/web/src/components/GroupsBack.tsx"
+          "name": "TabBack",
+          "file": "apps/web/src/components/TabBack.tsx"
         },
         {
           "name": "ScreenBar",
@@ -510,11 +510,6 @@
           "file": "src/styles/desktop.css",
           "class": "app-header",
           "why": "The desktop top bar: wider, with the header tabs."
-        },
-        {
-          "file": "src/styles/landing.css",
-          "class": "app-header",
-          "why": "Landing on a wide screen: the header spans the hero."
         },
         {
           "file": "src/styles/balances.css",

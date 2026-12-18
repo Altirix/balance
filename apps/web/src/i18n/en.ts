@@ -51,7 +51,7 @@ const eager = {
     back: 'Back',
     backToBalances: 'Back to balances',
     backToExpenses: 'Back to expenses',
-    backToGroups: 'Back to your groups',
+    backToPrevious: 'Back to previous screen',
     backToYourData: 'Back to your data',
     balance: 'Balance',
     balances: 'Balances',
@@ -216,6 +216,10 @@ const eager = {
   syncNotices,
   app: {
     skipToContent: 'Skip to content',
+    /** Shown over a group while a file is dragged over the window. */
+    dropFile: 'Drop to restore a backup or import from Splitwise or Settle Up',
+    /** The same over Balances and Expenses: photos or PDFs of a receipt. */
+    dropReceipt: 'Drop a receipt to scan it',
   },
   nav: {
     summaries: 'Summary',

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from '../app/router';
 import { upTarget } from '../features/navigation/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon, CloseIcon } from './icons';
-import { GroupsBack } from './GroupsBack';
+import { TabBack } from './TabBack';
 import { InPanel, ScreenBar } from './HeaderSlot';
 
 interface PageHeaderProps {
@@ -21,8 +21,8 @@ interface PageHeaderProps {
   backState?: unknown;
   /** For a view that is not a route: a back button that calls this instead of a link. */
   onBack?: () => void;
-  /** A top-level group tab: Back goes up to the group list (`GroupsBack`). */
-  groupsBack?: boolean;
+  /** A top-level group tab: Back goes to the previous screen (`TabBack`). */
+  tabBack?: boolean;
   /** Accessible name of the back button. Default "Back". */
   backLabel?: string;
   /** Optional trailing control (a button or link). Wraps under the title at large text sizes. */
@@ -48,7 +48,7 @@ export function PageHeader({
   backLabel = t.common.back,
   backState,
   onBack,
-  groupsBack = false,
+  tabBack = false,
   action,
   titleFocusable = false,
   titleRef,
@@ -71,8 +71,8 @@ export function PageHeader({
         >
           {icon}
         </button>
-      ) : groupsBack && !inPanel ? (
-        <GroupsBack />
+      ) : tabBack && !inPanel ? (
+        <TabBack />
       ) : null}
       {plainTitle ? (
         <p className="page-header__title">{title}</p>

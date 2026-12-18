@@ -29,9 +29,9 @@ interface AmountHeroProps {
   label: ReactNode;
   /**
    * How the line above the amount reads: mono caps ("YOU OWE THE GROUP", the default), a plain
-   * line (Member: "Member since 15 Dec · is owed overall"), or the screen's title (Expense detail).
+   * line (Bill check), or the screen's title (Expense detail; Member: the name, `big`).
    */
-  labelKind?: 'caps' | 'line' | { title: string };
+  labelKind?: 'caps' | 'line' | { title: string; big?: boolean };
   /** Red for owes, green for owed, muted with the title struck through for a deleted item. */
   tone?: 'owes' | 'owed' | 'settled' | 'deleted';
   /** The muted line under the amount. */
@@ -45,7 +45,14 @@ export function AmountHero({ label, labelKind = 'caps', tone, sub, children }: A
   return (
     <div className="amount-hero-text" data-tone={tone}>
       {typeof labelKind === 'object' ? (
-        <Title id={labelKind.title} className="amount-hero__title">
+        <Title
+          id={labelKind.title}
+          className={
+            labelKind.big === true
+              ? 'amount-hero__title amount-hero__title--big'
+              : 'amount-hero__title'
+          }
+        >
           {label}
         </Title>
       ) : (

@@ -45,7 +45,12 @@ export function MemberBalance() {
   const transfers = view.transfers.filter((x) => x.from === otherId || x.to === otherId);
   return (
     <section aria-labelledby="screen-title" className="balances member-balance">
-      <PageHeader title={member.data.name} backTo="/group" backLabel={t.common.backToBalances} />
+      <PageHeader
+        title={t.common.member}
+        plainTitle
+        backTo="/group"
+        backLabel={t.common.backToBalances}
+      />
       <div className="member-balance__head">
         <MemberAvatar
           name={member.data.name}
@@ -53,13 +58,14 @@ export function MemberBalance() {
           className="member-balance__avatar"
         />
         <AmountHero
-          label={
+          label={member.data.name}
+          labelKind={{ title: 'screen-title', big: true }}
+          tone={direction}
+          sub={
             since === undefined
               ? stateText
               : `${m.since(formatShortDate(since, g.today))} · ${stateText}`
           }
-          labelKind="line"
-          tone={direction}
         >
           <Money text={formatSigned(amount, view.currency)} />
         </AmountHero>

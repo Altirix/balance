@@ -108,7 +108,7 @@ describe('Settle Up rates and steps', () => {
     });
     expect(ratesAreOptional(base)).toBe(true);
     expect(stepsFor([], true)).toEqual(['file', 'members', 'rates', 'repeats', 'preview']);
-    expect(stepNumber(base)).toEqual({ n: 2, total: 5 });
+    expect(stepNumber(base)).toEqual({ n: 1, total: 4 });
     const own = reducer(base, {
       type: 'fileRates',
       use: false,
@@ -211,10 +211,9 @@ describe('Settle Up in the wizard', () => {
     await next();
   };
 
-  it('says that the format is not checked, and which app it detected', async () => {
+  it('says which app it detected', async () => {
     await seedWorld();
     renderAt('/more/import');
-    expect(await screen.findByText(s.file.settleUpNote)).toBeVisible();
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
     expect(

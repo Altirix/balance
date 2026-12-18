@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { partOnUse } from '../app/lazy';
+import { screenRoot } from '../app/screen-move';
 import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
 import { useGroupSession } from '../group/session';
 import { useRecordTrail } from '../features/navigation/up';
@@ -8,6 +9,7 @@ import { BottomNav, HeaderTabs } from './BottomNav';
 import { BrandMark } from './BrandMark';
 import { SyncPill } from './SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
+import { DropFiles } from '../features/data-file/DropFiles';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
 import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
@@ -57,7 +59,6 @@ interface AppShellProps {
  * soft backdrop; group screens show the mark beside the group name.
  */
 export function AppShell({ withNav }: AppShellProps) {
-  const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const first = useRef(true);
   const session = useGroupSession();
@@ -97,7 +98,7 @@ export function AppShell({ withNav }: AppShellProps) {
       first.current = false;
       return;
     }
-    mainRef.current?.focus({ preventScroll: true });
+    screenRoot.current?.focus({ preventScroll: true });
   }, [pathname]);
 
   useKeepPageScroll(wide ? (panel?.behind ?? pathname) : null, pathname);
@@ -129,7 +130,7 @@ export function AppShell({ withNav }: AppShellProps) {
           <main
             id="main"
             className={withNav ? 'app-main app-column' : 'app-main app-main--bare app-column'}
-            ref={mainRef}
+            ref={screenRoot}
             tabIndex={-1}
           >
             {!wide ? (
@@ -148,6 +149,8 @@ export function AppShell({ withNav }: AppShellProps) {
             )}
           </main>
           {withNav && !sheet && !wide ? <BottomNav /> : null}
+          {/* A backup or a CSV dropped on a group's screens opens the restore or the import. */}
+          <DropFiles enabled={withNav} />
         </div>
       </SideSlotProvider>
     </HeaderSlotProvider>

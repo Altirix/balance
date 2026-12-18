@@ -289,6 +289,12 @@ select.input {
   display: grid;
 }
 
+.expense-list > li {
+  /* A row scrolled into view (screens/expenses/found-row.ts) stops clear of the header. */
+  scroll-margin: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--space-6)) 0
+    var(--space-6);
+}
+
 .expense-list > li + li {
   border-top: 1px solid var(--color-border);
 }
@@ -315,6 +321,19 @@ select.input {
 a.expense-row:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
+}
+
+/* The row open in the panel beside the list (screens/expenses/found-row.ts) flashes the accent
+   once as it opens, then settles back. Reduced motion skips it (base.css). */
+.expense-row[aria-current='true'] {
+  animation: expense-row-found var(--motion-found) var(--ease-in);
+}
+
+@keyframes expense-row-found {
+  0%,
+  35% {
+    background-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  }
 }
 
 .expense-row__main,

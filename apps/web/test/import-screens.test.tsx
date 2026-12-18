@@ -35,6 +35,16 @@ async function nextToChecks() {
   await next();
 }
 
+/** A file dropped on the window, as a browser sends it. */
+function dropOnWindow(file: File) {
+  const transfer = { types: ['Files'], files: [file], dropEffect: 'none' };
+  for (const type of ['dragenter', 'dragover', 'drop']) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: transfer });
+    window.dispatchEvent(event);
+  }
+}
+
 beforeEach(resetAll);
 afterEach(() => {
   vi.restoreAllMocks();
@@ -42,18 +52,78 @@ afterEach(() => {
 });
 
 describe('entry points', () => {
-  it('opens from Your data, under its own heading', async () => {
+  it('opens the file picker on Your data and goes straight to the members', async () => {
     await seedWorld();
     renderAt('/more/export');
     expect(
       await screen.findByRole('heading', { level: 2, name: en.common.importFromAnotherApp }),
     ).toBeVisible();
-    const link = screen.getByRole('link', {
-      name: new RegExp(`^${en.exportData.screen.importRow}`),
-    });
-    expect(link).toHaveAttribute('href', '/more/import');
-    await userEvent.click(link);
+    await userEvent.upload(
+      screen.getByLabelText(en.exportData.screen.importRow),
+      fixtureFile('payments'),
+    );
+
     await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
+    expect(await screen.findByRole('heading', { name: s.members.title })).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(1, 3)} · `))).toBeVisible();
+    expect(screen.queryByLabelText(s.file.label)).toBeNull();
+  });
+
+  it('opens the import for a CSV dropped on a More page', async () => {
+    await seedWorld();
+    renderAt('/more');
+    await screen.findByRole('heading', { level: 1 });
+
+    dropOnWindow(fixtureFile('payments'));
+
+    expect(await screen.findByRole('heading', { name: s.members.title })).toBeVisible();
+    await expectHeading({ level: 1, name: en.common.importFromAnotherApp });
+  });
+
+  it('opens the receipt scan for a photo dropped on Expenses, and ignores a CSV there', async () => {
+    await seedWorld();
+    const router = renderAt('/expenses');
+    await screen.findByRole('heading', { level: 1 });
+
+    dropOnWindow(fixtureFile('payments'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(router.state.location.pathname).toBe('/expenses');
+
+    dropOnWindow(
+      new File([new Uint8Array([0xff, 0xd8, 0xff])], 'receipt.jpg', { type: 'image/jpeg' }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/group/scan'));
+  });
+
+  it('opens nothing for a file dropped on Activity', async () => {
+    await seedWorld();
+    const router = renderAt('/activity');
+    await screen.findByRole('heading', { level: 1 });
+
+    dropOnWindow(fixtureFile('payments'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(router.state.location.pathname).toBe('/activity');
+  });
+
+  it('shows the file step with the app choice when the CSV cannot be told apart', async () => {
+    await seedWorld();
+    renderAt('/more/export');
+    const unknown = new File(['Name,Amount\nA,1\n'], 'other.csv', { type: 'text/csv' });
+    await userEvent.upload(await screen.findByLabelText(en.exportData.screen.importRow), unknown);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.file.unknownSource);
+    expect(screen.getByLabelText(s.file.sourceLabel)).toBeVisible();
+    expect(screen.getByLabelText(s.file.label)).toBeVisible();
+  });
+
+  it('keeps "How to get the file" on Your data', async () => {
+    await seedWorld();
+    renderAt('/more/export');
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp(`^${s.file.howTitle}`) }),
+    );
+    expect(screen.getByRole('dialog', { name: s.file.howTitle })).toHaveTextContent(s.file.how);
   });
 
   it('puts "Restore a backup" on the landing page', async () => {
@@ -92,7 +162,7 @@ describe('step 2, the members', () => {
     renderAt('/more/import');
     await pick('payments');
     await expectHeading({ name: s.members.title });
-    expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 4)} · `))).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(1, 3)} · `))).toBeVisible();
     const ana = screen.getByLabelText(s.members.choiceLabel('Ana'));
     const cleo = screen.getByLabelText(s.members.choiceLabel('Cleo'));
     expect(ana).toHaveTextContent(/^Ana$/);
@@ -125,7 +195,7 @@ describe('step 3, the rates', () => {
     await screen.findByRole('heading', { name: s.members.title });
     await next();
     await expectHeading({ name: s.rates.title('GBP') });
-    expect(screen.getByText(new RegExp(`^${s.steps.progress(3, 5)} · `))).toBeVisible();
+    expect(screen.getByText(new RegExp(`^${s.steps.progress(2, 4)} · `))).toBeVisible();
     const nextButton = screen.getByRole('button', { name: en.common.next });
     expect(nextButton).toBeDisabled();
     await userEvent.type(screen.getByLabelText(s.rates.label('EUR', 'GBP')), '0');

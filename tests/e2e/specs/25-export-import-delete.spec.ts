@@ -88,8 +88,8 @@ test('export CSV and JSON, import and undo a Splitwise file, restore into a new 
   ).toBe(true);
 
   // Import a Splitwise file and undo it: the balances come back to the source balances.
-  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
-  await a.page.getByLabel('File', { exact: true }).setInputFiles({
+  // The row opens the file picker; the file goes straight to the members.
+  await a.page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: 'payments.csv',
     mimeType: 'text/csv',
     buffer: await readFile(SPLITWISE),

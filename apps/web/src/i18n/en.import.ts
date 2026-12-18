@@ -15,7 +15,7 @@ export const splitwise = {
     'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
   steps: {
     progress: (n: number, total: number) => `Step ${n} of ${total}`,
-    nothingSent: 'nothing is sent until you confirm',
+    nothingSentYet: 'Nothing is sent until you confirm.',
     fileOf: (app: string) => `${app} file`,
   },
   entry: {
@@ -27,8 +27,6 @@ export const splitwise = {
   file: {
     title: 'The file',
     how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read. For Settle Up, use its CSV export.',
-    settleUpNote:
-      'The Settle Up format has not been checked against a real export yet. Look at the check step carefully before you import.',
     label: 'File',
     choose: 'Choose a CSV',
     howTitle: 'How to get the file',

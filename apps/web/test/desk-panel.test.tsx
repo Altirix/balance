@@ -6,7 +6,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { routes } from '../src/app/routes';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
+import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
 
 /** A window as wide as the desktop boards: every media query matches. */
@@ -19,15 +19,38 @@ function wideWindow() {
   }));
 }
 
+/** jsdom lays nothing out and has no scrolling: record what the app asks to bring into view. */
+const scrolledTo: Element[] = [];
+beforeEach(() => {
+  scrolledTo.length = 0;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolledTo.push(this);
+  };
+});
+afterEach(() => {
+  // @ts-expect-error -- jsdom has no scrollIntoView; put it back as it was.
+  delete Element.prototype.scrollIntoView;
+});
+
+/** The id of the seeded expense with this title. */
+function expenseId(seeded: Seeded, title: string): string {
+  const event = seeded.events.find(
+    (e) => e.type === 'expense.created' && e.payload.title === title,
+  );
+  if (event === undefined) throw new Error(`no expense ${title}`);
+  return event.entity_id;
+}
+
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<App router={router} />);
   return router;
 }
 
+let seeded: Seeded;
 beforeEach(async () => {
   wideWindow();
-  await seedBalancesGroup({
+  seeded = await seedBalancesGroup({
     names: ['Ana', 'Ben'],
     expenses: [
       {
@@ -66,6 +89,34 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Taxi/ })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('marks the expense opened from Activity as the current row of the list and brings it into view', async () => {
+    const router = renderAt('/activity');
+    const card = await screen.findByRole('region', { name: /^What changed · / });
+    await userEvent.click(within(card).getByRole('link', { name: /Taxi/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/expenses/${expenseId(seeded, 'Taxi')}`);
+    const row = screen.getByRole('link', { name: /^Taxi/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(scrolledTo).toContain(row.closest('li'));
+  });
+
+  it('draws the list down to an old expense opened beside it, past the first page', async () => {
+    await resetAll();
+    const many = Array.from({ length: 70 }, (_, i) => ({
+      title: `Shop ${i + 1}`,
+      // Shop 1 is the oldest, last in the list.
+      date: `2025-10-${String(Math.floor(i / 3) + 1).padStart(2, '0')}`,
+      payers: { Ana: 1000 },
+      shares: { Ana: 500, Ben: 500 },
+    }));
+    seeded = await seedBalancesGroup({ names: ['Ana', 'Ben'], expenses: many });
+    renderAt(`/expenses/${expenseId(seeded, 'Shop 1')}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shop 1' })).toBeInTheDocument();
+    const row = await screen.findByRole('link', { name: /^Shop 1\b/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(screen.getAllByRole('link', { current: true })).toEqual([row]);
   });
 
   it('keeps the search on the list beside an expense opened from it, and after closing it', async () => {
