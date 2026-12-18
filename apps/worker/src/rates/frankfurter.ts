@@ -113,7 +113,16 @@ async function readBounded(res: Response, max: number): Promise<string> {
     }
     chunks.push(value);
   }
-  return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+  return decodeUtf8(Buffer.concat(chunks));
+}
+
+/** The body as UTF-8 text. Bytes that are not UTF-8 are a broken answer, not a network fault. */
+function decodeUtf8(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new RateProviderError('BAD_RESPONSE');
+  }
 }
 
 /** Rates of days, by day: `day[date][quote]`. */
