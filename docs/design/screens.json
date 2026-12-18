@@ -2141,7 +2141,7 @@
         { "role": "button", "name": "/^Add tax, tip or charge/" },
         { "role": "button", "name": "Use these items" },
         { "text": "/^Items £\\s25\\.76/" },
-        { "role": "button", "name": "/^See the photo/" },
+        { "role": "button", "name": "/^Photos\\s*\\d/" },
         { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
       ]
     },

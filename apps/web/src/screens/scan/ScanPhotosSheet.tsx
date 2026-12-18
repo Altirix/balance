@@ -13,16 +13,19 @@ import { Notice } from '../../components/Notice';
 
 /**
  * The photos of a scan in the shared Photos sheet (board ScanItemsPhotos): one photo per page,
- * Retake photo N, Remove and Add a photo. A change reads the receipt again on its path. When the
+ * a tap on it opens what the reader sees, then Retake photo N, Remove and Add a photo. A change reads the receipt again on its path. When the
  * member edited the items, it waits for a yes first, as the old photo list did.
  */
 export function ScanPhotosSheet({
   review,
   flow,
+  onEnlarge,
   onClose,
 }: {
   review: ReviewState;
   flow: ScanFlowState;
+  /** A tap on the photo: what the reader sees, from this photo. Absent: nothing to show yet. */
+  onEnlarge?: ((index: number) => void) | undefined;
   onClose: () => void;
 }) {
   const s = t.scan.stitch;
@@ -85,6 +88,7 @@ export function ScanPhotosSheet({
             if (next.photos.length > list.photos.length) change(next, dropped);
           }),
       }}
+      onEnlarge={onEnlarge === undefined ? undefined : () => onEnlarge(at)}
       onClose={onClose}
     >
       <PhotoPage key={photo.id} photo={photo} n={at + 1} count={list.photos.length} />

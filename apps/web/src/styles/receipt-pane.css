@@ -41,3 +41,16 @@
   stroke-width: 1.5;
   stroke-dasharray: 6 4;
 }
+
+/* The receipt away from its lines: a click opens what the reader sees. */
+.receipt-pane__open {
+  fill: transparent;
+  cursor: zoom-in;
+}
+
+.receipt-pane__open:focus-visible {
+  outline: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
