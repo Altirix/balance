@@ -5,7 +5,7 @@
   "badges": {
     "coverage": {
       "label": "coverage",
-      "_doc": "Lines run by the unit tests, from coverage/coverage-summary.json of the CI run on main.",
+      "_doc": "Lines run by the unit tests, from coverage/coverage-summary.json of the nightly CI run on main.",
       "colors": [
         [90, "brightgreen"],
         [80, "green"],

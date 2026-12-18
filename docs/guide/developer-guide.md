@@ -290,9 +290,9 @@ BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres p
 
 Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
 
-A pull request runs only the checks that are fast or that its changes can break. So it starts few jobs and waits less for a free runner. The rest wait for `main` and the release:
+A pull request runs only the checks that are fast or that its changes can break. So it starts few jobs and waits less for a free runner. The rest run nightly on `main` and in the release. A merge into `main` starts no CI run of its own, because the pull request already ran on the change. To get a fresh `main` run sooner, open Actions, then CI, then Run workflow on `main`, or run `gh workflow run ci.yml --repo Altirix/balance --ref main`:
 
-| Check | Pull request | Push to `main` and release |
+| Check | Pull request | Nightly on `main` and release |
 |---|---|---|
 | Format, lint, types, module graph, build, bundle size, request audit (`check` job) | Always | Always |
 | Board pictures match their sources (`boards` job, `pnpm design:boards --check`) | When it changes `docs/design` or `tools/ci/src/design-review` | Always |
@@ -468,7 +468,7 @@ A flaky test is a bug in the test or in the code. Fix it. Do not add retries to 
 
 ### 10.6 Security scan
 
-CodeQL scans the TypeScript and JavaScript code on each pull request, on `main`, and once a week (`.github/workflows/codeql.yml`). It runs the default and extended security queries on source and tooling, not on tests (`.github/codeql/codeql-config.yml`). Findings show under Security, Code scanning, and on the pull request.
+CodeQL scans the TypeScript and JavaScript code on each pull request, on each push to `main` (pull requests are compared with it), and once a week (`.github/workflows/codeql.yml`). It runs the default and extended security queries on source and tooling, not on tests (`.github/codeql/codeql-config.yml`). Findings show under Security, Code scanning, and on the pull request.
 
 A finding is fixed, or dismissed in GitHub with the reason. Do not turn a query off to get a clean run.
 
@@ -476,11 +476,11 @@ A finding is fixed, or dismissed in GitHub with the reason. Do not turn a query 
 
 The badges at the top of `README.md` show the latest results on `main`. CI and CodeQL use GitHub's own workflow badges. The others are shields.io endpoint badges, with no outside coverage service.
 
-The Badges workflow (`.github/workflows/badges.yml`) writes them. It runs after each CI run on `main` that passes, and after each Release run.
+The Badges workflow (`.github/workflows/badges.yml`) writes them. It runs after each CI run on `main` that passes (nightly or started by hand), and after each Release run.
 
 | Badge | Source | Updated by |
 |---|---|---|
-| Coverage | Line coverage in `coverage-summary.json` | CI on `main` |
+| Coverage | Line coverage in `coverage-summary.json` | Nightly CI on `main` |
 | Mutation score | All the shard reports of section 10.4 | Release |
 | Lighthouse performance, accessibility | Lowest median score of the pages in `lighthouserc.json` | Release |
 
@@ -521,7 +521,7 @@ A pull request merges when its checks are green. It may merge past a red check o
 1. Every failing check also fails on `main`, for the same screens (or the same tests).
 2. The pull request touches none of those screens.
 
-Do not judge this by eye. When CI is red on a pull request, the `red-vs-main` job compares its failing checks with the latest finished CI run on `main`. It writes the verdict in the run summary: "Unrelated, safe to merge", or a table of the checks that are the pull request's own. Run the same comparison locally. It reads GitHub with `gh api`:
+Do not judge this by eye. When CI is red on a pull request, the `red-vs-main` job compares its failing checks with the latest finished CI run on `main` (nightly, or started by hand). It writes the verdict in the run summary: "Unrelated, safe to merge", or a table of the checks that are the pull request's own. Run the same comparison locally. It reads GitHub with `gh api`:
 
 ```bash
 pnpm ci:red-vs-main --pr <number>
