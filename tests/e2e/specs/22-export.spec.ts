@@ -54,13 +54,13 @@ test('CSV download, then a JSON copy replaces the group data, and Activity undoe
   await openTab(a.page, 'Expenses');
   await addExpense(a.page, { title: 'Late snack', amount: '9.00', paidBy: 'Chloe' });
   await openExport(a.page);
-  await a.page.getByRole('link', { name: /^Restore a backup/ }).click();
-  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a backup' })).toBeVisible();
-  await a.page.getByLabel('File', { exact: true }).setInputFiles({
+  // The row opens the file picker; the backup goes straight to matching the members.
+  await a.page.getByLabel('Restore a backup', { exact: true }).setInputFiles({
     name: json.name,
     mimeType: 'application/json',
     buffer: Buffer.from(json.text, 'utf8'),
   });
+  await expect(a.page.getByRole('heading', { level: 1, name: 'Restore a backup' })).toBeVisible();
   await expect(a.page.getByText('Step 1 of 2 · Balance backup')).toBeVisible();
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Next' }).click();

@@ -3,7 +3,6 @@ import { useLiveQuery } from '../../db/live';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import {
   PRINT_PATH,
-  RESTORE_PATH,
   PRINT_QUERY,
   buildBalancesCsv,
   buildBackupZip,
@@ -16,8 +15,17 @@ import {
 } from '../../features/export';
 import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
-import { ActionRow, FieldRow, InfoRow, NavRow, PickRow, RowGroup } from '../../components/Card';
+import {
+  ActionRow,
+  FieldRow,
+  FilePickRow,
+  InfoRow,
+  NavRow,
+  PickRow,
+  RowGroup,
+} from '../../components/Card';
 import { getDb } from '../../db/schema';
+import { DATA_FILE_ACCEPT, useOpenDataFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { loadJob } from '../../features/import';
 import {
@@ -25,6 +33,7 @@ import {
   CalendarIcon,
   DownloadIcon,
   FileIcon,
+  InfoIcon,
   PrinterIcon,
   RestoreIcon,
   TableIcon,
@@ -35,6 +44,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { countWaiting } from '../../group/local';
 import { t } from '../../i18n';
+import { HowSheet } from '../import/HowSheet';
 import { FieldError } from '../../components/Notice';
 import '../../styles/export.css';
 
@@ -68,6 +78,9 @@ export function Export() {
     false,
   );
   const demo = useIsDemoGroup();
+  // Both rows open the file picker; the file's kind picks the restore or the import.
+  const openFile = useOpenDataFile();
+  const [how, setHow] = useState(false);
 
   const today = ctx ? todayOf(ctx.state) : '';
   const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
@@ -179,11 +192,13 @@ export function Export() {
               Icon={RestoreIcon}
             />
           ) : (
-            <NavRow
-              to={RESTORE_PATH}
+            <FilePickRow
+              name={t.common.restoreABackup}
               label={t.common.restoreABackup}
               sub={s.restoreSub}
               Icon={RestoreIcon}
+              accept={DATA_FILE_ACCEPT}
+              onFile={openFile}
             />
           )}
         </li>
@@ -204,16 +219,37 @@ export function Export() {
         <li>
           {demo ? (
             <InfoRow label={s.importRow} sub={t.demo.refused.import} Icon={UploadIcon} />
-          ) : (
+          ) : unfinished ? (
+            // An import that did not finish goes on in the wizard, without a file.
             <NavRow
               to={SPLITWISE_IMPORT_PATH}
-              label={unfinished ? t.splitwise.entry.continue : s.importRow}
-              sub={unfinished ? t.splitwise.entry.unfinished : s.importSub}
+              label={t.splitwise.entry.continue}
+              sub={t.splitwise.entry.unfinished}
               Icon={UploadIcon}
+            />
+          ) : (
+            <FilePickRow
+              name={s.importRow}
+              label={s.importRow}
+              sub={s.importSub}
+              Icon={UploadIcon}
+              accept={DATA_FILE_ACCEPT}
+              onFile={openFile}
             />
           )}
         </li>
+        {demo ? null : (
+          <li>
+            <ActionRow
+              label={t.splitwise.file.howTitle}
+              sub={t.splitwise.file.howSub}
+              Icon={InfoIcon}
+              onClick={() => setHow(true)}
+            />
+          </li>
+        )}
       </RowGroup>
+      {how ? <HowSheet onClose={() => setHow(false)} /> : null}
       <RowGroup id="export-csv-title" heading={s.csvTitle}>
         {csv.map(({ kind, make, ...row }) => (
           <li key={kind}>

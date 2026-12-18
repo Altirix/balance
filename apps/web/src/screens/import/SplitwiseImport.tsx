@@ -29,6 +29,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { EXPORT_PATH } from '../../features/export/constants';
+import { useHandedFile } from '../../features/data-file';
 import { t } from '../../i18n';
 import { OpenBatchNotice } from './OpenBatchNotice';
 import { DoneStep } from './DoneStep';
@@ -116,6 +117,8 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
   const stateRef = useRef(ctx.state);
   stateRef.current = ctx.state;
   const running = useRef(false);
+  // The file handed from Your data or a drop, until the file step has read it.
+  const handedFile = useHandedFile();
 
   useEffect(() => () => runner.dispose(), [runner]);
   useEffect(() => {
@@ -293,6 +296,7 @@ function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
           onLoaded={onLoaded}
           onUseFileRates={onUseFileRates}
           onBegin={begin}
+          handed={handedFile}
         />
       ) : null}
 
@@ -333,6 +337,8 @@ interface WizardStepsProps {
   onLoaded: (loaded: LoadedFile) => void;
   onUseFileRates: (use: boolean) => void;
   onBegin: () => void;
+  /** The file picked on Your data or dropped on the app, until the file step has read it. */
+  handed: File | null;
 }
 
 /** The steps before the run: file, members, rates and preview, with their buttons. */
@@ -344,12 +350,14 @@ function WizardSteps(props: WizardStepsProps) {
     <>
       <p className="import__progress-text">
         {wizard.step === 'file' || loaded === null
-          ? `${s.steps.progress(nav.n, nav.total)} · ${s.steps.nothingSent}`
+          ? s.steps.nothingSentYet
           : `${s.steps.progress(nav.n, nav.total)} · ${s.steps.fileOf(
               loaded.source === 'settleup' ? s.file.sourceSettleUp : s.file.sourceSplitwise,
             )}`}
       </p>
-      {wizard.step === 'file' ? <FileStep runner={props.runner} onLoaded={props.onLoaded} /> : null}
+      {wizard.step === 'file' ? (
+        <FileStep runner={props.runner} onLoaded={props.onLoaded} handed={props.handed} />
+      ) : null}
       {loaded !== null ? <LoadedStep {...props} loaded={loaded} /> : null}
       <WizardButtons {...props} />
       {wizard.step === 'preview' ? <p className="field__hint">{s.preview.importHint}</p> : null}

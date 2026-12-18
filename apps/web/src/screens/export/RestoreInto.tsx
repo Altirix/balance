@@ -8,6 +8,7 @@ import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { getDeviceId } from '../../db/identity';
 import { formatSigned } from '../../features/currency/format';
+import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
@@ -39,7 +40,7 @@ interface Checked {
 
 type Phase =
   | { name: 'pick' }
-  | { name: 'checking' }
+  | { name: 'checking'; handed?: boolean }
   | { name: 'members' }
   | { name: 'check' }
   | { name: 'running'; sent: number; total: number; photos: boolean }
@@ -118,7 +119,11 @@ export function RestoreInto() {
 
 /** The state of the restore steps, and the actions that move them on. */
 function useRestore(ctx: ExpenseScreenContext) {
-  const [phase, setPhase] = useState<Phase>({ name: 'pick' });
+  // A file picked on Your data or dropped on the app is checked at once.
+  const handed = useHandedFile();
+  const [phase, setPhase] = useState<Phase>(
+    handed === null ? { name: 'pick' } : { name: 'checking', handed: true },
+  );
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<Checked | null>(null);
   const [choices, setChoices] = useState<Map<string, BackupMemberChoice>>(new Map());
@@ -137,9 +142,9 @@ function useRestore(ctx: ExpenseScreenContext) {
     return planReplace(file.prepared, ctx.state, choices, who, file.sha256);
   }, [file, choices, ctx.groupId, ctx.memberId, ctx.state]);
 
-  async function onFile(picked: File) {
+  async function onFile(picked: File, fromHandOff = false) {
     setError(null);
-    setPhase({ name: 'checking' });
+    setPhase({ name: 'checking', handed: fromHandOff });
     try {
       const { result, photos } = await check(picked);
       if (!result.ok) {
@@ -157,6 +162,8 @@ function useRestore(ctx: ExpenseScreenContext) {
       setPhase({ name: 'pick' });
     }
   }
+
+  useOnHandedFile((picked) => onFile(picked, true));
 
   function another() {
     setFile(null);
@@ -221,6 +228,7 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
         {header}
         <PickStep
           intro={s.intro}
+          quiet={phase.name === 'checking' && phase.handed === true}
           checking={phase.name === 'checking'}
           error={r.error}
           onFile={r.onFile}
@@ -244,7 +252,12 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
           onChange={(id, choice) => r.setChoices(new Map(r.choices).set(id, choice))}
         />
       ) : (
-        <CheckStep prepared={file.prepared} plan={plan} groupName={groupName} />
+        <CheckStep
+          prepared={file.prepared}
+          plan={plan}
+          groupName={groupName}
+          json={file.photos === null}
+        />
       )}
       {planned.ok || planned.code === 'members' ? null : (
         <p role="alert" className="field__error">
@@ -370,10 +383,12 @@ interface CheckStepProps {
   prepared: PreparedImport;
   plan: ReplacePlan | null;
   groupName: string;
+  /** A JSON file: its photos come back as details only. */
+  json: boolean;
 }
 
 /** Step 2: what the file holds, what it replaces here, and the balances after. */
-function CheckStep({ prepared, plan, groupName }: CheckStepProps) {
+function CheckStep({ prepared, plan, groupName, json }: CheckStepProps) {
   const p = prepared.preview;
   const i = t.exportData.import;
   const facts: [string, string | number][] = [
@@ -419,6 +434,7 @@ function CheckStep({ prepared, plan, groupName }: CheckStepProps) {
           </Rows>
         </Card>
       )}
+      {json ? <p className="notice notice--info">{i.photosNote}</p> : null}
     </>
   );
 }

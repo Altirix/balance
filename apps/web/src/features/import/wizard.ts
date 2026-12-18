@@ -91,9 +91,12 @@ type StepFacts = Pick<WizardState, 'step' | 'needed'> & Partial<WizardState>;
 
 const stepsOf = (state: StepFacts) => stepsFor(state.needed, ratesAreOptional(state));
 
-/** 1-based number of the step, and how many steps there are. */
+/**
+ * 1-based number of the step, and how many steps there are. The file is chosen on Your data or
+ * dropped on the app, so the count starts at the members (the file step is 0).
+ */
 export function stepNumber(state: StepFacts): { n: number; total: number } {
-  const steps = stepsOf(state);
+  const steps: readonly WizardStep[] = stepsOf(state).filter((step) => step !== 'file');
   return { n: steps.indexOf(state.step) + 1, total: steps.length };
 }
 

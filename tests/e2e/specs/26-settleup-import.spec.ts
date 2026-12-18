@@ -24,13 +24,8 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
 
   await openTab(a.page, 'More');
   await a.page.getByRole('link', { name: /^Your data/ }).click();
-  await a.page.getByRole('link', { name: /^Splitwise or Settle Up/ }).click();
-  await expect(
-    a.page.getByRole('heading', { level: 1, name: 'Import from another app' }),
-  ).toBeVisible();
-  // The file step warns that the Settle Up format was not checked against a real export.
-  await expect(a.page.getByText(/Settle Up format has not been checked/)).toBeVisible();
-  await a.page.getByLabel('File', { exact: true }).setInputFiles({
+  // The row opens the file picker; the file goes straight to the members.
+  await a.page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: 'transfers.csv',
     mimeType: 'text/csv',
     buffer,
@@ -38,7 +33,7 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
 
   // The app is detected from the header. Cleo is mapped to the existing member Chloe.
   await expect(a.page.getByRole('heading', { name: 'Match the members' })).toBeVisible();
-  await expect(a.page.getByText('Step 2 of 4 · Settle Up file')).toBeVisible();
+  await expect(a.page.getByText('Step 1 of 3 · Settle Up file')).toBeVisible();
   await chooseOption(a.page.getByLabel('Match for Cleo'), 'Chloe');
   await a.page.getByRole('button', { name: 'Next' }).click();
   // The repeat bills step: nothing in this file comes back each month.

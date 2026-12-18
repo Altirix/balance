@@ -46,12 +46,12 @@ describe('wizard steps', () => {
 
     let state = loaded('simple-3-members', [], []);
     expect(state.step).toBe('members');
-    expect(stepNumber(state)).toEqual({ n: 2, total: 4 });
+    expect(stepNumber(state)).toEqual({ n: 1, total: 3 });
     state = reducer(state, { type: 'next' });
     expect(state.step).toBe('repeats');
     state = reducer(state, { type: 'next' });
     expect(state.step).toBe('preview');
-    expect(stepNumber(state)).toEqual({ n: 4, total: 4 });
+    expect(stepNumber(state)).toEqual({ n: 3, total: 3 });
     expect(reducer(state, { type: 'next' }).step).toBe('preview');
     state = reducer(state, { type: 'back' });
     expect(state.step).toBe('repeats');
@@ -59,7 +59,7 @@ describe('wizard steps', () => {
 
   it('visits the rate step for a foreign currency, in both directions', () => {
     let state = loaded('multi-currency', [], ['EUR', 'JPY', 'KWD']);
-    expect(stepNumber(state)).toEqual({ n: 2, total: 5 });
+    expect(stepNumber(state)).toEqual({ n: 1, total: 4 });
     state = reducer(state, { type: 'next' });
     expect(state.step).toBe('rates');
     state = reducer(state, { type: 'next' });
