@@ -58,7 +58,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Activity](#activity) (4)
 - [Summary](#summary) (7)
 - [Payment](#payment) (1)
-- [Expense](#expense) (7)
+- [Expense](#expense) (9)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
@@ -893,8 +893,8 @@ Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PD
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>5.7%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.9%<br>accepted 5%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### expense-photos-pdf
@@ -903,8 +903,28 @@ Route `/expenses/:expenseId` · the Photos sheet on a bill PDF: Page 1 of 3, Dow
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>1.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>7.1%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>3.8%<br>accepted 6%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>5.5%<br>accepted 7%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
+</table>
+
+### expense-photos-zoom
+
+Route `/expenses/:expenseId` · Enlarge on the bill PDF: the page full screen to zoom, Page 1 of 3
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosZoom.png" width="320" alt="Board ExpensePhotosZoom"></td><td><img src="app/light/mobile/expense-photos-zoom.webp" width="320" alt="App, expense-photos-zoom, light"></td><td>0.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosZoomDark.png" width="320" alt="Board ExpensePhotosZoomDark"></td><td><img src="app/dark/mobile/expense-photos-zoom.webp" width="320" alt="App, expense-photos-zoom, dark"></td><td>0.5%</td></tr>
+</table>
+
+### expense-photos-desktop
+
+Route `/expenses/:expenseId` · a desktop window: the Photos sheet on the bill PDF as a large panel
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopExpensePhotos.png" width="320" alt="Board DesktopExpensePhotos"></td><td><img src="app/light/desktop/expense-photos-desktop.webp" width="320" alt="App, expense-photos-desktop, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopExpensePhotosDark.png" width="320" alt="Board DesktopExpensePhotosDark"></td><td><img src="app/dark/desktop/expense-photos-desktop.webp" width="320" alt="App, expense-photos-desktop, dark"></td><td>0%</td></tr>
 </table>
 
 ### expense-photos

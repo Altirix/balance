@@ -2401,6 +2401,25 @@
       }
     },
     {
+      "id": "expense-photos-zoom",
+      "route": "/expenses/:expenseId",
+      "state": "Enlarge on the bill PDF: the page full screen to zoom, Page 1 of 3",
+      "boards": {
+        "light": "ExpensePhotosZoom",
+        "dark": "ExpensePhotosZoomDark"
+      }
+    },
+    {
+      "id": "expense-photos-desktop",
+      "route": "/expenses/:expenseId",
+      "state": "a desktop window: the Photos sheet on the bill PDF as a large panel",
+      "wide": true,
+      "boards": {
+        "light": "DesktopExpensePhotos",
+        "dark": "DesktopExpensePhotosDark"
+      }
+    },
+    {
       "id": "expense-photos",
       "route": "/expenses/:expenseId",
       "state": "a thumbnail tapped: the Photos sheet",

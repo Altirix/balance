@@ -51,4 +51,26 @@ describe('lensOf', () => {
     expect(lens.box.x).toBeGreaterThanOrEqual(zoomed.x);
     expect(lens.box.x + lens.box.w).toBeLessThanOrEqual(zoomed.x + zoomed.w + 1e-9);
   });
+
+  it("puts a finger's lens above the finger, larger than the mouse's, showing the point under it", () => {
+    const at = { x: 500, y: 1500 };
+    const mouse = lensOf(at, [], view, 2);
+    const finger = lensOf(at, [], view, 2, true);
+    expect(finger.box.w).toBeGreaterThan(mouse.box.w);
+    expect(finger.box.y + finger.box.h).toBeLessThan(at.y);
+    const shown = mapped(finger.transform, at);
+    expect(shown.x).toBeCloseTo(at.x);
+    expect(shown.y).toBeGreaterThan(finger.box.y);
+    expect(shown.y).toBeLessThan(finger.box.y + finger.box.h);
+  });
+
+  it("keeps a finger's lens on the picture near its top edge", () => {
+    const lens = lensOf({ x: 500, y: 40 }, [], view, 2, true);
+    expect(lens.box.y).toBeGreaterThanOrEqual(view.y);
+  });
+
+  it('shows a whole line above the finger', () => {
+    const lens = lensOf({ x: 120, y: 520 }, [line], view, 2, true);
+    expect(lens.box.y + lens.box.h).toBeLessThan(520);
+  });
 });
