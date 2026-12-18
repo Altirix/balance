@@ -9,6 +9,7 @@ import {
   driftScore,
   loadDriftCells,
   loadDriftList,
+  type PictureBox,
 } from '@balance/tools-ci/design-drift';
 import { fallbackText } from './painted-fonts.ts';
 
@@ -94,8 +95,20 @@ async function compare(
   await sheet.close();
 }
 
-/** What hides a screen's `mask` parts: the same on every run, so it scores the same. */
-const MASK_COLOR = '#808080';
+/**
+ * The boxes of a screen's `mask` parts on the page, left out of the score on both sides: the
+ * board has the same parts in the same places.
+ */
+async function maskedBoxes(page: Page, selectors: readonly string[]): Promise<PictureBox[]> {
+  const boxes: PictureBox[] = [];
+  for (const selector of selectors) {
+    for (const part of await page.locator(selector).all()) {
+      const box = await part.boundingBox();
+      if (box !== null) boxes.push(box);
+    }
+  }
+  return boxes;
+}
 
 const DRIFT = loadDriftList();
 const CELLS = loadDriftCells();
@@ -177,14 +190,11 @@ export async function captureDesign(
     // option would do the same with an inline <style>, which the app's CSP refuses and reports.
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await settle(page);
-    const shot = await page.screenshot({
-      animations: 'disabled',
-      mask: (screen.mask ?? []).map((selector) => page.locator(selector)),
-      maskColor: MASK_COLOR,
-    });
+    const shot = await page.screenshot({ animations: 'disabled' });
     if (board !== undefined) {
       const key = driftKey(screen.id, theme);
-      const score = await driftScore(await scorePage(browser), shot, board, CELLS);
+      const hidden = await maskedBoxes(page, screen.mask ?? []);
+      const score = await driftScore(await scorePage(browser), shot, board, CELLS, hidden);
       driftScores[key] = score;
       const problem = driftProblem(key, score, DRIFT);
       expect.soft(problem, `drift of ${key}`).toBeUndefined();
