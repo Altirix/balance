@@ -13,6 +13,7 @@ import { resetAll } from './helpers';
 import {
   backToScanned,
   closeItem,
+  expectScanned,
   itemSheet,
   openItem,
   saveScannedAsItems,
@@ -273,6 +274,14 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     // Off keeps nothing: turning it on again does not bring back the originals.
     await userEvent.click(keep);
     expect(screen.getByRole('switch', { name: p.keep.originals })).not.toBeChecked();
+  });
+
+  it('shows the picture it will keep first under Photos on Add expense, leading back to the scan', async () => {
+    await openReview();
+    const user = userEvent.setup();
+    await useItems(user);
+    await user.click(await screen.findByRole('button', { name: en.scan.scanned.keptTile(1, 1) }));
+    await expectScanned();
   });
 
   it('saves the processed picture cut to the totals, and Assign items and the expense peek at it', async () => {

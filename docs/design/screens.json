@@ -2232,6 +2232,22 @@
       ]
     },
     {
+      "id": "scan-desk-form",
+      "route": "/group/scan",
+      "state": "Use these items on a desktop window: New expense in the list's column, the receipt on the left, the kept picture first under Photos",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDeskForm",
+        "dark": "ScanItemsDeskFormDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "button", "name": "Open items" },
+        { "role": "button", "name": "The scanned receipt, kept when you save" },
+        { "role": "button", "name": "Save expense" }
+      ]
+    },
+    {
       "id": "scan-desk-assign",
       "route": "/group/scan",
       "state": "Assign items on a desktop window: the open item beside the list, the receipt on the right",

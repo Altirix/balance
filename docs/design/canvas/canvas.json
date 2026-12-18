@@ -2668,6 +2668,22 @@
    "title": "Desktop: Assign items, dark",
    "page": "scanitems"
   },
+  "ScanItemsDeskForm.dc.html": {
+   "x": 0,
+   "y": 22180,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: New expense, receipt kept on the left",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskFormDark.dc.html": {
+   "x": 1360,
+   "y": 22180,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: New expense, receipt kept on the left, dark",
+   "page": "scanitems"
+  },
   "ScanItemsFlags.dc.html": {
    "x": 0,
    "y": 9700,
@@ -6210,6 +6226,8 @@
   "ScanItemsDeskDark.dc.html",
   "ScanItemsDeskItem.dc.html",
   "ScanItemsDeskItemDark.dc.html",
+  "ScanItemsDeskForm.dc.html",
+  "ScanItemsDeskFormDark.dc.html",
   "ScanItemsDeskAssign.dc.html",
   "ScanItemsDeskAssignDark.dc.html",
   "ScanItemsFlags.dc.html",
