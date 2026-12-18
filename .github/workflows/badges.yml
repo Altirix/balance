@@ -30,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
-      actions: read
+      contents: write # pushes the badge files to the badges branch
+      actions: read # downloads the artifacts of the finished run
     env:
       RUN_ID: ${{ github.event.workflow_run.id }}
       FROM_CI: ${{ github.event.workflow_run.name == 'CI' }}
