@@ -27,8 +27,6 @@ export const splitwise = {
   file: {
     title: 'The file',
     how: 'In Splitwise, open the group on the web, choose "Export as spreadsheet", and save the CSV file. Only the English export is read. For Settle Up, use its CSV export.',
-    settleUpNote:
-      'The Settle Up format has not been checked against a real export yet. Look at the check step carefully before you import.',
     label: 'File',
     choose: 'Choose a CSV',
     howTitle: 'How to get the file',

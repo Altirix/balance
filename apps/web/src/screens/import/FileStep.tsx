@@ -142,7 +142,6 @@ export function FileStep({ runner, onLoaded, handed = null }: Props) {
           <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => setHow(true)} />
         </Rows>
       </Card>
-      <p className="notice notice--info">{s.settleUpNote}</p>
       {busy ? (
         <p role="status" className="field__hint">
           {s.reading}

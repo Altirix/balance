@@ -211,10 +211,9 @@ describe('Settle Up in the wizard', () => {
     await next();
   };
 
-  it('says that the format is not checked, and which app it detected', async () => {
+  it('says which app it detected', async () => {
     await seedWorld();
     renderAt('/more/import');
-    expect(await screen.findByText(s.file.settleUpNote)).toBeVisible();
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
     expect(

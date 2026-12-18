@@ -18,6 +18,7 @@ import { FailureView } from './FailureView';
 import { ProgressView } from './ProgressView';
 import { ScanFormStep } from './ScanFormStep';
 import { ScannedView } from './ScannedView';
+import { useOnHandedFiles } from '../../features/data-file';
 import { cameraPathOf, maxPhotosOn, reviewPicturesOf, viewerPhotos } from './scan-flow';
 import { usePhotoThumbs } from './usePhotoThumbs';
 
@@ -68,6 +69,11 @@ function ScanFlow({ ctx, auth }: FlowProps) {
   // was typed and its own Back still leads to where it was opened from.
   const back = useGoUp('/group/add');
   const onPick = (files: File[]) => session.pick(files, { mode, both });
+  // Photos or PDFs dropped on Balances or Expenses are read at once, as if picked here.
+  useOnHandedFiles((files) => {
+    onPick(files);
+    return Promise.resolve();
+  });
   const tryServer = canTryServer ? session.tryServer : undefined;
 
   // The pictures of the receipt for the review: the peek of each line, the viewer, and what the
