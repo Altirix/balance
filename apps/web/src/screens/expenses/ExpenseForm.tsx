@@ -54,6 +54,7 @@ import { DeleteAction } from './DeleteAction';
 import { PayersCard } from './PayersCard';
 import { absentOn } from './absent';
 import { SplitSection } from './SplitSection';
+import { useFormDesk } from '../scan/form-desk';
 import { type ScanStep } from './scan-step';
 import {
   changeDraftDate,
@@ -204,6 +205,8 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
     [draft, currency, groupMemberIds, openReceipt],
   );
   const today = dateInZone(ctx.timeZone);
+  // A scan's form on a wide window: the receipt and the open item beside it (ScanFormDesk).
+  const deskForm = useFormDesk(scan?.frame !== undefined);
   const tones = useMemo(() => memberTones(state), [state]);
   const payersAbsent = useMemo(() => {
     const ids = payerIdsOf({ payerId: draft.payerId, payers: draft.payers }, []);
@@ -339,25 +342,28 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   // amount is its items (I14). A typed amount waits for the items to reach it (board ScanManual).
   const amountFollowsItems =
     draft.amount.trim() === '' || scan !== undefined || expense?.data.split.method === 'item';
+  const itemsProps = {
+    items: draft.split.items,
+    members: membersForSplit(state, draft.date, [
+      ...draft.split.included,
+      ...draft.split.items.lines.flatMap((l) => l.assignees),
+    ]),
+    tones,
+    meId: ctx.memberId,
+    evaluation: evaluation.split,
+    total: amountFollowsItems ? null : evaluation.total,
+    currency,
+    peekOf: scan?.peekOf,
+    desk: scan?.desk,
+    stored: { groupId: ctx.groupId, state },
+    presets,
+  };
   if (view === 'items') {
     return (
       <Suspense fallback={null}>
         <ItemsView
-          items={draft.split.items}
-          members={membersForSplit(state, draft.date, [
-            ...draft.split.included,
-            ...draft.split.items.lines.flatMap((l) => l.assignees),
-          ])}
-          tones={tones}
-          meId={ctx.memberId}
-          evaluation={evaluation.split}
-          total={amountFollowsItems ? null : evaluation.total}
-          currency={currency}
+          {...itemsProps}
           onChange={(items) => changeSplit({ ...draft.split, method: 'item', items })}
-          peekOf={scan?.peekOf}
-          desk={scan?.desk}
-          stored={{ groupId: ctx.groupId, state }}
-          presets={presets}
           onDone={() => {
             setView('form');
             const receipt = evaluation.split.receiptTotal;
@@ -369,6 +375,23 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       </Suspense>
     );
   }
+  // A scan's form on a wide window gives out the items in place (board DesktopScanForm): the
+  // amount follows them as they change, as Done does on a phone.
+  const itemsInline = deskForm ? (
+    <ItemsView
+      {...itemsProps}
+      inline
+      onChange={(items) => {
+        const split: SplitDraft = { ...draft.split, method: 'item', items };
+        const receipt = evaluateExpense(
+          { ...draft, split },
+          { currency, groupMemberIds, openReceipt },
+        ).split.receiptTotal;
+        setDraft((d) => withItems(d, split, amountFollowsItems ? receipt : null, rules));
+      }}
+      onDone={() => undefined}
+    />
+  ) : undefined;
 
   // The line above Save. Exact amounts that do not add up say so there and in the card, not again
   // as an error under the card (board AddExpenseExact).
@@ -407,7 +430,11 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       <ScanFrame
         frame={scan?.frame}
         lines={draft.split.items.lines}
-        onLine={() => setView('items')}
+        onLine={lineOpener(
+          deskForm,
+          () => setView('items'),
+          () => changeSplit({ ...draft.split, method: 'item' }),
+        )}
       >
         <form className="stack" onSubmit={(e) => void save(e)} noValidate>
           {expense === undefined ? null : (
@@ -496,6 +523,7 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
             onChoosePreset={choosePreset}
             onSavePreset={savePreset}
             onOpenItems={() => setView('items')}
+            itemsInline={itemsInline}
             scan={
               expense || scan !== undefined ? null : (
                 <ScanEntry location={location} row onPark={park} />
@@ -539,6 +567,26 @@ function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       </ScanFrame>
     </section>
   );
+}
+
+/**
+ * What a tap on a read line of the receipt does besides opening its item: on a scan's form with
+ * the items in place, show the Items tab; otherwise open Assign items.
+ */
+function lineOpener(inPlace: boolean, openItems: () => void, itemsTab: () => void) {
+  return inPlace ? itemsTab : openItems;
+}
+
+/** The draft with a new item split; the amount follows a receipt total given, as Done does. */
+function withItems(
+  draft: ExpenseDraft,
+  split: SplitDraft,
+  receipt: number | null,
+  rules: DraftRules,
+): ExpenseDraft {
+  const next = changeDraftSplit(draft, split);
+  if (receipt === null || receipt <= 0) return next;
+  return patchDraft(next, { amount: amountToInputText(receipt, rules.currency) }, rules);
 }
 
 /**

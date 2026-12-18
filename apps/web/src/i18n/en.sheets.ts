@@ -105,7 +105,6 @@ export const sheets = {
     summary: 'Items so far',
     // The name or price of an item opens its sheet (board ScanItemsSheet)
     editName: (name: string) => `Change ${name}`,
-    editPrice: (name: string) => `Change the price of ${name}`,
     // Tax, tip, service charge and discount (boards ScanManualTax, ScanManualExtras, ScanManualCharges)
     addExtra: 'Add tax, tip or charge',
     extrasMenu: 'Add to the receipt',

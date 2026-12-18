@@ -148,22 +148,6 @@
       "max": 6,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "scan-desk-assign.dark": {
-      "max": 11,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
-    },
-    "scan-desk-assign.light": {
-      "max": 10,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
-    },
-    "scan-desk-form.dark": {
-      "max": 11,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
-    },
-    "scan-desk-form.light": {
-      "max": 10,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
-    },
     "scan-desk-item.dark": {
       "max": 11,
       "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."

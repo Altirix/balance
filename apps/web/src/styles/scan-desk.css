@@ -209,3 +209,10 @@
     calc(-1 * var(--space-4)) 0 0 var(--color-sunken),
     var(--space-4) 0 0 var(--color-sunken);
 }
+
+/* A scan's New expense gives out the items in its Items tab: the people over the items. */
+.items-view--inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

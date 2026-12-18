@@ -25,7 +25,7 @@ async function twoItems() {
 describe('Assign items: changing items and the extras', () => {
   it('opens a typed item in its sheet, changes it, and deletes another', async () => {
     const user = await twoItems();
-    await user.click(screen.getByRole('button', { name: it_.editPrice('Pizza') }));
+    await user.click(screen.getByRole('button', { name: it_.editName('Pizza') }));
     const sheet = within(itemSheet());
     const total = sheet.getByRole('textbox', { name: en.sheets.item.total });
     await user.clear(total);

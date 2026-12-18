@@ -746,7 +746,7 @@ describe('the Scanned receipt screen', () => {
   });
 });
 
-describe('Assign items on a wide window', () => {
+describe('the items of a scan given out in New expense on a wide window', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
@@ -757,11 +757,12 @@ describe('Assign items on a wide window', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  // No Assign items screen: the people and the items are in the form's Items tab.
   async function openAssign(user: ReturnType<typeof userEvent.setup>) {
     await openReview();
     await useItems(user);
-    await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
-    await expectHeading({ level: 1, name: en.sheets.items.title });
+    await screen.findByRole('group', { name: en.sheets.items.choosing });
+    expect(screen.queryByRole('button', { name: new RegExp(en.sheets.items.open) })).toBeNull();
   }
   const rowOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, `) });
   const peopleOf = (item: string) =>

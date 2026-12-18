@@ -197,6 +197,40 @@ test('large amounts stay inside the Summary cards, on one line', async ({ newDev
   expect(await page.evaluate(overflowingCards)).toEqual([]);
 });
 
+test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
+  newDevice,
+  watch,
+}) => {
+  const a = await newDevice('A');
+  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+  const page = a.page;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/group/scan');
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  const item = page.getByRole('region', { name: 'Item', exact: true });
+  await item.getByLabel('Item name').fill('Tea');
+  await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
+  await item.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Use these items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
+
+  // The people and the items are in the form: nothing to open.
+  await expect(page.getByRole('button', { name: 'Open items' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Choosing items for' })).toBeVisible();
+  const tea = page.getByRole('button', { name: /^Tea, / });
+  // The row's start, by its tick: the member toggles sit on the row too.
+  await tea.click({ position: { x: 12, y: 12 } });
+  await expect(tea).toHaveAttribute('aria-pressed', 'true');
+
+  // Edit opens the item beside the form, which stays on screen.
+  await page.getByRole('button', { name: 'Change Tea' }).click();
+  await item.getByRole('textbox', { name: 'Total' }).fill('4.00');
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4.00');
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
+  await item.getByRole('button', { name: 'Done' }).click();
+  await expect(item).toHaveCount(0);
+});
+
 test('an item open beside the receipt on a wide window closes with Done', async ({
   newDevice,
   watch,
