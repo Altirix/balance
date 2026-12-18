@@ -15,7 +15,7 @@ export const splitwise = {
     'Bring the history of a Splitwise or Settle Up group into this group. Everything is read on this device. Nothing is sent until you confirm.',
   steps: {
     progress: (n: number, total: number) => `Step ${n} of ${total}`,
-    nothingSent: 'nothing is sent until you confirm',
+    nothingSentYet: 'Nothing is sent until you confirm.',
     fileOf: (app: string) => `${app} file`,
   },
   entry: {

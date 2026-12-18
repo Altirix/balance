@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
+import { partOnUse } from '../../app/lazy';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
-import { GroupsBack } from '../../components/GroupsBack';
+import { TabBack } from '../../components/TabBack';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
@@ -31,8 +32,13 @@ const OTHERS_SHOWN = 2;
 
 // The side column of a wide window, loaded only there (board Desktop).
 const desktop = () => loadLazyCopy().then(() => import('./Desktop'));
-const DeskSide = lazy(() => desktop().then((m) => ({ default: m.DeskSide })));
-const Recently = lazy(() => loadLazyCopy().then(() => import('./Recently')));
+// Fetched with this screen, so a move to Balances draws them, not a gap where they come later.
+const DeskSide = partOnUse(async () => ({ default: (await desktop()).DeskSide }));
+const Recently = partOnUse<{ g: GroupView }>(() => loadLazyCopy().then(() => import('./Recently')));
+// A failed fetch is tried again when the part draws.
+DeskSide.preload().catch(() => undefined);
+// A failed fetch is tried again when the part draws.
+Recently.preload().catch(() => undefined);
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
@@ -69,7 +75,7 @@ function HomeBody({ g }: { g: GroupView }) {
   return (
     <section aria-labelledby="screen-title" className="balances">
       <ScreenBar>
-        <GroupsBack />
+        <TabBack />
         <p className="app-brand">
           <span className="app-brand__name">{group.name}</span>
         </p>

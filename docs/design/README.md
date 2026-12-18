@@ -1441,7 +1441,7 @@ Route `/import` · a checked file, before the new group is made
 
 ### restore-into
 
-Route `/more/restore` · Your data › Restore a backup: pick a file
+Route `/more/restore` · Restore a backup without a file (opened again, or the file was refused): pick a file
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1859,7 +1859,7 @@ Route `/more/export/print`
 
 ### import-other
 
-Route `/more/import`
+Route `/more/import` · without a file (opened again, or the app cannot be told): the file step
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1869,7 +1869,7 @@ Route `/more/import`
 
 ### import-members
 
-Route `/more/import` · step 2: match the members
+Route `/more/import` · step 1: match the members (the file picked on Your data)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1879,7 +1879,7 @@ Route `/more/import` · step 2: match the members
 
 ### import-rates
 
-Route `/more/import` · step 3: rates for the other currencies
+Route `/more/import` · step 2: rates for the other currencies
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1899,7 +1899,7 @@ Route `/more/import` · repeat bills: rows that come back each month become recu
 
 ### import-check
 
-Route `/more/import` · step 5: the check before the import
+Route `/more/import` · step 4: the check before the import
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>

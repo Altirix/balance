@@ -81,6 +81,8 @@ export function Rows({ label, children }: { label?: string; children: ReactNode 
 interface RowProps {
   /** A mark before the label, as on More rows (a passkey's device). */
   Icon?: ComponentType<{ className?: string }>;
+  /** A mark of its own in place of the icon, such as a member's avatar. */
+  lead?: ReactNode;
   label: ReactNode;
   /** A short muted line under the label. */
   sub?: ReactNode;
@@ -90,10 +92,10 @@ interface RowProps {
 }
 
 /** One row: the label (and its second line) on the left, the value on the right. */
-export function Row({ Icon, label, sub, className, children }: RowProps) {
+export function Row({ Icon, lead, label, sub, className, children }: RowProps) {
   return (
     <li className={className === undefined ? 'split-line' : `split-line ${className}`}>
-      {Icon === undefined ? null : <Icon className="icon more__row-icon" />}
+      {lead ?? (Icon === undefined ? null : <Icon className="icon more__row-icon" />)}
       <span className="split-line__who">
         <span className="split-line__name">{label}</span>
         {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
@@ -270,7 +272,7 @@ export function NavRow({ to, disabled, danger, ...text }: NavRowProps) {
     <ChildLink
       to={to}
       className={danger === true ? 'more__row more__row--danger' : 'more__row'}
-      current={current}
+      aria-current={current ? 'true' : undefined}
     >
       <RowText {...text} />
       <ChevronRightIcon className="icon more__row-chevron" />
@@ -307,6 +309,47 @@ export function ActionRow(props: ActionRowProps) {
       <RowText {...text} subId={subId} />
       {End === null ? null : <End className="icon more__row-chevron" />}
     </button>
+  );
+}
+
+interface FilePickRowProps extends RowTextProps {
+  /** The file input's name; the sub line describes it. */
+  name: string;
+  accept: string;
+  disabled?: boolean;
+  onFile: (file: File) => void;
+}
+
+/**
+ * A More-style row that opens the file picker straight away: the input covers the row, so a tap,
+ * a click or Enter on it picks the file, and a test can set its files by the row's name.
+ */
+export function FilePickRow(props: FilePickRowProps) {
+  const { name, accept, disabled, onFile, ...text } = props;
+  const subId = useId();
+  return (
+    <div
+      className={
+        disabled ? 'more__row more__row--disabled pick-row' : 'more__row more__row--file pick-row'
+      }
+    >
+      <RowText {...text} subId={subId} />
+      <ChevronRightIcon className="icon more__row-chevron" />
+      <input
+        className="pick-row__input"
+        type="file"
+        accept={accept}
+        disabled={disabled}
+        aria-label={name}
+        aria-describedby={text.sub === undefined ? undefined : subId}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Cleared, so picking the same file again (after a refusal) is a change too.
+          event.target.value = '';
+          if (file !== undefined) onFile(file);
+        }}
+      />
+    </div>
   );
 }
 

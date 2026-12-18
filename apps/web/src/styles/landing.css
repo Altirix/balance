@@ -15,19 +15,14 @@
   padding-top: var(--space-3);
 }
 
-/* Desktop: a wider column and a taller pill (64px, 9px inside, brand at 17px). */
+/* Desktop: a wider column. The header pill is the group screens' own (same height, padding and
+   brand size): no landing-only sizes. */
 .app-shell:has(.landing--wide) {
   --size-content-max: calc(1180px + 2 * var(--space-6));
-  --size-header: 64px;
-}
-
-.app-shell:has(.landing--wide) .app-header {
-  padding: calc(env(safe-area-inset-top) + 20px) var(--space-6) 0;
 }
 
 .app-shell:has(.landing--wide) .app-header__inner {
   max-width: 1180px;
-  padding: var(--space-2);
 }
 
 .app-shell:has(.landing--wide) .app-brand {

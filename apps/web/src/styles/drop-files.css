@@ -1,0 +1,39 @@
+/* The veil over a group while a file is dragged over the window (features/data-file/DropFiles). */
+.drop-files {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background: var(--color-sheet-scrim);
+  /* The drop lands on the window, never on the veil. */
+  pointer-events: none;
+  animation: motion-fade var(--motion-quick) var(--ease-out);
+}
+
+.drop-files__card {
+  display: flex;
+  max-width: 360px;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 2px dashed var(--color-accent-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.drop-files__card p {
+  margin: 0;
+}
+
+.drop-files__icon {
+  width: 28px;
+  height: 28px;
+  color: var(--color-accent-strong);
+}

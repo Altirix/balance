@@ -21,8 +21,9 @@ const More = lazyScreen(() => import('../screens/More').then((m) => ({ default: 
 const Account = lazyScreen(() =>
   import('../screens/account').then((m) => ({ default: m.Account })),
 );
-const Activity = lazyScreen(() =>
-  import('../screens/activity/Activity').then((m) => ({ default: m.Activity })),
+const Activity = lazyScreen(
+  () => import('../screens/activity/Activity').then((m) => ({ default: m.Activity })),
+  { prepare: () => import('../features/activity/load').then((m) => m.prepareActivity()) },
 );
 const Categories = lazyScreen(() =>
   import('../screens/categories').then((m) => ({ default: m.Categories })),

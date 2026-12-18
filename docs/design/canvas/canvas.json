@@ -4423,6 +4423,22 @@
    "w": 1280,
    "x": 1400,
    "y": 9600
+  },
+  "PartProgress.dc.html": {
+   "x": 4230,
+   "y": 1380,
+   "w": 390,
+   "h": 368,
+   "title": "Part: progress bar",
+   "page": "parts"
+  },
+  "PartProgressDark.dc.html": {
+   "x": 4230,
+   "y": 4080,
+   "w": 390,
+   "h": 368,
+   "title": "Part: progress bar, dark",
+   "page": "parts"
   }
  },
  "createdOnFiles": {
@@ -4604,6 +4620,7 @@
   "spec-PartFooter",
   "spec-PartSheet",
   "spec-PartDropdown",
+  "spec-PartProgress",
   "page-parts",
   "parts-intro",
   "parts-new",
@@ -6067,6 +6084,15 @@
    "fill": "green",
    "page": "parts",
    "text": "Changed 16 Dec from the person's comments:\n• Text and amount fields are rows of a card; on error only the input turns red, never the label (empty: the ask in red as the value; typed: the value red, and what is wrong in one red centred line under the card, FieldProblems). The footer says \"Fix the fields marked in red.\"\n• Form footer: a problem is the summary line in red, centred, no red box.\n• Member chip: 28px avatar, even inset all round.\n• Notice info is tinted like warning and error.\n• Rows that are links get the rounded focus ring."
+  },
+  "spec-PartProgress": {
+   "x": 4230,
+   "y": 1788,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nBar: height 8px · border-radius 999px (thin: 4px)\nCount: font-size 14px\nComponent: ProgressBar\nRestore (history, then photos), Settle Up and Splitwise import, reading a receipt, the camera's next photo and the reader download use this bar."
   }
  },
  "order": [
@@ -6489,6 +6515,7 @@
   "PartFooter.dc.html",
   "PartSheet.dc.html",
   "PartDropdown.dc.html",
+  "PartProgress.dc.html",
   "PartCardDark.dc.html",
   "PartRowsDark.dc.html",
   "PartIconRowsDark.dc.html",
@@ -6506,6 +6533,7 @@
   "PartFooterDark.dc.html",
   "PartSheetDark.dc.html",
   "PartDropdownDark.dc.html",
+  "PartProgressDark.dc.html",
   "ExpensesWaiting.dc.html",
   "ExpensesWaitingDark.dc.html",
   "PayCopySheet.dc.html",

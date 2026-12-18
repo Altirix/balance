@@ -11,8 +11,8 @@ interface ChildLinkProps {
   direction?: string;
   /** Accessible name, for a link that shows only an icon. */
   'aria-label'?: string;
-  /** The screen it opens is open beside this one (a desktop panel): `aria-current="page"`. */
-  current?: boolean;
+  /** Marks the link as the one open now (a list row shown in the panel beside the list). */
+  'aria-current'?: 'true';
   children: ReactNode;
 }
 
@@ -27,7 +27,7 @@ export function ChildLink({
   direction,
   children,
   'aria-label': label,
-  current = false,
+  'aria-current': current,
 }: ChildLinkProps) {
   const location = useLocation();
   // A link on the page behind an open panel (the More list beside Members): that page is the
@@ -39,7 +39,7 @@ export function ChildLink({
       to={to}
       className={className}
       aria-label={label}
-      aria-current={current ? 'page' : undefined}
+      aria-current={current}
       state={originState(origin)}
       {...(direction === undefined ? {} : { 'data-direction': direction })}
     >
