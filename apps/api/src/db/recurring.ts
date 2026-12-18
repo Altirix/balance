@@ -171,9 +171,7 @@ export async function syncRecurringBills(
     groupId,
     id,
     nextDue:
-      record.deleted || record.paused
-        ? null
-        : firstUnpostedRun(record, lastPosted.get(id) ?? null),
+      record.deleted || record.paused ? null : firstUnpostedRun(record, lastPosted.get(id) ?? null),
     paused: record.paused,
     deleted: record.deleted,
   }));
