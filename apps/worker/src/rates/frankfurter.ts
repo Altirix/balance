@@ -1,4 +1,5 @@
-import { CURRENCIES, IsoDate, isKnownCurrency, Rate } from '@balance/schema';
+import { FxError, parseRate } from '@balance/core';
+import { CURRENCIES, IsoDate, isKnownCurrency } from '@balance/schema';
 import { FX_BLEND_SOURCE, utcDate } from '@balance/api/store';
 import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
@@ -144,15 +145,33 @@ function checkedRecord(
   return { date: day.data, quote: record.quote, rate: record.rate };
 }
 
-/** Adds a quote of a day when it is a known currency and its rate passes the `Rate` schema. */
+/**
+ * The rate text of a record when core can use it, else null: the `Rate` schema shape (a plain
+ * positive decimal of at most 10 significant digits) and the range of every usable rate (from
+ * 1e-10 to below 1e10, `parseRate`). A stored rate outside that range would make every lock of
+ * its day fail (`RATE_TABLE_INVALID`), so bills in that currency would wait for ever.
+ */
+function usableRate(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = plainDecimal(raw);
+  try {
+    parseRate(text);
+    return text;
+  } catch (err) {
+    if (err instanceof FxError) return null;
+    throw err;
+  }
+}
+
+/** Adds a quote of a day when it is a known currency and its rate is usable (`usableRate`). */
 function addQuote(quotes: Map<string, string>, code: string, raw: unknown): void {
   if (code === FRANKFURTER_BASE || !isKnownCurrency(code)) return;
   if (quotes.has(code)) throw new RateProviderError('BAD_RESPONSE');
-  // A rate the schema refuses (zero, negative, more than 10 significant digits, a
+  // A rate that is refused (zero, negative, more than 10 significant digits, out of range, a
   // non-number) is dropped, never rounded or repaired. That currency has no rate for the
   // day; a broken answer as a whole is caught by the minimum currency count.
-  const rate = typeof raw === 'string' ? Rate.safeParse(plainDecimal(raw)) : null;
-  if (rate?.success) quotes.set(code, rate.data);
+  const rate = usableRate(raw);
+  if (rate !== null) quotes.set(code, rate);
 }
 
 /**
@@ -174,7 +193,7 @@ function addQuote(quotes: Map<string, string>, code: string, raw: unknown): void
  *
  * The answer is a flat JSON array of `{date, base, quote, rate}`. Rates are read as text
  * (`parseJsonKeepingNumbers`; an exponent form is expanded by moving digits, `plainDecimal`),
- * validated one by one with the `Rate` schema, and rates the schema refuses and codes outside
+ * validated one by one (`usableRate`: the `Rate` schema and the range of core), and refused rates and codes outside
  * the known currency list are dropped. The base to base record (rate 1) is skipped.
  */
 export function createFrankfurterProvider(options: FrankfurterOptions = {}): RateProvider {
@@ -245,7 +264,7 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
 
   /**
    * Reads an answer array into days. Checks the base, the dates and the shape of every record;
-   * keeps a quote only when it is a known currency and its rate passes the `Rate` schema.
+   * keeps a quote only when it is a known currency and its rate is usable (`usableRate`).
    */
   function toDays(body: unknown): Days {
     if (!Array.isArray(body)) throw new RateProviderError('BAD_RESPONSE');
