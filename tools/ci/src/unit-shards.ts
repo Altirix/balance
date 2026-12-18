@@ -98,7 +98,7 @@ function readTimings(): UnitTimings {
  * first, so no slow file starts last and holds up a part on its own. Each file still runs in a
  * fresh worker, and `--sequence.shuffle` still shuffles the tests inside each file (TR8).
  */
-export default class TimedSequencer extends BaseSequencer {
+export class TimedSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard ?? { index: 1, count: 1 };
     const rel = (spec: TestSpecification) =>

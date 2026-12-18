@@ -1,7 +1,92 @@
 {
+  "apps/api/src/admin/cli.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/api/src/admin/queries.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/api/src/app.ts": {
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 1
+    }
+  },
+  "apps/api/src/attachments/presence.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/categories/limit.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/config.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/db/event-store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/api/src/db/member-access.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/db/migrations/files.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/db/migrations/runner.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/api/src/db/storable.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/api/src/db/stored-event.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/api/src/demo/seed.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/api/src/main.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/api/src/routes/accounts.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
   "apps/api/src/routes/attachments.ts": {
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "apps/api/src/routes/demo.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/api/src/routes/events.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
     }
   },
   "apps/api/src/routes/group-security.ts": {
@@ -9,27 +94,83 @@
       "count": 1
     }
   },
+  "apps/api/src/routes/member-links.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    }
+  },
+  "apps/api/src/routes/refusals.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
   "apps/api/src/routes/scan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "apps/api/src/scan/anthropic.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    }
+  },
+  "apps/api/src/scan/openai-compatible.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/api/src/scan/provider.ts": {
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    }
+  },
   "apps/api/src/scan/service.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "apps/api/src/security/rate-limit.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "apps/api/src/storage/filesystem.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
     }
   },
   "apps/api/src/storage/s3.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "apps/api/src/sync/head-listener.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
   "apps/api/src/sync/stream-hub.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 6
+    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -54,14 +195,27 @@
       "count": 2
     }
   },
+  "apps/api/test/scan/anthropic.test.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
   "apps/api/test/scan/config.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 1
     }
   },
   "apps/api/test/scan/multi-photo.test.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
     "vitest/no-conditional-expect": {
       "count": 9
+    }
+  },
+  "apps/api/test/scan/openai-compatible.test.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
     }
   },
   "apps/api/test/scan/output.test.ts": {
@@ -69,84 +223,1752 @@
       "count": 1
     }
   },
-  "apps/web/src/components/CurrencyPicker.tsx": {
-    "max-lines-per-function": {
+  "apps/web/src/api/client.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    }
+  },
+  "apps/web/src/api/sse.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
+  "apps/web/src/app/App.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/app/lazy.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/app/link-token.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/app/router.tsx": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "apps/web/src/components/AppShell.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/Card.tsx": {
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/CategoryPicker.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/CategoryRow.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/CategorySheet.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/CategoryTile.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/ConfirmSheet.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/CurrencyPicker.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/DeskPanel.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/Dropdown.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/HeaderSlot.tsx": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/components/LinkPill.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/PageHeader.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/PhotosSheet.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/Toast.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/UpLink.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/category-groups.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/useArrivalNotice.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/components/useLongPress.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/useModal.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/useNearView.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/components/useObjectUrl.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/db/live.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/db/schema.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/db/store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    }
+  },
+  "apps/web/src/design/parts/Parts.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/design/parts/main.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/account/account.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/web/src/features/account/links.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/account/pending.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/activity/build.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 32
+    }
+  },
+  "apps/web/src/features/activity/lines.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "apps/web/src/features/activity/load.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/activity/rollback.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 12
+    }
+  },
+  "apps/web/src/features/attachments/image.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/attachments/pdf-file.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/attachments/pdf-view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/attachments/photos.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/attachments/queue.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/categories/history.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/categories/visual.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/expenses/actions.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/web/src/features/expenses/expense-draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/expenses/payers-draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/expenses/query/keys.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/web/src/features/expenses/query/parse.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/expenses/query/sheets.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/expenses/query/text.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/expenses/query/values.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/expenses/split-draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/export/backup.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/export/download.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/export/json.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/web/src/features/export/plan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/export/replace.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/export/restore.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/web/src/features/export/run-import.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/import/import.worker.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/import/job.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/import/read-file.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/import/run.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/web/src/features/import/source.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "apps/web/src/features/instance/group-creation.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/navigation/up.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/receipt-assign/controller.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 4
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/receipt-assign/model.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 8
+    }
+  },
+  "apps/web/src/features/receipt-assign/tap-queue.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/receipt-pictures/bitmap.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/recurring.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/retention/RetentionBanner.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/retention/planned-date.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
   "apps/web/src/features/scan/camera/browser.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "apps/web/src/features/scan/camera/useCameraScanner.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
     "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 4
+    }
+  },
+  "apps/web/src/features/scan/compare.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/draft-store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/hand-off.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/keep-pictures-canvas.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/ocr-lines.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 2
     }
   },
+  "apps/web/src/features/scan/ocr/assets.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/ocr/device.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/scan/ocr/paddle-engine.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    }
+  },
+  "apps/web/src/features/scan/ocr/paddle-messages.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/scan/ocr/paddle-worker-core.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/ocr/paddle.worker.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/pdf/adapter.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 11
+    }
+  },
+  "apps/web/src/features/scan/pdf/lib.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/pdf/run.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/rebase.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/web/src/features/scan/review.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 17
+    }
+  },
+  "apps/web/src/features/scan/run.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/scan/save.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/scan/session.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/scan/status.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/features/scan/tax-checks.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/features/settlements/model.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/web/src/features/summary/heat.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/group/events.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/group/local.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.currency.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.import.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.receipt-pictures.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.recurring.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.scan-compare.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/i18n/en.scan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/i18n/en.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/main.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/account/Account.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/account/ClaimBanner.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/account/Codes.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
+  "apps/web/src/screens/account/SignedIn.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 5
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/account/SignedOut.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/account/Sso.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/account/parts.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/activity/Activity.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/activity/ActivityRow.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/activity/DeletedView.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/activity/UndoDialog.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 3
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
   "apps/web/src/screens/attachments/PhotoSection.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 6
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 4
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/attachments/ZoomPage.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/attachments/ZoomView.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/attachments/usePdfPage.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/attachments/usePhotoFile.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/balances/Desktop.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/balances/Home.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/balances/Payments.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/balances/Recently.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/balances/SettleUp.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/balances/shared.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 4
+    }
+  },
+  "apps/web/src/screens/categories/BudgetSheet.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/categories/Categories.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/categories/CategoryChooser.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/categories/CategoryEditor.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 3
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/categories/CategoryPage.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/categories/DeletedList.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/categories/IconGrid.tsx": {
+    "no-restricted-syntax": {
       "count": 1
     }
   },
   "apps/web/src/screens/create-group/CreateGroup.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/create-group/ShareStep.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
       "count": 1
     }
   },
+  "apps/web/src/screens/expenses/AddChips.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/AddToSplitSheet.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/BillCheck.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/BillLineSheet.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/ChargeSheet.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/DeleteAction.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/DeleteExpenseSheet.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/DetailsCard.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 4
+    }
+  },
   "apps/web/src/screens/expenses/ExpenseForm.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
       "count": 1
     }
   },
   "apps/web/src/screens/expenses/ExpenseRefund.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/ExpensesList.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 5
+    }
+  },
+  "apps/web/src/screens/expenses/FilterSheets.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/FormDateSheet.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/ItemSheet.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/ItemsCard.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/ItemsExtras.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/ItemsView.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 6
+    }
+  },
+  "apps/web/src/screens/expenses/MonthCalendar.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/expenses/NewCategoryView.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/PaidByField.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/PayersCard.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/expenses/PlaceSwipe.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/RateSection.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/SearchPanel.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/SplitPanel.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 5
+    }
+  },
+  "apps/web/src/screens/expenses/SplitSection.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/expenses/WhoHadIt.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/expenses/fields.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/export/BackupParts.tsx": {
+    "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
   },
   "apps/web/src/screens/export/Export.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/export/JsonImport.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
       "count": 1
     }
   },
   "apps/web/src/screens/export/PrintView.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 3
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/export/RestoreInto.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/import/FileStep.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/import/OpenBatchNotice.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/import/PreviewStep.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
       "count": 1
     }
   },
   "apps/web/src/screens/import/SplitwiseImport.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 5
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "react-risk/no-prop-drilling": {
       "count": 1
     }
   },
+  "apps/web/src/screens/import/StepHeading.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/import/usePlan.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/join/JoinLink.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 5
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/landing/FirstVisit.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/landing/GroupList.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/members/AccountSection.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/members/ImpactStep.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/members/MemberDetail.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/members/Members.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    }
+  },
   "apps/web/src/screens/members/PaymentHandles.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
     "max-lines-per-function": {
       "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/members/SecurityLog.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/members/UkBankFields.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/members/UseForRows.tsx": {
+    "react-risk/no-prop-drilling": {
+      "count": 2
     }
   },
   "apps/web/src/screens/pay/Pay.tsx": {
     "max-lines-per-function": {
       "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/pay/PayWays.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/presets/PresetActions.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/presets/PresetEditor.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/presets/PresetMenu.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/presets/Presets.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/presets/SavePresetBox.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-assign/LineRow.tsx": {
+    "react-risk/no-prop-drilling": {
+      "count": 1
     }
   },
   "apps/web/src/screens/receipt-assign/ReceiptAssign.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-assign/ReceiptSummary.tsx": {
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-assign/Totals.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   },
   "apps/web/src/screens/receipt-pictures/LinePeek.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
     }
   },
   "apps/web/src/screens/receipt-pictures/ReceiptViewer.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
     "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-pictures/StoredPictures.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-pictures/ViewerParts.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/receipt-pictures/useStoredPictures.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/receipt-pictures/useViewer.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/recurring/AmountCard.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/recurring/BillActions.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/recurring/BillSplit.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/recurring/Recurring.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/recurring/RecurringEditor.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/recurring/RepeatsCard.tsx": {
+    "react-risk/no-prop-drilling": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/scan/CameraParts.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/CameraReview.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/scan/CameraView.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 3
+    }
+  },
+  "apps/web/src/screens/scan/CompareEntry.tsx": {
+    "no-restricted-imports": {
       "count": 1
     }
   },
   "apps/web/src/screens/scan/CompareView.tsx": {
     "max-lines-per-function": {
       "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/scan/ItemPlaces.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/MergeSummary.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
     }
   },
   "apps/web/src/screens/scan/PhotosPanel.tsx": {
@@ -154,14 +1976,309 @@
       "count": 1
     }
   },
+  "apps/web/src/screens/scan/ReceiptCard.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/scan/ReceiptPane.tsx": {
+    "no-restricted-exports": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScanChecks.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScanDesk.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScanFormStep.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScanNotices.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 2
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScanPhotosSheet.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
   "apps/web/src/screens/scan/ScanReceipt.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/ScannedReceipt.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 4
+    }
+  },
+  "apps/web/src/screens/scan/ScannedView.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-boolean-state-flags": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 5
+    }
+  },
+  "apps/web/src/screens/scan/TotalsMark.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/scan/usePhotoThumbs.ts": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/security/GroupLinkSheet.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/security/GroupPinSheet.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
+  "apps/web/src/screens/security/LeaveGroupSheet.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/security/NewLinkForm.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/security/PinEntry.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/security/Unlock.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/settings/DeleteGroup.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/settings/GroupDeleted.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/settings/GroupSettings.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/CategoryBars.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/CustomRange.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/DayExpenses.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/DayHeat.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 3
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/MonthBars.tsx": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/Summary.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/summary/SummaryCrumbs.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/screens/who-are-you/WhoAreYou.tsx": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 2
+    },
+    "react-risk/no-prop-drilling": {
+      "count": 1
+    }
+  },
+  "apps/web/src/state/create-store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/SyncNotices.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 6
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/VersionsSheet.tsx": {
+    "@eslint-react/no-array-index-key": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/conflict-analysis.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/web/src/sync/engine.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "apps/web/src/sync/engine.ts": {
-    "max-lines-per-function": {
+  "apps/web/src/sync/lock.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
+    }
+  },
+  "apps/web/src/sync/notices.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/web/src/sync/outbox.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "apps/web/src/sync/rates.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/web/src/sync/runtime.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/web/src/sync/storage-full.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
     }
   },
   "apps/web/test/db.test.ts": {
@@ -204,13 +2321,265 @@
       "count": 1
     }
   },
+  "apps/worker/src/config.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/rates/band.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
   "apps/worker/src/rates/frankfurter.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-member-access": {
+      "count": 1
+    },
     "max-lines-per-function": {
       "count": 1
     }
   },
+  "apps/worker/src/rates/store.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/retention/job.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "apps/worker/src/tick.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "apps/worker/src/worker.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 2
+    }
+  },
   "apps/worker/test/config.test.ts": {
     "vitest/no-conditional-expect": {
+      "count": 3
+    }
+  },
+  "packages/core/src/balance.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 16
+    }
+  },
+  "packages/core/src/bill-check.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/core/src/first-events.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/fx.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "packages/core/src/import/bills.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/import/common.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/core/src/import/events.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 10
+    }
+  },
+  "packages/core/src/import/plan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/core/src/import/rebuild.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 7
+    }
+  },
+  "packages/core/src/import/rows.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/core/src/import/settleup/lines.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "packages/core/src/import/settleup/parse.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "packages/core/src/import/settleup/plan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    }
+  },
+  "packages/core/src/money/allocate.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 10
+    }
+  },
+  "packages/core/src/money/currency.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/payment.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/preset.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/core/src/projection/apply/batch.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/projection/apply/entities.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    }
+  },
+  "packages/core/src/projection/apply/rollback.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "packages/core/src/projection/draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 24
+    }
+  },
+  "packages/core/src/projection/history.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/projection/invariants.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/projection/records.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/core/src/projection/rollback.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    }
+  },
+  "packages/core/src/projection/stamp.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/core/src/receipt/activity.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/receipt/assign.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/core/src/receipt/draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "packages/core/src/receipt/outlier.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/core/src/receipt/tax.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "packages/core/src/receipt/view.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/recurring-expense.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/core/src/refund/plan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/core/src/roster.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/core/src/sha256.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    }
+  },
+  "packages/core/src/split/compute.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/core/src/split/item.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 21
+    }
+  },
+  "packages/core/src/split/methods.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/split/payers.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/core/src/suggest/index.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/core/src/summary/index.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 3
     }
   },
@@ -319,34 +2688,9 @@
       "count": 3
     }
   },
-  "packages/receipt-reader/test/capture-trigger.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "packages/receipt-reader/test/capture.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "packages/receipt-reader/test/compare.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 4
-    }
-  },
   "packages/core/test/receipt/properties.test.ts": {
     "vitest/no-conditional-expect": {
       "count": 5
-    }
-  },
-  "packages/receipt-reader/test/text-digital.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "packages/receipt-reader/test/text-properties.test.ts": {
-    "vitest/no-conditional-expect": {
-      "count": 2
     }
   },
   "packages/core/test/recurrence/cross-properties.test.ts": {
@@ -394,8 +2738,298 @@
       "count": 8
     }
   },
+  "packages/receipt-reader/src/capture/diagnostics.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/capture/layout.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/capture/sweep.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/capture/trigger.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/compare/align.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/receipt-reader/src/ocr/detect.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    }
+  },
+  "packages/receipt-reader/src/ocr/geometry.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 8
+    }
+  },
+  "packages/receipt-reader/src/ocr/picture.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    }
+  },
+  "packages/receipt-reader/src/ocr/read.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 11
+    }
+  },
+  "packages/receipt-reader/src/ocr/recognise.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "packages/receipt-reader/src/ocr/rows.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "packages/receipt-reader/src/text/align.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 13
+    }
+  },
+  "packages/receipt-reader/src/text/amount.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/text/bill.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 12
+    }
+  },
+  "packages/receipt-reader/src/text/checks.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 8
+    }
+  },
+  "packages/receipt-reader/src/text/fuse.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "packages/receipt-reader/src/text/image.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/text/layout.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 16
+    }
+  },
+  "packages/receipt-reader/src/text/merge.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 26
+    }
+  },
+  "packages/receipt-reader/src/text/paper.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "packages/receipt-reader/src/text/pdf-plan.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/src/text/pdf-text.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 6
+    }
+  },
+  "packages/receipt-reader/src/text/prepare.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/receipt-reader/src/text/repair.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/receipt-reader/src/text/rows.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 9
+    }
+  },
+  "packages/receipt-reader/src/text/scan-draft.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "packages/receipt-reader/test/capture-trigger.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/test/capture.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/test/compare.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 4
+    }
+  },
+  "packages/receipt-reader/test/text-digital.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "packages/receipt-reader/test/text-properties.test.ts": {
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "packages/schema/src/envelope.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "packages/schema/src/events/log.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
   "packages/schema/test/events.test.ts": {
     "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/badges.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/bundle-size.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/chunk-sources.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/config.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/design-drift.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/design-map.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/board-template.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 5
+    },
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/boards.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 8
+    }
+  },
+  "tools/ci/src/design-review/cli.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 3
+    }
+  },
+  "tools/ci/src/design-review/compose.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/config.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/design-review/docs.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/drift.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "tools/ci/src/design-review/parts-page.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/parts.ts": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/ci/src/design-review/sheet-page.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 4
+    }
+  },
+  "tools/ci/src/licences.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/privacy-guards.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/static-server.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    }
+  },
+  "tools/ci/src/unit-shards.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 1
+    }
+  },
+  "tools/ci/test/fixtures/clean/app.js": {
+    "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    }
+  },
+  "tools/ci/test/fixtures/fetch/app.js": {
+    "@eslint-community/eslint-comments/require-description": {
       "count": 1
     }
   },
@@ -406,6 +3040,16 @@
   },
   "tools/ci/test/privacy-guards.test.ts": {
     "vitest/no-disabled-tests": {
+      "count": 1
+    }
+  },
+  "tools/docs/src/cli.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
+      "count": 2
+    }
+  },
+  "tools/docs/src/lint.ts": {
+    "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
   }
