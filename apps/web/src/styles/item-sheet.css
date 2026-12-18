@@ -52,20 +52,12 @@
 
 .item-sheet__name {
   width: 100%;
+  /* Typed in place: one line under the name (forms.css, typed values). */
   padding: var(--space-1) 0;
-  border: 0;
-  /* A solid rule marks the name as typed in place; it turns the focus colour while typing. */
-  border-bottom: 1px solid var(--color-border);
-  background: transparent;
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-lg);
   text-align: center;
-}
-
-.item-sheet__name:focus-visible {
-  border-bottom-color: var(--color-primary);
-  outline: none;
 }
 
 .item-sheet__each {
@@ -213,17 +205,9 @@
 .charge-sheet__amount input {
   width: 5ch;
   padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: transparent;
   color: var(--color-text);
   font: inherit;
   text-align: left;
-}
-
-.charge-sheet__amount input:focus-visible {
-  border-bottom-color: var(--color-primary);
-  outline: none;
 }
 
 .charge-sheet__value {

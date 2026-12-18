@@ -166,14 +166,8 @@
   gap: var(--space-1);
   width: 120px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-}
-
-.rate-box__input[data-invalid='true'] {
-  border-color: var(--color-error);
 }
 
 .rate-box__input input {

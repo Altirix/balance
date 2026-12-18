@@ -555,7 +555,6 @@ a.shared-row:hover {
   padding-left: calc(var(--space-4) + 1.2em);
   padding-right: calc(var(--space-4) + 2.5em);
   min-height: 56px;
-  border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: 700;

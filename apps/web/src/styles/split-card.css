@@ -195,9 +195,6 @@
   width: 96px;
   height: 34px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-sunken);
   color: var(--color-text-muted);
 }
 
@@ -215,11 +212,6 @@
 
 .split-line__money input {
   outline: none;
-}
-
-.split-line__money:focus-within {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
 }
 
 .split-line__value {
@@ -244,9 +236,6 @@
   align-items: center;
   width: 96px;
   height: 34px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-sunken);
 }
 
 .stepper button {
@@ -276,11 +265,6 @@
   font-size: var(--text-md);
   text-align: center;
   outline: none;
-}
-
-.stepper:focus-within {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
 }
 
 .split-line__remove {
