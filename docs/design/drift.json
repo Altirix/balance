@@ -66,7 +66,11 @@
     },
     "expense-photos-pdf.dark": {
       "max": 7,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+      "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
+    },
+    "expense-photos-pdf.light": {
+      "max": 6,
+      "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
     },
     "expense-photos.dark": {
       "max": 26,

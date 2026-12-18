@@ -85,9 +85,20 @@ test('a photo added with an expense reaches the other phone, with no metadata an
   await bThumb.click();
   const dialog = b.page.getByRole('dialog', { name: 'Photo' });
   await expect(dialog).toBeVisible();
-  const full = dialog.getByRole('img');
+  // The full photo is drawn in the magnifier's SVG: its picture decodes.
+  const full = dialog
+    .getByRole('group', { name: 'Photo of the receipt or expense' })
+    .locator('image');
   await expect
-    .poll(() => full.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+    .poll(() =>
+      full.evaluate(async (el) => {
+        const picture = Object.assign(new Image(), { src: el.getAttribute('href') ?? '' });
+        return picture.decode().then(
+          () => picture.naturalWidth > 0,
+          () => false,
+        );
+      }),
+    )
     .toBe(true);
   await b.page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

@@ -364,11 +364,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/Magnifier.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/PageHeader.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
