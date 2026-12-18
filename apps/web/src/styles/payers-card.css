@@ -43,12 +43,14 @@
   text-align: right;
 }
 
-/* The one payer (G122): name, the whole amount and a ▾; a native select over the row picks. */
+/* The one payer (G122): the name with a ▾ picks who paid (the dropdown opens under it), then the
+   whole amount on the right. */
 .payer-one {
   position: relative;
 }
 
 .payer-one__amount {
+  margin-left: auto;
   font-family: var(--font-mono);
   font-size: var(--text-body);
   font-weight: 600;
@@ -60,24 +62,37 @@
 }
 
 .payer-one__caret {
-  margin-left: -4px;
   color: var(--color-text-muted);
   /* The size of the other ▾ carets of a details row (.details-card__caret). */
   font-size: var(--text-sm);
 }
 
-.payer-one__select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
+.payer-one__pick {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
-.payer-one:has(.payer-one__select:focus-visible) {
+.payer-one__pick:focus-visible {
   border-radius: var(--radius-cell);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* The dropdown lines up with the name it changes, not with the amount. */
+.payer-one__pick ~ .dropdown {
+  right: auto;
+  left: 0;
 }
 
 .payer-one__error {

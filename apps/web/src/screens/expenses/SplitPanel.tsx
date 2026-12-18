@@ -158,11 +158,6 @@ export function SplitPanel(props: SplitPanelProps) {
         {isItem ? null : (
           <TotalLine split={split} evaluation={evaluation} total={total} currency={currency} />
         )}
-        {props.error ? (
-          <p id="split-card-error" className="field__error">
-            {props.error}
-          </p>
-        ) : null}
         <AddMembers
           addable={isItem ? [] : props.addable}
           everyone={props.members.length}
@@ -171,6 +166,10 @@ export function SplitPanel(props: SplitPanelProps) {
           onAdd={add}
         />
       </Card>
+      {/* Why the split cannot be saved, in a warning card under the split card. */}
+      <Notice id="split-card-error" tone="warning" role="status">
+        {props.error}
+      </Notice>
       {absentOnes.map((m) => (
         <Notice key={m.id} tone="error" role="status">
           {absentNotice(m.name, props.absent.get(m.id) ?? null)}
