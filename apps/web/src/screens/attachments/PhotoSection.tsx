@@ -4,6 +4,8 @@ import {
   useEffect,
   useMemo,
   useRef,
+  lazy,
+  Suspense,
   useState,
   type ChangeEvent,
   type ComponentProps,
@@ -27,7 +29,8 @@ import {
 import { kickUploads } from '../../features/attachments/queue';
 import { ATTACHMENT_ACCEPT } from '../../features/attachments/pdf-file';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
+import { preloaded } from '../../app/lazy';
 import { downloadBlob, fileNamePart } from '../../features/export/download';
 import { canFetch, isPdf, photoItems, usePhotoFile, type Item } from './usePhotoFile';
 import { usePdfPage } from './usePdfPage';
@@ -35,6 +38,11 @@ import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
+
+// The full-screen view loads on first use with the copy of the receipt viewer it shares, and with
+// the screens after the first load so it opens offline too.
+const ZoomPage = lazy(preloaded(() => loadLazyCopy().then(() => import('./ZoomPage'))));
+
 type OwnerType = AttachmentAddedPayload['owner_type'];
 
 interface Props {
@@ -298,20 +306,20 @@ function OpenPhotos(props: {
       setAt((was) => (was?.id === id ? { ...was, pages } : { id, page: 0, pages })),
     [id],
   );
+  const [zoomed, setZoomed] = useState(false);
   if (item === undefined) return null;
-  const pager = isPdf(item)
-    ? {
-        counter: a.pdf.page(here.page + 1, here.pages),
-        back: here.page > 0 || index > 0,
-        forward: here.page < here.pages - 1 || index < items.length - 1,
-        onTurn: (step: -1 | 1) => {
-          const page = here.page + step;
-          if (page >= 0 && page < here.pages) setAt({ ...here, page });
-          else onView(items[index + step]?.photo.id ?? null);
-        },
-      }
+  const pdf = isPdf(item);
+  const back = (pdf && here.page > 0) || index > 0;
+  const forward = (pdf && here.page < here.pages - 1) || index < items.length - 1;
+  const onTurn = (step: -1 | 1) => {
+    const page = here.page + step;
+    if (pdf && page >= 0 && page < here.pages) setAt({ ...here, page });
+    else onView(items[index + step]?.photo.id ?? null);
+  };
+  const pager = pdf
+    ? { counter: a.pdf.page(here.page + 1, here.pages), back, forward, onTurn }
     : undefined;
-  return (
+  const sheet = (
     <PhotosSheet
       count={items.length}
       index={index}
@@ -320,10 +328,34 @@ function OpenPhotos(props: {
       confirm={props.confirming ? props.confirm : undefined}
       notice={props.notice}
       edit={props.edit}
+      onEnlarge={() => setZoomed(true)}
       onClose={() => onView(null)}
     >
       <PhotoPage key={id} item={item} page={here.page} onPages={onPages} />
     </PhotosSheet>
+  );
+  // Full screen over the sheet, which stays open below it with the same page.
+  return (
+    <>
+      {sheet}
+      {zoomed ? (
+        <Suspense fallback={null}>
+          <ZoomPage
+            key={id}
+            item={item}
+            page={here.page}
+            counter={
+              pager?.counter ??
+              (items.length > 1 ? a.viewer.counter(index + 1, items.length) : null)
+            }
+            back={back}
+            forward={forward}
+            onTurn={onTurn}
+            onClose={() => setZoomed(false)}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }
 

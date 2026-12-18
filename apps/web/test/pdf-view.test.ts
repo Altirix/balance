@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  PDF_SHEET_SIZE,
+  PDF_ZOOM_SIZE,
   PDF_VIEW_MAX_PIXELS,
   PDF_VIEW_WIDTH,
   forgetPdfPages,
@@ -55,6 +57,17 @@ describe('pages of a PDF attachment', () => {
     expect(page?.width).toBeCloseTo(PDF_VIEW_WIDTH);
     expect(page?.height).toBeCloseTo((PDF_VIEW_WIDTH * A4.height) / A4.width);
     expect(pdf.closed()).toBe(1);
+  });
+
+  it("draws a sharper page for the full-screen view, apart from the sheet's, with its size", async () => {
+    const pdf = fakePdf([A4]);
+    const sheet = await pdfPagePicture('bill', file, 0, pdf.open, PDF_SHEET_SIZE);
+    const zoom = await pdfPagePicture('bill', file, 0, pdf.open, PDF_ZOOM_SIZE);
+    expect(pdf.open).toHaveBeenCalledTimes(2);
+    expect(zoom.width).toBeGreaterThan(sheet.width);
+    expect(sheet.width).toBe(PDF_VIEW_WIDTH);
+    expect(zoom.height).toBe(Math.round((zoom.width * A4.height) / A4.width));
+    expect(zoom.width * zoom.height).toBeLessThanOrEqual(PDF_ZOOM_SIZE.maxPixels * 1.0001);
   });
 
   it('keeps a very tall page within the pixel limit', async () => {
