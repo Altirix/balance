@@ -82,6 +82,20 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
   });
 
+  it('starts a clean list beside an expense opened from Balances, not the search left earlier', async () => {
+    const router = renderAt('/expenses');
+    const box = await screen.findByRole('searchbox', { name: en.expenses.list.search });
+    await userEvent.type(box, 'is:payment');
+    await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+    await userEvent.click(screen.getAllByRole('link', { name: en.common.balances })[0]!);
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+    // Recently on Balances lists the expense (board Desktop).
+    const recent = await screen.findByRole('region', { name: en.summary.desk.recently });
+    await userEvent.click(within(recent).getByRole('link', { name: /^Taxi/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('');
+  });
+
   it('shows the changes of the newest Activity entry in the side column, then of the picked one', async () => {
     renderAt('/activity');
     const changed = await screen.findByRole('region', { name: /^What changed · / });
