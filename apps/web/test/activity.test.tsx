@@ -12,6 +12,7 @@ import { en } from '../src/i18n/en';
 import { activityRows, entriesOf, entryOf } from './activity-support';
 import { FOOD, LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
+import { fakeScreenWatch } from './near-view-support';
 
 const a = en.activity;
 
@@ -801,5 +802,22 @@ describe('robustness and paging', () => {
     list = await feed();
     expect(entryTexts(list)).toHaveLength(100);
     await waitFor(() => expect(entryOf(list, 'You added Bill 100')).toBeInTheDocument());
+  }, 30_000);
+
+  it('loads more entries while scrolling, before the button is reached', async () => {
+    const watch = fakeScreenWatch();
+    const log = new LogBuilder();
+    log.createGroup();
+    for (let i = 0; i < 60; i += 1) {
+      log.expense(`Bill ${i}`, 1000, 'Ana', ['Ana', 'Ben'], {
+        ts: new Date(Date.UTC(2025, 10, 25, 10, 0, i)).toISOString(),
+      });
+    }
+    await log.save();
+    renderActivity();
+    expect(entryTexts(await feed())).toHaveLength(50);
+    watch.scrollNear(screen.getByRole('button', { name: a.loadMoreLabel(50, 61) }));
+    expect(entryTexts(await feed())).toHaveLength(61);
+    expect(screen.queryByRole('button', { name: a.loadMoreLabel(50, 61) })).toBeNull();
   }, 30_000);
 });
