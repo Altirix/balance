@@ -78,7 +78,7 @@ function MonthlyAmount(props: {
       <label className="budget-sheet__label" htmlFor={props.id}>
         {t.common.amount}
       </label>
-      <div className="budget-sheet__field" data-invalid={invalid ? 'true' : undefined}>
+      <div className="budget-sheet__field typed-line" data-invalid={invalid ? 'true' : undefined}>
         <span className="budget-sheet__symbol" aria-hidden="true">
           {currencySymbol(props.currency)}
         </span>

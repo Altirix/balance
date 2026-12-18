@@ -48,6 +48,44 @@
   border-color: var(--color-error);
 }
 
+/*
+ * Typing a value (a name, a PIN, an amount, a rate, a share): one line under it, never a box or a
+ * ring round it (the person, 18 Dec, after the Tax field of board ScanItemsChargeService). The
+ * line turns the focus colour, 2px, while typing. A typed .input gets it; any other typed field
+ * or box round one adds `typed-line`, and its own stylesheet sets no border, radius or ring.
+ * Rows typed in place (details-card) turn their row's line instead. Searches keep their pill.
+ */
+input.input:not([type='search'], [readonly], [role='combobox']),
+textarea.input,
+.typed-line {
+  border: 0;
+  border-bottom: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+input.input:not([type='search'], [readonly], [role='combobox']):focus,
+textarea.input:focus,
+.typed-line:focus-within {
+  border-bottom-color: var(--color-focus);
+  box-shadow: inset 0 -1px 0 var(--color-focus);
+  outline: none;
+}
+
+/* The input inside a typed box draws nothing of its own. */
+.typed-line input:focus-visible {
+  outline: none;
+}
+
+input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobox']),
+.typed-line[aria-invalid='true'],
+.typed-line[data-invalid='true'],
+.typed-line:has(input[aria-invalid='true']) {
+  border-bottom-color: var(--color-error);
+}
+
 /* An empty required field with an error asks in place (Field's `ask`). */
 .field--ask .input::placeholder {
   color: var(--color-error);

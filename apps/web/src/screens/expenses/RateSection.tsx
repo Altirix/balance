@@ -167,7 +167,10 @@ function OwnRate(props: RateSectionProps & { fieldId: string; direction: RateDir
     <>
       <div className="rate-box__own">
         <RatePair text={r.ownRateLead(first)} className="rate-box__lead" />
-        <span className="rate-box__input" data-invalid={error === null ? undefined : true}>
+        <span
+          className="rate-box__input typed-line"
+          data-invalid={error === null ? undefined : true}
+        >
           <input
             id={fieldId}
             type="text"

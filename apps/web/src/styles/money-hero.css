@@ -2,7 +2,7 @@
  * Amount heroes (sweep sheets 02b, 02c, 02e): a mono caps label, the amount in one size (40), the
  * symbol grey (or a lighter red/green on a balance) and one 0.3em gap before the digits.
  * Text heroes: components/AmountHero. Typed heroes (Add expense, Refund, Settle up): centred
- * label, symbol and input with no box; the currency pill under it.
+ * label, symbol and input over one line (forms.css, typed values); the currency pill under it.
  */
 .amount-hero__label,
 .money-hero .field__label {
@@ -114,8 +114,6 @@
   max-width: 100%;
   min-height: 56px;
   padding: 0;
-  border-color: transparent;
-  background: transparent;
   text-align: center;
 }
 
@@ -127,11 +125,4 @@
 .money-hero .money-field__input::placeholder {
   color: var(--color-text-muted);
   opacity: 0.5;
-}
-
-.money-hero .money-field__input:focus-visible {
-  border-color: transparent;
-  box-shadow: none;
-  outline: 2px solid var(--color-focus);
-  outline-offset: 4px;
 }
