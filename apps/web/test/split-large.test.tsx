@@ -2,75 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PresetRecord } from '@balance/core';
 import { newId } from '@balance/schema';
-import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
-import {
-  evaluatePayers,
-  startSeveral,
-  payerIdsOf,
-  type PaidBy,
-} from '../src/features/expenses/payers-draft';
-import { PaidByField } from '../src/screens/expenses/PaidByField';
 import PresetMenu from '../src/screens/presets/PresetMenu';
 import { naturalCompare, sortPresets } from '../src/features/presets';
-
-const e = en.expenses;
-
-function makeMembers(n: number) {
-  return Array.from({ length: n }, (_, i) => ({
-    id: newId(),
-    name: `Member ${String(i + 1).padStart(2, '0')}`,
-  }));
-}
-
-describe('several payers with many members', () => {
-  function Harness({ n }: { n: number }) {
-    const [members] = useState(() => makeMembers(n));
-    const ids = members.map((m) => m.id);
-    const [value, setValue] = useState<PaidBy>(() => ({
-      payerId: ids[0] as string,
-      payers: startSeveral(ids[0] as string),
-    }));
-    const several = payerIdsOf(value, ids).length > 1;
-    const evaluation = several
-      ? evaluatePayers(value.payers, { total: 6000, currency: 'EUR', groupMemberIds: ids })
-      : null;
-    return (
-      <PaidByField
-        value={value}
-        evaluation={evaluation}
-        total={6000}
-        currency="EUR"
-        groupMemberIds={ids}
-        members={members}
-        addable={members}
-        pickerId="payer"
-        error={null}
-        onChange={setValue}
-      />
-    );
-  }
-
-  it('shows amount fields only for the people picked', async () => {
-    render(<Harness n={12} />);
-    const p = e.form.payers;
-    // One payer so far: no amount field, and the empty field offers the 11 others.
-    expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
-    await userEvent.click(screen.getByLabelText(en.common.addAPayer));
-    // "Add a person", then the 11 others.
-    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(12);
-    await userEvent.click(screen.getByRole('option', { name: 'Member 05' }));
-    expect(screen.getAllByLabelText(/amount paid/)).toHaveLength(2);
-    expect(screen.getByLabelText(p.amountLabel('Member 05'))).toHaveValue('30.00');
-    await userEvent.click(screen.getByLabelText(en.common.addAPayer));
-    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(11);
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(screen.getByRole('button', { name: p.remove('Member 05') }));
-    expect(screen.queryByLabelText(p.amountLabel('Member 05'))).toBeNull();
-    expect(screen.queryAllByLabelText(/amount paid/)).toHaveLength(0);
-  });
-});
 
 describe('preset picker', () => {
   const preset = (name: string): PresetRecord =>

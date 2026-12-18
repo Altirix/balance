@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react';
+import { Notice } from '../../components/Notice';
 import { memberTones } from '../../group/local';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
@@ -62,9 +63,9 @@ export function ReceiptSummary(props: {
         ) : null}
       </div>
       {status !== null && status.kind !== 'counted' ? (
-        <p role="status" className="notice notice--warning assign-status">
+        <Notice tone="warning" role="status" className="assign-status">
           {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
-        </p>
+        </Notice>
       ) : null}
       <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (

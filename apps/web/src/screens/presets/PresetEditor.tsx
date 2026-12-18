@@ -63,9 +63,9 @@ export function PresetEditor() {
           backTo="/more/presets"
           backLabel={t.presets.back}
         />
-        <p role="alert" className="notice notice--warning">
+        <Notice tone="warning" role="alert">
           {t.presets.form.notFound}
-        </p>
+        </Notice>
       </section>
     );
   }

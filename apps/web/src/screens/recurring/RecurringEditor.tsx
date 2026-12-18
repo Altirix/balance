@@ -75,9 +75,9 @@ export function RecurringEditor() {
           backTo="/more/recurring"
           backLabel={t.recurring.back}
         />
-        <p role="alert" className="notice notice--warning">
+        <Notice tone="warning" role="alert">
           {t.recurring.form.notFound}
-        </p>
+        </Notice>
       </section>
     );
   }

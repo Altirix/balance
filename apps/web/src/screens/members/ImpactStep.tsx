@@ -72,9 +72,9 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
     return (
       <section aria-labelledby="screen-title" className="stack members">
         <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} backWithin />
-        <p role="alert" className="notice notice--error">
+        <Notice tone="error" role="alert">
           {rosterMessage(impact)}
-        </p>
+        </Notice>
         <button type="button" className="button button--secondary" onClick={onBack}>
           {t.common.goBack}
         </button>
@@ -109,9 +109,9 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
       <p>{summary}</p>
 
       {impact.leavesWithBalance ? (
-        <p role="status" className="notice notice--warning">
+        <Notice tone="warning" role="status">
           {owes ? i.owes(name, amount) : i.owed(name, amount)}
-        </p>
+        </Notice>
       ) : null}
 
       {impact.flagged.length === 0 ? (

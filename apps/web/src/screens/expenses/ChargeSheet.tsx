@@ -350,7 +350,6 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
   );
 }
 
-/** A fee (delivery, service charge): its amount, a rate of the items' value, and its split. */
 /**
  * The amount of a fee, tip or discount and its rate of the items' value: each fills the other in.
  * `setAmount` writes the amount text to the draft.
@@ -378,6 +377,7 @@ function useValueRate(
   return { rateText, onAmount, onRate };
 }
 
+/** A fee (delivery, service charge): its amount, a rate of the items' value, and its split. */
 function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
   const { items, currency, fee } = props;
   const uid = useId();

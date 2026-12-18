@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Notice } from '../../components/Notice';
 import { createPortal } from 'react-dom';
 import { Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -135,7 +136,7 @@ export function PaymentDetail({
       {payment === undefined ? (
         <>
           {header()}
-          <p className="notice">{s.paymentMissing}</p>
+          <Notice>{s.paymentMissing}</Notice>
         </>
       ) : (
         <>

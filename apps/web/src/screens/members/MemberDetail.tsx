@@ -432,9 +432,9 @@ function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }
           <p>{a.hidden}</p>
           <p>{a.restoreNote}</p>
           {balance === 0 ? null : (
-            <p role="status" className="notice notice--warning">
+            <Notice tone="warning" role="status">
               {balance < 0 ? a.owes(name, amount) : a.owed(name, amount)}
-            </p>
+            </Notice>
           )}
         </ConfirmSheet>
       ) : null}

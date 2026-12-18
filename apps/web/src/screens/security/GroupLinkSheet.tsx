@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type RefObject } from 'react';
+import { Notice } from '../../components/Notice';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
 import { useLiveQuery } from '../../db/live';
@@ -87,9 +88,9 @@ export function GroupLinkSheet(props: {
       )}
       {step === 'done' && link !== null ? (
         <div className="stack">
-          <p role="status" className="notice notice--success">
+          <Notice tone="success" role="status">
             {s.done}
-          </p>
+          </Notice>
           <LinkPill
             link={link}
             label={s.newLinkLabel}

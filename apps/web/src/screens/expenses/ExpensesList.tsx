@@ -318,7 +318,11 @@ interface Day {
 /** `shown` (newest first) by day. No month heads: a day of another year says its year. */
 export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): Day[] {
   const byDate = new Map<string, ListEntry[]>();
-  for (const r of all) byDate.set(r.date, [...(byDate.get(r.date) ?? []), r]);
+  for (const r of all) {
+    const ofDay = byDate.get(r.date);
+    if (ofDay === undefined) byDate.set(r.date, [r]);
+    else ofDay.push(r);
+  }
   const days: Day[] = [];
   for (const row of shown) {
     const last = days.at(-1);

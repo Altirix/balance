@@ -58,12 +58,6 @@
   height: 14px;
 }
 
-.summary-card__note {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-
 /* By category: tile, name, amount and share over a bar in the category's colour. */
 .cat-bars {
   margin: 0;
