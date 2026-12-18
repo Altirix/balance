@@ -1,13 +1,19 @@
 /*
- * The scan's lists on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign).
+ * The scan's steps on a wide window (boards ScanItemsDesk, ScanItemsDeskItem, ScanItemsDeskAssign,
+ * ScanItemsDeskForm).
  *
- * The list is the page: it stays centred at one width whatever opens, and the header pill and the
- * footer bar share that width, so Done and Use these items never move (the person: the main
- * button jumped as columns came and went). The whole receipt opens on the left of it and the open
- * item on the right.
+ * Three columns on every step: the whole receipt takes the room on the left, the list (or the
+ * form) keeps one width, and the open item has its own column on the right. The columns are
+ * placed from the right edge, so the list sits in the same place on all three steps, and the
+ * header pill and the footer bar sit over it at its width: Back, Done and Use these items never
+ * move (the person: the bar changed size and the view changed on each step).
  */
 .app-shell:has(.scan-desk) {
-  --scan-desk-width: clamp(360px, 38vw, 480px);
+  --scan-desk-width: clamp(360px, 34vw, 480px);
+  --scan-desk-side: clamp(280px, 26vw, 380px);
+  --scan-desk-gap: var(--space-5);
+  /* From the window's right edge to the list's: the page padding, the item column and its gap. */
+  --scan-desk-right: calc(var(--space-6) + var(--scan-desk-side) + var(--scan-desk-gap));
 }
 
 .app-shell:has(.scan-desk) .app-header {
@@ -16,11 +22,12 @@
 
 .app-shell:has(.scan-desk) .app-header__inner {
   max-width: var(--scan-desk-width);
-  margin-inline: auto;
+  margin-inline: auto calc(var(--scan-desk-side) + var(--scan-desk-gap));
 }
 
 .app-main:has(.scan-desk) {
-  max-width: 1280px;
+  max-width: none;
+  padding-inline: var(--space-6);
 }
 
 /* Row 1: the people over the list (Assign items); row 2: the receipt, the list, the item. */
@@ -37,9 +44,9 @@
 
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr) var(--scan-desk-width) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--scan-desk-width) var(--scan-desk-side);
   align-items: start;
-  column-gap: var(--space-5);
+  column-gap: var(--scan-desk-gap);
 }
 
 .scan-desk:has(> .scan-desk__head:not(:empty)) {
@@ -58,7 +65,9 @@
   grid-row: 2;
 }
 
+/* The receipt spans both rows, so the people over the list never push it down. */
 .scan-desk > .receipt-pane {
+  grid-row: 1 / span 2;
   grid-column: 1;
 }
 
@@ -89,14 +98,14 @@
    width). */
 .app-shell .scan-desk .form-actions {
   position: fixed;
-  inset-inline: var(--space-6);
+  right: var(--scan-desk-right);
   bottom: var(--size-header-gap);
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  max-width: var(--scan-desk-width);
+  width: var(--scan-desk-width);
   min-height: var(--size-header);
-  margin: 0 auto;
+  margin: 0;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-header) / 2);
@@ -121,13 +130,23 @@
   display: none;
 }
 
-.scan-desk__side,
-.scan-desk > .receipt-pane {
+.scan-desk__side {
   margin-top: var(--scan-desk-card-top);
 }
 
+/* The receipt fills its column from the top of the list to the footer bar. */
 .scan-desk > .receipt-pane {
-  max-height: var(--scan-desk-room);
+  margin-top: var(--scan-desk-card-top);
+  max-height: calc(
+    100dvh - var(--size-header-space) - var(--space-6) - var(--scan-desk-card-top) -
+      var(--size-header) - 2 * var(--size-header-gap)
+  );
+}
+
+/* Assign items' people wrap onto more lines (never cut off) over the list. */
+.scan-desk .items-view__people {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 /* The right column: the total check when the items miss the printed total (beside the list,
@@ -189,4 +208,11 @@
   box-shadow:
     calc(-1 * var(--space-4)) 0 0 var(--color-sunken),
     var(--space-4) 0 0 var(--color-sunken);
+}
+
+/* A scan's New expense gives out the items in its Items tab: the people over the items. */
+.items-view--inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }

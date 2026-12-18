@@ -66,6 +66,8 @@ const EMPTY: QueueResult = { uploaded: 0, failed: 0, waiting: 0, stopped: null }
 
 /** Groups whose queue runs in this tab now, and their retry timers. */
 const running = new Set<string>();
+/** Groups asked to run while their queue was running: it runs again when that run ends. */
+const again = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Refusals that fail a photo for good, by HTTP status (and error code where one status has several). */
@@ -310,15 +312,21 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
  * a backoff; 413, 415, 422, 409 and 400 fail it for good; a full instance keeps it queued with a
  * notice; 401 and 403 leave it queued. With no connection it only tidies up (old drafts, refused
  * events, a photo left `uploading` by a closed tab). Safe to run twice at once and after a crash:
- * the server treats the same ID and hash as a no-op, and the event ID is fixed.
+ * the server treats the same ID and hash as a no-op, and the event ID is fixed. Asked again while
+ * it runs, it runs once more when the current run ends.
  */
 export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Promise<QueueResult> {
-  if (running.has(groupId)) return EMPTY;
+  // A photo picked during a run is not in that run's list: run once more after it.
+  if (running.has(groupId)) {
+    again.add(groupId);
+    return EMPTY;
+  }
   running.add(groupId);
   try {
     return (await withTabLock(groupId, () => drain(deps.db ?? getDb(), groupId, deps))) ?? EMPTY;
   } finally {
     running.delete(groupId);
+    if (again.delete(groupId)) kickUploads(groupId, deps);
   }
 }
 

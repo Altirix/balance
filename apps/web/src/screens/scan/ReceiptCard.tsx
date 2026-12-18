@@ -7,10 +7,12 @@ interface ReceiptCardProps {
   source: 'device' | 'server' | 'hand';
   /** Where the server sent the photos on to: the card names it. */
   sentTo?: string | null;
-  /** How many photos the scan holds; 0 hides "See the photo". */
+  /** How many photos the scan holds; 0 hides the Photos row. */
   photos: number;
+  /** Opens what the reader sees, when the photos can no longer change (no Photos sheet). */
   onPhotos: () => void;
-  /** The photos still in memory, to retake, remove or add one; undefined hides the row. */
+  /** The photos still in memory, to retake, remove or add one (the Photos sheet, where a tap
+   * on the picture opens what the reader sees); undefined: the row opens the viewer itself. */
   photoList?: { thumbs: readonly (string | null)[]; onOpen: () => void };
   /** Read it again with the other reader, or undefined when there is none to offer. */
   compare?: { toward: 'device' | 'server'; onStart: () => void };
@@ -41,16 +43,15 @@ export function ReceiptCard(props: ReceiptCardProps) {
   return (
     <Card id="scanned-receipt" title={s.receipt} count={read}>
       <Rows>
-        {props.photos === 0 ? null : (
-          <OpenRow label={s.photo} sub={s.photoSub} onClick={props.onPhotos} />
-        )}
-        {props.photoList === undefined ? null : (
+        {props.photoList !== undefined ? (
           <OpenRow
             label={s.photos}
             sub={s.photosSub(props.photoList.thumbs.length)}
             onClick={props.photoList.onOpen}
             aside={<PhotoThumbs thumbs={props.photoList.thumbs} />}
           />
+        ) : props.photos === 0 ? null : (
+          <OpenRow label={s.photos} sub={s.photosSub(props.photos)} onClick={props.onPhotos} />
         )}
         {props.compare === undefined ? null : (
           <OpenRow

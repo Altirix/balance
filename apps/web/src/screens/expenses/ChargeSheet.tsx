@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import type { ServiceSplitMode } from '@balance/schema';
+import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Row, Rows } from '../../components/Card';
 import { Segments } from '../../components/Segments';
@@ -30,6 +30,7 @@ import {
   SERVICE_SPLIT_MODES,
   chooseServiceMember,
   chooseServiceMode,
+  defaultServiceSplit,
 } from '../../features/expenses/service-split';
 import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
@@ -112,6 +113,8 @@ function ChargeHero(props: {
   onAmount: (text: string) => void;
   /** A fee's own name, typed in place of the label (boards ScanItemsChargeFee, ChargeNew). */
   name?: { text: string; onChange: (text: string) => void };
+  /** How a charge with no choice of split is shared, as a plain line under the amount. */
+  note?: string;
 }) {
   return (
     <div className="item-sheet__hero">
@@ -142,6 +145,7 @@ function ChargeHero(props: {
           onChange={(e) => props.onAmount(e.target.value)}
         />
       </label>
+      {props.note === undefined ? null : <p className="charge-sheet__note">{props.note}</p>}
     </div>
   );
 }
@@ -164,7 +168,9 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
   const [amountText, setAmountText] = useState(() =>
     line.amount === 0 ? '' : amountToInputText(line.amount, currency),
   );
-  const [rateText, setRateText] = useState(() => line.rate ?? rateOf(base, line.amount) ?? '');
+  const [rateText, setRateText] = useState(
+    () => line.rate ?? rateOf(base, line.amount, items.taxIncluded) ?? '',
+  );
   // The rate leads once typed: ticking an item works the amount out again.
   const rateLeads = useRef(line.rate !== null);
   const storedRate = (text: string) => (code === null ? null : cleanRate(text));
@@ -172,7 +178,7 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
   const onRate = (text: string) => {
     setRateText(text);
     rateLeads.current = true;
-    const amount = amountAtRate(base, text);
+    const amount = amountAtRate(base, text, items.taxIncluded);
     if (amount === null) return;
     setAmountText(amount === 0 ? '' : amountToInputText(amount, currency));
     props.onChange(setTaxLine(items, code, amount, storedRate(text), currency));
@@ -182,21 +188,26 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
     rateLeads.current = false;
     const amount = minor(text, currency);
     if (amount === null) return;
-    setRateText(rateOf(base, amount) ?? '');
+    setRateText(rateOf(base, amount, items.taxIncluded) ?? '');
     props.onChange(setTaxLine(items, code, amount, null, currency));
   };
   const onTick = (lineId: string, on: boolean) => {
     if (code === null) return;
     let next = tickItem(items, code, lineId, on);
     const newBase = taxBase(next, code, currency);
-    const amount = rateLeads.current ? amountAtRate(newBase, rateText) : null;
+    const amount = rateLeads.current ? amountAtRate(newBase, rateText, items.taxIncluded) : null;
     if (amount !== null) {
       next = setTaxLine(next, code, amount, storedRate(rateText), currency);
       setAmountText(amount === 0 ? '' : amountToInputText(amount, currency));
     } else {
-      setRateText(rateOf(newBase, line.amount) ?? '');
+      setRateText(rateOf(newBase, line.amount, items.taxIncluded) ?? '');
     }
     props.onChange(next);
+  };
+  const onIncluded = (included: boolean) => {
+    const amount = minor(amountText, currency);
+    if (amount !== null) setRateText(rateOf(base, amount, included) ?? '');
+    props.onChange({ ...items, taxIncluded: included });
   };
   const onApplies = (some: boolean) => {
     if (some === (code !== null)) return;
@@ -209,7 +220,13 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
   };
   return (
     <>
-      <ChargeHero label={props.label} amount={amountText} currency={currency} onAmount={onAmount} />
+      <ChargeHero
+        label={props.label}
+        amount={amountText}
+        currency={currency}
+        onAmount={onAmount}
+        note={c().sharedByValue}
+      />
       <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
           <TextRow
@@ -227,10 +244,9 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
               className="charge-sheet__check"
               aria-label={c().alreadyIncluded}
               checked={items.taxIncluded}
-              onChange={(e) => props.onChange({ ...items, taxIncluded: e.target.checked })}
+              onChange={(e) => onIncluded(e.target.checked)}
             />
           </Row>
-          <SplitByValue />
           <li className="charge-sheet__tabs">
             <Segments
               label={c().appliesTo}
@@ -244,26 +260,7 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
         </Rows>
       </Card>
       {code === null ? null : (
-        <Card id={`${uid}-on`} title={c().onTheseItems}>
-          <Rows>
-            {items.lines.map((l) => (
-              <li key={l.id} className="split-line">
-                <label className="charge-sheet__tick">
-                  <input
-                    type="checkbox"
-                    checked={l.taxCode === code}
-                    onChange={(e) => onTick(l.id, e.target.checked)}
-                  />
-                  <span className="charge-sheet__circle" aria-hidden="true">
-                    <CheckIcon className="icon" />
-                  </span>
-                  <span className="split-line__name">{l.name}</span>
-                </label>
-                <span className="split-line__amount">{l.price}</span>
-              </li>
-            ))}
-          </Rows>
-        </Card>
+        <TaxItems items={items} code={code} id={`${uid}-on`} onTick={onTick} />
       )}
       <DeleteCharge
         onDelete={() => {
@@ -275,21 +272,72 @@ function TaxCharge(props: ChargeSheetProps & { line: TaxLine; label: string }) {
   );
 }
 
-/** A tip or discount: its amount, shared by item value. */
+/** "On these items": a tick for each item. The last one ticked stays: never a tax on no item. */
+function TaxItems(props: {
+  items: ItemsDraft;
+  code: string;
+  id: string;
+  onTick: (lineId: string, on: boolean) => void;
+}) {
+  const { items, code } = props;
+  const ticked = items.lines.filter((l) => l.taxCode === code).length;
+  return (
+    <Card id={props.id} title={c().onTheseItems}>
+      <Rows>
+        {items.lines.map((l) => (
+          <li key={l.id} className="split-line">
+            <label className="charge-sheet__tick">
+              <input
+                type="checkbox"
+                checked={l.taxCode === code}
+                disabled={l.taxCode === code && ticked === 1}
+                onChange={(e) => props.onTick(l.id, e.target.checked)}
+              />
+              <span className="charge-sheet__circle" aria-hidden="true">
+                <CheckIcon className="icon" />
+              </span>
+              <span className="split-line__name">{l.name}</span>
+            </label>
+            <span className="split-line__amount">{l.price}</span>
+          </li>
+        ))}
+      </Rows>
+    </Card>
+  );
+}
+
+/** A tip or discount: its amount and its split, like a fee's. */
 function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: string }) {
   const { items, field } = props;
   const uid = useId();
+  const key = field === 'tip' ? 'tipSplit' : 'discountSplit';
+  const { rateText, onAmount, onRate } = useValueRate(items, props.currency, items[field], (text) =>
+    props.onChange({ ...items, [field]: text }),
+  );
   return (
     <>
       <ChargeHero
         label={props.label}
         amount={items[field]}
         currency={props.currency}
-        onAmount={(text) => props.onChange({ ...items, [field]: text })}
+        onAmount={onAmount}
       />
       <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
-          <SplitByValue />
+          <TextRow
+            id={`${uid}-rate`}
+            label={c().rateLabel}
+            value={rateText}
+            placeholder="—"
+            inputMode="decimal"
+            error={null}
+            onChange={onRate}
+          />
+          <SplitChoice
+            {...props}
+            split={items[key] ?? defaultServiceSplit()}
+            onSplit={(split) => props.onChange({ ...items, [key]: split })}
+          />
         </Rows>
       </Card>
       <DeleteCharge
@@ -303,26 +351,39 @@ function FieldCharge(props: ChargeSheetProps & { field: ExtraField; label: strin
 }
 
 /** A fee (delivery, service charge): its amount, a rate of the items' value, and its split. */
-function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
-  const { items, currency, fee } = props;
-  const uid = useId();
+/**
+ * The amount of a fee, tip or discount and its rate of the items' value: each fills the other in.
+ * `setAmount` writes the amount text to the draft.
+ */
+function useValueRate(
+  items: ItemsDraft,
+  currency: string,
+  amountText: string,
+  setAmount: (text: string) => void,
+) {
   const value = itemsValue(items, currency);
   const [rateText, setRateText] = useState(
-    () => rateOf(value, minor(fee.amount, currency) ?? 0) ?? '',
+    () => rateOf(value, minor(amountText, currency) ?? 0) ?? '',
   );
   const onAmount = (text: string) => {
-    props.onChange(setFee(items, fee.id, { amount: text }));
+    setAmount(text);
     const amount = minor(text, currency);
     if (amount !== null) setRateText(amount === 0 ? '' : (rateOf(value, amount) ?? ''));
   };
   const onRate = (text: string) => {
     setRateText(text);
     const amount = amountAtRate(value, text);
-    if (amount !== null) {
-      const typed = amount === 0 ? '' : amountToInputText(amount, currency);
-      props.onChange(setFee(items, fee.id, { amount: typed }));
-    }
+    if (amount !== null) setAmount(amount === 0 ? '' : amountToInputText(amount, currency));
   };
+  return { rateText, onAmount, onRate };
+}
+
+function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
+  const { items, currency, fee } = props;
+  const uid = useId();
+  const { rateText, onAmount, onRate } = useValueRate(items, currency, fee.amount, (amount) =>
+    props.onChange(setFee(items, fee.id, { amount })),
+  );
   return (
     <>
       <ChargeHero
@@ -346,7 +407,11 @@ function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
             error={null}
             onChange={onRate}
           />
-          <ServiceSplit {...props} />
+          <SplitChoice
+            {...props}
+            split={fee.split}
+            onSplit={(split) => props.onChange(setFee(items, fee.id, { split }))}
+          />
         </Rows>
       </Card>
       <DeleteCharge
@@ -359,26 +424,18 @@ function FeeCharge(props: ChargeSheetProps & { fee: FeeDraft; label: string }) {
   );
 }
 
-/** "Split it · By item value": how tax, a tip and a discount are shared; it has no other choice. */
-function SplitByValue() {
-  return (
-    <Row label={c().splitIt}>
-      <span className="charge-sheet__value">{c().serviceModes.proportional}</span>
-    </Row>
-  );
-}
-
 /**
- * The split rows in the Details card: By item value | Equally | One person, then a row per person
- * for One person.
+ * The split rows in the Details card of a fee, a tip or a discount: By item value | Equally | One
+ * person, then a row per person for One person.
  */
-function ServiceSplit(props: ChargeSheetProps & { fee: FeeDraft }) {
-  const { items, members, meId, fee } = props;
+function SplitChoice(
+  props: ChargeSheetProps & { split: ServiceSplit; onSplit: (split: ServiceSplit) => void },
+) {
+  const { members, meId, split } = props;
   const uid = useId();
-  const { split } = fee;
   const fallback = members.some((m) => m.id === meId) ? meId : (members[0]?.id ?? meId);
   const choose = (mode: ServiceSplitMode) =>
-    props.onChange(setFee(items, fee.id, { split: chooseServiceMode(split, mode, fallback) }));
+    props.onSplit(chooseServiceMode(split, mode, fallback));
   const payer = split.mode === 'member' ? split.member_id : null;
   return (
     <>
@@ -402,9 +459,7 @@ function ServiceSplit(props: ChargeSheetProps & { fee: FeeDraft }) {
                   type="radio"
                   name={`${uid}-payer`}
                   checked={m.id === payer}
-                  onChange={() =>
-                    props.onChange(setFee(items, fee.id, { split: chooseServiceMember(m.id) }))
-                  }
+                  onChange={() => props.onSplit(chooseServiceMember(m.id))}
                 />
                 <span className="charge-sheet__circle" aria-hidden="true">
                   <CheckIcon className="icon" />

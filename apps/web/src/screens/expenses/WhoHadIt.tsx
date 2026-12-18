@@ -3,9 +3,11 @@ import type { PresetRecord } from '@balance/core';
 import { AddRow, Card, Row, Rows } from '../../components/Card';
 import { CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import {
   countOf,
   presetOnLine,
+  toggleAssignee,
   withCount,
   withoutPerson,
   withPeople,
@@ -30,13 +32,17 @@ interface WhoHadItProps {
   tones: ReadonlyMap<string, number>;
   presets: readonly PresetRecord[];
   onPatch: (patch: Pick<ItemLineDraft, 'assignees' | 'weights'>) => void;
+  /** On a wide window: every member is a chip, on or off, with no "Add a person" step. */
+  chips?: boolean;
 }
 
 /**
  * "Who had it" in the item sheet (boards ScanItemsWho, WhoAdd, Preset, BigAdd, BigSheet): only
  * the people who had the item. With more than one of it, or two people or more, each has − n +
  * and − at 1 takes them off; one person on a single item has a × instead. "Add a person" opens
- * chips, past three "All N members…". A preset shares the item as it splits.
+ * chips, past three "All N members…". A preset shares the item as it splits. On a wide window
+ * (board ScanItemsDeskItem) every member is a chip, one tap on or off, and the rows show only to
+ * count.
  */
 export function WhoHadIt(props: WhoHadItProps) {
   const { line, members } = props;
@@ -79,8 +85,21 @@ export function WhoHadIt(props: WhoHadItProps) {
           />
         </DropdownPanel>
       ) : null}
+      {props.chips === true ? (
+        <div role="group" aria-label={w.rows} className="item-who__chips">
+          {members.map((m) => (
+            <MemberChip
+              key={m.id}
+              name={m.name}
+              tone={props.tones.get(m.id) ?? 0}
+              aria-pressed={line.assignees.includes(m.id)}
+              onClick={() => props.onPatch(toggleAssignee(line, m.id, order))}
+            />
+          ))}
+        </div>
+      ) : null}
       {/* With nobody yet the card is just "Add a person", with no line over it. */}
-      {on.length === 0 ? null : (
+      {on.length === 0 || (props.chips === true && !counting) ? null : (
         <Rows label={w.rows}>
           {on.map((m) => (
             <Row
@@ -116,12 +135,14 @@ export function WhoHadIt(props: WhoHadItProps) {
           ))}
         </Rows>
       )}
-      <AddPeople
-        addable={addable}
-        everyone={members.length}
-        tones={props.tones}
-        onAdd={(ids) => props.onPatch(withPeople(line, ids, order))}
-      />
+      {props.chips === true ? null : (
+        <AddPeople
+          addable={addable}
+          everyone={members.length}
+          tones={props.tones}
+          onAdd={(ids) => props.onPatch(withPeople(line, ids, order))}
+        />
+      )}
     </Card>
   );
 }

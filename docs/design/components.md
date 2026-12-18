@@ -343,7 +343,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 3 files: components, screens/expenses, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 4 files: components, screens/expenses, screens/receipt-pictures, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -425,7 +425,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 
 ### `MemberChip`
 
-[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 2 files: screens/expenses, screens/receipt-assign.
+[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 4 files: screens/expenses (3), screens/receipt-assign.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -357,6 +357,60 @@ test('on a wide window the charge menu of a scanned PDF opens and adds a tip', a
   await expect(scannedFooter(a.page)).toContainText('£\u202f9.20');
 });
 
+test('on a wide window a magnifying glass follows the mouse and shows a whole read line', async ({
+  newDevice,
+  watch,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { a } = await startFlat(newDevice, watch);
+  await openScan(a.page);
+  await a.page.setViewportSize({ width: 1440, height: 900 });
+  const pdf = await htmlPdf(browser, tillHtml(TILL), {
+    width: '302px',
+    height: `${TILL_HEIGHT}px`,
+  });
+  await pick(a.page, [pdfPart('grocer.pdf', pdf)]);
+  await reviewOpen(a.page);
+  const receipt = a.page.getByRole('group', {
+    name: 'All processed pictures joined in receipt order',
+  });
+  const lens = receipt.getByTestId('magnifier-lens');
+  const line = await receipt
+    .getByRole('button', { name: /^Go to / })
+    .first()
+    .boundingBox();
+  const pane = await receipt.boundingBox();
+  if (line === null || pane === null) throw new Error('no receipt');
+  await expect(lens).toBeHidden();
+  // Over a read line: the lens holds the whole line, larger than it is, inside the receipt.
+  await a.page.mouse.move(line.x + 4, line.y + line.height / 2);
+  await expect(lens).toBeVisible();
+  const onLine = await lens.locator('.magnifier__rim').boundingBox();
+  expect(onLine!.width).toBeGreaterThan(line.width);
+  // At most the receipt's width and the rim; boxes come in sub-pixels, so a hair over counts.
+  expect(onLine!.width).toBeLessThanOrEqual(pane.width + 2 + 0.01);
+  expect(onLine!.y).toBeLessThan(line.y + line.height / 2);
+  expect(onLine!.y + onLine!.height).toBeGreaterThan(line.y + line.height / 2);
+  // The line under it can still be clicked through the lens.
+  await a.page.mouse.click(line.x + 4, line.y + line.height / 2);
+  await expect(a.page.getByLabel('Item name')).toBeVisible();
+  // Leaving the receipt puts the lens away.
+  await a.page.mouse.move(pane.x + pane.width + 300, pane.y);
+  await expect(lens).toBeHidden();
+
+  // A click on the receipt away from its lines opens what the reader sees, with the same glass.
+  await a.page.mouse.click(pane.x + 6, pane.y + 6);
+  const viewer = a.page.getByRole('dialog', { name: 'What the reader sees' });
+  await expect(viewer).toBeVisible();
+  const picture = await viewer.getByTestId('receipt-viewer-svg').boundingBox();
+  if (picture === null) throw new Error('no viewer picture');
+  await a.page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height / 2);
+  await expect(viewer.getByTestId('magnifier-lens')).toBeVisible();
+  await a.page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+});
+
 test('a mouse drag on the cut-out of an item read in several places shows the next place', async ({
   newDevice,
   watch,

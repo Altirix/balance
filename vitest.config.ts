@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import TimedSequencer from './tools/ci/src/unit-shards.ts';
+import { TimedSequencer } from './tools/ci/src/unit-shards.ts';
 
 export default defineConfig({
   test: {

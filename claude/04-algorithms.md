@@ -249,7 +249,7 @@ flowchart TD
 | Quantity | Integer 1 to 9,999, optional | Display only. Weights carry who had how many. |
 | Assignees | Member list, may be empty | Empty while members still assign: the expense is an open receipt (section 3.5). |
 | Assignment weight | Integer, default 1 | A member who had 2 of 3 beers gets weight 2. |
-| Discount | Integer >= 0 | Receipt-level discount. Spread in proportion to `s(m)`. |
+| Discount | Integer >= 0 | Receipt-level discount. Spread in proportion to `s(m)` unless `discount_split` says otherwise (section 3.16). |
 | Tax | Integer >= 0 | The whole tax of the receipt. The part in tax groups follows the lines (section 3.11). The rest, the untyped tax, is spread in proportion to `s(m)` (D21). |
 | Tax included | Boolean | If true, prices already contain tax. The tax line is shown, not added, not spread. |
 | Tax code of a line | 1 to 4 letters or digits, optional | Puts the line in the tax group with that code (section 3.11). |
@@ -258,7 +258,7 @@ flowchart TD
 | Service | Integer >= 0, optional | Service charge, or a delivery or booking fee. Spread in proportion to `s(m)` unless the service split says otherwise (section 3.16). Absent in events from before the service field existed means 0. |
 | Service split | Optional | `proportional`, `equal`, or `member` with a member ID (section 3.16). Absent means `proportional`. |
 | Fees | Optional, 1 to 5 | Named fees (`fees`): each has an optional name, an amount above 0, and its own split rule (section 3.16). A receipt has `fees` or the single service, not both. |
-| Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21). |
+| Tip | Integer >= 0 | Spread in proportion to `s(m)` (D21) unless `tip_split` says otherwise (section 3.16). |
 | Total | Integer > 0 | `sum(prices) - discount + tax + service + tip` (tax term is 0 if tax included) (I14). |
 
 | Rule | Value |
@@ -818,7 +818,7 @@ Tests: `capture-trigger.test.ts` runs made up looks. They show a hand that is ne
 
 ### 3.16 Service charge: in proportion, equally, or one person
 
-A receipt has its fees as a list of named fees (`fees`), such as a delivery fee and a service charge, each with its own amount and split rule. Each fee is shared on its own, in list order, and a member's fee part is the sum of their parts. A receipt from before named fees has one unnamed service amount (`service`, with `service_split`), which reads as one fee and folds exactly as before (`receiptFees`). The scan readers put a fee in the single service amount (rule D2 of the PDF reader). The tip is a separate amount and stays in proportion. Each receipt can say how the service is split (`service_split`, I26). Discount, tax, and tip are not changed by it: they stay in proportion. Code: `serviceParts` and `receiptFees` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts`, `packages/core/test/split/fees.test.ts` and `packages/core/test/projection/service-split.test.ts`.
+A receipt has its fees as a list of named fees (`fees`), such as a delivery fee and a service charge, each with its own amount and split rule. Each fee is shared on its own, in list order, and a member's fee part is the sum of their parts. A receipt from before named fees has one unnamed service amount (`service`, with `service_split`), which reads as one fee and folds exactly as before (`receiptFees`). The scan readers put a fee in the single service amount (rule D2 of the PDF reader). The tip and the receipt discount are separate amounts, each with its own optional rule by the same three modes (`tip_split`, `discount_split`, absent = in proportion; 2026-12-18, owner). Each receipt can say how the service is split (`service_split`, I26). Tax always stays in proportion. A whole discount given to one member can take their total below 0, which the save rules refuse. Code: `serviceParts`, `receiptFees` and `chargeSplitOf` in `packages/core/src/split/item.ts`. Tests: `packages/core/test/split/service-split.test.ts`, `packages/core/test/split/charge-split.test.ts`, `packages/core/test/split/fees.test.ts` and `packages/core/test/projection/service-split.test.ts`.
 
 | Rule | Who pays the service |
 |---|---|

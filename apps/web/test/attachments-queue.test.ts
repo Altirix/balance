@@ -121,6 +121,31 @@ describe('upload queue', () => {
     expect((await getDb().blobs.get(photo.id))?.state).toBe('uploaded');
   });
 
+  it('uploads a photo picked while an earlier one was still uploading', async () => {
+    const expenseId = await pendingExpense(g);
+    const first = await photoFor(expenseId, { label: 'first' });
+    let release: () => void = () => undefined;
+    const sent: string[] = [];
+    const slowFirst: UploadFn = (input) => {
+      sent.push(input.attachmentId);
+      if (input.attachmentId !== first.id) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+    const run = runUploadQueue(g.groupId, { upload: slowFirst, scheduleRetry });
+    await vi.waitFor(() => expect(sent).toEqual([first.id]));
+
+    const second = await photoFor(expenseId, { label: 'second' });
+    await runUploadQueue(g.groupId, { upload: slowFirst, scheduleRetry });
+    release();
+    await run;
+
+    await vi.waitFor(async () => expect((await stateOf(second.id))?.state).toBe('uploaded'));
+    expect(sent).toEqual([first.id, second.id]);
+    expect((await stateOf(first.id))?.state).toBe('uploaded');
+  });
+
   it('is idempotent across a restart: a photo left uploading uploads again, one event only', async () => {
     const expenseId = await pendingExpense(g);
     const photo = await photoFor(expenseId);

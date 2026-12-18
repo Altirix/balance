@@ -1,0 +1,26 @@
+/* A picture with a magnifying glass under the mouse (components/Magnifier.tsx). */
+.magnifier {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* A finger held on the picture shows the lens, not the system's copy or save menu. */
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The lens never takes a click: the outlines under it stay clickable. */
+.magnifier__lens {
+  pointer-events: none;
+}
+
+.magnifier__back {
+  fill: var(--color-surface);
+}
+
+.magnifier__rim {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(var(--shadow-menu));
+}

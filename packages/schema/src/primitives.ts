@@ -443,7 +443,9 @@ function oneFeeForm(inputs: {
  * (04 section 3). `service` is optional, so events from before the service field existed stay valid; absent means 0.
  * `service_split` (optional) says how the service is split (I26). Absent: in proportion, as before.
  * `fees` (optional, 1 to `MAX_RECEIPT_FEES`) are named fees, each split by its own rule; a receipt
- * with `fees` has no `service` above 0 and no `service_split`.
+ * with `fees` has no `service` above 0 and no `service_split`. `tip_split` and `discount_split`
+ * (optional) say how the tip and the receipt discount are split, by the same rules as a fee (I26).
+ * Absent: in proportion, as before.
  * `tax` is the whole tax of the receipt. `tax_groups` (optional, at most
  * `MAX_RECEIPT_TAX_GROUPS`, each code once) says which part of it belongs to the lines of each tax
  * code. The rest is untyped tax, shared as before. Absent or empty: the receipt folds exactly as
@@ -474,6 +476,8 @@ export const ItemSplitInputs = z
       z.array(ItemFee).check(z.maxLength(MAX_RECEIPT_FEES, { abort: true }), z.minLength(1)),
     ),
     tip: NonNegativeMinorAmount,
+    tip_split: z.optional(ServiceSplit),
+    discount_split: z.optional(ServiceSplit),
     receipt_pictures: z.optional(
       z.array(ReceiptPicture).check(
         z.maxLength(MAX_RECEIPT_PICTURES, { abort: true }),

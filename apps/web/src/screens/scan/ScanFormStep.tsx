@@ -3,10 +3,12 @@ import { useIsDemoGroup } from '../../features/demo';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import type { ScanHandOff } from '../../features/scan/hand-off';
 import type { ReviewState } from '../../features/scan/review';
-import { keepScanPictures } from '../../features/scan/save';
+import { keepScanPictures, scanKeepSummary } from '../../features/scan/save';
 import { ScanExpenseForm } from '../expenses/ExpenseForm';
 import type { ReviewPictures, ScanFlowState } from './scan-flow';
 import { linePeek, scanDesk } from './ScannedView';
+import { ScanFormDesk } from './ScanFormDesk';
+import { ScanKeptTiles } from './ScanKeptTiles';
 
 interface ScanFormStepProps {
   ctx: ExpenseScreenContext;
@@ -25,6 +27,8 @@ export function ScanFormStep({ ctx, flow, review, form, pictures }: ScanFormStep
   const location = useLocation();
   const demo = useIsDemoGroup();
   const parkedKey = (location.state as { parkedKey?: unknown } | null)?.parkedKey;
+  const kept = keptOf(form, review, demo ? null : pictures);
+  const desk = scanDesk(form, review, pictures);
   return (
     <ScanExpenseForm
       ctx={ctx}
@@ -41,8 +45,35 @@ export function ScanFormStep({ ctx, flow, review, form, pictures }: ScanFormStep
           }),
         onSaved: session.finish,
         peekOf: linePeek(form, review, pictures),
-        desk: scanDesk(form, review, pictures),
+        desk,
+        kept:
+          kept === undefined || kept.count === 0
+            ? undefined
+            : {
+                count: kept.count,
+                tiles: <ScanKeptTiles {...kept} onOpen={session.backToReview} />,
+              },
+        frame: (children, lines, onLine) => (
+          <ScanFormDesk desk={desk} lines={lines} onLine={onLine}>
+            {children}
+          </ScanFormDesk>
+        ),
       }}
     />
   );
+}
+
+/** How many receipt pictures the save keeps, and the first one to show. */
+function keptOf(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
+  if (pictures === null) return undefined;
+  const summary = scanKeepSummary(form, review, {
+    save: pictures.save,
+    originals: pictures.originals,
+  });
+  const first = pictures.viewer?.photos[0];
+  const picture =
+    summary.strips > 0
+      ? (first?.processed?.picture.image ?? null)
+      : (pictures.originals[0] ?? null);
+  return { count: summary.strips + summary.originals, picture };
 }

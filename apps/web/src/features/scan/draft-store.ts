@@ -195,6 +195,8 @@ const StoredItems = z.pipe(
     tax: z.string(),
     taxIncluded: z.boolean(),
     tip: z.string(),
+    tipSplit: z.optional(ServiceSplit),
+    discountSplit: z.optional(ServiceSplit),
     fees: z.optional(z.array(StoredFee)),
     // A form kept before named fees has one service charge: it reads as one unnamed fee.
     service: z.optional(z.string()),
