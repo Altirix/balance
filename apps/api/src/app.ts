@@ -19,7 +19,7 @@ import { rateRoutes } from './routes/rates';
 import { demoRoutes, type DemoSwitch } from './routes/demo';
 import { demoQuota } from './demo/reset';
 import { scanRoutes, SCAN_PATH } from './routes/scan';
-import { cors } from './security/cors';
+import { sameOriginOnly } from './security/cors';
 import { createInstanceGuard } from './security/instance';
 import { createRateLimits, type RateLimits } from './security/rate-limit';
 import { BATCH_TOO_LARGE_CODE } from './security/quota';
@@ -34,10 +34,7 @@ import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-h
 /** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
-    Partial<Pick<ApiConfig, 'trustedProxyHops' | 'groupCreation'>> & {
-      /** Origins that may call from another origin. Tests only: the shipped config is same-origin. */
-      corsAllowedOrigins?: string[];
-    };
+    Partial<Pick<ApiConfig, 'trustedProxyHops' | 'groupCreation'>>;
   /** Rate limits and group quota. Defaults to `DEFAULT_LIMITS`. Tests may pass looser ones. */
   limits?: LimitsConfig;
   /** Clock in milliseconds for the rate limiters. For tests. */
@@ -85,6 +82,11 @@ export interface AppDeps {
 
 /** Path prefix of every API route. */
 const API_PREFIX = '/v1';
+
+/** A pattern that matches the full path of a route under the API prefix, one segment per param. */
+function routePattern(path: string): RegExp {
+  return new RegExp(`^${API_PREFIX}${path.replace(/:[a-zA-Z]+/g, '[^/]+')}$`);
+}
 
 /** A clock of dates from a clock in milliseconds, for the routes that take one. */
 function dateClock(now?: () => number): (() => Date) | undefined {
@@ -134,8 +136,7 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const nowDate = dateClock(deps.now);
 
-  // Same-origin by default. Self-hosters that split origins list them in config.
-  app.use('*', cors(config.corsAllowedOrigins ?? []));
+  app.use('*', sameOriginOnly());
 
   app.use('*', async (c, next) => {
     await next();
@@ -149,15 +150,12 @@ export function createApp(deps: AppDeps): Hono {
     maxSize: config.maxBodyBytes,
     onError: (c) => c.json(errorBody(BATCH_TOO_LARGE_CODE, 'Request body is too large.'), 413),
   });
-  // The attachment upload is a raw file of up to 2 MiB, above the JSON limit. Its route reads the
-  // body in chunks and stops at its own limit. This limit calls `next()` before the body arrives
-  // when `Content-Length` is set (PIN review, R2), so it is no control for any route.
-  const uploadPath = new RegExp(
-    `^${API_PREFIX}${ATTACHMENT_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`,
-  );
-  // The scan image is a raw file too. Its route reads the body in chunks and stops at its own
-  // limit (`scan.maxImageBytes`).
-  const scanUploadPath = new RegExp(`^${API_PREFIX}${SCAN_PATH.replace(/:[a-zA-Z]+/g, '[^/]+')}$`);
+  // The attachment upload (up to 2 MiB) and the scan photos are raw files above the JSON limit.
+  // Their routes read the body in chunks and stop at their own limits. This limit calls `next()`
+  // before the body arrives when `Content-Length` is set (PIN review, R2), so it is no control for
+  // any route.
+  const uploadPath = routePattern(ATTACHMENT_PATH);
+  const scanUploadPath = routePattern(SCAN_PATH);
   app.use('*', (c, next) =>
     (c.req.method === 'PUT' && uploadPath.test(c.req.path)) ||
     (c.req.method === 'POST' && scanUploadPath.test(c.req.path))
