@@ -101,8 +101,13 @@ export function Magnifier(props: MagnifierProps) {
     if (event.pointerType !== 'mouse') return;
     // A drag with a button down pans the viewer: no lens over it.
     if (event.buttons !== 0) return setLens(null);
-    const placed = pointOf(event);
-    if (placed !== null) setLens(lensOf(placed.at, props.lines ?? [], view, placed.perPx));
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const at = {
+      x: view.x + ((event.clientX - box.left) / box.width) * view.w,
+      y: view.y + ((event.clientY - box.top) / box.height) * view.h,
+    };
+    setLens(lensOf(at, props.lines ?? [], view, view.w / box.width));
   };
   return (
     <svg
@@ -130,22 +135,6 @@ export function Magnifier(props: MagnifierProps) {
       )}
     </svg>
   );
-}
-
-/**
- * The pointer in picture units, and picture units per screen pixel. Read from the SVG's own
- * screen matrix, so a picture letterboxed in a larger viewer (fitted, centred) maps right too.
- */
-function pointOf(
-  event: PointerEvent<SVGSVGElement>,
-): { at: { x: number; y: number }; perPx: number } | null {
-  const svg = event.currentTarget;
-  // Not every DOM (jsdom in tests) lays out an SVG: no lens there.
-  if (typeof svg.getScreenCTM !== 'function') return null;
-  const matrix = svg.getScreenCTM();
-  if (matrix === null || matrix.a === 0) return null;
-  const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-  return { at: { x: at.x, y: at.y }, perPx: 1 / matrix.a };
 }
 
 function rectOf({ box, radius }: Lens) {
