@@ -217,20 +217,18 @@ test('a large total on the group card keeps clear of the expense count beside it
   const stats = page.getByRole('region', { name: 'The group' }).locator('dd');
   await expect(stats.first()).toContainText('1,234,567.89');
 
-  // Where each number's text starts and ends (not its column, which the text can spill out of).
-  const spans = await stats.evaluateAll((numbers) =>
-    numbers.map((dd) => {
-      const range = document.createRange();
-      range.selectNodeContents(dd);
-      const box = range.getBoundingClientRect();
-      return { left: box.left, right: box.right };
-    }),
+  // The space between one number's text and the next (not their columns, which text can spill out of).
+  const gaps = await stats.evaluateAll((numbers) =>
+    numbers
+      .map((dd) => {
+        const range = document.createRange();
+        range.selectNodeContents(dd);
+        return range.getBoundingClientRect();
+      })
+      .flatMap((box, i, boxes) => (i === 0 ? [] : [box.left - (boxes[i - 1]?.right ?? 0)])),
   );
-  for (let i = 1; i < spans.length; i += 1)
-    expect(
-      spans[i].left - spans[i - 1].right,
-      `space before number ${i + 1}`,
-    ).toBeGreaterThanOrEqual(8);
+  expect(gaps).toHaveLength(2);
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
 });
 
 test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
