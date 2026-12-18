@@ -36,6 +36,12 @@ test('the demo group: off by default; on, a phone opens it, adds an expense, and
   const notice = phone.page.getByRole('note', { name: 'Public demo group' });
   await expect(notice).toContainText('Anyone can see and change it. It resets every 6 hours.');
   await expect(notice).toContainText('Next reset:');
+  // The notice keeps clear of the header pill above it.
+  const headerBottom = await phone.page
+    .locator('.app-header__inner')
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  const noticeTop = await notice.evaluate((el) => el.getBoundingClientRect().top);
+  expect(noticeTop - headerBottom).toBeGreaterThanOrEqual(8);
   await openTab(phone.page, 'Expenses');
   await expect(expenseRow(phone.page, 'Apartment, three nights')).toBeVisible();
   await expect(expenseRow(phone.page, 'Dinner at the harbour')).toBeVisible();
