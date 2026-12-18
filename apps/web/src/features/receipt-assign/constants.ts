@@ -7,9 +7,6 @@ export const TAP_WINDOW_MS = 300;
  */
 export const ECHO_MAX_MS = 5000;
 
-/** Press time that opens the shares panel of a line, in milliseconds. */
-export const LONG_PRESS_MS = 500;
-
 /** Largest weight the shares panel offers for one member on one line. */
 export const WEIGHT_UI_MAX = 99;
 
