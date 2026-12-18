@@ -29,16 +29,8 @@
       "values": ["#fff", "#000", "#999"]
     },
     "src/styles/receipt-pictures.css": {
-      "reason": "Receipt photo viewer and its found / unsure marks, drawn over a photo in both themes.",
-      "values": [
-        "rgb(0 0 0 / 0.25)",
-        "#000",
-        "#fff",
-        "#3ddc84",
-        "rgb(61 220 132 / 0.12)",
-        "#ffd400",
-        "rgb(255 212 0 / 0.25)"
-      ]
+      "reason": "The peek of a line: its shadow over the page.",
+      "values": ["rgb(0 0 0 / 0.25)"]
     },
     "src/styles/scan.css": {
       "reason": "Camera view: always black, white controls over the live picture.",

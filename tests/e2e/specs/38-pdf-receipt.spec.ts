@@ -376,7 +376,10 @@ test('on a wide window a magnifying glass follows the mouse and shows a whole re
     name: 'All processed pictures joined in receipt order',
   });
   const lens = receipt.getByTestId('magnifier-lens');
-  const line = await receipt.getByRole('button').first().boundingBox();
+  const line = await receipt
+    .getByRole('button', { name: /^Go to / })
+    .first()
+    .boundingBox();
   const pane = await receipt.boundingBox();
   if (line === null || pane === null) throw new Error('no receipt');
   await expect(lens).toBeHidden();
@@ -394,6 +397,17 @@ test('on a wide window a magnifying glass follows the mouse and shows a whole re
   // Leaving the receipt puts the lens away.
   await a.page.mouse.move(pane.x + pane.width + 300, pane.y);
   await expect(lens).toBeHidden();
+
+  // A click on the receipt away from its lines opens what the reader sees, with the same glass.
+  await a.page.mouse.click(pane.x + 6, pane.y + 6);
+  const viewer = a.page.getByRole('dialog', { name: 'What the reader sees' });
+  await expect(viewer).toBeVisible();
+  const picture = await viewer.getByTestId('receipt-viewer-svg').boundingBox();
+  if (picture === null) throw new Error('no viewer picture');
+  await a.page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height / 2);
+  await expect(viewer.getByTestId('magnifier-lens')).toBeVisible();
+  await a.page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
 });
 
 test('a mouse drag on the cut-out of an item read in several places shows the next place', async ({

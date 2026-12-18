@@ -382,8 +382,6 @@ export const scan = {
     readServer: 'read with the LLM',
     readServerHosted: (to: string) => `read by ${to}, through this server`,
     readHand: 'typed in',
-    photo: 'See the photo',
-    photoSub: 'Tap a line to find it',
     photos: 'Photos',
     photosSub: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
     compareDevice: 'Compare with on-device OCR',

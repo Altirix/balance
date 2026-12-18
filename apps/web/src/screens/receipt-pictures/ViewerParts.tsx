@@ -1,4 +1,6 @@
 import type { KeyboardEvent } from 'react';
+import { Magnifier } from '../../components/Magnifier';
+import { Segments } from '../../components/Segments';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
@@ -197,7 +199,10 @@ interface ViewerPictureProps {
   onLine: ((key: string) => void) | undefined;
 }
 
-/** The picture of the view in an SVG, with the line outlines over it. */
+/**
+ * The picture of the view in an SVG, with the line outlines over it and, with a mouse, the
+ * magnifying glass (which shows a whole read line when over one).
+ */
 export function ViewerPicture({
   mode,
   vb,
@@ -211,31 +216,41 @@ export function ViewerPicture({
   onLine,
 }: ViewerPictureProps) {
   return (
-    <svg
+    <Magnifier
+      width={content.width}
+      height={content.height}
+      view={{ x: vb.x, y: vb.y, w: vb.w, h: vb.h }}
       className="receipt-viewer__svg"
-      viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-      preserveAspectRatio="xMidYMid meet"
-      // An image hides its children from screen readers: with line buttons it is a group.
-      role={lineRects.length > 0 && onLine !== undefined ? 'group' : 'img'}
-      aria-label={altText}
-      data-testid="receipt-viewer-svg"
+      label={altText}
+      testId="receipt-viewer-svg"
+      lines={lineRects.flatMap(({ boxes }) => boxes.slice(0, 1))}
+      overlay={
+        <>
+          {mode === 'original' && ready !== null ? (
+            <PaperOutline ready={ready} content={content} />
+          ) : null}
+          {lineRects.map(({ line, boxes }) =>
+            boxes.map((b, k) => (
+              <LineRect
+                key={`${line.key}-${k}`}
+                line={line}
+                box={b}
+                first={k === 0}
+                onLine={onLine}
+              />
+            )),
+          )}
+        </>
+      }
     >
       {mode === 'original' ? <FullImage url={originalUrl} content={content} /> : null}
-      {mode === 'original' && ready !== null ? (
-        <PaperOutline ready={ready} content={content} />
-      ) : null}
       {mode === 'processed' ? <FullImage url={processedUrl} content={content} /> : null}
       {mode === 'joined'
         ? joined.map((s) => (
             <JoinedStrip key={s.page} picture={s.picture} y={s.y} height={s.height} />
           ))
         : null}
-      {lineRects.map(({ line, boxes }) =>
-        boxes.map((b, k) => (
-          <LineRect key={`${line.key}-${k}`} line={line} box={b} first={k === 0} onLine={onLine} />
-        )),
-      )}
-    </svg>
+    </Magnifier>
   );
 }
 
@@ -247,37 +262,44 @@ interface ModeButtonsProps {
   onMode: (mode: ViewerMode) => void;
 }
 
-/** Original, processed (or as sent) and joined. */
+/** Original, processed (or as sent) and joined, as the shared segmented row. */
 export function ModeButtons({ mode, hasOriginal, hasJoined, sent, onMode }: ModeButtonsProps) {
-  const button = (m: ViewerMode, label: string) => (
-    <button
-      type="button"
-      className="receipt-viewer__button"
-      aria-pressed={mode === m}
-      onClick={() => onMode(m)}
-    >
-      {label}
-    </button>
-  );
+  const options: ViewerMode[] = [
+    ...(hasOriginal ? (['original'] as const) : []),
+    'processed',
+    ...(hasJoined ? (['joined'] as const) : []),
+  ];
+  const names: Record<ViewerMode, string> = {
+    original: v.original,
+    processed: sent ? v.sent : v.processed,
+    joined: v.joined,
+  };
   return (
-    <div className="receipt-viewer__modes" role="group" aria-label={v.modes}>
-      {hasOriginal ? button('original', v.original) : null}
-      {button('processed', sent ? v.sent : v.processed)}
-      {hasJoined ? button('joined', v.joined) : null}
-    </div>
+    <Segments
+      label={v.modes}
+      options={options}
+      value={mode}
+      name={(m) => names[m]}
+      className="receipt-viewer__modes"
+      onChange={onMode}
+    />
   );
 }
 
 export function ZoomButtons({ zoom, fit }: { zoom: (factor: number) => void; fit: () => void }) {
   return (
-    <div className="receipt-viewer__zoom">
-      <button type="button" className="receipt-viewer__button" onClick={() => zoom(1 / ZOOM_STEP)}>
+    <div className="zoom-view__row">
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={() => zoom(1 / ZOOM_STEP)}
+      >
         {v.zoomOut}
       </button>
-      <button type="button" className="receipt-viewer__button" onClick={fit}>
+      <button type="button" className="button button--secondary" onClick={fit}>
         {v.zoomReset}
       </button>
-      <button type="button" className="receipt-viewer__button" onClick={() => zoom(ZOOM_STEP)}>
+      <button type="button" className="button button--secondary" onClick={() => zoom(ZOOM_STEP)}>
         {v.zoomIn}
       </button>
     </div>
@@ -295,21 +317,21 @@ export function PhotoNav({
   go: (next: number) => void;
 }) {
   return (
-    <div className="receipt-viewer__nav">
+    <div className="zoom-view__row">
       <button
         type="button"
-        className="receipt-viewer__button"
+        className="button button--secondary"
         disabled={index === 0}
         onClick={() => go(index - 1)}
       >
         {v.previous}
       </button>
-      <p className="receipt-viewer__counter" aria-live="polite">
+      <p className="zoom-view__counter" aria-live="polite">
         {v.counter(index + 1, total)}
       </p>
       <button
         type="button"
-        className="receipt-viewer__button"
+        className="button button--secondary"
         disabled={index >= total - 1}
         onClick={() => go(index + 1)}
       >

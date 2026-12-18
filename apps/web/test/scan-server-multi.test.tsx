@@ -195,9 +195,14 @@ describe('capture with a server that reads one photo', () => {
     await serverAnswers();
     await expectScanned();
     expect(sent()).toEqual([['a.jpg']]);
-    // No photo panel and no "n photos" for a one photo server.
-    expect(photosRow()).toBeNull();
+    // No Photos sheet and no "n photos" note for a one photo server: the Photos row shows the
+    // photo as it was sent.
     expect(serverPhotosNote(1)).toBeNull();
+    const row = photosRow();
+    expect(row).not.toBeNull();
+    await userEvent.click(row as HTMLElement);
+    expect(screen.getByRole('dialog', { name: en.pictures.viewer.titleSent })).toBeVisible();
+    expect(screen.queryByRole('button', { name: en.attachments.viewer.enlarge })).toBeNull();
   });
 
   it('takes the same path when the status has no photo fields (an older server)', async () => {
