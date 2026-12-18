@@ -70,10 +70,10 @@
   cursor: pointer;
 }
 
-/* A label line whose pill is hidden (the Items tab has no "Preset ▾") keeps the pill's height, so
-   the card below stays put as the tabs switch. */
-.section-label__line:has(> .section-label:only-child) {
-  min-height: 28px;
+/* Where the Items tab hides "Preset ▾": the pill's height, so the card below stays put as the tabs
+   switch. Only the Split card: other label lines (Paid by) keep their own height. */
+.split-card__preset-space {
+  height: 28px;
 }
 
 .split-card__preset[aria-expanded='true'] {
