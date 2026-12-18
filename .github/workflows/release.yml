@@ -1,16 +1,24 @@
 name: Release
 
-# Pushing a version tag such as v0.2 or v0.2.0-rc.1 makes a release. This workflow then runs every
-# CI check, the slow checks that are too long for each pull request (mutation testing of the money
-# logic, Lighthouse), builds the web app and the three images, and publishes the GitHub release of
-# that tag with the notes and the built files. The badges workflow then updates the README badges.
-# Run it by hand (Actions, Release, Run workflow) for the checks only, on any branch, with no release.
+# Makes a release in one run: start it by hand on main (Actions, Release, Run workflow) with a
+# version such as 0.4.2. It runs every CI check, the slow checks that are too long for each pull
+# request (mutation testing of the money logic, Lighthouse), builds the web app and the three
+# images, and only when all of them pass creates the tag v<version> on the checked commit and
+# publishes its GitHub release with the notes and the built files. A red run makes no tag, so the
+# version stays free for the next try. The badges workflow then updates the README badges.
+# With no version it runs the checks only, on any branch. A pushed v* tag still makes a release of
+# that tag, as before.
 # Steps and what to do when a check fails: docs/guide/developer-guide.md, section 11.
 
 on:
   push:
     tags: ['v[0-9]*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, such as 0.4.2 or 0.5.0-rc.1 (empty: checks only, no release)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -20,33 +28,62 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
       prerelease: ${{ steps.check.outputs.prerelease }}
       release: ${{ steps.check.outputs.release }}
     steps:
-      - name: Read the version from the tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+          sparse-checkout-cone-mode: false
+
+      - name: Read the version
         id: check
         env:
+          EVENT: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
           SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "$REF_TYPE" != tag ]; then
-            # A run by hand checks only. Its images are named after the commit.
+          if [ "$REF_TYPE" = tag ]; then
+            TAG="$REF_NAME"
+          elif [ "$EVENT" = workflow_dispatch ] && [ -n "$INPUT_VERSION" ]; then
+            if [ "$REF_NAME" != main ]; then
+              echo "A release is made from main only; this run is on '$REF_NAME'." >&2
+              exit 1
+            fi
+            TAG="v${INPUT_VERSION#v}"
+            if [ ! -f "docs/releases/${TAG#v}.md" ]; then
+              echo "Write and merge the notes docs/releases/${TAG#v}.md first." >&2
+              exit 1
+            fi
+            if gh api "repos/$REPO/git/ref/tags/$TAG" --silent 2>/dev/null; then
+              echo "The tag $TAG already exists. Tags never move: pick the next version." >&2
+              exit 1
+            fi
+          else
+            # A run by hand with no version checks only. Its images are named after the commit.
             echo "version=dev-${SHA:0:10}" >> "$GITHUB_OUTPUT"
             echo release=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
           pattern='^v[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'
           if ! [[ "$TAG" =~ $pattern ]]; then
-            echo "Tag '$TAG' is not like v0.2, v0.2.0 or v0.2.0-rc.1." >&2
+            echo "Version '${TAG#v}' is not like 0.2, 0.2.0 or 0.2.0-rc.1." >&2
             exit 1
           fi
           VERSION="${TAG#v}"
           {
             echo "version=$VERSION"
+            echo "tag=$TAG"
             echo release=true
             case "$VERSION" in *-*) echo prerelease=true ;; *) echo prerelease=false ;; esac
           } >> "$GITHUB_OUTPUT"
+          echo "Release $TAG of $SHA once every check passes." >> "$GITHUB_STEP_SUMMARY"
 
   # Every check of the CI workflow, with both themes of the design check (e2e spec 49) and the
   # board pictures check, which a pull request runs only in part.
@@ -276,7 +313,8 @@ jobs:
           fail: false
           jobSummary: true
 
-  # Publishes the release of the pushed tag once every check passed. The notes are
+  # Publishes the release once every check passed. A run by hand creates the tag here, on the
+  # commit that was checked; a pushed tag is used as it is. The notes are
   # docs/releases/<version>.md when it exists, then the list of merged pull requests since the
   # last release. The files: the three images and their SBOMs, the built web app, the slow check
   # reports and the licence report. Each file gets a signed build provenance attestation.
@@ -320,13 +358,25 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ needs.version.outputs.tag }}
+          SHA: ${{ github.sha }}
           VERSION: ${{ needs.version.outputs.version }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           notes="docs/releases/${VERSION}.md"
           if [ ! -f "$notes" ]; then notes="$(mktemp)"; fi
-          set -- --verify-tag --title "Balance $TAG" --notes-file "$notes" --generate-notes
+          set -- --title "Balance $TAG" --notes-file "$notes" --generate-notes
+          if [ "$REF_TYPE" = tag ]; then
+            set -- "$@" --verify-tag
+          else
+            # gh would reuse a tag made meanwhile and ignore --target, so check again first.
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent 2>/dev/null; then
+              echo "The tag $TAG was made while this run checked. Tags never move." >&2
+              exit 1
+            fi
+            set -- "$@" --target "$SHA"
+          fi
           if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
           gh release create "$TAG" "$@" assets/*
           gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
@@ -343,4 +393,4 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/design-pictures.yml
     with:
-      label: ${{ github.ref_name }}
+      label: ${{ needs.version.outputs.tag }}

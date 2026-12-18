@@ -539,19 +539,21 @@ The e2e jobs print their failed tests and steps as one line of JSON, `E2E_FAILUR
 
 ## 11. Making a release
 
-A release is a version tag. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.2.md` for the tag `v0.2`, and merge them. Then tag the commit on `main` and push the tag:
+A release takes one run of the Release workflow. Write the notes in `docs/releases/<version>.md` first, for example `docs/releases/0.4.2.md` for `v0.4.2`, and merge them. Then start the workflow on `main` with the version: open Actions, then Release, then Run workflow, and type the version, or run:
 
 ```bash
-git switch main && git pull
-git tag -a v0.2 -m "Balance v0.2"
-git push origin v0.2
+gh workflow run release.yml --repo Altirix/balance --ref main -f version=0.4.2
 ```
 
-The tag starts the Release workflow. Its name is `v` and then a version such as `0.2`, `0.2.1`, or `0.2.0-rc.1` for a pre-release.
+The version is a number such as `0.2`, `0.2.1`, or `0.2.0-rc.1` for a pre-release. The run checks the commit `main` is on when it starts. Only when every check passes does it create the tag `v<version>` on that commit and publish the release. A failed run makes no tag, so the same version can be used again after the fix.
+
+The `version` job stops the run at once when the run is not on `main`, the notes file is missing, or the tag already exists.
+
+Pushing a `v*` tag yourself still works: the run then checks and releases that tag's commit.
 
 | Job | What it does |
 |---|---|
-| `version` | Reads the version from the tag and checks its format. |
+| `version` | Reads the version (from the input or the pushed tag) and checks its format, the notes file and that the tag is new. |
 | `ci` | Runs every job of the CI workflow, with both themes of spec 49 and the board pictures check. |
 | `database` | Runs the Database workflow: migrations on Postgres 17 and 19, and the major upgrade. |
 | `mutation` | Runs every mutation shard of section 10.4 (`stryker.shards.json`) at the same time. |
@@ -559,7 +561,7 @@ The tag starts the Release workflow. Its name is `v` and then a version such as 
 | `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. Scans each image with Trivy and writes its SBOM (section 10.8). |
 | `secrets-history` | Runs gitleaks over every commit. |
 | `links` | Checks the links of the docs. A broken link is a warning in the job summary and does not stop the release. |
-| `release` | Publishes the GitHub release of the tag, once every check passed. Attests where each file was built. |
+| `release` | Once every check passed, creates the tag (run by hand) and publishes its GitHub release. Attests where each file was built. |
 
 The release notes are `docs/releases/<version>.md`, then the list of pull requests merged since the last release. The release holds these files:
 
@@ -578,9 +580,9 @@ After the run, the Badges workflow updates the mutation and Lighthouse badges of
 
 After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs`, `pnpm design:parts` and `pnpm design:boards`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
 
-When a check fails, no release is made. Fix it on `main`, then push a new tag with the next patch version. Do not move a pushed tag.
+When a check fails, no release and no tag are made. Fix it on `main` and run the workflow again with the same version. A tag that exists never moves: a fix after a release ships as the next patch version.
 
-To run every check with no release, open Actions, then Release, then Run workflow, on any branch. The reports and the built files are artifacts of the run.
+To run every check with no release, run the workflow with the version left empty, on any branch. The reports and the built files are artifacts of the run.
 
 ### 11.1 A faster machine for mutation testing
 
