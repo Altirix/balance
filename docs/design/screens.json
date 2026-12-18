@@ -3369,6 +3369,24 @@
       }
     },
     {
+      "id": "drop-data",
+      "route": "/more/export",
+      "state": "a file dragged over More's pages: the drop restores a backup or imports a CSV",
+      "boards": {
+        "light": "DropData",
+        "dark": "DropDataDark"
+      }
+    },
+    {
+      "id": "drop-receipt",
+      "route": "/expenses",
+      "state": "a file dragged over Expenses or Balances: the drop scans the receipt",
+      "boards": {
+        "light": "DropReceipt",
+        "dark": "DropReceiptDark"
+      }
+    },
+    {
       "id": "print-summary",
       "route": "/more/export/print",
       "boards": {

@@ -1,6 +1,6 @@
 // eslint-disable-next-line no-restricted-imports -- the drop listeners sit on the window, outside React
 import { useEffect } from 'react';
-import { matchPath, useLocation } from '../../app/router';
+import { useLocation } from '../../app/router';
 import { ReceiptIcon, UploadIcon } from '../../components/icons';
 import { useGroupSession } from '../../group/session';
 import { createStore } from '../../state/create-store';
@@ -25,7 +25,8 @@ type DropKind = 'data' | 'receipt';
 
 /** The person's pick: data files only on More's pages; receipts on the Balances and Expenses tabs. */
 function dropKindOf(pathname: string): DropKind | null {
-  if (matchPath('/more/*', pathname) !== null || pathname === '/more') return 'data';
+  // matchPath has no wildcard: More's pages are /more and anything under it.
+  if (pathname === '/more' || pathname.startsWith('/more/')) return 'data';
   if (pathname === '/group' || pathname === '/expenses') return 'receipt';
   return null;
 }

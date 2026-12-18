@@ -82,6 +82,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Recurring](#recurring) (6)
 - [Settings](#settings) (6)
 - [Export](#export) (1)
+- [Drop](#drop) (2)
 - [Print](#print) (1)
 - [Import](#import) (6)
 - [Not](#not) (1)
@@ -1851,6 +1852,28 @@ Route `/more/export`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/Export.png" width="320" alt="Board Export"></td><td><img src="app/light/mobile/export.webp" width="320" alt="App, export, light"></td><td>3.8%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExportDark.png" width="320" alt="Board ExportDark"></td><td><img src="app/dark/mobile/export.webp" width="320" alt="App, export, dark"></td><td>3.6%</td></tr>
+</table>
+
+## Drop
+
+### drop-data
+
+Route `/more/export` · a file dragged over More's pages: the drop restores a backup or imports a CSV
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DropData.png" width="320" alt="Board DropData"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DropDataDark.png" width="320" alt="Board DropDataDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### drop-receipt
+
+Route `/expenses` · a file dragged over Expenses or Balances: the drop scans the receipt
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DropReceipt.png" width="320" alt="Board DropReceipt"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DropReceiptDark.png" width="320" alt="Board DropReceiptDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Print

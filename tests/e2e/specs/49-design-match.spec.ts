@@ -138,6 +138,31 @@ async function openSettings(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'More' }).waitFor();
 }
 
+/**
+ * Starts dragging a file over the window, as the browser does, so the drop card shows. The undo
+ * ends the drag outside the window, so nothing opens.
+ */
+async function dragOver(page: Page, name: string, type: string): Promise<() => Promise<void>> {
+  const drag = (eventType: 'dragenter' | 'dragleave') =>
+    page.evaluate(
+      ([kind, fileName, fileType]) => {
+        const data = new DataTransfer();
+        data.items.add(new File(['x'], fileName, { type: fileType }));
+        const target = document.getElementById('main') ?? document.body;
+        target.dispatchEvent(
+          new DragEvent(kind, { bubbles: true, cancelable: true, dataTransfer: data }),
+        );
+      },
+      [eventType, name, type] as const,
+    );
+  await drag('dragenter');
+  await expect(page.locator('.drop-files')).toBeVisible();
+  return async () => {
+    await drag('dragleave');
+    await expect(page.locator('.drop-files')).toHaveCount(0);
+  };
+}
+
 /** Your data › Splitwise or Settle Up: the row opens the file picker, and the file the import. */
 async function importFile(page: Page, path: string): Promise<void> {
   await moreLink(page, 'Your data');
@@ -715,6 +740,16 @@ const REACH: Record<string, Reach> = {
   },
   export: async (page) => {
     await moreLink(page, 'Your data');
+  },
+  // A file dragged over More's pages: the drop restores a backup or imports a CSV.
+  'drop-data': async (page) => {
+    await moreLink(page, 'Your data');
+    return dragOver(page, 'payments.csv', 'text/csv');
+  },
+  // A file dragged over Expenses (or Balances): the drop scans the receipt.
+  'drop-receipt': async (page) => {
+    await tab(page, 'Expenses');
+    return dragOver(page, 'receipt.jpg', 'image/jpeg');
   },
   'print-summary': async (page) => {
     await moreLink(page, 'Your data');
