@@ -357,10 +357,10 @@ test('on a wide window Back leads the header in one slot, and the group name sta
   expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
 
   await page.goto('/group');
-  // A tab's Back goes up to the group list, from the same slot.
-  const groupsBack = header.getByRole('link', { name: 'Back to your groups' });
-  await expect(groupsBack).toBeVisible();
-  expect((await groupsBack.boundingBox())?.x).toBe(backBox!.x);
+  // A tab's Back (to the previous screen) sits in the same slot.
+  const tabBack = header.getByRole('link', { name: 'Back to previous screen' });
+  await expect(tabBack).toBeVisible();
+  expect((await tabBack.boundingBox())?.x).toBe(backBox!.x);
   const topLevel = await group.boundingBox();
   // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
   const title = header.locator('.page-header__title').filter({ visible: true });

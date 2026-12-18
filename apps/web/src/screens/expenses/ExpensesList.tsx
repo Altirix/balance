@@ -55,7 +55,7 @@ export function Expenses() {
   if (ctx === null) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.expenses} groupsBack />
+        <PageHeader title={t.common.expenses} tabBack />
       </section>
     );
   }
@@ -118,7 +118,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   if (rows.length === 0 && payments.length === 0) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.expenses} groupsBack />
+        <PageHeader title={t.common.expenses} tabBack />
         <EmptyState
           icon={<ReceiptIcon className="icon" />}
           title={s.empty}
@@ -136,7 +136,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     <section aria-labelledby="screen-title" aria-busy={typed !== query}>
       <PageHeader
         title={t.common.expenses}
-        groupsBack
+        tabBack
         action={
           <ChildLink
             className="icon-button icon-button--framed header-add"
