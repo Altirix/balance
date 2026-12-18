@@ -189,6 +189,9 @@ jobs:
           outputs: type=docker,dest=balance-${{ matrix.target }}.tar
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+          # A new value each run, so the cached `apk upgrade` layer is never reused: the image
+          # gets the Alpine fixes of the day it is built, which the scan below expects.
+          build-args: PACKAGES_FRESH=${{ github.run_id }}
 
       # Fails on a high or critical vulnerability that has a fix. The SBOM lists every package of
       # the image, and a release attaches it. Trivy is pinned in tools/ci/audit/compose.yaml.
