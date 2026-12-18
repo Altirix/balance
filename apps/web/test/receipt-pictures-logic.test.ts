@@ -25,7 +25,7 @@ import {
   type SavePictureDeps,
   type SavePictures,
 } from '../src/features/scan/save';
-import { boxInCrop, peekRect, peekSide } from '../src/features/receipt-pictures/peek';
+import { boxInCrop, PLACES_CONTEXT, peekRect, peekSide } from '../src/features/receipt-pictures/peek';
 import {
   clampView,
   fitView,
@@ -586,6 +586,16 @@ describe('peek and viewer geometry', () => {
     expect(inCrop.y).toBeGreaterThan(0);
     const edge = peekRect({ x0: 0, y0: 0, x1: 1, y1: 0.01 }, undefined, 900, 1800);
     expect(edge.y).toBe(0);
+  });
+
+  it('shows the neighbouring lines for one place of an item read in several', () => {
+    // A line 1% of the picture high: its place shows a line's height and more above and below.
+    const line = { x0: 0.1, y0: 0.5, x1: 0.9, y1: 0.51 };
+    const own = peekRect(line, undefined, 900, 1800);
+    const place = peekRect(line, undefined, 900, 1800, PLACES_CONTEXT);
+    expect(place.h).toBeGreaterThan(own.h);
+    expect(0.5 * 1800 - place.y).toBeGreaterThanOrEqual(2 * 0.01 * 1800);
+    expect(place.y + place.h - 0.51 * 1800).toBeGreaterThanOrEqual(2 * 0.01 * 1800);
   });
 
   it('opens above the row when there is room, else below', () => {

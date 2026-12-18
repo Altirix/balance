@@ -6,6 +6,7 @@ import { parseAmountText } from '../../features/expenses/money-input';
 import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { partsOf } from '../../features/scan/combine';
 import { t } from '../../i18n';
+import { PLACES_CONTEXT } from '../../features/receipt-pictures/peek';
 import { PlaceSwipe } from '../expenses/PlaceSwipe';
 
 /**
@@ -14,7 +15,7 @@ import { PlaceSwipe } from '../expenses/PlaceSwipe';
  */
 export function ItemPlaces(props: {
   line: ItemLineDraft;
-  peekOf: (place: ItemLineDraft) => ReactNode;
+  peekOf: (place: ItemLineDraft, context?: number) => ReactNode;
   onSplitOff: (place: ItemLineDraft) => void;
   onSplitAll: () => void;
   /** Desktop: the place shown is kept by the screen, for the photo pane. */
@@ -26,7 +27,7 @@ export function ItemPlaces(props: {
   return (
     <PlaceSwipe
       count={places.length}
-      peekAt={(i) => props.peekOf(placeAt(i))}
+      peekAt={(i) => props.peekOf(placeAt(i), places.length > 1 ? PLACES_CONTEXT : undefined)}
       {...(props.desk === undefined
         ? {}
         : {

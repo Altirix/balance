@@ -9,6 +9,7 @@ import {
 import { t } from '../../i18n';
 import { positionBoxes } from '../../features/scan/keep-pictures';
 import type { ViewerLine, ViewerPhoto } from '../../features/receipt-pictures/viewer';
+import { PLACES_CONTEXT } from '../../features/receipt-pictures/peek';
 import { PlaceSwipe } from '../expenses/PlaceSwipe';
 import { PeekCanvas, type PeekTarget } from './LinePeek';
 import { ReceiptViewer } from './ReceiptViewer';
@@ -50,7 +51,12 @@ export function StoredPlaces(props: {
       count={places.length}
       peekAt={(i) => {
         const target = storedPeekTarget(pictures, places[i]);
-        return target === null ? null : <PeekCanvas target={target} />;
+        if (target === null) return null;
+        return (
+          <PeekCanvas
+            target={places.length > 1 ? { ...target, context: PLACES_CONTEXT } : target}
+          />
+        );
       }}
     />
   );

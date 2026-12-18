@@ -23,6 +23,11 @@ export interface PixelRect {
 
 /** Context kept above and below the line, as a share of the line's height (at least). */
 const PEEK_CONTEXT = 0.9;
+/**
+ * Context for one place of an item read in several (its item sheet's swipe): about a line above
+ * and below, so each place shows its neighbours and a swipe visibly moves to another place.
+ */
+export const PLACES_CONTEXT = 2.4;
 /** Least context above and below, as a share of the picture width (a short line on a tall strip). */
 const PEEK_MIN_CONTEXT = 0.035;
 /** Room left and right of the line, as a share of the picture width. */
@@ -37,10 +42,11 @@ export function peekRect(
   coupon: NormBox | undefined,
   width: number,
   height: number,
+  share = PEEK_CONTEXT,
 ): PixelRect {
   const all = coupon === undefined ? box : unionBox(box, coupon);
   const lineHeight = (all.y1 - all.y0) * height;
-  const context = Math.max(lineHeight * PEEK_CONTEXT, PEEK_MIN_CONTEXT * width);
+  const context = Math.max(lineHeight * share, PEEK_MIN_CONTEXT * width);
   const side = PEEK_SIDE * width;
   const x0 = Math.max(0, all.x0 * width - side);
   const x1 = Math.min(width, all.x1 * width + side);
