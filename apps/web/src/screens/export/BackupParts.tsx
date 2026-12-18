@@ -1,5 +1,66 @@
-import { Card, FileRow, Rows } from '../../components/Card';
+import type { ComponentType } from 'react';
+import { Card, FileRow, Row, Rows } from '../../components/Card';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { formatSigned } from '../../features/currency/format';
 import { t } from '../../i18n';
+
+type RowIcon = ComponentType<{ className?: string }>;
+
+/** One fact of a restore card: its mark (null keeps the slot empty), name and value. */
+export type Fact = readonly [Icon: RowIcon | null, label: string, value: string | number];
+
+/** Empty mark: keeps a row with no fitting icon in line with the rows that have one. */
+function NoIcon() {
+  return <span className="more__row-icon" aria-hidden="true" />;
+}
+
+/** A card of counts with a line icon each ("In the file", "Replaced in …"). */
+export function FactsCard({
+  id,
+  title,
+  facts,
+}: {
+  id: string;
+  title: string;
+  facts: readonly Fact[];
+}) {
+  return (
+    <Card id={id} title={title}>
+      <Rows>
+        {facts.map(([Icon, label, value]) => (
+          <Row key={label} Icon={Icon ?? NoIcon} label={label}>
+            {value}
+          </Row>
+        ))}
+      </Rows>
+    </Card>
+  );
+}
+
+interface BalancesAfterProps {
+  title: string;
+  currency: string;
+  rows: readonly { memberId: string; name: string; tone: number; amount: number }[];
+}
+
+/** Balances once the restore is in: each member with their toned avatar, as on Balances. */
+export function BalancesAfterCard({ title, currency, rows }: BalancesAfterProps) {
+  return (
+    <Card id="restore-balances" title={title}>
+      <Rows label={title}>
+        {rows.map((row) => (
+          <Row
+            key={row.memberId}
+            lead={<MemberAvatar name={row.name} index={row.tone} size="row" />}
+            label={row.name}
+          >
+            <span className="split-line__amount">{formatSigned(row.amount, currency)}</span>
+          </Row>
+        ))}
+      </Rows>
+    </Card>
+  );
+}
 
 interface PickStepProps {
   /** What the restore does, under the file card. */

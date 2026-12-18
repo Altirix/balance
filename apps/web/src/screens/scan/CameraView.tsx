@@ -32,6 +32,7 @@ import {
 } from './camera-text';
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import { Notice } from '../../components/Notice';
+import { ProgressBar } from '../../components/ProgressBar';
 
 interface CameraViewProps {
   /** Most photos (`SCAN_MAX_PHOTOS`). */
@@ -246,12 +247,7 @@ function LiveView({
         <LastPiece piece={last} n={pieces.length} />
       ) : null}
       {showProgress ? (
-        <progress
-          className="scan-progress"
-          aria-label={c.progressLabel}
-          max={100}
-          value={Math.round((scanner.progress ?? 0) * 100)}
-        />
+        <ProgressBar label={c.progressLabel} value={Math.round((scanner.progress ?? 0) * 100)} />
       ) : null}
       <p className="sr-only" role="status" data-testid="camera-event">
         {eventText(scanner.event)}

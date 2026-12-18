@@ -44,10 +44,10 @@ export async function openTab(
 }
 
 /**
- * A screen's own Back (up to its parent), not the tabs' "Back to your groups" (up to the group
- * list).
+ * A screen's own Back (up to its parent), not the tabs' "Back to previous screen" (a step back in
+ * the history).
  */
-export const SCREEN_BACK = /^Back(?! to your groups)/;
+export const SCREEN_BACK = /^Back(?! to previous screen)/;
 
 /**
  * Leaves a full-screen sheet (Add expense, Edit expense, Settle up, D44) with its Back control.

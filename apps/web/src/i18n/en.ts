@@ -51,7 +51,7 @@ const eager = {
     back: 'Back',
     backToBalances: 'Back to balances',
     backToExpenses: 'Back to expenses',
-    backToGroups: 'Back to your groups',
+    backToPrevious: 'Back to previous screen',
     backToYourData: 'Back to your data',
     balance: 'Balance',
     balances: 'Balances',

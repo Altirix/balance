@@ -1,9 +1,13 @@
-import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
+import { Suspense, useState, type ComponentProps, type ReactNode } from 'react';
+import { partOnUse } from '../../app/lazy';
 import { useWide } from '../../features/layout/wide';
 import '../../styles/scan-desk.css';
 
-// Wide windows only: the whole receipt beside the list loads with the first wide view.
-const ReceiptPane = lazy(() => import('./ReceiptPane'));
+// Wide windows only: the whole receipt beside the list, fetched with this screen so the panel
+// moves in with it.
+const ReceiptPane = partOnUse(() => import('./ReceiptPane'));
+// A failed fetch is tried again when the part draws.
+ReceiptPane.preload().catch(() => undefined);
 
 type PaneProps = ComponentProps<typeof ReceiptPane>;
 

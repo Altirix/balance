@@ -362,6 +362,8 @@ jobs:
           # light theme, and dark only for the boards it changes, which keeps the slowest test
           # short; main and a release score both themes on every screen.
           DESIGN_THEMES: ${{ github.event_name == 'pull_request' && 'light' || 'light,dark' }}
+          # Spec 52 walks the screen moves on a wide window; the release gate walks the phone too.
+          TRANSITIONS_SWEEP: ${{ github.event_name == 'pull_request' && 'quick' || 'full' }}
           DESIGN_DARK_BOARDS: ${{ steps.changed-boards.outputs.boards }}
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 

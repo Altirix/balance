@@ -9,6 +9,7 @@ import {
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
+import { memberTones } from '../../group/local';
 import { livePhotoRecords } from './backup';
 import { keepCommittedBatches } from './json';
 
@@ -292,6 +293,7 @@ function buildPreview(
 ) {
   const expenses = Object.values(state.expenses).filter((e) => !e.deleted);
   const payments = Object.values(state.settlements).filter((p) => !p.deleted);
+  const tones = memberTones(state);
   const dates = [
     ...expenses.map((e) => e.data.expense_date),
     ...payments.map((p) => p.data.settled_date),
@@ -308,6 +310,7 @@ function buildPreview(
     balances: [...balances].map(([memberId, amount]) => ({
       memberId,
       name: state.members[memberId]?.data.name ?? '?',
+      tone: tones.get(memberId) ?? 0,
       amount,
     })),
   };

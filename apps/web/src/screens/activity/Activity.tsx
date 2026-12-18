@@ -32,7 +32,7 @@ import { ListSection, RemovalDialog, RollbackDialog, UndoShell } from './UndoDia
 import { EmptyState } from '../../components/EmptyState';
 import { ActivityIcon } from '../../components/icons';
 import { useWide } from '../../features/layout/wide';
-import { swapContent } from '../../app/screen-move';
+import { swapContent, swapSide } from '../../app/screen-move';
 
 /** Entries that the feed renders first, and how many more load as its end nears the screen. */
 const PAGE_SIZE = 50;
@@ -109,7 +109,7 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <PageHeader title={t.common.activity} groupsBack />
+      <PageHeader title={t.common.activity} tabBack />
       <FilterPills
         filter={filter}
         onPick={(key) =>
@@ -278,7 +278,8 @@ function usePick(shown: readonly { key: string }[]) {
   const wide = useWide();
   const [picked, setPicked] = useState<string | null>(null);
   const current = shown.some((e) => e.key === picked) ? picked : (shown[0]?.key ?? null);
-  return (key: string) => (wide ? { on: key === current, set: () => setPicked(key) } : undefined);
+  return (key: string) =>
+    wide ? { on: key === current, set: () => swapSide(() => setPicked(key)) } : undefined;
 }
 
 /** The filter pills above the log; a pick fades the list over to the new one. */

@@ -24,7 +24,7 @@ import { useLocation } from '../../app/router';
 import { useWide } from '../../features/layout/wide';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
-import { GroupsBack } from '../../components/GroupsBack';
+import { TabBack } from '../../components/TabBack';
 import { EmptyState } from '../../components/EmptyState';
 import { ChartIcon } from '../../components/icons';
 import { PeriodControl } from '../../components/PeriodControl';
@@ -80,7 +80,7 @@ export function Summary() {
   return (
     <section aria-labelledby="screen-title" className="summary">
       <ScreenBar>
-        <GroupsBack />
+        <TabBack />
         <p className="app-brand">
           <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
