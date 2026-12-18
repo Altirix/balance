@@ -34,6 +34,7 @@ import { preloaded } from '../../app/lazy';
 import { downloadBlob, fileNamePart } from '../../features/export/download';
 import { canFetch, isPdf, photoItems, usePhotoFile, type Item } from './usePhotoFile';
 import { usePdfPage } from './usePdfPage';
+import { MagnifiedPicture } from './MagnifiedPicture';
 import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
@@ -592,14 +593,30 @@ function PhotoPage(props: { item: Item; page: number; onPages: (pages: number) =
     if (drawn.status === 'loading') return <p role="status">{a.pdf.loading}</p>;
     return (
       <div className="photos__pdf">
-        <img src={drawn.url} alt={a.pdf.alt(page + 1, drawn.pages)} />
+        <MagnifiedPicture
+          url={drawn.url}
+          width={drawn.width}
+          height={drawn.height}
+          lines={drawn.lines}
+          alt={a.pdf.alt(page + 1, drawn.pages)}
+          className="photos-sheet__picture"
+        />
         <PdfTag />
       </div>
     );
   }
-  if (file.status === 'ready') {
-    return <img src={file.url} {...{ width, height }} alt={a.viewer.alt} />;
+  if (file.status === 'ready' && width !== null && height !== null) {
+    return (
+      <MagnifiedPicture
+        url={file.url}
+        width={width}
+        height={height}
+        alt={a.viewer.alt}
+        className="photos-sheet__picture"
+      />
+    );
   }
+  if (file.status === 'ready') return <img src={file.url} alt={a.viewer.alt} />;
   if (file.status === 'error') {
     return (
       <div className="stack">

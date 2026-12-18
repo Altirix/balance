@@ -4,6 +4,8 @@ import { useModal } from '../../components/useModal';
 import { WHEEL_ZOOM_STEP, ZOOM_STEP, clampView } from '../../features/receipt-pictures/viewer';
 import { t } from '../../i18n';
 import { usePanZoom } from '../receipt-pictures/useViewer';
+import type { PageLine } from '../../features/attachments/pdf-lines';
+import { MagnifiedPicture } from './MagnifiedPicture';
 import '../../styles/zoom-view.css';
 
 /** Width of the view in its own units, whatever size the picture was drawn at. */
@@ -14,6 +16,8 @@ export interface ZoomPicture {
   url: string;
   width: number;
   height: number;
+  /** Printed lines of a PDF page, as shares of the page, for the magnifier. */
+  lines?: readonly PageLine[];
   alt: string;
 }
 
@@ -116,23 +120,15 @@ export function ZoomView(props: Props) {
               {props.status}
             </p>
           ) : (
-            <svg
+            <MagnifiedPicture
+              url={picture.url}
+              width={content.width}
+              height={content.height}
+              lines={picture.lines}
+              view={vb}
+              alt={picture.alt}
               className="zoom-view__svg"
-              viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label={picture.alt}
-              data-testid="zoom-view-svg"
-            >
-              <image
-                href={picture.url}
-                x={0}
-                y={0}
-                width={content.width}
-                height={content.height}
-                preserveAspectRatio="none"
-              />
-            </svg>
+            />
           )}
         </div>
         <ZoomControls

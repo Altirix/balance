@@ -102,11 +102,12 @@ export function PhotosSheet(props: PhotosSheetProps) {
         onPointerUp={(event) => {
           const moved = event.clientX - (swipeFrom.current ?? event.clientX);
           swipeFrom.current = null;
-          swiped.current = Math.abs(moved) >= SWIPE_PX;
+          // A finger held for the magnifier is not a swipe.
+          swiped.current = !event.defaultPrevented && Math.abs(moved) >= SWIPE_PX;
           if (swiped.current) turn(moved > 0 ? -1 : 1);
         }}
         onClick={(event) => {
-          if (onEnlarge === undefined || swiped.current) return;
+          if (onEnlarge === undefined || swiped.current || event.defaultPrevented) return;
           if ((event.target as Element).closest('button') !== null) return;
           // Focus comes back to Enlarge when the full-screen view closes, as after its press.
           enlarge.current?.focus();

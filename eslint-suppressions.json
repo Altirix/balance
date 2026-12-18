@@ -364,11 +364,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/Magnifier.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/PageHeader.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -1976,11 +1971,6 @@
       "count": 2
     }
   },
-  "apps/web/src/screens/scan/PhotosPanel.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/scan/ReceiptCard.tsx": {
     "@eslint-react/no-array-index-key": {
       "count": 2
@@ -2059,9 +2049,6 @@
   "apps/web/src/screens/scan/ScannedView.tsx": {
     "no-restricted-imports": {
       "count": 2
-    },
-    "react-risk/no-boolean-state-flags": {
-      "count": 1
     },
     "react-risk/no-prop-drilling": {
       "count": 5
