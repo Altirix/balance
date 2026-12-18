@@ -1,4 +1,8 @@
-import { ATTACHMENT_SHA256_HEADER } from '@balance/schema';
+import {
+  ATTACHMENT_SHA256_HEADER,
+  MAX_ATTACHMENT_BYTES,
+  MAX_PDF_ATTACHMENT_BYTES,
+} from '@balance/schema';
 import { apiFetch, ApiError, groupPath, invalidResponse, refusal, type GroupAuth } from './client';
 
 /** One file to upload: the bytes the pipeline made and the hash it computed. */
@@ -45,10 +49,44 @@ export type DownloadFn = (
   signal?: AbortSignal,
 ) => Promise<Blob>;
 
+/** Largest file of any attachment type: a longer download is not an attachment. */
+const MAX_DOWNLOAD_BYTES = Math.max(MAX_ATTACHMENT_BYTES, MAX_PDF_ATTACHMENT_BYTES);
+
+/**
+ * The body of a download as a blob of the type the server gave, read up to `max` bytes. A longer
+ * body (by its `Content-Length`, or as it streams) stops the read and throws a `response` error,
+ * so a broken or hostile server cannot fill the memory with one photo.
+ */
+async function readCapped(response: Response, max: number): Promise<Blob> {
+  const type = response.headers.get('Content-Type') ?? '';
+  if (Number(response.headers.get('Content-Length') ?? 0) > max) {
+    await response.body?.cancel().catch(() => undefined);
+    invalidResponse(response.status);
+  }
+  const chunks: BlobPart[] = [];
+  const reader = response.body?.getReader();
+  let total = 0;
+  try {
+    for (let part = await reader?.read(); part?.done === false; part = await reader?.read()) {
+      total += part.value.length;
+      if (total > max) break;
+      chunks.push(part.value);
+    }
+  } catch {
+    throw new ApiError('network', 0, 'network');
+  }
+  if (total > max) {
+    await reader?.cancel().catch(() => undefined);
+    invalidResponse(response.status);
+  }
+  return new Blob(chunks, { type });
+}
+
 /**
  * `GET /v1/groups/{id}/attachments/{attId}` with headers (never a token in the URL).
  * `cache: 'no-store'` keeps the photo out of the HTTP cache of the browser, which "Leave group"
- * cannot clear (S6). The app keeps its own copy in IndexedDB.
+ * cannot clear (S6). The app keeps its own copy in IndexedDB. The caller checks the type, size
+ * and hash against the event; a body over the largest attachment size is not read at all.
  */
 export const downloadAttachment: DownloadFn = async (groupId, attachmentId, auth, signal) => {
   const response = await apiFetch(groupPath(groupId, 'attachments', attachmentId), {
@@ -58,7 +96,5 @@ export const downloadAttachment: DownloadFn = async (groupId, attachmentId, auth
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) throw await refusal(response);
-  return response.blob().catch(() => {
-    throw new ApiError('network', 0, 'network');
-  });
+  return readCapped(response, MAX_DOWNLOAD_BYTES);
 };
