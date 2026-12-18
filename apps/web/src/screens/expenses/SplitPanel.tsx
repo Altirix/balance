@@ -18,7 +18,7 @@ import { absentLine } from './absent';
 import { AddChips } from './AddChips';
 import { FIELD_IDS } from './expense-form-model';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
-import { AddRow, Card, Tabs } from '../../components/Card';
+import { Card, Tabs } from '../../components/Card';
 import { Notice } from '../../components/Notice';
 
 interface SplitPanelProps {
@@ -168,7 +168,6 @@ export function SplitPanel(props: SplitPanelProps) {
           everyone={props.members.length}
           counts={props.counts}
           tones={props.tones}
-          startOpen={rows.length === 0}
           onAdd={add}
         />
       </Card>
@@ -224,25 +223,19 @@ function MethodTabs(props: {
 }
 
 /**
- * "+ Add a member", then the chips (boards AddExpenseAddPerson, AddExpenseAddMany): "+ Everyone"
- * when two or more can join, each person, and past three, "All N members…", which opens the
- * "Add to the split" sheet.
+ * The chips that add people to the split, always shown like Add a payer (boards
+ * AddExpenseAddPerson, AddExpenseAddMany): "Everyone" when two or three can join, each person,
+ * and past three, "All N members…", which opens the "Add to the split" sheet.
  */
 function AddMembers(props: {
   addable: readonly MemberOption[];
   everyone: number;
   counts: ReadonlyMap<string, number>;
   tones: ReadonlyMap<string, number>;
-  /** A split with nobody in it (a new recurring bill) shows the chips at once. */
-  startOpen: boolean;
   onAdd: (ids: readonly string[]) => void;
 }) {
   const c = t.sheets.split;
-  const [open, setOpen] = useState(props.startOpen);
   if (props.addable.length === 0) return null;
-  if (!open) {
-    return <AddRow label={t.common.addAMember} onClick={() => setOpen(true)} />;
-  }
   return (
     <AddChips
       members={props.addable}

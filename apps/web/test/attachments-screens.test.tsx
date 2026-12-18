@@ -21,7 +21,7 @@ import {
 } from './attachments-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { fileServer } from './file-server';
-import { resetAll } from './helpers';
+import { addEveryoneToSplit, resetAll } from './helpers';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -84,6 +84,7 @@ async function removeFromSheet(n: number, total: number) {
 describe('photos in the add expense form', () => {
   it('stores a picked photo at once, shows a blob thumbnail, and uploads after the expense is saved', async () => {
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await pick();
 
     const thumb = await screen.findByRole('button', { name: a.section.open(1, 1) });
@@ -113,6 +114,7 @@ describe('photos in the add expense form', () => {
   it('saves the expense when the photo cannot upload yet (offline)', async () => {
     fileServer.outOfReach();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await pick();
     await screen.findByRole('button', { name: a.section.open(1, 1) });
     await userEvent.type(screen.getByLabelText(en.common.amount), '9');

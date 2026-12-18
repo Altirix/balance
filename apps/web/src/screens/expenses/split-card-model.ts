@@ -48,6 +48,8 @@ export function splitFooter(
 ): SplitFooter {
   const e = t.sheets.expense;
   if (split.method === 'item') return itemsFooter(split, evaluation, total, currency);
+  // A new expense starts with nobody: Save waits until people are added with the chips.
+  if (split.included.length === 0) return { text: e.noPeople, blocked: true };
   if (amountEmpty) {
     return { text: e.waysNoAmount(split.included.length), blocked: true };
   }

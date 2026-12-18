@@ -12,7 +12,7 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/e
 import { diffLines } from '../src/features/activity/lines';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { chooseOption, resetAll } from './helpers';
+import { addEveryoneToSplit, chooseOption, resetAll } from './helpers';
 import { pickFormDate } from './date-sheet-support';
 import { outboxEvents, seedMember, seedWithDan } from './expenses-support';
 
@@ -106,6 +106,7 @@ describe('add expense with several payers', () => {
   it('changes who paid in place in the same dropdown', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     const paidBy = screen.getByLabelText(en.common.paidBy);
@@ -147,6 +148,7 @@ describe('add expense with several payers', () => {
   it('removing payers down to one gives the plain single payer back', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     await addPayer('Ben');
@@ -171,6 +173,7 @@ describe('add expense with several payers', () => {
   it('shares equally by default with core rounding, and saves as paid equally', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     await addPayer('Ben');
@@ -200,6 +203,7 @@ describe('add expense with several payers', () => {
   it('typing an amount pins that payer, the others share the rest live, and clearing unpins', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     const amount = await screen.findByLabelText(en.common.amount);
     await userEvent.type(amount, '100.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
@@ -252,6 +256,7 @@ describe('add expense with several payers', () => {
   it('with every payer pinned, says what is to go or too much and blocks Save until it adds up', async () => {
     const g = await seedWithDan();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Dinner');
     await addPayer('Ben');
@@ -441,7 +446,8 @@ describe('edit, list, detail and activity with several payers', () => {
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     expect(offeredChips()).toEqual(['Ben', 'Chloe', 'Dan', en.sheets.split.allMembers(5)]);
-    await userEvent.click(screen.getByRole('button', { name: en.sheets.split.allMembers(5) }));
+    const payerChips = within(screen.getByRole('group', { name: en.common.addAPayer }));
+    await userEvent.click(payerChips.getByRole('button', { name: en.sheets.split.allMembers(5) }));
     const sheet = await screen.findByRole('dialog', { name: en.common.addAPayer });
     await userEvent.click(within(sheet).getByRole('checkbox', { name: /Eve/ }));
     await userEvent.click(within(sheet).getByRole('checkbox', { name: /Ben/ }));

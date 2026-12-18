@@ -50,11 +50,11 @@ function draftOn(date: string, payerId: string, participantIds: string[]): Expen
 }
 
 describe('the first draft', () => {
-  it('a new expense is paid by this member and split among those active today', async () => {
+  it('a new expense is paid by this member and starts with nobody in the split', async () => {
     const { state, id } = await flat();
     const draft = startDraft({ state, timeZone: 'Europe/London', memberId: id('Ben') }, null);
     expect(draft.payerId).toBe(id('Ben'));
-    expect(draft.split.included.sort()).toEqual([id('Ana'), id('Ben'), id('Chloe')].sort());
+    expect(draft.split.included).toEqual([]);
     expect(draft.splitTouched).toBe(false);
   });
 
@@ -68,11 +68,10 @@ describe('the first draft', () => {
     const opener = { state, timeZone: 'Europe/London', memberId: id('Ana') };
     expect(startDraft(opener, parked)).toBe(typed);
 
-    // A scan's form takes the typed title once and names everyone active on its date.
+    // A scan's form takes the typed title and people once.
     const scanned = { ...draftOn('2025-10-02', id('Ana'), []), title: '', amount: '12.00' };
     const merged = startDraft(opener, parked, undefined, scanned);
     expect(merged).toMatchObject({ title: 'Taxi', amount: '12.00', date: '2025-10-02' });
-    expect(merged.split.included).toHaveLength(3);
     const again = startDraft(opener, takeParked('k1', groupId), undefined, scanned);
     expect(again.title).toBe('');
 
@@ -94,13 +93,15 @@ describe('changes to the draft', () => {
     expect(patchDraft(picked, { amount: '5.00' }, rules).categoryId).toBe('picked');
   });
 
-  it('a new date includes those active then, unless the split was changed by hand', async () => {
+  it('a new date keeps the people picked, and adds nobody', async () => {
     const { id, rules } = await flat();
-    const draft = draftOn('2025-10-01', id('Ana'), [id('Ana')]);
-    expect(changeDraftDate(draft, '2025-08-01', rules).split.included).toEqual([]);
-    expect(changeDraftDate(draft, '2025-10-05', rules).split.included).toHaveLength(3);
-    const touched = { ...draft, splitTouched: true };
-    expect(changeDraftDate(touched, '2025-10-05', rules).split.included).toEqual([id('Ana')]);
+    const empty = draftOn('2025-10-01', id('Ana'), []);
+    expect(changeDraftDate(empty, '2025-10-05', rules)).toMatchObject({
+      date: '2025-10-05',
+      split: { included: [] },
+    });
+    const one = draftOn('2025-10-01', id('Ana'), [id('Ana')]);
+    expect(changeDraftDate(one, '2025-08-01', rules).split.included).toEqual([id('Ana')]);
   });
 
   it('a preset fills the split, follows the amount, and stops once the split is changed', async () => {
@@ -134,9 +135,9 @@ describe('changes to the draft', () => {
     expect(edited.presetEdited).toBe(true);
     expect(patchDraft(edited, { amount: '60.00' }, rules).split.included).toEqual([g.id('Ben')]);
 
-    // No preset: back to the default split among those active on the date.
+    // No preset: the split starts again with nobody in it.
     const none = chooseDraftPreset(edited, null, rules);
     expect(none).toMatchObject({ presetId: null, presetEdited: false, splitTouched: false });
-    expect(none.split.included).toHaveLength(3);
+    expect(none.split.included).toEqual([]);
   });
 });

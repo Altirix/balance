@@ -16,7 +16,7 @@ import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents, seedWithDan } from './expenses-support';
-import { resetAll } from './helpers';
+import { addEveryoneToSplit, resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
 
 const e = en.expenses;
@@ -122,6 +122,7 @@ describe('expense form in another currency', () => {
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Dinner');
 
@@ -160,6 +161,7 @@ describe('expense form in another currency', () => {
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '12', 'Coffee');
     await user.click(screen.getByRole('button', { name: e.form.save }));
@@ -178,6 +180,7 @@ describe('expense form in another currency', () => {
     await seedRates(YESTERDAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Taxi');
     // Board AddExpenseRateProvisional.
@@ -207,6 +210,7 @@ describe('expense form in another currency', () => {
     await seedWithDan();
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Museum');
 
@@ -256,6 +260,7 @@ describe('expense form in another currency', () => {
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'JPY');
     const amount = await screen.findByLabelText(en.common.amount);
     await user.type(amount, '48.5');
@@ -276,6 +281,7 @@ describe('expense form in another currency', () => {
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'KWD');
     const amount = await screen.findByLabelText(en.common.amount);
     await user.type(amount, '12.3456');
@@ -296,6 +302,7 @@ describe('expense form in another currency', () => {
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
+    await addEveryoneToSplit(user);
     await pickCurrency(user, 'EUR');
     await fillExpense(user, '40', 'Villa');
     await user.click(screen.getByRole('button', { name: e.form.payers.addAsPayer('Ben') }));

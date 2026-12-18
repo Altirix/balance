@@ -12,7 +12,7 @@ import {
   newExpenseDraft,
   type ExpenseDraft,
 } from '../../features/expenses/expense-draft';
-import { defaultParticipantIds, selectableMembers } from '../../features/expenses/members';
+import { selectableMembers } from '../../features/expenses/members';
 import { newSplitDraft, type SplitDraft } from '../../features/expenses/split-draft';
 import { applyPresetToExpense } from '../../features/presets';
 import { dateInZone } from '../../group/events';
@@ -80,22 +80,12 @@ export function startDraft(
   scanDraft?: ExpenseDraft,
 ): ExpenseDraft {
   if (scanDraft === undefined) return parked?.draft ?? initialDraft(opener, expense);
-  if (parked === null || parked.merged === true) return withPeople(opener.state, scanDraft);
+  if (parked === null || parked.merged === true) return scanDraft;
   parkedAdd = { ...parked, merged: true };
-  return withPeople(opener.state, withScan(parked.draft, scanDraft));
+  return withScan(parked.draft, scanDraft);
 }
 
-/**
- * A scan names no one in the split: the Equal, Shares and Exact tabs start with the members
- * active on its date, as a new form does. Who had which item is still chosen in Items.
- */
-function withPeople(state: ProjectionState, draft: ExpenseDraft): ExpenseDraft {
-  if (draft.split.included.length > 0) return draft;
-  const included = defaultParticipantIds(state, draft.date);
-  return { ...draft, split: { ...draft.split, included } };
-}
-
-/** The saved expense, or a new one paid by the member, split among those active today. */
+/** The saved expense, or a new one paid by the member. Its split starts with nobody: who shares an expense is picked, not assumed. */
 function initialDraft(opener: FormOpener, expense?: ExpenseRecord): ExpenseDraft {
   if (expense) return draftFromExpense(expense.data, expense.data.currency);
   const date = dateInZone(opener.timeZone);
@@ -103,11 +93,7 @@ function initialDraft(opener: FormOpener, expense?: ExpenseRecord): ExpenseDraft
   const payerId = selectable.some((m) => m.id === opener.memberId)
     ? opener.memberId
     : (selectable[0]?.id ?? '');
-  return newExpenseDraft({
-    date,
-    payerId,
-    participantIds: defaultParticipantIds(opener.state, date),
-  });
+  return newExpenseDraft({ date, payerId, participantIds: [] });
 }
 
 /** Fields that change what a preset fills in: the preset, the amount, the sign, the date. */
@@ -145,21 +131,16 @@ export function patchDraft(
   return PRESET_INPUTS.some((key) => key in change) ? reapplyPreset(next, rules) : next;
 }
 
-/**
- * A new date. A preset fills the split again; a split changed by hand stays; otherwise the split
- * includes the members active on the new date.
- */
+/** A new date. A preset fills the split again; the people picked stay. */
 export function changeDraftDate(
   draft: ExpenseDraft,
   date: string,
   rules: DraftRules,
 ): ExpenseDraft {
-  if (draft.splitTouched || draft.presetId !== null) return patchDraft(draft, { date }, rules);
-  const included = defaultParticipantIds(rules.state, date);
-  return patchDraft(draft, { date, split: { ...draft.split, included } }, rules);
+  return patchDraft(draft, { date }, rules);
 }
 
-/** A preset chosen, or none: then the default split among the members active on the date. */
+/** A preset chosen, or none: then the split starts again with nobody in it. */
 export function chooseDraftPreset(
   draft: ExpenseDraft,
   presetId: string | null,
@@ -172,7 +153,7 @@ export function chooseDraftPreset(
       presetId: null,
       presetEdited: false,
       splitTouched: false,
-      split: newSplitDraft(defaultParticipantIds(rules.state, draft.date)),
+      split: newSplitDraft([]),
     },
     rules,
   );

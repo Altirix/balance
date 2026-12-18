@@ -21,6 +21,8 @@ export const sheets = {
     exactOver: (gap: string) => `Take off the ${gap} over before saving`,
     /** No valid amount yet. */
     noAmount: 'Enter an amount to see the split.',
+    /** Nobody in the split yet (a new expense): Save waits. */
+    noPeople: 'Add people to the split',
     /** No amount yet, people chosen (board AddExpenseNoAmount): "Split 4 ways · enter the amount". */
     waysNoAmount: (people: number) =>
       `Split ${people} ${people === 1 ? 'way' : 'ways'} · enter the amount`,

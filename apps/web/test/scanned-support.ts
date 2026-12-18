@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { en } from '../src/i18n/en';
-import { expectHeading } from './helpers';
+import { addEveryoneToSplit, expectHeading } from './helpers';
 
 /** The words of the Scanned receipt screen (boards ScanItemsList, ScanItemsClear). */
 export const sc = en.scan.scanned;
@@ -74,6 +74,7 @@ export async function saveScanned(title: string, user = userEvent.setup()): Prom
   await useItems(user);
   await user.type(screen.getByLabelText(en.common.description), title);
   await user.click(screen.getByRole('tab', { name: en.expenses.methods.equal }));
+  await addEveryoneToSplit(user);
   await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
 }
 

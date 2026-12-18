@@ -12,7 +12,7 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
-import { resetAll, expectHeading, chooseOption } from './helpers';
+import { addEveryoneToSplit, resetAll, expectHeading, chooseOption } from './helpers';
 
 afterEach(resetAll);
 
@@ -302,7 +302,8 @@ describe('preset in the expense form', () => {
     await userEvent.type(await screen.findByLabelText(en.common.amount), '9.00');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Late bill');
     await setDate('2025-11-20');
-    // The default split leaves Chloe out, so there is no warning yet.
+    // Everyone on that date leaves Chloe out, so there is no warning yet.
+    await addEveryoneToSplit();
     expect(screen.queryByText(/not active on 20 Nov/)).toBeNull();
     await chooseOption(screen.getByLabelText(en.common.paidBy), 'Chloe');
     expect(screen.getByText(/^Chloe is not active on 20 Nov.*You can still save/)).toBeVisible();
@@ -313,6 +314,7 @@ describe('preset in the expense form', () => {
   it('saves a Shares split as a preset from the Preset menu, and only Shares', async () => {
     await seedFlat();
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
     const pill = () => screen.getByRole('button', { name: /^Preset:/ });
     const saveSplit = p.picker.saveSplit;
@@ -357,6 +359,7 @@ describe('preset in the expense form', () => {
     const g = await seedFlat();
     await savePercentPreset(g, 'Ana and Ben');
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '30.00');
     await userEvent.click(screen.getByRole('button', { name: /^Preset:/ }));
     await userEvent.click(await screen.findByRole('button', { name: p.picker.saveSplit }));

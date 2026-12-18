@@ -19,7 +19,7 @@ import { categoryRow, chosenCategory, openCategorySheet } from './category-row-s
 import { dateInZone } from '../src/group/events';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
-import { resetAll } from './helpers';
+import { addEveryoneToSplit, resetAll } from './helpers';
 import { subcategoryLog } from './export-support';
 
 /*
@@ -80,6 +80,7 @@ describe('category picker with sub-categories', () => {
   it('lists the sub-categories under their parent and saves one category', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
 
     await openCategorySheet(openFrom('Other'));
@@ -130,6 +131,7 @@ describe('category picker with sub-categories', () => {
   it('picks the parent itself, and a search keeps a parent or its sub-categories in view', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
     const user = userEvent.setup();
     const search = () => screen.getByRole('searchbox', { name: en.common.searchCategories });
@@ -178,6 +180,7 @@ describe('category picker with sub-categories', () => {
   it('picks a sub-category under its parent and saves the parent when chosen', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
     renderAt('/group/add');
+    await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
     await openCategorySheet(openFrom('Other'));
     await userEvent.click(within(list()).getByRole('option', { name: 'Water' }));

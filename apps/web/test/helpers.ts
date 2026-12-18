@@ -99,3 +99,13 @@ export async function chooseOption(
   const list = await screen.findByRole('listbox');
   await user.click(within(list).getByRole('option', { name: option }));
 }
+
+/**
+ * A new expense starts with nobody in the split: taps the "Everyone" chip, as a person does to
+ * share it with all who can join.
+ */
+export async function addEveryoneToSplit(
+  user: Pick<UserEvent, 'click'> = userEvent,
+): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: en.sheets.split.everyoneLabel }));
+}

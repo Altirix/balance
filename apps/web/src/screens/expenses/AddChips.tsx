@@ -14,6 +14,9 @@ const AddToSplitSheet = lazy(() =>
 /** Chips shown before "All N members…" takes over. */
 const CHIPS = 3;
 
+/** Avatars in the "Everyone" chip. */
+const STACK = 3;
+
 interface AddChipsProps {
   members: readonly MemberOption[];
   /** Members in the group, for "All N members…". */
@@ -25,7 +28,7 @@ interface AddChipsProps {
   lead: string;
   /** Accessible name of the chip that adds one member. */
   chipLabel: (name: string) => string;
-  /** An "Everyone" chip first, with their avatars, when two or three members can be added. */
+  /** An "Everyone" chip first, with the first avatars, when two or more members can be added. */
   everyoneChip?: boolean;
   texts?: ComponentProps<typeof AddToSplitSheet>['texts'];
   onAdd: (ids: readonly string[]) => void;
@@ -46,7 +49,7 @@ export function AddChips(props: AddChipsProps) {
       <span className="split-card__adding-label" aria-hidden="true">
         {props.lead}
       </span>
-      {props.everyoneChip === true && !many && props.members.length > 1 ? (
+      {props.everyoneChip === true && props.members.length > 1 ? (
         <button
           type="button"
           className="chip member-chip"
@@ -54,7 +57,7 @@ export function AddChips(props: AddChipsProps) {
           onClick={() => props.onAdd(props.members.map((m) => m.id))}
         >
           <span className="member-chip__stack" aria-hidden="true">
-            {props.members.map((m) => (
+            {props.members.slice(0, STACK).map((m) => (
               <MemberAvatar
                 key={m.id}
                 name={m.name}
