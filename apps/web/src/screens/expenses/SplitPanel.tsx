@@ -86,10 +86,12 @@ export function SplitPanel(props: SplitPanelProps) {
         id="split-card-title"
         title={t.common.split}
         count={isItem ? undefined : c.people(rows.length)}
-        // On Items the label line stays (empty), so the card below keeps its place as the tabs
-        // switch and the pill comes and goes.
+        // On Items an empty space of the pill's height takes its place, so the card below keeps
+        // its place as the tabs switch and the pill comes and goes.
         action={
-          props.presetMenu === undefined ? undefined : isItem ? null : (
+          props.presetMenu === undefined ? undefined : isItem ? (
+            <span className="split-card__preset-space" aria-hidden="true" />
+          ) : (
             <button
               type="button"
               className="split-card__preset"

@@ -343,7 +343,7 @@ On a pull request, CI also checks the lines it adds or changes. At least 80% of 
 | `max-lines-per-function` | `src` | 120 lines, with no blank and comment lines |
 | `max-depth` | `src` | 4 nested blocks |
 | `eqeqeq` | `src` | `===` and `!==`, except `== null` |
-| `@typescript-eslint/no-floating-promises`, `no-misused-promises`, `await-thenable` | `src` | Every promise is awaited, handled, or marked with `void`. |
+| `@typescript-eslint/no-floating-promises`, `no-misused-promises`, `await-thenable` | `src` | Every promise is awaited, returned, or given a `.catch`. `void promise` does not count. |
 | `@typescript-eslint/switch-exhaustiveness-check` | `src` | A `switch` on a union names every member, or has a `default`. |
 | `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps` | `apps/web/src` | Only hooks may be named `use…`. An effect that leaves out a dependency on purpose says why in its disable comment. |
 | `vitest/expect-expect` | `test` | Each test asserts. Helpers named `expect*`, `assert*`, `push*`, `check` and `importAndCheck` count. |
@@ -351,6 +351,32 @@ On a pull request, CI also checks the lines it adds or changes. At least 80% of 
 | `vitest/no-disabled-tests`, `vitest/no-focused-tests` | `test` | No `skip` or `only`. |
 
 The complexity limit is 20, not 15. Below 20, splitting a function mostly spread readable code over single-use helpers. Split a part out when it has a name of its own, is shared, or is worth testing alone. Do not split only to lower the score.
+
+#### Banned patterns
+
+These patterns are errors (`eslint/banned-patterns.js`, tested in `tools/ci/test/lint-banned-patterns.test.ts`).
+
+| Pattern | Rule | Where | Instead |
+|---|---|---|---|
+| `useEffect`, `useLayoutEffect`, `useState`, `useMemo`, `useCallback` | `no-restricted-imports`, `no-restricted-syntax` | `apps/web/src` | A store (`src/state/create-store.ts`), or derive the value while rendering. |
+| Two or more boolean states in one component or hook | `react-risk/no-boolean-state-flags` | `apps/web/src` | One state with a union, such as `'idle' \| 'saving' \| 'error'`. |
+| `fetch`, `XMLHttpRequest`, `axios` | `no-restricted-globals`, `no-restricted-properties`, `no-restricted-imports` | `apps/web/src`, except `src/api` | Call the server through `src/api`. |
+| A promise that is not awaited, returned or caught | `@typescript-eslint/no-floating-promises` | `src` | `await`, or `.catch(...)`. |
+| A component defined inside another | `@eslint-react/no-nested-component-definitions` | `apps/web/src` | Define it at the top level. |
+| The array index as a `key` | `@eslint-react/no-array-index-key` | `apps/web/src` | A stable id of the item. |
+| A number left of `&&` in JSX (paints `0`) | `@eslint-react/no-leaked-conditional-rendering` | `apps/web/src` | `count > 0 && ...`. |
+| `export default` | `no-restricted-exports` | everywhere but `*.config.*` | A named export. |
+| A prop handed down more than two levels | `react-risk/no-prop-drilling` | `apps/web/src` | A store, a context, or pass the child in as `children`. `className`, `style`, `id`, `aria-*` and `data-*` do not count. |
+| `querySelector`, `getElementById` and the other DOM queries | `no-restricted-syntax` | `apps/web/src` | A ref. |
+| `any`, and `as` (but `as const`) | `@typescript-eslint/no-explicit-any`, `consistent-type-assertions`, `no-unsafe-*` | `src` | Check unknown data with a zod schema. |
+
+A real exception takes an inline disable that names the rule and gives a reason after `--`:
+
+```ts
+// eslint-disable-next-line no-restricted-exports -- Playwright loads globalSetup by default export
+```
+
+A disable without a reason, a disable of every rule, and a disable that hides nothing are errors.
 
 Code that broke a rule when it came in is listed in `eslint-suppressions.json`. New code must pass. When you fix an old hit, run `pnpm lint:prune` to shrink the list. Never add to the list by hand.
 

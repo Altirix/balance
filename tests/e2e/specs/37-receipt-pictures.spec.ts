@@ -12,6 +12,7 @@ import {
   expectScanned,
   receiptCard,
   saveScanned,
+  openPhotos,
   scannedFooter,
   scannedLines,
   scannedRows,
@@ -175,7 +176,9 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await expect(canvas).toBeHidden();
 
   // The viewer: the joined strips with the read lines outlined. A tap on a line opens its item.
-  await a.page.getByRole('button', { name: /^See the photo/ }).click();
+  // No row of its own: a tap on the photo in the Photos sheet opens it.
+  const photos = await openPhotos(a.page);
+  await photos.getByRole('button', { name: 'Enlarge' }).click();
   const viewer = a.page.getByTestId('receipt-viewer');
   await viewer.getByRole('button', { name: 'Joined', exact: true }).click();
   await expect(viewer).toHaveAttribute('data-mode', 'joined');

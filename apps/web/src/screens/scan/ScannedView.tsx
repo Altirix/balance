@@ -72,7 +72,8 @@ export function ScannedView(props: ScannedViewProps) {
   const form = snapshot.form;
   // A receipt typed by hand starts with its one empty item open, to type it in.
   const [openId, setOpenId] = useState<string | null>(() => blankOnly(form));
-  const [viewerOpen, setViewerOpen] = useState(false);
+  // What the reader sees, open at this photo; null when closed.
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
   const demo = useIsDemoGroup();
   const members = useMemo(() => selectableMembers(ctx.state), [ctx.state]);
@@ -111,7 +112,7 @@ export function ScannedView(props: ScannedViewProps) {
       form={form}
       review={review}
       pictures={demo ? null : pictures}
-      onPhotos={() => setViewerOpen(true)}
+      onPhotos={() => setViewerAt(0)}
       thumbs={thumbs}
       onPhotoList={() => onPhotosOpen(true)}
       compare={offered && inMemory ? { toward, onStart: session.startCompare } : undefined}
@@ -140,7 +141,7 @@ export function ScannedView(props: ScannedViewProps) {
         pane={
           viewer === null || viewer.kind === 'server'
             ? null
-            : { ...viewer, lines, onLine: setOpenId }
+            : { ...viewer, lines, onLine: setOpenId, onOpen: () => setViewerAt(0) }
         }
       >
         <ScannedReceipt
@@ -168,18 +169,19 @@ export function ScannedView(props: ScannedViewProps) {
           desk={desk.desk}
         />
       </DeskFrame>
-      {photosOpen ? (
-        <ScanPhotosSheet review={review} flow={flow} onClose={() => onPhotosOpen(false)} />
-      ) : null}
       <ScannedSheets
-        viewer={viewerOpen ? viewer : null}
+        photos={photosOpen ? { review, flow, onClose: () => onPhotosOpen(false) } : null}
+        onEnlarge={viewer === null ? undefined : setViewerAt}
+        viewer={viewerAt === null ? null : viewer}
+        viewerAt={viewerAt ?? 0}
         lines={lines}
         clearing={clearing ? { count: items.lines.length, total: receiptTotal, currency } : null}
         onLine={(id) => {
-          setViewerOpen(false);
+          setViewerAt(null);
+          onPhotosOpen(false);
           setOpenId(id);
         }}
-        onCloseViewer={() => setViewerOpen(false)}
+        onCloseViewer={() => setViewerAt(null)}
         onClear={session.startOver}
         onCloseClear={() => setClearing(false)}
       />
@@ -273,9 +275,13 @@ function suggestionsOf(
   return [...found, ...unread].slice(0, 3);
 }
 
-/** The photo viewer ("See the photo") and the "Clear all" ask, when open. */
+/** What the reader sees (a tap on the receipt or a photo) and the "Clear all" ask, when open. */
 function ScannedSheets(props: {
+  /** The Photos sheet, when open. */
+  photos: { review: ReviewState; flow: ScanFlowState; onClose: () => void } | null;
+  onEnlarge: ((index: number) => void) | undefined;
   viewer: ReviewPictures['viewer'] | null;
+  viewerAt: number;
   lines: ViewerLine[];
   clearing: { count: number; total: number | null; currency: string } | null;
   onLine: (id: string) => void;
@@ -286,12 +292,16 @@ function ScannedSheets(props: {
   const { viewer, clearing } = props;
   return (
     <>
+      {props.photos === null ? null : (
+        <ScanPhotosSheet {...props.photos} onEnlarge={props.onEnlarge} />
+      )}
       {viewer == null ? null : (
         <ReceiptViewer
           photos={viewer.photos}
           placements={viewer.placements}
           lines={props.lines}
           kind={viewer.kind}
+          initialIndex={props.viewerAt}
           onLine={props.onLine}
           onClose={props.onCloseViewer}
         />

@@ -39,7 +39,7 @@ export function useDesk(openId: string | null, on = true) {
 export function DeskFrame(props: {
   desk: ReturnType<typeof useDesk>;
   openId: string | null;
-  pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine'> | null;
+  pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine' | 'onOpen'> | null;
   head?: ReactNode;
   /** What needs a look beside the list (the scan's total check), over the open item. */
   side?: ReactNode;

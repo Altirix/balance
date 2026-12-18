@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useModal } from '../../components/useModal';
 import type { StripPlacement } from '@balance/receipt-reader';
 import { useObjectUrl } from '../../components/useObjectUrl';
@@ -25,14 +26,17 @@ import {
   type ViewerMode,
 } from './ViewerParts';
 import '../../styles/receipt-pictures.css';
+import '../../styles/zoom-view.css';
 
 /*
  * "What the reader sees" (02 Architecture 13.5): for each photo the original, the processed
  * picture the reader read (or, on the server path, the photo exactly as it will be sent), and all
  * processed strips joined in receipt order by the offsets of the merge (no blending). Pinch,
  * buttons, or keys zoom; a drag or the arrow keys pan. The lines the reader found are outlined
- * on the processed and joined views; a tap on one goes to that line in the list. Everything is
- * drawn in an SVG with attributes only, so the strict style policy holds.
+ * on the processed and joined views; a tap on one goes to that line in the list. With a mouse, a
+ * magnifying glass follows the pointer (`Magnifier`). The frame is the attachments' zoom view: a
+ * rounded panel over the dimmed page, controls centred below. Everything is drawn in an SVG with
+ * attributes only, so the strict style policy holds.
  */
 
 export type { ViewerLine, ViewerMode, ViewerPhoto };
@@ -45,6 +49,8 @@ interface Props {
   /** `server`: the processed view is the photo as it will be sent; there is no joined view. */
   kind: 'device' | 'server' | 'stored';
   initialMode?: ViewerMode;
+  /** The photo shown first. Default: the first. */
+  initialIndex?: number;
   /** A tap on a line: the screen goes to it. Absent: the lines are drawn but not buttons. */
   onLine?: (key: string) => void;
   onClose: () => void;
@@ -82,6 +88,7 @@ export function ReceiptViewer({
   lines,
   kind,
   initialMode,
+  initialIndex = 0,
   onLine,
   onClose,
 }: Props) {
@@ -89,7 +96,9 @@ export function ReceiptViewer({
   const titleId = useId();
   const modal = useModal(onClose, false);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(
+    Math.min(Math.max(initialIndex, 0), Math.max(photos.length - 1, 0)),
+  );
   const current = photos[index];
   const processedOf = useMadePictures(photos, current?.key);
   const hasJoined = kind !== 'server' && photos.some((p) => processedOf(p) !== null);
@@ -149,10 +158,11 @@ export function ReceiptViewer({
   const status = statusOf(mode, content, processed, current.original !== null, originalSize);
   const vb = view === null ? null : clampView(view, content ?? { width: 1, height: 1 });
 
-  return (
-    <div className="receipt-viewer" role="presentation" onKeyDown={onKeyDown}>
+  // On the body, over the Photos sheet (also on the body) that can open it.
+  return createPortal(
+    <div className="zoom-view" role="presentation" onKeyDown={onKeyDown}>
       <div
-        className="receipt-viewer__panel"
+        className="zoom-view__panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -160,13 +170,13 @@ export function ReceiptViewer({
         data-testid="receipt-viewer"
         data-mode={mode}
       >
-        <div className="receipt-viewer__bar">
-          <h2 id={titleId} className="receipt-viewer__title">
+        <div className="zoom-view__bar">
+          <h2 id={titleId} className="zoom-view__title">
             {sent ? v.titleSent : v.title}
           </h2>
           <button
             type="button"
-            className="receipt-viewer__button"
+            className="button button--secondary"
             ref={modal.keepRef}
             onClick={onClose}
           >
@@ -187,7 +197,7 @@ export function ReceiptViewer({
           lineButtons={lineRects.length > 0 && onLine !== undefined}
         />
         <div
-          className="receipt-viewer__body"
+          className="zoom-view__body"
           ref={bodyRef}
           tabIndex={0}
           aria-label={altText}
@@ -196,7 +206,7 @@ export function ReceiptViewer({
           onWheel={(event) => zoom(event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP)}
         >
           {status !== null || vb === null || content === null ? (
-            <p className="receipt-viewer__status" role="status">
+            <p className="zoom-view__status" role="status">
               {status ?? v.loading}
             </p>
           ) : (
@@ -214,9 +224,14 @@ export function ReceiptViewer({
             />
           )}
         </div>
-        <ZoomButtons zoom={zoom} fit={fit} />
-        {mode !== 'joined' ? <PhotoNav index={index} total={photos.length} go={go} /> : null}
+        <div className="zoom-view__controls">
+          <ZoomButtons zoom={zoom} fit={fit} />
+          {mode !== 'joined' && photos.length > 1 ? (
+            <PhotoNav index={index} total={photos.length} go={go} />
+          ) : null}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
