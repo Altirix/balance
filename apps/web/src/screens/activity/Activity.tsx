@@ -98,7 +98,7 @@ export function Activity() {
 
   return (
     <section aria-labelledby="screen-title" className="activity">
-      <PageHeader title={t.common.activity} />
+      <PageHeader title={t.common.activity} groupsBack />
       <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
         {FILTER_KEYS.map((key) => (
           <button

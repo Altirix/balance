@@ -40,6 +40,7 @@ import {
   pickInSheet,
   syncByReload,
   chooseOption,
+  SCREEN_BACK,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device } from '../support/fixtures.ts';
@@ -788,7 +789,7 @@ const REACH: Record<string, Reach> = {
     return async () => {
       // The held file goes on now; the route stays, letting every later request straight through.
       release();
-      await page.getByRole('banner').getByRole('link', { name: /^Back/ }).first().click();
+      await page.getByRole('banner').getByRole('link', { name: SCREEN_BACK }).first().click();
       await expect(page.getByRole('heading', { name: 'New expense' })).toBeVisible();
     };
   },
@@ -2357,7 +2358,7 @@ for (let part = 1; part <= PARTS; part++)
       }
       if ((await openSheets(page)) > 0) await page.keyboard.press('Escape');
       if (undo !== undefined) await undo();
-      if (await page.getByRole('link', { name: /^Back/ }).count()) await leaveSheet(page);
+      if (await page.getByRole('link', { name: SCREEN_BACK }).count()) await leaveSheet(page);
       if (screen.wide === true) await page.setViewportSize(PHONE);
     };
     // What the screens of the earlier parts leave in the group, made here too.

@@ -387,6 +387,11 @@ a.app-brand:hover {
   flex: 1;
 }
 
+/* After Back (up to the group list) the name sits at the gap, as a title after Back does. */
+.screen-bar > .screen-bar__back + .app-brand {
+  padding-inline-start: 0;
+}
+
 /* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
 .header-add .icon {
   width: 20px;
