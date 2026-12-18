@@ -1296,7 +1296,7 @@ Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsAssign.png" width="320" alt="Board ScanItemsAssign"></td><td><img src="app/light/mobile/scan-assign.webp" width="320" alt="App, scan-assign, light"></td><td>2.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### scan-desk-assign

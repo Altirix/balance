@@ -140,6 +140,10 @@
       "max": 16,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "scan-assign.dark": {
+      "max": 6,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "scan-desk-assign.dark": {
       "max": 12,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
