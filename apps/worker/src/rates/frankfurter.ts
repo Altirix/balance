@@ -9,8 +9,8 @@ const FRANKFURTER_NAME = 'frankfurter';
 /**
  * Default base URL of the Frankfurter API with its version. Version 2 (`/v2`) is the current
  * one; `/v1` is deprecated. The shape of v2 is taken from the OpenAPI document of the project
- * (`lib/public/v2/openapi.json`, version 2.1.1 at the time of writing). The adapter has not been
- * run against the live service: the build container had no route to the host.
+ * (`lib/public/v2/openapi.json`, version 2.1.1 at the time of writing) and was checked against
+ * the live service on 18 Dec 2026.
  */
 export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v2';
 
@@ -337,8 +337,11 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
       }
       const when: When = { from, to };
       const days = await reference(when);
-      for (const date of days.keys()) {
-        if (date < from || date > to) throw new RateProviderError('BAD_RESPONSE');
+      for (const date of [...days.keys()]) {
+        // When `from` is a day with no publication (a weekend or holiday), Frankfurter also
+        // returns the last published day before it. That day is real but was not asked for.
+        if (date < from) days.delete(date);
+        else if (date > to) throw new RateProviderError('BAD_RESPONSE');
       }
       const extra = await blended(when, days);
       return [...days.keys()].sort().map((date) => {

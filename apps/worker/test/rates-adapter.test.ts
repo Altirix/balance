@@ -211,7 +211,14 @@ describe('Frankfurter v2 adapter', () => {
     expect(await codeOf(late.p.fetchRates('2026-12-01'))).toBe('BAD_RESPONSE');
   });
 
-  it('refuses a range answer with a day outside the range or in the future', async () => {
+  it('leaves out the earlier day that a range starting on a non-publishing day carries', async () => {
+    // Asked from Saturday 28 Nov, the live service also returns Friday 27 Nov.
+    const { p } = provider(() => json(rangeBody(['2026-11-27', '2026-11-30'])));
+    const days = await p.fetchRange!('2026-11-28', '2026-11-30');
+    expect(days.map((d) => d.date)).toEqual(['2026-11-30']);
+  });
+
+  it('refuses a range answer with a day after the range or in the future', async () => {
     const out = provider(() => json(rangeBody(['2026-12-01', '2026-12-03'])));
     expect(await codeOf(out.p.fetchRange!('2026-12-01', '2026-12-02'))).toBe('BAD_RESPONSE');
     const fut = provider(() => json(rangeBody(['2026-12-01', '2026-12-09'])));
