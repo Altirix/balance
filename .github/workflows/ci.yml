@@ -1,10 +1,15 @@
 name: CI
 
+# A pull request runs its checks once, on pull_request. A merge into main starts no run of its own:
+# the pull request already ran on the change. The full set on main (both themes, the whole screen
+# sweep) runs nightly and at each release instead (docs/guide/developer-guide.md, section 10).
 on:
   pull_request:
-  push:
-    branches:
-      - main
+  schedule:
+    # Nightly on main: 02:30 UTC.
+    - cron: '30 2 * * *'
+  # By hand on main, for a fresh main run before the nightly one (Actions, CI, Run workflow).
+  workflow_dispatch:
   # The release workflow runs this whole file first (.github/workflows/release.yml).
   workflow_call:
 
@@ -86,8 +91,8 @@ jobs:
           # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
           fetch-depth: 2
 
-      # On a pull request, only when it changes the boards or what draws them. Always on main and
-      # at release.
+      # On a pull request, only when it changes the boards or what draws them. Always on main (nightly)
+      # and at release.
       - name: Changes that reach the board pictures
         id: boards-changed
         run: |
@@ -360,7 +365,7 @@ jobs:
           # Spec 49 scores the screens against the boards (docs/design/drift.json) and saves
           # app-next-to-board pictures and the scores (scores.json). A pull request scores the
           # light theme, and dark only for the boards it changes, which keeps the slowest test
-          # short; main and a release score both themes on every screen.
+          # short; main (nightly) and a release score both themes on every screen.
           DESIGN_THEMES: ${{ github.event_name == 'pull_request' && 'light' || 'light,dark' }}
           # Spec 52 walks the screen moves on a wide window; the release gate walks the phone too.
           TRANSITIONS_SWEEP: ${{ github.event_name == 'pull_request' && 'quick' || 'full' }}
@@ -369,8 +374,8 @@ jobs:
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
       # draws text a little differently from a dev box), from the two design jobs' logs:
-      # `pnpm design:drift --log <job 1 log> --log <job 2 log> --accept`. The dark scores are in the logs of main and
-      # release runs. The file is named per job, so a joined design-compare artifact keeps every
+      # `pnpm design:drift --log <job 1 log> --log <job 2 log> --accept`. The dark scores are in the logs of the nightly main
+      # and release runs. The file is named per job, so a joined design-compare artifact keeps every
       # job's (`pnpm design:drift --shots` reads them all).
       - name: Print drift scores
         if: ${{ !cancelled() }}

@@ -2,7 +2,7 @@ name: Database
 
 # Migrations on real Postgres servers, and the major upgrade of deploy/README.md ("Postgres major
 # upgrades"). A pull request runs this only when it changes what these checks run, so most pull
-# requests start no runner for it. Every push to main runs it, and so does a release
+# requests start no runner for it. It runs nightly on main, and so does a release
 # (.github/workflows/release.yml).
 
 on:
@@ -19,9 +19,10 @@ on:
       - pnpm-lock.yaml
       - .github/workflows/database.yml
       - .github/actions/setup/**
-  push:
-    branches:
-      - main
+  schedule:
+    # Nightly on main: 02:40 UTC, after CI's.
+    - cron: '40 2 * * *'
+  workflow_dispatch:
   workflow_call:
 
 permissions:

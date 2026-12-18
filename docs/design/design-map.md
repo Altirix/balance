@@ -136,5 +136,5 @@ pnpm design:review compose sheet.json
 
 Settings (base, themes, extra board folders, highlight colour, comparison thresholds) are in `docs/design/review.config.json`. Dark board pictures are not in `boards/` yet; `boardDirs` adds the folder they are exported to.
 
-Spec 49 takes the pictures with `DESIGN_SHOTS_DIR` (bare screenshots) and `DESIGN_THEMES=light,dark`. Dark is the system setting, which the app follows, so no patch is needed. On pull requests CI scores the light theme, and dark only for the screens of the boards the pull request changes (`DESIGN_DARK_BOARDS`, set from `git diff`), then uploads `design-compare`. Main and a release score every screen in both themes.
+Spec 49 takes the pictures with `DESIGN_SHOTS_DIR` (bare screenshots) and `DESIGN_THEMES=light,dark`. Dark is the system setting, which the app follows, so no patch is needed. On pull requests CI scores the light theme, and dark only for the screens of the boards the pull request changes (`DESIGN_DARK_BOARDS`, set from `git diff`), then uploads `design-compare`. The nightly run on `main` and a release score every screen in both themes.
 

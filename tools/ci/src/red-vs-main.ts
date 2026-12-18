@@ -437,12 +437,10 @@ function pullRequestRun(repo: string): { run: Run; number: number } {
   return { run, number };
 }
 
-/** main's latest CI run that finished, green or red. */
+/** main's latest CI run that finished, green or red: nightly or started by hand. */
 function mainRun(repo: string): Run {
   const runs = listOf(
-    gh(
-      `repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=20`,
-    ),
+    gh(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20`),
     'workflow_runs',
     toRun,
   );
