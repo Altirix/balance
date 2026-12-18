@@ -1,6 +1,11 @@
 import { useId, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
-import { submitRollback, type PreparedRollback } from '../../features/activity/rollback';
+import {
+  submitRemoval,
+  submitRollback,
+  type PreparedRemoval,
+  type PreparedRollback,
+} from '../../features/activity/rollback';
 import type { Who } from '../../group/queue';
 import '../../styles/activity.css';
 import { useModal } from '../../components/useModal';
@@ -189,6 +194,45 @@ export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }
       confirmLabel={confirmLabel}
       cancelLabel={u.cancel}
       submit={() => submitRollback(who, prepared)}
+    />
+  );
+}
+
+interface RemovalProps {
+  prepared: PreparedRemoval;
+  who: Who;
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * Confirm step of undoing a new expense, payment or recurring bill: the item goes from active to
+ * deleted, with the balances after. The delete shows in the log with its own undo.
+ */
+export function RemovalDialog({ prepared, who, ...rest }: RemovalProps) {
+  const u = t.activity.undo;
+  const r = u.remove;
+  const notes = [
+    ...(prepared.refunds > 0 ? [r.refunds(prepared.refunds)] : []),
+    ...(prepared.entityType === 'recurring' ? [r.billRuns] : []),
+    u.historyNote,
+  ];
+  return (
+    <UndoShell
+      {...rest}
+      title={r.title[prepared.entityType]}
+      body={r.body(prepared.name)}
+      table={{
+        caption: u.changesLabel,
+        head: [t.common.what, t.common.now, u.colAfter],
+        rows: [[t.common.status, t.common.active, t.common.deleted]],
+      }}
+      effects={prepared.effects}
+      notes={notes}
+      failedText={u.failed}
+      confirmLabel={r.confirm}
+      cancelLabel={u.cancel}
+      submit={() => submitRemoval(who, prepared)}
     />
   );
 }

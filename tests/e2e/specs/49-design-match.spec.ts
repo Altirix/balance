@@ -881,7 +881,7 @@ const REACH: Record<string, Reach> = {
   },
   'activity-desktop': async (page) => {
     await page.goto('/activity');
-    await page.getByRole('heading', { name: /^What changed · / }).waitFor();
+    await page.getByRole('region', { name: /^What changed · / }).waitFor();
   },
   'summary-desktop': async (page) => {
     await page.goto('/summaries');

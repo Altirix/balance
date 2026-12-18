@@ -1,5 +1,6 @@
 import type { CategoryVisual } from '../categories/visual';
 import type { ProjectionState, RollbackTarget } from '@balance/core';
+import type { PanelRow } from './lines';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
 export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits', 'mine'] as const;
@@ -37,9 +38,18 @@ export type EntryUndo =
       newest: boolean;
     }
   | { kind: 'done' }
+  /**
+   * A new expense, payment or recurring bill (no version before it): undo deletes it. A delete
+   * shows in the log with its own undo, so this can be undone too.
+   */
+  | { kind: 'remove'; entityType: RemovableType; entityId: string }
   /** An import batch that can be undone as a whole with `batch.rolled_back` (D30). */
   /** `restore`: a backup restored into the group, whose undo also brings its data back. */
   | { kind: 'batch'; batchId: string; restore: boolean };
+
+/** What an Activity undo can delete when the change made the item. */
+export const REMOVABLE_TYPES = ['expense', 'settlement', 'recurring'] as const;
+export type RemovableType = (typeof REMOVABLE_TYPES)[number];
 
 /** One entry of the feed. One entry can stand for several events (a batch, a new group). */
 export interface ActivityEntry {
@@ -78,6 +88,10 @@ export interface ActivityEntry {
   tile: EntryTile | null;
   /** Short facts or the field diff, all lines. */
   lines: readonly string[];
+  /** The kind of change in a word ("Added", "Edited"), or '' when the sentence says it best. */
+  what: string;
+  /** The same as label and value rows, for the change card of a wide window. */
+  rows: readonly PanelRow[];
   /** Present when the server flagged a conflict (D07). */
   conflict: readonly ConflictVersion[] | null;
   filters: readonly FilterKey[];

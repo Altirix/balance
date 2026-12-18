@@ -3,6 +3,7 @@ import {
   computeBalances,
   entitiesEditedAfterBatch,
   getRecord,
+  liveRefunds,
   planRollback,
   undoTarget,
   type BatchRecord,
@@ -24,6 +25,7 @@ import { t } from '../../i18n';
 import { formatAmount } from '../expenses/format';
 import { memberName } from '../expenses/members';
 import { formatSigned } from '../currency/format';
+import type { RemovableType } from './types';
 import {
   STATUS_FLAGS,
   categoryName,
@@ -220,6 +222,15 @@ function effectRows(state: ProjectionState, changes: Iterable<[string, number]>)
       const amount = formatSigned(minor, base);
       return { memberId, name, amount, text: u.balanceLine(name, amount) };
     });
+}
+
+/** How each member's balance moves from `before` to `after`, in base minor units. */
+function balanceChanges(before: ProjectionState, after: ProjectionState): [string, number][] {
+  const next = computeBalances(after);
+  return [...computeBalances(before)].map(([memberId, was]) => [
+    memberId,
+    (next.get(memberId) ?? 0) - was,
+  ]);
 }
 
 /**
@@ -428,11 +439,7 @@ export function prepareBatchRollback(
     const label = record === undefined ? '' : entityLabel(ref.type, record, ctx);
     return label || t.common.anItem;
   });
-  const after = computeBalances(view.state);
-  const changes = [...computeBalances(state)].map(([memberId, was]): [string, number] => [
-    memberId,
-    (after.get(memberId) ?? 0) - was,
-  ]);
+  const changes = balanceChanges(state, view.state);
   const countOf = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
   const backOf = (type: string) => steps.filter((step) => step.entity_type === type).length;
   return {
@@ -476,6 +483,77 @@ export async function submitBatchRollback(
   if (prepared.steps.length > 0) {
     const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
     await queueOutbox(db, who.groupId, batchRollbackEvents(author, prepared).slice(1));
+  }
+  return sent;
+}
+
+/** The undo of a change that made an item: it deletes the item (an expense with its refunds). */
+export interface PreparedRemoval {
+  entityType: RemovableType;
+  /** Name of the item, for the sentence. */
+  name: string;
+  /** Live refunds of an expense that go with it. */
+  refunds: number;
+  /** The deletes, in the order they are sent: refunds first (I29). */
+  steps: UndoBody[];
+  effects: EffectRow[];
+}
+
+const deleteBody = (type: RemovableType, record: EntityRecord): UndoBody => ({
+  id: newId(),
+  entity_id: record.id,
+  base_version: record.version,
+  type: `${type}.deleted`,
+  entity_type: type,
+  payload: {},
+});
+
+/**
+ * Plans the delete of a new expense, payment or recurring bill on the optimistic state, with the
+ * balances after. Null when the item is gone or the delete no longer fits the group.
+ */
+export function prepareRemoval(
+  state: ProjectionState,
+  entityType: RemovableType,
+  entityId: string,
+  timeZone: string,
+): PreparedRemoval | null {
+  const record = getRecord(state, entityType, entityId);
+  if (record === undefined || record.deleted || state.groupId === null) return null;
+  const refunds = entityType === 'expense' ? liveRefunds(state, entityId) : [];
+  const steps = [...refunds, record].map((r) => deleteBody(entityType, r));
+  const author = { groupId: state.groupId, deviceId: 'preview-device', authorMemberId: newId() };
+  const view = applyPending(
+    state,
+    steps.map((body) => undoEvent(author, body)),
+  );
+  if (view.failed.length > 0) return null;
+  const ctx: LineContext = { state, today: dateInZone(timeZone) };
+  return {
+    entityType,
+    name: entityLabel(entityType, record, ctx) || t.common.anItem,
+    refunds: refunds.length,
+    steps,
+    effects: effectRows(state, balanceChanges(state, view.state)),
+  };
+}
+
+/** Puts the planned deletes in the outbox. Works offline. */
+export async function submitRemoval(
+  who: Who,
+  prepared: PreparedRemoval,
+  db: BalanceDb = getDb(),
+): Promise<ClientEvent> {
+  const [first, ...rest] = prepared.steps;
+  if (first === undefined) throw new Error('Nothing to delete');
+  const sent = await sendUndo(who, first, db);
+  if (rest.length > 0) {
+    const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
+    await queueOutbox(
+      db,
+      who.groupId,
+      rest.map((body) => undoEvent(author, body)),
+    );
   }
   return sent;
 }
