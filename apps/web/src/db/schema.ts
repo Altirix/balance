@@ -6,7 +6,7 @@ import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
 const DB_NAME = 'balance';
 
 /** Current schema version. Bump and add an upgrade step for every store change. */
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 /**
  * `groups`: one row per group on this device. Secrets (never logged, never in a URL but the
@@ -121,7 +121,7 @@ const STORES = {
   groups: ['group_id'],
   meta: ['key'],
   events: ['id', '[group_id+seq]', '[group_id+entity_id]'],
-  outbox: ['id', '[group_id+local_order]', 'state'],
+  outbox: ['id', '[group_id+local_order]', 'state', '[group_id+state]'],
   attachments: ['id', 'owner_id', 'state', 'group_id'],
   blobs: ['attachment_id', 'state', 'group_id'],
   fx_rates: ['[date+quote]', 'date'],
@@ -192,6 +192,8 @@ function matchStores(db: IDBDatabase, tx: IDBTransaction): void {
  * Version 4: the rate cache (D13) replaces the unused `rates` store.
  * Version 5: drops the six projection stores that version 1 declared and no code wrote; the
  * state is folded in memory from `events`.
+ * Version 6: the outbox gains a `[group_id+state]` index, so the waiting rows of a group are
+ * counted without reading every row (no data change).
  */
 async function upgradeFrom(version: number, db: IDBDatabase, tx: IDBTransaction): Promise<void> {
   const has = (name: string) => db.objectStoreNames.contains(name);

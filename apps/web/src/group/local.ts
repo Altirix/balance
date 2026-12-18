@@ -126,9 +126,15 @@ export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
   return (WAITING_STATES as readonly OutboxState[]).includes(row.state);
 }
 
-/** Changes of a group that the server does not have yet: the "n waiting" of the pill. */
-export async function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
-  return (await loadOutbox(groupId, db)).filter(isWaiting).length;
+/**
+ * Changes of a group that the server does not have yet: the "n waiting" of the pill. Counted on
+ * the `[group_id+state]` index, so no row is read: a whole import can wait in the outbox.
+ */
+export function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
+  return db.outbox
+    .where('[group_id+state]')
+    .anyOf(WAITING_STATES.map((state) => [groupId, state]))
+    .count();
 }
 
 /** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */

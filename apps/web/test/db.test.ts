@@ -232,7 +232,7 @@ describe('schema version 5 (projection stores dropped)', () => {
     v4.close();
 
     await db.open();
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(DB_VERSION);
     for (const dropped of [
       'members',
       'expenses',
@@ -264,7 +264,7 @@ describe('schema version 5 (projection stores dropped)', () => {
     db.close();
     const raw = await new Dexie(name).open();
     expect(raw.tables.map((t) => t.name)).not.toContain('expenses');
-    expect(raw.verno).toBe(5);
+    expect(raw.verno).toBe(DB_VERSION);
     raw.close();
   });
 });
