@@ -190,3 +190,41 @@
     calc(-1 * var(--space-4)) 0 0 var(--color-sunken),
     var(--space-4) 0 0 var(--color-sunken);
 }
+
+/*
+ * A scan's New expense (board DesktopScanForm): the form is the list, the items to give out sit
+ * in its Items tab, and the receipt and the open item float beside it as it scrolls.
+ */
+.scan-desk > .scan-desk__receipt {
+  grid-column: 1;
+  position: sticky;
+  top: var(--space-4);
+  margin-top: var(--scan-desk-card-top);
+}
+
+.scan-desk__receipt > .receipt-pane {
+  position: static;
+  max-height: var(--scan-desk-room);
+}
+
+.scan-desk--form .scan-desk__item:empty {
+  display: none;
+}
+
+/* The people over the items, inside the split card. */
+.items-view--inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Nothing sits over the side columns, so the receipt and the item take the window's height, and
+   the receipt gets the room the wider window has (the person: it could be much larger). */
+.app-main:has(.scan-desk--form) {
+  max-width: 1600px;
+}
+
+.scan-desk--form .scan-desk__receipt > .receipt-pane,
+.scan-desk--form > .scan-desk__side {
+  max-height: calc(100dvh - 2 * var(--space-4));
+}

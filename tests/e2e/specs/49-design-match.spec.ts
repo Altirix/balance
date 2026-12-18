@@ -1572,7 +1572,7 @@ const DESK_SCAN: Record<string, Reach> = {
   'scan-desk-assign': async (page) => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Use these items' }).click();
-    await page.getByRole('button', { name: 'Open items' }).click();
+    // A wide window gives out the items in the form: no Assign items screen.
     await page.getByRole('button', { name: 'Change Croissant' }).click();
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);

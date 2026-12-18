@@ -2657,7 +2657,7 @@
    "y": 8280,
    "w": 1280,
    "h": 1080,
-   "title": "Desktop: Assign items",
+   "title": "Desktop: New expense of a scan, items in the form",
    "page": "scanitems"
   },
   "ScanItemsDeskAssignDark.dc.html": {
@@ -2665,7 +2665,7 @@
    "y": 8280,
    "w": 1280,
    "h": 1080,
-   "title": "Desktop: Assign items, dark",
+   "title": "Desktop: New expense of a scan, items in the form, dark",
    "page": "scanitems"
   },
   "ScanItemsFlags.dc.html": {

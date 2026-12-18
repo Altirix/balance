@@ -2234,17 +2234,18 @@
     {
       "id": "scan-desk-assign",
       "route": "/group/scan",
-      "state": "Assign items on a desktop window: the open item beside the list, the receipt on the right",
+      "state": "New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right",
       "wide": true,
       "boards": {
         "light": "ScanItemsDeskAssign",
         "dark": "ScanItemsDeskAssignDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Assign items" },
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "group", "name": "Choosing items for" },
         { "role": "region", "name": "Item" },
         { "role": "region", "name": "Who had it" },
-        { "role": "button", "name": "Done" },
+        { "role": "button", "name": "Save expense" },
         { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
