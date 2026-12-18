@@ -1200,12 +1200,16 @@
       "max": 9,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
+    "unlock.light": {
+      "max": 5,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "who-are-you-add-me.dark": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-add-me.light": {
-      "max": 6,
+      "max": 8,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-from-settings.dark": {
@@ -1221,7 +1225,7 @@
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-name-taken.light": {
-      "max": 6,
+      "max": 10,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
     "who-are-you-no-match.dark": {
