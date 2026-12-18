@@ -1193,7 +1193,7 @@ Route `/more/restore` · the red confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoConfirm.png" width="320" alt="Board RestoreIntoConfirm"></td><td><img src="app/light/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, light"></td><td>0.1%<br>accepted 7%:<br><em>Board drawn from the app on 17 Dec (PR 222) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RestoreIntoConfirm.png" width="320" alt="Board RestoreIntoConfirm"></td><td><img src="app/light/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, light"></td><td>0.1%<br>accepted 9%:<br><em>Board redrawn from the app on 18 Dec (PR 233, sheet over step 2) and 0.1% from it locally with the board fonts. CI draws the app with the runner's own fonts, which moves the text.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RestoreIntoConfirmDark.png" width="320" alt="Board RestoreIntoConfirmDark"></td><td><img src="app/dark/mobile/restore-into-confirm.webp" width="320" alt="App, restore-into-confirm, dark"></td><td>0.2%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
