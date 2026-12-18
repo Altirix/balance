@@ -327,11 +327,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
 
       - uses: ./.github/actions/setup
 
       - name: Install Chromium for Playwright
         uses: ./.github/actions/playwright
+
+      # The boards whose pictures or sources the pull request changes: spec 49 also scores their
+      # screens dark (DESIGN_DARK_BOARDS, tests/e2e/support/design-shots.ts), a few seconds each.
+      - name: Boards this pull request changes
+        id: changed-boards
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          boards=$(git diff --name-only HEAD^1 -- docs/design/boards docs/design/canvas/boards \
+            | sed -E 's#.*/##; s#\.(png|dc\.html)$##' | sort -u | paste -sd, -)
+          echo "Dark scored for: ${boards:-(no board changed)}"
+          echo "boards=$boards" >> "$GITHUB_OUTPUT"
 
       - name: Build web app
         run: pnpm --filter @balance/web build
@@ -346,8 +359,10 @@ jobs:
           E2E_SKIP_BUILD: '1'
           # Spec 49 scores the screens against the boards (docs/design/drift.json) and saves
           # app-next-to-board pictures and the scores (scores.json). A pull request scores the
-          # light theme only, which halves the slowest test; main and a release score both themes.
+          # light theme, and dark only for the boards it changes, which keeps the slowest test
+          # short; main and a release score both themes on every screen.
           DESIGN_THEMES: ${{ github.event_name == 'pull_request' && 'light' || 'light,dark' }}
+          DESIGN_DARK_BOARDS: ${{ steps.changed-boards.outputs.boards }}
           DESIGN_COMPARE_DIR: ${{ github.workspace }}/test-results/design-compare
 
       # One line of JSON in the log: the drift limits are set from CI's own scores (its browser
@@ -400,3 +415,28 @@ jobs:
           pattern: design-compare-*
           retention-days: 14
           delete-merged: true
+
+  # Only when a pull request is red: compares its failing checks with main's latest finished run
+  # and says in the run summary whether they are unrelated (safe to merge past) or not
+  # (docs/guide/developer-guide.md, 10.9). `pnpm ci:red-vs-main --pr <number>` runs it locally.
+  red-vs-main:
+    needs: [check, boards, audit, coverage, e2e]
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Red checks against main
+        run: pnpm ci:red-vs-main --run "$RUN_ID" --pr "$PR" --report-only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          PR: ${{ github.event.pull_request.number }}

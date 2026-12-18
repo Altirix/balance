@@ -6,7 +6,8 @@
     "./design-map": "./src/design-map.ts",
     "./design-drift": "./src/design-drift.ts",
     "./chromium": "./src/chromium.ts",
-    "./static-server": "./src/static-server.ts"
+    "./static-server": "./src/static-server.ts",
+    "./e2e-failures": "./src/e2e-failures.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -19,7 +20,8 @@
     "changed-mutants": "tsx src/changed-mutants.ts",
     "badges": "tsx src/badges.ts",
     "licences": "tsx src/licences.ts",
-    "design-review": "tsx src/design-review/cli.ts"
+    "design-review": "tsx src/design-review/cli.ts",
+    "red-vs-main": "tsx src/red-vs-main.ts"
   },
   "devDependencies": {
     "@jridgewell/sourcemap-codec": "1.6.0",

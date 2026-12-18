@@ -50,7 +50,12 @@ export default defineConfig<object, HarnessOptions>({
   workers: 3,
   retries: 0,
   forbidOnly: !!process.env.CI,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  reporter: [
+    ['list'],
+    ['html', { open: 'never', outputFolder: 'playwright-report' }],
+    // One line of JSON with the failed tests and steps, for `pnpm ci:red-vs-main` (CI only).
+    ...(process.env.CI ? [['./support/failure-reporter.ts'] as const] : []),
+  ],
   outputDir: 'test-results',
   use: {
     trace: 'off',
