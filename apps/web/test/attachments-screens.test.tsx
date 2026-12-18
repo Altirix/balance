@@ -11,6 +11,7 @@ import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments
 import { addPhoto } from '../src/features/attachments/photos';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
+import { TOUCH_HOLD_MS } from '../src/components/Magnifier';
 import {
   fakePrepared,
   outboxTypes,
@@ -339,6 +340,49 @@ describe('photos on the expense detail', () => {
     await userEvent.click(within(zoom).getByRole('button', { name: en.common.close }));
     await waitFor(() => expect(zoom).not.toBeInTheDocument());
     expect(within(sheet).getByText(a.pdf.page(3, 3))).toBeVisible();
+  });
+
+  it('does not turn the page or enlarge it when a finger is held on it for the magnifier', async () => {
+    const bytes = new TextEncoder().encode('%PDF-1.4 made-up bill %%EOF');
+    const pdf = {
+      blob: new Blob([bytes], { type: PDF_MIME }),
+      mime: PDF_MIME,
+      bytes: bytes.length,
+      width: 595,
+      height: 842,
+      sha256: await sha256Hex(bytes),
+    };
+    const { expenseId, attachmentId } = await storedExpenseWithPhoto(g, pdf as never, 'Bill');
+    fileServer.holds(attachmentId, pdf.blob);
+    renderAt(`/expenses/${expenseId}`);
+    await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
+    const sheet = await screen.findByRole('dialog', { name: a.section.title });
+    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
+    const page = within(sheet).getByRole('group', { name: a.pdf.alt(1, 3) });
+
+    // jsdom has no PointerEvent: one with the finger's type and place.
+    class FingerEvent extends MouseEvent {
+      readonly pointerType = 'touch';
+    }
+    vi.stubGlobal('PointerEvent', FingerEvent);
+    // A quick swipe turns the page.
+    fireEvent.pointerDown(page, { clientX: 220, clientY: 100 });
+    fireEvent.pointerUp(page, { clientX: 100, clientY: 100 });
+    expect(await within(sheet).findByText(a.pdf.page(2, 3))).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.previous }));
+    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
+
+    // Held past the wait, then moved sideways as far as a swipe, then let go: the lens only.
+    const held = within(sheet).getByRole('group', { name: a.pdf.alt(1, 3) });
+    fireEvent.pointerDown(held, { clientX: 220, clientY: 100 });
+    await act(() => new Promise((done) => setTimeout(done, TOUCH_HOLD_MS + 50)));
+    fireEvent.pointerMove(held, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(held, { clientX: 100, clientY: 100 });
+    fireEvent.click(held);
+    vi.unstubAllGlobals();
+
+    expect(within(sheet).getByText(a.pdf.page(1, 3))).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: a.pdf.kind })).toBeNull();
   });
 
   it('says "This photo is not available." for a 404', async () => {

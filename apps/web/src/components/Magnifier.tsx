@@ -1,4 +1,4 @@
-import { useId, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import '../styles/magnifier.css';
 
 /*
@@ -34,44 +34,70 @@ export interface Lens {
   transform: string;
 }
 
+/** The free lens under a finger: larger, so it shows round a thumb, at most this wide. */
+const TOUCH_LENS_PX = { width: 340, height: 170 };
+
+/** Space between the finger and the bottom of its lens, in CSS pixels (a thumb's reach). */
+const THUMB_GAP_PX = 64;
+
+/** How long a finger rests, in ms, before the lens shows (a quick swipe still turns or pans). */
+export const TOUCH_HOLD_MS = 300;
+
+/** How far a finger may move, in CSS pixels, while it waits for the lens. */
+const TOUCH_SLOP_PX = 10;
+
 /**
- * The lens for a pointer at `at` (picture units), on the part of the picture shown (`view`)
- * drawn at `perPx` picture units per CSS pixel. On a line: the whole line, magnified as much as
- * fits the view's width (at most `MAGNIFIER_ZOOM` over the view), kept inside the view.
- * Elsewhere: a free lens centred on the pointer, with the point under the pointer kept in place.
+ * The lens for a pointer at `at` (picture units), with `room` the part of the picture the lens
+ * may use, drawn at `perPx` picture units per CSS pixel. On a line: the whole line, magnified as
+ * much as fits the room's width (at most `MAGNIFIER_ZOOM`), kept inside the room. Elsewhere: a
+ * free lens around the pointer. A mouse's lens sits on the pointer, the point under it kept in
+ * place; a finger's lens is larger and sits above the finger, clear of the thumb.
  */
 export function lensOf(
   at: { x: number; y: number },
   lines: readonly MagnifierBox[],
-  view: MagnifierBox,
+  room: MagnifierBox,
   perPx: number,
+  finger = false,
 ): Lens {
   const radius = LENS_PX.radius * perPx;
   const line = lines.find(
     (b) => at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h,
   );
+  // The picture point shown at the lens centre, the zoom and the lens box.
+  let centre = at;
+  let zoom = MAGNIFIER_ZOOM;
+  let box: MagnifierBox;
   if (line !== undefined) {
     const pad = LINE_PAD_PX * perPx;
-    const zoom = Math.min(MAGNIFIER_ZOOM, (view.w - 2 * pad) / line.w);
+    zoom = Math.min(MAGNIFIER_ZOOM, (room.w - 2 * pad) / line.w);
     const w = line.w * zoom + 2 * pad;
     const h = line.h * zoom + 2 * pad;
-    const cx = line.x + line.w / 2;
-    const cy = line.y + line.h / 2;
-    const x = Math.min(Math.max(cx - w / 2, view.x), Math.max(view.x + view.w - w, view.x));
-    const y = cy - h / 2;
-    const lx = x + w / 2;
-    return {
-      box: { x, y, w, h },
-      radius,
-      transform: `translate(${lx} ${cy}) scale(${zoom}) translate(${-cx} ${-cy})`,
-    };
+    centre = { x: line.x + line.w / 2, y: line.y + line.h / 2 };
+    const x = Math.min(Math.max(centre.x - w / 2, room.x), Math.max(room.x + room.w - w, room.x));
+    box = { x, y: centre.y - h / 2, w, h };
+  } else {
+    const size = finger ? TOUCH_LENS_PX : LENS_PX;
+    const w = Math.min(size.width * perPx, room.w);
+    const h = size.height * perPx;
+    const x = finger
+      ? Math.min(Math.max(at.x - w / 2, room.x), Math.max(room.x + room.w - w, room.x))
+      : at.x - w / 2;
+    box = { x, y: at.y - h / 2, w, h };
   }
-  const w = LENS_PX.width * perPx;
-  const h = LENS_PX.height * perPx;
+  if (finger) {
+    // Above the finger, or as high as the room allows.
+    const top = at.y - THUMB_GAP_PX * perPx - box.h;
+    box = { ...box, y: Math.max(top, room.y) };
+  }
+  // A free lens shows the pointed point straight above (finger) or under (mouse) the pointer; a
+  // line lens centres its line.
+  const lx = line === undefined ? at.x : box.x + box.w / 2;
+  const ly = line === undefined && !finger ? at.y : box.y + box.h / 2;
   return {
-    box: { x: at.x - w / 2, y: at.y - h / 2, w, h },
+    box,
     radius,
-    transform: `translate(${at.x} ${at.y}) scale(${MAGNIFIER_ZOOM}) translate(${-at.x} ${-at.y})`,
+    transform: `translate(${lx} ${ly}) scale(${zoom}) translate(${-centre.x} ${-centre.y})`,
   };
 }
 
@@ -96,12 +122,70 @@ export function Magnifier(props: MagnifierProps) {
   const view = props.view ?? { x: 0, y: 0, w: props.width, h: props.height };
   const [lens, setLens] = useState<Lens | null>(null);
   const id = `magnifier-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const follow = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.pointerType !== 'mouse') return;
-    // A drag with a button down pans the viewer: no lens over it.
-    if (event.buttons !== 0) return setLens(null);
-    const point = pointerAt(event, view);
-    if (point !== null) setLens(lensOf(point.at, props.lines ?? [], point.room, point.perPx));
+  const svgRef = useRef<SVGSVGElement>(null);
+  // The last touch was a hold: the click that follows it is not a tap.
+  const held = useRef(false);
+  // A finger: where it went down, the timer of the hold, and whether its lens shows.
+  const touch = useRef<{ x: number; y: number; timer: number; held: boolean } | null>(null);
+  const place = (clientX: number, clientY: number, finger: boolean) => {
+    const svg = svgRef.current;
+    const point = svg === null ? null : pointerAt(svg, clientX, clientY, view);
+    if (point !== null)
+      setLens(lensOf(point.at, props.lines ?? [], point.room, point.perPx, finger));
+  };
+  const drop = () => {
+    if (touch.current !== null) window.clearTimeout(touch.current.timer);
+    touch.current = null;
+    setLens(null);
+  };
+  // While a finger's lens shows, the page must not scroll under it.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (svg === null) return;
+    const hold = (event: TouchEvent) => {
+      if (touch.current?.held === true) event.preventDefault();
+    };
+    svg.addEventListener('touchmove', hold, { passive: false });
+    return () => svg.removeEventListener('touchmove', hold);
+  }, []);
+  useEffect(() => drop, []);
+
+  const onPointerDown = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType === 'mouse') return;
+    drop();
+    const { clientX: x, clientY: y } = event;
+    const timer = window.setTimeout(() => {
+      if (touch.current === null) return;
+      touch.current.held = true;
+      place(touch.current.x, touch.current.y, true);
+    }, TOUCH_HOLD_MS);
+    touch.current = { x, y, timer, held: false };
+  };
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType === 'mouse') {
+      // A drag with a button down pans the viewer: no lens over it.
+      if (event.buttons !== 0) return setLens(null);
+      return place(event.clientX, event.clientY, false);
+    }
+    const now = touch.current;
+    if (now === null) return;
+    if (now.held) {
+      // The lens follows the finger; the viewer under it does not pan.
+      event.stopPropagation();
+      place(event.clientX, event.clientY, true);
+    } else if (Math.hypot(event.clientX - now.x, event.clientY - now.y) > TOUCH_SLOP_PX) {
+      // A swipe or a pan, not a hold.
+      drop();
+    } else {
+      touch.current = { ...now, x: event.clientX, y: event.clientY };
+    }
+  };
+  const onPointerUp = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType === 'mouse') return;
+    // A hold is not a swipe or a tap: the sheet reads this and does not turn or enlarge.
+    held.current = touch.current?.held === true;
+    if (held.current) event.preventDefault();
+    drop();
   };
   return (
     <svg
@@ -109,8 +193,18 @@ export function Magnifier(props: MagnifierProps) {
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
       role="group"
       aria-label={props.label}
-      onPointerMove={follow}
-      onPointerLeave={() => setLens(null)}
+      ref={svgRef}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={drop}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') setLens(null);
+      }}
+      onClickCapture={(event) => {
+        if (held.current) event.preventDefault();
+        held.current = false;
+      }}
     >
       <g id={`${id}-picture`}>{props.children}</g>
       {props.overlay}
@@ -137,17 +231,18 @@ export function Magnifier(props: MagnifierProps) {
  * view) maps right; from the bounding box where there is no matrix (test DOM).
  */
 function pointerAt(
-  event: PointerEvent<SVGSVGElement>,
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
   view: MagnifierBox,
 ): { at: { x: number; y: number }; perPx: number; room: MagnifierBox } | null {
-  const svg = event.currentTarget;
   const box = svg.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return null;
   const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
   if (matrix !== null && matrix.a !== 0) {
     const back = matrix.inverse();
     const map = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(back);
-    const at = map(event.clientX, event.clientY);
+    const at = map(clientX, clientY);
     // The whole SVG box in picture units: with letterboxing it is wider (or taller) than the
     // view, and a whole line may use that room.
     const from = map(box.left, box.top);
@@ -158,8 +253,8 @@ function pointerAt(
   return {
     room: view,
     at: {
-      x: view.x + ((event.clientX - box.left) / box.width) * view.w,
-      y: view.y + ((event.clientY - box.top) / box.height) * view.h,
+      x: view.x + ((clientX - box.left) / box.width) * view.w,
+      y: view.y + ((clientY - box.top) / box.height) * view.h,
     },
     perPx: view.w / box.width,
   };
