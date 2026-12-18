@@ -1,5 +1,6 @@
 import type { CategoryVisual } from '../categories/visual';
 import type { ProjectionState, RollbackTarget } from '@balance/core';
+import type { PanelRow } from './lines';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
 export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits', 'mine'] as const;
@@ -87,6 +88,10 @@ export interface ActivityEntry {
   tile: EntryTile | null;
   /** Short facts or the field diff, all lines. */
   lines: readonly string[];
+  /** The kind of change in a word ("Added", "Edited"), or '' when the sentence says it best. */
+  what: string;
+  /** The same as label and value rows, for the change card of a wide window. */
+  rows: readonly PanelRow[];
   /** Present when the server flagged a conflict (D07). */
   conflict: readonly ConflictVersion[] | null;
   filters: readonly FilterKey[];

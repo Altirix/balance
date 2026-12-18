@@ -448,22 +448,9 @@
   background: var(--color-sunken);
 }
 
-/* The card already has its inset: the lines start where every card row starts. */
-.activity-changed .activity-panel {
-  margin: 0;
-  padding: var(--space-1) 0;
-  border: 0;
-  background: none;
-}
-
-.activity-changed .activity-panel__line {
-  padding: var(--space-2) 0;
-  color: var(--color-text);
-}
-
 /* The "What changed" card floats with the window under the header while the list beside it
    scrolls (as the desktop side panel), and scrolls itself when it is taller than the window. */
-.app-side:has(> .activity-changed) {
+.app-side:has(> .activity-card) {
   --activity-side-top: calc(var(--size-header-space) + var(--space-6) + env(safe-area-inset-top));
   position: sticky;
   top: var(--activity-side-top);

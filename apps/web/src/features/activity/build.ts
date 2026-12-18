@@ -29,6 +29,8 @@ import {
   amountOf,
   categoryStateLabel,
   createdLines,
+  createdRows,
+  panelRowOf,
   diffChanges,
   entityLabel,
   entityTypeOf,
@@ -469,12 +471,22 @@ function entryOf(items: readonly Item[], author: string, meId: string | undefine
     amount: null,
     tile: null,
     lines: [],
+    what: '',
+    rows: [],
     conflict: null,
     filters: [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))],
     target: null,
     undo: null,
     entityId: null,
   };
+}
+
+const ACTIONS: Readonly<Record<string, string>> = a.panel.actions;
+
+/** "Added", "Edited"... by the action of an event type ("expense.created"), or ''. */
+function actionOf(type: string): string {
+  const action = type.slice(type.indexOf('.') + 1);
+  return Object.hasOwn(ACTIONS, action) ? (ACTIONS[action] ?? '') : '';
 }
 
 /** The entry of one event, from its row of the event table. */
@@ -511,6 +523,11 @@ function single(item: Item, feed: Feed): ActivityEntry {
         : null,
     tile: tileOf(type, after, ctx),
     lines: lines.map(lineText),
+    what: actionOf(e.type),
+    rows:
+      kind.lines === 'created' && type !== null && after !== undefined
+        ? createdRows(type, after, ctx)
+        : lines.map(panelRowOf),
     conflict: !item.pending && e.conflict === true ? conflictOf(e, located, ctx) : null,
     target: targetOf(e, ctx.state),
     undo: undoOf(e, located, feed) ?? removeOf(e, feed),

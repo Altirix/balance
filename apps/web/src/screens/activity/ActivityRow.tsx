@@ -1,5 +1,4 @@
-import { useState, type ReactNode } from 'react';
-import { Card } from '../../components/Card';
+import { useState } from 'react';
 import { Side } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
 import { clockOf, type ActivityEntry } from '../../features/activity';
@@ -7,6 +6,8 @@ import { ChildLink } from '../../components/ChildLink';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
+import { ChangeCard } from './ChangeCard';
+import { Versions } from './Versions';
 
 /** Who the avatar shows: a member with their tone, the app itself, or nobody known. */
 export type RowAvatar = { kind: 'member'; name: string; tone: number } | { kind: 'system' } | null;
@@ -111,7 +112,8 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
   const path = targetPath(entry);
   // The bold name opens the expense (gap 89); without a name in the sentence the panel keeps it.
   const subjectLinks = parts.some((p) => p.subject === true) && path !== null;
-  const whatChanged = a.panel.whatChanged(clockOf(entry.at, timeZone));
+  const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
+  const panelUndo = rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo };
 
   return (
     <li className="activity-row" data-open={open}>
@@ -122,7 +124,7 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
           className="activity-row__toggle"
           aria-label={entry.sentence}
           aria-expanded={open}
-          aria-controls={panelId}
+          aria-controls={pick === undefined ? panelId : 'activity-changed'}
           onClick={pick?.set ?? (() => setOpen(!open))}
         />
       ) : null}
@@ -131,24 +133,10 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
         {/* The sentence and facts beside the amount, as an expense row; the panel goes under both. */}
         <div className="activity-row__head">
           <div className="activity-row__text">
-            <p className="activity-row__sentence">
-              {parts.map((part, i) =>
-                part.subject === true && subjectLinks && path !== null ? (
-                  <ChildLink
-                    key={i}
-                    className="activity-row__subject"
-                    to={path}
-                    aria-label={entry.target?.label}
-                  >
-                    {part.text}
-                  </ChildLink>
-                ) : part.strong ? (
-                  <strong key={i}>{part.text}</strong>
-                ) : (
-                  part.text
-                ),
-              )}
-            </p>
+            <Sentence
+              parts={parts}
+              link={subjectLinks && path !== null ? { to: path, label: entry.target?.label } : null}
+            />
             <MetaLine entry={entry} timeZone={timeZone} />
           </div>
           {entry.amount === null ? null : (
@@ -160,40 +148,129 @@ export function ActivityRow({ entry, avatar, timeZone, ownDeviceId, onUndo, pick
         {entry.conflict === null ? null : (
           <p className="activity-row__conflict">{a.conflict.notice}</p>
         )}
-        {canOpen ? (
-          <PanelPlace picked={pick !== undefined} open={open} title={whatChanged}>
-            <ChangePanel
-              id={panelId}
-              open={open}
-              entry={entry}
-              ownDevice={entry.deviceId !== null && entry.deviceId === ownDeviceId}
-              undo={rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo }}
-              link={
-                subjectLinks || path === null || entry.target === null
-                  ? null
-                  : { ...entry.target, path }
-              }
-            />
-          </PanelPlace>
-        ) : null}
+        {canOpen
+          ? panelFor({
+              entry,
+              panelId,
+              picked: pick !== undefined,
+              open,
+              timeZone,
+              ownDevice,
+              undo: panelUndo,
+              link: path === null || entry.target === null ? null : { ...entry.target, path },
+              subjectLinks,
+            })
+          : null}
       </div>
+      <RowSide
+        entry={entry}
+        onRowUndo={rowUndo ? onUndo : undefined}
+        chevron={open && pick === undefined}
+      />
+    </li>
+  );
+}
+
+/**
+ * The changes of a row (a plain function, not a component: it only picks the place). A wide window shows the picked one as the change card in the side column,
+ * a phone unfolds the panel under the row (where the bold name already links the expense).
+ */
+function panelFor({
+  entry,
+  panelId,
+  picked,
+  open,
+  timeZone,
+  ownDevice,
+  undo,
+  link,
+  subjectLinks,
+}: {
+  entry: ActivityEntry;
+  panelId: string;
+  picked: boolean;
+  open: boolean;
+  timeZone: string;
+  ownDevice: boolean;
+  undo: PanelProps['undo'];
+  link: PanelProps['link'];
+  subjectLinks: boolean;
+}) {
+  if (!picked) {
+    return (
+      <ChangePanel
+        id={panelId}
+        open={open}
+        entry={entry}
+        ownDevice={ownDevice}
+        undo={undo}
+        link={subjectLinks ? null : link}
+      />
+    );
+  }
+  if (!open) return null;
+  return (
+    <Side>
+      <ChangeCard entry={entry} timeZone={timeZone} ownDevice={ownDevice} undo={undo} link={link} />
+    </Side>
+  );
+}
+
+/** The sentence, names in bold; the subject links to the expense when `link` is given. */
+function Sentence({
+  parts,
+  link,
+}: {
+  parts: readonly SentencePart[];
+  link: { to: string; label: string | undefined } | null;
+}) {
+  return (
+    <p className="activity-row__sentence">
+      {parts.map((part, i) =>
+        part.subject === true && link !== null ? (
+          <ChildLink key={i} className="activity-row__subject" to={link.to} aria-label={link.label}>
+            {part.text}
+          </ChildLink>
+        ) : part.strong ? (
+          <strong key={i}>{part.text}</strong>
+        ) : (
+          part.text
+        ),
+      )}
+    </p>
+  );
+}
+
+/** The row's end: "Already undone", the round undo of a delete, or the open panel's chevron. */
+function RowSide({
+  entry,
+  onRowUndo,
+  chevron,
+}: {
+  entry: ActivityEntry;
+  onRowUndo: OnUndo;
+  chevron: boolean;
+}) {
+  const a = t.activity;
+  return (
+    <>
       {entry.undo?.kind === 'done' ? (
         <span className="activity-row__side activity-row__undone">{a.undo.alreadyUndone}</span>
-      ) : rowUndo && onUndo !== undefined ? (
+      ) : onRowUndo !== undefined ? (
         <button
           type="button"
           className="activity-row__side activity-row__undo"
           aria-label={a.undo.deleteLabel}
-          onClick={() => onUndo(entry)}
+          onClick={() => onRowUndo(entry)}
         >
           <UndoIcon className="icon" />
         </button>
-      ) : open && pick === undefined ? (
+      ) : chevron ? (
         <span className="activity-row__side activity-row__chevron" aria-hidden="true">
           <ChevronUpIcon className="icon" />
         </span>
       ) : null}
-    </li>
+    </>
   );
 }
 
@@ -242,29 +319,6 @@ function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string 
         </>
       ) : null}
     </p>
-  );
-}
-
-/** Where the change panel goes: under the row, or for the picked entry, the side column. */
-function PanelPlace({
-  picked,
-  open,
-  title,
-  children,
-}: {
-  picked: boolean;
-  open: boolean;
-  title: string;
-  children: ReactNode;
-}) {
-  if (!picked) return children;
-  if (!open) return null;
-  return (
-    <Side>
-      <Card id="activity-changed" title={title} className="activity-changed">
-        {children}
-      </Card>
-    </Side>
   );
 }
 
@@ -328,31 +382,6 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
       {conflict.length > 0 && versionsOpen ? (
         <Versions id={versionsId} conflict={conflict} />
       ) : null}
-    </div>
-  );
-}
-
-/** The kept and the replaced version of a conflict. */
-function Versions({
-  id,
-  conflict,
-}: {
-  id: string;
-  conflict: NonNullable<ActivityEntry['conflict']>;
-}) {
-  const c = t.activity.conflict;
-  return (
-    <div className="activity-versions" id={id} role="group" aria-label={t.common.bothVersions}>
-      {conflict.map((version) => (
-        <section key={version.kind} className="activity-version">
-          <h3>{version.kind === 'kept' ? c.kept : c.replaced}</h3>
-          {version.lines.map((text, i) => (
-            <p className="activity-panel__line" key={i}>
-              {text}
-            </p>
-          ))}
-        </section>
-      ))}
     </div>
   );
 }
