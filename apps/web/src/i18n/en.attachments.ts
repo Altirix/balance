@@ -55,10 +55,12 @@ export const attachments = {
   },
   notice: {
     instanceFull: 'The server has no room for photos right now. We will try again later.',
+    groupFull:
+      'This group has no room on the server for more photos. They wait on this device and go out once the host raises the group limit.',
   },
   failure: {
     quota:
-      'This group has no room for more photos. Remove a photo you do not need, or ask the host.',
+      'This group has no room on the server for more photos. Ask the host to raise the group limit.',
     too_large: 'This photo is too big for the server. Remove it and pick a smaller one.',
     unsupported:
       'The server does not accept this kind of file. Remove it and pick a JPEG or WebP photo.',

@@ -38,9 +38,15 @@ const STATES: ReadonlySet<string> = new Set<PhotoState>([
   'remote',
 ]);
 
-/** Why an upload failed for good. The screen maps it to a message. */
+/**
+ * Why an upload failed for good. The screen maps it to a message. `quota` is only on photos that
+ * an older app version failed for a full group: the queue now keeps those waiting.
+ */
 export type PhotoFailure =
   'quota' | 'too_large' | 'unsupported' | 'invalid' | 'conflict' | 'rejected' | 'missing_file';
+
+/** Why a queued photo waits for the host: the server or the group has no room for files. */
+export type PhotoNotice = 'instance_full' | 'group_full';
 
 /** What `AttachmentRow.data` holds: the facts of `attachment.added`, and the upload state. */
 export interface PhotoMeta extends Omit<AttachmentAddedPayload, 'owner_id'> {
@@ -53,7 +59,7 @@ export interface PhotoMeta extends Omit<AttachmentAddedPayload, 'owner_id'> {
   retry_at: number | null;
   failure: PhotoFailure | null;
   /** Why a queued photo still waits, when it is not only offline. */
-  notice: 'instance_full' | null;
+  notice: PhotoNotice | null;
   /** Epoch ms of the pick, for order and for the age of a draft. */
   created_at: number;
   /** Epoch ms of the last time the member saw the photo, for the cache. */
