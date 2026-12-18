@@ -19,7 +19,7 @@ export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v2';
 export const FRANKFURTER_BASE = 'EUR';
 
 /** Key of the default reference provider (European Central Bank). */
-const DEFAULT_REFERENCE_PROVIDER = 'ECB';
+export const DEFAULT_REFERENCE_PROVIDER = 'ECB';
 
 /** Pattern of a provider or dataset key (`ECB`, `NBP.B`). It goes into the request path. */
 export const PROVIDER_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9._-]{0,15}$/;
