@@ -337,7 +337,7 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
   }
 });
 
-test('on a wide window Back leads the header, and the group name stays put with or without it', async ({
+test('on a wide window Back leads the header in one slot, and the group name stays put', async ({
   newDevice,
   watch,
 }) => {
@@ -347,7 +347,7 @@ test('on a wide window Back leads the header, and the group name stays put with 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/more/members');
   const header = page.getByRole('banner');
-  const back = header.getByRole('link', { name: 'Back' });
+  const back = header.getByRole('link', { name: 'Back', exact: true });
   const group = header.getByText('Flat 12', { exact: true }).filter({ visible: true });
   const backBox = await back.boundingBox();
   const groupBox = await group.boundingBox();
@@ -356,7 +356,10 @@ test('on a wide window Back leads the header, and the group name stays put with 
   expect(backBox!.x + backBox!.width).toBeLessThanOrEqual(groupBox!.x);
 
   await page.goto('/group');
-  await expect(header.getByRole('link', { name: 'Back' })).toHaveCount(0);
+  // A tab's Back goes up to the group list, from the same slot.
+  const groupsBack = header.getByRole('link', { name: 'Back to your groups' });
+  await expect(groupsBack).toBeVisible();
+  expect((await groupsBack.boundingBox())?.x).toBe(backBox!.x);
   const topLevel = await group.boundingBox();
   // Where the title's text starts (its "/ " is drawn before it), not where its box starts.
   const title = header.locator('.page-header__title').filter({ visible: true });
