@@ -7,6 +7,12 @@ import prettier from 'eslint-config-prettier';
 import sonarjs from 'eslint-plugin-sonarjs';
 import vitest from '@vitest/eslint-plugin';
 import reactHooks from 'eslint-plugin-react-hooks';
+import {
+  BANNED_REACT_IMPORTS,
+  BANNED_WEB_GLOBALS,
+  BANNED_WEB_SYNTAX,
+  bannedPatterns,
+} from './eslint/banned-patterns.js';
 
 // Layering rules (claude/02-architecture.md section 2).
 // The allowed workspace dependency graph is also checked by tools/ci/test/layering.test.ts.
@@ -80,6 +86,16 @@ const LAYERING_PLUGIN = {
       },
     },
   },
+};
+
+// Worker trust (see the apps/web block below).
+const WORKER_TRUST_GLOBALS = ['SharedWorker', 'MessageChannel', 'MessagePort'].map((name) => ({
+  name,
+  message: 'The workers trust only the page that made them: no shared worker or port.',
+}));
+const WORKER_TRUST_SYNTAX = {
+  selector: "NewExpression[callee.name='Worker']",
+  message: 'Make a worker only in a file listed in eslint.config.js (worker trust).',
 };
 
 export default tseslint.config(
@@ -272,13 +288,14 @@ export default tseslint.config(
     },
   },
 
-  // apps/web: never the API or the worker.
+  // apps/web: never the API or the worker. Banned React hooks (eslint/banned-patterns.js).
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
+          paths: BANNED_REACT_IMPORTS,
           patterns: [
             workspaceExcept(
               '(core|receipt-reader|schema)(/|$)',
@@ -292,25 +309,18 @@ export default tseslint.config(
 
   // apps/web workers trust only the page that made them (claude/reviews/codeql-17-dec.md). That
   // holds only while no other context can post to them: no shared workers, no message ports or
-  // channels, and a dedicated worker made in a known file only.
+  // channels, and a dedicated worker made in a known file only. The banned web patterns
+  // (eslint/banned-patterns.js) share these two rules: no network outside src/api, no DOM query.
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-globals': [
-        'error',
-        ...['SharedWorker', 'MessageChannel', 'MessagePort'].map((name) => ({
-          name,
-          message: 'The workers trust only the page that made them: no shared worker or port.',
-        })),
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "NewExpression[callee.name='Worker']",
-          message: 'Make a worker only in a file listed in eslint.config.js (worker trust).',
-        },
-      ],
+      'no-restricted-globals': ['error', ...WORKER_TRUST_GLOBALS, ...BANNED_WEB_GLOBALS],
+      'no-restricted-syntax': ['error', WORKER_TRUST_SYNTAX, ...BANNED_WEB_SYNTAX],
     },
+  },
+  {
+    files: ['apps/web/src/api/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-globals': ['error', ...WORKER_TRUST_GLOBALS] },
   },
   {
     files: [
@@ -318,7 +328,7 @@ export default tseslint.config(
       'apps/web/src/features/scan/ocr/paddle-engine.ts',
       'apps/web/src/features/scan/pdf/lib.ts',
     ],
-    rules: { 'no-restricted-syntax': 'off' },
+    rules: { 'no-restricted-syntax': ['error', ...BANNED_WEB_SYNTAX] },
   },
 
   // Code quality signals (docs/guide/developer-guide.md, section 10). Hits that existed when a rule came
@@ -362,6 +372,10 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+
+  // Banned patterns: React state hooks, nested components, index keys, leaked 0s, prop drilling,
+  // default exports, `any` and `as`, unhandled promises. Each is an error; see the file.
+  ...bannedPatterns,
 
   // Tests that cannot fail: no assertion, an assertion behind a branch, a focused or skipped test.
   {

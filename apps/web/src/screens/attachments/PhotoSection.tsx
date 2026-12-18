@@ -34,6 +34,7 @@ import { preloaded } from '../../app/lazy';
 import { downloadBlob, fileNamePart } from '../../features/export/download';
 import { canFetch, isPdf, photoItems, usePhotoFile, type Item } from './usePhotoFile';
 import { usePdfPage } from './usePdfPage';
+import { MagnifiedPicture } from './MagnifiedPicture';
 import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
@@ -66,6 +67,11 @@ interface Props {
    * the held photos and hands each one to `onHold`; the parent removes them when it saves.
    */
   held?: { ids: ReadonlySet<string>; onHold: (photo: HeldPhoto) => void };
+  /**
+   * Pictures the save adds that are not photos yet (a scan's kept receipt): shown first, counted
+   * in the limit of one expense.
+   */
+  coming?: { count: number; tiles: ReactNode } | undefined;
 }
 
 /** A photo whose removal waits for the form to be saved. */
@@ -121,11 +127,13 @@ export function PhotoSection(props: Props) {
       ),
     [rows, state.attachments, ownerId, groupId, heldIds],
   );
-  const full = items.length >= MAX_ATTACHMENTS_PER_OWNER;
+  const coming = props.coming?.count ?? 0;
+  const full = items.length + coming >= MAX_ATTACHMENTS_PER_OWNER;
   const settlement = ownerType === 'settlement';
 
   async function addFiles(picked: File[], replacing?: Item) {
-    const files = picked.slice(0, MAX_ATTACHMENTS_PER_OWNER - items.length + (replacing ? 1 : 0));
+    const room = MAX_ATTACHMENTS_PER_OWNER - items.length - coming + (replacing ? 1 : 0);
+    const files = picked.slice(0, room);
     if (files.length === 0) return;
     setProblem(null);
     setBusy(true);
@@ -185,8 +193,9 @@ export function PhotoSection(props: Props) {
     <section className="photos card-section" aria-labelledby="photos-title">
       <SectionLabel id="photos-title">{sectionTitle(items)}</SectionLabel>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
-      {items.length > 0 || !readOnly ? (
+      {items.length + coming > 0 || !readOnly ? (
         <ul className="photos__list">
+          {props.coming?.tiles}
           {items.map((item, index) => (
             <PhotoCard
               key={item.photo.id}
@@ -584,14 +593,30 @@ function PhotoPage(props: { item: Item; page: number; onPages: (pages: number) =
     if (drawn.status === 'loading') return <p role="status">{a.pdf.loading}</p>;
     return (
       <div className="photos__pdf">
-        <img src={drawn.url} alt={a.pdf.alt(page + 1, drawn.pages)} />
+        <MagnifiedPicture
+          url={drawn.url}
+          width={drawn.width}
+          height={drawn.height}
+          lines={drawn.lines}
+          alt={a.pdf.alt(page + 1, drawn.pages)}
+          className="photos-sheet__picture"
+        />
         <PdfTag />
       </div>
     );
   }
-  if (file.status === 'ready') {
-    return <img src={file.url} {...{ width, height }} alt={a.viewer.alt} />;
+  if (file.status === 'ready' && width !== null && height !== null) {
+    return (
+      <MagnifiedPicture
+        url={file.url}
+        width={width}
+        height={height}
+        alt={a.viewer.alt}
+        className="photos-sheet__picture"
+      />
+    );
   }
+  if (file.status === 'ready') return <img src={file.url} alt={a.viewer.alt} />;
   if (file.status === 'error') {
     return (
       <div className="stack">

@@ -267,6 +267,10 @@
         "light": "DesktopActivity",
         "dark": "DesktopActivityDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "button",
@@ -1596,6 +1600,10 @@
         "light": "Activity",
         "dark": "ActivityDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "heading",
@@ -1641,6 +1649,10 @@
         "light": "ActivityUndo",
         "dark": "ActivityUndoDark"
       },
+      "mask": [
+        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
       "elements": [
         {
           "role": "button",
@@ -2171,7 +2183,7 @@
         { "role": "button", "name": "/^Add tax, tip or charge/" },
         { "role": "button", "name": "Use these items" },
         { "text": "/^Items £\\s25\\.76/" },
-        { "role": "button", "name": "/^See the photo/" },
+        { "role": "button", "name": "/^Photos\\s*\\d/" },
         { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
       ]
     },
@@ -2262,19 +2274,36 @@
       ]
     },
     {
+      "id": "scan-desk-form",
+      "route": "/group/scan",
+      "state": "Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDeskForm",
+        "dark": "ScanItemsDeskFormDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "group", "name": "Choosing items for" },
+        { "role": "button", "name": "The scanned receipt, kept when you save" },
+        { "role": "button", "name": "Save expense" }
+      ]
+    },
+    {
       "id": "scan-desk-assign",
       "route": "/group/scan",
-      "state": "Assign items on a desktop window: the open item beside the list, the receipt on the right",
+      "state": "New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right",
       "wide": true,
       "boards": {
         "light": "ScanItemsDeskAssign",
         "dark": "ScanItemsDeskAssignDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Assign items" },
+        { "role": "heading", "level": 1, "name": "New expense" },
+        { "role": "group", "name": "Choosing items for" },
         { "role": "region", "name": "Item" },
         { "role": "region", "name": "Who had it" },
-        { "role": "button", "name": "Done" },
+        { "role": "button", "name": "Save expense" },
         { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
@@ -2428,6 +2457,25 @@
       "boards": {
         "light": "ExpensePhotosPdf",
         "dark": "ExpensePhotosPdfDark"
+      }
+    },
+    {
+      "id": "expense-photos-zoom",
+      "route": "/expenses/:expenseId",
+      "state": "Enlarge on the bill PDF: the page full screen to zoom, Page 1 of 3",
+      "boards": {
+        "light": "ExpensePhotosZoom",
+        "dark": "ExpensePhotosZoomDark"
+      }
+    },
+    {
+      "id": "expense-photos-desktop",
+      "route": "/expenses/:expenseId",
+      "state": "a desktop window: the Photos sheet on the bill PDF as a large panel",
+      "wide": true,
+      "boards": {
+        "light": "DesktopExpensePhotos",
+        "dark": "DesktopExpensePhotosDark"
       }
     },
     {

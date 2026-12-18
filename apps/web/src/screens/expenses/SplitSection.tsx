@@ -37,6 +37,8 @@ interface SplitSectionProps {
   onOpenItems: () => void;
   /** "Scan the receipt" on the Items tab of a new expense; null once saved. */
   scan: ReactNode;
+  /** A scan's form on a wide window: the items to give out, in place of the summary card. */
+  itemsInline?: ReactNode;
 }
 
 /**
@@ -122,14 +124,16 @@ export function SplitSection(props: SplitSectionProps) {
       }
       items={
         <Suspense fallback={null}>
-          <ItemsCard
-            split={split}
-            evaluation={evaluation.split}
-            currency={currency}
-            members={itemMembers}
-            onOpen={props.onOpenItems}
-            scan={props.scan}
-          />
+          {props.itemsInline ?? (
+            <ItemsCard
+              split={split}
+              evaluation={evaluation.split}
+              currency={currency}
+              members={itemMembers}
+              onOpen={props.onOpenItems}
+              scan={props.scan}
+            />
+          )}
         </Suspense>
       }
       error={props.error}

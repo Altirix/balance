@@ -82,6 +82,7 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   }
   if (response === undefined) {
     try {
+      // eslint-disable-next-line no-restricted-globals -- reader model files from the same origin, not the server API
       response = await fetch(url);
     } catch (error) {
       throw new PaddleLoadError(`network ${url}`, { cause: error });

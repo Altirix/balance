@@ -70,6 +70,12 @@
   cursor: pointer;
 }
 
+/* Where the Items tab hides "Preset ▾": the pill's height, so the card below stays put as the tabs
+   switch. Only the Split card: other label lines (Paid by) keep their own height. */
+.split-card__preset-space {
+  height: 28px;
+}
+
 .split-card__preset[aria-expanded='true'] {
   outline: 1px solid var(--color-accent-soft-border);
 }
@@ -434,17 +440,6 @@ li:not(:first-child) > .add-row {
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-}
-
-.split-card__adding .cat-chip {
-  height: 32px;
-  padding: 0 var(--space-3);
-}
-
-.split-chip--all {
-  border-color: var(--color-accent-soft-border);
-  background: var(--color-accent-tint);
-  color: var(--color-accent-strong);
 }
 
 /* A row whose value is a pick ("Period · All ▾", "File · Choose a CSV ›"): a native select or

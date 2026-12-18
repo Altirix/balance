@@ -54,9 +54,8 @@ export const sheets = {
     notInNotice: (name: string) =>
       `${name} is not in the group on this date. Remove ${name}, or change the date.`,
     addLabel: 'Add a member:',
-    addOne: (name: string) => `+ ${name}`,
     addOneLabel: (name: string) => `Add ${name} to the split`,
-    everyone: '+ Everyone',
+    everyone: 'Everyone',
     everyoneLabel: 'Add everyone to the split',
     allMembers: (n: number) => `All ${n} members…`,
     /** The sheet (board AddExpenseMembers). */
@@ -100,12 +99,12 @@ export const sheets = {
     of: 'of',
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,
     nobody: 'no one yet',
+    whoHad: (name: string) => `Who had ${name}`,
     shared: (names: string) => `shared by ${names}`,
     done: 'Done',
     summary: 'Items so far',
     // The name or price of an item opens its sheet (board ScanItemsSheet)
     editName: (name: string) => `Change ${name}`,
-    editPrice: (name: string) => `Change the price of ${name}`,
     // Tax, tip, service charge and discount (boards ScanManualTax, ScanManualExtras, ScanManualCharges)
     addExtra: 'Add tax, tip or charge',
     extrasMenu: 'Add to the receipt',
@@ -140,6 +139,9 @@ export const sheets = {
     allItems: 'All items',
     someItems: 'Some items',
     splitIt: 'Split it',
+    // Under the amount of tax or a tip, and of a discount: they have no choice of split.
+    sharedByValue: 'Shared by item value',
+    takenByValue: 'Taken off by item value',
     serviceModes: { proportional: 'By item value', equal: 'Equally', member: 'One person' },
     // The charge sheet (boards ScanItemsChargeTax, ScanItemsChargeSome, ScanItemsChargeFee).
     charge: 'Charge',

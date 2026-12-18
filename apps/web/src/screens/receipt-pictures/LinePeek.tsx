@@ -34,13 +34,15 @@ export interface PeekTarget {
   index: number;
   box: NormBox;
   coupon?: NormBox;
+  /** Context above and below, as a share of the line's height: more for an item's places. */
+  context?: number | undefined;
 }
 
 /** The crop drawn on a canvas. Used in the peek panel and beside the two readings of a mark. */
 export function PeekCanvas({ target }: { target: PeekTarget }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'drawing' | 'ready' | 'unavailable'>('drawing');
-  const { picture, box, coupon } = target;
+  const { picture, box, coupon, context } = target;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -60,7 +62,7 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
       // The decoded size wins over the stated one (a stored picture may have been resized).
       const width = bitmap.width;
       const height = bitmap.height;
-      const crop = peekRect(box, coupon, width, height);
+      const crop = peekRect(box, coupon, width, height, context);
       const scale = CANVAS_WIDTH / crop.w;
       canvas.width = CANVAS_WIDTH;
       canvas.height = Math.max(1, Math.round(crop.h * scale));
@@ -86,7 +88,7 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
       // canvas again.
       releaseCanvas(canvas);
     };
-  }, [picture, box, coupon]);
+  }, [picture, box, coupon, context]);
 
   if (picture === 'loading') {
     return (

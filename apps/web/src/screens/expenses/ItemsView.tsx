@@ -3,8 +3,9 @@ import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
-import { CheckIcon } from '../../components/icons';
+import { CheckIcon, PencilIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
 import {
   addFee,
@@ -39,6 +40,7 @@ import {
 } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { DeskFrame, useDesk } from '../scan/ScanDesk';
+import { useFormDeskState, type FormDeskState } from '../scan/ScanFormDesk';
 import type { ScanDesk } from './scan-step';
 import { ItemSheet } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
@@ -46,7 +48,8 @@ import { amountMessage, itemNameMessage } from './messages';
 import '../../styles/items-view.css';
 
 /** What is open: an item in its sheet, or a tax, tip, charge or discount row. */
-type Open = { line: string; isNew: boolean } | { extra: ExtraKey } | null;
+export type ItemsOpen = { line: string; isNew: boolean } | { extra: ExtraKey } | null;
+type Open = ItemsOpen;
 
 interface ItemsViewProps {
   items: ItemsDraft;
@@ -68,6 +71,12 @@ interface ItemsViewProps {
   presets: readonly PresetRecord[];
   /** A scan's form: on a wide window the receipt shows beside the list (ScanItemsDeskAssign). */
   desk?: ScanDesk | undefined;
+  /**
+   * In the Items tab of a scan's New expense on a wide window (board DesktopScanForm): the people,
+   * items and charges only. The form's frame holds what is open, for the receipt beside it, and
+   * gives the column the open item shows in.
+   */
+  inline?: boolean;
 }
 
 /**
@@ -82,10 +91,12 @@ export default function ItemsView(props: ItemsViewProps) {
   const [chosenId, setChosenId] = useState(
     () => members.find((m) => m.id === props.meId)?.id ?? members[0]?.id ?? '',
   );
+  const inline = inlineOf(props.inline, useFormDeskState());
   const { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit } = useOpenRow(
     items,
     currency,
     props.onChange,
+    inline,
   );
   const chosen = chosenId === props.meId ? undefined : members.find((m) => m.id === chosenId);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
@@ -93,7 +104,7 @@ export default function ItemsView(props: ItemsViewProps) {
   const patchLine = (id: string, patch: Partial<ItemLineDraft>) =>
     setLines(items.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const openLine = editing === null ? undefined : items.lines.find((l) => l.id === editing.line);
-  const desk = useDesk(openLine?.id ?? null, props.desk !== undefined);
+  const desk = deskOf(inline, useDesk(openLine?.id ?? null, props.desk !== undefined));
   const wide = useWide();
   const pane = props.desk?.pane(items.lines) ?? null;
   const done = () => {
@@ -105,6 +116,83 @@ export default function ItemsView(props: ItemsViewProps) {
   const gap = itemsGap(total, receiptSum);
   const whose = chosen === undefined ? c.yours : c.theirs(chosen.name);
 
+  const deskPane =
+    pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id, isNew: false }) };
+  const people = <People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />;
+  const lists = (
+    <>
+      <Card
+        id="items-view-whose"
+        title={c.itemsOf}
+        action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
+      >
+        <ul aria-labelledby="items-view-whose" className="split-card__rows">
+          <ItemRows
+            items={items}
+            evaluation={evaluation}
+            chosenId={chosenId}
+            currency={currency}
+            nameOf={nameOf}
+            tones={props.tones}
+            openId={openLine?.id ?? null}
+            desk={desk.desk}
+            onEdit={(id) => setOpen({ line: id, isNew: false })}
+            onToggle={(id) => {
+              setOpenState(null);
+              props.onChange(toggled(tidy(items), id, chosenId, members));
+            }}
+            people={rowPeople(desk.desk !== undefined, members, (id, memberId) =>
+              props.onChange(toggled(tidy(items), id, memberId, members)),
+            )}
+          />
+          <li>
+            <AddRow label={c.add} disabled={atLimit} onClick={add} />
+          </li>
+        </ul>
+      </Card>
+      <ChargesCard
+        {...props}
+        open={extra}
+        onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
+        onPick={pick}
+        onMenu={() => setOpen(null)}
+      />
+      {atLimit ? (
+        <p className="field__hint" role="status">
+          {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
+        </p>
+      ) : null}
+    </>
+  );
+  const openItem =
+    openLine === undefined || editing === null ? null : (
+      <OpenItem
+        {...props}
+        line={openLine}
+        isNew={editing.isNew}
+        desk={desk}
+        scanDesk={props.desk}
+        onOpen={(id, from) => setOpen(id === null ? null : { line: id, isNew: false }, from)}
+        onPatch={(patch) => patchLine(openLine.id, patch)}
+        onDelete={() => {
+          // On a wide window the next item opens, so deleting a run needs no trip back to it.
+          const next = wide ? lineAfterDelete(items.lines, openLine.id) : null;
+          setOpenState(next === null ? null : { line: next, isNew: false });
+          setLines(items.lines.filter((l) => l.id !== openLine.id));
+        }}
+      />
+    );
+
+  if (inline !== null) {
+    return (
+      <div className="items-view items-view--inline">
+        {people}
+        {lists}
+        {openItem}
+      </div>
+    );
+  }
+
   return (
     <section aria-labelledby="screen-title" className="items-view">
       <PageHeader
@@ -113,86 +201,50 @@ export default function ItemsView(props: ItemsViewProps) {
         onBack={done}
         action={<span className="items-view__count">{c.count(items.lines.length)}</span>}
       />
-      <DeskFrame
-        desk={desk}
-        openId={openLine?.id ?? null}
-        pane={
-          pane === null ? null : { ...pane, onLine: (id) => setOpen({ line: id, isNew: false }) }
-        }
-        head={<People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />}
-      >
-        <Card
-          id="items-view-whose"
-          title={c.itemsOf}
-          action={<ItemsSum sum={receiptSum} gap={gap} total={total} currency={currency} />}
-        >
-          <ul aria-labelledby="items-view-whose" className="split-card__rows">
-            <ItemRows
-              items={items}
-              evaluation={evaluation}
-              chosenId={chosenId}
-              currency={currency}
-              nameOf={nameOf}
-              tones={props.tones}
-              openId={openLine?.id ?? null}
-              desk={desk.desk}
-              onEdit={(id) => setOpen({ line: id, isNew: false })}
-              onToggle={(id) => {
-                setOpenState(null);
-                props.onChange(toggled(tidy(items), id, chosenId, members));
-              }}
-            />
-            <li>
-              <AddRow label={c.add} disabled={atLimit} onClick={add} />
-            </li>
-          </ul>
-        </Card>
-        <ChargesCard
-          {...props}
-          open={extra}
-          onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
-          onPick={pick}
-          onMenu={() => setOpen(null)}
-        />
-        {atLimit ? (
-          <p className="field__hint" role="status">
-            {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
-          </p>
-        ) : null}
-        <div className="form-actions">
-          <p role="status" aria-label={c.summary} className="form-actions__summary">
-            {whose} <strong>{formatAmount(mine, currency)}</strong>
-            <GapText gap={gap} currency={currency} />
-          </p>
-          <button
-            type="button"
-            className="button button--block"
-            disabled={gap.kind === 'over'}
-            onClick={done}
-          >
-            {c.done}
-          </button>
-        </div>
+      <DeskFrame desk={desk} openId={openLine?.id ?? null} pane={deskPane} head={people}>
+        {lists}
+        <ItemsFooter whose={whose} mine={mine} gap={gap} currency={currency} onDone={done} />
       </DeskFrame>
-      {openLine === undefined || editing === null ? null : (
-        <OpenItem
-          {...props}
-          line={openLine}
-          isNew={editing.isNew}
-          desk={desk}
-          scanDesk={props.desk}
-          onOpen={(id, from) => setOpen(id === null ? null : { line: id, isNew: false }, from)}
-          onPatch={(patch) => patchLine(openLine.id, patch)}
-          onDelete={() => {
-            // On a wide window the next item opens, so deleting a run needs no trip back to it.
-            const next = wide ? lineAfterDelete(items.lines, openLine.id) : null;
-            setOpenState(next === null ? null : { line: next, isNew: false });
-            setLines(items.lines.filter((l) => l.id !== openLine.id));
-          }}
-        />
-      )}
+      {openItem}
     </section>
   );
+}
+
+/** The line above Done: what the chosen person has, and what is left to add or over. */
+function ItemsFooter(props: {
+  whose: string;
+  mine: number;
+  gap: ItemsGap;
+  currency: string;
+  onDone: () => void;
+}) {
+  const c = t.sheets.items;
+  return (
+    <div className="form-actions">
+      <p role="status" aria-label={c.summary} className="form-actions__summary">
+        {props.whose} <strong>{formatAmount(props.mine, props.currency)}</strong>
+        <GapText gap={props.gap} currency={props.currency} />
+      </p>
+      <button
+        type="button"
+        className="button button--block"
+        disabled={props.gap.kind === 'over'}
+        onClick={props.onDone}
+      >
+        {c.done}
+      </button>
+    </div>
+  );
+}
+
+/** The frame's desk when the items are given out in the form, else the view's own. */
+function deskOf(inline: FormDeskState | null, own: ReturnType<typeof useDesk>) {
+  return inline === null ? own : inline.desk;
+}
+
+/** The form's frame, when the items are given out in it (`inline`) and it has one. */
+function inlineOf(inline: boolean | undefined, frame: FormDeskState | null): FormDeskState | null {
+  return inline === true ? frame : null;
 }
 
 /**
@@ -236,6 +288,7 @@ function OpenItem(
           tones={props.tones}
           presets={props.presets}
           onPatch={props.onPatch}
+          chips={desk.desk !== undefined}
         />
       }
       onPatch={props.onPatch}
@@ -306,8 +359,15 @@ function storedPlaces(
  * What is open: a new item ("+ Add item"), an item being changed, or an extra; one at a time.
  * Closing it drops an empty new item and extras left with no amount.
  */
-function useOpenRow(items: ItemsDraft, currency: string, onChange: (items: ItemsDraft) => void) {
-  const [open, setOpenState] = useState<Open>(null);
+function useOpenRow(
+  items: ItemsDraft,
+  currency: string,
+  onChange: (items: ItemsDraft) => void,
+  shared: { open: Open; setOpen: (open: Open) => void } | null,
+) {
+  const [own, setOwn] = useState<Open>(null);
+  const open = shared === null ? own : shared.open;
+  const setOpenState = shared === null ? setOwn : shared.setOpen;
   const editing = open !== null && 'line' in open ? open : null;
   const extra = open !== null && 'extra' in open ? open.extra : null;
   /** `next` is what opens now: a tax line about to open keeps its group. */
@@ -371,8 +431,10 @@ function ItemRows(props: {
   desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
+  /** On a wide window: every member's initials on each row, one tap gives or takes the item. */
+  people: RowPeople | undefined;
 }) {
-  const { currency, desk } = props;
+  const { currency, desk, people } = props;
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -387,8 +449,33 @@ function ItemRows(props: {
       onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
+      people={
+        people === undefined
+          ? undefined
+          : { members: people.members, onToggle: (memberId) => people.onToggle(line.id, memberId) }
+      }
     />
   ));
+}
+
+/**
+ * Past this many members the row toggles, beside the tick and Edit, would squeeze the item's name
+ * to a few letters: rows show avatars.
+ */
+const ROW_PEOPLE = 4;
+
+/** The row toggles on a wide window, with few enough members to fit beside the name. */
+function rowPeople(
+  wide: boolean,
+  members: readonly MemberOption[],
+  onToggle: RowPeople['onToggle'],
+): RowPeople | undefined {
+  return wide && members.length <= ROW_PEOPLE ? { members, onToggle } : undefined;
+}
+
+interface RowPeople {
+  members: readonly MemberOption[];
+  onToggle: (lineId: string, memberId: string) => void;
 }
 
 /** How a row shows on a wide window: open beside the list, or under the pointer. */
@@ -459,16 +546,14 @@ function People(props: {
       </p>
       <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
         {props.members.map((m) => (
-          <button
+          <MemberChip
             key={m.id}
-            type="button"
-            className="items-view__person"
+            name={m.name}
+            tone={props.tones.get(m.id) ?? 0}
+            text={m.id === props.meId ? c.you : m.name}
             aria-pressed={m.id === props.chosenId}
             onClick={() => props.onChoose(m.id)}
-          >
-            <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-            {m.id === props.meId ? c.you : m.name}
-          </button>
+          />
         ))}
       </div>
     </>
@@ -511,6 +596,7 @@ function ItemLine(props: {
   onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
   onEdit: () => void;
+  people: { members: readonly MemberOption[]; onToggle: (memberId: string) => void } | undefined;
 }) {
   const { line } = props;
   const c = t.sheets.items;
@@ -538,31 +624,49 @@ function ItemLine(props: {
         <span className="items-view__check" aria-hidden="true">
           {props.on ? <CheckIcon className="icon" /> : null}
         </span>
-        <button
-          type="button"
-          className="items-view__name"
-          aria-label={c.editName(line.name)}
-          onClick={props.onEdit}
-        >
+        <span className="items-view__name" aria-hidden="true">
           {line.name}
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
-        </button>
-        <span className="items-view__avatars" aria-hidden="true">
-          {line.assignees.map((id) => (
-            <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
-          ))}
         </span>
-        <button
-          type="button"
-          className="items-view__price"
-          aria-label={c.editPrice(line.name)}
-          onClick={props.onEdit}
-        >
+        {props.people === undefined ? (
+          <span className="items-view__avatars" aria-hidden="true">
+            {line.assignees.map((id) => (
+              <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
+            ))}
+          </span>
+        ) : (
+          <span role="group" aria-label={c.whoHad(line.name)} className="items-view__toggles">
+            {props.people.members.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="items-view__toggle"
+                aria-pressed={line.assignees.includes(m.id)}
+                aria-label={m.name}
+                title={m.name}
+                onClick={() => props.people?.onToggle(m.id)}
+              >
+                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+              </button>
+            ))}
+          </span>
+        )}
+        <span className="items-view__price" aria-hidden="true">
           {props.price === null
             ? line.price
             : `${props.price < 0 ? '−' : ''}${amountToInputText(props.price, props.currency)}`}
+        </span>
+        {/* The row ticks the item for the chosen person; only Edit opens it. */}
+        <button
+          type="button"
+          className="chip items-view__edit"
+          aria-label={c.editName(line.name)}
+          onClick={props.onEdit}
+        >
+          <PencilIcon className="icon" />
+          {t.common.edit}
         </button>
       </div>
       {error === null ? null : (

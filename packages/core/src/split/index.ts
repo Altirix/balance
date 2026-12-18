@@ -23,6 +23,8 @@ export {
   receiptAssigneeEntries,
   receiptFees,
   serviceSplitInput,
+  chargeSplitInput,
+  chargeSplitOf,
   serviceSplitOf,
   SPLIT_SERVICE_DEFAULT,
   type ItemAmounts,

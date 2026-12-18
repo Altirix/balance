@@ -745,3 +745,59 @@ describe('the Scanned receipt screen', () => {
     expect(loadScanForm(world.groupId)).toBeNull();
   });
 });
+
+describe('the items of a scan given out in New expense on a wide window', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  // No Assign items screen: the people and the items are in the form's Items tab.
+  async function openAssign(user: ReturnType<typeof userEvent.setup>) {
+    await openReview();
+    await useItems(user);
+    await screen.findByRole('group', { name: en.sheets.items.choosing });
+    expect(screen.queryByRole('button', { name: new RegExp(en.sheets.items.open) })).toBeNull();
+  }
+  const rowOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, `) });
+  const peopleOf = (item: string) =>
+    within(screen.getByRole('group', { name: en.sheets.items.whoHad(item) }));
+
+  it('gives an item to anyone from its row, one tap each, and takes it back', async () => {
+    const user = userEvent.setup();
+    await openAssign(user);
+    await user.click(peopleOf('Tea').getByRole('button', { name: 'Dan' }));
+    await user.click(peopleOf('Tea').getByRole('button', { name: 'Ana' }));
+    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Ana, Dan$/);
+    expect(peopleOf('Tea').getByRole('button', { name: 'Dan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(peopleOf('Tea').getByRole('button', { name: 'Dan' }));
+    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Ana$/);
+    // The other rows are untouched.
+    expect(rowOf('Cake')).toHaveAccessibleName(/no one yet$/);
+  });
+
+  it('shows every member as a chip in Who had it, one tap on or off', async () => {
+    const user = userEvent.setup();
+    await openAssign(user);
+    await user.click(screen.getByRole('button', { name: en.sheets.items.editName('Tea') }));
+    const who = within(
+      within(screen.getByRole('region', { name: en.sheets.item.title })).getByRole('group', {
+        name: en.assign.who.rows,
+      }),
+    );
+    await user.click(who.getByRole('button', { name: 'Dan' }));
+    expect(who.getByRole('button', { name: 'Dan' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: en.assign.who.add })).toBeNull();
+    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Dan$/);
+    await user.click(who.getByRole('button', { name: 'Dan' }));
+    expect(rowOf('Tea')).toHaveAccessibleName(/no one yet$/);
+  });
+});

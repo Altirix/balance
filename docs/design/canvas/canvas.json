@@ -2675,7 +2675,7 @@
    "y": 8280,
    "w": 1280,
    "h": 1080,
-   "title": "Desktop: Assign items",
+   "title": "Desktop: New expense of a scan, items in the form",
    "page": "scanitems"
   },
   "ScanItemsDeskAssignDark.dc.html": {
@@ -2683,7 +2683,23 @@
    "y": 8280,
    "w": 1280,
    "h": 1080,
-   "title": "Desktop: Assign items, dark",
+   "title": "Desktop: New expense of a scan, items in the form, dark",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskForm.dc.html": {
+   "x": 0,
+   "y": 22180,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: New expense, receipt kept on the left",
+   "page": "scanitems"
+  },
+  "ScanItemsDeskFormDark.dc.html": {
+   "x": 1360,
+   "y": 22180,
+   "w": 1280,
+   "h": 1080,
+   "title": "Desktop: New expense, receipt kept on the left, dark",
    "page": "scanitems"
   },
   "ScanItemsFlags.dc.html": {
@@ -4229,6 +4245,42 @@
    "w": 1280,
    "x": 1400,
    "y": 14400
+  },
+  "ExpensePhotosZoom.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Bill PDF full screen to zoom (Enlarge)",
+   "w": 390,
+   "x": 0,
+   "y": 5000
+  },
+  "ExpensePhotosZoomDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Bill PDF full screen to zoom (dark)",
+   "w": 390,
+   "x": 470,
+   "y": 5000
+  },
+  "DesktopExpensePhotos.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 6100
+  },
+  "DesktopExpensePhotosDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Photos sheet on a bill PDF, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 6100
   }
  },
  "createdOnFiles": {
@@ -6194,6 +6246,8 @@
   "ScanItemsDeskDark.dc.html",
   "ScanItemsDeskItem.dc.html",
   "ScanItemsDeskItemDark.dc.html",
+  "ScanItemsDeskForm.dc.html",
+  "ScanItemsDeskFormDark.dc.html",
   "ScanItemsDeskAssign.dc.html",
   "ScanItemsDeskAssignDark.dc.html",
   "ScanItemsFlags.dc.html",
@@ -6254,6 +6308,10 @@
   "ExpenseDetailFilesDark.dc.html",
   "ExpensePhotosPdf.dc.html",
   "ExpensePhotosPdfDark.dc.html",
+  "ExpensePhotosZoom.dc.html",
+  "ExpensePhotosZoomDark.dc.html",
+  "DesktopExpensePhotos.dc.html",
+  "DesktopExpensePhotosDark.dc.html",
   "SettingsPinSet.dc.html",
   "SettingsPinSetDark.dc.html",
   "SettingsPinRemove.dc.html",
