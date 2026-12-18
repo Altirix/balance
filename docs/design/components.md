@@ -425,7 +425,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 
 ### `MemberChip`
 
-[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 2 files: screens/expenses, screens/receipt-assign.
+[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 3 files: screens/expenses (2), screens/receipt-assign.
 
 | Prop | Type | |
 | --- | --- | --- |
