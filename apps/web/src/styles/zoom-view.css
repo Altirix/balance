@@ -1,6 +1,6 @@
 /*
  * A photo or PDF page full screen (screens/attachments/ZoomView): a rounded panel in the theme's
- * colours over the dimmed page, the picture on the sunken colour, the controls centred below.
+ * colours over the dimmed page, the picture on the sunken colour, the controls (shared secondary buttons) centred below.
  */
 .zoom-view {
   position: fixed;
@@ -82,18 +82,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-}
-
-.card-button.zoom-view__button {
-  width: auto;
-  min-height: var(--size-touch);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-pill);
-}
-
-.card-button.zoom-view__button:disabled {
-  color: var(--color-text-muted);
-  cursor: default;
 }
 
 .zoom-view__counter {

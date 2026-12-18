@@ -94,7 +94,7 @@ export function ZoomView(props: Props) {
           </h2>
           <button
             type="button"
-            className="card-button zoom-view__button"
+            className="button button--secondary"
             ref={modal.keepRef}
             onClick={props.onClose}
           >
@@ -162,7 +162,7 @@ function ZoomControls(props: {
   const button = (label: string, onClick: () => void, disabled = false) => (
     <button
       type="button"
-      className="card-button zoom-view__button"
+      className="button button--secondary"
       disabled={disabled}
       onClick={onClick}
     >
