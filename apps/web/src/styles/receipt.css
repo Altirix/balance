@@ -56,18 +56,6 @@
   display: none;
 }
 
-.assign-chip {
-  flex: none;
-  max-width: 10rem;
-}
-
-.assign-chip__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .assign__mode {
   margin: 0;
   font-weight: 700;

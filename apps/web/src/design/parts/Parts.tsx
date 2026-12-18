@@ -36,6 +36,7 @@ import {
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
@@ -398,31 +399,27 @@ function SearchChip({ label, error }: { label: string; error?: boolean }) {
 function ChipsPart() {
   return (
     <Part id="chips" title="Chips">
-      <State name="Chip (cat-chip): add a member, pick a category or a day">
+      <State name="Chip (cat-chip): pick a category or a day">
         <div className="parts__line">
-          <button type="button" className="cat-chip split-chip--all">
-            Everyone
-          </button>
-          <button type="button" className="cat-chip">
-            + Ana
-          </button>
           <button type="button" className="cat-chip">
             Yesterday
           </button>
-          <button type="button" className="cat-chip cat-chip--more">
-            All 9 members
-          </button>
         </div>
       </State>
-      <State name="Member chip (Assign items)">
+      <State name="Member chip: choose who (pressed), add a member, everyone, all members">
         <div className="parts__line">
-          <button type="button" className="chip assign-chip" aria-pressed="true">
-            <MemberAvatar name="Ana" index={0} size="row" />
-            <span className="assign-chip__name">Ana</span>
+          <MemberChip name="Ana" tone={0} aria-pressed="true" />
+          <MemberChip name="Ben" tone={1} aria-pressed="false" />
+          <MemberChip name="Chloe" tone={2} />
+          <button type="button" className="chip member-chip">
+            <span className="member-chip__stack" aria-hidden="true">
+              <MemberAvatar name="Ana" index={0} size="mini" />
+              <MemberAvatar name="Ben" index={1} size="mini" />
+            </span>
+            <span className="member-chip__name">Everyone</span>
           </button>
-          <button type="button" className="chip assign-chip" aria-pressed="false">
-            <MemberAvatar name="Ben" index={1} size="row" />
-            <span className="assign-chip__name">Ben</span>
+          <button type="button" className="chip chip--more">
+            All 9 members…
           </button>
         </div>
       </State>

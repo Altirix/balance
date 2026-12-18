@@ -20,7 +20,7 @@ import {
   statusText,
   type ItemInputs,
 } from '../../features/receipt-assign/model';
-import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import { LineRow } from './LineRow';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -265,20 +265,15 @@ function AssignScreen(props: {
           data-testid="assign-strip"
         >
           {members.map((m) => (
-            <button
+            <MemberChip
               key={m.id}
-              type="button"
-              className="chip assign-chip"
+              name={m.name}
+              tone={tones.get(m.id) ?? 0}
               aria-pressed={m.id === chosen.id}
               aria-label={s.chooserMember(m.name, m.id === ctx.memberId)}
               title={m.name}
               onClick={() => setChosenId(m.id)}
-            >
-              <MemberAvatar name={m.name} index={tones.get(m.id) ?? 0} size="row" />
-              <span className="assign-chip__name" aria-hidden="true" dir="auto">
-                {m.name}
-              </span>
-            </button>
+            />
           ))}
         </div>
       </div>

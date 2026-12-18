@@ -1,5 +1,7 @@
 import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberChip } from '../../components/MemberChip';
 import type { MemberOption } from '../../features/expenses/members';
 import { t } from '../../i18n';
 import '../../styles/category-picker.css';
@@ -23,7 +25,7 @@ interface AddChipsProps {
   lead: string;
   /** Accessible name of the chip that adds one member. */
   chipLabel: (name: string) => string;
-  /** A "+ Everyone" chip first, when two or three members can be added. */
+  /** An "Everyone" chip first, with their avatars, when two or three members can be added. */
   everyoneChip?: boolean;
   texts?: ComponentProps<typeof AddToSplitSheet>['texts'];
   onAdd: (ids: readonly string[]) => void;
@@ -31,7 +33,8 @@ interface AddChipsProps {
 
 /**
  * The chips that add members to the split or the payers (boards AddExpenseAddPerson,
- * AddExpenseAddMany): one per member, and past three, "All N members…", which opens the sheet.
+ * AddExpenseAddMany): one avatar chip per member, and past three, "All N members…", which opens
+ * the sheet.
  */
 export function AddChips(props: AddChipsProps) {
   const c = t.sheets.split;
@@ -46,29 +49,37 @@ export function AddChips(props: AddChipsProps) {
       {props.everyoneChip === true && !many && props.members.length > 1 ? (
         <button
           type="button"
-          className="cat-chip split-chip--all"
+          className="chip member-chip"
           aria-label={c.everyoneLabel}
           onClick={() => props.onAdd(props.members.map((m) => m.id))}
         >
-          {c.everyone}
+          <span className="member-chip__stack" aria-hidden="true">
+            {props.members.map((m) => (
+              <MemberAvatar
+                key={m.id}
+                name={m.name}
+                index={props.tones.get(m.id) ?? 0}
+                size="mini"
+              />
+            ))}
+          </span>
+          <span className="member-chip__name">{c.everyone}</span>
         </button>
       ) : null}
       {props.members.slice(0, CHIPS).map((m) => (
-        <button
+        <MemberChip
           key={m.id}
-          type="button"
-          className="cat-chip"
+          name={m.name}
+          tone={props.tones.get(m.id) ?? 0}
           aria-label={props.chipLabel(m.name)}
           onClick={() => props.onAdd([m.id])}
-        >
-          {c.addOne(m.name)}
-        </button>
+        />
       ))}
       {many ? (
         <button
           ref={allRef}
           type="button"
-          className="cat-chip cat-chip--more"
+          className="chip chip--more"
           aria-haspopup="dialog"
           onClick={() => setSheet(true)}
         >

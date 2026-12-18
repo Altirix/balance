@@ -373,10 +373,10 @@ describe('split card', () => {
     await userEvent.click(screen.getByRole('button', { name: c.remove('Chloe') }));
     await userEvent.click(screen.getByRole('button', { name: en.common.addAMember }));
     const chips = within(screen.getByRole('group', { name: en.common.addAMember }));
-    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      c.everyone,
-      c.addOne('Chloe'),
-      c.addOne('Dan'),
+    expect(chips.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      c.everyoneLabel,
+      c.addOneLabel('Chloe'),
+      c.addOneLabel('Dan'),
     ]);
     await userEvent.click(chips.getByRole('button', { name: c.addOneLabel('Dan') }));
     expect(within(rows).getAllByRole('listitem').map(rowText)).toEqual([
@@ -384,7 +384,7 @@ describe('split card', () => {
       'Ben£13.33',
       'Dan£13.33',
     ]);
-    // One left to add: no "+ Everyone".
+    // One left to add: no "Everyone".
     expect(screen.queryByRole('button', { name: c.everyoneLabel })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: c.addOneLabel('Chloe') }));
     expect(within(rows).getAllByRole('listitem')).toHaveLength(4);
