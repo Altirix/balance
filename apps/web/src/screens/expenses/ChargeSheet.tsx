@@ -119,7 +119,7 @@ function ChargeHero(props: {
         <p className="charge-sheet__name">{props.label}</p>
       ) : (
         <input
-          className="item-sheet__name"
+          className="item-sheet__name typed-line"
           aria-label={c().feeName}
           placeholder={c().feeNameHint}
           autoComplete="off"
@@ -132,6 +132,7 @@ function ChargeHero(props: {
           {currencySymbol(props.currency)}
         </span>
         <input
+          className="typed-line"
           aria-label={c().amount(props.label)}
           inputMode="decimal"
           autoComplete="off"

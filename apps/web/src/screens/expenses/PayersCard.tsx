@@ -135,10 +135,10 @@ function PayerRow(
   const p = t.expenses.form.payers;
   const bad = evaluation?.fieldErrors[id] !== undefined;
   return (
-    <li className="split-line payers-line">
+    <li className="split-line">
       <Who name={props.name} absent={props.absent} id={id} />
       {evaluation !== null ? (
-        <label className="split-line__money">
+        <label className="split-line__money typed-line">
           <span aria-hidden="true">{currencySymbol(currency)}</span>
           <input
             type="text"

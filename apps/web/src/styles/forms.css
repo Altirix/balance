@@ -51,21 +51,13 @@
 /*
  * Typing a value (a name, a PIN, an amount, a rate, a share): one line under it, never a box or a
  * ring round it (the person, 18 Dec, after the Tax field of board ScanItemsChargeService). The
- * line turns the focus colour, 2px, while typing. Every typed field is in these two lists, so the
- * look lives here only; a field's own stylesheet sets no border, radius or focus ring.
+ * line turns the focus colour, 2px, while typing. A typed .input gets it; any other typed field
+ * or box round one adds `typed-line`, and its own stylesheet sets no border, radius or ring.
  * Rows typed in place (details-card) turn their row's line instead. Searches keep their pill.
  */
 input.input:not([type='search'], [readonly], [role='combobox']),
 textarea.input,
-.money-hero .money-field__input,
-.amount-field .amount-field__input,
-.split-line__money,
-.stepper,
-.rate-box__input,
-.import-rate__input,
-.budget-sheet__field,
-.charge-sheet__amount input,
-.item-sheet__name {
+.typed-line {
   border: 0;
   border-bottom: 1px solid var(--color-border-strong);
   border-radius: 0;
@@ -76,30 +68,21 @@ textarea.input,
 
 input.input:not([type='search'], [readonly], [role='combobox']):focus,
 textarea.input:focus,
-.money-hero .money-field__input:focus,
-.amount-field .amount-field__input:focus,
-.split-line__money:focus-within,
-.stepper:focus-within,
-.rate-box__input:focus-within,
-.import-rate__input:focus,
-.budget-sheet__field:focus-within,
-.charge-sheet__amount input:focus,
-.item-sheet__name:focus {
+.typed-line:focus-within {
   border-bottom-color: var(--color-focus);
   box-shadow: inset 0 -1px 0 var(--color-focus);
   outline: none;
 }
 
 /* The input inside a typed box draws nothing of its own. */
-:is(.split-line__money, .stepper, .rate-box__input, .budget-sheet__field) input:focus-visible {
+.typed-line input:focus-visible {
   outline: none;
 }
 
 input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobox']),
-.money-hero .money-field__input[aria-invalid='true'],
-.amount-field .amount-field__input[aria-invalid='true'],
-.rate-box__input[data-invalid='true'],
-.budget-sheet__field[data-invalid='true'] {
+.typed-line[aria-invalid='true'],
+.typed-line[data-invalid='true'],
+.typed-line:has(input[aria-invalid='true']) {
   border-bottom-color: var(--color-error);
 }
 

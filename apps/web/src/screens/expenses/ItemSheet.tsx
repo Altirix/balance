@@ -250,7 +250,7 @@ function ItemHero(props: {
     <div className="item-sheet__hero">
       <input
         ref={props.nameRef}
-        className="item-sheet__name"
+        className="item-sheet__name typed-line"
         placeholder={s.name}
         aria-invalid={nameError ? true : undefined}
         aria-describedby={nameError ? props.errorId : undefined}

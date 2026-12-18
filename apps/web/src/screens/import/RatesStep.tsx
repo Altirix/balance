@@ -65,7 +65,7 @@ export function RatesStep({
               >
                 <input
                   id={id}
-                  className="import-rate__input"
+                  className="import-rate__input typed-line"
                   inputMode="decimal"
                   autoComplete="off"
                   aria-label={s.label(code, baseCurrency)}

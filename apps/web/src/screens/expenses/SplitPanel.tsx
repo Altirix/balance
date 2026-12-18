@@ -277,7 +277,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
           <span>{percentText(mine, totalShares(split))}</span>
           {share === null ? null : <span>{`${symbol}${MONEY_GAP}${amount}`}</span>}
         </span>
-        <span className="stepper">
+        <span className="stepper typed-line">
           <button
             type="button"
             aria-label={c.less(m.name)}
@@ -308,7 +308,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
   }
   if (split.method === 'exact') {
     return (
-      <label className="split-line__money">
+      <label className="split-line__money typed-line">
         <span aria-hidden="true">{symbol}</span>
         <input
           type="text"
