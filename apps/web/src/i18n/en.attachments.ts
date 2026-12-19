@@ -40,9 +40,9 @@ export const attachments = {
     failed: 'We could not show this PDF. Download it to open it in another app.',
     confirmTitle: 'Remove this PDF?',
     confirmBody:
-      'The PDF is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+      'The PDF is hidden from this expense. For 30 days a member can bring it back by undoing the change in the activity log. After that it is deleted.',
     confirmBodySettlement:
-      'The PDF is hidden from this payment. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+      'The PDF is hidden from this payment. For 30 days a member can bring it back by undoing the change in the activity log. After that it is deleted.',
     keep: 'Keep PDF',
   },
   states: {
@@ -74,9 +74,9 @@ export const attachments = {
   added: 'Photo added',
   confirm: {
     title: 'Remove this photo?',
-    body: 'The photo is hidden from this expense. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+    body: 'The photo is hidden from this expense. For 30 days a member can bring it back by undoing the change in the activity log. After that it is deleted.',
     bodySettlement:
-      'The photo is hidden from this payment. If you change your mind, a member can bring it back from the activity log by undoing the change.',
+      'The photo is hidden from this payment. For 30 days a member can bring it back by undoing the change in the activity log. After that it is deleted.',
     yes: 'Yes, remove it',
     no: 'Keep photo',
     failed: 'We could not remove this photo. Try again.',
