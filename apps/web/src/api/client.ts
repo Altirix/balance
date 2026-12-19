@@ -6,6 +6,7 @@ import {
   DeleteGroupResponse,
   DemoInfo,
   DemoResponse,
+  RatesResponse,
   EVENTS_REJECTED_CODE,
   GROUP_DELETED_CODE,
   GroupSecurityResponse,
@@ -417,56 +418,106 @@ export async function pushEvents(
   };
 }
 
-/** The PIN and link routes (D03, D26). The server never sends a secret back. */
-const SECURITY_ROUTES = {
-  unlock: ['unlock'],
-  setPin: ['pin'],
-  removePin: ['pin', 'remove'],
-  rotateLink: ['link'],
-} as const satisfies Record<string, readonly string[]>;
+/** A reply schema: zod schemas fit. */
+interface Schema<T> {
+  safeParse(json: unknown): { data?: T };
+}
+
+/** A route table: the path of each route, and the schema of its reply. */
+type Routes<Replies, Path> = { [R in keyof Replies]: readonly [Path, Schema<Replies[R]>] };
+
+/** One JSON call of a route in `table`: the parsed reply. */
+function callRoute<Replies, Path, R extends keyof Replies>(
+  table: Routes<Replies, Path>,
+  route: R,
+  path: (route: Path) => string,
+  init: JsonInit,
+): Promise<Replies[R]> {
+  const [at, schema] = table[route];
+  return call(path(at), (json) => schema.safeParse(json).data, init);
+}
 
 /**
- * `POST /v1/groups/{id}/{route}`: `unlock` sends the PIN with a grant this device made (403
- * `pin_incorrect`, 429 after too many); `setPin` sets or changes the PIN; `removePin`; and
- * `rotateLink` replaces the group token with one made here (D26). Answers whether a PIN is set.
+ * The POST routes of a group the web calls, by name: the path under `/groups/{id}` and the reply
+ * schema. `unlock` sends the PIN with a grant this device made (403 `pin_incorrect`, 429 after
+ * too many); `setPin` sets or changes the PIN; `rotateLink` replaces the group token with one made
+ * here (D26). The server never sends a secret back. `delete` (D27) answers 422
+ * `confirmation_mismatch` for a wrong name and 410 `group_deleted` when another device was first.
+ * `keep` (O3) is "Keep group".
  */
-export async function securityCall(
-  route: keyof typeof SECURITY_ROUTES,
+const GROUP_POSTS = {
+  unlock: [['unlock'], GroupSecurityResponse],
+  setPin: [['pin'], GroupSecurityResponse],
+  removePin: [['pin', 'remove'], GroupSecurityResponse],
+  rotateLink: [['link'], GroupSecurityResponse],
+  delete: [['delete'], DeleteGroupResponse],
+  keep: [['keep'], KeepGroupResponse],
+} as const;
+
+/** The reply of each route of a table. */
+type Replies<T> = { [R in keyof T]: T[R] extends readonly [unknown, Schema<infer X>] ? X : never };
+
+/** `POST /v1/groups/{id}/{route}` with a JSON body. */
+export function postToGroup<R extends keyof typeof GROUP_POSTS>(
+  route: R,
   groupId: string,
   auth: GroupAuth,
-  body: Record<string, unknown>,
-): Promise<{ pinSet: boolean }> {
-  const reply = await call(
-    groupPath(groupId, ...SECURITY_ROUTES[route]),
-    (json) => GroupSecurityResponse.safeParse(json).data,
-    { method: 'POST', auth, body },
-  );
-  return { pinSet: reply.pin_set };
+  body: Record<string, unknown> = {},
+): Promise<Replies<typeof GROUP_POSTS>[R]> {
+  const path = (rest: readonly string[]) => groupPath(groupId, ...rest);
+  return callRoute(GROUP_POSTS, route, path, { method: 'POST', auth, body });
 }
-
-/** `GET /v1/instance`: public settings of this server (who may create a group). No token. */
-export const getInstance = (signal?: AbortSignal) =>
-  call('/instance', (json) => InstanceResponse.safeParse(json).data, { signal });
-
-/** `GET /v1/demo`: the link of the public demo group (D36), 404 when the server has none. */
-export const getDemo = (signal?: AbortSignal) =>
-  call('/demo', (json) => DemoResponse.safeParse(json).data, { signal });
 
 /**
- * `POST /v1/groups/{id}/delete` (D27). `confirmName` is the group name as the member typed it:
- * 422 `confirmation_mismatch` for a wrong name, 410 `group_deleted` when another device was first.
+ * The public GET routes, by name: no group token. `instance`: who may create a group. `demo`: the
+ * link of the public demo group (D36), 404 when the server has none. (`api/scan` has the scan
+ * status.)
  */
-export async function deleteGroupOnServer(groupId: string, auth: GroupAuth, confirmName: string) {
-  await call(groupPath(groupId, 'delete'), (json) => DeleteGroupResponse.safeParse(json).data, {
-    method: 'POST',
-    auth,
-    body: { confirm_name: confirmName },
-  });
+const PUBLIC_GETS = {
+  instance: ['/instance', InstanceResponse],
+  demo: ['/demo', DemoResponse],
+} as const;
+
+/** `GET /v1/{route}` of a public route. */
+export function getPublic<R extends keyof typeof PUBLIC_GETS>(
+  route: R,
+  signal?: AbortSignal,
+): Promise<Replies<typeof PUBLIC_GETS>[R]> {
+  return callRoute(PUBLIC_GETS, route, (path: string) => path, { signal });
 }
 
-/** `POST /v1/groups/{id}/keep` (O3): "Keep group". Returns the planned deletion date (null). */
-export async function keepGroupOnServer(groupId: string, auth: GroupAuth) {
-  const parse = (json: unknown) => KeepGroupResponse.safeParse(json).data;
-  const reply = await call(groupPath(groupId, 'keep'), parse, { method: 'POST', auth });
-  return reply.deletion_planned_on;
+/**
+ * Provider rates for a date range, as the rate cache stores them: `days[date][quote]` is `quote`
+ * units for 1 `base` unit, the decimal string as published (D12). A day without publication has
+ * no key.
+ */
+export interface RatesRange {
+  base: string;
+  days: Record<string, Record<string, string>>;
 }
+
+/** Reads provider rates for `from` to `to` (both included, `YYYY-MM-DD`). */
+export type FetchRates = (
+  range: { from: string; to: string },
+  signal?: AbortSignal,
+) => Promise<RatesRange>;
+
+/**
+ * `GET /v1/rates?from=&to=`: public provider rates from the server's cache (06 Privacy). It sends
+ * no group token, no account session, and no group or device information. The range must respect
+ * `MAX_RATES_RANGE_DAYS`. Any refusal is `rates_unavailable`.
+ */
+export const fetchRates: FetchRates = async (range, signal) => {
+  const query = new URLSearchParams({ from: range.from, to: range.to });
+  // No `no-store`: the browser may keep a reply for its `max-age` (public data).
+  const response = await apiFetch(`/rates?${query}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    auth: null,
+    ...(signal ? { signal } : {}),
+  });
+  const json = await readJson(response);
+  if (!response.ok) throw new ApiError('http', response.status, 'rates_unavailable');
+  const reply = RatesResponse.safeParse(json).data ?? invalidResponse(response.status);
+  return { base: reply.base, days: reply.rates };
+};

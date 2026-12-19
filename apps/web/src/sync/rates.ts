@@ -14,7 +14,7 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import type { GroupAuth } from '../api/client';
-import { fetchRates as defaultFetchRates, type FetchRates } from '../api/rates';
+import { fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
 import type { BalanceDb } from '../db/store';

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGroup } from '../src/api/client';
-import { getDemo } from '../src/api/client';
+import { getPublic } from '../src/api/client';
 import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
@@ -48,11 +48,15 @@ afterEach(() => {
 describe('demo group on the start page (D36)', () => {
   it('reads GET /v1/demo and checks its shape', async () => {
     stub({}, () => json({ group_id: DEMO_GROUP, token: DEMO_TOKEN, ...DEMO }));
-    await expect(getDemo()).resolves.toEqual({ group_id: DEMO_GROUP, token: DEMO_TOKEN, ...DEMO });
+    await expect(getPublic('demo')).resolves.toEqual({
+      group_id: DEMO_GROUP,
+      token: DEMO_TOKEN,
+      ...DEMO,
+    });
     stub({}, () => json({ group_id: DEMO_GROUP }));
-    await expect(getDemo()).rejects.toMatchObject({ code: 'invalid_response' });
+    await expect(getPublic('demo')).rejects.toMatchObject({ code: 'invalid_response' });
     stub({});
-    await expect(getDemo()).rejects.toMatchObject({ status: 404 });
+    await expect(getPublic('demo')).rejects.toMatchObject({ status: 404 });
   });
 
   it('shows no demo entry when the server does not offer it', async () => {

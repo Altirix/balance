@@ -1,5 +1,5 @@
 import type { RateTable } from '@balance/core';
-import type { RatesRange } from '../api/rates';
+import type { RatesRange } from '../api/client';
 import type { BalanceDb, FxRateRow } from '../db/store';
 import { MAX_RATES_RANGE_DAYS } from '@balance/schema';
 
