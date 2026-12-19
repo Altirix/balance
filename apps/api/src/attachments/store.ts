@@ -1,4 +1,4 @@
-import { and, count, eq, exists, lt, not, sql } from 'drizzle-orm';
+import { and, count, eq, exists, isNull, lt, not, or, sql } from 'drizzle-orm';
 import type { AttachmentMime } from '@balance/schema';
 import type { Database } from '../db/client';
 import { GroupNotFoundError } from '../db/event-store';
@@ -153,7 +153,11 @@ export interface AttachmentMeta {
   mime: string;
 }
 
-/** Finds one attachment of a group, or null. The group ID comes from the token, never the URL. */
+/**
+ * Finds one attachment of a group that is not removed, or null. The group ID comes from the token,
+ * never the URL. A removed file is not served (fable review S6): it answers like an unknown ID
+ * until a rollback brings the attachment back.
+ */
 export async function findAttachment(
   db: Database,
   groupId: string,
@@ -162,7 +166,7 @@ export async function findAttachment(
   const [row] = await db
     .select({ bytes: attachmentObjects.bytes, mime: attachmentObjects.mime })
     .from(attachmentObjects)
-    .where(fileRow(groupId, attachmentId));
+    .where(and(fileRow(groupId, attachmentId), isNull(attachmentObjects.removedAt)));
   return row ?? null;
 }
 
@@ -185,39 +189,53 @@ export interface CollectResult {
 export const ORPHAN_GRACE_SECONDS = 24 * 60 * 60;
 
 /**
- * Garbage collection of orphan attachment files (02 Architecture section 9). An orphan is a
- * file that is older than the grace time and that no `attachment.added` event of its group
- * names. It is a file whose event never came: the app closed after the upload, or the push was
- * refused. A file of a removed attachment has an event, so it is never collected: removal keeps
- * the object, and a rollback can restore it. Only a group delete removes it.
+ * How long the file of a removed attachment is kept: 30 days from its removal (02 Architecture
+ * section 9, fable review S6). Long enough to undo a mistaken removal from the activity log; short
+ * enough that a removed photo leaves storage and the group quota. A fixed product rule, not a
+ * setting: the privacy text names it. A rollback after that time brings back the attachment
+ * without its file, and the app shows it as not available.
+ */
+export const REMOVED_ATTACHMENT_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Garbage collection of attachment files (02 Architecture section 9). It deletes two kinds:
  *
- * For each orphan, one transaction locks the group row (so no push runs), checks again that no
- * event names the file, and deletes the ledger row. The object is deleted after the commit, never
- * under the lock. If that fails, the row is already gone and only space is lost, until the group
- * is deleted: `failed` counts those. Safe to run from several workers and to run again.
+ * - An orphan: a file older than the grace time that no event of its group names. Its event never
+ *   came: the app closed after the upload, or the push was refused.
+ * - A removed file: its attachment has been removed for `REMOVED_ATTACHMENT_RETENTION_SECONDS`
+ *   (`removed_at`, fable review S6). Until then a rollback can bring it back.
+ *
+ * For each file, one transaction locks the group row (so no push runs), checks the rule again, and
+ * deletes the ledger row. The object is deleted after the commit, never under the lock. If that
+ * fails, the row is already gone and only space is lost, until the group is deleted: `failed`
+ * counts those. Safe to run from several workers and to run again.
  */
 export async function collectOrphanAttachments(
   db: Database,
   storage: ObjectStorage,
   options: CollectOptions,
 ): Promise<CollectResult> {
-  const cutoff = new Date((options.now ?? new Date()).getTime() - options.graceSeconds * 1000);
+  const now = (options.now ?? new Date()).getTime();
+  const cutoff = new Date(now - options.graceSeconds * 1000);
+  const removedBefore = new Date(now - REMOVED_ATTACHMENT_RETENTION_SECONDS * 1000);
+  const collectable = or(
+    and(
+      lt(attachmentObjects.createdAt, cutoff),
+      not(
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(events)
+            .where(namesFile(attachmentObjects)),
+        ),
+      ),
+    ),
+    lt(attachmentObjects.removedAt, removedBefore),
+  );
   const candidates = await db
     .select({ groupId: attachmentObjects.groupId, attachmentId: attachmentObjects.attachmentId })
     .from(attachmentObjects)
-    .where(
-      and(
-        lt(attachmentObjects.createdAt, cutoff),
-        not(
-          exists(
-            db
-              .select({ one: sql`1` })
-              .from(events)
-              .where(namesFile(attachmentObjects)),
-          ),
-        ),
-      ),
-    )
+    .where(collectable)
     .orderBy(attachmentObjects.createdAt)
     .limit(options.batchSize);
 
@@ -225,15 +243,10 @@ export async function collectOrphanAttachments(
   for (const { groupId, attachmentId } of candidates) {
     const removed = await db.transaction(async (tx) => {
       await lockGroupRow(tx, groupId);
-      const [still] = await tx
-        .select({ one: sql<number>`1` })
-        .from(events)
-        .where(namesFile({ groupId, attachmentId }))
-        .limit(1);
-      if (still !== undefined) return false;
+      // Checked again under the lock: a push may have named the file or brought it back.
       const gone = await tx
         .delete(attachmentObjects)
-        .where(and(fileRow(groupId, attachmentId), lt(attachmentObjects.createdAt, cutoff)))
+        .where(and(fileRow(groupId, attachmentId), collectable))
         .returning({ id: attachmentObjects.attachmentId });
       return gone.length > 0;
     });

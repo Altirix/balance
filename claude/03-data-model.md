@@ -112,6 +112,7 @@ erDiagram
     int width "1 to 12000, shorter side 1600, 10.24 MP"
     int height "1 to 12000, shorter side 1600, 10.24 MP"
     timestamptz created_at
+    timestamptz removed_at "null unless removed"
   }
   fx_rates {
     date date PK
@@ -136,6 +137,7 @@ erDiagram
 | `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
 | `attachment_objects (group_id, attachment_id)` primary key | One file for each attachment ID in a group. The upload is idempotent by this key. Quota sums the rows of a group. |
 | `attachment_objects (created_at)` | Garbage collection of orphan files |
+| `attachment_objects (removed_at)`, partial: not null | Garbage collection of removed files |
 | `recurring_bills (next_due)` where not paused and not deleted | Worker due query |
 | `groups (last_activity_at)` where `deleted_at` is null | Retention query of the worker (O3) |
 | `groups (deleted_at)` where `deleted_at` is not null | Purges a crash left, for the worker |
@@ -181,7 +183,7 @@ The group tables of this list cascade with the group, and the purge deletes them
 
 Every group table has a foreign key to `groups` with `on delete cascade`. The purge still deletes each table by `group_id` in one transaction first. The events trigger allows a delete only for the group named in `balance.purge_group_id`.
 
-`attachment_objects` is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The device keeps its own `attachments` store (section 6). The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
+`attachment_objects` is the ledger of attachment files in object storage. It has no object key: the key is always `<group_id>/<attachment_id>`. The upload writes the row first and the object second. It deletes the row again if the object cannot be stored. The device keeps its own `attachments` store (section 6). The server keeps no owner and no state. The event log says which expense owns a file (`attachment.added`). A file with no such event after 24 hours is an orphan, and the worker deletes it. `removed_at` is set while the attachment is removed (an `attachment.removed`, or a rollback to a removed version) and cleared by a rollback that brings it back. A removed file is not served, and the worker deletes it 30 days after `removed_at`. `created_at` is a full timestamp, so the grace time can count hours. It is never sent to a client. The row cascades with the group. The objects go by the prefix `<group_id>/`.
 
 ## 3. Event envelope
 
