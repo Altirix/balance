@@ -3,6 +3,7 @@ import { ownEntry } from '../lookup';
 import { liveRefunds } from '../refund/rules';
 import { countRefund, tallyRefunds, type RefundTally } from '../refund/tally';
 import { SPREAD_COPY_MAX_KEYS } from './constants';
+import { BudgetScopeIndex, CategoryIndex } from './indexes';
 import type {
   AppliedEvent,
   BatchRecord,
@@ -13,6 +14,7 @@ import type {
   GroupRecord,
   MemberRecord,
   PresetRecord,
+  IndexedState,
   ProjectionState,
   RecordByType,
   RecordMap,
@@ -139,7 +141,7 @@ class ListMapSlot<T> {
  * The draft is itself a `ProjectionState` (read-only getters), so the read helpers and checks
  * take it as they are. Its maps are live: do not keep a reference across writes.
  */
-export class Draft implements ProjectionState {
+export class Draft implements IndexedState {
   /** How `put` stores a record of each entity type. */
   private static readonly STORES: {
     readonly [K in EntityType]: (draft: Draft, record: RecordByType[K]) => void;
@@ -153,10 +155,16 @@ export class Draft implements ProjectionState {
     settlement: (d, r) => d.setKey(d.slots.settlements.own(d.journal), r.id, r),
     preset: (d, r) => d.setKey(d.slots.presets.own(d.journal), r.id, r),
     recurring: (d, r) => d.setKey(d.slots.recurring.own(d.journal), r.id, r),
-    category: (d, r) => d.setKey(d.slots.categories.own(d.journal), r.id, r),
+    category: (d, r) => {
+      d.indexCategory(r);
+      d.setKey(d.slots.categories.own(d.journal), r.id, r);
+    },
     attachment: (d, r) => d.setKey(d.slots.attachments.own(d.journal), r.id, r),
     batch: (d, r) => d.setKey(d.slots.batches.own(d.journal), r.id, r),
-    budget: (d, r) => d.setKey(d.slots.budgets.own(d.journal), r.id, r),
+    budget: (d, r) => {
+      d.indexBudget(r);
+      d.setKey(d.slots.budgets.own(d.journal), r.id, r);
+    },
   };
 
   private _groupId: string | null;
@@ -166,6 +174,10 @@ export class Draft implements ProjectionState {
   private journal: Journal = null;
   /** Refund sums of originals that a check read, kept in step by `put` (see `refundTally`). */
   private readonly refundTallies = new Map<string, RefundTally>();
+  /** Category counts, built on the first read in this draft and kept in step by `put`. */
+  private categoryIndex: CategoryIndex | null = null;
+  /** Budget of each scope, built on the first read in this draft and kept in step by `put`. */
+  private budgetIndex: BudgetScopeIndex | null = null;
 
   /** Starts a draft that shares everything with `base`. `base` is never changed. */
   constructor(base: ProjectionState) {
@@ -376,6 +388,42 @@ export class Draft implements ProjectionState {
     }
     if (prev !== undefined && !prev.deleted) countRefund(tally, prev, -1);
     if (!next.deleted) countRefund(tally, next, 1);
+  }
+
+  hasSubcategories(id: string): boolean {
+    return this.categoryCounts().hasSubcategories(id);
+  }
+
+  liveCategoryCount(): number {
+    return this.categoryCounts().liveCount();
+  }
+
+  budgetWithScope(scope: string | null): string | undefined {
+    this.budgetIndex ??= new BudgetScopeIndex(this.budgets);
+    return this.budgetIndex.budgetOf(scope);
+  }
+
+  private categoryCounts(): CategoryIndex {
+    this.categoryIndex ??= new CategoryIndex(this.categories);
+    return this.categoryIndex;
+  }
+
+  /**
+   * Moves the category index from the stored record to `next`. The undo step runs whether or not
+   * the index exists yet: an index built later in the same event counts `next` already, since it
+   * reads the state, so an undo must take `next` out of it too.
+   */
+  private indexCategory(next: CategoryRecord): void {
+    const prev = ownEntry(this.categories, next.id);
+    this.categoryIndex?.move(prev, next);
+    this.journal?.push(() => this.categoryIndex?.move(next, prev));
+  }
+
+  /** Adds a new budget to the scope index, with the same undo rule as `indexCategory`. */
+  private indexBudget(next: BudgetRecord): void {
+    if (ownEntry(this.budgets, next.id) !== undefined) return;
+    this.budgetIndex?.add(next);
+    this.journal?.push(() => this.budgetIndex?.remove(next));
   }
 
   private dropTallyOnUndo(originalId: string): void {

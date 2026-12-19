@@ -184,6 +184,19 @@ export interface ProjectionState {
   readonly refunds: Readonly<Record<string, readonly string[]>>;
 }
 
+/**
+ * A state with the lookups that a fold keeps in step with its records (the working state of a
+ * `ProjectionBuilder`), so a check reads them in O(1) instead of scanning a map (Fable review S5).
+ */
+export interface IndexedState extends ProjectionState {
+  /** True when a custom category, archived or not, names `id` as its parent. */
+  hasSubcategories(id: string): boolean;
+  /** Custom categories that are not archived. */
+  liveCategoryCount(): number;
+  /** ID of the budget, cleared or not, of `scope` (null for the group budget), or undefined. */
+  budgetWithScope(scope: string | null): string | undefined;
+}
+
 /** Returns the state before any event. Give `groupId` to reject events of other groups. */
 export function emptyState(groupId: string | null = null): ProjectionState {
   return {
