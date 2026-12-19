@@ -3,11 +3,11 @@
   "lint": {
     "@eslint-community/eslint-comments/require-description": 3,
     "@eslint-react/no-array-index-key": 1,
-    "@typescript-eslint/consistent-type-assertions": 85,
+    "@typescript-eslint/consistent-type-assertions": 84,
     "@typescript-eslint/no-floating-promises": 7,
     "@typescript-eslint/no-unsafe-argument": 1,
     "@typescript-eslint/no-unsafe-call": 2,
-    "max-lines-per-function": 15,
+    "max-lines-per-function": 12,
     "no-control-regex": 3,
     "no-restricted-exports": 6,
     "no-restricted-globals": 2,
@@ -20,8 +20,8 @@
     "vitest/no-disabled-tests": 1
   },
   "duplication": {
-    "clones": 2,
-    "duplicatedLines": 19
+    "clones": 1,
+    "duplicatedLines": 12
   },
   "oneOffs": 39,
   "boundary": 0

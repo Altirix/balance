@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useLocation } from '../../app/router';
 import { ReceiptIcon, UploadIcon } from '../../components/icons';
 import { useGroupSession } from '../../group/session';
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 import { t } from '../../i18n';
 import { isReceiptFile, useOpenDataFile, useOpenReceiptFiles } from './open';
 import '../../styles/drop-files.css';

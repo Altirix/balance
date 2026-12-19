@@ -6,7 +6,7 @@ import {
   offerDeviceCode,
 } from '../src/features/account/account';
 import { signedIn } from '../src/features/account/session';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerServiceWorker, watchDatabaseVersion } from '../src/app/pwa';
-import { BalanceDb, DB_VERSION } from '../src/db/schema';
+import { BalanceDb, DB_VERSION } from '../src/db/store';
 import { dismissUpdate, pwaState } from '../src/state/pwa';
 
 let opened: BalanceDb[] = [];

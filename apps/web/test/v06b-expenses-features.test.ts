@@ -31,7 +31,7 @@ import { listAsk } from '../src/features/expenses/list';
 import { membersMatching } from '../src/features/expenses/members';
 import { saveFailureOf } from '../src/features/expenses/form-save';
 import type { ItemsDraft } from '../src/features/expenses/split-draft';
-import { StorageFullError } from '../src/sync/storage-full';
+import { StorageFullError } from '../src/db/store';
 
 const EUR = 'EUR';
 

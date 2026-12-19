@@ -1,4 +1,4 @@
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 import type { PdfDocument } from '../scan/pdf/read';
 import type { PageLine } from './pdf-lines';
 

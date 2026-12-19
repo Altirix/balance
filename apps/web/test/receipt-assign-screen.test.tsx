@@ -448,7 +448,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.click(line('Pizza'));
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
-    const rows = await (await import('../src/db/schema')).getDb().outbox.toArray();
+    const rows = await (await import('../src/db/store')).getDb().outbox.toArray();
     expect(rows.filter((r) => r.event.type === 'expense.items_assigned')).toEqual([
       expect.objectContaining({ state: 'pending' }),
     ]);

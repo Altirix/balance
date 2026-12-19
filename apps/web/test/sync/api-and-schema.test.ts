@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { newId } from '@balance/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, pushEvents } from '../../src/api/client';
-import { BalanceDb, DB_VERSION } from '../../src/db/schema';
+import { BalanceDb, DB_VERSION } from '../../src/db/store';
 import { json } from '../helpers';
 import { makeWorld, settlementEvent, SYNC_TOKEN } from './support';
 
@@ -125,7 +125,7 @@ describe('outbox schema version 2', () => {
     const db = new BalanceDb(name);
     await db.open();
     expect(db.verno).toBe(DB_VERSION);
-    const rows = await db.outbox.orderBy('[group_id+local_order]').toArray();
+    const rows = await db.outbox.select('[group_id+local_order]');
     expect(rows.map((r) => [r.id, r.state, r.attempts, r.error_code])).toEqual([
       ['a', 'pending', 0, null],
       ['b', 'pending', 0, null],

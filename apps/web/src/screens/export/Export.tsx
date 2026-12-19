@@ -38,7 +38,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
 import { t } from '../../i18n';
-import { useOwned, useView } from '../../state/view-store';
+import { useOwned, useView } from '../../state/store';
 import { HowSheet } from '../import/HowSheet';
 import { FieldError } from '../../components/Notice';
 import '../../styles/export.css';

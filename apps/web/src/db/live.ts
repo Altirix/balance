@@ -151,22 +151,6 @@ export function liveCacheFamily<T>(): (key: string) => LiveCache<T> {
   };
 }
 
-const named = new Map<string, LiveCache<unknown>>();
-
-/**
- * The cache under a string key: the older form of `liveCache`. Each key names one query, so the
- * result kept under it has that query's type.
- */
-function keyedCache<T>(key: string): LiveCache<T> {
-  let cache = named.get(key);
-  if (cache === undefined) {
-    cache = liveCache<unknown>();
-    named.set(key, cache);
-  }
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- one key, one query type; callers move to liveCacheFamily
-  return cache as LiveCache<T>;
-}
-
 /*
  * A screen move (app/screen-move.ts) takes its picture of the new screen once the screen's live
  * queries have their first results, so the screen moves in whole instead of filling in after.
@@ -281,23 +265,22 @@ export function useLiveQuery<T, D>(
   query: () => Promise<T> | T,
   deps: readonly unknown[],
   initial: D,
-  cache?: LiveCache<T> | string,
+  cache?: LiveCache<T>,
 ): T | D;
 export function useLiveQuery<T, D>(
   query: () => Promise<T> | T,
   deps: readonly unknown[] = [],
   initial?: D,
-  cache?: LiveCache<T> | string,
+  cache?: LiveCache<T>,
 ): T | D | undefined {
   const ref = useRef<LiveCell<T, D | undefined> | null>(null);
   let cell = ref.current;
   if (cell === null || !sameDeps(cell.deps, deps)) {
     // New deps: run the query again, showing the last result until the new one comes.
-    const kept = typeof cache === 'string' ? keyedCache<T>(cache) : cache;
     let from: T | D | undefined = initial;
     if (cell !== null) from = cell.shown.value;
-    else if (kept?.last != null) from = kept.last.value;
-    cell = new LiveCell<T, D | undefined>(deps, query, kept, from);
+    else if (cache?.last != null) from = cache.last.value;
+    cell = new LiveCell<T, D | undefined>(deps, query, cache, from);
     ref.current = cell;
   }
   [, cell.draw] = useReducer((n: number) => n + 1, 0);

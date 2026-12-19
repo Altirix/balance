@@ -1,14 +1,15 @@
 import {
+  API_TIMEOUT_MS,
   ApiError,
   classifyError,
   type ErrorTable,
   getGroup,
-  securityCall,
+  postToGroup,
   type GroupAuth,
 } from '../api/client';
 import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/link-token';
 import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
-import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow, groupRange } from '../db/store';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
 import { clearReviewDraft } from '../features/scan/draft-slot';
 import {
@@ -16,9 +17,7 @@ import {
   RATE_NOTICE_KEY_PREFIX,
   RATE_REFUSED_KEY_PREFIX,
 } from '../sync/constants';
-import { NEXT_CALL_WINDOW_MS } from './constants';
-import { groupRange } from './local';
-import { newGroupToken } from './token';
+import { newGroupToken } from './link';
 
 /**
  * Group PIN (D03), link rotation (D26), and "Leave group on this device" (F11) on the client.
@@ -32,6 +31,14 @@ import { newGroupToken } from './token';
  * refusal of the pair proves nothing: the check may have reached the server before the change
  * committed. Only a refusal of a check sent after that call finished drops the pair (review R8).
  */
+
+/**
+ * How long a PIN or link call that sends a new token or grant may still reach the server
+ * (PIN review, R8). Until then a refusal of the saved pair does not drop it. Twice the API
+ * request timeout, for room on a slow network. After a call with no answer, or a tab that died
+ * mid-call, the clean-up of the pair waits this long.
+ */
+export const NEXT_CALL_WINDOW_MS = 2 * API_TIMEOUT_MS;
 
 /** How a PIN or link action ended, for the UI. */
 export type SecurityOutcome =
@@ -149,7 +156,7 @@ export async function refreshPinState(
 interface SecretChange {
   /** The new secrets, saved before the call. */
   next: { next_token?: string; next_grant: string };
-  send: (row: GroupRow, deviceId: string) => Promise<{ pinSet: boolean }>;
+  send: (row: GroupRow, deviceId: string) => Promise<{ pin_set: boolean }>;
   /** The group row after the server took the change. */
   applied: (pinSet: boolean) => Partial<GroupRow>;
   /** Refusals that may mean an earlier try of this change went through. */
@@ -178,7 +185,7 @@ async function changeSecret(
     ...(change.next.next_token === undefined ? {} : { next_token: null }),
   };
   try {
-    const { pinSet } = await change.send(row, deviceId);
+    const { pin_set: pinSet } = await change.send(row, deviceId);
     await db.groups.update(groupId, { ...change.applied(pinSet), ...clearNext });
     return { kind: 'done', pinSet };
   } catch (error) {
@@ -229,7 +236,7 @@ export async function rotateLink(
   return changeSecret(groupId, db, {
     next: { next_token: token, next_grant: grant },
     send: (row, deviceId) =>
-      securityCall('rotateLink', groupId, row, { token, grant, device_id: deviceId }),
+      postToGroup('rotateLink', groupId, row, { token, grant, device_id: deviceId }),
     applied: (pinSet) => ({ token, grant: pinSet ? grant : null, pin_set: pinSet }),
     maybeDone: ['link-invalid', 'pin-required'],
     pinSetAfterRecovery: pinSetNow,
@@ -251,7 +258,7 @@ export async function setPin(
   return changeSecret(groupId, db, {
     next: { next_grant: grant },
     send: (row, deviceId) =>
-      securityCall('setPin', groupId, row, {
+      postToGroup('setPin', groupId, row, {
         current_pin: currentPin,
         new_pin: newPin,
         grant,
@@ -272,7 +279,7 @@ export async function removePin(
   if (await unsettled(groupId, db)) return { kind: 'unreachable' };
   const row = await requireGroup(db, groupId);
   try {
-    await securityCall('removePin', groupId, row, { current_pin: currentPin });
+    await postToGroup('removePin', groupId, row, { current_pin: currentPin });
     await db.groups.update(groupId, { grant: null, pin_set: false });
     return { kind: 'done', pinSet: false };
   } catch (error) {
@@ -293,7 +300,7 @@ export async function unlockWithPin(
   const deviceId = await getDeviceId(db);
   const grant = newGroupToken();
   try {
-    const { pinSet } = await securityCall('unlock', groupId, token, {
+    const { pin_set: pinSet } = await postToGroup('unlock', groupId, token, {
       pin,
       grant,
       device_id: deviceId,
@@ -348,17 +355,11 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
     'conflicts',
   ] as const;
   await db.transaction('rw', stores, async (tx) => {
-    await tx.blobs.where('group_id').equals(groupId).delete();
-    await tx.attachments.where('group_id').equals(groupId).delete();
-    await tx.events
-      .where('[group_id+seq]')
-      .between(...groupRange(groupId))
-      .delete();
-    await tx.outbox
-      .where('[group_id+local_order]')
-      .between(...groupRange(groupId))
-      .delete();
-    await tx.conflicts.where('group_id').equals(groupId).delete();
+    await tx.blobs.deleteWhere('group_id', groupId);
+    await tx.attachments.deleteWhere('group_id', groupId);
+    await tx.events.deleteWhere('[group_id+seq]', groupRange(groupId));
+    await tx.outbox.deleteWhere('[group_id+local_order]', groupRange(groupId));
+    await tx.conflicts.deleteWhere('group_id', groupId);
     await tx.groups.delete(groupId);
     await tx.meta.bulkDelete(GROUP_META_PREFIXES.map((prefix) => `${prefix}${groupId}`));
     if ((await tx.meta.get(ACTIVE_GROUP_KEY))?.value === groupId) {

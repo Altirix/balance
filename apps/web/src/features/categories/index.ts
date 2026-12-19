@@ -17,7 +17,7 @@ import {
   type CategoryCreatedPayload,
   type CategorySeed,
 } from '@balance/schema';
-import { buildEnvelope } from '../../group/envelope';
+import { buildEnvelope } from '../../group/events';
 import { nameProblem, type NameProblem } from '../../group/name-check';
 import { queueEvent, type Who } from '../../group/queue';
 

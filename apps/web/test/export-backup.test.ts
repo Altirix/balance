@@ -10,7 +10,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadInput } from '../src/api/attachments';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { asPhotoRow } from '../src/features/attachments/photos';
 import { sha256Hex } from '../src/features/attachments/image';
 import {
@@ -26,7 +26,7 @@ import {
   type PreparedImport,
 } from '../src/features/export';
 import { saveGroup } from '../src/group/local';
-import { newGroupToken } from '../src/group/token';
+import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
 import { LogMaker } from './export-support';
 import { resetAll, TOKEN } from './helpers';

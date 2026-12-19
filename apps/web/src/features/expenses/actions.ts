@@ -1,7 +1,7 @@
 import { applyPending, liveRefunds, planRefund, type RefundRequest } from '@balance/core';
 import { type ClientEvent, type ExpenseCreatedPayload } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { loadState } from '../../group/local';
 import { buildExpenseCreated, buildExpenseDeleted, buildExpenseUpdated } from './events';
 import { saveEvent } from './save';

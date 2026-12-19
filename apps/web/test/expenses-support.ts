@@ -1,5 +1,5 @@
 import { newId } from '@balance/schema';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { buildMemberAdded } from '@balance/core';
 import { toStoredEvent } from '../src/group/local';
 import { seedGroup } from './helpers';

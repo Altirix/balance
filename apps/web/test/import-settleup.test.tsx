@@ -24,7 +24,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import {
   fixtureBytes,
   fixtureText,

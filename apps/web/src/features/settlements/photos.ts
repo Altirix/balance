@@ -1,5 +1,5 @@
 import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
+import { getDb } from '../../db/store';
 import { photoRowsOf, releaseDrafts, type PhotoRow } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 

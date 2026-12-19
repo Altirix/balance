@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
 import { MAX_MEMBER_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';

@@ -1,6 +1,6 @@
 import { ClientEvent, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FetchRates, RatesRange } from '../../src/api/rates';
+import type { FetchRates, RatesRange } from '../../src/api/client';
 import { storeRates } from '../../src/fx/cache';
 import { RATE_REFUSED_BACKOFF_MS } from '../../src/sync/constants';
 import { loadSyncNotices } from '../../src/sync/notices';

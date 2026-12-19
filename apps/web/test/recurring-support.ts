@@ -1,6 +1,6 @@
 import { buildOccurrenceExpense, occurrenceEventId, occurrenceExpenseId } from '@balance/core';
 import { StoredEvent, SYSTEM_DEVICE_ID, type RecurringCreatedPayload } from '@balance/schema';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { createRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { seedBalancesGroup, type Seeded } from './balances-seed';

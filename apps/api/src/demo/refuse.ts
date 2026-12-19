@@ -1,7 +1,7 @@
 import { DEMO_REFUSED_CODE, type ClientEvent } from '@balance/schema';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { GroupAuthEnv } from '../auth/group-auth';
+import type { ApiEnv } from '../http/route';
 import { errorBody } from '../http/errors';
 
 /**
@@ -35,8 +35,8 @@ function demoRefused(c: Context): Response {
  * Middleware after `groupAuth`: answers 403 `demo_refused` when the token opened a demo group,
  * before any budget is taken or any body byte is read.
  */
-export function refuseInDemo(): MiddlewareHandler<GroupAuthEnv> {
-  return createMiddleware<GroupAuthEnv>(async (c, next) => {
+export function refuseInDemo(): MiddlewareHandler<ApiEnv> {
+  return createMiddleware<ApiEnv>(async (c, next) => {
     if (c.get('group').demo) return demoRefused(c);
     await next();
   });

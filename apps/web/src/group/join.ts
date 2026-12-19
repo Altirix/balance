@@ -17,7 +17,7 @@ import {
   savePendingGrant,
   whenLinkTokenStored,
 } from '../app/link-token';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb } from '../db/store';
 import { saveGroup } from './local';
 import { unlockWithPin, type SecurityOutcome } from './security';
 

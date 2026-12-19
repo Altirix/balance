@@ -1,6 +1,6 @@
 import { liveCache, useLiveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
-import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow } from '../db/store';
 
 /** What this device knows about the group it uses. */
 export type GroupSession =

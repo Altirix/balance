@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { printPathFor, YourData } from '../src/features/export';
-import { ViewStore, useOwned, useView } from '../src/state/view-store';
+import { ViewStore, useOwned, useView } from '../src/state/store';
 
 /** ViewStore, useView and useOwned (state/view-store.ts), and the Your data visit store. */
 

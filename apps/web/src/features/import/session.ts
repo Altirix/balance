@@ -4,7 +4,7 @@ import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import { inBackground } from '../../app/background';
 import { getDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
+import { getDb } from '../../db/store';
 import { loadJob, planTooLarge, type ImportCapacity, type ImportJob } from './job';
 import { readFileBytes } from './read-file';
 import {

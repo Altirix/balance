@@ -1,6 +1,6 @@
 import { inBackground } from './background';
 import { isUuidV7 } from '@balance/schema';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb } from '../db/store';
 import { keepClaim, parseClaim } from '../features/account/pending';
 
 /** Meta key for a token that arrived by link before the group ID is known. */

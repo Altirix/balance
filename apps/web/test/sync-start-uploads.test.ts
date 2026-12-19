@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { addPhoto } from '../src/features/attachments/photos';
 import { asPhotoRow } from '../src/features/attachments/photos';
 import { startSync } from '../src/sync/runtime';

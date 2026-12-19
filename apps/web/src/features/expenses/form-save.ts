@@ -1,7 +1,7 @@
 import type { ExpenseRecord } from '@balance/core';
 import type { ExpenseCreatedPayload } from '@balance/schema';
-import { getDb } from '../../db/schema';
-import { StorageFullError } from '../../sync/storage-full';
+import { getDb } from '../../db/store';
+import { StorageFullError } from '../../db/store';
 import { discardDrafts, releaseDrafts, removePhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 import type { KeptPictures } from '../scan/save';

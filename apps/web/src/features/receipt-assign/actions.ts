@@ -1,8 +1,8 @@
 import { applyPending, itemsAssignedBodies } from '@balance/core';
 import { ClientEvent, type ItemAssignmentChange } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb } from '../../db/schema';
-import { buildEnvelope } from '../../group/envelope';
+import { getDb, type BalanceDb } from '../../db/store';
+import { buildEnvelope } from '../../group/events';
 import { loadState } from '../../group/local';
 import { saveEvent } from '../expenses/save';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';

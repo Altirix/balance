@@ -8,7 +8,7 @@ import {
   type RateTable,
 } from '@balance/core';
 import type { RateSource } from '@balance/schema';
-import type { BalanceDb } from '../../db/schema';
+import type { BalanceDb } from '../../db/store';
 import { loadRateTable } from '../../fx/cache';
 
 /** A rate the form can save: canonical text, source, and published date (null for manual). */

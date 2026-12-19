@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { saveReviewDraft } from '../src/features/scan/draft-slot';
 import { loadReviewDraft } from '../src/features/scan/draft-store';
 import { reviewFromScan } from '../src/features/scan/review';

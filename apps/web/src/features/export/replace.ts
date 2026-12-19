@@ -20,7 +20,7 @@ import {
   type ExpenseCreatedPayload,
   type MemberPeriod,
 } from '@balance/schema';
-import { buildEnvelope } from '../../group/envelope';
+import { buildEnvelope } from '../../group/events';
 import { memberTones } from '../../group/local';
 import { buildIdMap, idsOf, mapIds } from './plan';
 import type { LivePhoto, PreparedImport } from './restore';

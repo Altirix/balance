@@ -1,10 +1,8 @@
 import { convertMinor, type MemberRecord, type SettlementRecord } from '@balance/core';
 import { ClientEvent, newId, type PaymentHandle } from '@balance/schema';
-import { buildEnvelope, type EventAuthor } from '../../group/envelope';
-import { todayOf } from '../../group/events';
-import { queueEvent, type Who } from '../../group/queue';
+import { buildEnvelope, type EventAuthor, todayOf } from '../../group/events';
+import { queueEvent, type Who, saveMember } from '../../group/queue';
 import type { ReadyRate } from '../expenses/rate-draft';
-import { saveMember } from '../../group/queue';
 
 /** A payment in another currency than the group currency (F04): its rate and base amount. */
 interface ForeignPayment {

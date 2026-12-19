@@ -11,7 +11,7 @@ import {
 } from '../src/features/account/pending';
 import { codeLink } from '../src/features/account/account';
 import { parseGroupLink } from '../src/app/link-token';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 
 const GROUP = '0190a4b2-7c3d-7e4f-8a1b-2c3d4e5f6a7b';
 const ANA = '0190a4b2-7c3d-7e4f-8a1b-2c3d4e5f6a01';

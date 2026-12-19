@@ -1,5 +1,5 @@
 import type { ProjectionState } from '@balance/core';
-import { useLiveQuery } from '../../db/live';
+import { liveCacheFamily, useLiveQuery } from '../../db/live';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 
@@ -8,12 +8,14 @@ import { useGroupSession } from '../../group/session';
  * (core `project` and `applyPending`). Updates when IndexedDB changes, so a saved expense shows
  * at once. Returns undefined for the first moment.
  */
+const KEPT = liveCacheFamily<ProjectionState | undefined>();
+
 export function useGroupState(groupId: string | undefined): ProjectionState | undefined {
   return useLiveQuery(
     () => (groupId === undefined ? undefined : loadState(groupId)),
     [groupId],
     undefined,
-    `group-state:${groupId}`,
+    KEPT(groupId ?? ''),
   );
 }
 

@@ -7,8 +7,8 @@ import {
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
 import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type AttachmentRow, type BalanceDb } from '../../db/schema';
-import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { getDb, type AttachmentRow, type BalanceDb } from '../../db/store';
+import { buildEnvelope, type EventAuthor } from '../../group/events';
 import { isRecord } from '../../workers/owner-message';
 import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
@@ -143,7 +143,7 @@ export function buildAttachmentAdded(
 
 /** Every photo row of one owner (expense or settlement) on this device. */
 export async function photoRowsOf(db: BalanceDb, ownerId: string): Promise<PhotoRow[]> {
-  const rows = await db.attachments.where('owner_id').equals(ownerId).toArray();
+  const rows = await db.attachments.select('owner_id', ownerId);
   return rows.map(asPhotoRow).filter((row) => row !== null);
 }
 
@@ -255,19 +255,19 @@ export async function queueRestoredPhotos(
   });
 }
 
-/** The drafts of an owner, by ID. */
-function draftsOf(db: BalanceDb, ownerId: string) {
-  return db.attachments
-    .where('owner_id')
-    .equals(ownerId)
-    .and((r) => r.state === 'draft');
+/** The IDs of the draft photos of an owner. */
+async function draftsOf(db: BalanceDb, ownerId: string): Promise<string[]> {
+  const rows = await db.attachments.select('owner_id', ownerId);
+  return rows.filter((r) => r.state === 'draft').map((r) => r.id);
 }
 
 /** The expense is saved: its draft photos now wait for the upload. */
 export function releaseDrafts(db: BalanceDb, ownerId: string): Promise<number> {
-  return db.transaction('rw', ['attachments'], () =>
-    draftsOf(db, ownerId).modify({ state: 'queued' }),
-  );
+  return db.transaction('rw', ['attachments'], async (tx) => {
+    const ids = await draftsOf(tx, ownerId);
+    for (const id of ids) await tx.attachments.update(id, { state: 'queued' });
+    return ids.length;
+  });
 }
 
 async function deleteRows(db: BalanceDb, ids: string[]): Promise<void> {
@@ -279,12 +279,12 @@ async function deleteRows(db: BalanceDb, ids: string[]): Promise<void> {
 
 /** The form was left without saving: drop its draft photos. */
 export async function discardDrafts(db: BalanceDb, ownerId: string): Promise<void> {
-  await deleteRows(db, await draftsOf(db, ownerId).primaryKeys());
+  await deleteRows(db, await draftsOf(db, ownerId));
 }
 
 /** Drop draft photos of a group that nobody saved (a closed tab or a crash). */
 export async function purgeOldDrafts(db: BalanceDb, groupId: string, now = Date.now()) {
-  const rows = (await db.attachments.where('group_id').equals(groupId).toArray()).map(asPhotoRow);
+  const rows = (await db.attachments.select('group_id', groupId)).map(asPhotoRow);
   const old = rows.flatMap((r) =>
     r?.state === 'draft' && now - r.data.created_at > PHOTO_STORE.draftMaxAgeMs ? [r.id] : [],
   );

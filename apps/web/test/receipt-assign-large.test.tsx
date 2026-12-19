@@ -5,7 +5,7 @@ import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import type { ItemInputs } from '../src/features/receipt-assign/model';
 import { extraRows } from '../src/features/receipt-assign/extras';
 import { buildMemberAdded } from '@balance/core';

@@ -359,7 +359,7 @@ These patterns are errors (`eslint/banned-patterns.js`, tested in `tools/ci/test
 
 | Pattern | Rule | Where | Instead |
 |---|---|---|---|
-| `useEffect`, `useLayoutEffect`, `useState`, `useMemo`, `useCallback` | `no-restricted-imports`, `no-restricted-syntax` | `apps/web/src` | A store (`src/state/create-store.ts`), or derive the value while rendering. |
+| `useEffect`, `useLayoutEffect`, `useState`, `useMemo`, `useCallback` | `no-restricted-imports`, `no-restricted-syntax` | `apps/web/src` | A store (`src/state/store.ts`), or derive the value while rendering. |
 | Two or more boolean states in one component or hook | `react-risk/no-boolean-state-flags` | `apps/web/src` | One state with a union, such as `'idle' \| 'saving' \| 'error'`. |
 | `fetch`, `XMLHttpRequest`, `axios` | `no-restricted-globals`, `no-restricted-properties`, `no-restricted-imports` | `apps/web/src`, except `src/api` | Call the server through `src/api`. |
 | A promise that is not awaited, returned or caught | `@typescript-eslint/no-floating-promises` | `src` | `await`, or `.catch(...)`. |

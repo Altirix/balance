@@ -16,11 +16,16 @@ import {
   type DemoInfo,
 } from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
-import { askPersistentStorage } from '../db/persist';
-import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
+import {
+  askPersistentStorage,
+  getDb,
+  groupRange,
+  type BalanceDb,
+  type GroupRow,
+  type OutboxRow,
+} from '../db/store';
 import { saveEvent } from '../features/expenses/save';
-import { refreshPendingCount } from '../sync/waiting';
-import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
+import { refreshPendingCount } from '../sync/outbox';
 import { dateInZone, deviceTimeZone } from './events';
 
 /**
@@ -89,29 +94,21 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
   askPersistentStorage();
 }
 
-/**
- * Bounds of a `[group_id+seq]` or `[group_id+local_order]` range, both included: the whole group,
- * or from `from` on. For `between(...groupRange(groupId))`.
- */
-export function groupRange(groupId: string, from = 0, to = Number.MAX_SAFE_INTEGER) {
-  return [[groupId, from], [groupId, to], true, true] as const;
-}
-
 /** Confirmed events of a group in seq order. */
 export function loadEvents(groupId: string, db: BalanceDb = getDb()): Promise<StoredEvent[]> {
-  return db.events
-    .where('[group_id+seq]')
-    .between(...groupRange(groupId))
-    .toArray();
+  return db.events.select('[group_id+seq]', groupRange(groupId));
 }
 
 /** Outbox rows of a group in local order. */
 export function loadOutbox(groupId: string, db: BalanceDb = getDb()): Promise<OutboxRow[]> {
-  return db.outbox
-    .where('[group_id+local_order]')
-    .between(...groupRange(groupId))
-    .toArray();
+  return db.outbox.select('[group_id+local_order]', groupRange(groupId));
 }
+
+/**
+ * Groups whose confirmed projected state `loadState` keeps in memory (security review F2). Each
+ * entry is a full projection with history; a device rarely has more than a few groups open.
+ */
+export const CONFIRMED_STATE_CACHE_MAX_GROUPS = 4;
 
 /** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */
 interface ConfirmedEntry {
@@ -156,16 +153,14 @@ export async function loadConfirmedState(
   const cached = cacheOf(db).get(groupId);
   let base: ConfirmedEntry = { state: emptyState(groupId), headEventId: null };
   if (cached !== undefined && cached.state.lastSeq > 0) {
-    const head = await db.events
-      .where('[group_id+seq]')
-      .equals([groupId, cached.state.lastSeq])
-      .first();
+    const at = IDBKeyRange.only([groupId, cached.state.lastSeq]);
+    const [head] = await db.events.select('[group_id+seq]', at);
     if (head !== undefined && head.id === cached.headEventId) base = cached;
   }
-  const newer = await db.events
-    .where('[group_id+seq]')
-    .between(...groupRange(groupId, base.state.lastSeq + 1))
-    .toArray();
+  const newer = await db.events.select(
+    '[group_id+seq]',
+    groupRange(groupId, base.state.lastSeq + 1),
+  );
   const last = newer.at(-1);
   const entry: ConfirmedEntry =
     last === undefined ? base : { state: applyEvents(base.state, newer), headEventId: last.id };
@@ -301,10 +296,7 @@ export async function queueOutbox(
   groupId: string,
   events: readonly ClientEvent[],
 ): Promise<void> {
-  const last = await db.outbox
-    .where('[group_id+local_order]')
-    .between([groupId, 0], [groupId, Number.MAX_SAFE_INTEGER], true, true)
-    .last();
+  const last = await db.outbox.last('[group_id+local_order]', groupRange(groupId));
   let order = last?.local_order ?? 0;
   for (let start = 0; start < events.length; start += IMPORT_QUEUE_CHUNK) {
     const chunk = events.slice(start, start + IMPORT_QUEUE_CHUNK);

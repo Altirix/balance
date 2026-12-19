@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, type Column } from 'drizzle-orm';
 import {
   type ClientEvent,
   MEMBER_RESET_TIMED_WAIT_DAYS,
@@ -68,6 +68,18 @@ function refuse(reason: AccessReason): never {
   throw new AccessRefusal(reason);
 }
 
+/** The row of one member of one group, in a table keyed by both. */
+const memberRow = (
+  table: { groupId: Column; memberId: Column },
+  groupId: string,
+  memberId: string,
+) => and(eq(table.groupId, groupId), eq(table.memberId, memberId));
+
+/** True when the member is linked to an account. */
+async function isLinked(tx: Transaction, groupId: string, memberId: string): Promise<boolean> {
+  return (await linksOfGroup(tx, groupId)).some((l) => l.memberId === memberId);
+}
+
 /** SHA-256 of a claim code. 128 random bits: a fast hash is enough. */
 export function hashClaimCode(code: string): Uint8Array {
   return new Uint8Array(createHash('sha256').update(code, 'utf8').digest());
@@ -114,11 +126,10 @@ export async function deleteLink(
   tx: Transaction,
   link: { groupId: string; memberId: string; accountId: string | null },
 ): Promise<boolean> {
-  const where = [eq(memberLinks.groupId, link.groupId), eq(memberLinks.memberId, link.memberId)];
-  if (link.accountId !== null) where.push(eq(memberLinks.accountId, link.accountId));
+  const owner = link.accountId === null ? undefined : eq(memberLinks.accountId, link.accountId);
   const removed = await tx
     .delete(memberLinks)
-    .where(and(...where))
+    .where(and(memberRow(memberLinks, link.groupId, link.memberId), owner))
     .returning({ memberId: memberLinks.memberId });
   return removed.length > 0;
 }
@@ -243,9 +254,6 @@ export async function adminsOf(db: Pick<Database, 'select'>, groupId: string): P
   return rows.map((r) => r.memberId);
 }
 
-const adminRow = (groupId: string, memberId: string) =>
-  and(eq(groupAdmins.groupId, groupId), eq(groupAdmins.memberId, memberId));
-
 /**
  * Keeps the admin rule after a link change: a member that is not linked is never admin, and a
  * group with links and no admin gets its longest linked member.
@@ -255,7 +263,7 @@ export async function settleAdmins(tx: Transaction, groupId: string, date: strin
   const linked = new Set(links.map((l) => l.memberId));
   for (const memberId of await adminsOf(tx, groupId)) {
     if (linked.has(memberId)) continue;
-    await tx.delete(groupAdmins).where(adminRow(groupId, memberId));
+    await tx.delete(groupAdmins).where(memberRow(groupAdmins, groupId, memberId));
     await logSecurity(tx, { groupId, memberId, date, kind: 'admin_left' }, null);
   }
   const first = links[0];
@@ -276,8 +284,7 @@ export async function putClaim(
   tx: Transaction,
   claim: { groupId: string; memberId: string; codeHash: Uint8Array; now: Date },
 ): Promise<void> {
-  const links = await linksOfGroup(tx, claim.groupId);
-  if (links.some((l) => l.memberId === claim.memberId)) refuse('member_linked');
+  if (await isLinked(tx, claim.groupId, claim.memberId)) refuse('member_linked');
   const expiresAt = new Date(claim.now.getTime() + CLAIM_LINK_TTL_MS);
   await tx
     .insert(memberClaims)
@@ -295,7 +302,7 @@ export async function takeClaim(
 ): Promise<boolean> {
   const [row] = await tx
     .delete(memberClaims)
-    .where(and(eq(memberClaims.groupId, claim.groupId), eq(memberClaims.memberId, claim.memberId)))
+    .where(memberRow(memberClaims, claim.groupId, claim.memberId))
     .returning({ codeHash: memberClaims.codeHash, expiresAt: memberClaims.expiresAt });
   if (row === undefined) return false;
   const good = tokenHashesEqual(row.codeHash, claim.codeHash) && row.expiresAt > claim.now;
@@ -306,8 +313,7 @@ export async function takeClaim(
 
 /** Makes another linked member an admin. */
 export async function addAdmin(tx: Transaction, groupId: string, memberId: string, date: string) {
-  const links = await linksOfGroup(tx, groupId);
-  if (!links.some((l) => l.memberId === memberId)) refuse('not_linked');
+  if (!(await isLinked(tx, groupId, memberId))) refuse('not_linked');
   await tx.insert(groupAdmins).values({ groupId, memberId, since: date }).onConflictDoNothing();
 }
 
@@ -316,7 +322,7 @@ export async function leaveAdmin(tx: Transaction, groupId: string, memberId: str
   const admins = await adminsOf(tx, groupId);
   if (!admins.includes(memberId)) refuse('not_admin');
   if (admins.length < 2) refuse('last_admin');
-  await tx.delete(groupAdmins).where(adminRow(groupId, memberId));
+  await tx.delete(groupAdmins).where(memberRow(groupAdmins, groupId, memberId));
 }
 
 // --- Resets ------------------------------------------------------------------------------------
@@ -356,16 +362,16 @@ export async function resetsOfGroup(
   );
 }
 
-const resetRow = (groupId: string, memberId: string) =>
-  and(eq(memberResets.groupId, groupId), eq(memberResets.memberId, memberId));
-
 /** Drops the reset of a member, if any. */
 export async function dropReset(tx: Transaction, groupId: string, memberId: string) {
-  await tx.delete(memberResets).where(resetRow(groupId, memberId));
+  await tx.delete(memberResets).where(memberRow(memberResets, groupId, memberId));
 }
 
 export async function readReset(tx: Transaction, groupId: string, memberId: string) {
-  const [row] = await tx.select().from(memberResets).where(resetRow(groupId, memberId));
+  const [row] = await tx
+    .select()
+    .from(memberResets)
+    .where(memberRow(memberResets, groupId, memberId));
   return row;
 }
 
@@ -390,12 +396,12 @@ async function addVote(tx: Transaction, input: ResetInput, voter: string, needed
   const votes = await tx
     .select({ voter: memberResetVotes.voterMemberId })
     .from(memberResetVotes)
-    .where(and(eq(memberResetVotes.groupId, groupId), eq(memberResetVotes.memberId, memberId)));
+    .where(memberRow(memberResetVotes, groupId, memberId));
   if (votes.length < needed) return;
   await tx
     .update(memberResets)
     .set({ dueAt: new Date(now.getTime() + MEMBER_RESET_VOTE_WAIT_HOURS * HOUR_MS) })
-    .where(and(resetRow(groupId, memberId), isNull(memberResets.dueAt)));
+    .where(and(memberRow(memberResets, groupId, memberId), isNull(memberResets.dueAt)));
 }
 
 /**
@@ -449,7 +455,7 @@ export async function cancelReset(tx: Transaction, input: ResetInput): Promise<v
   if (input.acting !== input.memberId) refuse('not_owner');
   const removed = await tx
     .delete(memberResets)
-    .where(resetRow(input.groupId, input.memberId))
+    .where(memberRow(memberResets, input.groupId, input.memberId))
     .returning({ memberId: memberResets.memberId });
   if (removed.length === 0) refuse('none');
 }

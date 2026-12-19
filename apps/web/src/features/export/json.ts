@@ -7,7 +7,7 @@ import {
   type ExportFile,
   type StoredEvent,
 } from '@balance/schema';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { isRecord } from '../../db/record';
 import { loadEvents, loadOutbox } from '../../group/local';
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_TIMEOUT_MS, ApiError, apiFetch, pullEvents } from '../src/api/client';
-import { NEXT_CALL_WINDOW_MS } from '../src/group/constants';
+import { NEXT_CALL_WINDOW_MS } from '../src/group/security';
 
 afterEach(() => {
   vi.useRealTimers();

@@ -1,7 +1,7 @@
+import { groupRange, type BalanceDb } from '../db/store';
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { invalidResponse, type PullPage } from '../api/client';
-import type { BalanceDb } from '../db/schema';
-import { foldablePrefix, groupRange } from '../group/local';
+import { foldablePrefix } from '../group/local';
 import { canonicalJson, MERGING_EVENT_TYPES } from './conflict-analysis';
 import { PULL_MAX_PAGES, SyncStop } from './constants';
 import { reviewConflicts } from './notices';
@@ -47,10 +47,7 @@ function gaplessPrefix(groupId: string, after: number, events: readonly StoredEv
 async function storePrefix(db: BalanceDb, groupId: string, after: number, prefix: StoredEvent[]) {
   const byId = new Map(prefix.map((e) => [e.id, e]));
   const range = groupRange(groupId, after + 1, after + prefix.length);
-  const local = await db.events
-    .where('[group_id+seq]')
-    .between(...range)
-    .toArray();
+  const local = await db.events.select('[group_id+seq]', range);
   const known = await db.events.bulkGet([...byId.keys()]);
   const moved = known.some((e) => e !== undefined && byId.get(e.id)?.seq !== e.seq);
   if (moved || local.some((e) => !byId.has(e.id))) throw new SyncStop('mismatch');

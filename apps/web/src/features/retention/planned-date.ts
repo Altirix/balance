@@ -1,7 +1,7 @@
-import { ApiError, getGroup, groupAuth, keepGroupOnServer } from '../../api/client';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { ApiError, getGroup, groupAuth, postToGroup } from '../../api/client';
+import { getDb, type BalanceDb } from '../../db/store';
 import { forgetDeletedGroup } from '../../group/deleted';
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 import { useAsyncEffect } from '../layout/task';
 
 /**
@@ -33,7 +33,7 @@ export async function keepGroup(groupId: string, db: BalanceDb = getDb()): Promi
   const group = await db.groups.get(groupId);
   if (group === undefined) return false;
   try {
-    await keepGroupOnServer(groupId, groupAuth(group));
+    await postToGroup('keep', groupId, groupAuth(group));
     return true;
   } catch (err) {
     if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);
