@@ -2,7 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import { applyResolved } from './apply/index';
 import { Draft } from './draft';
 import { ProjectionError } from './errors';
-import { emptyState, type ProjectionState } from './state';
+import { emptyState, type IndexedState, type ProjectionState } from './state';
 
 /**
  * Seq checks of a confirmed event on a state. Returns false for a duplicate delivery (seq at or
@@ -89,9 +89,10 @@ export class ProjectionBuilder {
 
   /**
    * Live read-only view of the current state, for checks and stamping between events. It changes
-   * on the next `apply`: do not keep it. Use `finish` for a state to keep.
+   * on the next `apply`: do not keep it. Use `finish` for a state to keep. Its lookups
+   * (`IndexedState`) cost O(1) after the first read.
    */
-  get state(): ProjectionState {
+  get state(): IndexedState {
     return this.draft;
   }
 

@@ -24,6 +24,7 @@ import {
   type AppliedEvent,
   type AppliedEventOf,
   type CategoryRecord,
+  type IndexedState,
   type ProjectionState,
   type RecordByType,
   type RecordMeta,
@@ -62,7 +63,7 @@ interface EventRule<T extends EntityEventType> {
   readonly live?: true;
   readonly revive?: true;
   readonly check?: (
-    state: ProjectionState,
+    state: IndexedState,
     data: RecordOf<T>['data'],
     event: AppliedEventOf<T>,
   ) => void;
@@ -187,12 +188,14 @@ function checkRecurring(
  * is a sub-category, or a category with sub-categories that would become one.
  */
 export function checkCategoryParent(
-  state: ProjectionState,
+  state: IndexedState,
   id: string,
   data: CategoryRecord['data'],
   event: AppliedEvent,
 ): void {
-  const problem = categoryParentProblem(state, id, data.parent_id);
+  const problem = categoryParentProblem(state, id, data.parent_id, (c) =>
+    state.hasSubcategories(c),
+  );
   if (problem === null) return;
   if (problem === 'unknown') {
     throw new ProjectionError('UNKNOWN_REFERENCE', `unknown category ${data.parent_id}`, event.id);
@@ -207,7 +210,7 @@ export function checkCategoryParent(
  * custom category of the group (`UNKNOWN_REFERENCE` otherwise; an archived one is fine).
  */
 function checkBudgetScope(
-  state: ProjectionState,
+  state: IndexedState,
   scope: string | null,
   event: AppliedEventOf<'budget.set'>,
 ): void {
@@ -220,12 +223,9 @@ function checkBudgetScope(
     return;
   }
   if (scope !== null && !isSeedCategory(scope)) requireEntity(state, 'category', scope, event);
-  const other = Object.values(state.budgets).find((budget) => budget.data.category_id === scope);
+  const other = state.budgetWithScope(scope);
   if (other !== undefined) {
-    throwIfViolations(
-      [{ invariant: 'I22', message: `budget ${other.id} has this scope` }],
-      event.id,
-    );
+    throwIfViolations([{ invariant: 'I22', message: `budget ${other} has this scope` }], event.id);
   }
 }
 
@@ -333,7 +333,7 @@ interface AnyRule {
   readonly merge?: true;
   readonly live?: true;
   readonly revive?: true;
-  check?(state: ProjectionState, data: AnyRecord['data'], event: AppliedEvent): void;
+  check?(state: IndexedState, data: AnyRecord['data'], event: AppliedEvent): void;
   data?(state: ProjectionState, prev: AnyRecord, event: AppliedEvent): AnyRecord['data'];
   flags?(event: AppliedEvent): object;
   stored?(state: Draft, next: AnyRecord, prev: AnyRecord | undefined, event: AppliedEvent): void;
@@ -341,7 +341,7 @@ interface AnyRule {
 }
 
 function nextRecord(
-  state: ProjectionState,
+  state: IndexedState,
   prev: AnyRecord | undefined,
   event: AppliedEventOf<EntityEventType>,
 ): AnyRecord {
