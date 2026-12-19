@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -154,20 +155,25 @@ export function takeAll(buckets: readonly BucketRef[]): TakeResult {
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-/** Expands an IPv6 address to its first 64 bits, so one home network is one key. */
+/**
+ * Expands an IPv6 address to its first 56 bits, so one customer line is one key (Fable review,
+ * A5). A home line or a hoster often gets a /56 or a /48; a /64 key would give it 256 or more
+ * budgets, and enough keys to push its own spent buckets out of a limiter.
+ */
 function ipv6Prefix(ip: string): string {
   const [head = '', tail = ''] = ip.split('::');
   const a = head === '' ? [] : head.split(':');
   const b = tail === '' ? [] : tail.split(':');
   const missing = ip.includes('::') ? 8 - a.length - b.length : 0;
   const groups = [...a, ...Array<string>(Math.max(0, missing)).fill('0'), ...b];
-  return `${groups
-    .slice(0, 4)
-    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ''))
-    .join(':')}::/64`;
+  const [g1 = 0, g2 = 0, g3 = 0, g4 = 0] = groups.map((g) => Number.parseInt(g, 16) || 0);
+  return `${[g1, g2, g3, g4 & 0xff00].map((g) => g.toString(16)).join(':')}::/56`;
 }
 
-/** Turns an address into a rate-limit key: IPv4 as is, IPv6 as its /64, mapped IPv4 as IPv4. */
+/**
+ * Turns an address into the client key of every IP budget and cap: IPv4 as is, IPv6 as its /56,
+ * mapped IPv4 as IPv4.
+ */
 export function normalizeIp(raw: string): string | null {
   const ip = raw.trim().replace(/^\[|\]$/g, '');
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
@@ -181,7 +187,13 @@ export function normalizeIp(raw: string): string | null {
 /** Key used when no address is known (in-process tests). All such requests share one budget. */
 const UNKNOWN_IP_KEY = 'unknown';
 
-type NodeEnv = { incoming?: { socket?: { remoteAddress?: string } } };
+/** The socket address of the Node server request in the Hono env, when there is one. */
+function socketAddress(env: unknown): string | undefined {
+  const incoming = isRecord(env) ? env.incoming : undefined;
+  const socket = isRecord(incoming) ? incoming.socket : undefined;
+  const address = isRecord(socket) ? socket.remoteAddress : undefined;
+  return typeof address === 'string' ? address : undefined;
+}
 
 /**
  * Client IP key of a request. Every trusted proxy appends the address of its peer to
@@ -197,7 +209,7 @@ export function clientIpKey(c: Context, trustedProxyHops: number): string {
     const ip = entry === undefined ? null : normalizeIp(entry);
     if (ip !== null) return ip;
   }
-  const socket = (c.env as NodeEnv | undefined)?.incoming?.socket?.remoteAddress;
+  const socket = socketAddress(c.env);
   const ip = socket === undefined ? null : normalizeIp(socket);
   return ip ?? UNKNOWN_IP_KEY;
 }
@@ -332,6 +344,19 @@ export interface RateLimits {
   rates: MiddlewareHandler;
   /** Account requests with no session yet (D52): `accountPerIp`. */
   account: MiddlewareHandler;
+  /**
+   * Takes one account creation from the instance-wide budget (`accountCreateGlobal`). Give it
+   * back with `refundAccountCreate` when no account was stored, so failed requests from many
+   * addresses cannot use it up (Fable review, A5).
+   */
+  takeAccountCreate(): TakeResult;
+  refundAccountCreate(): void;
+  /**
+   * One request of a signed-in device: the IP budget (`accountSessionPerIp`), then the account's
+   * (`accountSessionPerAccount`), in one step (Fable review, A4). `accountAuth` takes it for every
+   * session route, after the session was found.
+   */
+  takeAccountSession(c: Context, accountId: string): TakeResult;
   /** A new device that asks whether its code was approved (D52): `devicePollPerIp`. */
   devicePoll: MiddlewareHandler;
   /**
@@ -366,6 +391,9 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
   const checkIp = make(limits.pinCheckPerIp, true);
   const ratesIp = make(limits.ratesPerIp);
   const accountIp = make(limits.accountPerIp);
+  const accountGlobal = make(limits.accountCreateGlobal);
+  const sessionAccount = make(limits.accountSessionPerAccount);
+  const sessionIp = make(limits.accountSessionPerIp);
   const devicePollIp = make(limits.devicePollPerIp);
   const uploadGroup = make(limits.uploadPerGroup);
   const uploadIp = make(limits.uploadPerIp);
@@ -494,6 +522,15 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     groupDelete: both(deleteGroup, deleteIp),
     rates: perIp(ratesIp),
     account: perIp(accountIp),
+    takeAccountCreate: () => accountGlobal.take(GLOBAL_KEY),
+    refundAccountCreate: () => accountGlobal.refund(GLOBAL_KEY),
+    takeAccountSession(c, accountId) {
+      // The IP first, so a refused IP never uses the account's budget.
+      return takeAll([
+        [sessionIp, clientIpKey(c, trustedProxyHops)],
+        [sessionAccount, accountId],
+      ]);
+    },
     devicePoll: perIp(devicePollIp),
   };
 }

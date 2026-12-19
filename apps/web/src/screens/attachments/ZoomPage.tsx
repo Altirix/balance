@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { useSize } from '../receipt-pictures/useViewer';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
 import { usePdfPage } from './usePdfPage';
-import { ZoomView, type ZoomPicture } from './ZoomView';
+import { ZoomView, type ZoomPager, type ZoomPicture } from './ZoomView';
 
 const a = t.attachments;
 
@@ -11,13 +11,10 @@ const a = t.attachments;
  * The photo or PDF page of the Photos sheet full screen, to zoom. A PDF page shows at the
  * sheet's size at once (already drawn) and is swapped for a sharper drawing when that is ready.
  */
-export default function ZoomPage(props: {
+export function ZoomPage(props: {
   item: Item;
   page: number;
-  counter: string | null;
-  back: boolean;
-  forward: boolean;
-  onTurn: (step: -1 | 1) => void;
+  pager: ZoomPager;
   onClose: () => void;
 }) {
   const { item, page } = props;
@@ -47,10 +44,7 @@ export default function ZoomPage(props: {
       title={pdf ? a.pdf.kind : a.viewer.title}
       picture={picture}
       status={status}
-      counter={props.counter}
-      back={props.back}
-      forward={props.forward}
-      onTurn={props.onTurn}
+      pager={props.pager}
       onClose={props.onClose}
     />
   );

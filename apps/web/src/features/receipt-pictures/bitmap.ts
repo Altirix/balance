@@ -37,7 +37,11 @@ export function holdPicture(image: Blob): () => void {
     held.holders -= 1;
     if (held.holders > 0) return;
     decoded.delete(image);
-    void held.job.then((bitmap) => bitmap?.close());
+    // The job never rejects: a picture that does not decode is null.
+    held.job.then(
+      (bitmap) => bitmap?.close(),
+      () => undefined,
+    );
   };
 }
 

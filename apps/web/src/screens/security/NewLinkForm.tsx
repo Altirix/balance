@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
 import { useNavigate } from '../../app/router';
 import { parseGroupLink, storePendingLink } from '../../app/link-token';
+import { useTask } from '../../features/layout/task';
 import { t } from '../../i18n';
 
 const s = t.security.paste;
@@ -13,33 +14,29 @@ const s = t.security.paste;
  */
 export function NewLinkForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate();
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Read when the form is sent: the pasted text is never shown back.
+  const input = useRef<HTMLInputElement>(null);
+  // A link that could not be stored says nothing here: the form stays, and the error is reported.
+  const save = useTask<string | null>((error) => {
+    reportError(error);
+    return null;
+  });
+  const error = save.problem;
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const link = parseGroupLink(text);
-    if (link === null) {
-      setError(s.errorInvalid);
-      return;
-    }
-    if (link.groupId !== groupId) {
-      setError(s.errorOtherGroup);
-      return;
-    }
-    setBusy(true);
-    try {
+    const link = parseGroupLink(input.current?.value ?? '');
+    if (link === null) return save.fail(s.errorInvalid);
+    if (link.groupId !== groupId) return save.fail(s.errorOtherGroup);
+    save.run(async () => {
       await storePendingLink(link);
-      setText('');
-      void navigate('/g', { replace: true });
-    } finally {
-      setBusy(false);
-    }
+      if (input.current !== null) input.current.value = '';
+      await navigate('/g', { replace: true });
+    });
   }
 
   return (
-    <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
+    <form className="stack" onSubmit={onSubmit} noValidate>
       <div className="field">
         <label className="field__label" htmlFor="new-group-link">
           {s.label}
@@ -52,8 +49,7 @@ export function NewLinkForm({ groupId }: { groupId: string }) {
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          value={text}
-          onChange={(e) => setText(e.currentTarget.value)}
+          ref={input}
           aria-invalid={error !== null}
           aria-describedby={error === null ? 'new-group-link-hint' : 'new-group-link-error'}
         />
@@ -66,7 +62,7 @@ export function NewLinkForm({ groupId }: { groupId: string }) {
           </p>
         )}
       </div>
-      <button type="submit" className="button" disabled={busy}>
+      <button type="submit" className="button" disabled={save.busy}>
         {t.common.useThisLink}
       </button>
     </form>

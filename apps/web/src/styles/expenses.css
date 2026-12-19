@@ -837,7 +837,10 @@ a.expense-row:hover {
   font-weight: 700;
 }
 
+/* The confirm box of a photo delete (PhotoPage). */
 .confirm {
+  display: grid;
+  gap: var(--space-2);
   padding: var(--space-4);
   border: 2px solid var(--color-error);
   border-radius: var(--radius-md);
@@ -846,6 +849,10 @@ a.expense-row:hover {
 
 .confirm h2 {
   margin-top: 0;
+}
+
+.confirm p {
+  margin: 0;
 }
 
 /* Chips take their press and colour change from styles/motion.css. */

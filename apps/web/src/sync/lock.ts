@@ -1,4 +1,5 @@
 import { newId } from '@balance/schema';
+import { isRecord } from '../db/record';
 import type { BalanceDb } from '../db/schema';
 import { LOCK_LEASE_MS, LOCK_NAME_PREFIX, SyncStop } from './constants';
 
@@ -19,9 +20,8 @@ export type LockMode = 'auto' | 'web' | 'lease';
 
 /** The lease row of a `meta` value, or undefined. */
 function leaseOf(value: unknown): { owner: string; expires: number } | undefined {
-  const lease = value as { owner?: unknown; expires?: unknown } | null | undefined;
-  return typeof lease?.owner === 'string' && typeof lease.expires === 'number'
-    ? { owner: lease.owner, expires: lease.expires }
+  return isRecord(value) && typeof value.owner === 'string' && typeof value.expires === 'number'
+    ? { owner: value.owner, expires: value.expires }
     : undefined;
 }
 

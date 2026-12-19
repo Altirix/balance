@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import {
   PDF_SHEET_SIZE,
+  notePdfPages,
   pdfPagePicture,
   type PdfDrawSize,
   type PdfPagePicture,
@@ -37,7 +38,10 @@ export function usePdfPage(
     if (file === null) return;
     let live = true;
     pdfPagePicture(id, file, index, undefined, size).then(
-      (result) => live && setDrawn(result),
+      (result) => {
+        notePdfPages(id, result.pages);
+        if (live) setDrawn(result);
+      },
       () => live && setDrawn('error'),
     );
     return () => {

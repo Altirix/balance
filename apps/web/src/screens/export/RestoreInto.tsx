@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
+import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
 import { Card, Rows, SelectRow } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -16,45 +17,26 @@ import { ProgressBar } from '../../components/ProgressBar';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import { getDeviceId } from '../../db/identity';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
   EXPORT_PATH,
+  RestoreIntoGroup,
   backupMembers,
-  planReplace,
-  replaceGroup,
-  suggestBackupChoices,
+  refusedForRates,
   type BackupMemberChoice,
   type PreparedImport,
   type ReplacePlan,
   type ReplaceRefusal,
+  type RestoreIntoPhase,
 } from '../../features/export';
-import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { t } from '../../i18n';
-import { check, fileSha256, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
+import { useOwned, useView } from '../../state/view-store';
 import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
 import '../../styles/export.css';
 
 const s = t.exportData.into;
-
-/** A checked file, with what the plan needs besides the group state. */
-interface Checked {
-  prepared: PreparedImport;
-  photos: BackupPhotos;
-  sha256: string;
-  deviceId: string;
-}
-
-type Phase =
-  | { name: 'pick' }
-  | { name: 'checking'; handed?: boolean }
-  | { name: 'members' }
-  | { name: 'check' }
-  | { name: 'running'; sent: number; total: number; photos: boolean }
-  | { name: 'incomplete'; refused: number; stalled: boolean; code: string | null }
-  | { name: 'done'; photoNote: string | null };
 
 const NEW = 'new';
 const MEMBER_PREFIX = 'member:';
@@ -72,10 +54,11 @@ function replaceRefusalText(code: ReplaceRefusal, prepared: PreparedImport, here
 /** "the 6 expenses and 2 payments", and "its own category, preset and recurring bill". */
 function confirmWords(plan: ReplacePlan) {
   const r = plan.replaced;
-  const list = (parts: string[]) =>
-    parts.length <= 1
-      ? (parts[0] ?? null)
-      : s.and(parts.slice(0, -1).join(', '), parts[parts.length - 1] as string);
+  const list = (parts: string[]) => {
+    const last = parts.at(-1);
+    if (last === undefined) return null;
+    return parts.length === 1 ? last : s.and(parts.slice(0, -1).join(', '), last);
+  };
   const what = list([
     ...(r.expenses > 0 ? [s.expenses(r.expenses)] : []),
     ...(r.payments > 0 ? [s.payments(r.payments)] : []),
@@ -126,98 +109,20 @@ export function RestoreInto() {
   return <RestoreSteps ctx={ctx} />;
 }
 
-/** The state of the restore steps, and the actions that move them on. */
+/** One visit of the restore steps: the file, the member matches, and the run. */
 function useRestore(ctx: ExpenseScreenContext) {
   // A file picked on Your data or dropped on the app is checked at once.
-  const handed = useHandedFile();
-  const [phase, setPhase] = useState<Phase>(
-    handed === null ? { name: 'pick' } : { name: 'checking', handed: true },
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<Checked | null>(null);
-  const [choices, setChoices] = useState<Map<string, BackupMemberChoice>>(new Map());
-  // The plan that Confirm sends, kept for a retry so the same event IDs go out.
-  const sent = useRef<ReplacePlan | null>(null);
-
-  // Planned again when the choices or the group change, until Confirm keeps one.
-  const planned = useMemo(() => {
-    if (file === null) return null;
-    const who = {
-      groupId: ctx.groupId,
-      memberId: ctx.memberId,
-      deviceId: file.deviceId,
-      now: new Date(),
-    };
-    return planReplace(file.prepared, ctx.state, choices, who, file.sha256);
-  }, [file, choices, ctx.groupId, ctx.memberId, ctx.state]);
-
-  async function onFile(picked: File, fromHandOff = false) {
-    setError(null);
-    setPhase({ name: 'checking', handed: fromHandOff });
-    try {
-      const { result, photos } = await check(picked);
-      if (!result.ok) {
-        setError(refusalText(result));
-        setPhase({ name: 'pick' });
-        return;
-      }
-      const [sha256, deviceId] = await Promise.all([fileSha256(picked), getDeviceId()]);
-      sent.current = null;
-      setChoices(suggestBackupChoices(backupMembers(result), ctx.state));
-      setFile({ prepared: result, photos, sha256, deviceId });
-      setPhase({ name: 'members' });
-    } catch {
-      setError(refusalText({ ok: false, code: 'invalid' }));
-      setPhase({ name: 'pick' });
-    }
-  }
-
-  useOnHandedFile((picked) => onFile(picked, true));
-
-  function another() {
-    setFile(null);
-    setError(null);
-    setPhase({ name: 'pick' });
-  }
-
-  async function start(plan: ReplacePlan, photos: BackupPhotos) {
-    sent.current = plan;
-    const running = (done: number, all: number, onPhotos = false) =>
-      setPhase({ name: 'running', sent: done, total: all, photos: onPhotos });
-    running(0, plan.before.length + plan.batch.length + plan.after.length);
-    try {
-      const tally = await replaceGroup(plan, (done, all) => running(done, all));
-      if (tally.refused > 0 || tally.waiting > 0) {
-        setPhase({ name: 'incomplete', refused: tally.refused, stalled: false, code: tally.code });
-        return;
-      }
-      const photoNote = await sendPhotos(plan, photos, (done, all) => running(done, all, true));
-      setPhase({ name: 'done', photoNote });
-    } catch {
-      setPhase({ name: 'incomplete', refused: 0, stalled: true, code: null });
-    }
-  }
-
-  const plan = sent.current ?? (planned?.ok === true ? planned.plan : null);
-  return {
-    phase,
-    setPhase,
-    error,
-    file,
-    choices,
-    setChoices,
-    planned,
-    plan,
-    onFile,
-    another,
-    start,
-  };
+  const handed = useHandedFile() !== null;
+  const restore = useOwned(() => new RestoreIntoGroup(ctx, handed));
+  restore.context = ctx;
+  const view = useView(restore);
+  useOnHandedFile(restore.pickHanded);
+  return { restore, view, planned: restore.planned(), plan: restore.plan() };
 }
 
 function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
-  const r = useRestore(ctx);
-  const { phase, file, planned, plan } = r;
-  const [confirming, setConfirming] = useState(false);
+  const { restore, view, planned, plan } = useRestore(ctx);
+  const { phase, file, choices } = view;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const groupName = ctx.state.group?.data.name ?? '';
   const header = (
@@ -239,14 +144,14 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
           intro={s.intro}
           quiet={phase.name === 'checking' && phase.handed === true}
           checking={phase.name === 'checking'}
-          error={r.error}
-          onFile={r.onFile}
+          error={view.error}
+          onFile={restore.pickFile}
         />
       </section>
     );
   }
 
-  const twice = duplicateChoices(r.choices);
+  const twice = duplicateChoices(choices);
   const firstStep = phase.name === 'members';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
@@ -256,9 +161,9 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
         <MembersStep
           prepared={file.prepared}
           ctx={ctx}
-          choices={r.choices}
+          choices={choices}
           twice={twice}
-          onChange={(id, choice) => r.setChoices(new Map(r.choices).set(id, choice))}
+          onChange={restore.choose}
         />
       ) : (
         <CheckStep
@@ -280,36 +185,25 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
             type="button"
             className="button"
             disabled={!planned.ok || twice.size > 0}
-            onClick={() => (firstStep ? r.setPhase({ name: 'check' }) : setConfirming(true))}
+            onClick={() => (firstStep ? restore.next() : restore.confirm(true))}
           >
             {firstStep ? s.next : s.replace(groupName)}
           </button>
-          <button type="button" className="button button--secondary" onClick={r.another}>
+          <button type="button" className="button button--secondary" onClick={restore.another}>
             {t.common.chooseAnotherFile}
           </button>
         </div>
       ) : null}
-      {plan === null ? null : (
-        <RunStatus phase={phase} onRetry={() => void r.start(plan, file.photos)} />
-      )}
-      {confirming && plan !== null ? (
-        <ConfirmReplace
-          plan={plan}
-          groupName={groupName}
-          returnRef={buttonRef}
-          onClose={() => setConfirming(false)}
-          onYes={() => {
-            setConfirming(false);
-            void r.start(plan, file.photos);
-          }}
-        />
+      {plan === null ? null : <RunStatus phase={phase} onRetry={restore.start} />}
+      {view.confirming && plan !== null ? (
+        <ConfirmReplace plan={plan} groupName={groupName} returnRef={buttonRef} restore={restore} />
       ) : null}
     </section>
   );
 }
 
 /** Progress while the restore runs, or what stopped it with the way on. */
-function RunStatus({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
+function RunStatus({ phase, onRetry }: { phase: RestoreIntoPhase; onRetry: () => void }) {
   const navigate = useNavigate();
   if (phase.name === 'running') {
     return (
@@ -328,7 +222,7 @@ function RunStatus({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
   if (phase.name !== 'incomplete') return null;
   const why = phase.stalled
     ? s.stalled
-    : phase.code === RATE_UNAVAILABLE_CODE
+    : refusedForRates(phase.code)
       ? t.exportData.import.refusedRates
       : s.refused(phase.refused);
   return (
@@ -345,7 +239,7 @@ function RunStatus({ phase, onRetry }: { phase: Phase; onRetry: () => void }) {
         <button
           type="button"
           className="button button--secondary"
-          onClick={() => void navigate('/activity')}
+          onClick={() => inBackground(navigate('/activity'))}
         >
           {s.openActivity}
         </button>
@@ -498,12 +392,11 @@ interface ConfirmProps {
   plan: ReplacePlan;
   groupName: string;
   returnRef: RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onYes: () => void;
+  restore: RestoreIntoGroup;
 }
 
 /** The red sheet before anything is sent: what goes, what stays, and that Activity undoes it. */
-function ConfirmReplace({ plan, groupName, returnRef, onClose, onYes }: ConfirmProps) {
+function ConfirmReplace({ plan, groupName, returnRef, restore }: ConfirmProps) {
   const { what, others } = confirmWords(plan);
   return (
     <ConfirmSheet
@@ -512,8 +405,8 @@ function ConfirmReplace({ plan, groupName, returnRef, onClose, onYes }: ConfirmP
       yes={s.confirmYes}
       yesIcon={<RestoreIcon className="icon" />}
       failed={s.failed}
-      onYes={async () => onYes()}
-      onClose={onClose}
+      onYes={async () => restore.start()}
+      onClose={() => restore.confirm(false)}
       returnRef={returnRef}
     >
       <p>{s.confirmBody(groupName, what, others)}</p>

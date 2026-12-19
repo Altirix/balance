@@ -12,6 +12,7 @@ import {
 } from '../../src/index';
 import { body, expensePayload, KIND, uid } from '../projection/builders';
 import { IDS, richGroup } from '../projection/fixture';
+import { codeOf, thrownBy } from '../support/errors';
 
 const A = uid(KIND.member, 1);
 const B = uid(KIND.member, 2);
@@ -188,15 +189,12 @@ describe('BASE_MATCHES_RATE in the fold', () => {
     });
     expect(converted.base_amount).toBe(11667);
     log.add(uid(KIND.entity, 901), body('expense.created', payload));
-    try {
-      log.add(IDS.expense, body('expense.updated', { ...payload, rate: '1.2' }));
-      throw new Error('expected INVARIANT_VIOLATION');
-    } catch (error) {
-      expect(error).toBeInstanceOf(ProjectionError);
-      const err = error as ProjectionError;
-      expect(err.code).toBe('INVARIANT_VIOLATION');
-      expect(err.violations.map((v) => v.invariant)).toEqual(['BASE_MATCHES_RATE']);
-    }
+    const err = thrownBy(
+      () => log.add(IDS.expense, body('expense.updated', { ...payload, rate: '1.2' })),
+      ProjectionError,
+    );
+    expect(err.code).toBe('INVARIANT_VIOLATION');
+    expect(err.violations.map((v) => v.invariant)).toEqual(['BASE_MATCHES_RATE']);
   });
 });
 
@@ -225,11 +223,9 @@ describe('buildOccurrenceExpense with a locked rate', () => {
 
   it('still throws CURRENCY_CONVERSION_UNSUPPORTED without a rate', () => {
     expect(() => buildOccurrenceExpense(base)).toThrow(RecurrenceError);
-    try {
-      buildOccurrenceExpense({ ...base, rate: null });
-    } catch (error) {
-      expect((error as RecurrenceError).code).toBe('CURRENCY_CONVERSION_UNSUPPORTED');
-    }
+    expect(codeOf(() => buildOccurrenceExpense({ ...base, rate: null }), RecurrenceError)).toBe(
+      'CURRENCY_CONVERSION_UNSUPPORTED',
+    );
   });
 
   it('converts the total once and allocates the lines', () => {
@@ -288,20 +284,16 @@ describe('buildOccurrenceExpense with a locked rate', () => {
     ['after the run date', '2027-07-02'],
     ['before the look-back window', '2027-06-23'],
   ])('turns a provider rate date %s into EXPENSE_INVALID', (_name, rateDate) => {
-    try {
-      buildOccurrenceExpense({ ...base, rate: { rate: '1.2', source: 'provider', rateDate } });
-      throw new Error('expected EXPENSE_INVALID');
-    } catch (error) {
-      expect((error as RecurrenceError).code).toBe('EXPENSE_INVALID');
-    }
+    const rate = { rate: '1.2', source: 'provider', rateDate } as const;
+    expect(codeOf(() => buildOccurrenceExpense({ ...base, rate }), RecurrenceError)).toBe(
+      'EXPENSE_INVALID',
+    );
   });
 
   it('turns an unusable rate into EXPENSE_INVALID', () => {
-    try {
-      buildOccurrenceExpense({ ...base, rate: { rate: '0', source: 'manual', rateDate: null } });
-      throw new Error('expected EXPENSE_INVALID');
-    } catch (error) {
-      expect((error as RecurrenceError).code).toBe('EXPENSE_INVALID');
-    }
+    const rate = { rate: '0', source: 'manual', rateDate: null } as const;
+    expect(codeOf(() => buildOccurrenceExpense({ ...base, rate }), RecurrenceError)).toBe(
+      'EXPENSE_INVALID',
+    );
   });
 });

@@ -92,6 +92,7 @@ describe('live update stream in the sync engine', () => {
     remoteExpense();
     stream.current?.head(6);
     await until(async () => (await log(dev.db, w.groupId)).length === 6);
+    expect(await log(dev.db, w.groupId)).toHaveLength(6);
   });
 
   it('a burst of notices makes one pull', async () => {

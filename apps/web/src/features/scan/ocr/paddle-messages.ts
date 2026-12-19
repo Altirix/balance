@@ -15,10 +15,17 @@ import {
 
 export type PaddleFile = keyof typeof PADDLE_FILES;
 
-export const PADDLE_KEYS = Object.keys(PADDLE_FILES) as PaddleFile[];
+const isPaddleFile = (key: string): key is PaddleFile => Object.hasOwn(PADDLE_FILES, key);
+
+export const PADDLE_KEYS: readonly PaddleFile[] = Object.keys(PADDLE_FILES).filter(isPaddleFile);
 
 function byFile<T>(value: (key: PaddleFile) => T): Record<PaddleFile, T> {
-  return Object.fromEntries(PADDLE_KEYS.map((key) => [key, value(key)])) as Record<PaddleFile, T>;
+  return {
+    runtime: value('runtime'),
+    wasm: value('wasm'),
+    detector: value('detector'),
+    recogniser: value('recogniser'),
+  };
 }
 
 /**

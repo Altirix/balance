@@ -7,7 +7,7 @@ import {
 } from '@balance/core';
 import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb, type EventRow } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/schema';
 import { buildEnvelope } from '../../group/envelope';
 import { saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState, queueOutbox } from '../../group/local';
@@ -71,14 +71,14 @@ async function inspect(db: BalanceDb, job: ImportJob) {
   );
   const rows = new Map(outbox.map((row) => [row.id, row]));
   const ids = [...job.eventIds, job.commit.id];
-  const logged = await db.events.bulkGet(ids as EventRow['id'][]);
+  const logged = await db.events.bulkGet(ids);
   const places = ids.map((id, index): Place => {
     const row = rows.get(id);
     if (logged[index] !== undefined || row?.state === 'confirmed') return 'confirmed';
     if (row === undefined) return 'missing';
     return row.state === 'rejected' ? 'refused' : 'waiting';
   });
-  const commit = places.pop() as Place;
+  const commit = places.pop() ?? 'missing';
   const count = (...wanted: Place[]) => places.filter((place) => wanted.includes(place)).length;
   const codes = outbox
     .filter((row) => row.state === 'rejected')
@@ -256,7 +256,7 @@ async function rollBackBatch(
  */
 /** True when the server holds at least one event of the batch, so a batch exists there. */
 async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean> {
-  const logged = await db.events.bulkGet(job.eventIds as EventRow['id'][]);
+  const logged = await db.events.bulkGet(job.eventIds);
   if (logged.some((row) => row !== undefined)) return true;
   return (await loadOutbox(job.groupId, db)).some(
     (row) => row.event.batch_id === job.batchId && row.state === 'confirmed',

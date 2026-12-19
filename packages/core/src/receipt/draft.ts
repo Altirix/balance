@@ -1,3 +1,4 @@
+import { asItemId } from '../ids';
 import {
   ExpenseCreatedPayload,
   MAX_ITEM_LABEL_LENGTH,
@@ -207,9 +208,8 @@ export function receiptDraftFromScan(
       : amountOf(scan.total_minor, 'total');
   const printed = printedGroupsOf(scan);
   const linesSum = raw.reduce((n, l) => n + lineNet(l), 0);
-  const nets = printed.every((p) => p.net_minor !== null)
-    ? printed.map((p) => p.net_minor as number)
-    : null;
+  const knownNets = printed.flatMap((p) => (p.net_minor === null ? [] : [p.net_minor]));
+  const nets = knownNets.length === printed.length ? knownNets : null;
   // A flag the reader set (true or false) wins; the sums decide only when it is unknown.
   const taxMode =
     typeof scan.tax_included === 'boolean'
@@ -294,7 +294,7 @@ function draftLines(
       return;
     }
     raw.push({
-      item_id: options.newItemId() as ItemId,
+      item_id: asItemId(options.newItemId()),
       name: nameOf(item.name),
       quantity: quantityOf(item.quantity),
       line_minor: listed,
@@ -434,7 +434,7 @@ export function resolveReceiptTotal(
     throw new ReceiptError('RECEIPT_TOO_MANY_ITEMS', 'no room for an adjustment line');
   }
   const line: ReceiptLine = {
-    item_id: options.newItemId() as ItemId,
+    item_id: asItemId(options.newItemId()),
     name: nameOf(options.name),
     quantity: null,
     price: check.difference,
@@ -561,7 +561,7 @@ export function buildReceiptExpense(
 function payerLinesOf(
   payersOption: ReceiptExpenseOptions['payers'],
   amount: number,
-): { member_id: string; amount: number }[] {
+): { member_id: MemberId; amount: number }[] {
   const payerLines =
     typeof payersOption === 'string'
       ? [{ member_id: payersOption, amount }]
@@ -579,7 +579,7 @@ function convertReceipt(
   currency: string,
   options: ReceiptExpenseOptions,
   rate: string,
-  payerLines: readonly { member_id: string; amount: number }[],
+  payerLines: readonly { member_id: MemberId; amount: number }[],
 ): { base_amount: number; payers: ExpenseCreatedPayload['payers'] } {
   try {
     const converted = convertExpenseLines({
@@ -592,7 +592,7 @@ function convertReceipt(
     });
     return {
       base_amount: converted.base_amount,
-      payers: converted.payers.map((l) => ({ ...l, member_id: l.member_id as MemberId })),
+      payers: converted.payers,
     };
   } catch (error) {
     if (error instanceof FxError) throw new ReceiptError('RECEIPT_INVALID', error.message);
@@ -619,7 +619,7 @@ function receiptShares(
 function expenseItems(draft: ReceiptDraft, options: ReceiptExpenseOptions): Item[] {
   const { labels } = options;
   const row = (kind: Item['kind'], label: string, value: number): Item => ({
-    id: options.newItemId() as ItemId,
+    id: asItemId(options.newItemId()),
     kind,
     label,
     amount: value,

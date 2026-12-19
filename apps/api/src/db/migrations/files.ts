@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,12 +28,6 @@ export class MigrationFolderError extends Error {
   override name = 'MigrationFolderError';
 }
 
-interface JournalEntry {
-  idx: unknown;
-  tag: unknown;
-  when: unknown;
-}
-
 /**
  * Reads and checks the drizzle-kit migration folder. These rules make the order of migrations
  * the same on every database, whatever branch or release it came from:
@@ -48,11 +43,12 @@ export function readMigrationFolder(folder: string): MigrationFile[] {
   if (!existsSync(journalPath)) {
     throw new MigrationFolderError(`No migration journal at ${journalPath}`);
   }
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries?: JournalEntry[] };
-  const entries = journal.entries ?? [];
+  const journal: unknown = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const list: unknown = isRecord(journal) ? journal.entries : undefined;
+  const entries: unknown[] = Array.isArray(list) ? list : [];
   const files: MigrationFile[] = [];
   for (const [position, entry] of entries.entries()) {
-    const { idx, tag, when } = entry;
+    const { idx, tag, when } = isRecord(entry) ? entry : {};
     if (typeof tag !== 'string' || !TAG_PATTERN.test(tag)) {
       throw new MigrationFolderError(`Journal entry ${position} has an invalid tag`);
     }

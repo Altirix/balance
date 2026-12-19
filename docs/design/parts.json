@@ -88,7 +88,7 @@
         },
         {
           "name": "SwitchRow",
-          "file": "apps/web/src/screens/expenses/fields.tsx"
+          "file": "apps/web/src/components/form/fields.tsx"
         },
         {
           "name": "AddRow",
@@ -356,7 +356,7 @@
       "components": [
         {
           "name": "MoneyField",
-          "file": "apps/web/src/screens/expenses/fields.tsx"
+          "file": "apps/web/src/components/form/fields.tsx"
         },
         {
           "name": "AmountHero",
@@ -806,12 +806,6 @@
       "followUp": "Same."
     },
     {
-      "file": "src/styles/split.css",
-      "class": "chip-strip",
-      "part": "chips",
-      "followUp": "Old chip strip: check if still used, else use cat-chip row."
-    },
-    {
       "file": "src/styles/settle-up.css",
       "class": "amount-hero",
       "part": "amounts",
@@ -828,24 +822,6 @@
       "class": "input",
       "part": "fields",
       "followUp": "Settle pick restyles the select input."
-    },
-    {
-      "file": "src/styles/account.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Recovery code card changes the card padding."
-    },
-    {
-      "file": "src/styles/categories.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Category editor card changes the card padding."
-    },
-    {
-      "file": "src/styles/group-card.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Group card changes the card padding."
     },
     {
       "file": "src/styles/summary.css",

@@ -80,18 +80,23 @@ export function createWorker(options: WorkerOptions): Worker {
     return running;
   };
 
+  // `once` catches every error of a tick, so the rejection handler is only a last guard.
+  const tickThenSchedule = (): void => {
+    tick().then(schedule, (err: unknown) => log('error', `tick failed: ${safeErrorLabel(err)}`));
+  };
+
   const schedule = (): void => {
     if (stopping) return;
     timer = setTimeout(() => {
       timer = null;
-      void tick().then(schedule);
+      tickThenSchedule();
     }, intervalMs);
   };
 
   return {
     start() {
       stopping = false;
-      void tick().then(schedule);
+      tickThenSchedule();
     },
     tick,
     async stop() {

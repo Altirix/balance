@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { expenseDates } from '../../features/expenses/date-chips';
 import { t } from '../../i18n';
@@ -69,8 +69,8 @@ export function SearchPanel(props: SearchPanelProps) {
   const [adding, setAdding] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
 
-  const parsed = useMemo(() => parseSearch(value, ctx), [value, ctx]);
-  const chips = useMemo(() => queryChips(parsed, value, ctx), [parsed, value, ctx]);
+  const parsed = parseSearch(value, ctx);
+  const chips = queryChips(parsed, value, ctx);
   const values = open ? valueSuggestions(value, ctx) : [];
   const suggestion = props.dismissed === value ? null : suggestFilter(value, ctx);
   const example = ctx.members.find((m) => m.id !== ctx.meId)?.handle ?? 'me';

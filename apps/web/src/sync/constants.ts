@@ -29,7 +29,10 @@ export const BACKOFF_JITTER = 0.5;
 /** Failures in a row before the pill shows "Cannot sync. Retry". */
 export const FAILURES_BEFORE_ERROR = 3;
 
-/** Failures in a row before automatic retries stop. A fresh trigger starts again from zero. */
+/**
+ * Failures in a row after which a fresh trigger (a new change, back online, the tab shown) starts
+ * the backoff again from zero. Automatic retries go on meanwhile, at most `BACKOFF_MAX_MS` apart.
+ */
 export const MAX_AUTO_RETRIES = 8;
 
 /** Pull interval while the tab is visible and the live stream is not open. */

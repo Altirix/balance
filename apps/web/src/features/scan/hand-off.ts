@@ -107,7 +107,12 @@ function lineKeysOf(
 ): Record<string, string> {
   const items = review.length === lines.length ? review : review.filter((l) => l.kind === 'item');
   if (items.length !== lines.length) return {};
-  return Object.fromEntries(lines.map((line, i) => [line.id, (items[i] as ReviewLine).key]));
+  return Object.fromEntries(
+    lines.flatMap((line, i) => {
+      const item = items[i];
+      return item === undefined ? [] : [[line.id, item.key]];
+    }),
+  );
 }
 
 /*

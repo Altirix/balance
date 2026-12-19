@@ -1,11 +1,10 @@
 import { useState, type ClipboardEvent } from 'react';
-import type { PaymentHandle } from '@balance/schema';
+import { CategoryId, type PaymentHandle } from '@balance/schema';
 import {
   normalizeHandle,
   parseBankDetails,
   readUkBank,
   ukBankValue,
-  type ProjectionState,
   type UkBankDetails,
 } from '@balance/core';
 import { AddRow, Rows } from '../../components/Card';
@@ -27,7 +26,6 @@ interface UkBankFieldsProps {
   id: string;
   form: BankForm;
   problem: BankProblem | null;
-  state: Pick<ProjectionState, 'categories'>;
   /** An IBAN came with the pasted details and is saved too. */
   ibanToo: boolean;
   onChange: (form: BankForm) => void;
@@ -64,12 +62,13 @@ export function UkBankFields(props: UkBankFieldsProps) {
   function paste(e: ClipboardEvent<HTMLInputElement>) {
     if (fill(e.clipboardData.getData('text'))) e.preventDefault();
   }
-  async function pasteButton() {
-    try {
-      if (!fill(await navigator.clipboard.readText())) setPasteNote(u.pasteNone);
-    } catch {
-      setPasteNote(u.pasteDenied);
-    }
+  function pasteButton() {
+    navigator.clipboard
+      .readText()
+      .then((text) => {
+        if (!fill(text)) setPasteNote(u.pasteNone);
+      })
+      .catch(() => setPasteNote(u.pasteDenied));
   }
   const describe = (key: BankProblem) => `${id}-hint${problem === key ? ` ${id}-error` : ''}`;
   return (
@@ -106,11 +105,10 @@ export function UkBankFields(props: UkBankFieldsProps) {
           <UseForRows
             id={`${id}-use-for`}
             value={form.useFor}
-            state={props.state}
             onChange={(useFor) => onChange({ ...form, useFor })}
           />
           <li className="split-line">
-            <AddRow Icon={PasteIcon} label={u.paste} onClick={() => void pasteButton()} />
+            <AddRow Icon={PasteIcon} label={u.paste} onClick={pasteButton} />
           </li>
         </Rows>
       </div>
@@ -153,9 +151,18 @@ export function checkBankForm(
   const iban = pastedIban === null ? null : normalizeHandle('iban', pastedIban);
   const handle: PaymentHandle = { provider: 'uk_bank', value: result.value };
   if (label !== '') handle.label = label;
-  if (form.useFor !== '') handle.use_for = form.useFor as PaymentHandle['use_for'];
+  Object.assign(handle, forCategory(form.useFor));
   return {
     handle,
     extra: iban?.ok === true ? { provider: 'iban', value: iban.value } : undefined,
   };
+}
+
+/**
+ * The category a detail is for, as the handle keeps it: none for '' (any payment). The picker only
+ * offers category ids, so the check never drops a pick.
+ */
+export function forCategory(value: string): Pick<PaymentHandle, 'use_for'> {
+  const id = CategoryId.safeParse(value);
+  return id.success ? { use_for: id.data } : {};
 }

@@ -49,11 +49,21 @@ export function imageErrorMessage(error: unknown): string {
   return en.attachments.errors[error instanceof ImageError ? error.code : 'decode-failed'];
 }
 
+/**
+ * The bytes on a plain `ArrayBuffer`, as `Blob` and WebCrypto take them: the same view when they
+ * already are (always, for bytes read from a file), else a copy.
+ */
+export function plainBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length)
+    : new Uint8Array(bytes);
+}
+
 /** Lower-case hex SHA-256 of the bytes, through WebCrypto. */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (subtle === undefined) throw new ImageError('unsupported');
-  const digest = await subtle.digest('SHA-256', bytes as BufferSource);
+  const digest = await subtle.digest('SHA-256', plainBytes(bytes));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
@@ -289,7 +299,7 @@ export async function prepareImage(
     const bytes = stripImageMetadata(raw);
     if (!isCleanImage(bytes)) throw new ImageError('metadata-left');
     return {
-      blob: bytes === raw ? blob : new Blob([bytes as BlobPart], { type: mime }),
+      blob: bytes === raw ? blob : new Blob([plainBytes(bytes)], { type: mime }),
       ...size,
       bytes: bytes.length,
       mime,

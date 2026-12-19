@@ -20,6 +20,7 @@ import {
 } from '../../src/index';
 import { KIND, uid } from '../projection/builders';
 import { runProgram, steps } from '../projection/program';
+import { codeOf } from '../support/errors';
 import { fcParams } from '../support/fc-config';
 import {
   activeDaysIn,
@@ -44,8 +45,10 @@ describe(
         fc.property(periodProgram, fc.array(dayNumber, { maxLength: 6 }), (program, probes) => {
           const { steps: trail, final } = runPeriodProgram(program);
           checkPeriods(final);
-          for (const step of trail) {
-            if (step.after === null) continue;
+          const done = trail.flatMap((step) =>
+            step.after === null ? [] : [{ ...step, after: step.after }],
+          );
+          for (const step of done) {
             checkPeriods(step.after);
             expect(step.after).toEqual(sortPeriods(step.after));
             for (let i = 0; i + 1 < step.after.length; i += 1) {
@@ -54,25 +57,24 @@ describe(
                 true,
               );
             }
-            if (step.op.kind === 'leave') {
-              expect(step.after).toHaveLength(step.before.length);
-              expect(step.after.every((p) => p.leave_date !== null)).toBe(true);
-              expect(isActiveIn(step.after, step.date)).toBe(true); // last active day, inclusive
-              expect(isActiveIn(step.after, dayAfter(step.date))).toBe(false);
-            } else {
-              expect(step.after).toHaveLength(step.before.length + 1);
-              expect(step.after.at(-1)).toEqual({ join_date: step.date, leave_date: null });
-              const lastLeave = (step.before.at(-1) as MemberPeriod).leave_date as string;
-              expect(step.date > lastLeave).toBe(true);
-              // Days up to the last leave date keep their answer; the gap stays inactive.
-              for (const n of probes) {
-                const d = dateAt(n);
-                if (d <= lastLeave)
-                  expect(isActiveIn(step.after, d)).toBe(isActiveIn(step.before, d));
-              }
-              const gapDay = dayAfter(lastLeave);
-              if (gapDay < step.date) expect(isActiveIn(step.after, gapDay)).toBe(false);
+          }
+          for (const step of done.filter((s) => s.op.kind === 'leave')) {
+            expect(step.after).toHaveLength(step.before.length);
+            expect(step.after.every((p) => p.leave_date !== null)).toBe(true);
+            expect(isActiveIn(step.after, step.date)).toBe(true); // last active day, inclusive
+            expect(isActiveIn(step.after, dayAfter(step.date))).toBe(false);
+          }
+          for (const step of done.filter((s) => s.op.kind !== 'leave')) {
+            expect(step.after).toHaveLength(step.before.length + 1);
+            expect(step.after.at(-1)).toEqual({ join_date: step.date, leave_date: null });
+            const lastLeave = (step.before.at(-1) as MemberPeriod).leave_date as string;
+            expect(step.date > lastLeave).toBe(true);
+            // Days up to the last leave date keep their answer; the gap stays inactive.
+            for (const d of probes.map(dateAt).filter((day) => day <= lastLeave)) {
+              expect(isActiveIn(step.after, d)).toBe(isActiveIn(step.before, d));
             }
+            const gapDay = dayAfter(lastLeave);
+            expect(gapDay < step.date && isActiveIn(step.after, gapDay)).toBe(false);
           }
         }),
         fcParams(),
@@ -94,9 +96,10 @@ describe(
                 ...(p.leave_date === null ? [] : [dayAfter(p.leave_date)]),
               ]),
             );
-          if (!boundaries.some((x) => x > d1 && x <= d2)) {
-            expect(activeMemberIds(state, d2)).toEqual(activeMemberIds(state, d1));
-          }
+          // Without a boundary in between, the active set stays the same.
+          const crossed = boundaries.some((x) => x > d1 && x <= d2);
+          const same = activeMemberIds(state, d2).join() === activeMemberIds(state, d1).join();
+          expect(crossed || same).toBe(true);
           // Inside one period a member stays active on every day until the leave date.
           for (const m of members) {
             if (m.archived) continue;
@@ -131,14 +134,14 @@ describe('roster properties: default participants (D15, section 6.2)', { timeout
         expect(result.date).toBe(date);
         expect(result.memberIds).toEqual(expected);
         expect(activeMemberIds(state, date)).toEqual(expected);
-        if (expected.length === 0) {
-          expect(result.split).toBeNull();
-        } else {
-          expect(result.split).toEqual({
-            method: 'equal',
-            inputs: { participants: expected.map((member_id) => ({ member_id })) },
-          });
-        }
+        expect(result.split).toEqual(
+          expected.length === 0
+            ? null
+            : {
+                method: 'equal',
+                inputs: { participants: expected.map((member_id) => ({ member_id })) },
+              },
+        );
         // An expense that names exactly those members names no inactive member.
         const lines = expected.map((member_id) => ({ member_id }));
         expect(
@@ -270,16 +273,15 @@ describe('roster properties: preset rescale (P21, section 6.3)', { timeout: 300_
           const saved = structuredClone(preset);
           const result = applyPresetSplit(preset, amount, 'GBP', active);
           expect(preset).toEqual(saved); // the saved preset never changes
-          if (active.length === 0) {
-            expect(result).toMatchObject({ ok: false, error: { code: 'NO_ACTIVE_MEMBERS' } });
-            return;
-          }
-          expect(result.ok).toBe(true);
+          // With nobody active the preset cannot apply.
+          expect(result.ok ? 'ok' : result.error.code).toBe(
+            active.length === 0 ? 'NO_ACTIVE_MEMBERS' : 'ok',
+          );
           if (!result.ok) return;
           expect(result.shares.reduce((a, s) => a + s.amount, 0)).toBe(amount);
           const share = new Map(result.shares.map((s) => [s.member_id as string, s.amount]));
-          for (const m of members) {
-            if (!active.includes(m.id)) expect(share.get(m.id) ?? 0).toBe(0);
+          for (const m of members.filter((x) => !active.includes(x.id))) {
+            expect(share.get(m.id) ?? 0).toBe(0);
           }
           // The produced split names only active members, and a percent split still sums to 100%.
           const named =
@@ -289,11 +291,11 @@ describe('roster properties: preset rescale (P21, section 6.3)', { timeout: 300_
                 ? result.split.inputs.participants
                 : [];
           for (const p of named) expect(active).toContain(p.member_id);
-          if (result.split.method === 'percent') {
-            expect(result.split.inputs.participants.reduce((a, p) => a + p.basis_points, 0)).toBe(
-              10_000,
-            );
-          }
+          const basisPoints =
+            result.split.method === 'percent'
+              ? result.split.inputs.participants.reduce((a, p) => a + p.basis_points, 0)
+              : 10_000;
+          expect(basisPoints).toBe(10_000);
           // Dropped members: one warning for each preset member that is not active.
           const dropped = result.warnings
             .filter((w) => w.code === 'MEMBER_DROPPED')
@@ -344,9 +346,8 @@ describe('roster properties: pro-rata (P22, section 6.4)', { timeout: 300_000 },
             members.map((m) => [m.id, activeDaysIn(m.periods, period.start, period.end)]),
           );
           const total = period.end >= period.start ? daysBetween(period.start, period.end) : 0;
-          let built;
-          try {
-            built = buildOccurrenceExpense({
+          const build = () =>
+            buildOccurrenceExpense({
               billId: BILL,
               bill,
               occurrenceDate: date,
@@ -356,21 +357,23 @@ describe('roster properties: pro-rata (P22, section 6.4)', { timeout: 300_000 },
                 activeDays: days,
               },
             });
-          } catch (error) {
-            expect(error).toBeInstanceOf(RecurrenceError);
-            expect((error as RecurrenceError).code).toBe('NO_ACTIVE_MEMBERS');
-            expect([...days.values()].every((d) => d === 0)).toBe(true);
-            return;
-          }
+          // It refuses only when nobody has an active day in the period.
+          const nobody = [...days.values()].every((d) => d === 0);
+          expect(codeOf(build, RecurrenceError) ?? 'built').toBe(
+            nobody ? 'NO_ACTIVE_MEMBERS' : 'built',
+          );
+          if (nobody) return;
+          const built = build();
           expect(validateExpenseInvariants(built.payload, { baseCurrency: 'GBP' })).toEqual([]);
           const share = new Map(built.payload.shares.map((s) => [s.member_id as string, s.amount]));
           expect([...share.values()].reduce((a, b) => a + b, 0)).toBe(amount);
-          for (const [id, d] of days) if (d === 0) expect(share.get(id) ?? 0).toBe(0);
+          for (const [id] of [...days].filter(([, d]) => d === 0)) {
+            expect(share.get(id) ?? 0).toBe(0);
+          }
           const full = ids.filter((id) => days.get(id) === total);
           const fullShares = full.map((id) => share.get(id) ?? 0);
-          if (fullShares.length > 1) {
-            expect(Math.max(...fullShares) - Math.min(...fullShares)).toBeLessThanOrEqual(1);
-          }
+          const spread = full.length === 0 ? 0 : Math.max(...fullShares) - Math.min(...fullShares);
+          expect(spread).toBeLessThanOrEqual(1);
         },
       ),
       fcParams(),

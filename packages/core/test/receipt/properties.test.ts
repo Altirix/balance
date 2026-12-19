@@ -179,10 +179,10 @@ describe('receipt split properties', () => {
         };
         const p = itemSplitPreview(partial);
         expectSumsTo([...p.members.map((m) => m.total), p.unassigned.total], p.receipt.total);
-        if (drop.some((d, i) => d && i < inputs.items.length)) {
-          expect(p.assignmentIssue).toBe('ITEM_UNASSIGNED');
-          expect(p.saveError).not.toBeNull();
-        }
+        // A line left open is an issue, and the receipt cannot be saved.
+        const dropped = drop.some((d, i) => d && i < inputs.items.length);
+        expect(dropped && p.assignmentIssue !== 'ITEM_UNASSIGNED').toBe(false);
+        expect(dropped && p.saveError === null).toBe(false);
       }),
       fcParams(),
     );
@@ -256,7 +256,8 @@ describe('receipt split properties', () => {
           expect(s.base_amount).toBeGreaterThanOrEqual(0);
         }
         // An open receipt is the payer lines: it adds 0 to every balance.
-        if (isOpenReceipt(data.split)) expect(data.shares).toEqual(data.payers);
+        if (!isOpenReceipt(data.split)) return;
+        expect(data.shares).toEqual(data.payers);
       }),
       fcParams(),
     );
@@ -389,10 +390,12 @@ describe('concurrent tap-to-assign properties', () => {
         expect(weightMap(after)).toEqual(lastWriterModel(data, taps, order));
         expect(project(events)).toEqual(ref.project(events));
         // Shares follow from the lines alone: open receipt or computeShares.
-        if (isOpenReceipt(after.split)) expect(after.shares).toEqual(after.payers);
-        else if (after.split.method === 'item') {
-          expect(after.shares).toEqual(deriveReceiptShares(after, after.split));
-        }
+        const derived = () => {
+          if (isOpenReceipt(after.split)) return after.payers;
+          if (after.split.method === 'item') return deriveReceiptShares(after, after.split);
+          return after.shares;
+        };
+        expect(after.shares).toEqual(derived());
         expectSumsTo(
           after.shares.map((s) => s.amount),
           after.amount,

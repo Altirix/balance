@@ -305,7 +305,7 @@ describe('stream revocation', () => {
     const g = await createGroup(app);
     const b = await open(g);
     await setPin(g, g, PIN, null);
-    await b.r.ended(1_000);
+    await expect(b.r.ended(1_000)).resolves.toBeUndefined();
   });
 
   it('without a listener, the periodic re-check closes a revoked stream', async () => {
@@ -412,7 +412,7 @@ describe('stream revocation', () => {
     setup({ maxLifetimeMs: 60, heartbeatMs: 20 });
     const g = await createGroup(app);
     const b = await open(g);
-    await b.r.ended(1_000);
+    await expect(b.r.ended(1_000)).resolves.toBeUndefined();
   });
 });
 

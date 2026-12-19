@@ -35,7 +35,8 @@ export function SummaryCrumbs({ trail, today, onStep, onClose }: SummaryCrumbsPr
         {trail.map((view, index) => {
           const label = crumbOf(view, today);
           return (
-            <li key={index} className="crumbs__item">
+            // A step opens inside the one before: each view is in the trail once.
+            <li key={JSON.stringify(view)} className="crumbs__item">
               {index > 0 ? <ChevronRightIcon className="icon crumbs__sep" /> : null}
               {index === last ? (
                 <span className="crumbs__step crumbs__step--current" aria-current="page">

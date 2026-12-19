@@ -1,18 +1,16 @@
 import { useLocation } from '../../app/router';
 import { useIsDemoGroup } from '../../features/demo';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
 import type { ScanHandOff } from '../../features/scan/hand-off';
 import type { ReviewState } from '../../features/scan/review';
 import { keepScanPictures, scanKeepSummary } from '../../features/scan/save';
 import { ScanExpenseForm } from '../expenses/ExpenseForm';
-import type { ReviewPictures, ScanFlowState } from './scan-flow';
-import { linePeek, scanDesk } from './ScannedView';
+import type { ReviewPictures } from './scan-flow';
+import { useScanScreen } from './scan-screen';
+import { linePeek, scanDesk } from './scanned-lines';
 import { ScanFormDesk } from './ScanFormDesk';
 import { ScanKeptTiles } from './ScanKeptTiles';
 
 interface ScanFormStepProps {
-  ctx: ExpenseScreenContext;
-  flow: ScanFlowState;
   review: ReviewState;
   form: ScanHandOff;
   pictures: ReviewPictures | null;
@@ -22,11 +20,16 @@ interface ScanFormStepProps {
  * Add expense after "Use these items" (board ScanItemsForm). The scan keeps the form, so Back to
  * the Scanned receipt and a reload keep its edits; the save keeps the pictures and ends the scan.
  */
-export function ScanFormStep({ ctx, flow, review, form, pictures }: ScanFormStepProps) {
+export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
+  const { ctx, flow } = useScanScreen();
   const { session } = flow;
   const location = useLocation();
   const demo = useIsDemoGroup();
-  const parkedKey = (location.state as { parkedKey?: unknown } | null)?.parkedKey;
+  const { state } = location;
+  const parkedKey =
+    typeof state === 'object' && state !== null && 'parkedKey' in state
+      ? state.parkedKey
+      : undefined;
   const kept = keptOf(form, review, demo ? null : pictures);
   const desk = scanDesk(form, review, pictures);
   return (

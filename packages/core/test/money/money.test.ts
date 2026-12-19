@@ -160,11 +160,10 @@ describe('sum()', () => {
       fc.property(fc.array(amount, { maxLength: 30 }), (values) => {
         const exact = values.reduce((acc, v) => acc + BigInt(v), 0n);
         const items = values.map((v) => money(v, 'USD'));
-        if (exact > BigInt(MONEY_MAX_ABS) || exact < -BigInt(MONEY_MAX_ABS)) {
-          expect(codeOf(() => sum(items, 'USD'))).toBe('MONEY_OUT_OF_RANGE');
-        } else {
-          expect(sum(items, 'USD').amount).toBe(Number(exact));
-        }
+        const outside = exact > BigInt(MONEY_MAX_ABS) || exact < -BigInt(MONEY_MAX_ABS);
+        expect(codeOf(() => sum(items, 'USD')) ?? sum(items, 'USD').amount).toBe(
+          outside ? 'MONEY_OUT_OF_RANGE' : Number(exact),
+        );
       }),
     );
   });

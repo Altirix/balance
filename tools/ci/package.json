@@ -21,7 +21,8 @@
     "badges": "tsx src/badges.ts",
     "licences": "tsx src/licences.ts",
     "design-review": "tsx src/design-review/cli.ts",
-    "red-vs-main": "tsx src/red-vs-main.ts"
+    "red-vs-main": "tsx src/red-vs-main.ts",
+    "rules": "tsx src/rules/cli.ts"
   },
   "devDependencies": {
     "@jridgewell/sourcemap-codec": "1.6.0",

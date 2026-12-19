@@ -132,9 +132,8 @@ describe('simplification properties (section 9)', () => {
           const b = balanceMap(permuted);
           expect(simplify(b)).toEqual(simplify(a));
           expect(greedyTransfers(b)).toEqual(greedyTransfers(a));
-          if (nonZero(entries) <= EXACT_PROPERTY_MAX) {
-            expect(exactTransfers(b)).toEqual(exactTransfers(a));
-          }
+          if (nonZero(entries) > EXACT_PROPERTY_MAX) return;
+          expect(exactTransfers(b)).toEqual(exactTransfers(a));
         },
       ),
       fcParams(),

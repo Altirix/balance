@@ -1,4 +1,5 @@
-import { categoryById, isSeedCategory, type SeedCategoryId } from '@balance/schema';
+import { at, keysOf } from '../lookup';
+import { categoryById, isSeedCategory } from '@balance/schema';
 import type { ProjectionState } from '../projection/state';
 import { categoryParentId } from '../summary';
 import { CATEGORY_KEYWORDS } from './keywords';
@@ -139,8 +140,8 @@ export function parseKeyword(raw: string): KeywordWord[] {
   });
 }
 
-const KEYWORDS = Object.entries(CATEGORY_KEYWORDS).flatMap(([seedId, list]) =>
-  (list ?? []).map((raw) => ({ words: parseKeyword(raw), seedId: seedId as SeedCategoryId })),
+const KEYWORDS = keysOf(CATEGORY_KEYWORDS).flatMap((seedId) =>
+  (CATEGORY_KEYWORDS[seedId] ?? []).map((raw) => ({ words: parseKeyword(raw), seedId })),
 );
 
 function wordMatches({ text, prefix }: KeywordWord, token: string): boolean {
@@ -158,7 +159,7 @@ export function keywordSuggestion(text: string): string | null {
   const hits: { seedId: string; start: number; end: number }[] = [];
   for (const { words, seedId } of KEYWORDS) {
     for (let start = 0; start + words.length <= tokens.length; start += 1) {
-      if (words.every((w, i) => wordMatches(w, tokens[start + i] as string))) {
+      if (words.every((w, i) => wordMatches(w, at(tokens, start + i)))) {
         hits.push({ seedId, start, end: start + words.length });
       }
     }

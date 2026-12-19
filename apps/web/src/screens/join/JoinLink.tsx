@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from '../../app/router';
-import { joinFromPendingLink, unlockPendingLink } from '../../group/join';
-import { readSession } from '../../group/session';
+import { useAsyncEffect, useTask } from '../../features/layout/task';
+import { joinStep, unlockPendingLink, type JoinStep } from '../../features/security';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { PinEntry } from '../security/PinEntry';
 
-type View = 'loading' | 'invalid' | 'unreachable' | 'pin';
+/** Why the screen stays: the link is wrong, the server did not answer, or the group has a PIN. */
+type Stop = Exclude<JoinStep, { kind: 'go' }>['kind'];
 
 /**
  * A group link lands on `/g`. The token is already in IndexedDB (app/link-token.ts).
@@ -17,50 +17,28 @@ type View = 'loading' | 'invalid' | 'unreachable' | 'pin';
 export function JoinLink() {
   const navigate = useNavigate();
   const { key } = useLocation();
-  const [view, setView] = useState<View>('loading');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setView('loading');
-    void (async () => {
-      const result = await joinFromPendingLink();
-      if (cancelled) return;
-      switch (result.kind) {
-        case 'joined':
-          void navigate(result.needsMember ? '/who' : '/group', { replace: true });
-          return;
-        case 'deleted':
-          void navigate('/deleted', { replace: true });
-          return;
-        case 'no-link': {
-          const session = await readSession();
-          if (cancelled) return;
-          if (session.status === 'ready') void navigate('/group', { replace: true });
-          else if (session.status === 'no-member') void navigate('/who', { replace: true });
-          else setView('invalid');
-          return;
-        }
-        default:
-          setView(result.kind);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [key, attempt, navigate]);
+  // A join that threw has no answer to show: it reads as no answer from the server.
+  const join = useTask<Stop>(() => 'unreachable');
+  const attempt = (signal?: AbortSignal) =>
+    join.run(async () => {
+      const next = await joinStep();
+      if (signal?.aborted === true) return;
+      if (next.kind !== 'go') return next.kind;
+      await navigate(next.to, { replace: true });
+    });
+  useAsyncEffect((signal) => attempt(signal), [key]);
 
   const s = t.screens.join;
-  if (view === 'pin') {
+  if (join.problem === 'pin') {
     return (
       <PinEntry
         body={t.security.unlock.body}
         submit={(pin) => unlockPendingLink(pin)}
-        onUnlocked={() => setAttempt((n) => n + 1)}
+        onUnlocked={() => attempt()}
       />
     );
   }
-  if (view === 'loading') {
+  if (join.problem === null) {
     return (
       <section aria-labelledby="screen-title" aria-busy="true">
         {/* The app bar names the app, so the heading says what is happening. */}
@@ -71,7 +49,7 @@ export function JoinLink() {
       </section>
     );
   }
-  const unreachable = view === 'unreachable';
+  const unreachable = join.problem === 'unreachable';
   return (
     <section aria-labelledby="screen-title" className="stack">
       <div>
@@ -80,7 +58,7 @@ export function JoinLink() {
       </div>
       <div className="button-row">
         {unreachable ? (
-          <button type="button" className="button" onClick={() => setAttempt((n) => n + 1)}>
+          <button type="button" className="button" onClick={() => attempt()}>
             {t.common.tryAgain}
           </button>
         ) : null}

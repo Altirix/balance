@@ -8,6 +8,7 @@ import {
   type ScanOcrLines,
 } from '@balance/schema';
 import {
+  API_FILE_TIMEOUT_MS,
   apiFetch,
   call,
   groupPath,
@@ -85,6 +86,7 @@ export function startScan(
       auth,
       headers: { Accept: 'application/json', ...headers },
       body,
+      timeoutMs: API_FILE_TIMEOUT_MS,
       ...(signal ? { signal } : {}),
     },
     (status) => status === 202,

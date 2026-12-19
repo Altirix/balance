@@ -2,7 +2,6 @@ import { useState, type ComponentType } from 'react';
 import { Notice } from '../../components/Notice';
 import type { MemberRecord } from '@balance/core';
 import type { MemberLinksResponse, MemberResetInfo } from '@balance/schema';
-import { ApiError } from '../../api/client';
 import { ActionRow, Card, NavRow, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import {
@@ -16,14 +15,16 @@ import {
 import { LinkPill } from '../../components/LinkPill';
 import type { GroupRow } from '../../db/schema';
 import {
+  makeClaimLink,
   memberAccountView,
+  memberActionError,
   runMemberAction,
   type MemberAction,
 } from '../../features/account/links';
-import { buildClaimLink } from '../../features/account/pending';
 import { signedIn } from '../../features/account/session';
-import { newGroupToken } from '../../group/token';
+import { useTask } from '../../features/layout/task';
 import { t } from '../../i18n';
+import '../../styles/account.css';
 
 interface AccountSectionProps {
   group: GroupRow;
@@ -53,26 +54,11 @@ const ACTIONS: Record<MemberAction, { label: string; Icon: IconType; confirm?: s
 
 const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/cancel'];
 
-/** The text of a refused member action. */
-function actionError(error: unknown): string {
-  if (!(error instanceof ApiError)) return a.errors.failed;
-  if (error.kind === 'network') return a.offline;
-  if (error.status === 429) return a.errors.busy;
-  const codes: Record<string, string> = {
-    claim_needed: m.needClaim,
-    member_linked: m.alreadyLinked,
-    last_admin: m.lastAdmin,
-    account_required: a.errors.session,
-    session_invalid: a.errors.session,
-    ...r.errors,
-  };
-  return codes[error.code ?? ''] ?? a.errors.failed;
-}
-
 /** What a running reset says: the votes or the wait, and when it ends. */
-function resetLines(reset: MemberResetInfo, me: string | null): string[] {
+export function resetLines(reset: MemberResetInfo, me: string | null): string[] {
   const due = reset.due_at === null ? null : new Date(reset.due_at);
-  const dueText = due?.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  // The app's English dates (en-GB), not the browser's language: the rest of the card is English.
+  const dueText = due?.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   const progress =
     reset.kind === 'timed'
       ? r.timed
@@ -90,27 +76,15 @@ function resetLines(reset: MemberResetInfo, me: string | null): string[] {
  */
 export function AccountSection({ group, member, links, self }: AccountSectionProps) {
   const view = memberAccountView(links, member.id, self, signedIn.use());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const step = useTask<string>(memberActionError);
+  const { busy, problem: error } = step;
   const [claimLink, setClaimLink] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<MemberAction | null>(null);
 
-  async function run(action: MemberAction) {
-    setBusy(true);
-    setError(null);
-    try {
-      const code = action === 'claim-link' ? newGroupToken() : undefined;
-      await runMemberAction(group, member.id, action, code === undefined ? {} : { code });
-      if (code !== undefined) {
-        const claim = { groupId: group.group_id, token: group.token, memberId: member.id, code };
-        setClaimLink(buildClaimLink(claim));
-      }
-    } catch (err) {
-      setError(actionError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const work = (action: MemberAction) => async () => {
+    if (action === 'claim-link') setClaimLink(await makeClaimLink(group, member.id));
+    else await runMemberAction(group, member.id, action);
+  };
 
   const rows = (actions: MemberAction[]) =>
     actions.map((action) => (
@@ -120,7 +94,7 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
           label={ACTIONS[action].label}
           disabled={busy}
           onClick={() =>
-            ACTIONS[action].confirm === undefined ? void run(action) : setConfirming(action)
+            ACTIONS[action].confirm === undefined ? step.run(work(action)) : setConfirming(action)
           }
         />
       </li>
@@ -188,7 +162,7 @@ export function AccountSection({ group, member, links, self }: AccountSectionPro
             name={member.data.name}
             yes={ACTIONS[confirming].label}
             failed={a.errors.failed}
-            onYes={() => run(confirming).then(() => setConfirming(null))}
+            onYes={() => step.runAsync(work(confirming)).then(() => setConfirming(null))}
             onClose={() => setConfirming(null)}
           >
             <p>{ACTIONS[confirming].confirm}</p>

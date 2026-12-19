@@ -37,6 +37,7 @@ import {
   factLines,
   lineText,
   removedLines,
+  isData,
   type DiffLine,
   type LineContext,
 } from './lines';
@@ -142,7 +143,22 @@ interface EventKind<K extends EventType> {
 }
 
 const KNOWN_TYPES: ReadonlySet<string> = new Set(EVENT_TYPES);
-const isKnown = (e: LooseEvent): boolean => KNOWN_TYPES.has(e.type);
+/** An event of a type this version knows. The log and the outbox hold checked events only. */
+const isKnown = <E extends LooseEvent>(e: E): e is E & Known => KNOWN_TYPES.has(e.type);
+/** A confirmed event of a type this version knows. */
+const isStored = (e: LooseEvent): e is LooseEvent & StoredEvent => KNOWN_TYPES.has(e.type);
+
+/**
+ * True when `record` (any version) is a record of entity type `type`: IDs are unique across
+ * entity types, so the state holds its entity under `type` only when it is one.
+ */
+function isRecordOf<K extends EntityType>(
+  state: ProjectionState,
+  type: K,
+  record: EntityRecord | undefined,
+): record is RecordByType[K] {
+  return record !== undefined && getRecord(state, type, record.id) !== undefined;
+}
 const noSubject = () => false;
 const ownChange = (e: LooseEvent) =>
   e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
@@ -169,7 +185,8 @@ function restoredDate(targetId: string, feed: Feed): string | null {
  */
 function paymentMeta(w: Words<'settlement.created'>, record: EntityRecord): string[] {
   const { state } = w.feed.ctx;
-  const p = (record as RecordByType['settlement']).data;
+  if (!isRecordOf(state, 'settlement', record)) return [];
+  const p = record.data;
   const payee = memberName(state, p.to_member_id);
   if (p.from_member_id === w.event.author_member_id) return [a.meta.to(payee)];
   return [a.meta.fromTo(memberName(state, p.from_member_id), payee)];
@@ -182,7 +199,8 @@ function paymentMeta(w: Words<'settlement.created'>, record: EntityRecord): stri
 function expenseMeta(w: Words<'expense.created'>, record: EntityRecord): string[] {
   const { state } = w.feed.ctx;
   if (w.event.author_kind === 'system') return [a.meta.recurring];
-  const sharing = (record as ExpenseRecord).data.shares.filter((x) => x.amount !== 0).length;
+  if (!isRecordOf(state, 'expense', record)) return [];
+  const sharing = record.data.shares.filter((x) => x.amount !== 0).length;
   const active = Object.values(state.members).filter((m) => !m.archived).length;
   return sharing > 0 && sharing !== active ? [a.meta.splitWays(sharing)] : [];
 }
@@ -190,13 +208,16 @@ function expenseMeta(w: Words<'expense.created'>, record: EntityRecord): string[
 /** The tile of an entry about one expense (its category) or one payment. */
 function tileOf(type: EntityType | null, record: EntityRecord | undefined, ctx: LineContext) {
   if (type === 'settlement') return { kind: 'payment' } satisfies EntryTile;
-  if (type !== 'expense' || record === undefined) return null;
-  const visual = categoryVisual(ctx.state, (record as ExpenseRecord).data.category_id);
+  if (type !== 'expense' || !isRecordOf(ctx.state, 'expense', record)) return null;
+  const visual = categoryVisual(ctx.state, record.data.category_id);
   return { kind: 'category', visual } satisfies EntryTile;
 }
 
-/** Every event type and how its entry reads. */
-const EVENTS = {
+/**
+ * Every event type and how its entry reads. Typed as a mapped type, so `EVENTS[type]` keeps the
+ * event type of `type`.
+ */
+const EVENTS: { [K in EventType]: EventKind<K> } = {
   'group.created': { sentence: s.groupCreated, lines: 'none', name: (w) => w.event.payload.name },
   'group.updated': { sentence: s.groupUpdated, subject: noSubject },
   'member.added': {
@@ -283,7 +304,11 @@ const EVENTS = {
   'attachment.removed': {
     sentence: s.attachmentRemoved,
     lines: 'none',
-    name: (w) => ownerTitle(w.feed.ctx, (w.after as RecordByType['attachment'] | undefined)?.data),
+    name: (w) =>
+      ownerTitle(
+        w.feed.ctx,
+        isRecordOf(w.feed.ctx.state, 'attachment', w.after) ? w.after.data : undefined,
+      ),
   },
   'import.committed': {
     sentence: (who, _, w) => s.importCommitted(who, w.event.payload.source),
@@ -305,9 +330,7 @@ const EVENTS = {
     lines: 'none',
     subject: noSubject,
   },
-} as const satisfies { [K in EventType]: EventKind<K> };
-
-const eventKind = (type: string) => EVENTS[type as EventType] as unknown as EventKind<EventType>;
+};
 
 function linesOf(
   kind: LinesKind,
@@ -345,9 +368,7 @@ function indexHistory(state: ProjectionState): Map<string, Located> {
 
 /** Projects the known events. Unknown types leave the history; seq is renumbered to stay gap-free. */
 function projectSafely(groupId: string, events: readonly LooseEvent[]): ProjectionState {
-  const known = events
-    .filter(isKnown)
-    .map((e, i) => ({ ...e, seq: i + 1 }) as unknown as StoredEvent);
+  const known: StoredEvent[] = events.filter(isStored).map((e, i) => ({ ...e, seq: i + 1 }));
   try {
     return project(known, groupId);
   } catch {
@@ -355,9 +376,12 @@ function projectSafely(groupId: string, events: readonly LooseEvent[]): Projecti
   }
 }
 
-function layerPending(confirmed: ProjectionState, pending: readonly LooseEvent[]): ProjectionState {
+function layerPending(
+  confirmed: ProjectionState,
+  pending: readonly ClientEvent[],
+): ProjectionState {
   try {
-    return applyPending(confirmed, pending.filter(isKnown) as unknown as ClientEvent[]).state;
+    return applyPending(confirmed, pending.filter(isKnown)).state;
   } catch {
     return confirmed;
   }
@@ -450,10 +474,15 @@ function removeOf(e: LooseEvent, feed: Feed): EntryUndo | null {
 const whenOf = (item: Item) =>
   (item.pending ? undefined : item.event.server_ts) ?? item.event.client_ts;
 
+/** Events of one entry, oldest first: never empty. */
+type Run = readonly [Item, ...Item[]];
+
+const lastOf = (run: Run): Item => run[run.length - 1] ?? run[0];
+
 /** An entry for some events with the plain defaults: no lines, no undo, no link. */
-function entryOf(items: readonly Item[], author: string, meId: string | undefined): ActivityEntry {
-  const first = (items[0] as Item).event;
-  const last = items[items.length - 1] as Item;
+function entryOf(items: Run, author: string, meId: string | undefined): ActivityEntry {
+  const first = items[0].event;
+  const last = lastOf(items);
   return {
     key: last.event.id,
     eventIds: items.map((i) => i.event.id),
@@ -490,6 +519,23 @@ function actionOf(type: string): string {
   return Object.hasOwn(ACTIONS, action) ? (ACTIONS[action] ?? '') : '';
 }
 
+/** The sentence of an event, its subject in bold and its short facts. */
+function tell<K extends EventType>(
+  type: K,
+  words: Words<K>,
+  author: string,
+  label: string,
+): Pick<ActivityEntry, 'sentence' | 'subject' | 'meta'> {
+  const kind = EVENTS[type];
+  const name = kind.name?.(words) ?? (label || t.common.anItem);
+  const { after } = words;
+  return {
+    sentence: kind.sentence(author, name, words),
+    subject: (kind.subject?.(words) ?? true) && name !== '' ? name : null,
+    meta: kind.meta === undefined || after === undefined ? [] : kind.meta(words, after),
+  };
+}
+
 /** The entry of one event, from its row of the event table. */
 function single(item: Item, feed: Feed): ActivityEntry {
   const { ctx } = feed;
@@ -499,22 +545,19 @@ function single(item: Item, feed: Feed): ActivityEntry {
   if (!isKnown(e)) {
     return { ...entry, sentence: s.unknown(author), lines: [a.facts.unknownType(String(e.type))] };
   }
-  const kind = eventKind(e.type);
+  const kind = EVENTS[e.type];
   const type = entityTypeOf(e);
   const located = feed.versions.get(e.id);
   const after = located?.after.record;
   const lines = linesOf(kind.lines ?? 'diff', type, located, ctx);
-  const words: Words<EventType> = { event: e as unknown as Known, after, lines, feed };
   const label = type === null || after === undefined ? '' : entityLabel(type, after, ctx);
-  const name = kind.name?.(words) ?? (label || t.common.anItem);
+  const told = tell(e.type, { event: e, after, lines, feed }, author, label);
   const later =
     located?.next === undefined ? undefined : feed.events.get(located.next.record.lastEventId);
   const change = lines.find((line) => typeof line !== 'string');
   return {
     ...entry,
-    sentence: kind.sentence(author, name, words),
-    subject: (kind.subject?.(words) ?? true) && name !== '' ? name : null,
-    meta: kind.meta === undefined || after === undefined ? [] : kind.meta(words, after),
+    ...told,
     laterBy: later === undefined ? null : authorOf(later, ctx),
     removal: e.type.endsWith('.deleted'),
     preview: entry.filters.includes('edits') && change !== undefined ? change : null,
@@ -559,10 +602,10 @@ function importFacts(items: readonly Item[]): string[] {
 }
 
 /** The kinds of an import that show one by one under their filter, with their own date. */
-const IMPORTED_KINDS = {
-  'expense.created': { filter: 'expenses', date: 'expense_date' },
-  'settlement.created': { filter: 'settlements', date: 'settled_date' },
-} as const satisfies Partial<Record<EventType, { filter: FilterKey; date: string }>>;
+const IMPORTED_KINDS = new Map<string, { filter: FilterKey; date: string }>([
+  ['expense.created', { filter: 'expenses', date: 'expense_date' }],
+  ['settlement.created', { filter: 'settlements', date: 'settled_date' }],
+]);
 
 /**
  * One imported expense or payment, shown only under the Expenses or Payments filter: the
@@ -570,11 +613,11 @@ const IMPORTED_KINDS = {
  * gives the item's own date, since every item of an import shares the time of the import.
  */
 function importedItem(item: Item, feed: Feed): ActivityEntry | null {
-  const kind = IMPORTED_KINDS[item.event.type as keyof typeof IMPORTED_KINDS];
+  const kind = IMPORTED_KINDS.get(item.event.type);
   if (kind === undefined) return null;
   const entry = single(item, feed);
-  const payload = item.event.payload as Record<string, unknown>;
-  const date = payload[kind.date];
+  const { payload } = item.event;
+  const date = isData(payload) ? payload[kind.date] : undefined;
   const when =
     typeof date === 'string' ? [a.meta.dated(formatShortDate(date, feed.ctx.today))] : [];
   const sentence =
@@ -596,8 +639,8 @@ function batchUndo(state: ProjectionState, batchId: string): EntryUndo | null {
  * One entry for a committed import: "You imported 42 expenses from Splitwise". Undo takes the
  * whole batch back out with one `batch.rolled_back` (D30).
  */
-function importEntry(items: readonly Item[], batchId: string, ctx: LineContext): ActivityEntry {
-  const author = authorOf((items[0] as Item).event, ctx);
+function importEntry(items: Run, batchId: string, ctx: LineContext): ActivityEntry {
+  const author = authorOf(items[0].event, ctx);
   const facts = importFacts(items);
   const entry = entryOf(items, author, ctx.meId);
   return {
@@ -612,9 +655,10 @@ function importEntry(items: readonly Item[], batchId: string, ctx: LineContext):
 }
 
 /** A group created with its first members: one entry that names them. */
-function groupCreateEntry(run: readonly Item[], feed: Feed): ActivityEntry {
-  const nameOf = (item: Item) => (item.event.payload as { name?: string }).name ?? '';
-  const first = run[0] as Item;
+function groupCreateEntry(run: Run, feed: Feed): ActivityEntry {
+  const nameOf = ({ event: { payload } }: Item) =>
+    isData(payload) && typeof payload.name === 'string' ? payload.name : '';
+  const first = run[0];
   if (run.length === 1) return single(first, feed);
   const names = run
     .slice(1)
@@ -663,13 +707,15 @@ type Move = { member: string; item: string; from: number; to: number };
  * and after the last. Each event is compared with its own earlier version, so taps of other
  * members between two taps of the author never count as theirs.
  */
-function sessionMoves(group: readonly Item[], feed: Feed): Move[] {
+function sessionMoves(group: Run, feed: Feed): Move[] {
   const moves = new Map<string, Move>();
   for (const { event } of group) {
     const located = feed.versions.get(event.id);
-    const before = located?.before?.record as ExpenseRecord | undefined;
-    const after = located?.after.record as ExpenseRecord | undefined;
-    if (after === undefined) continue;
+    const before = located?.before?.record;
+    const after = located?.after.record;
+    const { state } = feed.ctx;
+    if (!isRecordOf(state, 'expense', after)) continue;
+    if (before !== undefined && !isRecordOf(state, 'expense', before)) continue;
     for (const change of diffItemAssignments(before?.data, after.data)) {
       const member = change.member_id;
       for (const item of [...change.added, ...change.removed, ...change.reweighted]) {
@@ -695,11 +741,11 @@ function sessionMoves(group: readonly Item[], feed: Feed): Move[] {
  * or lost which item, in receipt order. A line added and removed again is no change. Undo is not
  * offered: it would restore the whole receipt and drop the taps of other members.
  */
-function sessionEntry(group: readonly Item[], feed: Feed): ActivityEntry | null {
-  const first = (group[0] as Item).event;
-  const last = (group[group.length - 1] as Item).event;
-  const after = feed.versions.get(last.id)?.after.record as ExpenseRecord | undefined;
-  if (after === undefined) return null;
+function sessionEntry(group: Run, feed: Feed): ActivityEntry | null {
+  const first = group[0].event;
+  const last = lastOf(group).event;
+  const after = feed.versions.get(last.id)?.after.record;
+  if (!isRecordOf(feed.ctx.state, 'expense', after)) return null;
   const { ctx } = feed;
   const items = after.data.items;
   const order = new Map<string, number>(items.map((item, position) => [item.id, position]));
@@ -767,8 +813,9 @@ function replacedEvents(state: ProjectionState): Map<string, string> {
 }
 
 /** True when `next` belongs to the create-group action that began with `first`. */
-function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
+function continuesGroupCreate(first: LooseEvent, next: LooseEvent | undefined): boolean {
   return (
+    next !== undefined &&
     next.type === 'member.added' &&
     next.batch_id === null &&
     next.device_id === first.device_id &&
@@ -778,7 +825,7 @@ function continuesGroupCreate(first: LooseEvent, next: LooseEvent): boolean {
 
 /** Groups items by key; each group is in feed order. */
 function groupBy(items: readonly Item[], keyOf: (item: Item) => string | null) {
-  const groups = new Map<string, Item[]>();
+  const groups = new Map<string, [Item, ...Item[]]>();
   for (const item of items) {
     const key = keyOf(item);
     if (key === null) continue;
@@ -790,12 +837,14 @@ function groupBy(items: readonly Item[], keyOf: (item: Item) => string | null) {
 }
 
 /** Taps of one author on one expense form one session, by the ID of each of its events. */
-function sessionsOf(items: readonly Item[]): Map<string, Item[]> {
+function sessionsOf(items: readonly Item[]): Map<string, Run> {
   const byEvent = new Map(items.map((item) => [item.event.id, item]));
-  const sessionOf = new Map<string, Item[]>();
+  const sessionOf = new Map<string, Run>();
   for (const group of assignmentSessions(items.map((item) => item.event))) {
     if (!group.every((e) => e.type === 'expense.items_assigned')) continue;
-    const session = group.map((e) => byEvent.get(e.id) as Item);
+    const [first, ...rest] = group.flatMap((e) => byEvent.get(e.id) ?? []);
+    if (first === undefined) continue;
+    const session: Run = [first, ...rest];
     for (const e of group) sessionOf.set(e.id, session);
   }
   return sessionOf;
@@ -811,32 +860,46 @@ function groupItems(items: readonly Item[], feed: Feed): ActivityEntry[] {
   const replacedBy = replacedEvents(feed.ctx.state);
   const batches = groupBy(items, (item) => batchOf(item.event, replacedBy));
   const sessions = sessionsOf(items);
-  const isLast = (group: readonly Item[], item: Item) => group[group.length - 1] === item;
-  const entries: (ActivityEntry | null)[] = [];
-  for (let i = 0; i < items.length; i += 1) {
-    const item = items[i] as Item;
+  const creates = groupCreates(items);
+  const isLast = (group: Run, item: Item) => lastOf(group) === item;
+  /** The entries an item adds where it stands: none for an event that a later one sums up. */
+  const entriesAt = (item: Item): (ActivityEntry | null)[] => {
     const e = item.event;
     const batch = batchOf(e, replacedBy);
     const session = sessions.get(e.id);
     if (session !== undefined) {
-      entries.push(
-        isLast(session, item) ? (sessionEntry(session, feed) ?? single(item, feed)) : null,
-      );
-    } else if (batch !== null) {
-      const group = batches.get(batch) as Item[];
-      const committed = feed.ctx.state.batches[batch]?.data != null;
-      if (committed) entries.push(importedItem(item, feed));
-      entries.push(committed && isLast(group, item) ? importEntry(group, batch, feed.ctx) : null);
-    } else if (e.type === 'group.created') {
-      let end = i + 1;
-      while (end < items.length && continuesGroupCreate(e, (items[end] as Item).event)) end += 1;
-      entries.push(groupCreateEntry(items.slice(i, end), feed));
-      i = end - 1;
-    } else {
-      entries.push(single(item, feed));
+      return [isLast(session, item) ? (sessionEntry(session, feed) ?? single(item, feed)) : null];
     }
-  }
-  return entries.filter((entry): entry is ActivityEntry => entry !== null);
+    if (batch !== null) {
+      const group = batches.get(batch) ?? [item];
+      if (feed.ctx.state.batches[batch]?.data == null) return [];
+      return [
+        importedItem(item, feed),
+        isLast(group, item) ? importEntry(group, batch, feed.ctx) : null,
+      ];
+    }
+    const run = creates.get(item);
+    if (run !== undefined) return [groupCreateEntry(run, feed)];
+    return creates.has(item) ? [] : [single(item, feed)];
+  };
+  return items.flatMap(entriesAt).filter((entry): entry is ActivityEntry => entry !== null);
+}
+
+/**
+ * The create-group runs of a feed: a `group.created` maps to its run, the first members it added
+ * map to undefined (the run's entry stands for them).
+ */
+function groupCreates(items: readonly Item[]): Map<Item, Run | undefined> {
+  const creates = new Map<Item, Run | undefined>();
+  items.forEach((item, i) => {
+    if (item.event.type !== 'group.created') return;
+    let end = i + 1;
+    while (continuesGroupCreate(item.event, items[end]?.event)) end += 1;
+    const members = items.slice(i + 1, end);
+    creates.set(item, [item, ...members]);
+    for (const member of members) creates.set(member, undefined);
+  });
+  return creates;
 }
 
 /** A confirmed outbox event shows the server time and entity version the push reply gave. */
@@ -859,13 +922,15 @@ export function buildActivity(input: ActivityInput): ActivityModel {
   const rows = input.outbox
     .filter((r) => r.state !== 'rejected' && !confirmedIds.has(r.id))
     .sort((x, y) => x.local_order - y.local_order);
-  const pendingEvents = rows.map((r) => r.event as unknown as LooseEvent);
-  const state = layerPending(projectSafely(input.groupId, input.events), pendingEvents);
+  const state = layerPending(
+    projectSafely(input.groupId, input.events),
+    rows.map((r) => r.event),
+  );
   const timeZone = state.group?.data.time_zone ?? input.timeZone ?? 'UTC';
   const items: Item[] = [
     ...input.events.map((event) => ({ event, pending: false })),
-    ...rows.map((row, i) => ({
-      event: withServerFacts(pendingEvents[i] as LooseEvent, row),
+    ...rows.map((row) => ({
+      event: withServerFacts(row.event, row),
       pending: row.state !== 'confirmed',
     })),
   ];

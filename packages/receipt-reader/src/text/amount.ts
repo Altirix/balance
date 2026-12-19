@@ -1,4 +1,4 @@
-import { isCurrencyCode, parseDecimalMinor } from '@balance/core';
+import { at, isCurrencyCode, parseDecimalMinor } from '@balance/core';
 import { SCAN_MAX_AMOUNT_TEXT_LENGTH, SCAN_MAX_QUANTITY } from '@balance/schema';
 import { isDigit, isUpper } from './words';
 
@@ -219,7 +219,7 @@ function groupsOk(
 ): boolean {
   let prevAt = 0;
   for (let g = 0; g < grouping.length; g += 1) {
-    const sep = grouping[g] as { at: number; ch: string };
+    const sep = at(grouping, g);
     if (sep.ch === decimal?.ch || grouping[0]?.ch !== sep.ch) return false;
     const size = sep.at - prevAt;
     if (g === 0 ? size < 1 || size > 3 : size !== 3) return false;

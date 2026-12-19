@@ -9,6 +9,7 @@ import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/schema';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { isRecord } from '../../workers/owner-message';
 import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
 import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
@@ -83,11 +84,16 @@ export const PHOTO_STORE = {
 
 /** The typed row, or null for a row that is not one of ours (an old or broken row). */
 export function asPhotoRow(row: AttachmentRow | undefined): PhotoRow | null {
-  if (row === undefined || !STATES.has(row.state)) return null;
-  const d = row.data as Partial<PhotoMeta> | null;
-  if (typeof d !== 'object' || d === null) return null;
-  return typeof d.event_id === 'string' && typeof d.sha256 === 'string' ? (row as PhotoRow) : null;
+  if (row === undefined) return null;
+  const { state, data } = row;
+  return isPhotoState(state) && isPhotoMeta(data) ? { ...row, state, data } : null;
 }
+
+const isPhotoState = (state: string): state is PhotoState => STATES.has(state);
+
+/** The facts of a photo: rows of ours always have the event and the file's hash. */
+const isPhotoMeta = (data: unknown): data is PhotoMeta =>
+  isRecord(data) && typeof data.event_id === 'string' && typeof data.sha256 === 'string';
 
 /** Fresh upload state for the facts of a photo. */
 function metaOf(

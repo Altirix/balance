@@ -1,4 +1,4 @@
-import { useLiveQuery } from '../db/live';
+import { liveCache, useLiveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
 
@@ -20,8 +20,9 @@ export async function readSession(db: BalanceDb = getDb()): Promise<GroupSession
 }
 
 const LOADING: GroupSession = { status: 'loading' };
+const KEPT = liveCache<GroupSession>();
 
 /** Live view of the stored group and member choice. Updates when IndexedDB changes. */
 export function useGroupSession(): GroupSession {
-  return useLiveQuery(() => readSession(), [], LOADING, 'group-session');
+  return useLiveQuery(() => readSession(), [], LOADING, KEPT);
 }

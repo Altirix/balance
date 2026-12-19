@@ -1,4 +1,5 @@
 export * from './backup';
+export * from './backup-file';
 export * from './constants';
 export * from './csv';
 export * from './download';
@@ -7,4 +8,7 @@ export * from './plan';
 export * from './print';
 export * from './replace';
 export * from './restore';
+export * from './restore-into';
+export * from './restore-new';
 export * from './run-import';
+export * from './your-data';

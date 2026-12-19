@@ -4,7 +4,7 @@ import { lex, readWord, type Lexeme } from './parse';
 import {
   FIRST_DAY,
   LAST_DAY,
-  RELATIVE_DAYS,
+  relativeDays,
   addDays,
   amountLabel,
   amountToken,
@@ -71,7 +71,7 @@ function dateAt(words: readonly string[], at: number, today: string): Dated | nu
   for (let used = 3; used >= 1; used -= 1) {
     const slice = words.slice(at, at + used);
     if (slice.length < used) continue;
-    const relative = RELATIVE_DAYS[slice.join(' ')];
+    const relative = relativeDays(slice.join(' '));
     const date = relative === undefined ? readDate(slice) : relative(today);
     if (date !== null) return { date, used };
   }

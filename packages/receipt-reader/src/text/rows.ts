@@ -1,3 +1,4 @@
+import { at, isRecord } from '@balance/core';
 import {
   SCAN_TEXT_MAX_CHARS,
   SCAN_TEXT_MAX_LINE_LENGTH,
@@ -45,9 +46,8 @@ function finite(value: unknown): value is number {
 }
 
 function boxOf(box: unknown): OcrBox | null {
-  if (typeof box !== 'object' || box === null) return null;
-  const b = box as Record<string, unknown>;
-  const { x0, y0, x1, y1 } = b;
+  if (!isRecord(box)) return null;
+  const { x0, y0, x1, y1 } = box;
   if (!finite(x0) || !finite(y0) || !finite(x1) || !finite(y1)) return null;
   if (x1 < x0 || y1 <= y0) return null;
   return { x0, y0, x1, y1 };
@@ -98,8 +98,7 @@ function readOcrLines(lines: readonly unknown[]): SourceText {
   const count = Math.min(lines.length, SCAN_TEXT_MAX_LINES);
   for (let i = 0; i < count; i += 1) {
     const line: unknown = lines[i];
-    const record =
-      typeof line === 'object' && line !== null ? (line as Record<string, unknown>) : {};
+    const record: Readonly<Record<string, unknown>> = isRecord(line) ? line : {};
     const raw = typeof record.text === 'string' ? record.text : '';
     if (raw.length > SCAN_TEXT_MAX_LINE_LENGTH) truncated = true;
     // An OCR line may hold line breaks: they become spaces.
@@ -137,8 +136,8 @@ function overlapsAcross(a: OcrBox, b: OcrBox): boolean {
  */
 export function buildRows(source: readonly SourceLine[]): Row[] {
   const used = source.filter((l) => l.text !== '');
-  const withBoxes = used.length > 0 && used.every((l) => l.box !== null);
-  if (!withBoxes) {
+  const boxed = used.flatMap((l) => (l.box === null ? [] : [{ ...l, box: l.box }]));
+  if (used.length === 0 || boxed.length !== used.length) {
     return source.map((l) => ({
       text: l.text,
       lines: [l.index],
@@ -147,22 +146,22 @@ export function buildRows(source: readonly SourceLine[]): Row[] {
       height: null,
     }));
   }
-  const sorted = [...used].sort((a, b) => {
-    const ba = a.box as OcrBox;
-    const bb = b.box as OcrBox;
-    return ba.y0 + ba.y1 - (bb.y0 + bb.y1) || ba.x0 - bb.x0 || a.index - b.index;
-  });
-  const groups: SourceLine[][] = [];
-  let current: SourceLine[] = [];
+  type BoxedLine = (typeof boxed)[number];
+  const sorted = [...boxed].sort(
+    (a, b) =>
+      a.box.y0 + a.box.y1 - (b.box.y0 + b.box.y1) || a.box.x0 - b.box.x0 || a.index - b.index,
+  );
+  const groups: BoxedLine[][] = [];
+  let current: BoxedLine[] = [];
   let anchor: OcrBox | null = null;
   for (const line of sorted) {
-    const box = line.box as OcrBox;
+    const { box } = line;
     if (anchor !== null) {
       const shared = Math.min(anchor.y1, box.y1) - Math.max(anchor.y0, box.y0);
       const lower = Math.min(anchor.y1 - anchor.y0, box.y1 - box.y0);
       // Two lines side by side are one row; two lines one over the other are two rows, also
       // when their boxes share height (a sloped line has a tall box).
-      const beside = current.every((l) => !overlapsAcross(l.box as OcrBox, box));
+      const beside = current.every((l) => !overlapsAcross(l.box, box));
       if (shared * 2 >= lower && beside) {
         current.push(line);
         continue;
@@ -174,10 +173,8 @@ export function buildRows(source: readonly SourceLine[]): Row[] {
   }
   if (current.length > 0) groups.push(current);
   return groups.map((group) => {
-    const ordered = [...group].sort(
-      (a, b) => (a.box as OcrBox).x0 - (b.box as OcrBox).x0 || a.index - b.index,
-    );
-    const first = ordered[0]?.box as OcrBox;
+    const ordered = [...group].sort((a, b) => a.box.x0 - b.box.x0 || a.index - b.index);
+    const first = at(ordered, 0).box;
     const text = ordered.map((l) => l.text).join(' ');
     return {
       // Many lines on one height are no receipt row: the joined text has the same cap.

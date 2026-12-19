@@ -6,11 +6,10 @@ import type {
   BlockerCode,
   WarningCode,
 } from '@balance/core';
-import { type ImportFile, type ImportRunner, type PlanInput } from '../../features/import';
+import { useImport, type SourceId } from '../../features/import';
 import { formatSigned } from '../../features/currency/format';
 import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';
-import { usePlan } from './usePlan';
 import { t } from '../../i18n';
 import { FieldError, Notice } from '../../components/Notice';
 
@@ -19,40 +18,18 @@ const PREVIEW_LIST_LIMIT = 100;
 
 const s = t.splitwise.preview;
 
-interface Props {
-  runner: ImportRunner;
-  file: ImportFile;
-  /** Inputs of the plan. A new object means a new plan. */
-  input: PlanInput | null;
-  baseCurrency: string;
-  /** Called with the plan whenever one is ready, and with null while a new one is made. */
-  onPlan: (plan: ImportPlan | null) => void;
-  plan: ImportPlan | null;
-  /** True when the plan is over the batch byte cap. Import stays off and a message shows. */
-  tooLarge?: boolean;
-}
-
 /**
  * Step 4: the preview. `planSplitwiseImport` runs in the worker. The screen shows counts, the date
  * range, one balance card for each currency (the balance that the import creates, the file's value
  * under it, and a text mark that is not colour only), warnings, left out rows, and blockers with
  * their line numbers. Every text from the file is a plain text child.
  */
-export function PreviewStep({
-  runner,
-  file,
-  input,
-  baseCurrency,
-  onPlan,
-  plan,
-  tooLarge = false,
-}: Props) {
-  const failed = usePlan(runner, file, input, onPlan);
-
+export function PreviewStep({ source }: { source: SourceId }) {
+  const { plan, planFailed, tooLarge } = useImport().view;
   return (
     <>
       <p className="field__hint">{s.nothingSaved}</p>
-      {failed ? (
+      {planFailed ? (
         <p role="alert" className="field__error">
           {s.failed}
         </p>
@@ -63,7 +40,7 @@ export function PreviewStep({
       ) : (
         <>
           <FieldError>{tooLarge && s.tooLarge}</FieldError>
-          <PlanView plan={plan} baseCurrency={baseCurrency} source={input?.source ?? 'splitwise'} />
+          <PlanView plan={plan} source={source} />
         </>
       )}
     </>
@@ -95,9 +72,9 @@ function IssueList(props: {
     <div {...(props.alert ? { role: 'alert' } : {})}>
       <Card id={props.id} title={props.title}>
         <Rows>
-          {issues.slice(0, PREVIEW_LIST_LIMIT).map((issue, i) => (
+          {issues.slice(0, PREVIEW_LIST_LIMIT).map((issue) => (
             <Row
-              key={i}
+              key={`${issue.code}:${issue.line ?? ''}:${issue.column ?? ''}:${issue.message}`}
               label={issueText(issue)}
               sub={issue.line === null ? undefined : s.line(issue.line, issue.column)}
             />
@@ -159,18 +136,23 @@ function CurrencyCard(props: { check: CurrencyCheck; baseCurrency: string; fromR
   );
 }
 
+/** One row of a value card: `key` tells it from the others. */
+interface ValueRow {
+  key: string;
+  label: string;
+  value: string;
+}
+
+/** A row whose label differs from the others of its card. */
+const labelled = (label: string, value: string): ValueRow => ({ key: label, label, value });
+
 /** A card of label and value rows. */
-function ValueCard(props: {
-  id: string;
-  title: ReactNode;
-  label?: string;
-  rows: [string, string][];
-}) {
+function ValueCard(props: { id: string; title: ReactNode; label?: string; rows: ValueRow[] }) {
   return (
     <Card id={props.id} title={props.title}>
       <Rows label={props.label}>
-        {props.rows.map(([label, value], i) => (
-          <Row key={i} label={label}>
+        {props.rows.map(({ key, label, value }) => (
+          <Row key={key} label={label}>
             <span className="pick-row__value import__value">{value}</span>
           </Row>
         ))}
@@ -179,33 +161,25 @@ function ValueCard(props: {
   );
 }
 
-function PlanView({
-  plan,
-  baseCurrency,
-  source,
-}: {
-  plan: ImportPlan;
-  baseCurrency: string;
-  source: string;
-}) {
+function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
+  const baseCurrency = useImport().session.context.currency;
   const c = plan.counts;
-  const counts: [string, string][] = [
-    [t.common.expenses, String(c.expenses)],
-    ...(c.recurringBills > 0
-      ? ([
-          [s.recurringBills, String(c.recurringBills)],
-          [s.runs, String(c.runs)],
-        ] as [string, string][])
-      : []),
-    [t.common.payments, String(c.settlements)],
-    [s.membersCreated, String(c.membersCreated)],
-    [s.membersMapped, String(c.membersMapped)],
-    [s.membersSkipped, String(c.membersSkipped)],
-    [s.rows, s.rowsValue(c.rows, c.skipped, c.rowErrors)],
-    [s.events, String(c.events)],
+  const recurring =
+    c.recurringBills > 0
+      ? [labelled(s.recurringBills, String(c.recurringBills)), labelled(s.runs, String(c.runs))]
+      : [];
+  const counts = [
+    labelled(t.common.expenses, String(c.expenses)),
+    ...recurring,
+    labelled(t.common.payments, String(c.settlements)),
+    labelled(s.membersCreated, String(c.membersCreated)),
+    labelled(s.membersMapped, String(c.membersMapped)),
+    labelled(s.membersSkipped, String(c.membersSkipped)),
+    labelled(s.rows, s.rowsValue(c.rows, c.skipped, c.rowErrors)),
+    labelled(s.events, String(c.events)),
   ];
   if (plan.dateRange !== null) {
-    counts.push([s.dateRange, s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)]);
+    counts.push(labelled(s.dateRange, s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)));
   }
   const nameOf = new Map(plan.members.map((m) => [m.memberId, m.name]));
   const actionOf = (m: ImportPlan['members'][number]) =>
@@ -240,7 +214,11 @@ function PlanView({
         id="import-members"
         title={t.common.members}
         label={s.membersLabel}
-        rows={plan.members.map((m) => [m.sourceName, actionOf(m)])}
+        rows={plan.members.map((m) => ({
+          key: `${m.column}`,
+          label: m.sourceName,
+          value: actionOf(m),
+        }))}
       />
       <p className="field__hint">{s.balanceAbout}</p>
       {plan.currencies.map((check) => (
@@ -257,10 +235,11 @@ function PlanView({
             id="import-base"
             title={s.baseTitle(baseCurrency)}
             label={s.baseLabel(baseCurrency)}
-            rows={plan.baseBalances.map((b) => [
-              nameOf.get(b.memberId) ?? '',
-              formatSigned(b.amount, baseCurrency),
-            ])}
+            rows={plan.baseBalances.map((b) => ({
+              key: b.memberId,
+              label: nameOf.get(b.memberId) ?? '',
+              value: formatSigned(b.amount, baseCurrency),
+            }))}
           />
           <p className="field__hint">{s.baseNote}</p>
         </>
@@ -276,9 +255,11 @@ function PlanView({
         <ValueCard
           id="import-skipped"
           title={t.common.rowsLeftOut}
-          rows={plan.skipped
-            .slice(0, PREVIEW_LIST_LIMIT)
-            .map((row) => [s.line(row.line, null), s.skippedReason[row.reason]])}
+          rows={plan.skipped.slice(0, PREVIEW_LIST_LIMIT).map((row) => ({
+            key: `${row.line}`,
+            label: s.line(row.line, null),
+            value: s.skippedReason[row.reason],
+          }))}
         />
       )}
       {plan.skipped.length > PREVIEW_LIST_LIMIT ? (

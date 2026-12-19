@@ -19,10 +19,15 @@ export function createStore<T>(initial: T): Store<T> {
     };
   };
   const set = (next: T | ((prev: T) => T)) => {
-    const value = typeof next === 'function' ? (next as (prev: T) => T)(state) : next;
+    const value = isUpdate(next) ? next(state) : next;
     if (Object.is(value, state)) return;
     state = value;
     listeners.forEach((l) => l());
   };
   return { get, set, subscribe, use: () => useSyncExternalStore(subscribe, get, get) };
+}
+
+/** A function given to `set` computes the next state from the last one, as in React. */
+function isUpdate<T>(next: T | ((prev: T) => T)): next is (prev: T) => T {
+  return typeof next === 'function';
 }

@@ -33,8 +33,11 @@ export function diffItemAssignments(
   after: ExpenseCreatedPayload,
 ): MemberAssignmentChange[] {
   const old = new Map(linesOf(before).map((l) => [l.item_id, l]));
-  const byMember = new Map<string, { added: ItemId[]; removed: ItemId[]; reweighted: ItemId[] }>();
-  const entry = (id: string) => {
+  const byMember = new Map<
+    MemberId,
+    { added: ItemId[]; removed: ItemId[]; reweighted: ItemId[] }
+  >();
+  const entry = (id: MemberId) => {
     let e = byMember.get(id);
     if (e === undefined) {
       e = { added: [], removed: [], reweighted: [] };
@@ -56,7 +59,7 @@ export function diffItemAssignments(
   }
   return [...byMember.entries()]
     .sort(([a], [b]) => compareMemberIds(a, b))
-    .map(([member_id, e]) => ({ member_id: member_id as MemberId, ...e }));
+    .map(([member_id, e]) => ({ member_id, ...e }));
 }
 
 /** Fields of a stored or pending event that `assignmentSessions` reads. */

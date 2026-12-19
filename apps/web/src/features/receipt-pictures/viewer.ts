@@ -93,6 +93,25 @@ export interface JoinedStrip {
 }
 
 /**
+ * The joined view of the photos: the processed picture of each that is made, laid out down the
+ * receipt by `joinedLayout`. `processedOf` says what is made of a photo: null for nothing to show,
+ * 'loading' while it is made.
+ */
+export function joinedOf(
+  photos: readonly ViewerPhoto[],
+  processedOf: (photo: ViewerPhoto) => ViewerProcessed | null | 'loading',
+  placements: readonly StripPlacement[] | null,
+): { strips: JoinedStrip[]; height: number } {
+  const strips = photos.map((p, page) => {
+    const done = processedOf(p);
+    return done === null || done === 'loading'
+      ? null
+      : { page, picture: done.picture, aspect: done.picture.height / done.picture.width };
+  });
+  return joinedLayout(strips, placements);
+}
+
+/**
  * The joined view of the processed strips: each strip `JOINED_WIDTH` units wide, at the top the merge gave
  * it (in strip widths), drawn in receipt order, a later strip over the one before (no blending).
  * Strips with no placement go under the last one. With no placements at all they are stacked in

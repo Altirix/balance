@@ -13,7 +13,7 @@ import { useIsDemoGroup } from '../../features/demo';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { useWide } from '../../features/layout/wide';
-import { usePinSet } from '../security';
+import { usePinSet } from '../../features/security';
 import type { WhoAreYouState } from '../who-are-you';
 import { MORE_SHEETS, type MoreSheet } from './more-sheets';
 
@@ -52,7 +52,8 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
   const refused = t.demo.refused;
   const me = state.members[memberId]?.data.name;
   const open = (next: MoreSheet) => () => {
-    opener.current = document.activeElement as HTMLElement | null;
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement ? active : null;
     setSheet(next);
   };
   /** A row that opens a sheet on a phone, and its page beside the list on a wide window. */
@@ -77,7 +78,12 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
           {wide ? (
             <NavRow to={WHO_PAGE} {...who} />
           ) : (
-            <ActionRow {...who} onClick={() => void navigate('/who', { state: CHANGE_STATE })} />
+            <ActionRow
+              {...who}
+              onClick={() => {
+                navigate('/who', { state: CHANGE_STATE }).catch(reportError);
+              }}
+            />
           )}
         </li>
         <li>

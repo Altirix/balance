@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { encode } from 'uqr';
 import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
@@ -9,6 +9,7 @@ import {
   peekDeviceCode,
   type OfferedCode,
 } from '../../features/account/account';
+import { useAsyncEffect, useTask } from '../../features/layout/task';
 import { t } from '../../i18n';
 import { problemText, useCopy } from './parts';
 import { Notice } from '../../components/Notice';
@@ -32,28 +33,22 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
   const d = t.account.device;
   const [offered, setOffered] = useState<OfferedCode | null>(null);
   const [round, setRound] = useState(0);
-  const [busy, setBusy] = useState(true);
-  const [problem, setProblem] = useState<string | null>(null);
+  const offering = useTask((error) => problemText(accountProblem(error)));
+  const { busy, problem } = offering;
 
-  useEffect(() => {
-    const stop = new AbortController();
-    setBusy(true);
-    setProblem(null);
-    void (async () => {
-      try {
+  // A new code on open and on each "New code"; a device code then waits for its approval.
+  useAsyncEffect(
+    (signal) =>
+      offering.run(async () => {
         const next = await make();
-        if (stop.signal.aborted) return;
+        if (signal.aborted) return;
         setOffered(next);
-        setBusy(false);
-        await next.wait?.(stop.signal);
-      } catch (error) {
-        if (stop.signal.aborted) return;
-        setProblem(problemText(accountProblem(error)));
-        setBusy(false);
-      }
-    })();
-    return () => stop.abort();
-  }, [make, round]);
+        next.wait?.(signal).catch((error: unknown) => {
+          if (!signal.aborted) offering.fail(problemText(accountProblem(error)));
+        });
+      }),
+    [make, round],
+  );
 
   const left = useSecondsLeft(offered?.until ?? null);
   const { state, copy } = useCopy();
@@ -64,7 +59,7 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
         {problem}
       </Notice>
       {offered === null ? null : (
-        <Card id="code-title" title={title} className="account-code">
+        <Card id="code-title" title={title} className="account-code split-card--roomy-top">
           {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
           <p className="account-code__code" translate="no">
             {formatSignInCode(offered.code)}
@@ -111,15 +106,34 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
   );
 }
 
+/** A tick each second while a screen listens: the time left is read again on each. */
+let ticks = 0;
+
+function everySecond(listener: () => void): () => void {
+  const timer = setInterval(() => {
+    ticks += 1;
+    listener();
+  }, 1000);
+  return () => clearInterval(timer);
+}
+
 /** Seconds left until `until` (ms since epoch), updated each second. 0 once it has passed. */
 function useSecondsLeft(until: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (until === null) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [until]);
-  return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+  useSyncExternalStore(everySecond, () => ticks);
+  return until === null ? 0 : Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+
+/** The QR picture of the last link drawn: the code card draws again each second. */
+let drawn: { value: string; size: number; path: string } | null = null;
+
+function qrPicture(value: string): { size: number; path: string } {
+  if (drawn?.value === value) return drawn;
+  const qr = encode(value, { ecc: 'M', border: 4 });
+  const modules = qr.data.flatMap((row, y) =>
+    row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')),
+  );
+  drawn = { value, size: qr.size, path: modules.join('') };
+  return drawn;
 }
 
 /**
@@ -128,13 +142,7 @@ function useSecondsLeft(until: number | null): number {
  * can read it.
  */
 function QrCode({ value, label }: { value: string; label: string }) {
-  const { size, path } = useMemo(() => {
-    const qr = encode(value, { ecc: 'M', border: 4 });
-    const modules = qr.data.flatMap((row, y) =>
-      row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')),
-    );
-    return { size: qr.size, path: modules.join('') };
-  }, [value]);
+  const { size, path } = qrPicture(value);
   return (
     <svg
       className="qr-code"
@@ -160,7 +168,7 @@ export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
   const s = t.account.scan;
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState(false);
-  const found = useCallback((value: string) => setWrong(!onLink(value)), [onLink]);
+  const found = (value: string) => setWrong(!onLink(value));
 
   // A whole code goes on by itself; Enter tries whatever is typed.
   function change(value: string) {
@@ -221,50 +229,62 @@ type DetectorClass = new (options: { formats: string[] }) => {
 /** Milliseconds between two looks at the camera picture. */
 const SCAN_EVERY_MS = 400;
 
+/** True for a class: the browser's BarcodeDetector, where it has one. */
+function isDetectorClass(value: unknown): value is DetectorClass {
+  return typeof value === 'function';
+}
+
 function detectorClass(): DetectorClass | null {
-  const found = (globalThis as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
-  return found !== undefined && navigator.mediaDevices?.getUserMedia !== undefined ? found : null;
+  const found: unknown = Reflect.get(globalThis, 'BarcodeDetector');
+  return isDetectorClass(found) && navigator.mediaDevices?.getUserMedia !== undefined
+    ? found
+    : null;
 }
 
 /**
  * Reads a QR code with the camera, where the browser offers BarcodeDetector. The picture stays on
- * this device. Elsewhere it says so, and the person uses the camera app or pastes.
+ * this device. Elsewhere it says so, and the person uses the camera app or pastes. The camera
+ * starts once, when the scanner shows, and stops when it goes.
  */
 function CameraScanner({ onFound }: { onFound: (text: string) => void }) {
   const s = t.account.scan;
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(() => detectorClass() === null);
+  // The latest handler, so a new one from the screen does not start the camera again.
+  const found = useRef(onFound);
+  found.current = onFound;
 
-  useEffect(() => {
+  useAsyncEffect(async (signal) => {
     const Found = detectorClass();
     if (Found === null) return;
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let stopped = false;
     const detector = new Found({ formats: ['qr_code'] });
-    const look = (el: HTMLVideoElement) =>
-      void detector
+    const look = (el: HTMLVideoElement) => {
+      detector
         .detect(el)
         .then((codes) => {
-          if (codes[0] !== undefined && !stopped) onFound(codes[0].rawValue);
+          if (codes[0] !== undefined && !signal.aborted) found.current(codes[0].rawValue);
         })
         .catch(() => undefined);
-    void navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(async (media) => {
-        stream = media;
-        if (stopped || video.current === null) return;
-        video.current.srcObject = media;
-        await video.current.play();
-        timer = setInterval(() => video.current !== null && look(video.current), SCAN_EVERY_MS);
-      })
-      .catch(() => setFailed(true));
-    return () => {
-      stopped = true;
-      if (timer !== null) clearInterval(timer);
-      stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [onFound]);
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      const stop = () => media.getTracks().forEach((track) => track.stop());
+      // Gone before the camera answered: let it go at once.
+      if (signal.aborted) return stop();
+      signal.addEventListener('abort', stop);
+      const el = video.current;
+      if (el === null) return;
+      el.srcObject = media;
+      await el.play();
+      const timer = setInterval(() => look(el), SCAN_EVERY_MS);
+      signal.addEventListener('abort', () => clearInterval(timer));
+    } catch {
+      setFailed(true);
+    }
+  }, []);
 
   if (failed) return <p className="notice notice--info">{s.noCamera}</p>;
   return (
@@ -293,28 +313,31 @@ interface ApproveDeviceProps {
  */
 export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
   const a = t.account.approve;
-  const [label, setLabel] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const failed = (err: unknown) => setError(approveError(err));
+  // The name the new device gave, or why it cannot be read.
+  const [peek, setPeek] = useState<{ label: string | null; error: string | null }>({
+    label: null,
+    error: null,
+  });
+  const approving = useTask(approveError);
+  const { label } = peek;
+  const error = approving.problem ?? peek.error;
+  // Once approved, the account shows again: the button stays off meanwhile.
+  const busy = approving.busy || approving.state.kind === 'done';
 
-  useEffect(() => {
-    peekDeviceCode(code)
-      .then((info) => setLabel(info.label))
-      .catch((err: unknown) => setError(approveError(err)));
+  useAsyncEffect(async () => {
+    try {
+      const info = await peekDeviceCode(code);
+      setPeek({ label: info.label, error: null });
+    } catch (err) {
+      setPeek({ label: null, error: approveError(err) });
+    }
   }, [code]);
 
-  async function approve() {
-    setBusy(true);
-    setError(null);
-    try {
+  const approve = () =>
+    approving.run(async () => {
       await approveDeviceCode(code);
       onDone(a.done(label ?? ''));
-    } catch (err) {
-      failed(err);
-      setBusy(false);
-    }
-  }
+    });
 
   return (
     <>
@@ -337,7 +360,7 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
           type="button"
           className="button"
           disabled={busy || label === null}
-          onClick={() => void approve()}
+          onClick={approve}
         >
           {a.yes}
         </button>

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { useExpenseScreenContext } from '../features/expenses/state';
 import { billSchedule, liveBills } from '../features/recurring';
 import { dateInZone } from '../group/events';
-import { activeMembers } from '../group/local';
+import { activeMembers } from '../features/roster';
 import type { ProjectionState } from '@balance/core';
 import { useAccountsAvailable } from '../features/instance';
 import { t } from '../i18n';

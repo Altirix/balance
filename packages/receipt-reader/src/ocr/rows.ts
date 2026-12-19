@@ -4,6 +4,7 @@
  * receipt row); the segments of one printed row are joined along the row's slope, so a sloped
  * row stays one line. Pure.
  */
+import { at } from '@balance/core';
 import type { OcrLine, OcrPage } from '../text/types';
 import { axisBox, type RotatedBox } from './geometry';
 
@@ -32,7 +33,7 @@ export function groupRows(boxes: readonly ReadBox[]): ReadBox[][] {
     let bestRow: ReadBox[] | null = null;
     let bestGap = Infinity;
     for (const row of rows) {
-      const last = row[row.length - 1] as ReadBox;
+      const last = at(row, row.length - 1);
       const lb = last.box;
       const lastRight = axisBox(lb).x1;
       const tall = Math.min(lb.height, box.height);
@@ -48,7 +49,7 @@ export function groupRows(boxes: readonly ReadBox[]): ReadBox[][] {
     if (bestRow === null) rows.push([seg]);
     else bestRow.push(seg);
   }
-  return rows.sort((a, b) => (a[0] as ReadBox).box.cy - (b[0] as ReadBox).box.cy);
+  return rows.sort((a, b) => at(a, 0).box.cy - at(b, 0).box.cy);
 }
 
 /** Segments this short are marks beside the words: a quantity (`1x`), a tax code, a stray dot. */

@@ -1,15 +1,16 @@
-import { useMemo, useRef, useEffect, useState } from 'react';
 import {
   periodChangeImpact,
   type MemberRecord,
   type PeriodChangeImpact,
+  type ProjectionState,
   type RosterFlag,
 } from '@balance/core';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
-import type { PeriodChange } from '../../features/roster';
+import { focusOnMount } from '../../features/layout/focus';
+import { useTask } from '../../features/layout/task';
+import { changePeriods, type PeriodChange } from '../../features/roster';
 import { joinNames } from '../../group/format';
-import { saveMember } from '../../group/queue';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { PageHeader } from '../../components/PageHeader';
@@ -25,6 +26,15 @@ interface ImpactStepProps {
   onSaved: (message: string) => void;
 }
 
+/** What the change does, or the error that refuses it. */
+function impactOf(state: ProjectionState, memberId: string, change: PeriodChange) {
+  try {
+    return periodChangeImpact(state, memberId, change.periods);
+  } catch (error) {
+    return error instanceof Error ? error : new Error('impact');
+  }
+}
+
 /**
  * Confirm step before a period change (F06, 04 Algorithms section 6.5): the balance that stays
  * and the expenses that name the member outside the new dates. The log is never rewritten.
@@ -32,33 +42,16 @@ interface ImpactStepProps {
 export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   const i = t.members.impact;
   const today = dateInZone(ctx.timeZone);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const saving = useTask<string>(() => t.common.changeNotSaved);
+  const busy = saving.busy || saving.state.kind === 'done';
   const name = member.data.name;
+  const impact: PeriodChangeImpact | Error = impactOf(ctx.state, member.id, change);
 
-  useEffect(() => headingRef.current?.focus(), []);
-
-  const impact = useMemo<PeriodChangeImpact | Error>(() => {
-    try {
-      return periodChangeImpact(ctx.state, member.id, change.periods);
-    } catch (error) {
-      return error instanceof Error ? error : new Error('impact');
-    }
-  }, [ctx.state, member, change]);
-
-  async function save() {
-    setBusy(true);
-    setFailed(null);
-    try {
-      const payload = { periods: change.periods };
-      await saveMember(ctx, member, { type: 'member.period_changed', payload });
+  const save = () =>
+    saving.run(async () => {
+      await changePeriods(ctx, member, change.periods);
       onSaved(i.saved(name));
-    } catch {
-      setFailed(t.common.changeNotSaved);
-      setBusy(false);
-    }
-  }
+    });
 
   const date = change.date === null ? '' : formatShortDate(change.date, today);
   const summary =
@@ -71,7 +64,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
   if (impact instanceof Error) {
     return (
       <section aria-labelledby="screen-title" className="stack members">
-        <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} backWithin />
+        <PageHeader title={i.title} titleRef={focusOnMount} onBack={onBack} backWithin />
         <Notice tone="error" role="alert">
           {rosterMessage(impact)}
         </Notice>
@@ -105,7 +98,7 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <PageHeader title={i.title} titleRef={headingRef} onBack={onBack} backWithin />
+      <PageHeader title={i.title} titleRef={focusOnMount} onBack={onBack} backWithin />
       <p>{summary}</p>
 
       {impact.leavesWithBalance ? (
@@ -135,10 +128,10 @@ export function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepP
       )}
 
       <Notice tone="error" role="alert">
-        {failed}
+        {saving.problem}
       </Notice>
       <div className="button-row">
-        <button type="button" className="button" disabled={busy} onClick={() => void save()}>
+        <button type="button" className="button" disabled={busy} onClick={save}>
           {busy ? t.common.saving : i.confirm}
         </button>
         <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>

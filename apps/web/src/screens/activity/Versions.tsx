@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import type { ActivityEntry } from '../../features/activity';
+import { keyedLines } from '../../features/activity/lines';
 
 /** The kept and the replaced version of a conflict. */
 export function Versions({
@@ -15,9 +16,9 @@ export function Versions({
       {conflict.map((version) => (
         <section key={version.kind} className="activity-version">
           <h3>{version.kind === 'kept' ? c.kept : c.replaced}</h3>
-          {version.lines.map((text, i) => (
-            <p className="activity-panel__line" key={i}>
-              {text}
+          {keyedLines(version.lines).map((line) => (
+            <p className="activity-panel__line" key={line.key}>
+              {line.text}
             </p>
           ))}
         </section>

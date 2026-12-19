@@ -13,7 +13,7 @@ import {
   startDraft,
   takeParked,
   type DraftRules,
-} from '../src/screens/expenses/form-draft';
+} from '../src/features/expenses/form-draft';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
 

@@ -1,6 +1,7 @@
+import { ownEntry } from '../lookup';
 import type { InvariantViolation } from '../projection/errors';
 import type { ExpenseRecord, ProjectionState } from '../projection/state';
-import { ownEntry } from '../projection/records';
+import { copyTally, countRefund, tallyRefunds, withinCaps, type RefundTally } from './tally';
 
 /**
  * Refunds that give money back for `originalId` and are not deleted, in log order. `next` stands
@@ -77,39 +78,61 @@ function capViolations(
  *   caps with its new amount and shares.
  * A `batch.rolled_back` does not come through here: it may delete an imported expense that has
  * refunds, and those refunds then stay (03 Data model, I29).
+ *
+ * `tallyOf` gives the sums of the live refunds of an original in `state`; the fold passes the
+ * tallies it keeps, so a check costs O(members), not O(refunds) (Fable review S2). Only when the
+ * sums break a cap are the refunds read one by one, for the same messages as before.
  */
 export function refundLinkViolations(
   state: ProjectionState,
   next: ExpenseRecord,
   prev: ExpenseRecord | undefined,
+  tallyOf: (originalId: string) => RefundTally = (id) => tallyRefunds(liveRefunds(state, id)),
 ): InvariantViolation[] {
   const link = next.data.refund_of;
   if (prev !== undefined && prev.data.refund_of !== link) {
     return [{ invariant: 'I29', message: `the refund link of ${next.id} cannot change` }];
   }
-  if (link !== undefined) {
-    if (next.deleted) return [];
-    const original = link === next.id ? undefined : ownEntry(state.expenses, link);
-    if (original === undefined) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names no expense ${link}` }];
-    }
-    if (original.deleted) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names deleted expense ${link}` }];
-    }
-    if (original.data.refund_of !== undefined || original.data.amount <= 0) {
-      return [{ invariant: 'I29', message: `refund ${next.id} names refund ${link}` }];
-    }
-    return capViolations(original, liveRefunds(state, link, next));
-  }
-  const refunds = liveRefunds(state, next.id);
-  if (refunds.length === 0) return [];
+  if (link !== undefined) return refundViolations(state, next, link, tallyOf);
+  const tally = tallyOf(next.id);
+  if (tally.count === 0) return [];
   if (next.deleted) {
     return [{ invariant: 'I29', message: `expense ${next.id} has refunds; delete them first` }];
   }
   if (next.data.amount <= 0) {
     return [{ invariant: 'I29', message: `expense ${next.id} has refunds and must stay above 0` }];
   }
-  return capViolations(next, refunds);
+  if (withinCaps(next, tally)) return [];
+  return capViolations(next, liveRefunds(state, next.id));
+}
+
+/** `refundLinkViolations` for a refund record `next` that names `link`. */
+function refundViolations(
+  state: ProjectionState,
+  next: ExpenseRecord,
+  link: string,
+  tallyOf: (originalId: string) => RefundTally,
+): InvariantViolation[] {
+  if (next.deleted) return [];
+  const original = link === next.id ? undefined : ownEntry(state.expenses, link);
+  if (original === undefined) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names no expense ${link}` }];
+  }
+  if (original.deleted) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names deleted expense ${link}` }];
+  }
+  if (original.data.refund_of !== undefined || original.data.amount <= 0) {
+    return [{ invariant: 'I29', message: `refund ${next.id} names refund ${link}` }];
+  }
+  // The sums with `next` in place of the stored record of its ID.
+  const tally = copyTally(tallyOf(link));
+  const stored = ownEntry(state.expenses, next.id);
+  if (stored !== undefined && stored.data.refund_of === link && !stored.deleted) {
+    countRefund(tally, stored, -1);
+  }
+  countRefund(tally, next, 1);
+  if (withinCaps(original, tally)) return [];
+  return capViolations(original, liveRefunds(state, link, next));
 }
 
 /**

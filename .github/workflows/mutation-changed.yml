@@ -1,17 +1,14 @@
 name: Mutation (changed lines)
 
 # Mutation testing of the money logic lines a pull request changes (stryker.config.mjs,
-# docs/guide/developer-guide.md, 10.4). Only a pull request that changes packages/core or the
-# mutation setup starts it. The whole of it runs before a release (.github/workflows/release.yml).
+# docs/guide/developer-guide.md, 10.4). A pull request that changes neither packages/core nor the
+# mutation setup ends it after the checkout, and it counts as passed. It is not left out by a
+# `paths:` filter, because main's ruleset requires it (claude/reviews/required-checks.md) and a
+# required check that never starts blocks the merge. The whole of it runs before a release
+# (.github/workflows/release.yml).
 
 on:
   pull_request:
-    paths:
-      - packages/core/**
-      - stryker.config.mjs
-      - stryker.shards.json
-      - tools/ci/src/changed-mutants.ts
-      - .github/workflows/mutation-changed.yml
 
 permissions:
   contents: read
@@ -31,11 +28,24 @@ jobs:
           # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
           fetch-depth: 2
 
+      - name: Changes that reach the money logic
+        id: scope
+        run: |
+          if git diff --quiet HEAD^1 -- packages/core stryker.config.mjs stryker.shards.json \
+            tools/ci/src/changed-mutants.ts .github/workflows/mutation-changed.yml; then
+            echo 'Nothing in packages/core or the mutation setup changed: no mutation run.' >> "$GITHUB_STEP_SUMMARY"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/setup
+        if: ${{ steps.scope.outputs.run == 'true' }}
 
       # Empty when the change is outside the shard modules of stryker.shards.json (tests, say).
       - name: Changed lines of the money logic
         id: changed
+        if: ${{ steps.scope.outputs.run == 'true' }}
         run: |
           {
             echo 'ranges<<RANGES_END'

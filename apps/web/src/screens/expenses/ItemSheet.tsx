@@ -19,8 +19,8 @@ import {
 import { itemLineProblems, type ItemLineDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
-import { TextRow } from './DetailsCard';
-import { MoneyField } from './fields';
+import { TextRow } from '../../components/form/DetailsCard';
+import { MoneyField } from '../../components/form/fields';
 import { currencySymbol } from '../../features/currency/format';
 import '../../styles/item-sheet.css';
 

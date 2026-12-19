@@ -1,4 +1,5 @@
 import {
+  at,
   attachCoupon,
   inferTaxCodes,
   inferTaxMode,
@@ -221,7 +222,7 @@ class DraftItems {
     if (included !== undefined && groups.length > 0) {
       const { codes, inferred } = inferTaxCodes(this.items, groups, included);
       for (const i of inferred) {
-        const item = this.items[i] as ScanDraftItem;
+        const item = at(this.items, i);
         const code = codes[i];
         if (code !== null && code !== undefined) this.items[i] = { ...item, tax_code: code };
         this.inferredBefore.add(i);
@@ -383,9 +384,8 @@ export function layoutScanDraft(
   const lines = items.reduce((n, i) => n + i.line_minor - (i.coupon_minor ?? 0), 0);
   const base = lines - extras.discount + extras.service + extras.tip;
   const { tax, printed, fromExcl } = printedAmounts(totals, groups);
-  const nets = groups.every((g) => g.net_minor !== undefined)
-    ? groups.map((g) => g.net_minor as number)
-    : null;
+  const knownNets = groups.flatMap((g) => (g.net_minor === undefined ? [] : [g.net_minor]));
+  const nets = knownNets.length === groups.length ? knownNets : null;
   const mode = inferTaxMode({
     lines,
     base,

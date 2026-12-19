@@ -313,15 +313,14 @@ describe('properties', () => {
             drop,
           ]);
           expect(r.rows.some((row) => row.kind === 'only_b')).toBe(false);
-          if (price !== drop) {
-            const row = r.rows.find((x2) => x2.aIndex === price);
+          const changes = [
+            { index: price, field: 'price' },
+            { index: code, field: 'tax_code' },
+          ].filter((c) => c.index !== drop && (c.field === 'price' || code !== price));
+          for (const change of changes) {
+            const row = r.rows.find((x2) => x2.aIndex === change.index);
             expect(row?.kind).toBe('different');
-            expect(row?.fields).toContain('price');
-          }
-          if (code !== drop && code !== price) {
-            const row = r.rows.find((x2) => x2.aIndex === code);
-            expect(row?.kind).toBe('different');
-            expect(row?.fields).toContain('tax_code');
+            expect(row?.fields).toContain(change.field);
           }
         },
       ),

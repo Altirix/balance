@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import type { MemberId } from '@balance/schema';
 import { allocate } from '../money/allocate';
 import { SplitError } from './errors';
@@ -67,5 +68,5 @@ export function splitAmongPayers(
     payerIds,
     payerIds.map(() => 1),
   );
-  return canonicalLines(payerIds.map((id, i) => ({ member_id: id, amount: parts[i] as number })));
+  return canonicalLines(payerIds.map((id, i) => ({ member_id: id, amount: at(parts, i) })));
 }

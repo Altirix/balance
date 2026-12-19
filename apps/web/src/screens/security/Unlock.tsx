@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from '../../app/router';
-import { unlockStoredGroup } from '../../group/security';
+import { unlockStoredGroup } from '../../features/security';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { PinEntry } from './PinEntry';
@@ -18,9 +18,11 @@ export function Unlock() {
     <PinEntry
       body={t.security.unlock.again}
       submit={(pin) => unlockStoredGroup(groupId, pin)}
-      onUnlocked={() =>
-        void navigate(session.status === 'ready' ? '/group' : '/who', { replace: true })
-      }
+      onUnlocked={() => {
+        navigate(session.status === 'ready' ? '/group' : '/who', { replace: true }).catch(
+          reportError,
+        );
+      }}
     />
   );
 }

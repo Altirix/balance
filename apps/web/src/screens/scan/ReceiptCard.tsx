@@ -1,6 +1,7 @@
 import { Card, OpenRow, Rows } from '../../components/Card';
 import { t } from '../../i18n';
-import { SwitchRow } from '../expenses/fields';
+import { SwitchRow } from '../../components/form/fields';
+import { keyed } from './keyed';
 
 interface ReceiptCardProps {
   /** Which reader read it: the card's name says so. */
@@ -79,15 +80,13 @@ export function ReceiptCard(props: ReceiptCardProps) {
 function PhotoThumbs({ thumbs }: { thumbs: readonly (string | null)[] }) {
   return (
     <span className="receipt-thumbs" aria-hidden="true">
-      {thumbs
-        .slice(0, 3)
-        .map((url, i) =>
-          url === null ? (
-            <span key={i} className="receipt-thumbs__thumb" />
-          ) : (
-            <img key={i} className="receipt-thumbs__thumb" src={url} alt="" />
-          ),
-        )}
+      {keyed(thumbs.slice(0, 3), (url) => url ?? 'none').map(({ key, item: url }) =>
+        url === null ? (
+          <span key={key} className="receipt-thumbs__thumb" />
+        ) : (
+          <img key={key} className="receipt-thumbs__thumb" src={url} alt="" />
+        ),
+      )}
     </span>
   );
 }

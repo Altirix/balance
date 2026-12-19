@@ -21,7 +21,7 @@ const spoken = (key: LineIconKey) => key.replace(/-\d+$/, '').replaceAll('-', ' 
  * Arrow keys move and pick, as in any radio group.
  */
 export function IconGrid({ value, onChange, tone }: IconGridProps) {
-  const grid = useRef<HTMLDivElement>(null);
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
   const choices: readonly string[] = PICKER_ICONS;
   // Tab lands on the picked tile, or the first when none is picked.
   const tabStop = choices.includes(value) ? value : choices[0];
@@ -40,12 +40,11 @@ export function IconGrid({ value, onChange, tone }: IconGridProps) {
     const next = choices[(at + move + choices.length) % choices.length];
     if (next === undefined) return;
     onChange(next);
-    grid.current?.querySelector<HTMLElement>(`[data-icon="${CSS.escape(next)}"]`)?.focus();
+    tiles.current.get(next)?.focus();
   }
 
   return (
     <div
-      ref={grid}
       role="radiogroup"
       aria-labelledby="category-icon-label"
       aria-describedby="category-icon-hint"
@@ -57,6 +56,10 @@ export function IconGrid({ value, onChange, tone }: IconGridProps) {
         return (
           <button
             key={choice}
+            ref={(tile) => {
+              if (tile === null) tiles.current.delete(choice);
+              else tiles.current.set(choice, tile);
+            }}
             type="button"
             role="radio"
             aria-checked={checked}

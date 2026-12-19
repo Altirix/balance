@@ -14,7 +14,8 @@ import {
   type RollbackTarget,
   type Revision,
 } from '@balance/core';
-import { ClientEvent, newId } from '@balance/schema';
+import { ClientEvent, MemberPeriod, newId, type EntityType } from '@balance/schema';
+import { z } from 'zod/mini';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { dateInZone } from '../../group/events';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
@@ -29,7 +30,10 @@ import type { RemovableType } from './types';
 import {
   STATUS_FLAGS,
   categoryName,
+  dataOf,
   date as shortDate,
+  entityTypeFrom,
+  isData,
   entityLabel,
   fieldLabel,
   periodsText,
@@ -38,6 +42,7 @@ import {
 } from './lines';
 
 const u = t.activity.undo;
+const MemberPeriods = z.array(MemberPeriod);
 const none = t.common.none;
 
 /** One row of the before and after table. */
@@ -71,8 +76,6 @@ export interface PreparedRollback {
 
 type Data = Record<string, unknown>;
 
-const dataOf = (record: EntityRecord): Data => (record as unknown as { data?: Data }).data ?? {};
-
 /** What a field's words need: the record's currency, the other version, and which side. */
 interface FieldEnv {
   ctx: LineContext;
@@ -92,19 +95,31 @@ interface RollbackField {
 
 /** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
 function moneyList(value: unknown, env: FieldEnv): string {
-  if (!Array.isArray(value) || value.length === 0) return none;
-  const lines = value as { member_id: string; amount: number }[];
+  const lines = Array.isArray(value) ? value.filter(isMoneyLine) : [];
+  if (lines.length === 0) return none;
   return lines
     .map((l) => `${memberName(env.ctx.state, l.member_id)} ${formatAmount(l.amount, env.currency)}`)
     .join(', ');
 }
 
+/** A line of a shares or payers list. */
+const isMoneyLine = (x: unknown): x is { member_id: string; amount: number } =>
+  isData(x) && typeof x.member_id === 'string' && typeof x.amount === 'number';
+
+const METHODS: Readonly<Record<string, string>> = t.expenses.methods;
+
+/** The split method of a `split` value, or undefined when it has none this version knows. */
+function methodOf(split: unknown): string | undefined {
+  const method = isData(split) ? split.method : undefined;
+  return typeof method === 'string' && Object.hasOwn(METHODS, method) ? method : undefined;
+}
+
 /** The method, or "same method" words when both versions use it. */
 function splitText(value: unknown, env: FieldEnv): string {
-  const method = (value as { method?: keyof typeof t.expenses.methods } | undefined)?.method;
-  if (method === undefined) return none;
-  const name = t.expenses.methods[method];
-  if ((env.otherData.split as { method?: string } | undefined)?.method !== method) return name;
+  const method = methodOf(value);
+  const name = method === undefined ? undefined : METHODS[method];
+  if (method === undefined || name === undefined) return none;
+  if (methodOf(env.otherData.split) !== method) return name;
   return env.side === 'now' ? u.sameMethodNow(name) : u.sameMethodAfter(name);
 }
 
@@ -147,8 +162,10 @@ const ROLLBACK_FIELDS: Record<string, RollbackField> = {
   payment_handles: { label: u.handles, text: count(u.handleCount) },
   periods: {
     label: t.activity.diff.labels.periods,
-    text: (v, env) =>
-      Array.isArray(v) ? periodsText(env.ctx, v as Parameters<typeof periodsText>[1]) : none,
+    text: (v, env) => {
+      const periods = MemberPeriods.safeParse(v);
+      return periods.success ? periodsText(env.ctx, periods.data) : none;
+    },
   },
   category_id: { text: category },
   parent_id: { text: category },
@@ -161,7 +178,7 @@ const ROLLBACK_FIELDS: Record<string, RollbackField> = {
 };
 
 const fieldOf = (field: string): RollbackField =>
-  Object.hasOwn(ROLLBACK_FIELDS, field) ? (ROLLBACK_FIELDS[field] as RollbackField) : {};
+  (Object.hasOwn(ROLLBACK_FIELDS, field) ? ROLLBACK_FIELDS[field] : undefined) ?? {};
 
 /** Words for one changed field. `side` picks the record whose context (currency) applies. */
 function fieldText(
@@ -253,7 +270,9 @@ export function prepareRollback(
   const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const { entityType, before, after, changes, balanceEffect } = plan.preview;
   const name =
-    entityLabel(entityType, after, ctx) || entityLabel(entityType, before, ctx) || t.common.anItem;
+    entityLabel<EntityType>(entityType, after, ctx) ||
+    entityLabel<EntityType>(entityType, before, ctx) ||
+    t.common.anItem;
   const day = versionAt === null ? null : dateInZone(timeZone, new Date(versionAt));
   return {
     eventId,
@@ -344,7 +363,7 @@ const batchUndoBody = (eventId: string, batchId: string, version: number): UndoB
 /** Where an entity stood before a backup restore first changed it. */
 interface Touched {
   entityId: string;
-  entityType: string;
+  entityType: EntityType;
   /** Version that the restore's first event on this entity replaced, or null when it made it. */
   earlier: Revision | null;
   /** Position of that first event in the commit's list: undo goes in reverse. */
@@ -358,20 +377,21 @@ interface Touched {
  */
 function touchedByRestore(state: ProjectionState, batch: BatchRecord): Touched[] {
   const replaced = batch.data?.replaced ?? [];
-  const order = new Map(replaced.map((id, i) => [id as string, i]));
+  const order = new Map<string, number>(replaced.map((id, i) => [id, i]));
   const own = new Set(batch.entities.map((ref) => ref.id));
   const touched: Touched[] = [];
   for (const [entityId, revisions] of Object.entries(state.history)) {
     if (own.has(entityId)) continue;
     const first = revisions.findIndex((r) => order.has(r.record.lastEventId));
-    if (first < 0) continue;
-    const at = revisions[first] as Revision;
+    const at = revisions[first];
+    const entityType = entityTypeFrom(at?.eventType.split('.')[0] ?? '');
+    if (at === undefined || entityType === null) continue;
     const earlier = revisions.slice(0, first).findLast((r) => r.direct) ?? null;
     touched.push({
       entityId,
-      entityType: at.eventType.split('.')[0] as string,
+      entityType,
       earlier,
-      order: order.get(at.record.lastEventId) as number,
+      order: order.get(at.record.lastEventId) ?? first,
     });
   }
   return touched.sort((a, b) => b.order - a.order);
@@ -381,11 +401,11 @@ function touchedByRestore(state: ProjectionState, batch: BatchRecord): Touched[]
 function undoTouched(state: ProjectionState, t: Touched): UndoBody | null {
   const id = newId();
   if (t.earlier !== null) {
-    const target = {
+    const target: RollbackTarget = {
       id: t.earlier.record.lastEventId,
       entity_type: t.entityType,
       entity_id: t.entityId,
-    } as RollbackTarget;
+    };
     try {
       return { ...planRollback(state, target, { eventId: id }).event, id };
     } catch {

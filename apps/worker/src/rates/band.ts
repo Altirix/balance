@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { fxRates, type Database, type Log } from '@balance/api/store';
+import { fxRates, rawRows, type Database, type Log } from '@balance/api/store';
 import type { RateSnapshot } from './provider';
 
 /** One quote that the plausibility band refused. */
@@ -50,21 +50,24 @@ async function loadReferences(
   from: string,
   to: string,
 ): Promise<Map<string, Known[]>> {
-  const before = (await db.execute(
+  const before = await rawRows(
+    db,
     sql`select distinct on (quote) quote, date::text as d, rate from ${fxRates}
         where base = ${base} and date < ${from}::date order by quote, date desc`,
-  )) as unknown as { rows: { quote: string; d: string; rate: string }[] };
-  const inside = (await db.execute(
+  );
+  const inside = await rawRows(
+    db,
     sql`select quote, date::text as d, rate from ${fxRates}
         where base = ${base} and date between ${from}::date and ${to}::date order by date`,
-  )) as unknown as { rows: { quote: string; d: string; rate: string }[] };
+  );
   const map = new Map<string, Known[]>();
-  for (const row of [...before.rows, ...inside.rows]) {
+  for (const row of [...before, ...inside]) {
     const rate = asRatio(String(row.rate));
     if (rate === null) continue;
-    const list = map.get(row.quote) ?? [];
-    list.push({ date: row.d, rate });
-    map.set(row.quote, list);
+    const quote = String(row.quote);
+    const list = map.get(quote) ?? [];
+    list.push({ date: String(row.d), rate });
+    map.set(quote, list);
   }
   return map;
 }

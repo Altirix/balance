@@ -1,3 +1,4 @@
+import { ownEntry } from '../lookup';
 import { categoryParentProblem } from './category-rules';
 import type { InvariantViolation } from './errors';
 import {
@@ -6,7 +7,6 @@ import {
   validateExpenseInvariants,
   validateMemberPeriods,
 } from './invariants';
-import { ownEntry } from './records';
 import type { ProjectionState } from './state';
 import { stateRefundViolations } from '../refund/rules';
 

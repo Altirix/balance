@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { nameSkeleton } from './lookalike';
 import {
   CurrencyCode,
@@ -43,11 +44,6 @@ export function cleanLabel(raw: string, max: number): { text: string; shortened:
   return parsed.success ? { text: parsed.data, shortened: short !== trimmed } : null;
 }
 
-/** True when `record` has its own property `key` (not one from the prototype). */
-export function hasOwn(record: Readonly<Record<string, string>>, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(record, key);
-}
-
 /** True when the group, author, device, time, base currency, and file hash are valid. */
 function validImportContext(options: SplitwiseImportOptions): boolean {
   return (
@@ -63,7 +59,7 @@ function validImportContext(options: SplitwiseImportOptions): boolean {
 
 /** One payer or share line of a planned expense. */
 export interface MemberLine {
-  readonly member_id: string;
+  readonly member_id: MemberId;
   readonly amount: number;
 }
 
@@ -72,24 +68,19 @@ export function chooseSplit(
   amount: number,
   owed: readonly MemberLine[],
 ): { split: Split; shares: MemberLine[] } {
-  const ids = owed.map((l) => l.member_id).sort(compareMemberIds);
-  const byId = new Map(owed.map((l) => [l.member_id, l.amount]));
-  const equal = {
+  const sorted = owed
+    .map((l) => ({ member_id: l.member_id, amount: l.amount }))
+    .sort((a, b) => compareMemberIds(a.member_id, b.member_id));
+  const ids = sorted.map((l) => l.member_id);
+  const equal: Split = {
     method: 'equal',
     inputs: { participants: ids.map((member_id) => ({ member_id })) },
-  } as Split;
-  const shares = computeShares(amount, equal, { memberIds: ids });
-  if (shares.every((s) => s.amount === byId.get(s.member_id))) {
-    return {
-      split: equal,
-      shares: shares.map((s) => ({ member_id: s.member_id, amount: s.amount })),
-    };
-  }
-  const sorted = ids.map((id) => ({ member_id: id, amount: byId.get(id) as number }));
-  return {
-    split: { method: 'exact', inputs: { participants: sorted } } as Split,
-    shares: sorted,
   };
+  const shares = computeShares(amount, equal, { memberIds: ids });
+  if (shares.every((s, i) => s.member_id === ids[i] && s.amount === sorted[i]?.amount)) {
+    return { split: equal, shares: sorted };
+  }
+  return { split: { method: 'exact', inputs: { participants: sorted } }, shares: sorted };
 }
 
 /** Wording of the mapping issues: Splitwise maps member columns, other sources members. */
@@ -276,7 +267,7 @@ export function currencyCheck(
   const checks = sourceMembers.map((m): MemberBalanceCheck => {
     const columnSum = Number(sums.columns?.[m.index] ?? 0n);
     const value = Number(sums.imported?.[m.index] ?? 0n);
-    const totalRow = total === undefined ? null : (total.balances[m.index] as number);
+    const totalRow = total === undefined ? null : at(total.balances, m.index);
     if (total !== undefined && totalRow !== columnSum) {
       out.blockers.push(
         issue(

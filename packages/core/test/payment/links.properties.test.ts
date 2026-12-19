@@ -79,9 +79,8 @@ describe('properties', () => {
         expect(tail.slice(0, -3).split('.')[1]?.length ?? 0).toBe(exponent);
 
         const revolut = buildPayment({ provider: 'revolut', handle: 'annalee', amount, currency });
-        if (revolut.ok && revolut.kind === 'link') {
-          expect(new URL(revolut.url).searchParams.get('amount')).toBe(String(amount));
-        }
+        if (!revolut.ok || revolut.kind !== 'link') return;
+        expect(new URL(revolut.url).searchParams.get('amount')).toBe(String(amount));
       }),
       fcParams(),
     );

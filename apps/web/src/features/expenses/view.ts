@@ -80,6 +80,19 @@ export function payerNamesOf(
   return payersByAmount(payers).map((p) => memberName(state, p.member_id));
 }
 
+/** Everyone whose balance the expense moves, its payers and its shares, in group order. */
+export function touchedNames(state: ProjectionState, record: ExpenseRecord): string[] {
+  const ids = new Set<string>(
+    [...record.data.payers, ...record.data.shares]
+      .filter((l) => l.amount !== 0)
+      .map((l) => l.member_id),
+  );
+  return Object.keys(state.members)
+    .filter((id) => ids.has(id))
+    .concat([...ids].filter((id) => !(id in state.members)))
+    .map((id) => memberName(state, id));
+}
+
 function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string): ExpenseRow {
   const { data } = record;
   const mine = data.shares.find((s) => s.member_id === memberId);

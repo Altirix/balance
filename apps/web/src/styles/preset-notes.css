@@ -1,0 +1,8 @@
+/* The notes under a preset's split (PresetNotes), in the expense form and the preset editor. */
+.preset-notes {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

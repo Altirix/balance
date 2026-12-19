@@ -1,4 +1,13 @@
+import { at, daysInMonth } from '@balance/core';
 import type { BillLine } from '@balance/core';
+import {
+  IsoDate,
+  MAX_MINOR_AMOUNT,
+  MAX_YEAR,
+  MIN_YEAR,
+  MinorAmount,
+  PositiveMinorAmount,
+} from '@balance/schema';
 import type { OcrBox, OcrLine, OcrPage } from './types';
 
 /*
@@ -22,6 +31,11 @@ import type { OcrBox, OcrLine, OcrPage } from './types';
  *   - Discounts a bill already took off a line (`£52.00 £28.00`, then `discount -£3.00` and
  *     `discount -£21.00`) are shown, not charged again: they are left out when they add up to the
  *     gap between the line's two amounts.
+ *
+ * The reading is the boundary of the bill path: every date it gives is a calendar date in the
+ * schema's years and every amount a minor amount the schema takes (review IP-4). A date that is
+ * not one (`31/02/2024`, `01/01/1990`) is not read, an amount with too many digits is not read,
+ * and a line that still ends up with a date or amount out of range is left out.
  *
  * Pure.
  */
@@ -58,8 +72,12 @@ export interface BillReading {
  */
 const BILL_MAX_LINES = 5_000;
 const BILL_MAX_LINE_LENGTH = 1_000;
-/** Cells of one page that `billRows` reads (rows are joined by comparing cells pairwise). */
-const BILL_PAGE_MAX_CELLS = 2_000;
+/**
+ * Cells (text lines) of one PDF page that are put into rows: `billRows`, and the whole lines of a
+ * PDF attachment's magnifier. Rows are joined by comparing cells pairwise, so the cap keeps that
+ * work small; a real page has a few hundred.
+ */
+export const PDF_PAGE_MAX_CELLS = 2_000;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const NAMED = String.raw`(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?[\s-]+(\d{4}))?`;
@@ -111,17 +129,27 @@ function datesIn(text: string): Day[] {
         end: index + m[0].length,
       });
     } else {
-      const y = Number(m[6]);
+      const y = m[6] ?? '';
       out.push({
         day: Number(m[4]),
         month: Number(m[5]),
-        year: y < 100 ? 2000 + y : y,
+        year: y.length === 2 ? 2000 + Number(y) : Number(y),
         index,
         end: index + m[0].length,
       });
     }
   }
-  return out.filter((d) => d.month >= 1 && d.month <= 12 && d.day >= 1 && d.day <= 31);
+  return out.filter(isCalendarDay);
+}
+
+/**
+ * A day of a month that has it, in the schema's years when the year is known. With no year, the
+ * 29th of February is kept (a leap year may hold it); `bounded` drops it later if not.
+ */
+function isCalendarDay(d: Day): boolean {
+  if (d.month < 1 || d.month > 12 || d.day < 1) return false;
+  if (d.year === null) return d.day <= daysInMonth(MIN_YEAR, d.month);
+  return d.year >= MIN_YEAR && d.year <= MAX_YEAR && d.day <= daysInMonth(d.year, d.month);
 }
 
 function iso(year: number, month: number, day: number): string {
@@ -137,8 +165,8 @@ interface RawRange {
 function rangeIn(text: string): RawRange | null {
   const days = datesIn(text);
   for (let i = 0; i + 1 < days.length; i += 1) {
-    const a = days[i] as Day;
-    const b = days[i + 1] as Day;
+    const a = at(days, i);
+    const b = at(days, i + 1);
     const gap = text.slice(a.end, b.index);
     // Two full dates with only space between are a range too (a period printed in columns).
     const spaced = /^\s+$/.test(gap) && a.year !== null && b.year !== null;
@@ -198,6 +226,8 @@ function amountsIn(text: string): Amount[] {
   for (const m of text.matchAll(AMOUNT)) {
     const whole = Number((m[2] ?? '0').replace(/,/g, ''));
     const minor = whole * 100 + Number(m[3]);
+    // Too many digits for money: not an amount (it would not be a safe integer either).
+    if (!(minor <= MAX_MINOR_AMOUNT)) continue;
     const suffix = (m[4] ?? '').toLowerCase();
     // `Balance   Credit £24.88`: the word before the amount says so too. Only the few
     // characters before the amount are tested, so many amounts on a line stay linear.
@@ -342,13 +372,33 @@ export function readBill(all: readonly string[]): BillReading {
   const { lines, anchors } = state;
   const group = checkedGroup(lines, anchors, state.paidAt);
   const kept = dropShownDiscounts(group?.lines ?? lines);
-  return {
+  return bounded({
     period: state.period,
     lines: kept,
     payments: state.payments,
     total: group?.total ?? anchors.find((a) => a.kind === 'total')?.amount ?? null,
     check:
       group !== null ? 'adds-up' : anchors.length === 0 || kept.length === 0 ? 'none' : 'differs',
+  });
+}
+
+const isDate = (text: string): boolean => IsoDate.safeParse(text).success;
+
+/**
+ * The reading with only what the schema takes: a line whose dates or amount are out of range is
+ * left out, a period or a payment day out of range is unknown. A year guessed for a date with
+ * none can still give one (the 29th of February of a year that has none).
+ */
+function bounded(reading: BillReading): BillReading {
+  const { period, total } = reading;
+  return {
+    ...reading,
+    period: period !== null && isDate(period.from) && isDate(period.to) ? period : null,
+    lines: reading.lines.filter(
+      (l) => isDate(l.from) && isDate(l.to) && PositiveMinorAmount.safeParse(l.amount).success,
+    ),
+    payments: reading.payments.map((p) => (p.on === null || isDate(p.on) ? p : { ...p, on: null })),
+    total: total !== null && MinorAmount.safeParse(total).success ? total : null,
   };
 }
 
@@ -388,7 +438,7 @@ function readLine(state: ReadState, text: string, source: number): void {
     to: dates.to,
     label,
     source,
-    list: amounts.length > 1 ? (amounts[0] as Amount).minor : null,
+    list: amounts.length > 1 ? at(amounts, 0).minor : null,
   });
 }
 
@@ -408,14 +458,18 @@ function readWords(state: ReadState, text: string, filled: Range | null, source:
 
 /** A balance or a total: kept to check the lines against. */
 function anchorLine(state: ReadState, text: string, last: Amount): boolean {
-  const at = state.lines.length;
+  const lineIndex = state.lines.length;
   if (BALANCE.test(text)) {
     const signed = last.negative ? -last.minor : last.minor;
-    state.anchors.push({ at, kind: 'balance', amount: last.debit ? -last.minor : signed });
+    state.anchors.push({
+      at: lineIndex,
+      kind: 'balance',
+      amount: last.debit ? -last.minor : signed,
+    });
     return true;
   }
   if (TOTAL.test(text) && !NOT_A_LINE.test(text)) {
-    state.anchors.push({ at, kind: 'total', amount: last.minor });
+    state.anchors.push({ at: lineIndex, kind: 'total', amount: last.minor });
     return true;
   }
   return false;
@@ -656,7 +710,7 @@ function dropShownDiscounts(lines: readonly Candidate[]): BillReadingLine[] {
     let sum = 0;
     const run: number[] = [];
     for (let j = i + 1; j < lines.length; j += 1) {
-      const next = lines[j] as Candidate;
+      const next = at(lines, j);
       if (next.kind !== 'credit') break;
       sum += next.amount;
       run.push(j);
@@ -687,16 +741,19 @@ const SIDE_COLUMN_LETTERS = 20;
 /** Most share of a side column's cells that hold an amount: more is an amount column. */
 const SIDE_COLUMN_AMOUNTS = 0.25;
 
+/** A text cell of a bill page, with its box. */
+type Cell = OcrLine & { readonly bbox: OcrBox };
+
 /**
  * A cell of a side column that still belongs to the bill: it names a period, or labels an amount
  * further right on its row (a bill laid out in two columns, `Standing charge   =   £21.41`).
  */
-function partOfBill(cell: OcrLine, cells: readonly OcrLine[]): boolean {
+function partOfBill(cell: Cell, cells: readonly Cell[]): boolean {
   if (rangeIn(cell.text) !== null) return true;
-  const box = cell.bbox as OcrBox;
+  const box = cell.bbox;
   const middle = (box.y0 + box.y1) / 2;
   return cells.some((other) => {
-    const o = other.bbox as OcrBox;
+    const o = other.bbox;
     return o.x0 > box.x1 && middle >= o.y0 && middle <= o.y1 && amountsIn(other.text).length > 0;
   });
 }
@@ -709,23 +766,23 @@ function partOfBill(cell: OcrLine, cells: readonly OcrLine[]): boolean {
  * column, and are left out, unless they name a period or label an amount on their row. The other cells are put into rows by their height on the page, left to right.
  */
 export function billRows(page: OcrPage): string[] {
-  const lines = page.lines.slice(0, BILL_PAGE_MAX_CELLS);
-  const cells = lines.filter(
-    (l) => l.bbox !== null && l.bbox !== undefined && l.text.trim() !== '',
+  const lines = page.lines.slice(0, PDF_PAGE_MAX_CELLS);
+  const cells = lines.flatMap((l) =>
+    l.bbox === null || l.bbox === undefined || l.text.trim() === '' ? [] : [{ ...l, bbox: l.bbox }],
   );
   if (cells.length !== lines.length || page.width === undefined || page.width <= 0) {
     return lines.map((l) => l.text);
   }
   const width = page.width;
   const step = Math.max(1, width * COLUMN_TOLERANCE);
-  const starts = new Map<number, OcrLine[]>();
+  const starts = new Map<number, Cell[]>();
   for (const cell of cells) {
-    const key = Math.round((cell.bbox as OcrBox).x0 / step);
+    const key = Math.round(cell.bbox.x0 / step);
     const list = starts.get(key) ?? [];
     list.push(cell);
     starts.set(key, list);
   }
-  const side = new Set<OcrLine>();
+  const side = new Set<Cell>();
   for (const [key, list] of starts) {
     if (key * step < width * SIDE_COLUMN_FROM || list.length < SIDE_COLUMN_CELLS) continue;
     const withAmount = list.filter((c) => amountsIn(c.text).length > 0).length;
@@ -735,9 +792,9 @@ export function billRows(page: OcrPage): string[] {
     }
   }
   const kept = cells.filter((c) => !side.has(c));
-  const rows: { top: number; bottom: number; cells: OcrLine[] }[] = [];
-  for (const cell of [...kept].sort((a, b) => (a.bbox as OcrBox).y0 - (b.bbox as OcrBox).y0)) {
-    const box = cell.bbox as OcrBox;
+  const rows: { top: number; bottom: number; cells: Cell[] }[] = [];
+  for (const cell of [...kept].sort((a, b) => a.bbox.y0 - b.bbox.y0)) {
+    const box = cell.bbox;
     const middle = (box.y0 + box.y1) / 2;
     const row = rows.find((r) => middle >= r.top && middle <= r.bottom);
     if (row === undefined) rows.push({ top: box.y0, bottom: box.y1, cells: [cell] });
@@ -745,7 +802,7 @@ export function billRows(page: OcrPage): string[] {
   }
   return rows.map((r) =>
     r.cells
-      .sort((a, b) => (a.bbox as OcrBox).x0 - (b.bbox as OcrBox).x0)
+      .sort((a, b) => a.bbox.x0 - b.bbox.x0)
       .map((c) => c.text.trim())
       .join('   '),
   );

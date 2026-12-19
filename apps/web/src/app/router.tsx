@@ -2,16 +2,16 @@ import {
   Component,
   createContext,
   forwardRef,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
-  useState,
+  useRef,
   useSyncExternalStore,
   type AnchorHTMLAttributes,
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { isRecord } from '../db/record';
+import { inBackground } from './background';
 import { moveScreens, screensMove, type MoveKind } from './screen-move';
 
 /*
@@ -82,9 +82,11 @@ const pathOf = (l: Pick<Location, 'pathname' | 'search' | 'hash'>) =>
 
 function browserEntries(): Entries {
   const read = (): Location => {
-    const kept = (window.history.state ?? {}) as { key?: string; state?: unknown };
+    const kept: unknown = window.history.state;
     const { pathname, search, hash } = window.location;
-    return { pathname, search, hash, state: kept.state ?? null, key: kept.key ?? 'default' };
+    if (!isRecord(kept)) return { pathname, search, hash, state: null, key: 'default' };
+    const key = typeof kept.key === 'string' ? kept.key : 'default';
+    return { pathname, search, hash, state: kept.state ?? null, key };
   };
   const write = (l: Location) => ({ key: l.key, state: l.state });
   return {
@@ -111,7 +113,11 @@ function memoryEntries(initial: (string | Partial<Location>)[]): Entries {
   let index = list.length - 1;
   const listeners = new Set<(animated: boolean) => void>();
   return {
-    current: () => list[index] as Location,
+    current: () => {
+      const location = list[index];
+      if (location === undefined) throw new Error('The memory router has no entry');
+      return location;
+    },
     push: (l) => {
       list.splice(index + 1, list.length, l);
       index = list.length - 1;
@@ -146,9 +152,25 @@ export interface RouterOptions {
 function createRouter(routes: RouteObject[], entries: Entries, options: RouterOptions = {}) {
   const listeners = new Set<() => void>();
   let stop: (() => void) | null = null;
+  const first: RouterState = { location: entries.current(), historyAction: 'POP' };
+  function navigate(to: To, options?: NavigateOptions): Promise<void>;
+  function navigate(delta: number): Promise<void>;
+  function navigate(to: To | number, options: NavigateOptions = {}): Promise<void> {
+    if (typeof to === 'number') {
+      entries.go(to);
+      return Promise.resolve();
+    }
+    const location = parseTo(to, options.state ?? null);
+    // A link to the page that is open replaces it, as a second tap should not add an entry.
+    const replace = options.replace ?? pathOf(location) === pathOf(router.state.location);
+    if (replace) entries.replace(location);
+    else entries.push(location);
+    set({ location, historyAction: replace ? 'REPLACE' : 'PUSH' });
+    return Promise.resolve();
+  }
   const router = {
     routes,
-    state: { location: entries.current(), historyAction: 'POP' } as RouterState,
+    state: first,
     /** Listens to Back and Forward while anything subscribes. */
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -160,19 +182,7 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
         if (listeners.size === 0) router.dispose();
       };
     },
-    navigate: ((to: To | number, options: NavigateOptions = {}) => {
-      if (typeof to === 'number') {
-        entries.go(to);
-        return Promise.resolve();
-      }
-      const location = parseTo(to, options.state ?? null);
-      // A link to the page that is open replaces it, as a second tap should not add an entry.
-      const replace = options.replace ?? pathOf(location) === pathOf(router.state.location);
-      if (replace) entries.replace(location);
-      else entries.push(location);
-      set({ location, historyAction: replace ? 'REPLACE' : 'PUSH' });
-      return Promise.resolve();
-    }) as NavigateFunction,
+    navigate: navigate satisfies NavigateFunction,
     dispose: () => {
       stop?.();
       stop = null;
@@ -241,7 +251,19 @@ export const createMemoryRouter = (
   options: RouterOptions & { initialEntries?: (string | Partial<Location>)[] } = {},
 ) => createRouter(routes, memoryEntries(options.initialEntries ?? ['/']), options);
 
-/** The params of `pattern` in `pathname`, or null when it does not match. */
+/** A path part decoded, or null when its percent-escapes are broken (`/expenses/%`). */
+function decodePart(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The params of `pattern` in `pathname`, or null when it does not match. A param that cannot be
+ * decoded does not match, so a broken address shows Not found rather than a crash.
+ */
 export function matchPath(
   pattern: string,
   pathname: string,
@@ -253,8 +275,11 @@ export function matchPath(
   const params: Record<string, string> = {};
   for (const [i, part] of want.entries()) {
     const value = have[i] ?? '';
-    if (part.startsWith(':')) params[part.slice(1)] = decodeURIComponent(value);
-    else if (part.toLowerCase() !== value.toLowerCase()) return null;
+    if (part.startsWith(':')) {
+      const decoded = decodePart(value);
+      if (decoded === null) return null;
+      params[part.slice(1)] = decoded;
+    } else if (part.toLowerCase() !== value.toLowerCase()) return null;
   }
   return { params };
 }
@@ -303,7 +328,7 @@ class RouteErrorBoundary extends Component<
   { fallback: ReactNode; locationKey: string; children: ReactNode },
   { failedAt: string | null }
 > {
-  override state = { failedAt: null as string | null };
+  override state: { failedAt: string | null } = { failedAt: null };
   static getDerivedStateFromError() {
     return { failedAt: '' };
   }
@@ -321,23 +346,30 @@ class RouteErrorBoundary extends Component<
   }
 }
 
-function useRouterValue(router: Router): RouterContextValue {
-  const state = useSyncExternalStore(router.subscribe, () => router.state);
-  const match = useMemo(
-    () => matchRoutes(router.routes, state.location.pathname),
-    [router.routes, state.location.pathname],
-  );
-  return useMemo(
-    () => ({
+/** The context value of each router state, made once, so readers draw again only on a move. */
+const contextValues = new WeakMap<RouterState, RouterContextValue>();
+
+function contextValue(router: Router): RouterContextValue {
+  const { state } = router;
+  let value = contextValues.get(state);
+  if (value === undefined) {
+    const match = matchRoutes(router.routes, state.location.pathname);
+    value = {
       location: state.location,
       action: state.historyAction,
       navigate: router.navigate,
       params: match?.params ?? {},
       branch: match?.branch ?? [],
       elementAt: (pathname: string) => matchRoutes(router.routes, pathname)?.branch.at(-1)?.element,
-    }),
-    [state, router.navigate, router.routes, match],
-  );
+    };
+    contextValues.set(state, value);
+  }
+  return value;
+}
+
+function useRouterValue(router: Router): RouterContextValue {
+  const value = () => contextValue(router);
+  return useSyncExternalStore(router.subscribe, value, value);
 }
 
 export function RouterProvider({ router }: { router: Router }) {
@@ -365,8 +397,9 @@ export function MemoryRouter({
   initialEntries?: string[];
   children: ReactNode;
 }) {
-  const [router] = useState(() => createMemoryRouter([], { initialEntries }));
-  const value = useRouterValue(router);
+  const router = useRef<Router | null>(null);
+  router.current ??= createMemoryRouter([], { initialEntries });
+  const value = useRouterValue(router.current);
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }
 
@@ -376,18 +409,26 @@ export const useNavigationType = () => useRouter().action;
 export const useNavigate = () => useRouter().navigate;
 /** The element of the route at `pathname`, for a screen drawn behind a panel (features/layout/panels.ts). */
 export const useElementAt = () => useRouter().elementAt;
-export const useParams = <T extends string = string>() =>
-  useRouter().params as Partial<Record<T, string>>;
+/**
+ * The params of the open route; any may be missing. `T` names the ones a screen reads, for the
+ * reader only: the route table, not the type, says which exist.
+ */
+export function useParams<T extends string = string>(): Readonly<Partial<Record<T, string>>> {
+  const params: Readonly<Partial<Record<string, string>>> = useRouter().params;
+  return params;
+}
 export const useInRouterContext = () => useContext(RouterContext) !== null;
 export const useSearchParams = () => [new URLSearchParams(useRouter().location.search)] as const;
 
 export function Navigate({ to, replace, state }: { to: To } & NavigateOptions) {
   const navigate = useNavigate();
+  // Once, as the element is drawn to move away.
+  const moved = useRef(false);
   useEffect(() => {
-    void navigate(to, { replace, state });
-    // Once, as the element is rendered to move away.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (moved.current) return;
+    moved.current = true;
+    inBackground(navigate(to, { replace, state }));
+  }, [navigate, to, replace, state]);
   return null;
 }
 
@@ -399,24 +440,16 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   ref,
 ) {
   const navigate = useNavigate();
-  const click = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      onClick?.(event);
-      const plain = !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
-      // A new tab, a download or a modified click is the browser's.
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        !plain ||
-        (target ?? '_self') !== '_self'
-      ) {
-        return;
-      }
-      event.preventDefault();
-      void navigate(to, { replace, state });
-    },
-    [navigate, onClick, replace, state, target, to],
-  );
+  const click = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
+    const plain = !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
+    // A new tab, a download or a modified click is the browser's.
+    if (event.defaultPrevented || event.button !== 0 || !plain || (target ?? '_self') !== '_self') {
+      return;
+    }
+    event.preventDefault();
+    inBackground(navigate(to, { replace, state }));
+  };
   const href = typeof to === 'string' ? to : pathOf({ search: '', hash: '', ...to });
   return <a ref={ref} href={href} target={target} onClick={click} {...rest} />;
 });

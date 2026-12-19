@@ -284,6 +284,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
 
   if (
     issues.length > 0 ||
+    databaseUrl === undefined ||
     logLevel === undefined ||
     maxBodyBytes === undefined ||
     appEnv === undefined ||
@@ -297,7 +298,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     port,
     groupCreation,
     demoGroup,
-    databaseUrl: databaseUrl as string,
+    databaseUrl,
     objectStorage,
     logLevel,
     maxBodyBytes,
@@ -377,6 +378,11 @@ const LimitsSchema = z.strictObject({
     ratesPerIp: budget(60, 60),
     // Account requests with no session yet (D52).
     accountPerIp: budget(30, 900),
+    // Stored accounts on the whole instance (Fable review, A5).
+    accountCreateGlobal: budget(600, 3600),
+    // Requests of a signed-in device, for each account and each IP (Fable review, A4).
+    accountSessionPerAccount: budget(120, 900),
+    accountSessionPerIp: budget(240, 900),
     // A code lives 5 minutes and is polled every few seconds (D52).
     devicePollPerIp: budget(240, 600),
     groupDeletePerGroup: budget(5, 3600),
@@ -442,6 +448,8 @@ const LimitsSchema = z.strictObject({
       maxInFlight: z._default(positiveInt, 8),
       maxInFlightPerIp: z._default(positiveInt, 2),
       bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
+      // A body that sends nothing gives its slot back soon (Fable review, A7).
+      firstByteSeconds: z._default(positiveInt.check(z.lte(300)), 3),
       busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 3),
     }),
     {},
@@ -493,6 +501,7 @@ const LimitsSchema = z.strictObject({
       maxInFlight: z._default(positiveInt, 4),
       maxInFlightPerIp: z._default(positiveInt, 1),
       bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
+      firstByteSeconds: z._default(positiveInt.check(z.lte(300)), 3),
       busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 5),
       queueRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 15),
       jobTtlSeconds: z._default(positiveInt.check(z.gte(30), z.lte(3_600)), 600),

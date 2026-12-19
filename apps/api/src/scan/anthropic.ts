@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import {
   SCAN_HOSTED_MAX_IMAGE_SIDE,
   SCAN_MAX_PHOTOS,
@@ -12,7 +13,7 @@ import {
   jsonPostRuntime,
   readBaseUrl,
   readRequestSeconds,
-  stripSchema,
+  stripSchemaObject,
   type ScanHttpOptions,
 } from './http';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
@@ -79,7 +80,7 @@ const ANTHROPIC_MESSAGES_PATH = '/v1/messages';
  * with the full Zod schema, whatever the provider promised.
  */
 export function anthropicOutputSchema(): Record<string, unknown> {
-  return stripSchema(scanModelJsonSchema()) as Record<string, unknown>;
+  return stripSchemaObject(scanModelJsonSchema());
 }
 
 export interface AnthropicRuntimeOptions extends ScanHttpOptions {
@@ -91,17 +92,16 @@ export interface AnthropicRuntimeOptions extends ScanHttpOptions {
 
 /** Text of the text blocks of a Messages API answer, with its stop reason. */
 function readAnswer(body: unknown): { text: string; stopReason: unknown } | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const content = (body as { content?: unknown }).content;
-  if (!Array.isArray(content)) return null;
+  if (!isRecord(body) || !Array.isArray(body.content)) return null;
+  const content: readonly unknown[] = body.content;
   let text = '';
-  for (const block of content as unknown[]) {
-    if (typeof block !== 'object' || block === null) continue;
-    const b = block as { type?: unknown; text?: unknown };
+  for (const block of content) {
     // Thinking blocks and any other kind are skipped: only the answer text is read.
-    if (b.type === 'text' && typeof b.text === 'string') text += b.text;
+    if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+      text += block.text;
+    }
   }
-  return { text, stopReason: (body as { stop_reason?: unknown }).stop_reason };
+  return { text, stopReason: body.stop_reason };
 }
 
 /**
@@ -269,9 +269,15 @@ function limitIssues(limits: LimitsConfig['scan']): string[] {
     : [];
 }
 
-// The config is the one `configure` above gave (the scan config keeps it whole).
-const runtime = (config: ScanConfig): ScanRuntime =>
-  createAnthropicRuntime({ config: config as AnthropicScanConfig });
+/** True for the config that `configure` above gave (the scan config keeps it whole). */
+function isAnthropicConfig(config: ScanConfig): config is AnthropicScanConfig {
+  return config.provider === 'anthropic' && 'apiKey' in config && 'maxTokens' in config;
+}
+
+const runtime = (config: ScanConfig): ScanRuntime => {
+  if (!isAnthropicConfig(config)) throw new TypeError('Not an Anthropic scan config');
+  return createAnthropicRuntime({ config });
+};
 
 export const anthropicProvider: ScanProvider = {
   id: 'anthropic',

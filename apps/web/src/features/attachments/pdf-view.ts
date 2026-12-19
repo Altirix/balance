@@ -1,3 +1,4 @@
+import { createStore } from '../../state/create-store';
 import type { PdfDocument } from '../scan/pdf/read';
 import type { PageLine } from './pdf-lines';
 
@@ -52,6 +53,19 @@ const openInApp: OpenPdf = async (bytes) =>
   (await import('../scan/pdf/lib')).browserPdf.open(bytes);
 
 const kept = new Map<string, Promise<PdfPagePicture>>();
+
+/** The page count of each PDF attachment that had a page drawn, by attachment ID. */
+const pageCounts = createStore<Readonly<Record<string, number>>>({});
+
+/** Notes the page count of a PDF attachment, read from a drawn page. */
+export function notePdfPages(id: string, pages: number): void {
+  pageCounts.set((counts) => (counts[id] === pages ? counts : { ...counts, [id]: pages }));
+}
+
+/** The page count of a PDF attachment once one of its pages was drawn, else null. */
+export function usePdfPageCount(id: string): number | null {
+  return pageCounts.use()[id] ?? null;
+}
 
 /** Forgets the drawn pages (tests). */
 export function forgetPdfPages(): void {
@@ -112,6 +126,9 @@ export function pdfPagePicture(
   const drawing = draw(file, index, open, size);
   kept.set(key, drawing);
   drawing.catch(() => kept.delete(key));
-  while (kept.size > PDF_VIEW_KEPT_PAGES) kept.delete(kept.keys().next().value as string);
+  for (const old of kept.keys()) {
+    if (kept.size <= PDF_VIEW_KEPT_PAGES) break;
+    kept.delete(old);
+  }
   return drawing;
 }

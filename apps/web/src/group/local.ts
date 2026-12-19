@@ -2,6 +2,7 @@ import {
   applyEvents,
   applyPending,
   emptyState,
+  ProjectionError,
   type MemberRecord,
   type ProjectionState,
   buildMemberAdded,
@@ -15,6 +16,7 @@ import {
   type DemoInfo,
 } from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
+import { askPersistentStorage } from '../db/persist';
 import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
 import { refreshPendingCount } from '../sync/waiting';
@@ -83,6 +85,8 @@ export async function saveGroup(input: SaveGroupInput, db: BalanceDb = getDb()):
     await tx.events.bulkPut([...input.events]);
     await setActiveGroupId(input.groupId, tx);
   });
+  // The only copy of the token is in this storage now: ask the browser to keep it.
+  askPersistentStorage();
 }
 
 /**
@@ -167,6 +171,33 @@ export async function loadConfirmedState(
     last === undefined ? base : { state: applyEvents(base.state, newer), headEventId: last.id };
   remember(db, groupId, entry);
   return entry.state;
+}
+
+/**
+ * The events of a pulled page, in seq order after `after`, that this build can fold onto the
+ * confirmed state, and whether the page holds one it refuses (WD-1). The pull stores only the
+ * events before a refused one, so the stored log always folds and every group screen still
+ * opens. When the confirmed state is not at `after` (another tab stored first) the page is
+ * given back whole: the store finds the cursor moved and uses none of it.
+ */
+export async function foldablePrefix(
+  groupId: string,
+  after: number,
+  events: readonly StoredEvent[],
+  db: BalanceDb = getDb(),
+): Promise<{ events: readonly StoredEvent[]; refused: boolean }> {
+  const confirmed = await loadConfirmedState(groupId, db);
+  if (confirmed.lastSeq !== after) return { events, refused: false };
+  // Only the run without a gap can fold; the store stops at the gap itself.
+  const gap = events.findIndex((e, i) => e.seq !== after + 1 + i);
+  try {
+    applyEvents(confirmed, gap < 0 ? events : events.slice(0, gap));
+    return { events, refused: false };
+  } catch (error) {
+    if (!(error instanceof ProjectionError)) throw error;
+    const at = events.findIndex((e) => e.id === error.eventId);
+    return { events: events.slice(0, Math.max(at, 0)), refused: true };
+  }
 }
 
 /** Current state of a group: the confirmed log with pending outbox events on top. */

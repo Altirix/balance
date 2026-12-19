@@ -6,9 +6,8 @@ import {
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import { authenticationAnswer, registrationAnswer } from '../accounts/passkey-answer';
 import {
   AddPasskeyRequest,
   ApproveDeviceCodeRequest,
@@ -37,6 +36,7 @@ import {
   type PasskeyOptionsResponse,
 } from '@balance/schema';
 import type { SsoSetup } from '../accounts/sso/setup';
+import { declareAccess } from '../auth/access';
 import { accountAuth, type AccountAuthEnv } from '../auth/account-auth';
 import { hasRecovery, readSsoLink } from '../db/account-sso';
 import { ssoRoutes } from './account-sso';
@@ -67,8 +67,9 @@ import type { Database } from '../db/client';
 import { notifyGroupChanged } from '../db/head-notify';
 import { afterUnlink } from '../db/member-access';
 import { errorBody } from '../http/errors';
+import { refuseNonJson } from '../http/request';
 import { utcDate } from '../local-date';
-import type { RateLimits } from '../security/rate-limit';
+import { tooManyRequests, type RateLimits } from '../security/rate-limit';
 
 /** Name of the site in the passkey prompt, and of an account the person gave no name. */
 const RP_NAME = 'Balance';
@@ -98,13 +99,27 @@ const REFUSALS = {
 type Refusal = keyof typeof REFUSALS;
 
 /**
- * What a route answers: the account (signed in or changed), a refusal, or a plain body. A wrong
- * code (`code`) also uses the failed-auth budget of the IP; a code that ran out (`gone`) does not.
+ * What a route answers: the account (signed in or changed), a refusal, a plain body, or 429 with
+ * `Retry-After` seconds. A wrong code (`code`) also uses the failed-auth budget of the IP, and once
+ * that is spent the answer is 429; a code that ran out (`gone`) does not use it.
  */
 type Reply =
   | { account: string }
   | { refuse: Refusal | 'gone' }
-  | { body: Record<string, unknown>; status?: 202 };
+  | { body: Record<string, unknown>; status?: 202 }
+  | { limited: number };
+
+/** The budgets of the account routes. */
+type AccountLimits = Pick<
+  RateLimits,
+  | 'account'
+  | 'devicePoll'
+  | 'chargeAuthFailure'
+  | 'checkAuthFailure'
+  | 'takeAccountSession'
+  | 'takeAccountCreate'
+  | 'refundAccountCreate'
+>;
 
 /**
  * Who may call a route: any IP within its account budget, the device-code poll budget, a full
@@ -180,12 +195,21 @@ async function accountBody(
   };
 }
 
+/**
+ * Runs a route that checks a short sign-in code (40 bits) that could be guessed, only while the IP
+ * has failed-auth budget left (Fable review, A4). Else a spent budget would still answer a right
+ * guess. Routes that check a 128-bit secret only charge a wrong one.
+ */
+const guessing =
+  (limits: Pick<RateLimits, 'checkAuthFailure'>) =>
+  <B>(run: (call: Call<B>) => Promise<Reply>) =>
+  (call: Call<B>): Promise<Reply> => {
+    const budget = limits.checkAuthFailure(call.c);
+    return budget.allowed ? run(call) : Promise.resolve({ limited: budget.retryAfterSeconds });
+  };
+
 /** The shared parts of the account routes: the clock, the route runner, the passkey checks. */
-function accountKit(
-  db: Database,
-  limits: Pick<RateLimits, 'account' | 'devicePoll' | 'chargeAuthFailure'>,
-  options: AccountRoutesOptions,
-) {
+function accountKit(db: Database, limits: AccountLimits, options: AccountRoutesOptions) {
   const { origin, rpId } = options.passkey;
   const sso = options.sso ?? null;
   /** True on an SSO-only server: passkeys, recovery codes and device codes do not sign in. */
@@ -195,16 +219,20 @@ function accountKit(
   const later = (seconds: number) => new Date(now().getTime() + seconds * 1000);
   const routes = new Hono<AccountAuthEnv>();
   const gates: Record<Gate, MiddlewareHandler<AccountAuthEnv>> = {
-    ip: limits.account,
-    poll: limits.devicePoll,
+    ip: declareAccess('public', limits.account),
+    poll: declareAccess('public', limits.devicePoll),
     session: accountAuth(db, limits, { linkOnly: false, today }),
     anySession: accountAuth(db, limits, { linkOnly: true, today }),
   };
 
   async function send(c: Context, reply: Reply): Promise<Response> {
     if ('body' in reply) return c.json(reply.body, reply.status ?? 200);
+    if ('limited' in reply) return tooManyRequests(c, reply.limited);
     if ('refuse' in reply) {
-      if (reply.refuse === 'code') limits.chargeAuthFailure(c);
+      if (reply.refuse === 'code') {
+        const budget = limits.chargeAuthFailure(c);
+        if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+      }
       const [status, code, message] = REFUSALS[reply.refuse === 'gone' ? 'code' : reply.refuse];
       return c.json(errorBody(code, message), status);
     }
@@ -220,6 +248,8 @@ function accountKit(
     run: (call: Call<z.infer<S>>) => Promise<Reply>,
   ): void {
     routes.post(path, gates[gate], async (c) => {
+      const notJson = refuseNonJson(c);
+      if (notJson !== null) return notJson;
       const body = schema.safeParse(await c.req.json().catch(() => undefined));
       if (!body.success) return send(c, { refuse: 'invalid' });
       const signedIn = gate === 'session' || gate === 'anySession';
@@ -264,10 +294,11 @@ function accountKit(
     accountId: string | null,
   ): Promise<NewPasskey | null> {
     const challenge = await takeChallenge(db, body.challenge_id, kind, now());
-    if (challenge === null || challenge.accountId !== accountId) return null;
+    const answer = registrationAnswer(body.answer);
+    if (challenge === null || challenge.accountId !== accountId || answer === null) return null;
     try {
       const result = await verifyRegistrationResponse({
-        response: body.answer as unknown as RegistrationResponseJSON,
+        response: answer,
         expectedChallenge: challenge.secret,
         expectedOrigin: origin,
         expectedRPID: rpId,
@@ -289,11 +320,13 @@ function accountKit(
 
   return {
     db,
+    limits,
     routes,
     gates,
     sso,
     ssoOnly,
     closedWhenSsoOnly,
+    guessing: guessing(limits),
     now,
     today,
     later,
@@ -311,8 +344,8 @@ export type Kit = ReturnType<typeof accountKit>;
 
 /** Routes of a device with no session yet: create, sign in, recover, pair. */
 function signInRoutes(kit: Kit): void {
-  const { db, on, now, today, rpId, origin, offer, registration, registered } = kit;
-  const { ssoOnly, closedWhenSsoOnly: open } = kit;
+  const { db, limits, on, now, today, rpId, origin, offer, registration, registered } = kit;
+  const { ssoOnly, closedWhenSsoOnly: open, guessing } = kit;
   // A new account: the challenge ID is the ID the account gets, so the passkey carries it.
   // On an SSO-only server a new account comes through SSO only (D57).
   on(
@@ -336,7 +369,15 @@ function signInRoutes(kit: Kit): void {
       const accountId = body.challenge_id;
       const recoveryHash = hashRecovery(body.recovery_code);
       const sessionHash = hash(body.session);
-      await createAccount(db, { accountId, recoveryHash, passkey, sessionHash, date: today() });
+      // Only a stored account keeps its place in the instance budget (Fable review, A5).
+      const slot = limits.takeAccountCreate();
+      if (!slot.allowed) return { limited: slot.retryAfterSeconds };
+      try {
+        await createAccount(db, { accountId, recoveryHash, passkey, sessionHash, date: today() });
+      } catch (err) {
+        limits.refundAccountCreate();
+        throw err;
+      }
       return { account: accountId };
     }),
   );
@@ -352,9 +393,9 @@ function signInRoutes(kit: Kit): void {
 
   on('/accounts/sign-in', 'ip', SignInRequest, async ({ body }) => {
     const challenge = await takeChallenge(db, body.challenge_id, 'sign_in', now());
-    const answer = body.answer as unknown as AuthenticationResponseJSON;
-    const key = typeof answer.id === 'string' ? await findPasskey(db, answer.id) : null;
-    if (challenge === null || key === null) return { refuse: 'passkey' };
+    const answer = authenticationAnswer(body.answer);
+    const key = answer === null ? null : await findPasskey(db, answer.id);
+    if (challenge === null || answer === null || key === null) return { refuse: 'passkey' };
     let verified: number;
     try {
       const result = await verifyAuthenticationResponse({
@@ -367,7 +408,7 @@ function signInRoutes(kit: Kit): void {
           id: key.credentialId,
           publicKey: new Uint8Array(key.publicKey),
           counter: key.counter,
-          transports: key.transports as never,
+          transports: key.transports,
         },
       });
       if (!result.verified) return { refuse: 'passkey' };
@@ -398,15 +439,17 @@ function signInRoutes(kit: Kit): void {
     '/accounts/pair',
     'ip',
     ClaimPairRequest,
-    open(async ({ body }) => {
-      const accountId = await claimPair(db, {
-        codeHashHex: hashPairCode(body.code),
-        sessionHash: hash(body.session),
-        date: today(),
-        now: now(),
-      });
-      return accountId === null ? { refuse: 'code' } : { account: accountId };
-    }),
+    open(
+      guessing(async ({ body }) => {
+        const accountId = await claimPair(db, {
+          codeHashHex: hashPairCode(body.code),
+          sessionHash: hash(body.session),
+          date: today(),
+          now: now(),
+        });
+        return accountId === null ? { refuse: 'code' } : { account: accountId };
+      }),
+    ),
   );
 }
 
@@ -478,7 +521,14 @@ function signedInRoutes(kit: Kit): void {
         secret: hashPairCode(body.code),
         accountId,
       };
-      await putChallenge(db, pair, later(PAIR_CODE_TTL_SECONDS), now());
+      // A code that is live for another account gets the same answer and stays theirs, so this
+      // route says nothing about other people's codes (Fable review, A4). The new device's
+      // sign-in then fails, and the person makes a new code: 40 bits rarely collide.
+      try {
+        await putChallenge(db, pair, later(PAIR_CODE_TTL_SECONDS), now());
+      } catch (err) {
+        if (!(err instanceof AccountRefusal && err.reason === 'in_use')) throw err;
+      }
       return { body: { expires_in_seconds: PAIR_CODE_TTL_SECONDS } };
     }),
   );
@@ -503,7 +553,7 @@ function signedInRoutes(kit: Kit): void {
 
 /** Device-code routes, the other way to add a device. */
 function deviceCodeRoutes(kit: Kit): void {
-  const { db, on, now, today, later } = kit;
+  const { db, on, now, today, later, guessing } = kit;
   const open = kit.closedWhenSsoOnly;
   // Device codes: the new device offers a code and its secret's hash, a signed-in device approves
   // the code, and the new device collects a session with the secret it never sent before.
@@ -540,20 +590,24 @@ function deviceCodeRoutes(kit: Kit): void {
     '/accounts/me/device-code/peek',
     'session',
     ApproveDeviceCodeRequest,
-    open(async ({ body }) => {
-      const label = await peekDeviceCode(db, hash(body.code), now());
-      return label === null ? { refuse: 'code' } : { body: { label } };
-    }),
+    open(
+      guessing(async ({ body }) => {
+        const label = await peekDeviceCode(db, hash(body.code), now());
+        return label === null ? { refuse: 'code' } : { body: { label } };
+      }),
+    ),
   );
 
   on(
     '/accounts/me/device-code/approve',
     'session',
     ApproveDeviceCodeRequest,
-    open(async ({ body, accountId }) => {
-      const approved = await approveDeviceCode(db, hash(body.code), accountId, now());
-      return approved ? { body: {} } : { refuse: 'code' };
-    }),
+    open(
+      guessing(async ({ body, accountId }) => {
+        const approved = await approveDeviceCode(db, hash(body.code), accountId, now());
+        return approved ? { body: {} } : { refuse: 'code' };
+      }),
+    ),
   );
 }
 
@@ -564,7 +618,7 @@ function deviceCodeRoutes(kit: Kit): void {
  */
 export function accountRoutes(
   db: Database,
-  limits: Pick<RateLimits, 'account' | 'devicePoll' | 'chargeAuthFailure'>,
+  limits: AccountLimits,
   options: AccountRoutesOptions,
 ): Hono<AccountAuthEnv> {
   const kit = accountKit(db, limits, options);

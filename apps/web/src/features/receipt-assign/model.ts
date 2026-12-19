@@ -12,13 +12,14 @@ import {
   MAX_RECEIPT_ASSIGNEE_ENTRIES,
   type ItemAssignmentChange,
   type ItemId,
-  type MemberId,
+  MemberId,
   type ReceiptLinePosition,
   type Split,
 } from '@balance/schema';
 import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
 import { newestFirst } from '../expenses/view';
 import { joinNames } from '../../group/format';
+import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 
 export type ItemInputs = Extract<Split, { method: 'item' }>['inputs'];
@@ -50,7 +51,7 @@ export function applyRowsToInputs(
 ): ItemInputs {
   if (rows.length === 0) return inputs;
   const items = inputs.items.map((line) => ({ ...line, assignees: [...line.assignees] }));
-  const index = new Map(items.map((line, i) => [line.item_id as string, i]));
+  const index = new Map(items.map((line, i) => [line.item_id, i]));
   for (const row of rows) {
     const at = index.get(row.item_id);
     if (at === undefined) continue;
@@ -63,7 +64,7 @@ export function applyRowsToInputs(
       const old = line.assignees[found];
       if (old !== undefined) line.assignees[found] = { ...old, weight: row.weight };
     } else {
-      line.assignees.push({ member_id: row.member_id as MemberId, weight: row.weight });
+      line.assignees.push({ member_id: row.member_id, weight: row.weight });
     }
   }
   return { ...inputs, items };
@@ -92,7 +93,7 @@ export function effectiveRows(
   inputs: ItemInputs,
   rows: readonly ItemAssignmentChange[],
 ): ItemAssignmentChange[] {
-  const lines = new Map(inputs.items.map((l) => [l.item_id as string, l]));
+  const lines = new Map(inputs.items.map((l) => [l.item_id, l]));
   const last = new Map<string, ItemAssignmentChange>();
   for (const row of rows) last.set(`${row.item_id}/${row.member_id}`, row);
   return [...last.values()].filter((row) => {
@@ -146,7 +147,7 @@ export function receiptLines(
   inputs: ItemInputs,
 ): ReceiptLineView[] {
   const labels = new Map(
-    record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id as string, i.label]),
+    record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id, i.label]),
   );
   const taxes = safeAssignView(inputs, [])?.lines ?? [];
   return inputs.items.map((line, index) => {
@@ -159,7 +160,7 @@ export function receiptLines(
       .filter((a) => a.weight > 0)
       .sort((a, b) => compareMemberIds(a.member_id, b.member_id))
       .map((a) => ({
-        memberId: a.member_id as string,
+        memberId: a.member_id,
         name: memberName(state, a.member_id),
         weight: a.weight,
       }));
@@ -205,12 +206,12 @@ export interface AssignMember {
  * Members of the receipt screen: active on the expense date, and anyone already on a line.
  * Same rule as the split editor.
  */
-export function assignMembers(
+function assignMembers(
   state: ProjectionState,
   record: ExpenseRecord,
   inputs: ItemInputs,
 ): AssignMember[] {
-  const onLines = inputs.items.flatMap((l) => l.assignees.map((a) => a.member_id as string));
+  const onLines = inputs.items.flatMap((l) => l.assignees.map((a) => a.member_id));
   const list = membersForSplit(state, record.data.expense_date, onLines);
   const known = new Set(list.map((m) => m.id));
   const extra = onLines
@@ -220,10 +221,10 @@ export function assignMembers(
 }
 
 /** Members who get a line in "Split the rest among everyone": active on the expense date. */
-export function everyoneIds(state: ProjectionState, record: ExpenseRecord): MemberId[] {
+function everyoneIds(state: ProjectionState, record: ExpenseRecord): MemberId[] {
   const ids = defaultParticipantIds(state, record.data.expense_date);
-  const active = ids.length > 0 ? ids : record.data.payers.map((p) => p.member_id);
-  return active as MemberId[];
+  if (ids.length === 0) return record.data.payers.map((p) => p.member_id);
+  return ids.map((id) => MemberId.parse(id));
 }
 
 /** What the state banner says. */
@@ -261,10 +262,68 @@ export function safeAssignView(
   memberIds: readonly string[],
 ): ReceiptAssignView | null {
   try {
-    return receiptAssignView(inputs, memberIds as MemberId[]);
+    return receiptAssignView(
+      inputs,
+      memberIds.map((id) => MemberId.parse(id)),
+    );
   } catch {
     return null;
   }
+}
+
+/** What the assign screen shows of a receipt, derived from the state and the lines with taps. */
+export interface AssignScreenData {
+  members: AssignMember[];
+  view: ReceiptAssignView;
+  lines: ReceiptLineView[];
+  status: ReceiptStatus;
+  /** Members of "Split the rest among everyone". */
+  everyone: MemberId[];
+  /** Avatar tones by member, in join order. */
+  tones: Map<string, number>;
+}
+
+/** The assign screen's data, or null when core cannot read the lines. */
+export function assignScreenData(
+  state: ProjectionState,
+  record: ExpenseRecord,
+  inputs: ItemInputs,
+): AssignScreenData | null {
+  const members = assignMembers(state, record, inputs);
+  const view = safeAssignView(
+    inputs,
+    members.map((m) => m.id),
+  );
+  if (view === null) return null;
+  return {
+    members,
+    view,
+    lines: receiptLines(state, record, inputs),
+    status: receiptStatus(view),
+    everyone: everyoneIds(state, record),
+    tones: memberTones(state),
+  };
+}
+
+/** What the receipt part of the expense detail shows: the lines, the core view, the tones. */
+export function receiptSummaryData(
+  state: ProjectionState,
+  record: ExpenseRecord,
+  inputs: ItemInputs,
+): {
+  lines: ReceiptLineView[];
+  view: ReceiptAssignView | null;
+  status: ReceiptStatus | null;
+  tones: Map<string, number>;
+} {
+  const memberIds = [...new Set(record.data.shares.map((s) => s.member_id))];
+  const view = safeAssignView(inputs, memberIds);
+  return {
+    lines: receiptLines(state, record, inputs),
+    view,
+    status: view === null ? null : receiptStatus(view),
+    tones: memberTones(state),
+  };
 }
 
 /** Expenses that are open receipts, newest first as the list sorts them. */

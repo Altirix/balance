@@ -1,3 +1,4 @@
+import { at } from './lookup';
 import { ClientEvent, newId } from '@balance/schema';
 import { localDate } from './calendar';
 
@@ -93,7 +94,7 @@ export function firstGroupEvents(input: FirstEventsInput): FirstEvents {
     payload: { name: input.name, base_currency: input.baseCurrency, time_zone: input.timeZone },
   });
   const members = input.members.map((name, i) =>
-    buildMemberAdded({ ...author, memberId: memberIds[i] as string, name, joinDate }),
+    buildMemberAdded({ ...author, memberId: at(memberIds, i), name, joinDate }),
   );
   return { groupId, memberIds, events: [created, ...members] };
 }

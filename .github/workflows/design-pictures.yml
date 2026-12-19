@@ -6,7 +6,8 @@ name: Design pictures
 # When a picture changed, it opens a pull request into main with the new ones, and always uploads
 # them as the `design-pictures` artifact for review. Run it by hand (Actions, Design pictures, Run
 # workflow); the Release workflow runs it after a release. A pull request opened with this
-# workflow's token starts no CI run; it changes pictures only. Developer guide, section 11.
+# workflow's token starts no check run, and main requires checks: close and reopen it once to
+# start them (claude/reviews/required-checks.md). Developer guide, section 11.
 
 on:
   workflow_dispatch:
@@ -92,5 +93,5 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls" \
             -f title="$title" \
             -f head="$branch" -f base=main -F draft="$FAILED" \
-            -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, the shared parts and the boards), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`, \`pnpm design:boards\`). Pictures only.$note" \
+            -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, the shared parts and the boards), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`, \`pnpm design:boards\`). Pictures only. A pull request opened by a workflow starts no checks: close and reopen it once to start the checks that main requires.$note" \
             --jq '"Pictures pull request: " + .html_url' >> "$GITHUB_STEP_SUMMARY"

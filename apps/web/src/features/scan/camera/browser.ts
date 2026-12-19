@@ -22,28 +22,54 @@ import {
  * memory. Nothing is sent or stored.
  */
 
-/** The part of `ImageCapture` used here. Not in every browser, and not in the DOM types. */
+/** The part of `ImageCapture` used here. Not in every browser. */
 interface ImageCaptureLike {
   takePhoto(): Promise<Blob>;
   grabFrame?(): Promise<ImageBitmap>;
 }
-type ImageCaptureConstructor = new (track: MediaStreamTrack) => ImageCaptureLike;
 
-/** Capabilities and settings that the DOM types do not list. */
-interface ExtraCapabilities {
-  torch?: boolean;
-  focusMode?: string[];
-  exposureTime?: unknown;
-}
-interface ExtraSettings {
-  focusMode?: string;
+/** Capabilities and settings of the track that the DOM types do not list. */
+interface TrackExtras {
+  torch: boolean;
+  continuousFocus: boolean;
+  exposure: boolean;
 }
 
-/** The part of `requestVideoFrameCallback` used here (not in every browser). */
-interface FrameCallbackVideo {
-  requestVideoFrameCallback?(callback: () => void): number;
-  cancelVideoFrameCallback?(handle: number): void;
+function trackExtras(track: MediaStreamTrack | null): TrackExtras {
+  const caps: object =
+    track !== null && typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+  return {
+    torch: 'torch' in caps && caps.torch === true,
+    continuousFocus:
+      'focusMode' in caps && Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous'),
+    exposure: 'exposureTime' in caps && caps.exposureTime !== undefined,
+  };
 }
+
+/** The focus mode the track runs with, or null where the browser does not say. */
+function focusModeOf(settings: object | undefined): string | null {
+  return settings !== undefined && 'focusMode' in settings && typeof settings.focusMode === 'string'
+    ? settings.focusMode
+    : null;
+}
+
+/** A constraint that the DOM types do not list (focus mode, torch). */
+const extraConstraint = (extra: Record<string, unknown>): MediaTrackConstraintSet =>
+  Object.assign<MediaTrackConstraintSet, Record<string, unknown>>({}, extra);
+
+/** `ImageCapture` of the track where the browser has it, else null. */
+function imageCaptureOf(track: MediaStreamTrack | null): ImageCaptureLike | null {
+  if (track === null || typeof globalThis.ImageCapture !== 'function') return null;
+  try {
+    return new globalThis.ImageCapture(track);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the browser calls back on each new video frame (not in every browser). */
+const hasFrameCallback = (v: HTMLVideoElement | null): v is HTMLVideoElement =>
+  v !== null && typeof v.requestVideoFrameCallback === 'function';
 
 type Size = { width: number; height: number };
 
@@ -117,21 +143,12 @@ function canvas(): { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null
 
 function session(stream: MediaStream): CameraSession {
   const track = stream.getVideoTracks()[0] ?? null;
-  const Capture = (globalThis as { ImageCapture?: ImageCaptureConstructor }).ImageCapture;
-  let capture: ImageCaptureLike | null = null;
-  try {
-    capture = track !== null && Capture !== undefined ? new Capture(track) : null;
-  } catch {
-    capture = null;
-  }
-  const caps: ExtraCapabilities =
-    track !== null && typeof track.getCapabilities === 'function'
-      ? (track.getCapabilities() as ExtraCapabilities)
-      : {};
-  if (track !== null && caps.focusMode?.includes('continuous') === true) {
+  let capture = imageCaptureOf(track);
+  const caps = trackExtras(track);
+  if (track !== null && caps.continuousFocus) {
     // A receipt is close: keep the focus moving. Ignored where not supported.
-    void track
-      .applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] })
+    track
+      .applyConstraints({ advanced: [extraConstraint({ focusMode: 'continuous' })] })
       .catch(() => undefined);
   }
   let video: HTMLVideoElement | null = null;
@@ -170,7 +187,7 @@ function session(stream: MediaStream): CameraSession {
       el.muted = true;
       el.playsInline = true;
       el.srcObject = stream;
-      void el.play().catch(() => undefined);
+      el.play().catch(() => undefined);
     },
     readFrame(width) {
       const v = ready();
@@ -238,8 +255,8 @@ function session(stream: MediaStream): CameraSession {
       return heldFrame(c);
     },
     onFrame(callback, fallbackMs) {
-      const v = video as (HTMLVideoElement & FrameCallbackVideo) | null;
-      if (stopped || v === null || typeof v.requestVideoFrameCallback !== 'function') {
+      const v = video;
+      if (stopped || !hasFrameCallback(v)) {
         const timer = setTimeout(callback, fallbackMs);
         return () => clearTimeout(timer);
       }
@@ -248,7 +265,7 @@ function session(stream: MediaStream): CameraSession {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        v.cancelVideoFrameCallback?.(handle);
+        if (typeof v.cancelVideoFrameCallback === 'function') v.cancelVideoFrameCallback(handle);
       };
       const once = () => {
         if (done) return;
@@ -261,20 +278,19 @@ function session(stream: MediaStream): CameraSession {
       return cancel;
     },
     settings(): StreamSettings {
-      const s = track?.getSettings?.() as (MediaTrackSettings & ExtraSettings) | undefined;
-      const v = video as (HTMLVideoElement & FrameCallbackVideo) | null;
+      const s = typeof track?.getSettings === 'function' ? track.getSettings() : undefined;
       return {
         width: video?.videoWidth || s?.width || 0,
         height: video?.videoHeight || s?.height || 0,
-        focus: s?.focusMode ?? null,
-        exposure: caps.exposureTime !== undefined,
-        frameCallback: typeof v?.requestVideoFrameCallback === 'function',
+        focus: focusModeOf(s),
+        exposure: caps.exposure,
+        frameCallback: hasFrameCallback(video),
       };
     },
-    torch: caps.torch === true,
+    torch: caps.torch,
     async setTorch(on) {
-      if (stopped || track === null || caps.torch !== true) return;
-      await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+      if (stopped || track === null || !caps.torch) return;
+      await track.applyConstraints({ advanced: [extraConstraint({ torch: on })] });
     },
     stop() {
       if (stopped) return;

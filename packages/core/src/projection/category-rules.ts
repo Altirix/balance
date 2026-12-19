@@ -1,5 +1,5 @@
+import { ownEntry } from '../lookup';
 import { categoryById, isSeedCategory } from '@balance/schema';
-import { ownEntry } from './records';
 import type { ProjectionState } from './state';
 
 /**

@@ -57,7 +57,9 @@ export function Recurring() {
           <li>
             <AddRow
               label={t.common.newRecurringBill}
-              onClick={() => void navigate('/more/recurring/new')}
+              onClick={() => {
+                navigate('/more/recurring/new').catch(reportError);
+              }}
             />
           </li>
         </Rows>

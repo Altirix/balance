@@ -1,16 +1,14 @@
 import { memo, useState } from 'react';
 import { Side } from '../../components/HeaderSlot';
 import { t } from '../../i18n';
-import { clockOf, type ActivityEntry } from '../../features/activity';
+import { clockOf, type ActivityEntry, type RowAvatar } from '../../features/activity';
+import { keyedLines } from '../../features/activity/lines';
 import { ChildLink } from '../../components/ChildLink';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
 import { ChangeCard } from './ChangeCard';
 import { Versions } from './Versions';
-
-/** Who the avatar shows: a member with their tone, the app itself, or nobody known. */
-export type RowAvatar = { kind: 'member'; name: string; tone: number } | { kind: 'system' } | null;
 
 type OnUndo = ((entry: ActivityEntry) => void) | undefined;
 
@@ -238,17 +236,22 @@ function Sentence({
 }) {
   return (
     <p className="activity-row__sentence">
-      {parts.map((part, i) =>
-        part.subject === true && link !== null ? (
-          <ChildLink key={i} className="activity-row__subject" to={link.to} aria-label={link.label}>
-            {part.text}
-          </ChildLink>
-        ) : part.strong ? (
-          <strong key={i}>{part.text}</strong>
-        ) : (
-          part.text
-        ),
-      )}
+      {keyedLines(parts.map((part) => part.text)).map(({ key }, i) => {
+        const part = parts[i];
+        if (part?.subject === true && link !== null) {
+          return (
+            <ChildLink
+              key={key}
+              className="activity-row__subject"
+              to={link.to}
+              aria-label={link.label}
+            >
+              {part.text}
+            </ChildLink>
+          );
+        }
+        return part?.strong === true ? <strong key={key}>{part.text}</strong> : part?.text;
+      })}
     </p>
   );
 }
@@ -293,10 +296,6 @@ function RowSide({
 function Lead({ entry, avatar }: { entry: ActivityEntry; avatar: RowAvatar }) {
   if (entry.tile?.kind === 'category') return <CategoryTile visual={entry.tile.visual} />;
   if (entry.tile?.kind === 'payment') return <PaymentTile />;
-  return <Avatar avatar={avatar} />;
-}
-
-function Avatar({ avatar }: { avatar: RowAvatar }) {
   if (avatar?.kind === 'member') {
     return <MemberAvatar name={avatar.name} index={avatar.tone} className="activity-row__avatar" />;
   }
@@ -350,14 +349,14 @@ function ChangePanel({ id, open, entry, ownDevice, undo, link }: PanelProps) {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const versionsId = `${id}-versions`;
   const conflict = entry.conflict ?? [];
-  const line = (text: string, key: number | string) => (
+  const line = (text: string, key: string) => (
     <p className="activity-panel__line" key={key}>
       {text}
     </p>
   );
   return (
     <div className="activity-panel" id={id} hidden={!open}>
-      {entry.lines.map(line)}
+      {keyedLines(entry.lines).map((x) => line(x.text, x.key))}
       {ownDevice ? line(t.common.thisDevice, 'device') : null}
       {entry.laterBy === null ? null : line(a.panel.editedLater(entry.laterBy), 'later')}
       {undo === null && conflict.length === 0 && link === null ? null : (

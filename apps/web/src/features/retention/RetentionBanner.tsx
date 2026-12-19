@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useGroupSession } from '../../group/session';
+import { useTask } from '../layout/task';
 import { t } from '../../i18n';
 import { formatPlannedDate, keepGroup, usePlannedDeletion } from './planned-date';
 import { FieldError } from '../../components/Notice';
@@ -15,19 +15,16 @@ export function RetentionBanner() {
   const session = useGroupSession();
   const groupId = session.status === 'ready' ? session.group.group_id : null;
   const { date, clear } = usePlannedDeletion(groupId);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  // keepGroup never throws: false is a refusal, which says so.
+  const keeping = useTask<true>(() => true);
 
   if (groupId === null || date === null) return null;
 
-  async function keep(id: string) {
-    setBusy(true);
-    setError(false);
-    const ok = await keepGroup(id);
-    setBusy(false);
-    if (ok) clear();
-    else setError(true);
-  }
+  const keep = (id: string) =>
+    keeping.run(async () => {
+      if (!(await keepGroup(id))) return true;
+      clear();
+    });
 
   return (
     <div className="update-banner" role="status" aria-label={s.label}>
@@ -35,12 +32,12 @@ export function RetentionBanner() {
       <button
         type="button"
         className="button button--secondary"
-        disabled={busy}
-        onClick={() => void keep(groupId)}
+        disabled={keeping.busy}
+        onClick={() => keep(groupId)}
       >
-        {busy ? s.keeping : s.keep}
+        {keeping.busy ? s.keeping : s.keep}
       </button>
-      <FieldError>{error && s.failed}</FieldError>
+      <FieldError>{keeping.problem && s.failed}</FieldError>
     </div>
   );
 }

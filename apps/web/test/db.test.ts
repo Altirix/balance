@@ -85,9 +85,10 @@ describe('schema', () => {
       await table.put(row);
       const back = (await table.get(key)) as Record<string, unknown>;
       expect(back, store).toBeDefined();
-      for (const [k, v] of Object.entries(row)) {
-        if (!(v instanceof Blob)) expect(back[k], `${store}.${k}`).toEqual(v);
-      }
+      // A Blob does not compare by value in this environment, so its fields are left out.
+      const plain = Object.entries(row).filter(([, v]) => !(v instanceof Blob));
+      const kept = plain.map(([k]) => [k, back[k]]);
+      expect(Object.fromEntries(kept), store).toEqual(Object.fromEntries(plain));
     }
   });
 

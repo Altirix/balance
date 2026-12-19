@@ -1,5 +1,6 @@
 import { applyPending, computeBalances, emptyState, type ProjectionState } from '@balance/core';
 import {
+  DeviceId,
   ExportFile,
   ExportHeader,
   EXPORT_VERSION,
@@ -9,6 +10,7 @@ import {
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
+import { isRecord } from '../../db/record';
 import { memberTones } from '../../group/local';
 import { livePhotoRecords } from './backup';
 import { keepCommittedBatches } from './json';
@@ -84,7 +86,7 @@ export function prepareImport(
   const header = ExportHeader.safeParse(json);
   if (!header.success) return refuse('not-export');
   if (header.data.version > EXPORT_VERSION) return refuse('newer-version');
-  const events = (json as { events?: unknown }).events;
+  const events = isRecord(json) ? json['events'] : undefined;
   if (Array.isArray(events) && events.length > MAX_EXPORT_EVENTS) {
     return refuse('too-many-events', MAX_EXPORT_EVENTS);
   }
@@ -114,26 +116,22 @@ function batchSizesOf(kept: readonly ExportEvent[]): Map<string, number> {
   return sizes;
 }
 
+const placedLine = (line: Record<string, unknown>) => 'position' in line || 'positions' in line;
+
 /**
  * The event without receipt pictures and line positions (02 Architecture 9.6): photo files are
  * not in the file, and positions are display data only, so money and balances stay the same.
  */
 function withoutReceiptPictures(e: ExportEvent): ExportEvent {
-  const payload = e.payload as { split?: { method?: string; inputs?: Record<string, unknown> } };
-  const split = payload.split;
-  if (split?.method !== 'item' || split.inputs === undefined) return e;
-  const {
-    receipt_pictures: pictures,
-    items,
-    ...rest
-  } = split.inputs as {
-    receipt_pictures?: unknown;
-    items?: Record<string, unknown>[];
-  };
-  const placed = Array.isArray(items) && items.some((i) => 'position' in i || 'positions' in i);
+  const fields: unknown = e.payload;
+  const split = isRecord(fields) ? fields['split'] : undefined;
+  if (!isRecord(split) || split['method'] !== 'item' || !isRecord(split['inputs'])) return e;
+  const { receipt_pictures: pictures, items, ...rest } = split['inputs'];
+  const placed = Array.isArray(items) && items.some((i) => isRecord(i) && placedLine(i));
   if (pictures === undefined && !placed) return e;
   const bare = Array.isArray(items)
-    ? items.map((item) => {
+    ? items.map((item: unknown) => {
+        if (!isRecord(item)) return item;
         const { position, positions, ...line } = item;
         void position;
         void positions;
@@ -142,7 +140,7 @@ function withoutReceiptPictures(e: ExportEvent): ExportEvent {
     : items;
   return {
     ...e,
-    payload: { ...payload, split: { ...split, inputs: { ...rest, items: bare } } },
+    payload: { ...e.payload, split: { ...split, inputs: { ...rest, items: bare } } },
   } as ExportEvent;
 }
 
@@ -164,8 +162,8 @@ function replayProblem(client: ClientEvent, members: ReadonlySet<string>): Impor
  */
 function splitEvents(
   kept: readonly ExportEvent[],
-  createEvents: readonly ExportEvent[],
-  creatorId: string,
+  createEvents: readonly [ExportEvent, ExportEvent],
+  creatorId: NonNullable<ClientEvent['author_member_id']>,
   toClient: (e: ExportEvent) => ClientEvent,
 ): { create: [ClientEvent, ClientEvent]; replay: ClientEvent[] } | ImportRefusal {
   const members = new Set<string>();
@@ -181,10 +179,12 @@ function splitEvents(
     if (client.type === 'member.added') members.add(client.entity_id);
     replay.push(client);
   }
-  const [group, creator] = createEvents.map(
-    (e) => ({ ...toClient(e), author_kind: 'member', author_member_id: creatorId }) as ClientEvent,
-  ) as [ClientEvent, ClientEvent];
-  return { create: [group, creator], replay };
+  const byCreator = (e: ExportEvent): ClientEvent => ({
+    ...toClient(e),
+    author_kind: 'member' as const,
+    author_member_id: creatorId,
+  });
+  return { create: [byCreator(createEvents[0]), byCreator(createEvents[1])], replay };
 }
 
 /** Checks a parsed file against the rules of the log and the balances it states. */
@@ -198,20 +198,28 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     (e) => e.type === 'member.added' && String(e.entity_id) === String(creatorId),
   );
   if (creatorId === null || creatorAdded === undefined) return refuse('creator');
+  // Made on this device, so always good; a bad one would be refused by the server.
+  const device = DeviceId.safeParse(deviceId);
+  if (!device.success) return refuse('invalid');
 
   // Photo files are not in the file, so the server would refuse the photo events.
   const kept = log.filter((e) => e.entity_type !== 'attachment');
   const batchSize = batchSizesOf(kept);
-  const toClient = (e: ExportEvent): ClientEvent =>
-    ({
+  const toClient = (e: ExportEvent): ClientEvent => {
+    const author =
+      e.author_kind === 'system'
+        ? { author_kind: 'member' as const, author_member_id: creatorId }
+        : {};
+    const client = {
       ...withoutReceiptPictures(e),
       group_id: file.group.id,
-      device_id: deviceId,
-      ...(e.author_kind === 'system' ? { author_kind: 'member', author_member_id: creatorId } : {}),
-      ...(e.type === 'import.committed'
-        ? { payload: { ...e.payload, event_count: batchSize.get(e.entity_id) ?? 0 } }
-        : {}),
-    }) as ClientEvent;
+      device_id: device.data,
+      ...author,
+    };
+    if (client.type !== 'import.committed') return client;
+    const eventCount = batchSize.get(client.entity_id) ?? 0;
+    return { ...client, payload: { ...client.payload, event_count: eventCount } };
+  };
   const split = splitEvents(kept, [first, creatorAdded], creatorId, toClient);
   if ('ok' in split) return split;
 

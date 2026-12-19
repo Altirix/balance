@@ -172,8 +172,8 @@ describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
           for (const e of log) {
             const mine = outcome(() => builder.apply(e));
             const theirs = outcome(() => (reference = ref.applyEvent(reference, e)));
-            expect(mine.ok).toBe(theirs.ok);
-            if (!mine.ok && !theirs.ok) expect(mine.code).toBe(theirs.code);
+            const result = (o: Outcome) => (o.ok ? 'ok' : o.code);
+            expect(result(mine)).toBe(result(theirs));
           }
           // A rejected event leaves the builder as it was, like the immutable fold.
           expect(builder.finish()).toEqual(reference);

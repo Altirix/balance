@@ -1,5 +1,5 @@
 import { SectionLabel } from '../../components/Card';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
@@ -8,9 +8,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PencilIcon, PlusIcon } from '../../components/icons';
-import { liveSubcategories } from '../../features/categories';
+import { liveSubcategories, type Who } from '../../features/categories';
 import {
   budgetRowMeta,
+  budgetTargetOf,
   monthBudgets,
   spentThisMonth,
   type MonthBudgets,
@@ -19,9 +20,8 @@ import { categoryVisual } from '../../features/categories/visual';
 import { formatAmount } from '../../features/currency/format';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../group/events';
-import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { BudgetSheet, storedBudget } from './BudgetSheet';
+import { BudgetSheet } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
 import { ButtonRow, LinkRow, PlainRow, RowCard } from './CategoryRows';
 import {
@@ -62,6 +62,14 @@ function routeOf(
   return { kind: 'detail', id: seed.entityId, name: seed.label, own: false };
 }
 
+/** The parent a new sub-category goes inside, from the route state of "Add a sub-category". */
+function parentIdOf(routeState: unknown): string | null {
+  if (typeof routeState !== 'object' || routeState === null || !('parentId' in routeState)) {
+    return null;
+  }
+  return typeof routeState.parentId === 'string' ? routeState.parentId : null;
+}
+
 /** Where the editor returns: the parent's page for a sub-category or a new one inside a parent. */
 function returnOf(editing: Editing): string {
   if (editing.kind === 'new') {
@@ -78,14 +86,14 @@ export function CategoryPage() {
   const navigate = useNavigate();
   const edit = location.pathname.endsWith('/edit');
   const c = t.categories;
-  const state = ctx?.state;
-  const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
-  if (ctx === null || state === undefined || budgets === null) {
+  if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo={LIST} text={c.loading} />;
   }
+  const state = ctx.state;
+  const budgets = monthBudgets(state, todayOf(state));
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-  const parentId = (location.state as { parentId?: string } | null)?.parentId ?? null;
+  const parentId = parentIdOf(location.state);
   const route = routeOf(state, categoryId, edit, parentId);
 
   if (route.kind === 'missing') {
@@ -113,7 +121,9 @@ export function CategoryPage() {
         who={who}
         budgets={budgets}
         editing={editing}
-        onDone={(notice, deleted) => void navigate(deleted ? LIST : back, { state: { notice } })}
+        onDone={(notice, deleted) => {
+          navigate(deleted ? LIST : back, { state: { notice } }).catch(reportError);
+        }}
       />
     </section>
   );
@@ -145,7 +155,6 @@ function CategoryDetail({
   const toast = useToast();
   const spent = spentThisMonth(state, budgets, id);
   const line = budgets.byCategory.get(id);
-  const record = line === undefined ? null : (state.budgets[line.budgetId] ?? null);
   const tile = (sub: string) => <CategoryTile visual={categoryVisual(state, sub)} size="sheet" />;
   const seeds = own ? [] : seedSubcategories(categoryById(id).id);
   const yours = liveSubcategories(state, id);
@@ -225,7 +234,7 @@ function CategoryDetail({
           group={false}
           name={name}
           currency={budgets.currency}
-          target={storedBudget(who, id, record)}
+          target={budgetTargetOf(who, state, budgets, id)}
           spent={spent}
           onDone={(message) => {
             toast.show(message);

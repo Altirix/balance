@@ -1,6 +1,7 @@
-import { useState } from 'react';
 import { useNavigate } from '../../app/router';
 import { openDemo } from '../../features/demo';
+import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../features/layout/submit';
 import { formatSigned } from '../../features/currency/format';
 import { ChildLink } from '../../components/ChildLink';
 import { InfoIcon, PlusIcon } from '../../components/icons';
@@ -166,31 +167,28 @@ function Example() {
 function TryDemo({ withHint = false }: { withHint?: boolean }) {
   const d = t.demo.landing;
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // openDemo never throws: false is no link from the server, which says so.
+  const opening = useTask(notSaved);
+  // Once open, the join screen takes over: the button stays busy until it shows.
+  const busy = opening.busy || opening.state.kind === 'done';
 
-  async function open() {
-    setBusy(true);
-    setFailed(false);
-    if (await openDemo()) {
-      void navigate('/g');
-      return;
-    }
-    setBusy(false);
-    setFailed(true);
-  }
+  const open = () =>
+    opening.run(async () => {
+      if (!(await openDemo())) return true;
+      await navigate('/g');
+    });
 
   const button = (
     <button
       type="button"
       className="button button--secondary landing__demo"
       disabled={busy}
-      onClick={() => void open()}
+      onClick={open}
     >
       {busy ? d.opening : d.open}
     </button>
   );
-  const error = failed ? (
+  const error = opening.problem ? (
     <p role="alert" className="field__error">
       {d.failed}
     </p>

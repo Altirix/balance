@@ -1,14 +1,15 @@
-import { useState } from 'react';
 import { useNavigate } from '../../app/router';
 import type { GroupRow } from '../../db/schema';
 import { downloadText, exportFileName, exportJsonText } from '../../features/export';
+import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../features/layout/submit';
 import {
   dismissDeletedNotice,
   useDeletedNotice,
   useHeldGroup,
-  useUnsentCount,
   wipeDeletedGroup,
-} from '../../group/deleted';
+} from '../../features/retention/deleted';
+import { useUnsentCount } from '../../features/security';
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
 import { StatusPage } from '../../components/StatusPage';
@@ -35,7 +36,7 @@ function Notice() {
   const demo = useDeletedNotice() === 'demo';
   async function done() {
     await dismissDeletedNotice().catch(() => undefined);
-    void navigate('/', { replace: true });
+    await navigate('/', { replace: true });
   }
   return (
     <StatusPage
@@ -43,7 +44,13 @@ function Notice() {
       title={demo ? t.demo.reset.title : s.title}
       text={<p>{demo ? t.demo.reset.body : s.body}</p>}
       action={
-        <button type="button" className="button" onClick={() => void done()}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            done().catch(reportError);
+          }}
+        >
           {t.common.ok}
         </button>
       }
@@ -53,29 +60,19 @@ function Notice() {
 
 function Held({ group }: { group: GroupRow }) {
   const unsent = useUnsentCount(group.group_id);
-  const [state, setState] = useState<'idle' | 'exported' | 'failed'>('idle');
-  const [busy, setBusy] = useState(false);
+  const copy = useTask(notSaved);
+  // A failed remove leaves the button to try again; it says nothing, as before.
+  const removal = useTask(notSaved);
 
-  async function exportCopy() {
-    setState('idle');
-    try {
+  const exportCopy = () =>
+    copy.run(async () => {
       const text = await exportJsonText(group.group_id);
       const today = dateInZone(deviceTimeZone());
       downloadText(text, exportFileName(group.name, 'copy', today, 'json'));
-      setState('exported');
-    } catch {
-      setState('failed');
-    }
-  }
+    });
 
-  async function remove() {
-    setBusy(true);
-    try {
-      await wipeDeletedGroup(group.group_id);
-    } catch {
-      setBusy(false);
-    }
-  }
+  // Once removed, the group leaves this device and the screen with it: the button stays off.
+  const remove = () => removal.run(() => wipeDeletedGroup(group.group_id));
 
   return (
     <StatusPage
@@ -89,8 +86,8 @@ function Held({ group }: { group: GroupRow }) {
               {s.heldUnsent(unsent)} {s.heldAdvice}
             </p>
           )}
-          <FieldError>{state === 'failed' && s.exportFailed}</FieldError>
-          {state === 'exported' ? (
+          <FieldError>{copy.problem && s.exportFailed}</FieldError>
+          {copy.state.kind === 'done' ? (
             <p role="status" className="field__hint">
               {s.exported}
             </p>
@@ -99,14 +96,14 @@ function Held({ group }: { group: GroupRow }) {
       }
       action={
         <div className="status-page__actions">
-          <button type="button" className="button" onClick={() => void exportCopy()}>
+          <button type="button" className="button" onClick={exportCopy}>
             {s.exportCopy}
           </button>
           <button
             type="button"
             className="button button--secondary"
-            disabled={busy}
-            onClick={() => void remove()}
+            disabled={removal.busy || removal.state.kind === 'done'}
+            onClick={remove}
           >
             {s.remove}
           </button>

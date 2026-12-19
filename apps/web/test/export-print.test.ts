@@ -13,6 +13,7 @@ describe('print model budgets', () => {
     expect(model.budgets.noteText).toBe('Spending is counted for 2026-03.');
     expect(model.budgets.rows).toEqual([
       {
+        key: expect.any(String),
         name: 'Whole group',
         amountText: '£\u202f60.00',
         spentText: '£\u202f70.00',
@@ -20,6 +21,7 @@ describe('print model budgets', () => {
         over: true,
       },
       {
+        key: expect.any(String),
         name: 'Food',
         amountText: '£\u202f50.00',
         spentText: '£\u202f40.00',

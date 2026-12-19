@@ -2,6 +2,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { PrivacyHint } from './PrivacyHint';
 import { Notice } from '../../components/Notice';
+import { focusTitle } from './scan-screen';
 
 interface CompareConsentProps {
   /** Photos that will be sent (already cut to what the server takes). */
@@ -21,7 +22,7 @@ export function CompareConsent({ photos, have, sentTo, onSend, onCancel }: Compa
   const c = t.scan.compare.consent;
   return (
     <section aria-labelledby="scan-title" className="scan" data-testid="compare-consent">
-      <PageHeader title={c.title} titleId="scan-title" titleFocusable />
+      <PageHeader title={c.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
         <PrivacyHint sentTo={sentTo} testId="compare-privacy" />
         <p>{c.count(photos)}</p>

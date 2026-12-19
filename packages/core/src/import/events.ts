@@ -1,4 +1,11 @@
-import { ClientEvent, type ExpenseCreatedPayload } from '@balance/schema';
+import { at } from '../lookup';
+import {
+  CategoryId,
+  ClientEvent,
+  MemberId,
+  RecurringBillId,
+  type ExpenseCreatedPayload,
+} from '@balance/schema';
 import { convertMinor } from '../fx';
 import { convertExpenseLines } from '../fx';
 import { SAME_CURRENCY_RATE } from '../fx';
@@ -112,8 +119,9 @@ interface EventContext<R extends SourceRow> {
   readonly runPayloads: Map<number, ExpenseCreatedPayload>;
 }
 
-const memberIdOf = (members: readonly PlannedMember[], index: number): string =>
-  members[index]?.memberId as string;
+/** The member ID of a column. Mapped and created columns always have one. */
+const memberIdOf = (members: readonly PlannedMember[], index: number): MemberId =>
+  MemberId.parse(at(members, index).memberId);
 
 function settlementEvent<R extends SourceRow>(
   ctx: EventContext<R>,
@@ -167,7 +175,7 @@ function expenseLines(
   const payers: MemberLine[] = [];
   const owed: MemberLine[] = [];
   e.paid.forEach((p, i) => {
-    const o = e.owed[i] as number;
+    const o = at(e.owed, i);
     if (p !== 0) payers.push({ member_id: memberIdOf(members, i), amount: p });
     if (o !== 0) owed.push({ member_id: memberIdOf(members, i), amount: o });
   });
@@ -182,7 +190,7 @@ function expenseEvent<R extends SourceRow>(
   e: NonNullable<BuiltRow<R>['expense']>,
   onSplit: (kind: 'equal' | 'exact') => void,
 ): void {
-  const b = ctx.built[k] as BuiltRow<R>;
+  const b = at(ctx.built, k);
   const run = ctx.runs.get(k);
   const { row } = b;
   const { base } = ctx;
@@ -201,18 +209,18 @@ function expenseEvent<R extends SourceRow>(
   const payload: ExpenseCreatedPayload = {
     title: e.title,
     expense_date: row.date,
-    category_id: ctx.categoryOf(row) as ExpenseCreatedPayload['category_id'],
+    category_id: CategoryId.parse(ctx.categoryOf(row)),
     amount: e.amount,
     currency: row.currency,
     rate,
     rate_source: row.currency !== base ? 'manual' : 'provider',
     base_amount: converted.base_amount,
-    payers: converted.payers as ExpenseCreatedPayload['payers'],
+    payers: converted.payers,
     split,
-    shares: converted.shares as ExpenseCreatedPayload['shares'],
+    shares: converted.shares,
     items: [],
     preset_id: null,
-    recurring_bill_id: (run?.billId ?? null) as ExpenseCreatedPayload['recurring_bill_id'],
+    recurring_bill_id: run === undefined ? null : RecurringBillId.parse(run.billId),
     occurrence_date: run?.occurrence ?? null,
     note: null,
   };
@@ -294,7 +302,7 @@ function rowEvents<R extends SourceRow>(
       if (b.transfer !== undefined) settlementEvent(ctx, b, b.transfer);
       else if (b.expense !== undefined) {
         expenseEvent(ctx, k, b.expense, (split) => {
-          rows[k] = { ...(rows[k] as PlannedRow), split };
+          rows[k] = { ...at(rows, k), split };
         });
       }
     } catch {
@@ -314,8 +322,8 @@ function billEvents<R extends SourceRow>(
   ctx: EventContext<R>,
   kept: readonly { readonly series: PlannedRepeat; readonly billId: string }[],
 ): void {
-  const at = ctx.sink.events.findIndex((e) => e.type !== 'member.added');
-  const rest = ctx.sink.events.splice(at === -1 ? ctx.sink.events.length : at);
+  const firstOther = ctx.sink.events.findIndex((e) => e.type !== 'member.added');
+  const rest = ctx.sink.events.splice(firstOther === -1 ? ctx.sink.events.length : firstOther);
   for (const { series, billId } of kept) {
     const payload = billPayload(
       series,
@@ -455,7 +463,7 @@ export function finishPlan<R extends SourceRow>(parts: PlanParts<R>): ImportPlan
   }
   const dates = parts.file.rows.map((r) => r.date).sort();
   const dateRange =
-    dates.length === 0 ? null : { from: dates[0] as string, to: dates[dates.length - 1] as string };
+    dates.length === 0 ? null : { from: at(dates, 0), to: at(dates, dates.length - 1) };
   const rows = previewRows(built);
   const repeats = repeatsOf(parts, dateRange?.to ?? '');
   const planOf = (

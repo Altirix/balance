@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { summarize, type Summary as SummaryResult, type SummaryRange } from '@balance/core';
+import { useState, type ReactNode } from 'react';
+import type { Summary as SummaryResult, SummaryRange } from '@balance/core';
 import { useGroupState } from '../../features/expenses/state';
 import { formatAmount } from '../../features/currency/format';
 import { todayOf } from '../../group/events';
@@ -13,9 +13,11 @@ import {
   rangeOfView,
   shapeOf,
   spanLine,
-  type PresetKey,
+  askedView,
+  isPresetKey,
   type RangeKey,
   type SummaryView,
+  summaryOf,
 } from '../../features/summary';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
@@ -57,7 +59,7 @@ export function Summary() {
   const state = useGroupState(groupId);
   const s = t.summary;
   // Another screen may open a view on top of this month (the By day card on wide Balances).
-  const asked = (useLocation().state as { open?: SummaryView } | null)?.open;
+  const asked = askedView(useLocation().state);
   const [trail, setTrail] = useState<readonly SummaryView[]>(() =>
     asked === undefined ? [START] : [START, asked],
   );
@@ -67,12 +69,12 @@ export function Summary() {
   const today = state ? todayOf(state) : '';
   const wide = useWide();
 
-  const range = useMemo(() => rangeOfView(view, today), [view, today]);
-  const result = useMemo(() => (state ? summarize(state, range) : null), [state, range]);
+  const range = rangeOfView(view, today);
+  const result = state ? summaryOf(state, range) : null;
   // A new period or a drill into a month, week or day fades the summary over (styles/motion.css).
   const show = (next: readonly SummaryView[]) => swapContent(() => setTrail(next));
   const pick = (key: RangeKey) =>
-    show([key === 'custom' ? defaultCustom(today) : { kind: 'preset', key: key as PresetKey }]);
+    show([isPresetKey(key) ? { kind: 'preset', key } : defaultCustom(today)]);
   const open = (next: SummaryView) => show([...trail, next]);
 
   const preset = view.kind === 'preset' ? view.key : null;
@@ -116,23 +118,7 @@ export function Summary() {
       ) : null}
 
       {/* Nothing in the range: offer this year (from this month) or everything. */}
-      {result?.count === 0 ? (
-        <EmptyState
-          icon={<ChartIcon className="icon" />}
-          title={s.emptyTitle}
-          action={
-            preset === 'all' ? undefined : (
-              <button
-                type="button"
-                className="button button--secondary"
-                onClick={() => pick(preset === 'thisMonth' ? 'thisYear' : 'all')}
-              >
-                {preset === 'thisMonth' ? s.emptyThisYear : s.emptyAll}
-              </button>
-            )
-          }
-        />
-      ) : null}
+      {result?.count === 0 ? <NothingInRange preset={preset} onPick={pick} /> : null}
 
       {state && result && result.count > 0 ? (
         <Report
@@ -141,6 +127,34 @@ export function Summary() {
         />
       ) : null}
     </section>
+  );
+}
+
+/** Nothing in the range: offer this year (from this month) or everything. */
+function NothingInRange({
+  preset,
+  onPick,
+}: {
+  preset: RangeKey | null;
+  onPick: (key: RangeKey) => void;
+}) {
+  const s = t.summary;
+  return (
+    <EmptyState
+      icon={<ChartIcon className="icon" />}
+      title={s.emptyTitle}
+      action={
+        preset === 'all' ? undefined : (
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => onPick(preset === 'thisMonth' ? 'thisYear' : 'all')}
+          >
+            {preset === 'thisMonth' ? s.emptyThisYear : s.emptyAll}
+          </button>
+        )
+      }
+    />
   );
 }
 
@@ -196,7 +210,7 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
         </Card>
       ) : view.kind === 'day' ? (
         <Card id="summary-expenses" title={t.common.expenses} className="summary-card">
-          <DayExpenses state={state} memberId={memberId} date={view.date} today={today} />
+          <DayExpenses state={state} memberId={memberId} date={view.date} />
         </Card>
       ) : (
         <Card id="summary-day" title={s.byDay} className="summary-card">

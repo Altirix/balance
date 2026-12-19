@@ -30,10 +30,15 @@ export function guardText(text: string): string {
   return FORMULA_STARTS.includes(text.charAt(0)) ? `'${text}` : text;
 }
 
-/** A text cell as it appears in the file: guarded, and quoted when RFC 4180 needs it. */
+/**
+ * A text cell as it appears in the file: guarded, and quoted when RFC 4180 needs it or when it
+ * holds `;` or a tab. Spreadsheets in many locales split a CSV file on `;` (or a tab), and an
+ * unquoted `x;=cmd` would then start a new cell with a formula. A quoted cell stays one cell
+ * whatever the separator is (review IP-5).
+ */
 export function csvField(text: string): string {
   const guarded = guardText(text);
-  return /[",\r\n]/.test(guarded) ? `"${guarded.replaceAll('"', '""')}"` : guarded;
+  return /[",;\t\r\n]/.test(guarded) ? `"${guarded.replaceAll('"', '""')}"` : guarded;
 }
 
 /**

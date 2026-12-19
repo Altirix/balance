@@ -1,7 +1,7 @@
 import { linkLayoutCoupons } from './checks';
 import type { LayoutLine, LayoutTaxGroup, LayoutTotals, ReceiptLayoutPage } from './layout-types';
 import { totalsOf } from './layout-types';
-import { key, nameRatio } from '@balance/core';
+import { at, key, nameRatio } from '@balance/core';
 import { amountReadings, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
 /*
@@ -42,11 +42,11 @@ function readingSimilarity(a: LayoutLine, b: LayoutLine): number {
 function vote<T>(values: readonly { value: T; weight: number }[], same: (a: T, b: T) => boolean) {
   const tally: { value: T; count: number; weight: number }[] = [];
   for (const v of values) {
-    const at = tally.find((t) => same(t.value, v.value));
-    if (at === undefined) tally.push({ value: v.value, count: 1, weight: v.weight });
+    const entry = tally.find((t) => same(t.value, v.value));
+    if (entry === undefined) tally.push({ value: v.value, count: 1, weight: v.weight });
     else {
-      at.count += 1;
-      at.weight = Math.max(at.weight, v.weight);
+      entry.count += 1;
+      entry.weight = Math.max(entry.weight, v.weight);
     }
   }
   tally.sort((a, b) => b.count - a.count || b.weight - a.weight);
@@ -94,7 +94,10 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   if (first === undefined) throw new Error('voteLines needs a line');
   if (lines.length === 1) return first;
   const weight = (l: LayoutLine): number => l.confidence ?? 0;
-  const best = [...lines].sort((a, b) => weight(b) - weight(a))[0] as LayoutLine;
+  const best = at(
+    [...lines].sort((a, b) => weight(b) - weight(a)),
+    0,
+  );
   // The sign: a minus is lost more often than one is made up.
   const negatives = lines.filter((l) => l.lineMinor < 0).length;
   const negative = negatives * 2 >= lines.length;
@@ -108,7 +111,7 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
     ),
     (a, b) => a === b,
   );
-  const top = amounts[0] as { value: number; count: number };
+  const top = at(amounts, 0);
   const second = amounts[1];
   const sign = negative ? -1 : 1;
   const lineMinor = sign * top.value;
@@ -148,23 +151,23 @@ function pairLines(a: readonly LayoutLine[], b: readonly LayoutLine[]): number[]
   const m = b.length;
   const score: Float64Array[] = [];
   for (let i = 0; i <= n; i += 1) score.push(new Float64Array(m + 1));
-  const at = (i: number, j: number): number => (score[i] as Float64Array)[j] ?? 0;
+  const scoreAt = (i: number, j: number): number => at(score, i)[j] ?? 0;
   const sim = a.map((x) => b.map((y) => readingSimilarity(x, y)));
   for (let i = 1; i <= n; i += 1) {
-    const row = score[i] as Float64Array;
+    const row = at(score, i);
     for (let j = 1; j <= m; j += 1) {
       const s = sim[i - 1]?.[j - 1] ?? 0;
-      const v = Math.max(at(i - 1, j), at(i, j - 1));
-      row[j] = s >= LINE_MATCH_MIN ? Math.max(v, at(i - 1, j - 1) + s) : v;
+      const v = Math.max(scoreAt(i - 1, j), scoreAt(i, j - 1));
+      row[j] = s >= LINE_MATCH_MIN ? Math.max(v, scoreAt(i - 1, j - 1) + s) : v;
     }
   }
   const out = new Array<number>(m).fill(-1);
   let i = n;
   let j = m;
   while (i > 0 && j > 0) {
-    const here = at(i, j);
-    if (here === at(i - 1, j)) i -= 1;
-    else if (here === at(i, j - 1)) j -= 1;
+    const here = scoreAt(i, j);
+    if (here === scoreAt(i - 1, j)) i -= 1;
+    else if (here === scoreAt(i, j - 1)) j -= 1;
     else {
       out[j - 1] = i - 1;
       i -= 1;
@@ -195,8 +198,9 @@ function settleColumn(
   sum: number | null,
 ): (number | null)[] {
   const top = cells.map((c) => c[0] ?? null);
-  if (sum === null || top.some((v) => v === null)) return top;
-  if ((top as number[]).reduce((a, b) => a + b, 0) === sum) return top;
+  const known = top.flatMap((v) => (v === null ? [] : [v]));
+  if (sum === null || known.length !== top.length) return top;
+  if (known.reduce((a, b) => a + b, 0) === sum) return top;
   let combos: number[][] = [[]];
   for (const c of cells) {
     const next: number[][] = [];
@@ -205,7 +209,7 @@ function settleColumn(
     combos = next;
   }
   const fits = combos.filter((combo) => combo.reduce((a, b) => a + b, 0) === sum);
-  return fits.length === 1 ? (fits[0] as number[]) : top;
+  return fits.length === 1 ? at(fits, 0) : top;
 }
 
 /** The field values most readings of the totals block gave. */
@@ -297,17 +301,17 @@ export function fuseReadings(
     const next: Member[][] = [];
     let gi = 0;
     reading.lines.forEach((line, j) => {
-      const at = pairs[j] ?? -1;
-      if (at < 0) {
+      const pair = pairs[j] ?? -1;
+      if (pair < 0) {
         // Not in the groups: a new group after the groups already passed.
         next.push([{ line, reading: r }]);
         return;
       }
-      for (; gi < at; gi += 1) next.push(groups[gi] as Member[]);
-      next.push([...(groups[at] as Member[]), { line, reading: r }]);
-      gi = at + 1;
+      for (; gi < pair; gi += 1) next.push(at(groups, gi));
+      next.push([...at(groups, pair), { line, reading: r }]);
+      gi = pair + 1;
     });
-    for (; gi < groups.length; gi += 1) next.push(groups[gi] as Member[]);
+    for (; gi < groups.length; gi += 1) next.push(at(groups, gi));
     groups = next;
   });
   const dropLonely = options.dropLonely !== false && readings.length >= 3;

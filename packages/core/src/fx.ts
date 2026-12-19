@@ -1,3 +1,4 @@
+import { at, defined, ownEntry } from './lookup';
 import { CodedError } from './money/errors';
 import {
   MAX_RATE_LENGTH,
@@ -260,14 +261,14 @@ export function convertMinor(
 }
 
 /** A payer or share line in the original currency. */
-export interface OriginalLine {
-  readonly member_id: string;
+export interface OriginalLine<Id extends string = string> {
+  readonly member_id: Id;
   readonly amount: number;
 }
 
 /** A payer or share line with its base amount, as stored on the expense. */
-export interface ConvertedLine {
-  readonly member_id: string;
+export interface ConvertedLine<Id extends string = string> {
+  readonly member_id: Id;
   readonly amount: number;
   readonly base_amount: number;
 }
@@ -279,11 +280,11 @@ export interface ConvertedLine {
  * mirror of the positive result. Requirements: lines sum to `amount` (not 0) and none has the
  * opposite sign; otherwise `LINES_INVALID`.
  */
-export function allocateBaseLines(
+export function allocateBaseLines<Id extends string>(
   amount: number,
   baseAmount: number,
-  lines: readonly OriginalLine[],
-): ConvertedLine[] {
+  lines: readonly OriginalLine<Id>[],
+): ConvertedLine<Id>[] {
   assertAmount(amount);
   assertAmount(baseAmount);
   if (amount === 0) throw new FxError('LINES_INVALID', 'amount is 0');
@@ -307,27 +308,27 @@ export function allocateBaseLines(
   return lines.map((line, i) => ({
     member_id: line.member_id,
     amount: line.amount,
-    base_amount: parts[i] as number,
+    base_amount: at(parts, i),
   }));
 }
 
 /** Inputs of `convertExpenseLines`. */
-export interface ConvertExpenseInput {
+export interface ConvertExpenseInput<Id extends string = string> {
   /** Expense total in minor units of `currency`. Negative for a refund. */
   readonly amount: number;
   readonly currency: string;
   readonly baseCurrency: string;
   /** Base units for 1 original unit. Must be "1" (by value) when the currencies are the same. */
   readonly rate: string | DecimalRate;
-  readonly payers: readonly OriginalLine[];
-  readonly shares: readonly OriginalLine[];
+  readonly payers: readonly OriginalLine<Id>[];
+  readonly shares: readonly OriginalLine<Id>[];
 }
 
 /** Base values of an expense: the total and every payer and share line. */
-export interface ConvertedExpense {
+export interface ConvertedExpense<Id extends string = string> {
   readonly base_amount: number;
-  readonly payers: ConvertedLine[];
-  readonly shares: ConvertedLine[];
+  readonly payers: ConvertedLine<Id>[];
+  readonly shares: ConvertedLine<Id>[];
 }
 
 /**
@@ -337,7 +338,9 @@ export interface ConvertedExpense {
  * splits need nothing more: their shares are ordinary share lines. Throws `RATE_INVALID` for a
  * rate other than 1 between equal currencies.
  */
-export function convertExpenseLines(input: ConvertExpenseInput): ConvertedExpense {
+export function convertExpenseLines<Id extends string>(
+  input: ConvertExpenseInput<Id>,
+): ConvertedExpense<Id> {
   const rate = typeof input.rate === 'string' ? parseRate(input.rate) : input.rate;
   if (input.currency === input.baseCurrency && rate.mantissa !== 10n ** BigInt(rate.scale)) {
     throw new FxError('RATE_INVALID', 'the rate between equal currencies must be 1');
@@ -411,11 +414,11 @@ function assertCurrencies(table: RateTable, from: string, to: string): void {
 /** Rate of `currency` against the pivot on `date`, or undefined when it was not published. */
 function pivotRate(table: RateTable, date: string, currency: string): DecimalRate | undefined {
   if (currency === table.pivot) return ONE;
-  if (!Object.hasOwn(table.days, date)) return undefined;
-  const day = table.days[date] as Readonly<Record<string, string>>;
-  if (!Object.hasOwn(day, currency)) return undefined;
+  const day = ownEntry(table.days, date);
+  const text = day === undefined ? undefined : ownEntry(day, currency);
+  if (text === undefined) return undefined;
   try {
-    return parseRate(day[currency] as string);
+    return parseRate(text);
   } catch (error) {
     if (error instanceof FxError) {
       throw new FxError('RATE_TABLE_INVALID', `${currency} on ${date}: ${error.message}`);
@@ -593,8 +596,8 @@ export function nearestCachedRate(
   const date = before ?? after;
   if (date === null) return null;
   const rate = crossRateOrNull(
-    pivotRate(table, date, from) as DecimalRate,
-    pivotRate(table, date, to) as DecimalRate,
+    defined(pivotRate(table, date, from), `${from} rate`),
+    defined(pivotRate(table, date, to), `${to} rate`),
   );
   return rate === null ? null : { rate, rateDate: date };
 }

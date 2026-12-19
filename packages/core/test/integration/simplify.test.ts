@@ -50,7 +50,8 @@ describe('whole-group history: simplification', () => {
         expect(greedy.length).toBeLessThanOrEqual(bound);
         expect(chosen.length).toBeLessThanOrEqual(bound);
         expect(exact.length).toBeLessThanOrEqual(greedy.length);
-        if (n <= 7) expect(exact.length).toBe(n - bruteForceMaxZeroSumGroups(values));
+        // Small groups: the exact plan is optimal, checked by brute force.
+        expect(n > 7 || exact.length === n - bruteForceMaxZeroSumGroups(values)).toBe(true);
         // Every transfer is between members who really owe and are owed.
         for (const t of chosen) {
           expect(t.amount).toBeGreaterThan(0);

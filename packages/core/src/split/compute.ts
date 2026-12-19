@@ -2,7 +2,13 @@ import type { Split, SplitMethod } from '@balance/schema';
 import { SplitError, type SplitErrorCode } from './errors';
 import { itemSplitFacts, type ItemAssignmentIssue, type ItemSplitInputs } from './item';
 import { SPLIT_HANDLERS } from './methods';
-import type { ShareLine, SplitContext, SplitHandler, SplitHandlerRegistry } from './types';
+import type {
+  ResolvedSplitContext,
+  ShareLine,
+  SplitContext,
+  SplitHandlerRegistry,
+  SplitInputsByMethod,
+} from './types';
 import {
   assertExpenseTotal,
   assertMembers,
@@ -15,6 +21,17 @@ import {
 
 function isSplitMethod(method: unknown, registry: SplitHandlerRegistry): method is SplitMethod {
   return typeof method === 'string' && Object.hasOwn(registry, method);
+}
+
+/** The handler of `method` on its inputs. Generic, so the handler and the inputs match. */
+function runHandler<M extends SplitMethod>(
+  registry: SplitHandlerRegistry,
+  method: M,
+  inputs: SplitInputsByMethod[M],
+  total: number,
+  context: ResolvedSplitContext,
+): ShareLine[] {
+  return registry[method](total, inputs, context);
 }
 
 /** Checks a handler result against section 2.3, so every method keeps the same guarantees. */
@@ -61,13 +78,12 @@ export function computeShares(
   registry: SplitHandlerRegistry = SPLIT_HANDLERS,
 ): ShareLine[] {
   assertExpenseTotal(total);
-  const method: unknown = (split as { method?: unknown }).method;
+  const method: string = split.method;
   if (!isSplitMethod(method, registry)) {
-    throw new SplitError('METHOD_UNKNOWN', `unknown split method ${String(method)}`);
+    throw new SplitError('METHOD_UNKNOWN', `unknown split method ${method}`);
   }
   const resolved = resolveContext(context);
-  const handler = registry[method] as SplitHandler<SplitMethod>;
-  const lines = handler(total, split.inputs as never, resolved);
+  const lines = runHandler(registry, method, split.inputs, total, resolved);
   assertShareLines(total, lines, resolved);
   return canonicalLines(lines);
 }

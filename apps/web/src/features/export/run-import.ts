@@ -1,6 +1,7 @@
 import type { ClientEvent } from '@balance/schema';
 import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
 import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
+import { inBackground } from '../../app/background';
 import { loadOutbox, queueOutbox, saveGroup, toStoredEvent } from '../../group/local';
 import { countWaiting, refreshPendingCount } from '../../sync/waiting';
 import { createSyncEngine, type RunResult } from '../../sync/engine';
@@ -99,7 +100,7 @@ export async function syncOutbox(
   };
   const { total, onProgress } = progress;
   const report = async () => onProgress(Math.max(0, total - (await tally()).waiting), total);
-  const timer = setInterval(() => void report(), PROGRESS_MS);
+  const timer = setInterval(() => inBackground(report()), PROGRESS_MS);
   try {
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
       if ((await countWaiting(groupId, db)) === 0) break;

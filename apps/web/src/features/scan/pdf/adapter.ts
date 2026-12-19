@@ -6,7 +6,9 @@ import {
   type PdfTextItem,
 } from '@balance/receipt-reader';
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import type { PdfDocument, PdfPageData } from './read';
+import { isRecord } from '../../../workers/owner-message';
+import { PDF_MAX_CANVAS_PIXELS, PDF_MAX_PAGE_TEXT_ITEMS } from './constants';
+import { PdfReadError, type PdfDocument, type PdfPageData } from './read';
 import type { RgbaPicture } from './tall';
 
 /*
@@ -25,6 +27,24 @@ interface PdfjsImage {
   readonly height: number;
   readonly kind?: number;
   readonly data?: ArrayLike<number>;
+}
+
+/** A decoded picture: a width and a height at least. */
+function isPdfjsImage(value: unknown): value is PdfjsImage {
+  return isRecord(value) && typeof value.width === 'number' && typeof value.height === 'number';
+}
+
+/** The first six numbers of a pdf.js transform as a matrix. */
+function matrixOf(list: readonly unknown[]): PdfMatrix {
+  const [a, b, c, d, e, f] = list.map(Number);
+  return [
+    a ?? Number.NaN,
+    b ?? Number.NaN,
+    c ?? Number.NaN,
+    d ?? Number.NaN,
+    e ?? Number.NaN,
+    f ?? Number.NaN,
+  ];
 }
 
 /** A picture the operator list paints: its id (or inline data) and where it lands. */
@@ -46,6 +66,34 @@ function multiply(m: readonly number[], n: readonly number[]): number[] {
   ];
 }
 
+type PaintOps = Pick<
+  PdfjsOps,
+  'save' | 'restore' | 'transform' | 'paintImageXObject' | 'paintInlineImageXObject'
+>;
+
+/** The picture one paint operator draws under the matrix `ctm`, or null when it draws none. */
+function paintOf(
+  fn: number,
+  args: readonly unknown[],
+  ops: PaintOps,
+  ctm: readonly number[],
+): Painted | null {
+  const ref = args[0];
+  const image = isPdfjsImage(ref) ? ref : null;
+  const size = fn === ops.paintImageXObject ? args : [null, image?.width, image?.height];
+  const pixelWidth = Number(size[1] ?? 0);
+  const pixelHeight = Number(size[2] ?? 0);
+  if (!(pixelWidth > 0 && pixelHeight > 0)) return null;
+  const painted = typeof ref === 'string' ? ref : image;
+  if (painted === null) return null;
+  // The unit square under the current matrix (no skew in receipts).
+  const [a = 0, , , d = 0, e = 0, f = 0] = ctm;
+  return {
+    ref: painted,
+    picture: { pixelWidth, pixelHeight, x: e, y: f, width: a, height: d },
+  };
+}
+
 /**
  * The pictures an operator list paints, with their drawn rectangle in page points: the current
  * matrix is followed through save, restore and transform.
@@ -53,36 +101,21 @@ function multiply(m: readonly number[], n: readonly number[]): number[] {
 export function paintedPictures(
   fnArray: readonly number[],
   argsArray: readonly unknown[],
-  ops: Pick<
-    PdfjsOps,
-    'save' | 'restore' | 'transform' | 'paintImageXObject' | 'paintInlineImageXObject'
-  >,
+  ops: PaintOps,
 ): Painted[] {
   let ctm = [1, 0, 0, 1, 0, 0];
   const stack: number[][] = [];
   const out: Painted[] = [];
   for (let i = 0; i < fnArray.length; i += 1) {
     const fn = fnArray[i];
-    const args = (argsArray[i] ?? []) as unknown[];
+    const raw = argsArray[i];
+    const args: readonly unknown[] = Array.isArray(raw) ? raw : [];
     if (fn === ops.save) stack.push(ctm);
     else if (fn === ops.restore) ctm = stack.pop() ?? ctm;
-    else if (fn === ops.transform) ctm = multiply(ctm, args as number[]);
+    else if (fn === ops.transform) ctm = multiply(ctm, args.map(Number));
     else if (fn === ops.paintImageXObject || fn === ops.paintInlineImageXObject) {
-      const ref = args[0];
-      const size =
-        fn === ops.paintImageXObject
-          ? args
-          : [null, (ref as PdfjsImage | null)?.width, (ref as PdfjsImage | null)?.height];
-      const pixelWidth = Number(size[1] ?? 0);
-      const pixelHeight = Number(size[2] ?? 0);
-      if (!(pixelWidth > 0 && pixelHeight > 0)) continue;
-      if (typeof ref !== 'string' && (ref === null || typeof ref !== 'object')) continue;
-      // The unit square under the current matrix (no skew in receipts).
-      const [a = 0, , , d = 0, e = 0, f = 0] = ctm;
-      out.push({
-        ref: ref as string | PdfjsImage,
-        picture: { pixelWidth, pixelHeight, x: e, y: f, width: a, height: d },
-      });
+      const painted = paintOf(fn, args, ops, ctm);
+      if (painted !== null) out.push(painted);
     }
   }
   return out;
@@ -92,28 +125,26 @@ function objectOf(page: PDFPageProxy, id: string): Promise<PdfjsImage | null> {
   const store = id.startsWith('g_') ? page.commonObjs : page.objs;
   return new Promise((resolve) => {
     try {
-      store.get(id, (data: unknown) => resolve((data ?? null) as PdfjsImage | null));
+      store.get(id, (data: unknown) => resolve(isPdfjsImage(data) ? data : null));
     } catch {
       resolve(null);
     }
   });
 }
 
-/** Text items with the fields `ocrPageFromTextItems` reads. Marked content items are left out. */
+/**
+ * Text items with the fields `ocrPageFromTextItems` reads. Marked content items are left out, and
+ * items past `PDF_MAX_PAGE_TEXT_ITEMS` are not read.
+ */
 function textItems(items: readonly unknown[]): PdfTextItem[] {
   const out: PdfTextItem[] = [];
-  for (const raw of items) {
-    const item = raw as {
-      str?: unknown;
-      transform?: unknown;
-      width?: unknown;
-      height?: unknown;
-      dir?: unknown;
-    };
+  for (const raw of items.slice(0, PDF_MAX_PAGE_TEXT_ITEMS)) {
+    if (!isRecord(raw)) continue;
+    const item = raw;
     if (typeof item.str !== 'string' || !Array.isArray(item.transform)) continue;
     out.push({
       str: item.str,
-      transform: item.transform.slice(0, 6) as unknown as PdfMatrix,
+      transform: matrixOf(item.transform),
       width: typeof item.width === 'number' ? item.width : 0,
       ...(typeof item.height === 'number' ? { height: item.height } : {}),
       ...(typeof item.dir === 'string' ? { dir: item.dir } : {}),
@@ -160,7 +191,7 @@ export function pdfjsDocument(
               ? upright
               : page.getViewport({ scale, rotation });
           return {
-            transform: v.transform.slice(0, 6) as unknown as PdfMatrix,
+            transform: matrixOf(v.transform),
             width: v.width,
             height: v.height,
           };
@@ -170,6 +201,10 @@ export function pdfjsDocument(
     async render(index, view) {
       const { page } = await load(index);
       const viewport = page.getViewport({ scale: view.scale, rotation: view.rotation });
+      // A page box can be any size: no canvas larger than the cap is made.
+      if (!(viewport.width * view.height <= PDF_MAX_CANVAS_PIXELS)) {
+        throw new PdfReadError('damaged');
+      }
       return render(page, viewport, view.top, view.height);
     },
     async picture(index): Promise<RgbaPicture | null> {

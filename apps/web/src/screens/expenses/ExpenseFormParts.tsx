@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseErrors } from './expense-form-model';
-import type { SplitFooter } from './split-card-model';
+import type { SplitFooter } from '../../components/form/split-card-model';
 import { FieldError } from '../../components/Notice';
 
 /*

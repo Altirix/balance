@@ -10,12 +10,22 @@ import {
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import { normalizeLabel, type MemberPeriod } from '@balance/schema';
+import { MAX_MEMBER_NAME_LENGTH, normalizeLabel, type MemberPeriod } from '@balance/schema';
+import { setSelectedMember } from '../db/identity';
+import { useLiveQuery } from '../db/live';
+import { dateInZone, deviceTimeZone } from '../group/events';
+import { activeMembers, loadState, type MemberChoice } from '../group/local';
+import { nameProblem } from '../group/name-check';
+import { saveMember, type Who } from '../group/queue';
 
 /**
- * The roster on this device (F06, D30): what the list shows for each member, and the period
- * changes the member screen plans with core before it asks to confirm them.
+ * The roster on this device (F06, D30): what the list shows for each member, the period changes
+ * the member screen plans with core before it asks to confirm them, and the changes it saves.
  */
+
+export { activeMembers, addMeToGroup, memberTones, type MemberChoice } from '../group/local';
+export { nameKey } from '../group/name-check';
+export { addMember } from '../group/queue';
 
 export type MemberStatus =
   | { kind: 'archived' }
@@ -106,4 +116,47 @@ export function filterByName<T>(
 ): T[] {
   const wanted = query.trim().toLocaleLowerCase();
   return items.filter((item) => nameOf(item).toLocaleLowerCase().includes(wanted));
+}
+
+/** Why a typed member name cannot be used, or null. */
+export const memberNameProblem = (name: string) => nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+
+/** Renames a member; the payment details stay. */
+export const renameMember = (who: Who, member: MemberRecord, name: string) =>
+  saveMember(who, member, {
+    type: 'member.updated',
+    payload: { name, payment_handles: member.data.payment_handles },
+  });
+
+/** Saves the active periods of a member after its review step. */
+export const changePeriods = (who: Who, member: MemberRecord, periods: MemberPeriod[]) =>
+  saveMember(who, member, { type: 'member.period_changed', payload: { periods } });
+
+/** Archives a member gone for good (D30). */
+export const archiveMember = (who: Who, member: MemberRecord) =>
+  saveMember(who, member, { type: 'member.archived', payload: { reason: 'manual' } });
+
+/** Brings an archived member back. */
+export const restoreMember = (who: Who, member: MemberRecord) =>
+  saveMember(who, member, { type: 'member.restored', payload: {} });
+
+/** This device is now `memberId` in the group. */
+export const chooseMember = (groupId: string, memberId: string) =>
+  setSelectedMember(groupId, memberId);
+
+/** The members "Who are you" offers, with today in the group's time zone. */
+export interface MemberChoices {
+  today: string;
+  members: MemberChoice[];
+}
+
+async function readChoices(groupId: string): Promise<MemberChoices> {
+  const state = await loadState(groupId);
+  const today = dateInZone(state.group?.data.time_zone ?? deviceTimeZone());
+  return { today, members: activeMembers(state, today) };
+}
+
+/** The members of a group that this device can be, live. Undefined while they load. */
+export function useMemberChoices(groupId: string): MemberChoices | undefined {
+  return useLiveQuery(() => readChoices(groupId), [groupId]);
 }

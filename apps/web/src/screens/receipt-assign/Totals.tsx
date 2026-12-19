@@ -53,7 +53,7 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
   const open = view.unassigned.length;
   // A receipt with tax codes, or with prices that include tax, shows net and tax for everyone.
   const taxed = view.receiptTax.tax > 0 && (view.taxGroups.length > 0 || view.taxIncluded);
-  const taxOf = new Map(view.memberTaxes.map((x) => [x.member_id as string, x]));
+  const taxOf = new Map<string, TaxParts>(view.memberTaxes.map((x) => [x.member_id, x]));
   return (
     <section aria-labelledby="assign-totals-title" className="assign-totals">
       <h2 id="assign-totals-title">{s.totalsHeading}</h2>

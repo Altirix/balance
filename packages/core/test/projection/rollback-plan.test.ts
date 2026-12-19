@@ -17,6 +17,7 @@ import {
   type ProjectionState,
   type RollbackPlan,
 } from '../../src/index';
+import { thrownBy } from '../support/errors';
 import { fcParams } from '../support/fc-config';
 import {
   body,
@@ -176,13 +177,9 @@ describe('what cannot be rolled back', () => {
     ).toBe('TARGET_NOT_FOUND');
     expect(rollbackBlockReason(log.state, v2)).toBe('NO_CHANGE');
     expect(rollbackBlockReason(log.state, v1)).toBeNull();
-    try {
-      planRollback(log.state, v2);
-      expect.unreachable();
-    } catch (error) {
-      expect((error as ProjectionError).code).toBe('ROLLBACK_TARGET_INVALID');
-      expect((error as ProjectionError).message).toContain('NO_CHANGE');
-    }
+    const error = thrownBy(() => planRollback(log.state, v2), ProjectionError);
+    expect(error.code).toBe('ROLLBACK_TARGET_INVALID');
+    expect(error.message).toContain('NO_CHANGE');
   });
 
   it('refuses a version that a batch rollback made (not a direct version)', () => {
@@ -335,10 +332,9 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
         const ev = log.events.find((x) => x.id === revision.record.lastEventId)!;
         const target = { id: ev.id, entity_type: ev.entity_type, entity_id: id };
         const reason = rollbackBlockReason(log.state, target);
-        if (reason !== null) {
-          expect(['NO_CHANGE', 'NOT_ROLLBACKABLE', 'REFUND_RULES']).toContain(reason);
-          return;
-        }
+        // A blocked target has one of the known reasons.
+        expect([null, 'NO_CHANGE', 'NOT_ROLLBACKABLE', 'REFUND_RULES']).toContain(reason);
+        if (reason !== null) return;
         const before = computeBalances(log.state);
         const plan = planRollback(log.state, target);
         const stored = send(log, plan);

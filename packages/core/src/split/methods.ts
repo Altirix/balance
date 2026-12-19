@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { BASIS_POINTS_TOTAL, MAX_WEIGHT_THOUSANDTHS } from '@balance/schema';
 import { allocate } from '../money/allocate';
 import { SplitError } from './errors';
@@ -28,7 +29,7 @@ function allocateLines<P extends { member_id: ShareLine['member_id'] }>(
 ): ShareLine[] {
   const ids = participants.map((p) => p.member_id);
   const parts = allocate(total, ids, participants.map(weightOf));
-  return participants.map((p, i) => ({ member_id: p.member_id, amount: parts[i] as number }));
+  return participants.map((p, i) => ({ member_id: p.member_id, amount: at(parts, i) }));
 }
 
 /** Equal split: weight 1 for each participant (section 2.2). */

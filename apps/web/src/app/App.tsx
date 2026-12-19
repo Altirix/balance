@@ -1,26 +1,18 @@
-import { useEffect, useState } from 'react';
-import { createBrowserRouter, RouterProvider, type Router } from './router';
-import { watchLinkToken } from './link-token';
-import { watchOnline } from '../state/sync-status';
+import { useSyncExternalStore } from 'react';
+import { RouterProvider, type Router } from './router';
 import { ErrorBoundary } from './ErrorBoundary';
-import { routes } from './routes';
-import { screensReady } from './lazy';
+import { watchOnline } from '../state/sync-status';
 
-/** Root component. Pass a router in tests (memory router); the browser router is the default. */
-export function App({ router }: { router?: Router }) {
-  const [browserRouter] = useState<Router | undefined>(() =>
-    router ? undefined : createBrowserRouter(routes, { ready: screensReady }),
-  );
+/** Follows the browser's online and offline events while the app is mounted. */
+const followOnline = () => watchOnline();
+const nothing = () => null;
 
-  useEffect(() => watchOnline(), []);
-
-  const active = router ?? browserRouter;
-
-  // A group link opened while the app runs: show the join screen again.
-  useEffect(() => watchLinkToken(() => void active?.navigate('/g', { replace: true })), [active]);
-  return active ? (
+/** Root component: the router (the browser's in main.tsx, a memory router in tests). */
+export function App({ router }: { router: Router }) {
+  useSyncExternalStore(followOnline, nothing, nothing);
+  return (
     <ErrorBoundary>
-      <RouterProvider router={active} />
+      <RouterProvider router={router} />
     </ErrorBoundary>
-  ) : null;
+  );
 }

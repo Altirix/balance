@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { formatDayShort, formatMonth, formatPercent, rangeFor } from '../src/features/summary';
-import { longDay } from '../src/screens/expenses/MonthCalendar';
+import { longDay } from '../src/components/form/MonthCalendar';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';

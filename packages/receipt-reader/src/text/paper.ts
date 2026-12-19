@@ -22,6 +22,7 @@
  * Every step is linear in the pixels, or close (the sorts are of small cells).
  */
 
+import { at } from '@balance/core';
 import type { GreyImage } from './image';
 
 /** Otsu threshold of values 0 to 255: the split with the largest between-class variance. */
@@ -346,9 +347,9 @@ export function balancedGrey(
   // Blue minus red after the white balance, in hundredths, for the pen search.
   const blue = removeInk ? new Int8Array(width * height) : null;
   for (let y = 0; y < height; y += 1) {
-    mapRow(maps[0] as (typeof maps)[number], cell, y, width, rowR);
-    mapRow(maps[1] as (typeof maps)[number], cell, y, width, rowG);
-    mapRow(maps[2] as (typeof maps)[number], cell, y, width, rowB);
+    mapRow(at(maps, 0), cell, y, width, rowR);
+    mapRow(at(maps, 1), cell, y, width, rowG);
+    mapRow(at(maps, 2), cell, y, width, rowB);
     for (let x = 0; x < width; x += 1) {
       const i = (y * width + x) * 4;
       const r = Math.min(1, (rgba[i] ?? 0) / (rowR[x] ?? 255));
@@ -396,7 +397,9 @@ function removePen(
     const v = data[n] ?? 255;
     return (blue[n] ?? 0) >= weak && v > PRINT_DARK && v < PAPER_LIGHT;
   };
-  while (stack.length > 0) markAround(stack.pop() as number, mark, soft, width, height, stack);
+  for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
+    markAround(k, mark, soft, width, height, stack);
+  }
   for (let k = 0; k < data.length; k += 1) if (mark[k] === 1) data[k] = 255;
 }
 

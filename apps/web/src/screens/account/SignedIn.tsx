@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
 import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -21,6 +21,7 @@ import {
 } from '../../features/account/account';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
+import { useAsyncEffect } from '../../features/layout/task';
 import { useStep, type AccountView } from './parts';
 import { LinkOnlyNotice, SsoSection } from './Sso';
 
@@ -72,17 +73,15 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
   const steps: Record<Step, () => void> = {
     show: () => onView({ kind: 'show' }),
     scan: () => onView({ kind: 'scan' }),
-    renew: () => void run(async () => onCode(await renewRecovery())),
-    signOut: () => void run(signOut),
+    renew: () => run(async () => onCode(await renewRecovery())),
+    signOut: () => run(signOut),
     delete: () => setAsking(true),
   };
 
-  useEffect(() => {
-    void run(async () => setAccount(await readAccount()));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once when the view opens
-  }, []);
+  // Read once when the view opens.
+  useAsyncEffect(() => run(async () => setAccount(await readAccount())), []);
 
-  const add = () => void run(async () => setAccount(await addPasskey(t.common.thisDevice)));
+  const add = () => run(async () => setAccount(await addPasskey(t.common.thisDevice)));
   // SSO (D57): an SSO-only server hides what no longer signs in there. An account that moved to
   // SSO only shows no passkey card until it adds one again, and gets no new recovery code.
   const only = sso?.only === true;
@@ -136,7 +135,7 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
                     className="split-line__remove"
                     disabled={busy}
                     aria-label={a.passkeys.removeLabel(key.label)}
-                    onClick={() => void run(async () => setAccount(await removePasskey(key.id)))}
+                    onClick={() => run(async () => setAccount(await removePasskey(key.id)))}
                   >
                     <CloseIcon className="icon" />
                   </button>

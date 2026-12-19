@@ -1,8 +1,9 @@
 # Balance self-host stack: database, object storage, API, recurring bill worker, and the web edge.
 # All settings come from the env files in ../config. No secrets here.
 #
-# This file and deploy/Dockerfile were written on a machine with no Docker daemon. The images were
-# never built and the stack was never started. See deploy/README.md.
+# The Deploy smoke workflow (.github/workflows/deploy-smoke.yml) builds the images and starts this
+# stack nightly and in each release. Until its first run on main, the full stack had never been
+# started. See "Status" in deploy/README.md.
 #
 # Networks: "edge" holds Caddy and the API, and is their way out (ACME, the optional scan and SSO
 # providers). "backend" holds everything but Caddy and is internal: it has no route out, so
@@ -12,7 +13,16 @@
 
 name: balance
 
+# Docker's default log driver keeps every line forever. Each long running service keeps at most
+# three files of 10 MB.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 x-hardened: &hardened
+  logging: *logging
   restart: unless-stopped
   init: true
   read_only: true
@@ -44,12 +54,13 @@ services:
     command:
       - |
         [ "$$BALANCE_ENV" = development ] && exit 0
-        case "$$POSTGRES_PASSWORD$$MINIO_ROOT_PASSWORD$$MINIO_APP_PASSWORD" in
+        case "$$POSTGRES_PASSWORD$${APP_DB_PASSWORD:-}$$MINIO_ROOT_PASSWORD$$MINIO_APP_PASSWORD" in
           *[Cc]hange-[Mm]e*) echo 'An env file still has a placeholder password. Set real ones.' >&2; exit 1 ;;
         esac
 
   postgres:
     image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    logging: *logging
     env_file: ../config/postgres.env
     restart: unless-stopped
     # The entry point starts as root, fixes the owner of the data folder and drops to the
@@ -86,6 +97,7 @@ services:
   # This tag has no digest yet (F9). See "Update the pinned images" in deploy/README.md.
   minio:
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    logging: *logging
     command: server /data --console-address ":9001"
     env_file: ../config/minio.env
     restart: unless-stopped
@@ -132,6 +144,48 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Runs once and exits, after `migrate`. As the owner of the schema (POSTGRES_USER) it makes the
+  # role APP_DB_USER of config/postgres.env, which the API and the worker connect as: no superuser,
+  # owner of nothing, rights on rows only (deploy/postgres/app-role.sql). Safe to run again: it
+  # sets the password of the file and grants the same rights to every table there is. With no
+  # APP_DB_USER it changes nothing and the API and the worker keep the DATABASE_URL they have
+  # (an older config/postgres.env; deploy/README.md, "Database roles").
+  db-roles:
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    env_file: ../config/postgres.env
+    environment:
+      PGHOST: postgres
+    user: '70:70'
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        set -eu
+        if [ -z "$${APP_DB_USER:-}" ]; then
+          echo 'No APP_DB_USER in config/postgres.env: the API and the worker keep their DATABASE_URL. See "Database roles" in deploy/README.md.' >&2
+          exit 0
+        fi
+        if [ "$$APP_DB_USER" = "$$POSTGRES_USER" ] || [ -z "$${APP_DB_PASSWORD:-}" ]; then
+          echo 'APP_DB_USER must differ from POSTGRES_USER, and APP_DB_PASSWORD must be set.' >&2
+          exit 1
+        fi
+        PGPASSWORD="$$POSTGRES_PASSWORD" psql -q -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /etc/balance/app-role.sql
+        echo "database role $$APP_DB_USER ready"
+    volumes:
+      - ./postgres/app-role.sql:/etc/balance/app-role.sql:ro
+    restart: 'no'
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks: [backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   # Runs once and exits (M3 security review, S13). With the MinIO root login it makes the
   # attachment bucket, a policy that allows only that bucket, and the user MINIO_APP_USER with the
@@ -213,6 +267,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      db-roles:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       minio:
@@ -253,6 +309,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      db-roles:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       # Start order only. A store that is down never stops the bills: the clean up logs a code
@@ -272,9 +330,10 @@ services:
 
   # Caddy: TLS, the built web app, and the /v1 proxy to the API (config/Caddyfile).
   # The only service with published ports. Host 80 and 443 map to 8080 and 8443 in the container.
-  # 443/udp is HTTP/3.
+  # No HTTP/3 (config/Caddyfile), so no UDP port.
   web:
     image: balance-web:${BALANCE_VERSION:-local}
+    logging: *logging
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -297,7 +356,6 @@ services:
     ports:
       - '80:8080'
       - '443:8443'
-      - '443:8443/udp'
     volumes:
       # Certificates and the ACME account. Back this volume up.
       - caddydata:/data

@@ -1,13 +1,14 @@
 import { canvasPng, rgbaPng, releaseCanvas } from '../canvas';
-import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
-import { pdfjsDocument } from './adapter';
+import type { PageViewport, PDFPageProxy } from 'pdfjs-dist';
 import { PDF_ASSET_BASE } from './constants';
-import { PdfReadError, type PdfDeps, type PdfDocument } from './read';
+import { openPdfjs } from './open';
+import type { PdfDeps, PdfDocument } from './read';
 
 /*
  * pdf.js in the app. Loaded with a dynamic import at the first PDF, so
- * the entry chunk does not grow. Its worker is a module worker of the app's own origin, and its
- * data files (standard fonts, character maps, image decoders) come from `PDF_ASSET_BASE` on the
+ * the entry chunk does not grow. Each document gets a module worker of the app's own origin,
+ * ended with the document (or at once when it runs over its bounds, `open.ts`), and its data
+ * files (standard fonts, character maps, image decoders) come from `PDF_ASSET_BASE` on the
  * same origin, cached on first use like the OCR files. Set for the strict CSP: no font faces
  * (glyphs are drawn as paths), no system fonts, no scripting, no XFA, no text layer or viewer
  * DOM. A page is only ever drawn to a canvas, one strip at a time, and the canvas is let go.
@@ -16,17 +17,9 @@ import { PdfReadError, type PdfDeps, type PdfDocument } from './read';
 type Pdfjs = typeof import('pdfjs-dist');
 
 let loaded: Promise<Pdfjs> | null = null;
-let worker: Worker | null = null;
 
 async function library(): Promise<Pdfjs> {
-  loaded ??= import('pdfjs-dist').then((pdfjs) => {
-    worker ??= new Worker(new URL('./pdf.worker.ts', import.meta.url), {
-      type: 'module',
-      name: 'pdfjs',
-    });
-    pdfjs.GlobalWorkerOptions.workerPort = worker;
-    return pdfjs;
-  });
+  loaded ??= import('pdfjs-dist');
   try {
     return await loaded;
   } catch (error) {
@@ -62,34 +55,26 @@ async function renderStrip(
   }
 }
 
-/** Opens a PDF with pdf.js. Throws `PdfReadError` for a locked or damaged file. */
-async function openPdf(bytes: Uint8Array): Promise<PdfDocument> {
+/**
+ * Opens a PDF with pdf.js in a worker of its own. Throws `PdfReadError` for a locked or damaged
+ * file, one that runs over its bounds, or an abort.
+ */
+async function openPdf(bytes: Uint8Array, signal?: AbortSignal): Promise<PdfDocument> {
   const pdfjs = await library();
-  const task = pdfjs.getDocument({
-    data: bytes,
-    disableFontFace: true,
-    useSystemFonts: false,
-    isOffscreenCanvasSupported: false,
-    isImageDecoderSupported: false,
-    enableXfa: false,
-    stopAtErrors: false,
-    useWorkerFetch: true,
-    standardFontDataUrl: `${PDF_ASSET_BASE}standard_fonts/`,
-    cMapUrl: `${PDF_ASSET_BASE}cmaps/`,
-    wasmUrl: `${PDF_ASSET_BASE}wasm/`,
-    iccUrl: `${PDF_ASSET_BASE}iccs/`,
-    verbosity: 0,
+  const port = new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'pdfjs',
   });
-  // With no `onPassword`, a PDF that asks for a password fails with `PasswordException`: there
-  // is no password prompt. A PDF encrypted with an empty user password opens as any other.
-  let doc: PDFDocumentProxy;
-  try {
-    doc = await task.promise;
-  } catch (error) {
-    const name = (error as { name?: unknown } | null)?.name;
-    throw new PdfReadError(name === 'PasswordException' ? 'locked' : 'damaged');
-  }
-  return pdfjsDocument(doc, pdfjs.OPS, renderStrip);
+  const worker = pdfjs.PDFWorker.create({ port });
+  const endWorker = () => {
+    worker.destroy();
+    port.terminate();
+  };
+  return openPdfjs(
+    { pdfjs, assets: PDF_ASSET_BASE, worker, endWorker, render: renderStrip },
+    bytes,
+    signal,
+  );
 }
 
 export const browserPdf: PdfDeps = { open: openPdf, encode: rgbaPng };

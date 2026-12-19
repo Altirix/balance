@@ -226,6 +226,39 @@ describe('accounts with passkeys (D52)', () => {
     expect(old.status).toBe(403);
   });
 
+  it('drops pairing codes and approved device codes on a recovery (Fable review, A2)', async () => {
+    const a = await createAccount();
+    // Someone with the session mints a pairing code and approves a device code of their own.
+    const pair = signInCode();
+    expect((await post('/accounts/me/pair', { code: pair }, sessionHeader(a.session))).status).toBe(
+      200,
+    );
+    const code = signInCode();
+    const secret = newGroupToken();
+    expect((await post('/accounts/device-code', { code, secret, label: 'Phone' })).status).toBe(
+      200,
+    );
+    expect(
+      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+    ).toBe(200);
+    const recovered = await post('/accounts/recover', {
+      recovery_code: a.recovery,
+      new_recovery_code: recoveryCode(),
+      session: newGroupToken(),
+    });
+    expect(recovered.status).toBe(200);
+    // Neither gives a session any more.
+    expect((await post('/accounts/pair', { code: pair, session: newGroupToken() })).status).toBe(
+      403,
+    );
+    const claim = await post('/accounts/device-code/claim', {
+      code,
+      secret,
+      session: newGroupToken(),
+    });
+    expect(claim.status).toBe(403);
+  });
+
   it('adds a device with a one-use pairing code that runs out', async () => {
     const a = await createAccount();
     const code = signInCode();
@@ -558,6 +591,8 @@ describe('member resets (D52)', () => {
     const b = await linked(bob);
     const c = await linked(cy);
     const d = await linked(dee);
+    // Only members linked on an earlier day vote.
+    clock += 86_400_000;
     // Bob starts it and votes; 3 others, so 2 votes are needed.
     expect((await link(g, CREATOR, b.session, 'reset')).status).toBe(200);
     let row = (await view()).find((l) => l.member_id === CREATOR);
@@ -572,6 +607,38 @@ describe('member resets (D52)', () => {
     clock += 48 * 3_600_000;
     expect(await finish()).toBe(1);
     expect((await view()).map((l) => l.member_id)).not.toContain(CREATOR);
+  });
+
+  it('counts only members linked before the reset started (Fable review, A1)', async () => {
+    const ana = await linked(CREATOR);
+    const b = await linked(bob);
+    clock += 86_400_000;
+    // An admin who links made-up members on the day of the reset gets no votes from them.
+    const c = await linked(cy);
+    const d = await linked(dee);
+    expect((await link(g, CREATOR, b.session, 'reset')).status).toBe(200);
+    const row = (await view()).find((l) => l.member_id === CREATOR);
+    expect(row?.reset).toMatchObject({ kind: 'timed', needed: 0, voters: [] });
+    expect((await link(g, CREATOR, c.session, 'reset/vote')).status).toBe(403);
+    expect((await link(g, CREATOR, d.session, 'reset/vote')).status).toBe(403);
+    expect((await link(g, CREATOR, ana.session, 'reset/cancel')).status).toBe(200);
+  });
+
+  it('refuses a vote from a member linked after a vote reset started (Fable review, A1)', async () => {
+    await linked(CREATOR);
+    const b = await linked(bob);
+    const c = await linked(cy);
+    clock += 86_400_000;
+    expect((await link(g, CREATOR, b.session, 'reset')).status).toBe(200);
+    let row = (await view()).find((l) => l.member_id === CREATOR);
+    expect(row?.reset).toMatchObject({ kind: 'vote', needed: 2, voters: [bob], due_at: null });
+    // Dee is linked a day later: her vote does not count, and Cy's still does.
+    clock += 86_400_000;
+    const d = await linked(dee);
+    expect((await link(g, CREATOR, d.session, 'reset/vote')).status).toBe(403);
+    row = (await view()).find((l) => l.member_id === CREATOR);
+    expect(row?.reset).toMatchObject({ voters: [bob], due_at: null });
+    expect((await link(g, CREATOR, c.session, 'reset/vote')).status).toBe(200);
   });
 
   it('lets only the owner cancel', async () => {

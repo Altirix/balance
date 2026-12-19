@@ -1,4 +1,5 @@
 import type { SummaryRange } from '@balance/core';
+import { z } from 'zod/mini';
 import { t } from '../../i18n';
 import {
   dayOfMonth,
@@ -18,14 +19,29 @@ import {
  * What the Summary shows (gaps 86, 95): a period from the control, a custom range, or a month,
  * week or day opened from it. Opened views stack, so Back returns to the one before.
  */
-export type PresetKey = Exclude<RangeKey, 'custom' | 'lastMonth'>;
+const PRESET_KEYS = ['thisMonth', 'thisYear', 'all'] as const satisfies readonly RangeKey[];
+export type PresetKey = (typeof PRESET_KEYS)[number];
 
-export type SummaryView =
-  | { kind: 'preset'; key: PresetKey }
-  | { kind: 'custom'; from: string; to: string }
-  | { kind: 'month'; month: string }
-  | { kind: 'week'; from: string; to: string }
-  | { kind: 'day'; date: string };
+export const isPresetKey = (key: RangeKey): key is PresetKey =>
+  PRESET_KEYS.some((preset) => preset === key);
+
+const fromTo = { from: z.string(), to: z.string() };
+const SummaryViewSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('preset'), key: z.enum(PRESET_KEYS) }),
+  z.object({ kind: z.literal('custom'), ...fromTo }),
+  z.object({ kind: z.literal('month'), month: z.string() }),
+  z.object({ kind: z.literal('week'), ...fromTo }),
+  z.object({ kind: z.literal('day'), date: z.string() }),
+]);
+export type SummaryView = z.infer<typeof SummaryViewSchema>;
+
+const Asked = z.object({ open: SummaryViewSchema });
+
+/** The view another screen asks the Summary to open (router state `{ open }`), if any. */
+export function askedView(routerState: unknown): SummaryView | undefined {
+  const asked = Asked.safeParse(routerState);
+  return asked.success ? asked.data.open : undefined;
+}
 
 /**
  * The layout of a view: `days` is the day grid (a month, or a custom range up to two months),

@@ -53,9 +53,9 @@ export function isStorable(event: ClientEvent): boolean {
 export function sqlState(err: unknown): string | null {
   let cur: unknown = err;
   for (let depth = 0; depth < 4 && cur instanceof Error; depth += 1) {
-    const code = (cur as { code?: unknown }).code;
+    const code = 'code' in cur ? cur.code : undefined;
     if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
-    cur = (cur as { cause?: unknown }).cause;
+    cur = cur.cause;
   }
   return null;
 }

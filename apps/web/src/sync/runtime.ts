@@ -1,15 +1,8 @@
 import { liveQuery } from '../db/live';
-import { useCallback, useSyncExternalStore } from 'react';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/schema';
-import { createStore } from '../state/create-store';
-import { setRetryHandler } from '../state/sync-status';
-import {
-  createSyncEngine,
-  type EngineStatus,
-  type SyncEngine,
-  type SyncEngineOptions,
-} from './engine';
+import { activeEngine, setRetryHandler } from '../state/sync-status';
+import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
 import { kickUploads, withUploads } from '../features/attachments/queue';
 import { createRateHook } from './rates';
 
@@ -18,20 +11,6 @@ interface Key {
   groupId: string;
   token: string;
   grant: string | null;
-}
-
-/** The engine of the active group, or null. React reads it with `activeEngine.use()`. */
-export const activeEngine = createStore<SyncEngine | null>(null);
-
-/** Live status of the active group's engine, or null when sync is not running. */
-export function useSyncEngineStatus(): EngineStatus | null {
-  const engine = activeEngine.use();
-  const subscribe = useCallback(
-    (listener: () => void) => engine?.status.subscribe(listener) ?? (() => undefined),
-    [engine],
-  );
-  const get = () => engine?.status.get() ?? null;
-  return useSyncExternalStore(subscribe, get, get);
 }
 
 /**

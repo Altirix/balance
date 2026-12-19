@@ -1,4 +1,4 @@
-import { currencyExponent, isCurrencyCode, ReceiptError } from '@balance/core';
+import { at, currencyExponent, isCurrencyCode, ReceiptError } from '@balance/core';
 import { MAX_MINOR_AMOUNT, SCAN_MAX_ITEMS } from '@balance/schema';
 import {
   analyzeRow,
@@ -246,10 +246,10 @@ function codeWord(word: string): string | null {
 /** A quantity word: `1x`, `Ix`, `2X`, or a count followed by an `x` word. */
 function quantityAt(
   words: readonly string[],
-  at: number,
+  index: number,
 ): { quantity: number; width: number } | null {
-  const w = words[at] ?? '';
-  const next = words[at + 1] ?? '';
+  const w = words[index] ?? '';
+  const next = words[index + 1] ?? '';
   const count = (text: string): number | null => {
     if (text.length === 0 || text.length > 2) return null;
     let digits = '';
@@ -427,10 +427,10 @@ type LayoutRow =
 
 /** Reads a percent word ("20.00%", "0%") as basis points. */
 function percentWord(word: string): number | null {
-  const at = word.indexOf('%');
-  if (at <= 0) return null;
+  const percentAt = word.indexOf('%');
+  if (percentAt <= 0) return null;
   // The reader may print a zero as the letter O (`O%`, `2O%`).
-  const num = word.slice(0, at).replace(',', '.').replace(/[Oo]/g, '0');
+  const num = word.slice(0, percentAt).replace(',', '.').replace(/[Oo]/g, '0');
   let whole = '';
   let frac = '';
   let dot = false;
@@ -473,18 +473,18 @@ const WEIGHT_UNITS = ['kg', 'lb', 'g'];
  */
 function weightRow(words: readonly string[]): boolean {
   let weight = false;
-  let at = false;
+  let hasAt = false;
   for (let i = 0; i < words.length; i += 1) {
     const w = (words[i] ?? '').toLowerCase();
-    if (w === '@') at = true;
+    if (w === '@') hasAt = true;
     for (const unit of WEIGHT_UNITS) {
-      if (w.endsWith(`/${unit}`)) at = true;
+      if (w.endsWith(`/${unit}`)) hasAt = true;
       const glued =
         w.length > unit.length && w.endsWith(unit) && numberish(w.slice(0, -unit.length));
       if (glued || (w === unit && numberish(words[i - 1] ?? ''))) weight = true;
     }
   }
-  return weight && at;
+  return weight && hasAt;
 }
 
 /** Minor units a printed tax may be off from the rate times the net and still fit. */
@@ -510,8 +510,8 @@ function firstRate(words: readonly string[]): { at: number; rate: number } | nul
 }
 
 /** The one letter tax code in the two words before the rate, or null. */
-function codeBefore(words: readonly string[], at: number): string | null {
-  for (let i = at - 1; i >= 0 && i >= at - 2; i -= 1) {
+function codeBefore(words: readonly string[], end: number): string | null {
+  for (let i = end - 1; i >= 0 && i >= end - 2; i -= 1) {
     const w = words[i] ?? '';
     const c = w.length === 1 ? codeWord(w) : null;
     if (c !== null) return c;
@@ -529,7 +529,7 @@ interface GroupAmounts {
 /** Three amounts: one is the sum of the other two. */
 function threeAmounts(amounts: readonly number[]): GroupAmounts | null {
   if (amounts.length < 3) return null;
-  const [a, b, c] = amounts.slice(-3) as [number, number, number];
+  const [a = 0, b = 0, c = 0] = amounts.slice(-3);
   if (a + b === c) return { net: a, tax: b, gross: c };
   if (a + c === b) return { net: a, tax: c, gross: b };
   if (b + c === a) return { net: b, tax: c, gross: a };
@@ -539,7 +539,7 @@ function threeAmounts(amounts: readonly number[]): GroupAmounts | null {
 /** Two amounts: the tax is the rate of the net, in either order, or of the gross. */
 function twoAmounts(amounts: readonly number[], rate: number): GroupAmounts | null {
   if (amounts.length < 2) return null;
-  const [a, b] = amounts.slice(-2) as [number, number];
+  const [a = 0, b = 0] = amounts.slice(-2);
   if (rate === 0) return b === 0 ? { net: a, tax: 0, gross: a } : null;
   if (near(b, taxOn(a, rate), TAX_ROW_SLACK)) return { net: a, tax: b, gross: a + b };
   if (near(b, taxOn(a - b, rate), TAX_ROW_SLACK)) return { net: a - b, tax: b, gross: a };
@@ -550,7 +550,7 @@ function twoAmounts(amounts: readonly number[], rate: number): GroupAmounts | nu
 /** One amount: the net when the row is short (the tax column was not read). */
 function oneAmount(amounts: readonly number[], rate: number): GroupAmounts | null {
   if (amounts.length !== 1) return null;
-  const a = amounts[0] as number;
+  const a = at(amounts, 0);
   return rate === 0 ? { net: a, tax: 0, gross: a } : { net: a, tax: null, gross: null };
 }
 
@@ -564,16 +564,16 @@ function taxRow(
   const found = firstRate(words);
   // The rate is the second word (after the code), maybe after one junk word.
   if (found === null || found.at < 1 || found.at > 2) return null;
-  const { at, rate } = found;
+  const { at: rateIndex, rate } = found;
   const amounts: number[] = [];
-  for (const w of words.slice(at + 1)) {
+  for (const w of words.slice(rateIndex + 1)) {
     const p = readPriceWord(w, exponent, marks);
     if (p !== null && !p.negative) amounts.push(p.minor);
   }
   if (amounts.length === 0) return null;
   // "20% off 2.00" is no tax row, nor "1% 16.49 16.49 A" (an OCR "1x"): a tax row starts with
   // its code letter.
-  const code = codeBefore(words, at);
+  const code = codeBefore(words, rateIndex);
   if (code === null) return null;
   const read = threeAmounts(amounts) ?? twoAmounts(amounts, rate) ?? oneAmount(amounts, rate);
   if (read === null) return null;
@@ -1406,8 +1406,8 @@ class LayoutWalker {
   }
 
   private readRow(r: number): void {
-    const row = this.rows[r] as Row;
-    const read = this.withKeyword(r, this.reads[r] as LayoutRow);
+    const row = at(this.rows, r);
+    const read = this.withKeyword(r, at(this.reads, r));
     this.kinds[r] = read.t;
     // R6: the rows of a suggested tip block (`18% = 14.89`).
     if (this.inSuggest && row.text.includes('%')) return;
@@ -1554,11 +1554,11 @@ class LayoutWalker {
 
   /** Replaces fields of the last line and adds row `r` to its source lines. */
   private extendLast(fields: Partial<LayoutLine>, r: number): void {
-    const at = this.lines.length - 1;
-    const last = this.lines[at] as LayoutLine;
-    const row = this.rows[r] as Row;
+    const lastIndex = this.lines.length - 1;
+    const last = at(this.lines, lastIndex);
+    const row = at(this.rows, r);
     const sourceLines = [...last.sourceLines, ...row.lines];
-    this.lines[at] = {
+    this.lines[lastIndex] = {
       ...last,
       ...fields,
       sourceLines,
@@ -1599,20 +1599,17 @@ class LayoutWalker {
     if (last === undefined || r - last.row > NAME_REACH) return [];
     // Rows of one name follow one another.
     let from = names.length - 1;
-    while (
-      from > 0 &&
-      (names[from] as PendingName).row - (names[from - 1] as PendingName).row === 1
-    ) {
+    while (from > 0 && at(names, from).row - at(names, from - 1).row === 1) {
       from -= 1;
     }
     const run = names.slice(from);
     const inList = this.header || this.lines.length > 0;
     if (own === null) return this.namesOfUnnamed(r, read, run, inList);
     if (read.t !== 'line' || read.coded || last.row !== r - 1 || last.noise) return [];
-    const above = this.rows[last.row] as Row;
+    const above = at(this.rows, last.row);
     const lower = own[0] !== undefined && own[0] >= 'a' && own[0] <= 'z';
     const joins =
-      inList || (aligned(above, this.rows[r] as Row) && !headingAbove(above.text, own)) || lower;
+      inList || (aligned(above, at(this.rows, r)) && !headingAbove(above.text, own)) || lower;
     if (!joins) return [];
     return inList ? run.slice(-(MAX_NAME_ROWS - 1)) : run.slice(-1);
   }
@@ -1630,10 +1627,9 @@ class LayoutWalker {
       this.pairedNames = run.slice(1);
       return run.slice(0, 1);
     }
-    const row = this.rows[r] as Row;
+    const row = at(this.rows, r);
     const joins =
-      !run.some((n) => n.noise) &&
-      (inList || run.every((n) => aligned(this.rows[n.row] as Row, row)));
+      !run.some((n) => n.noise) && (inList || run.every((n) => aligned(at(this.rows, n.row), row)));
     return joins ? run : run.slice(-1);
   }
 
@@ -1716,7 +1712,7 @@ class LayoutWalker {
     const sourceLines: number[] = [];
     let confidence = row.confidence;
     for (const k of [...extraRows].sort((a, b) => a - b)) {
-      const extra = this.rows[k] as Row;
+      const extra = at(this.rows, k);
       sourceLines.push(...extra.lines);
       confidence = lowerConfidence(confidence, extra.confidence);
     }
@@ -1865,8 +1861,8 @@ function withWasPrices(lines: readonly LayoutLine[]): LayoutLine[] {
     const was = line.altLineMinor;
     if (was === null || line.lineMinor <= 0 || was <= line.lineMinor) return;
     let off = 0;
-    for (let k = i + 1; k < out.length && (out[k] as LayoutLine).lineMinor < 0; k += 1) {
-      off -= (out[k] as LayoutLine).lineMinor;
+    for (let k = i + 1; k < out.length && at(out, k).lineMinor < 0; k += 1) {
+      off -= at(out, k).lineMinor;
     }
     if (off === was - line.lineMinor) out[i] = { ...line, lineMinor: was, altLineMinor: null };
   });

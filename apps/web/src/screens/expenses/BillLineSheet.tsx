@@ -8,7 +8,7 @@ import type { CheckLine } from '../../features/bill-check/plan';
 import { amountToInputText } from '../../features/expenses/format';
 import { parseAmountText } from '../../features/expenses/money-input';
 import { t } from '../../i18n';
-import { DateRow, TextRow } from './DetailsCard';
+import { DateRow, TextRow } from '../../components/form/DetailsCard';
 
 const KINDS = ['charge', 'credit'] as const;
 type Kind = (typeof KINDS)[number];
@@ -34,7 +34,12 @@ export function BillLineSheet(props: BillLineSheetProps) {
   const s = t.billCheck.line;
   const uid = useId();
   const { rootRef, onKeyDown } = useModal<HTMLInputElement>(props.onClose, false);
-  const start = props.line ?? { kind: 'charge' as Kind, amount: 0, label: '', ...props.fallback };
+  const start: CheckLine = props.line ?? {
+    kind: 'charge',
+    amount: 0,
+    label: '',
+    ...props.fallback,
+  };
   const [kind, setKind] = useState<Kind>(start.kind);
   const [label, setLabel] = useState(start.label);
   const [amount, setAmount] = useState(

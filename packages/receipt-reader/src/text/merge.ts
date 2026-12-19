@@ -1,4 +1,4 @@
-import { currencyExponent, formatDecimalMinor, key } from '@balance/core';
+import { at, currencyExponent, formatDecimalMinor, key } from '@balance/core';
 import { EDGE_LINES, placePhoto, type ConsensusNode, type Placement, type Reading } from './align';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
@@ -87,9 +87,7 @@ function middle(place: LinePlace | null | undefined, aspect: number): number | n
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((x, y) => x - y);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[mid] as number)
-    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+  return sorted.length % 2 === 1 ? at(sorted, mid) : (at(sorted, mid - 1) + at(sorted, mid)) / 2;
 }
 
 /**
@@ -162,8 +160,8 @@ function receiptTotalsEnd(
     const y = page?.totalsEnd ?? null;
     const aspect = page?.aspect ?? null;
     if (y === null || aspect === null) continue;
-    const at = p.top + y * aspect;
-    if (best === null || at < best.at) best = { point: { page: p.page, y }, at };
+    const rowY = p.top + y * aspect;
+    if (best === null || rowY < best.at) best = { point: { page: p.page, y }, at: rowY };
   }
   return best === null ? null : best.point;
 }
@@ -266,8 +264,8 @@ function repairTableCode(
     .filter(([c, n]) => n >= TABLE_CODE_LINES && !tableCodes.includes(c) && c >= 'A' && c <= 'Z')
     .map(([c]) => c);
   if (lonelyTable.length !== 1 || lonelyLines.length !== 1) return totals;
-  const from = lonelyTable[0] as string;
-  const to = lonelyLines[0] as string;
+  const from = at(lonelyTable, 0);
+  const to = at(lonelyLines, 0);
   warnings.push({
     code: 'tax_table_code_repaired',
     message: `The tax table has a row with code ${from}, which no line has; the lines have code ${to}, which the table has not. The row is read as ${to}.`,
@@ -314,7 +312,7 @@ function deriveTotal(
  * photo made whole, and the better placed reading's place.
  */
 function combine(readings: readonly LayoutLine[], doubtful: boolean): LayoutLine {
-  const first = readings[0] as LayoutLine;
+  const first = at(readings, 0);
   if (readings.length === 1) return doubtful === first.doubtful ? first : { ...first, doubtful };
   const voted = voteLines(readings);
   // A name cut at the edge of a photo is a little shorter: then the longer reading wins. A much
@@ -363,7 +361,7 @@ function readingsOf(pages: readonly ReceiptLayoutPage[]) {
   const lines = pages.map((p, id) => p.lines.map((l) => onPage(l, id)));
   const cache = new Map<number, Float64Array>();
   const count = pages.length;
-  const line = (r: Reading): LayoutLine => (lines[r.page] as LayoutLine[])[r.index] as LayoutLine;
+  const line = (r: Reading): LayoutLine => at(at(lines, r.page), r.index);
   const similar = (a: Reading, b: Reading): number => {
     const nb = lines[b.page]?.length ?? 0;
     const k = a.page * count + b.page;
@@ -372,11 +370,11 @@ function readingsOf(pages: readonly ReceiptLayoutPage[]) {
       table = new Float64Array((lines[a.page]?.length ?? 0) * nb).fill(Number.NaN);
       cache.set(k, table);
     }
-    const at = a.index * nb + b.index;
-    let v = table[at] as number;
+    const pairIndex = a.index * nb + b.index;
+    let v = at(table, pairIndex);
     if (Number.isNaN(v)) {
       v = seamSimilarity(line(a), line(b));
-      table[at] = v;
+      table[pairIndex] = v;
     }
     return v;
   };
@@ -410,12 +408,12 @@ function placementsOf(
     m,
     (i, j) => {
       let best = Number.NEGATIVE_INFINITY;
-      for (const x of (nodes[i] as ConsensusNode).readings) {
+      for (const x of at(nodes, i).readings) {
         best = Math.max(best, r.similar(x, { page, index: j }));
       }
       return best;
     },
-    (i) => (nodes[i] as ConsensusNode).readings.length === 1,
+    (i) => at(nodes, i).readings.length === 1,
     weak ? Number.POSITIVE_INFINITY : ALTERNATIVE_MARGIN,
     max,
     (i) => seams.has(i),
@@ -480,7 +478,7 @@ class PlacementBuilder {
   }
 
   private match(nodeIndex: number, line: number): void {
-    const node = this.nodes[nodeIndex] as ConsensusNode;
+    const node = at(this.nodes, nodeIndex);
     this.matchedAt.push(this.out.length);
     this.out.push({
       readings: [...node.readings, { page: this.page, index: line }],
@@ -490,8 +488,8 @@ class PlacementBuilder {
 
   /** A line the consensus has and this photo has not, inside the shared part. */
   private skip(nodeIndex: number, line: number): void {
-    const node = this.nodes[nodeIndex] as ConsensusNode;
-    const only = node.readings[0] as Reading;
+    const node = at(this.nodes, nodeIndex);
+    const only = at(node.readings, 0);
     if (node.readings.filter((x) => !this.state.echoes.has(x.page)).length > 1) {
       this.out.push(node);
     } else if (this.atEdge(only) && !this.lineAtEdge(line)) this.dropped.push(only);
@@ -540,7 +538,7 @@ function applyPlacement(
   // photo that adds none may be the same view again, and confirms nothing.
   const echo = b.added === 0;
   if (!echo) {
-    for (const k of b.matchedAt) out[k] = { ...(out[k] as ConsensusNode), doubtful: false };
+    for (const k of b.matchedAt) out[k] = { ...at(out, k), doubtful: false };
   }
   return {
     echoes: echo ? new Set([...state.echoes, page]) : state.echoes,
@@ -572,19 +570,19 @@ function placeApart(
       highest.set(x.page, k);
     }
   });
-  let at = nodes.length;
+  let insertAt = nodes.length;
   if (pages[page]?.hasEnd !== true) {
-    const before = [...highest.keys()].filter((p) => p < page);
-    const after = [...lowest.keys()].filter((p) => p > page);
+    const before = [...highest].filter(([p]) => p < page).map(([, k]) => k);
+    const after = [...lowest].filter(([p]) => p > page).map(([, k]) => k);
     // After everything taken before it: a step back taken earlier does not pull it up.
-    if (before.length > 0) at = Math.max(...before.map((p) => highest.get(p) as number)) + 1;
-    else if (after.length > 0) at = Math.min(...after.map((p) => lowest.get(p) as number));
+    if (before.length > 0) insertAt = Math.max(...before) + 1;
+    else if (after.length > 0) insertAt = Math.min(...after);
   }
   const m = r.lines[page]?.length ?? 0;
   const own: ConsensusNode[] = [];
   for (let j = 0; j < m; j += 1) own.push({ readings: [{ page, index: j }], doubtful: false });
   return {
-    nodes: [...nodes.slice(0, at), ...own, ...nodes.slice(at)],
+    nodes: [...nodes.slice(0, insertAt), ...own, ...nodes.slice(insertAt)],
     score: state.score,
     dropped: state.dropped,
     echoes: state.echoes,
@@ -631,8 +629,8 @@ function markSeamCopies(nodes: readonly ConsensusNode[], r: Readings): Consensus
     for (let len = Math.min(MAX_REPEAT_RUN, k + 1, nodes.length - k - 1); len >= 1; len -= 1) {
       let all = true;
       for (let t = 0; t < len && all; t += 1) {
-        const a = nodes[k - len + 1 + t] as ConsensusNode;
-        const b = nodes[k + 1 + t] as ConsensusNode;
+        const a = at(nodes, k - len + 1 + t);
+        const b = at(nodes, k + 1 + t);
         all = r.nodeSimilar(a, b) >= LINE_MATCH_MIN;
       }
       if (all) {
@@ -641,7 +639,7 @@ function markSeamCopies(nodes: readonly ConsensusNode[], r: Readings): Consensus
       }
     }
     for (let t = 0; t < run; t += 1) {
-      const node = out[k + 1 + t] as ConsensusNode;
+      const node = at(out, k + 1 + t);
       if (node.readings.length === 1) out[k + 1 + t] = { ...node, doubtful: true };
     }
   }
@@ -774,11 +772,11 @@ function candidateMerges(
     null,
   );
   if (start === null) return states;
-  states = [placeApart(states[0] as MergeState, start, pages, r)];
+  states = [placeApart(at(states, 0), start, pages, r)];
   const left = new Set(withLines);
   left.delete(start);
   while (left.size > 0) {
-    const next = nextPhoto(states[0] as MergeState, left, r);
+    const next = nextPhoto(at(states, 0), left, r);
     const grown = states.flatMap((state) => growState(state, next, pages, r));
     grown.sort((a, b) => b.score - a.score);
     states = grown.slice(0, MAX_STATES);
@@ -843,8 +841,8 @@ function seamsOf(
   const seamPairs: ((readonly [number, number])[] | null)[] = [];
   const info: LayoutSeam[] = [];
   for (let k = 1; k < lineOrder.length; k += 1) {
-    const a = lineOrder[k - 1] as number;
-    const b = lineOrder[k] as number;
+    const a = at(lineOrder, k - 1);
+    const b = at(lineOrder, k);
     const pairs: [number, number][] = [];
     let score = 0;
     for (const node of chosen.nodes) {
@@ -949,10 +947,7 @@ export function mergeReceiptPages(
   const states = candidateMerges(withLines, pages, r);
 
   const settled = settleTotals(
-    mergeTotals(
-      withEmpty(photoOrder((states[0] as MergeState).nodes, withLines), empty, pages),
-      pages,
-    ),
+    mergeTotals(withEmpty(photoOrder(at(states, 0).nodes, withLines), empty, pages), pages),
     pages.flatMap((p) => p.lines),
     options,
   );
@@ -966,7 +961,7 @@ export function mergeReceiptPages(
     (a, b) =>
       b.ok - a.ok || b.state.score - a.state.score || b.result.lines.length - a.result.lines.length,
   );
-  const final = finished[0] as Finished;
+  const final = at(finished, 0);
   const chosen = final.state;
   const lineOrder = photoOrder(chosen.nodes, withLines);
   // Photos with no lines: the ones with totals go last, the others first.

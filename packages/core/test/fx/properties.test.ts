@@ -64,9 +64,10 @@ describe('fx properties (section 9)', () => {
         if (out === undefined) return;
         expect(sum(out.payers.map((l) => l.base_amount))).toBe(out.base_amount);
         expect(sum(out.shares.map((l) => l.base_amount))).toBe(out.base_amount);
-        for (const line of [...out.payers, ...out.shares]) {
-          if (line.amount === 0) expect(line.base_amount).toBe(0);
-          if (line.base_amount !== 0) expect(line.base_amount > 0).toBe(e.total.amount > 0);
+        const lines = [...out.payers, ...out.shares];
+        for (const line of lines.filter((l) => l.amount === 0)) expect(line.base_amount).toBe(0);
+        for (const line of lines.filter((l) => l.base_amount !== 0)) {
+          expect(line.base_amount > 0).toBe(e.total.amount > 0);
         }
       }),
       fcParams(),
@@ -150,7 +151,7 @@ describe('fx properties (section 9)', () => {
         const diff = BigInt(Math.abs(back - a));
         expect(2n * diff * num <= num + den).toBe(true);
         // When B has at least as many minor units per A unit, the round trip is exact.
-        if (num >= den) expect(back).toBe(a);
+        expect(num < den || back === a).toBe(true);
       }),
       fcParams(),
     );

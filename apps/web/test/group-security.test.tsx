@@ -14,7 +14,8 @@ import { SCAN_DRAFT_STORAGE_PREFIX } from '../src/features/scan/constants';
 import { buildGroupLink } from '../src/group/link';
 import { leaveGroupOnDevice, recoverCredentials, rotateLink, setPin } from '../src/group/security';
 import { en } from '../src/i18n/en';
-import { activeEngine, startSync } from '../src/sync/runtime';
+import { activeEngine } from '../src/state/sync-status';
+import { startSync } from '../src/sync/runtime';
 import { resetAll, expectHeading } from './helpers';
 import { FakeServer } from './sync/fake-server';
 import {

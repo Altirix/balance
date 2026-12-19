@@ -18,6 +18,30 @@ export const PDF_MAX_SCALE = 4;
 /** Most pixels of one rendered strip: the canvas memory of the scan stays small. */
 export const PDF_MAX_STRIP_PIXELS = 4_200_000;
 
+/*
+ * Bounds of every PDF the app opens (`open.ts`, review IP-1). A crafted PDF of 2 kB can ask for a
+ * picture of hundreds of megabytes or millions of drawing steps; a real receipt or bill is far
+ * inside these.
+ */
+
+/** Most pixels of one picture inside a PDF that pdf.js decodes (a larger one is left out). */
+export const PDF_MAX_IMAGE_PIXELS = 32 * 1024 * 1024;
+
+/**
+ * Most pixels of one canvas a page is drawn to: above the largest drawing (the full-screen view,
+ * 6 million) and under the 16.7 million phone browsers allow.
+ */
+export const PDF_MAX_CANVAS_PIXELS = 8_000_000;
+
+/** Most text items of one page that are read; a dense real page has a few thousand. */
+export const PDF_MAX_PAGE_TEXT_ITEMS = 20_000;
+
+/**
+ * Most time one call into pdf.js (open, read a page, draw a strip) may take before the document's
+ * worker is ended and the file counts as damaged.
+ */
+export const PDF_STEP_TIMEOUT_MS = 8_000;
+
 /** Most height over width of one rendered strip of a page. Most pages fit in one. */
 export const PDF_STRIP_ASPECT = 2;
 

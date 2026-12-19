@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { AddRow, Card, Row, Rows } from '../../components/Card';
 import { CloseIcon } from '../../components/icons';
@@ -18,7 +18,8 @@ import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { presetLine } from '../../features/presets';
 import { t } from '../../i18n';
 import PresetMenu from '../presets/PresetMenu';
-import { AddChips } from './AddChips';
+import { AddChips } from '../../components/form/AddChips';
+import { personChips } from '../../features/expenses/split-people';
 import { CountStepper } from './ItemSheet';
 import { DropdownPanel } from '../../components/Dropdown';
 
@@ -135,42 +136,27 @@ export function WhoHadIt(props: WhoHadItProps) {
           ))}
         </Rows>
       )}
-      {props.chips === true ? null : (
-        <AddPeople
-          addable={addable}
-          everyone={members.length}
-          tones={props.tones}
-          onAdd={(ids) => props.onPatch(withPeople(line, ids, order))}
-        />
+      {props.chips === true || addable.length === 0 ? null : (
+        <AddPeople>
+          <AddChips
+            people={personChips(addable, props.tones)}
+            everyone={members.length}
+            label={w.add}
+            lead={w.lead}
+            chipLabel={w.addOneLabel}
+            texts={{ title: w.title, lead: w.notHad, everyone: w.everyoneNot, foot: null }}
+            onAdd={(ids) => props.onPatch(withPeople(line, ids, order))}
+          />
+        </AddPeople>
       )}
     </Card>
   );
 }
 
-/** "Add a person", then a chip per person who did not have it. */
-function AddPeople(props: {
-  addable: readonly MemberOption[];
-  everyone: number;
-  tones: ReadonlyMap<string, number>;
-  onAdd: (ids: readonly string[]) => void;
-}) {
-  const w = t.assign.who;
+/** "Add a person", then the chips of the people who did not have it. */
+function AddPeople({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  if (props.addable.length === 0) return null;
-  if (!open) return <AddRow label={w.add} onClick={() => setOpen(true)} />;
-  return (
-    <AddChips
-      members={props.addable}
-      everyone={props.everyone}
-      counts={new Map()}
-      tones={props.tones}
-      label={w.add}
-      lead={w.lead}
-      chipLabel={w.addOneLabel}
-      texts={{ title: w.title, lead: w.notHad, everyone: w.everyoneNot, foot: null }}
-      onAdd={props.onAdd}
-    />
-  );
+  return open ? children : <AddRow label={t.assign.who.add} onClick={() => setOpen(true)} />;
 }
 
 /** The preset list: one tap shares the item as the preset splits. */

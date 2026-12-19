@@ -27,6 +27,8 @@ export async function openGroupStream(
     // The browser HTTP cache and the service worker never keep the stream.
     cache: 'no-store',
     signal,
+    // The stream stays open; the engine's own watchdog ends a silent one.
+    timeoutMs: null,
   });
   if (!response.ok) throw await refusal(response);
   const type = response.headers.get('Content-Type') ?? '';

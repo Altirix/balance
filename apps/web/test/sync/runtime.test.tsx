@@ -6,8 +6,9 @@ import { setActiveGroupId } from '../../src/db/identity';
 import { getDb } from '../../src/db/schema';
 import { en } from '../../src/i18n/en';
 import { getSyncStatus, requestRetry } from '../../src/state/sync-status';
-import { activeEngine, startSync } from '../../src/sync/runtime';
-import { SyncNotices } from '../../src/sync/SyncNotices';
+import { activeEngine } from '../../src/state/sync-status';
+import { startSync } from '../../src/sync/runtime';
+import { SyncNotices } from '../../src/app/SyncNotices';
 import { resetAll } from '../helpers';
 import {
   makeDevice,

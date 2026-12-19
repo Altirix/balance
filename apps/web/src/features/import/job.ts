@@ -7,6 +7,7 @@ import {
   PAYLOAD_STORAGE_RATIO,
 } from '@balance/schema';
 import { getGroup, groupAuth } from '../../api/client';
+import { isRecord } from '../../db/record';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { countWaiting } from '../../sync/waiting';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';
@@ -38,10 +39,11 @@ export async function saveJob(job: ImportJob, db: BalanceDb = getDb()): Promise<
 
 /** The unfinished job of a group, or null. A stored value that is not a job is ignored. */
 export async function loadJob(groupId: string, db: BalanceDb = getDb()): Promise<ImportJob | null> {
-  const value = (await db.meta.get(keyOf(groupId)))?.value as Partial<ImportJob> | null | undefined;
-  const commit = ClientEvent.safeParse(value?.commit);
+  const value = (await db.meta.get(keyOf(groupId)))?.value;
+  if (!isRecord(value)) return null;
+  const commit = ClientEvent.safeParse(value.commit);
   if (
-    value?.groupId !== groupId ||
+    value.groupId !== groupId ||
     typeof value.batchId !== 'string' ||
     !Array.isArray(value.eventIds) ||
     !commit.success ||
@@ -52,7 +54,7 @@ export async function loadJob(groupId: string, db: BalanceDb = getDb()): Promise
   return {
     groupId,
     batchId: value.batchId,
-    eventIds: value.eventIds.filter((id): id is string => typeof id === 'string'),
+    eventIds: value.eventIds.filter((id: unknown): id is string => typeof id === 'string'),
     commit: commit.data,
     expenses: Number(value.expenses ?? 0),
     settlements: Number(value.settlements ?? 0),

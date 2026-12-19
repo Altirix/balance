@@ -1,6 +1,6 @@
+import { ownEntry } from '../lookup';
 import type { ExpenseRecord, ProjectionState } from '../projection/state';
 import { liveRefunds } from './rules';
-import { ownEntry } from '../projection/records';
 
 /** Refund state of an expense that can have linked refunds (I29, D39). */
 export interface RefundStatus {

@@ -1,7 +1,8 @@
+import { at, defined, ownEntry } from '../../lookup';
 import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../../fx';
 import { normalizeRate } from '../../fx';
-import { balanceMismatch, currencyCheck, hasOwn, planMembers, startPlan } from '../common';
+import { balanceMismatch, currencyCheck, planMembers, startPlan } from '../common';
 import { issue, type SkipReason } from '../issues';
 import type { CurrencyCheck, ImportPlan, PlannedMember, SplitwiseImportOptions } from '../plan';
 import { settleUpCategoryEntityId } from './categories';
@@ -104,16 +105,17 @@ function planRates(
   const fileCurrencies = new Set(file.rows.map((r) => r.currency));
   const manual = new Map<string, string>();
   for (const code of [...fileCurrencies].sort()) {
-    if (code === base || !hasOwn(options.rates, code)) continue;
+    const rate = ownEntry(options.rates, code);
+    if (code === base || rate === undefined) continue;
     try {
-      manual.set(code, normalizeRate(options.rates[code] as string));
+      manual.set(code, normalizeRate(rate));
     } catch {
       out.blockers.push(issue('RATE_INVALID', `The rate for ${code} is not a usable decimal rate`));
     }
   }
   const requiredList = requiredSettleUpRates(file, base, useFileRates);
   for (const code of requiredList) {
-    if (!hasOwn(options.rates, code)) {
+    if (ownEntry(options.rates, code) === undefined) {
       out.blockers.push(issue('RATE_MISSING', `Rows in ${code} need a rate to the group currency`));
     }
   }
@@ -147,8 +149,8 @@ function rowLines(row: SettleUpRow, width: number): RowLines | null {
   const sign = row.type === 'income' && lines.total > 0 ? -1 : 1;
   const paid = new Array<number>(width).fill(0);
   const owed = new Array<number>(width).fill(0);
-  for (const p of lines.paid) paid[p.member] = (paid[p.member] as number) + sign * p.amount;
-  for (const o of lines.owed) owed[o.member] = (owed[o.member] as number) + sign * o.amount;
+  for (const p of lines.paid) paid[p.member] = at(paid, p.member) + sign * p.amount;
+  for (const o of lines.owed) owed[o.member] = at(owed, o.member) + sign * o.amount;
   return { adjusted: lines.adjusted, paid, owed, amount: sign * lines.total };
 }
 
@@ -161,8 +163,8 @@ function settleUpShape(row: SettleUpRow, width: number): RowShape | SkipReason {
   if (expense === null) return 'ZERO_COST';
   if (row.type !== 'transfer') return { expense };
   if (row.payers.length !== 1 || row.participants.length !== 1) return { expense, transfer: null };
-  const payer = row.payers[0] as number;
-  const receiver = row.participants[0] as number;
+  const payer = at(row.payers, 0);
+  const receiver = at(row.participants, 0);
   if (payer === receiver) return 'ZERO_NET';
   const { amount, adjusted } = expense;
   const transfer =
@@ -324,7 +326,7 @@ export function planSettleUpImport(file: SettleUpFile, options: SettleUpImportOp
     built,
     skipped,
     currencies,
-    rateOf: (row) => rateOf(rates, row) as string,
+    rateOf: (row) => defined(rateOf(rates, row), `${row.currency} rate`),
     categoryOf: (row) => settleUpCategoryEntityId(row.category),
     checkEvents: (events) => eventBalanceCheck(file, members, planned, codes, events, out),
   });

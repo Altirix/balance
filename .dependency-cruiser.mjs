@@ -70,6 +70,36 @@ export default {
       from: { path: pkg('apps/web') },
       to: { path: '^(apps/api|apps/worker|tools)/' },
     },
+    // Rule 4 of 0.6 (CONTRIBUTING.md): screens only display things. Screens and shared components
+    // read and write through a hook or function of the owning features/<domain>/, never the data
+    // layer itself. Type-only imports are allowed: they vanish at build. Hits from before the rule
+    // are listed in tools/ci/depcruise-known-violations.json (--ignore-known): that list may only
+    // shrink (pnpm rules:check). Never add to it by hand.
+    {
+      name: 'screens-no-data-layer',
+      comment:
+        'A screen or shared component loads the data layer (api/, db/, sync/, dexie, or a group/ ' +
+        'data module) at run time. Move the access into a hook or function in the owning ' +
+        'features/<domain>/ and import that instead. `import type` stays allowed.',
+      severity: 'error',
+      from: { path: '^apps/web/src/(screens|components)/' },
+      to: {
+        path:
+          '^apps/web/src/(api|db|sync)/' +
+          '|^apps/web/src/group/(local|queue|security|join|deleted|token|link|share|envelope|name-check)\\.tsx?$' +
+          '|(^|/)node_modules/dexie/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'features-never-import-screens',
+      comment:
+        'Features sit under screens: a screen imports a feature, never the other way round. Move ' +
+        'what both need into the feature (or components/).',
+      severity: 'error',
+      from: { path: '^apps/web/src/features/' },
+      to: { path: '^apps/web/src/screens/' },
+    },
     {
       name: 'app-source-no-dev-dependency',
       comment:

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { SecurityLogResponse } from '@balance/schema';
 import type { GroupRow } from '../../db/schema';
-import { readSecurityLog } from '../../features/account/links';
+import { readSecurityLog, type SecurityLogEntry } from '../../features/account/links';
+import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../features/layout/submit';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 
@@ -17,21 +18,13 @@ interface SecurityLogProps {
  */
 export function SecurityLog({ group, names }: SecurityLogProps) {
   const l = t.account.log;
-  const [entries, setEntries] = useState<SecurityLogResponse['entries'] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [entries, setEntries] = useState<SecurityLogEntry[] | null>(null);
+  const loading = useTask(notSaved);
 
-  async function load() {
-    setBusy(true);
-    setFailed(false);
-    try {
+  const load = () =>
+    loading.run(async () => {
       setEntries(await readSecurityLog(group));
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   const nameOf = (id: string | null, fallback: string) =>
     id === null ? fallback : (names[id] ?? t.common.someone);
@@ -40,14 +33,14 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
     <section aria-labelledby="security-log-title" className="stack">
       <h2 id="security-log-title">{l.heading}</h2>
       <Notice tone="error" role="alert">
-        {failed && l.failed}
+        {loading.problem && l.failed}
       </Notice>
       {entries === null ? (
         <button
           type="button"
           className="button button--secondary"
-          disabled={busy}
-          onClick={() => void load()}
+          disabled={loading.busy}
+          onClick={load}
         >
           {l.show}
         </button>
@@ -55,8 +48,8 @@ export function SecurityLog({ group, names }: SecurityLogProps) {
         <p className="field__hint">{l.empty}</p>
       ) : (
         <ul className="card__rows">
-          {entries.map((e, i) => (
-            <li key={`${e.on}-${i}`} className="card__row">
+          {entries.map((e) => (
+            <li key={e.id} className="card__row">
               <span className="field__hint">{e.on}</span>{' '}
               {l.kinds[e.kind](
                 nameOf(

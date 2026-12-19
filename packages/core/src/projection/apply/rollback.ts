@@ -1,7 +1,9 @@
+import { ownEntry } from '../../lookup';
+import { at } from '../../lookup';
 import type { Draft } from '../draft';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { ownEntry, touchedMeta } from '../records';
+import { touchedMeta } from '../records';
 import type {
   AppliedEventOf,
   CategoryRecord,
@@ -48,7 +50,7 @@ export function findRollbackTarget(
     targetIndexes.set(revisions, entry);
   }
   for (let i = entry.length; i < revisions.length; i++) {
-    const revision = revisions[i] as Revision;
+    const revision = at(revisions, i);
     if (revision.direct && !entry.byEvent.has(revision.record.lastEventId)) {
       entry.byEvent.set(revision.record.lastEventId, revision);
     }
@@ -77,7 +79,7 @@ export function applyEntityRollback(state: Draft, event: EntityRollbackEvent): v
       event.id,
     );
   }
-  const restored = { ...target.record, ...touchedMeta(event) } as EntityRecord;
+  const restored: EntityRecord = { ...target.record, ...touchedMeta(event) };
   if (event.entity_type === 'expense') {
     // History is keyed by entity ID, so the target record is an expense record here.
     checkExpense(state, (restored as ExpenseRecord).data, event);

@@ -72,7 +72,7 @@ function makeRealWorker(): PaddleWorkerLike {
   return new Worker(new URL('./paddle.worker.ts', import.meta.url), {
     type: 'module',
     name: 'paddle-ocr',
-  }) as unknown as PaddleWorkerLike;
+  });
 }
 
 /** Threads for ONNX Runtime: several only where the page may share memory with workers. */
@@ -91,7 +91,8 @@ function pageThreads(): number {
 
 export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-  const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
+  // `Number` gives the id of a timer in the browser and in Node alike.
+  const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(Number(id)));
 
   let worker: PaddleWorkerLike | null = null;
   let idle: unknown = null;
@@ -102,7 +103,7 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
     if (idle !== null) clearTimer(idle);
     idle = null;
   };
-  const terminate = () => {
+  const stop = () => {
     stopIdle();
     const w = worker;
     worker = null;
@@ -115,7 +116,6 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         // The worker is gone either way.
       }
     }
-    return Promise.resolve();
   };
 
   function read(w: PaddleWorkerLike, image: Blob, options: RecognizeOptions): Promise<OcrPage> {
@@ -153,7 +153,10 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
     get alive() {
       return worker !== null;
     },
-    terminate,
+    terminate: () => {
+      stop();
+      return Promise.resolve();
+    },
     async recognize(image, options) {
       if (busy) throw new OcrError('failed');
       if (options.signal.aborted) throw new OcrError('aborted');
@@ -165,11 +168,11 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
       try {
         const stopped = new Promise<never>((_, reject) => {
           timer = setTimer(() => {
-            void terminate();
+            stop();
             reject(new OcrError('timeout'));
           }, RUN_TIMEOUT_MS);
           onAbort = () => {
-            void terminate();
+            stop();
             reject(new OcrError('aborted'));
           };
           options.signal.addEventListener('abort', onAbort, { once: true });
@@ -199,8 +202,8 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         if (onAbort !== null) options.signal.removeEventListener('abort', onAbort);
         busy = false;
         // A failed run leaves no half-made worker behind; a good one waits for the next photo.
-        if (failed) await terminate();
-        else if (worker !== null) idle = setTimer(() => void terminate(), IDLE_TERMINATE_MS);
+        if (failed) stop();
+        else if (worker !== null) idle = setTimer(stop, IDLE_TERMINATE_MS);
       }
     },
   };

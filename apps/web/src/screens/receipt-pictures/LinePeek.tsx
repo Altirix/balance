@@ -52,7 +52,7 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
     // Held while drawn: the decode stays for the next peek of the same picture only while the
     // screen also holds it, and is closed when the last holder lets go.
     const release = holdPicture(picture.image);
-    void pictureBitmap(picture.image).then((bitmap) => {
+    const draw = (bitmap: ImageBitmap | null) => {
       if (!live) return;
       const ctx = bitmap === null ? null : canvas.getContext('2d');
       if (bitmap === null || ctx === null) {
@@ -80,7 +80,8 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
       ctx.strokeStyle = tokenOf(canvas, '--color-focus', '#0b63ce');
       for (const b of boxes) ctx.strokeRect(b.x, b.y, b.w, b.h);
       setState('ready');
-    });
+    };
+    pictureBitmap(picture.image).then(draw, () => draw(null));
     return () => {
       live = false;
       release();

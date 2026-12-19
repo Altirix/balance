@@ -13,11 +13,11 @@ import {
   loadJob,
   NO_ROOM_CODE,
   OPEN_LIMIT_CODE,
+  ImportProvider,
+  ImportSession,
   startImport,
-  type ImportFile,
-  type ImportRunner,
 } from '../src/features/import';
-import { loadOutbox } from '../src/group/local';
+import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { PreviewStep } from '../src/screens/import/PreviewStep';
 import { RunStep } from '../src/screens/import/RunStep';
@@ -287,17 +287,17 @@ describe('preview of a plan that is too large', () => {
   it('shows the message early, and not for a plan that fits', async () => {
     const w = await seedWorld();
     const plan = await planOf(w, fixtureText('payments'));
+    const session = new ImportSession({
+      groupId: w.groupId,
+      memberId: w.ana,
+      currency: 'GBP',
+      state: await loadState(w.groupId),
+    });
     const view = (tooLarge: boolean) => (
       <MemoryRouter>
-        <PreviewStep
-          runner={{} as ImportRunner}
-          file={{} as ImportFile}
-          input={null}
-          baseCurrency="GBP"
-          plan={plan}
-          onPlan={() => {}}
-          tooLarge={tooLarge}
-        />
+        <ImportProvider value={{ session, view: { ...session.snapshot(), plan, tooLarge } }}>
+          <PreviewStep source="splitwise" />
+        </ImportProvider>
       </MemoryRouter>
     );
     const { rerender } = render(view(false));

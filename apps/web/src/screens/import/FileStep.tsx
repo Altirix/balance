@@ -1,12 +1,7 @@
-import { useState } from 'react';
+import { inBackground } from '../../app/background';
 import { Card, FileRow, OpenRow, Rows, SelectRow } from '../../components/Card';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
-import {
-  readFileBytes,
-  type ImportRunner,
-  type LoadedFile,
-  type SourceId,
-} from '../../features/import';
+import { useImport, type FileProblem, type SourceId } from '../../features/import';
 import { t } from '../../i18n';
 import { useOnHandedFile } from '../../features/data-file';
 import { HowSheet } from './HowSheet';
@@ -27,12 +22,20 @@ const SOURCE_NAMES: Record<SourceId | 'auto', string> = {
   settleup: s.sourceSettleUp,
 };
 
-interface Props {
-  runner: ImportRunner;
-  /** A file was read and has no file-level problem. */
-  onLoaded: (loaded: LoadedFile) => void;
-  /** A file picked on Your data or dropped on the app: read at once, without this step. */
-  handed?: File | null;
+/** What a file problem says. A parse problem shows the fixed message of the parser. */
+function problemText(problem: FileProblem, megabytes: number): string {
+  switch (problem.kind) {
+    case 'too-large':
+      return s.tooLarge(megabytes);
+    case 'unreadable':
+      return s.readFailed;
+    case 'unknown-source':
+      return s.unknownSource;
+    case 'parse': {
+      const where = s.where(problem.line, problem.column);
+      return where === '' ? problem.message : `${problem.message}. ${where}`;
+    }
+  }
 }
 
 /**
@@ -42,74 +45,14 @@ interface Props {
  * worker, which parses them (core `parseSplitwiseCsv`, strict UTF-8, hard limits). A file problem
  * shows the fixed message of the parser, never text from the file.
  */
-export function FileStep({ runner, onLoaded, handed = null }: Props) {
-  const [busy, setBusy] = useState(false);
-  // While the handed file is read only the progress shows: a problem shows the step, a good file moves on.
-  const [view, setView] = useState<'reading-handed' | 'step'>(
-    handed === null ? 'step' : 'reading-handed',
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [choice, setChoice] = useState<SourceId | 'auto'>('auto');
-  const [how, setHow] = useState(false);
-  const [bytes, setBytes] = useState<{ name: string; size: number; data: Uint8Array } | null>(null);
+export function FileStep() {
+  const { session, view } = useImport();
+  const { picked, source, busy, problem, howOpen } = view.file;
   const megabytes = Math.floor(MAX_IMPORT_FILE_BYTES / BYTES_PER_MEGABYTE);
+  const reading = useOnHandedFile((file) => session.readHanded(file));
 
-  async function load(
-    picked: { name: string; size: number; data: Uint8Array },
-    source: SourceId | 'auto',
-  ) {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await runner.parse(picked.data, source === 'auto' ? undefined : source);
-      if (!result.ok) {
-        if (result.unknownSource === true) {
-          setError(s.unknownSource);
-          return;
-        }
-        const where = s.where(result.error.line, result.error.column);
-        setError(where === '' ? result.error.message : `${result.error.message}. ${where}`);
-        return;
-      }
-      onLoaded({
-        name: picked.name,
-        size: picked.size,
-        sha256: result.sha256,
-        file: result.file,
-        source: result.source,
-      });
-    } catch {
-      setError(s.readFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onFile(file: File) {
-    setError(null);
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      setError(s.tooLarge(megabytes));
-      return;
-    }
-    setBusy(true);
-    try {
-      const picked = { name: file.name, size: file.size, data: await readFileBytes(file) };
-      setBytes(picked);
-      await load(picked, choice);
-    } catch {
-      setError(s.readFailed);
-      setBusy(false);
-    }
-  }
-
-  useOnHandedFile((file) => onFile(file).finally(() => setView('step')));
-
-  function onChoice(next: SourceId | 'auto') {
-    setChoice(next);
-    if (bytes !== null) void load(bytes, next);
-  }
-
-  if (view === 'reading-handed') {
+  // While the handed file is read only the progress shows: a problem shows the step, a good file moves on.
+  if (reading !== null || view.file.readingHanded) {
     return (
       <p role="status" className="field__hint">
         {s.reading}
@@ -125,21 +68,21 @@ export function FileStep({ runner, onLoaded, handed = null }: Props) {
             id="splitwise-file"
             label={s.label}
             sub={s.limit(megabytes)}
-            value={bytes?.name ?? s.choose}
+            value={picked?.name ?? s.choose}
             accept={FILE_ACCEPT}
             disabled={busy}
-            onFile={(file) => void onFile(file)}
+            onFile={(file) => inBackground(session.pickFile(file))}
           />
           <SelectRow
             id="import-source"
             label={s.sourceLabel}
-            value={choice}
+            value={source}
             options={SOURCE_CHOICES}
             name={(o) => SOURCE_NAMES[o]}
             disabled={busy}
-            onChange={onChoice}
+            onChange={(next) => inBackground(session.chooseSource(next))}
           />
-          <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => setHow(true)} />
+          <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => session.showHow(true)} />
         </Rows>
       </Card>
       {busy ? (
@@ -147,12 +90,12 @@ export function FileStep({ runner, onLoaded, handed = null }: Props) {
           {s.reading}
         </p>
       ) : null}
-      {error === null ? null : (
+      {problem === null ? null : (
         <p role="alert" className="field__error">
-          {error}
+          {problemText(problem, megabytes)}
         </p>
       )}
-      {how ? <HowSheet onClose={() => setHow(false)} /> : null}
+      {howOpen ? <HowSheet onClose={() => session.showHow(false)} /> : null}
     </>
   );
 }

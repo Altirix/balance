@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { Fragment, type KeyboardEvent } from 'react';
 import { Magnifier } from '../../components/Magnifier';
 import { Segments } from '../../components/Segments';
 import { useObjectUrl } from '../../components/useObjectUrl';
@@ -27,7 +27,9 @@ type Size = { width: number; height: number };
 type Rect = ReturnType<typeof boxRect>;
 export interface LineRects {
   line: ViewerLine;
-  boxes: Rect[];
+  rect: Rect;
+  /** The box of the line's coupon, or null when it has none. */
+  coupon: Rect | null;
 }
 
 /** The content box of the view, in SVG units. */
@@ -45,7 +47,14 @@ export function contentOf(
   return originalSize;
 }
 
-const boxesOf = (l: ViewerLine) => [l.box, ...(l.coupon === undefined ? [] : [l.coupon])];
+/** The rectangles of a line: its own box, then its coupon's when it has one. */
+function rectsOf(l: ViewerLine, rect: (box: ViewerLine['box']) => Rect): LineRects {
+  return {
+    line: l,
+    rect: rect(l.box),
+    coupon: l.coupon === undefined ? null : rect(l.coupon),
+  };
+}
 
 /** The outlines of the lines the reader found, on the processed picture or the joined view. */
 export function lineRectsOf(
@@ -59,14 +68,13 @@ export function lineRectsOf(
     const { width, height } = ready.picture;
     return lines
       .filter((l) => l.page === index)
-      .map((l) => ({ line: l, boxes: boxesOf(l).map((b) => boxRect(b, width, height)) }));
+      .map((l) => rectsOf(l, (b) => boxRect(b, width, height)));
   }
   if (mode !== 'joined') return [];
   return lines.flatMap((l) => {
     const strip = joined.find((s) => s.page === l.page);
     if (strip === undefined) return [];
-    const boxes = boxesOf(l).map((b) => boxRect(b, JOINED_WIDTH, strip.height, strip.y));
-    return [{ line: l, boxes }];
+    return [rectsOf(l, (b) => boxRect(b, JOINED_WIDTH, strip.height, strip.y))];
   });
 }
 
@@ -223,23 +231,20 @@ export function ViewerPicture({
       className="receipt-viewer__svg"
       label={altText}
       testId="receipt-viewer-svg"
-      lines={lineRects.flatMap(({ boxes }) => boxes.slice(0, 1))}
+      lines={lineRects.map(({ rect }) => rect)}
       overlay={
         <>
           {mode === 'original' && ready !== null ? (
             <PaperOutline ready={ready} content={content} />
           ) : null}
-          {lineRects.map(({ line, boxes }) =>
-            boxes.map((b, k) => (
-              <LineRect
-                key={`${line.key}-${k}`}
-                line={line}
-                box={b}
-                first={k === 0}
-                onLine={onLine}
-              />
-            )),
-          )}
+          {lineRects.map(({ line, rect, coupon }) => (
+            <Fragment key={line.key}>
+              <LineRect line={line} box={rect} first onLine={onLine} />
+              {coupon === null ? null : (
+                <LineRect line={line} box={coupon} first={false} onLine={onLine} />
+              )}
+            </Fragment>
+          ))}
         </>
       }
     >

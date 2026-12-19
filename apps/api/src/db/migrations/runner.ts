@@ -1,3 +1,4 @@
+import { z } from 'zod/mini';
 import type { MigrationFile } from './files';
 
 /**
@@ -78,11 +79,20 @@ function planMigrations(
   return files.slice(applied.length);
 }
 
+const PresentRow = z.object({ present: z.boolean() });
+const AppliedRow = z.object({
+  id: z.union([z.number(), z.string()]),
+  hash: z.string(),
+  created_at: z.nullable(z.string()),
+});
+const CollationRow = z.object({ collate: z.nullable(z.string()), version: z.number() });
+const ProviderRow = z.object({ provider: z.string() });
+
 async function tableExists(conn: SqlConnection): Promise<boolean> {
   const { rows } = await conn.query(
     `select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
   );
-  return (rows[0] as { present: boolean }).present;
+  return PresentRow.parse(rows[0]).present;
 }
 
 async function readApplied(conn: SqlConnection): Promise<AppliedMigration[]> {
@@ -90,11 +100,13 @@ async function readApplied(conn: SqlConnection): Promise<AppliedMigration[]> {
   const { rows } = await conn.query(
     `select id, hash, created_at::text as created_at from ${MIGRATIONS_TABLE} order by id`,
   );
-  return (rows as { id: number; hash: string; created_at: string | null }[]).map((r) => ({
-    id: Number(r.id),
-    hash: r.hash,
-    createdAt: Number(r.created_at),
-  }));
+  return rows
+    .map((raw) => AppliedRow.parse(raw))
+    .map((r) => ({
+      id: Number(r.id),
+      hash: r.hash,
+      createdAt: Number(r.created_at),
+    }));
 }
 
 /** Locale providers whose sort order never changes with an OS or C library update. */
@@ -111,14 +123,14 @@ async function collationWarnings(conn: SqlConnection): Promise<string[]> {
             (select setting from pg_settings where name = 'server_version_num')::int as version
        from pg_database where datname = current_database()`,
   );
-  const row = rows[0] as { collate: string | null; version: number } | undefined;
-  if (row === undefined) return [];
+  if (rows[0] === undefined) return [];
+  const row = CollationRow.parse(rows[0]);
   let provider = 'c';
   if (row.version >= 150000) {
     const p = await conn.query(
       `select datlocprovider::text as provider from pg_database where datname = current_database()`,
     );
-    provider = (p.rows[0] as { provider: string }).provider;
+    provider = ProviderRow.parse(p.rows[0]).provider;
   }
   // 'b' is builtin, 'i' is ICU (versioned by Postgres), 'c' is the C library of the OS.
   if (provider !== 'c') return [];

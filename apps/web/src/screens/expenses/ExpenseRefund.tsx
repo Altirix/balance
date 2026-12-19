@@ -1,29 +1,39 @@
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Card, Row, Rows } from '../../components/Card';
 import { useNavigate, useParams } from '../../app/router';
-import { isOpenReceipt, refundStatus } from '@balance/core';
+import {
+  isOpenReceipt,
+  refundStatus,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { refundExpense } from '../../features/expenses/actions';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
-import { memberName, selectableMembers } from '../../features/expenses/members';
-import { parseAmountText } from '../../features/expenses/money-input';
-import { evaluatePayers, type PaidBy } from '../../features/expenses/payers-draft';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { formatAmount } from '../../features/expenses/format';
+import { memberName, memberTones, selectableMembers } from '../../features/expenses/members';
+import {
+  newRefundDraft,
+  receiversFromPayers,
+  refundView,
+  type RefundDraft,
+  type RefundView,
+} from '../../features/expenses/refund-draft';
+import type { PaidBy } from '../../features/expenses/payers-draft';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { navigateUp } from '../../features/navigation/up';
-import { MoneyField } from './fields';
+import { MoneyField } from '../../components/form/fields';
+import { notSaved, useSubmit } from '../../features/layout/submit';
 import { NotFound } from './NotFound';
-import { PayersCard } from './PayersCard';
-import { memberTones } from '../../group/local';
+import { PayersCard } from '../../components/form/PayersCard';
 import { currencySymbol } from '../../features/currency/format';
-import { DateRow, TextRow } from './DetailsCard';
+import { DateRow, TextRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 const NO_ABSENT: ReadonlyMap<string, string | null> = new Map();
-import { defaultReceivers, receiversFromPayers, refundErrors, refundRequest } from './refund-form';
 
 const FIELD_IDS = {
   amount: 'refund-amount',
@@ -46,112 +56,55 @@ export function ExpenseRefund() {
   const record = ctx.state.expenses[expenseId];
   const status = refundStatus(ctx.state, expenseId);
   if (record === undefined || status === null) return <NotFound />;
-  return (
-    <RefundStep
-      key={record.id}
-      ctx={ctx}
-      expenseId={record.id}
-      remaining={status.remaining}
-      openReceipt={isOpenReceipt(record.data.split)}
-    />
-  );
-}
-
-interface RefundStepProps {
-  ctx: NonNullable<ReturnType<typeof useExpenseScreenContext>>;
-  expenseId: string;
-  remaining: number;
-  openReceipt: boolean;
-}
-
-function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps) {
-  const navigate = useNavigate();
-  const { state } = ctx;
-  const record = state.expenses[expenseId];
-  const data = record?.data;
-  const currency = data?.currency ?? ctx.currency;
-  const s = t.refunds.step;
-  const today = dateInZone(ctx.timeZone);
-  const [amount, setAmount] = useState(() => amountToInputText(remaining, currency));
-  const [date, setDate] = useState(() => dateInZone(ctx.timeZone));
-  const [note, setNote] = useState('');
-  // Null: back to the payers in proportion. Otherwise the receivers picked by hand.
-  const [receivers, setReceivers] = useState<PaidBy | null>(null);
-  const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const parsed = parseAmountText(amount, currency);
-  const value = parsed.ok && parsed.amount <= remaining ? parsed.amount : null;
-  // Refunds count as money paid back: the payers' lines are negative.
-  const total = value === null ? null : -value;
-  const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
-  const members = useMemo(() => {
-    const live = selectableMembers(state);
-    const extra = (data?.payers ?? [])
-      .map((p) => p.member_id)
-      .filter((id) => !live.some((m) => m.id === id));
-    return [...live, ...extra.map((id) => ({ id, name: memberName(state, id) }))];
-  }, [state, data?.payers]);
-  const evaluation =
-    receivers !== null && receivers.payers.several
-      ? evaluatePayers(receivers.payers, {
-          total,
-          currency,
-          groupMemberIds,
-        })
-      : null;
-
-  if (record === undefined || data === undefined) return <NotFound />;
-  const money = (n: number) => formatAmount(n, currency);
-  const back = `/expenses/${expenseId}`;
-
-  const noteText = note.trim();
-  const { noteError, dateError, amountError } = refundErrors({
-    amount,
-    value,
-    attempted,
-    date,
-    noteText,
-    remainingText: money(remaining),
-  });
-  const request = () =>
-    refundRequest({ value, date, noteText, noteError, dateError, receivers, evaluation });
-  const preview =
-    receivers === null ? defaultReceivers(state, expenseId, value, date, dateError) : [];
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setAttempted(true);
-    setFailed(false);
-    const ready = request();
-    if (ready === null) {
-      if (value === null) document.getElementById(FIELD_IDS.amount)?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
-      await refundExpense({ groupId: ctx.groupId, memberId: ctx.memberId }, expenseId, ready);
-      navigateUp(navigate, back);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
-
-  if (remaining === 0 || openReceipt) {
+  if (status.remaining === 0 || isOpenReceipt(record.data.split)) {
     return (
       <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.refund} backTo={back} backLabel={t.common.back} />
-        <Notice role="status">{s.notRefundable}</Notice>
+        <PageHeader
+          title={t.common.refund}
+          backTo={`/expenses/${record.id}`}
+          backLabel={t.common.back}
+        />
+        <Notice role="status">{t.refunds.step.notRefundable}</Notice>
       </section>
     );
   }
+  return <RefundStep key={record.id} ctx={ctx} record={record} remaining={status.remaining} />;
+}
+
+interface RefundStepProps {
+  ctx: ExpenseScreenContext;
+  record: ExpenseRecord;
+  remaining: number;
+}
+
+function RefundStep({ ctx, record, remaining }: RefundStepProps) {
+  const navigate = useNavigate();
+  const { state } = ctx;
+  const { data } = record;
+  const { currency } = data;
+  const s = t.refunds.step;
+  const today = dateInZone(ctx.timeZone);
+  const [draft, setDraft] = useState(() => newRefundDraft(remaining, currency, today));
+  const patch = (change: Partial<RefundDraft>) => setDraft((d) => ({ ...d, ...change }));
+  const view = refundView(state, record, remaining, draft);
+  const { noteError, dateError, amountError } = view.errors;
+  const money = (n: number) => formatAmount(n, currency);
+  const back = `/expenses/${record.id}`;
+
+  const saving = useSubmit(notSaved, () => {
+    patch({ attempted: true });
+    const request = view.request;
+    if (request === null) return view.value === null ? FIELD_IDS.amount : null;
+    return async () => {
+      await refundExpense({ groupId: ctx.groupId, memberId: ctx.memberId }, record.id, request);
+      navigateUp(navigate, back);
+    };
+  });
 
   return (
     <section aria-labelledby="screen-title">
       <PageHeader title={t.common.refund} backTo={back} backLabel={t.common.back} />
-      <form className="stack" onSubmit={(e) => void save(e)} noValidate>
+      <form className="stack" onSubmit={saving.onSubmit} noValidate>
         <div className="amount-hero">
           <MoneyField
             id={FIELD_IDS.amount}
@@ -161,8 +114,8 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
             prefix={currencySymbol(currency)}
             placeholder="0.00"
             hint={s.amountHint}
-            value={amount}
-            onChange={setAmount}
+            value={draft.amount}
+            onChange={(amount) => patch({ amount })}
             error={amountError}
           />
         </div>
@@ -173,68 +126,45 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
             <DateRow
               id={FIELD_IDS.date}
               label={t.common.date}
-              date={date}
-              error={attempted ? dateError : null}
+              date={draft.date}
+              error={draft.attempted ? dateError : null}
               today={today}
               state={state}
-              onDate={setDate}
+              onDate={(date) => patch({ date })}
             />
             <TextRow
               id={FIELD_IDS.note}
               label={t.common.note}
-              value={note}
+              value={draft.note}
               placeholder={s.noteHint}
               error={noteError}
-              onChange={setNote}
+              onChange={(note) => patch({ note })}
             />
           </Rows>
         </Card>
         <FieldProblems
           problems={problemsOf([
-            { id: FIELD_IDS.date, error: attempted ? dateError : null },
-            { id: FIELD_IDS.note, value: note, error: noteError },
+            { id: FIELD_IDS.date, error: draft.attempted ? dateError : null },
+            { id: FIELD_IDS.note, value: draft.note, error: noteError },
           ])}
         />
 
-        {receivers === null ? (
-          <DefaultReceivers
-            preview={preview}
-            state={state}
-            money={money}
-            onChange={() => setReceivers(receiversFromPayers(data.payers))}
-          />
-        ) : (
-          <>
-            <PayersCard
-              value={receivers}
-              evaluation={evaluation}
-              total={total}
-              currency={currency}
-              members={members}
-              absent={NO_ABSENT}
-              tones={memberTones(state)}
-              addable={selectableMembers(state)}
-              pickerId={FIELD_IDS.receiver}
-              label={s.backTo}
-              error={null}
-              onChange={setReceivers}
-            />
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => setReceivers(null)}
-            >
-              {s.sameAsPaid}
-            </button>
-          </>
-        )}
+        <Receivers
+          state={state}
+          payers={data.payers}
+          currency={currency}
+          receivers={draft.receivers}
+          view={view}
+          money={money}
+          onReceivers={(receivers) => patch({ receivers })}
+        />
 
         <Notice tone="error" role="alert">
-          {failed && s.failed}
+          {saving.problem && s.failed}
         </Notice>
         <div className="form-actions">
-          <button type="submit" className="button button--block" disabled={busy}>
-            {busy ? t.common.saving : s.save}
+          <button type="submit" className="button button--block" disabled={saving.busy}>
+            {saving.busy ? t.common.saving : s.save}
           </button>
         </div>
       </form>
@@ -242,9 +172,58 @@ function RefundStep({ ctx, expenseId, remaining, openReceipt }: RefundStepProps)
   );
 }
 
+/** Who got the money back: the payers in proportion, or picked by hand in a Paid by card. */
+function Receivers(props: {
+  state: ProjectionState;
+  payers: ExpenseRecord['data']['payers'];
+  currency: string;
+  receivers: PaidBy | null;
+  view: RefundView;
+  money: (n: number) => string;
+  onReceivers: (receivers: PaidBy | null) => void;
+}) {
+  const { state, receivers, view } = props;
+  const s = t.refunds.step;
+  if (receivers === null) {
+    return (
+      <DefaultReceivers
+        preview={view.preview}
+        state={state}
+        money={props.money}
+        onChange={() => props.onReceivers(receiversFromPayers(props.payers))}
+      />
+    );
+  }
+  return (
+    <>
+      <PayersCard
+        value={receivers}
+        evaluation={view.evaluation}
+        total={view.total}
+        currency={props.currency}
+        members={view.members}
+        absent={NO_ABSENT}
+        tones={memberTones(state)}
+        addable={selectableMembers(state)}
+        pickerId={FIELD_IDS.receiver}
+        label={s.backTo}
+        error={null}
+        onChange={props.onReceivers}
+      />
+      <button
+        type="button"
+        className="button button--secondary"
+        onClick={() => props.onReceivers(null)}
+      >
+        {s.sameAsPaid}
+      </button>
+    </>
+  );
+}
+
 interface DefaultReceiversProps {
   preview: readonly { member_id: string; amount: number }[];
-  state: RefundStepProps['ctx']['state'];
+  state: ProjectionState;
   money: (n: number) => string;
   onChange: () => void;
 }

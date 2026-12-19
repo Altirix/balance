@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import {
   categoryHistory,
   suggestCategory,
@@ -10,12 +9,20 @@ import { categoryById } from '@balance/schema';
 /** Category that a new expense starts with, and the one a form goes back to with no suggestion. */
 const START_CATEGORY_ID = categoryById('other').entityId;
 
-/** The group's history index for the suggestion, built again only when expenses or categories change. */
-export function useCategoryHistory({
-  expenses,
-  categories,
-}: Pick<ProjectionState, 'expenses' | 'categories'>): CategoryHistory {
-  return useMemo(() => categoryHistory({ expenses, categories }), [expenses, categories]);
+type HistoryInput = Pick<ProjectionState, 'expenses' | 'categories'>;
+
+/** The last index built, with what it was built from: the projection's records are never changed. */
+let last: (HistoryInput & { history: CategoryHistory }) | null = null;
+
+/**
+ * The group's history index for the suggestion, built again only when expenses or categories
+ * change. Safe to call while rendering: it keeps the last index, so typing does not rebuild it.
+ */
+export function useCategoryHistory({ expenses, categories }: HistoryInput): CategoryHistory {
+  if (last?.expenses !== expenses || last.categories !== categories) {
+    last = { expenses, categories, history: categoryHistory({ expenses, categories }) };
+  }
+  return last.history;
 }
 
 /**

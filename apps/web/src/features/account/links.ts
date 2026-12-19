@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
 import { MemberLinksResponse, SecurityLogResponse, type MemberLinkInfo } from '@balance/schema';
-import { call, getGroup, groupAuth, groupPath } from '../../api/client';
+import { ApiError, call, getGroup, groupAuth, groupPath } from '../../api/client';
 import type { GroupRow } from '../../db/schema';
+import { newGroupToken } from '../../group/token';
+import { t } from '../../i18n';
 import { createStore } from '../../state/create-store';
 import { syncInputs } from '../../state/sync-status';
+import { useAsyncEffect } from '../layout/task';
+import { buildClaimLink } from './pending';
 import { signedIn } from './session';
 
 /**
@@ -26,13 +29,14 @@ export function useMemberLinks(group: GroupRef | null): MemberLinksResponse {
   const session = signedIn.use();
   const all = links.use();
   const groupId = group?.group_id ?? null;
-  useEffect(() => {
+  // The row object changes on every write; the group, the network, and the session matter.
+  useAsyncEffect(async () => {
     if (group === null || !online) return;
-    getGroup(group.group_id, groupAuth(group)).then(
-      (info) => keep(group.group_id, info.links),
-      () => undefined, // Offline or refused: keep what is known.
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the row object changes on every write; the group, the network, and the session matter
+    try {
+      keep(group.group_id, (await getGroup(group.group_id, groupAuth(group))).links);
+    } catch {
+      // Offline or refused: keep what is known.
+    }
   }, [groupId, online, session]);
   return groupId === null ? EMPTY : (all[groupId] ?? EMPTY);
 }
@@ -47,16 +51,19 @@ export function lockedForMe(state: MemberLinksResponse, memberId: string): boole
   return linkOf(state, memberId) !== undefined && state.acting_member_id !== memberId;
 }
 
-/** The member actions of a group, as their route paths. */
-export type MemberAction =
-  | 'link'
-  | 'unlink'
-  | 'claim-link'
-  | 'admin'
-  | 'admin/leave'
-  | 'reset'
-  | 'reset/vote'
-  | 'reset/cancel';
+/** The member actions of a group, as their route paths, in the order the card shows them. */
+const MEMBER_ACTIONS = [
+  'link',
+  'claim-link',
+  'admin',
+  'admin/leave',
+  'unlink',
+  'reset',
+  'reset/vote',
+  'reset/cancel',
+] as const;
+
+export type MemberAction = (typeof MEMBER_ACTIONS)[number];
 
 /** Runs one member action and keeps the links the server answers with. */
 export async function runMemberAction(
@@ -72,11 +79,50 @@ export async function runMemberAction(
   return next;
 }
 
+/**
+ * Makes a claim link for one free member (D52): a new claim code that the server keeps for the
+ * member, in the group link.
+ */
+export async function makeClaimLink(group: GroupRef & Pick<GroupRow, 'token'>, memberId: string) {
+  const code = newGroupToken();
+  await runMemberAction(group, memberId, 'claim-link', { code });
+  return buildClaimLink({ groupId: group.group_id, token: group.token, memberId, code });
+}
+
+/** The text of a refused member action. */
+export function memberActionError(error: unknown): string {
+  const a = t.account;
+  if (!(error instanceof ApiError)) return a.errors.failed;
+  if (error.kind === 'network') return a.offline;
+  if (error.status === 429) return a.errors.busy;
+  const codes: Record<string, string> = {
+    claim_needed: a.member.needClaim,
+    member_linked: a.member.alreadyLinked,
+    last_admin: a.member.lastAdmin,
+    account_required: a.errors.session,
+    session_invalid: a.errors.session,
+    ...a.reset.errors,
+  };
+  return codes[error.code ?? ''] ?? a.errors.failed;
+}
+
+/** A claim from a link was refused (4xx), or failed another way. */
+export function claimProblem(error: unknown): 'refused' | 'failed' {
+  return error instanceof ApiError && error.kind === 'http' && error.status < 500
+    ? 'refused'
+    : 'failed';
+}
+
+/** One entry of the security log, with its place in the log (1 for the oldest) as its id. */
+export type SecurityLogEntry = SecurityLogResponse['entries'][number] & { id: number };
+
 /** The security log of a group, newest first. */
-export async function readSecurityLog(group: GroupRef) {
+export async function readSecurityLog(group: GroupRef): Promise<SecurityLogEntry[]> {
   const parse = (json: unknown) => SecurityLogResponse.safeParse(json).data;
-  return (await call(groupPath(group.group_id, 'security-log'), parse, { auth: groupAuth(group) }))
-    .entries;
+  const { entries } = await call(groupPath(group.group_id, 'security-log'), parse, {
+    auth: groupAuth(group),
+  });
+  return entries.map((entry, at) => ({ ...entry, id: entries.length - at }));
 }
 
 /** Forget every group. For tests. */
@@ -136,6 +182,6 @@ export function memberAccountView(
     status,
     needClaim: freeForMe && hasAdmin,
     signIn: link === undefined && self && !isSignedIn,
-    actions: (Object.keys(offered) as MemberAction[]).filter((a) => offered[a]),
+    actions: MEMBER_ACTIONS.filter((a) => offered[a]),
   };
 }

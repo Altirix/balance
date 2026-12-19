@@ -5,6 +5,7 @@ import {
   isHalf,
   isInside,
   monthWeeks,
+  movedMonth,
   pickOfPreset,
   presetsOf,
   rangeOutside,
@@ -49,10 +50,22 @@ describe('the Date sheet model', () => {
   });
 
   it('lays a month out in weeks from Monday', () => {
-    const weeks = monthWeeks(2026, 6);
+    const weeks = monthWeeks('2026-06');
     expect(weeks[0]?.[0]).toBe('2026-06-01');
     expect(weeks).toHaveLength(5);
     expect(weeks[4]?.slice(0, 2)).toEqual(['2026-06-29', '2026-06-30']);
+  });
+
+  it('fills the first and last weeks with the days of the months around', () => {
+    const weeks = monthWeeks('2026-07');
+    expect(weeks[0]?.slice(0, 3)).toEqual(['2026-06-29', '2026-06-30', '2026-07-01']);
+    expect(weeks.at(-1)?.at(-1)).toBe('2026-08-02');
+    expect(weeks.flat().filter((day) => day.startsWith('2026-07'))).toHaveLength(31);
+  });
+
+  it('moves the month shown across a year', () => {
+    expect(movedMonth('2026-12', 1)).toBe('2027-01');
+    expect(movedMonth('2026-01', -1)).toBe('2025-12');
   });
 
   it('offers Today and Yesterday in Day mode, and keeps Day on a quick pick', () => {
@@ -76,9 +89,9 @@ describe('the Date sheet model', () => {
 
   it('says where a range starts or ends outside the month shown', () => {
     const pick: DatePick = { mode: 'range', from: '2026-05-28', to: '2026-06-03' };
-    expect(rangeOutside(pick, 2026, 6)).toEqual({ startsBefore: '2026-05-28', endsAfter: null });
-    expect(rangeOutside(pick, 2026, 5)).toEqual({ startsBefore: null, endsAfter: '2026-06-03' });
-    expect(rangeOutside(pick, 2026, 7)).toEqual({ startsBefore: null, endsAfter: null });
+    expect(rangeOutside(pick, '2026-06')).toEqual({ startsBefore: '2026-05-28', endsAfter: null });
+    expect(rangeOutside(pick, '2026-05')).toEqual({ startsBefore: null, endsAfter: '2026-06-03' });
+    expect(rangeOutside(pick, '2026-07')).toEqual({ startsBefore: null, endsAfter: null });
   });
 });
 

@@ -207,6 +207,10 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
   let polling = false;
   let rechecking = false;
   const fail = (err: unknown) => options.onError?.(safeErrorLabel(err));
+  /** Runs a task in the background: an error it lets out is reported, never left unhandled. */
+  const background = (task: Promise<void>): void => {
+    task.catch(fail);
+  };
 
   function remove(sub: Subscriber): void {
     if (sub.done) return;
@@ -361,7 +365,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
             !tokenHashesEqual(r.tokenHash, entry.seen.tokenHash) ||
             r.pinHash !== entry.seen.pinHash ||
             r.grantMark !== entry.seen.grantMark;
-          if (changed) void refresh(id);
+          if (changed) background(refresh(id));
         }
       }
     } catch (err) {
@@ -396,7 +400,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
   function setPoll(): void {
     const want = total > 0 && !listening && !closing;
     if (want && pollTimer === undefined) {
-      pollTimer = setInterval(() => void poll(), settings.pollMs);
+      pollTimer = setInterval(() => background(poll()), settings.pollMs);
       pollTimer.unref?.();
     } else if (!want && pollTimer !== undefined) {
       clearInterval(pollTimer);
@@ -410,7 +414,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       heartbeatTimer.unref?.();
     }
     if (recheckTimer === undefined) {
-      recheckTimer = setInterval(() => void recheckAll(), settings.recheckMs);
+      recheckTimer = setInterval(() => background(recheckAll()), settings.recheckMs);
       recheckTimer.unref?.();
     }
     setPoll();
@@ -426,7 +430,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
 
   function notify(groupId: string): void {
     if (closing || !byGroup.has(groupId)) return;
-    void refresh(groupId);
+    background(refresh(groupId));
   }
 
   options.listener?.start({
@@ -436,7 +440,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       listening = ready;
       setPoll();
       // Notices sent while the connection was down are lost: read the heads once.
-      if (ready && !was && total > 0) void poll();
+      if (ready && !was && total > 0) background(poll());
     },
   });
 
@@ -500,7 +504,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       }
       startTimers();
       // A notice between the auth read and this point was not heard by this stream: check now.
-      void refresh(input.groupId);
+      background(refresh(input.groupId));
       return { ok: true, body };
     },
     notify(groupId) {

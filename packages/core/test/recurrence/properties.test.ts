@@ -75,18 +75,19 @@ describe('recurrence properties', () => {
     fc.assert(
       fc.property(ruleArb, (r) => {
         const dates = runs(r, MAX_RECURRING_CATCH_UP);
+        for (let i = 1; i < dates.length; i += 1) {
+          expect((dates[i - 1] as string) < (dates[i] as string)).toBe(true);
+        }
         for (let i = 0; i < dates.length; i += 1) {
-          if (i > 0) expect((dates[i - 1] as string) < (dates[i] as string)).toBe(true);
           expect(occurrenceDate(r, i)).toBe(dates[i]);
           expect(occurrenceIndex(r, dates[i] as string)).toBe(i);
         }
         expect(new Set(dates).size).toBe(dates.length);
-        if (dates.length > 0) expect((dates[0] as string) >= r.anchor_date).toBe(true);
-        const end = r.end_date;
-        if (end !== null) for (const d of dates) expect(d <= end).toBe(true);
-        if (r.count !== null && r.count !== undefined) {
-          expect(dates.length).toBeLessThanOrEqual(r.count);
+        for (const d of dates) {
+          expect(d >= r.anchor_date).toBe(true);
+          expect(r.end_date === null || d <= r.end_date).toBe(true);
         }
+        expect(dates.length).toBeLessThanOrEqual(r.count ?? Infinity);
       }),
       fcParams(),
     );
@@ -98,14 +99,16 @@ describe('recurrence properties', () => {
         const anchorDay = Number(r.anchor_date.slice(8));
         const target = r.frequency === 'weekly' ? anchorDay : (r.day_of_month ?? anchorDay);
         const dates = runs(r, 60);
-        for (const d of dates) {
+        const weekly = r.frequency === 'weekly';
+        const anchorMonth = Number(r.anchor_date.slice(5, 7));
+        for (const d of weekly ? dates : []) {
+          expect((dayOf(d) - dayOf(r.anchor_date)) % (7 * (r.interval ?? 1))).toBe(0);
+        }
+        for (const d of weekly ? [] : dates) {
           const [y, m, day] = d.split('-').map(Number) as [number, number, number];
-          if (r.frequency === 'weekly') {
-            expect((dayOf(d) - dayOf(r.anchor_date)) % (7 * (r.interval ?? 1))).toBe(0);
-          } else {
-            expect(day).toBe(Math.min(target, daysInMonth(y, m)));
-            if (r.frequency === 'yearly') expect(m).toBe(Number(r.anchor_date.slice(5, 7)));
-          }
+          expect(day).toBe(Math.min(target, daysInMonth(y, m)));
+          // A yearly rule stays in the month of its anchor.
+          expect(r.frequency !== 'yearly' || m === anchorMonth).toBe(true);
         }
       }),
       fcParams(),
@@ -137,7 +140,8 @@ describe('recurrence properties', () => {
         const tail = dueOccurrencesOn({ rule: r, lastPosted: after, today });
         expect(tail.due).toEqual((full as readonly string[]).filter((d) => d > after));
         const next = nextOccurrence(r, after);
-        if (tail.due.length > 0) expect(next).toBe(tail.due[0]);
+        // The next run is the first due one, when one is due.
+        expect(tail.due.length === 0 || next === tail.due[0]).toBe(true);
       }),
       fcParams(),
     );

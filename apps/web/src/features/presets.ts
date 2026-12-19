@@ -21,6 +21,9 @@ import {
 } from '@balance/core';
 import { queueEvent, type Who } from '../group/queue';
 import { draftFromSplit, type SplitDraft } from './expenses/split-draft';
+import { selectableMembers, type MemberOption } from './expenses/members';
+import { splitCounts } from './expenses/split-people';
+import { memberTones } from '../group/local';
 import { nameProblem, type NameProblem } from '../group/name-check';
 import { formatScaled } from './expenses/money-input';
 import { t } from '../i18n';
@@ -97,7 +100,7 @@ export async function createPreset(who: Who, payload: PresetCreatedPayload): Pro
 }
 
 /** Save an edit: `preset.updated`. `baseVersion` is the version the editor opened with. */
-export async function updatePreset(
+async function updatePreset(
   who: Who,
   presetId: string,
   baseVersion: number,
@@ -112,6 +115,49 @@ export async function updatePreset(
       payload,
     );
   });
+}
+
+/** Save the editor: a new preset, or an edit of `preset` from the version it opened with. */
+export async function savePreset(
+  who: Who,
+  preset: { id: string; version: number } | undefined,
+  payload: PresetCreatedPayload,
+): Promise<void> {
+  if (preset === undefined) await createPreset(who, payload);
+  else await updatePreset(who, preset.id, preset.version, payload);
+}
+
+/** Why a save failed, for the person: core's reason, or "not saved". */
+export function presetSaveError(error: unknown): string {
+  return error instanceof PresetInvalidError
+    ? presetIssueMessage(error.issue)
+    : t.common.changeNotSaved;
+}
+
+/** The people of the preset editor's split card. */
+export interface PresetPeople {
+  /** Members who are not archived, and anyone already in the preset. */
+  members: MemberOption[];
+  /** How often each member shared an expense with `memberId`: the order of "Add a member". */
+  counts: Map<string, number>;
+  /** Avatar tone of each member. */
+  tones: Map<string, number>;
+}
+
+export function presetPeople(
+  state: ProjectionState,
+  memberId: string,
+  preset: { data: PresetCreatedPayload } | undefined,
+): PresetPeople {
+  const open = selectableMembers(state);
+  const extra = (preset?.data.split.inputs.participants ?? [])
+    .map((p): string => p.member_id)
+    .filter((id) => !open.some((m) => m.id === id) && state.members[id] !== undefined);
+  return {
+    members: [...open, ...extra.map((id) => ({ id, name: state.members[id]?.data.name ?? '?' }))],
+    counts: splitCounts(state, memberId),
+    tones: memberTones(state),
+  };
 }
 
 /** Delete a preset: `preset.deleted`. Old expenses keep their split. */

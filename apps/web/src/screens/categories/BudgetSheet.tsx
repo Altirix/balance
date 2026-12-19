@@ -1,36 +1,13 @@
-import { useId, useState, type FormEvent, type Ref } from 'react';
-import type { BudgetRecord } from '@balance/core';
+import { useId, useState, type Ref } from 'react';
 import { useModal } from '../../components/useModal';
 import { BottomSheet } from '../../components/BottomSheet';
-import { clearBudget, setBudget } from '../../features/budget';
+import type { BudgetTarget } from '../../features/budget';
 import { amountToInputText, currencySymbol, formatAmount } from '../../features/currency/format';
 import { readAmount } from '../../features/settlements/model';
-import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
+import { notSaved, useSubmit } from '../../features/layout/submit';
 import '../../styles/filter-sheet.css';
-
-/** What the sheet changes: a stored budget, or the one a new category will get. */
-export interface BudgetTarget {
-  /** The monthly amount now, or null for none. */
-  amount: number | null;
-  save: (amount: number) => Promise<void>;
-  /** Null when there is nothing to remove. */
-  remove: (() => Promise<void>) | null;
-}
-
-/** The stored budget of a category, or of the group when `categoryId` is null. */
-export function storedBudget(
-  who: Who,
-  categoryId: string | null,
-  record: BudgetRecord | null,
-): BudgetTarget {
-  return {
-    amount: record === null ? null : record.data.amount,
-    save: (amount) => setBudget(who, categoryId, amount),
-    remove: record === null ? null : () => clearBudget(who, record),
-  };
-}
 
 interface BudgetSheetProps {
   /** True for the group budget. */
@@ -117,44 +94,26 @@ export function BudgetSheet(props: BudgetSheetProps) {
   const b = t.budget;
   const uid = useId();
   const titleId = `${uid}-title`;
-  const [busy, setBusy] = useState(false);
+  const amountId = `${uid}-amount`;
+  const saving = useSubmit(notSaved, () => {
+    const amount = parsed.minor;
+    if (amount === null) return amountId;
+    return async () => {
+      await props.target.save(amount);
+      props.onDone(b.saved(label));
+    };
+  });
+  const { busy } = saving;
   const { rootRef, keepRef, onKeyDown } = useModal<HTMLInputElement>(props.onClose, busy);
   const [text, setText] = useState(
     props.target.amount === null ? '' : amountToInputText(props.target.amount, props.currency),
   );
-  const [attempted, setAttempted] = useState(false);
-  const [failed, setFailed] = useState(false);
   const group = props.group;
   const label = group ? t.common.wholeGroup : props.name;
 
   const parsed = readAmount(text, props.currency);
   const error =
-    parsed.problem === null || (!attempted && text === '') ? null : errorOf(parsed.problem);
-
-  async function run(action: () => Promise<void>, notice: string) {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await action();
-      props.onDone(notice);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
-
-  function save(event: FormEvent) {
-    event.preventDefault();
-    // The sheet is a portal: its submit must not reach a form of the page behind it.
-    event.stopPropagation();
-    setAttempted(true);
-    const amount = parsed.minor;
-    if (amount === null) {
-      keepRef.current?.focus();
-      return;
-    }
-    void run(() => props.target.save(amount), b.saved(label));
-  }
+    parsed.problem === null || (!saving.attempted && text === '') ? null : errorOf(parsed.problem);
 
   const remove = props.target.remove;
   return (
@@ -168,9 +127,9 @@ export function BudgetSheet(props: BudgetSheetProps) {
       onClose={props.onClose}
     >
       {group ? <p className="budget-sheet__intro">{s.groupIntro}</p> : null}
-      <form onSubmit={save} noValidate>
+      <form onSubmit={saving.onSubmit} noValidate>
         <MonthlyAmount
-          id={`${uid}-amount`}
+          id={amountId}
           inputRef={keepRef}
           currency={props.currency}
           value={text}
@@ -183,7 +142,7 @@ export function BudgetSheet(props: BudgetSheetProps) {
           onChange={setText}
         />
         <Notice tone="error" role="alert">
-          {failed && t.common.changeNotSaved}
+          {saving.problem && t.common.changeNotSaved}
         </Notice>
         <div className="budget-sheet__actions">
           {remove === null ? null : (
@@ -191,7 +150,12 @@ export function BudgetSheet(props: BudgetSheetProps) {
               type="button"
               className="budget-sheet__remove"
               disabled={busy}
-              onClick={() => void run(remove, b.cleared(label))}
+              onClick={() =>
+                saving.run(async () => {
+                  await remove();
+                  props.onDone(b.cleared(label));
+                })
+              }
             >
               {t.common.remove}
             </button>

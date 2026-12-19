@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import type { ReviewMerge } from '../../features/scan/review';
 import { SCAN_FAILURE_KINDS, type ScanFailureKind } from '../../features/scan/failure';
+import { keyed, textKey } from './keyed';
 
 interface MergeSummaryProps {
   merge: ReviewMerge;
@@ -9,9 +10,7 @@ interface MergeSummaryProps {
 }
 
 function reasonText(reason: string): string {
-  const kind = (SCAN_FAILURE_KINDS as readonly string[]).includes(reason)
-    ? (reason as ScanFailureKind)
-    : 'unknown';
+  const kind = SCAN_FAILURE_KINDS.find((k): k is ScanFailureKind => k === reason) ?? 'unknown';
   return t.scan.failure[kind === 'quota' || kind === 'busy' ? 'unknown' : kind].title;
 }
 
@@ -62,8 +61,8 @@ export function MergeSummary({ merge, items }: MergeSummaryProps) {
         <>
           <p className="field__hint">{s.mergeHeading}</p>
           <ul className="scan-warnings" data-testid="scan-merge-warnings">
-            {notes.map((text, i) => (
-              <li key={`${i}-${text}`} className="scan-warning">
+            {keyed(notes, textKey).map(({ key, item: text }) => (
+              <li key={key} className="scan-warning">
                 {text}
               </li>
             ))}
@@ -88,8 +87,8 @@ export function ReaderNotes({ notes }: ReaderNotesProps) {
         {s.readerHeading}
       </h2>
       <ul className="scan-warnings">
-        {notes.map((text, i) => (
-          <li key={`${i}-${text}`} className="scan-warning">
+        {keyed(notes, textKey).map(({ key, item: text }) => (
+          <li key={key} className="scan-warning">
             {text}
           </li>
         ))}

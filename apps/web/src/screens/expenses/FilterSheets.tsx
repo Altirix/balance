@@ -6,12 +6,14 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../features/categories/visual';
+import { memberTones } from '../../features/expenses/members';
 import {
   DATE_MODES,
   dateOperatorOf,
   datePickedOf,
   isHalf,
   isInside,
+  movedMonth,
   pickedOf,
   pickOfPreset,
   pickOperator,
@@ -27,9 +29,8 @@ import {
   type PickKey,
   type QueryContext,
 } from '../../features/expenses/query';
-import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
-import { longDay, MonthCalendar, movedMonth } from './MonthCalendar';
+import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
 
@@ -91,10 +92,10 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
   const names = t.search.chips.or(ids.map((id) => options.find((o) => o.id === id)?.short ?? id));
 
   return (
-    <Sheet
-      title={pick === 'in' ? t.common.category : t.common.paidBy}
+    <BottomSheet
+      {...useSheet(props.onClose)}
       titleId={uid}
-      onClose={props.onClose}
+      title={pick === 'in' ? t.common.category : t.common.paidBy}
     >
       {pick === 'in' ? (
         <label className="filter-sheet__search">
@@ -150,7 +151,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
         onShow={() => props.onSet(next)}
         onClose={props.onClose}
       />
-    </Sheet>
+    </BottomSheet>
   );
 }
 
@@ -201,11 +202,15 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
   const operator = dateOperatorOf(half ? { ...pick, mode: 'day' } : pick, today);
   const next = [withoutPicked(props.query, picked), operator].filter((x) => x !== '').join(' ');
   const total = props.countOf(next);
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const outside = rangeOutside(pick, y, m);
+  const outside = rangeOutside(pick, month);
 
   return (
-    <Sheet title={t.common.date} titleId={uid} className="date-sheet" onClose={props.onClose}>
+    <BottomSheet
+      {...useSheet(props.onClose)}
+      titleId={uid}
+      title={t.common.date}
+      className="date-sheet"
+    >
       <div role="group" aria-label={d.modesLabel} className="date-sheet__modes">
         {DATE_MODES.map((mode) => (
           <button
@@ -259,7 +264,7 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
         onShow={() => props.onSet(next)}
         onClose={props.onClose}
       />
-    </Sheet>
+    </BottomSheet>
   );
 }
 
@@ -274,27 +279,15 @@ function dateReadback(pick: DatePick): string | null {
   return pick.to === null ? d.pickEnd(from) : d.range(from, longDay(pick.to));
 }
 
-function Sheet(props: {
-  title: string;
-  titleId: string;
-  className?: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const { rootRef, keepRef, onKeyDown } = useModal<HTMLButtonElement>(props.onClose, false);
-  return (
-    <BottomSheet
-      modal={{ rootRef, onKeyDown }}
-      titleId={props.titleId}
-      title={props.title}
-      closeLabel={t.common.close}
-      closeRef={keepRef}
-      className={props.className}
-      onClose={props.onClose}
-    >
-      {props.children}
-    </BottomSheet>
-  );
+/** The modal props of a filter sheet: × and Escape close it without a change. */
+function useSheet(onClose: () => void) {
+  const { rootRef, keepRef, onKeyDown } = useModal<HTMLButtonElement>(onClose, false);
+  return {
+    modal: { rootRef, onKeyDown },
+    closeLabel: t.common.close,
+    closeRef: keepRef,
+    onClose,
+  };
 }
 
 /**

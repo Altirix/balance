@@ -3,9 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionState } from '@balance/core';
-import { byOftenSplit, leftBefore, splitCounts } from '../src/features/expenses/split-people';
+import {
+  byOftenSplit,
+  leftBefore,
+  personChips,
+  splitCounts,
+} from '../src/features/expenses/split-people';
 import { en } from '../src/i18n/en';
-import { AddToSplitSheet } from '../src/screens/expenses/AddToSplitSheet';
+import { AddToSplitSheet } from '../src/components/form/AddToSplitSheet';
 
 const c = en.sheets.split;
 
@@ -35,6 +40,18 @@ describe('split people', () => {
     expect(Object.fromEntries(splitCounts(state, 'me'))).toEqual({ ana: 2, ben: 1 });
   });
 
+  it('makes a chip of each member with their tone and how often they split with me', () => {
+    const members = [
+      { id: 'ana', name: 'Ana' },
+      { id: 'ben', name: 'Ben' },
+    ];
+    const chips = personChips(members, new Map([['ben', 3]]), new Map([['ana', 2]]));
+    expect(chips).toEqual([
+      { id: 'ana', name: 'Ana', tone: 0, count: 2 },
+      { id: 'ben', name: 'Ben', tone: 3, count: 0 },
+    ]);
+  });
+
   it('finds the day a member left before a date', () => {
     const state = {
       members: {
@@ -62,9 +79,7 @@ describe('Add to the split sheet', () => {
     const onAdd = vi.fn();
     render(
       <AddToSplitSheet
-        members={members}
-        counts={new Map([['Jonas', 9]])}
-        tones={new Map()}
+        people={personChips(members, new Map(), new Map([['Jonas', 9]]))}
         returnRef={createRef()}
         onAdd={onAdd}
         onClose={() => undefined}

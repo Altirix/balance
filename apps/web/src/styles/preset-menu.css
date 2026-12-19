@@ -75,3 +75,17 @@
 .preset-menu__save {
   padding: var(--space-3) var(--space-4);
 }
+
+/* "Save this split as a preset…": the name field, then Save preset and Cancel side by side. */
+.save-preset {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.save-preset > div:has(> .button) {
+  display: flex;
+}
+
+.save-preset .button-row .button {
+  flex: 1 1 0;
+}

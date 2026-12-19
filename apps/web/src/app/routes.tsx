@@ -2,6 +2,7 @@ import type { RouteObject } from './router';
 import { Navigate } from './router';
 import { AppShell } from '../components/AppShell';
 import { CrashScreen } from './ErrorBoundary';
+import { SyncNotices } from './SyncNotices';
 import { RequireMember } from './guards';
 import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance, NotFound } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
@@ -111,7 +112,7 @@ const ScanReceipt = lazyScreen(() =>
  */
 export const routes: RouteObject[] = [
   {
-    element: <AppShell withNav={false} />,
+    element: <AppShell withNav={false} notices={<SyncNotices />} />,
     errorElement: <CrashScreen />,
     children: [
       { path: '/', element: <Landing /> },
@@ -129,7 +130,7 @@ export const routes: RouteObject[] = [
     ],
   },
   {
-    element: <AppShell withNav />,
+    element: <AppShell withNav notices={<SyncNotices />} />,
     errorElement: <CrashScreen />,
     children: [
       {
@@ -180,7 +181,7 @@ export const routes: RouteObject[] = [
     ],
   },
   {
-    element: <AppShell withNav={false} />,
+    element: <AppShell withNav={false} notices={<SyncNotices />} />,
     errorElement: <CrashScreen />,
     children: [{ path: '*', element: <NotFound /> }],
   },

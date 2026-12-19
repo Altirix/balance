@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import {
   MAX_RECEIPT_PICTURES,
   RECEIPT_BOX_SCALE,
@@ -365,9 +366,7 @@ function baseLinesMismatch(
     if (error instanceof FxError) return null;
     throw error;
   }
-  const wrong = expected.filter(
-    (e, i) => (lines[i] as Share | Payer).base_amount !== e.base_amount,
-  );
+  const wrong = expected.filter((e, i) => at(lines, i).base_amount !== e.base_amount);
   if (wrong.length === 0) return null;
   const stored = new Map<string, number>(lines.map((l) => [l.member_id, l.base_amount]));
   const parts = wrong.map(

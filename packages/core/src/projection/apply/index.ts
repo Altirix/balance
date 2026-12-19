@@ -1,6 +1,7 @@
+import { ownEntry } from '../../lookup';
 import { VERSION_BEFORE_CREATE } from '../constants';
 import { ProjectionError } from '../errors';
-import { findEntityType, getRecord, isPrototypeKey, ownEntry } from '../records';
+import { findEntityType, getRecord, isPrototypeKey } from '../records';
 import type { Draft } from '../draft';
 import type { AppliedEvent, ProjectionState } from '../state';
 import {

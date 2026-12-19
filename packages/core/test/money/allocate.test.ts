@@ -183,9 +183,7 @@ describe('allocate properties (section 9)', () => {
     fc.assert(
       fc.property(total, input, (t, { members, weights }) => {
         const parts = allocate(t, members, weights);
-        weights.forEach((w, i) => {
-          if (w === 0) expect(parts[i]).toBe(0);
-        });
+        for (const part of parts.filter((_, i) => weights[i] === 0)) expect(part).toBe(0);
       }),
     );
   });
@@ -229,10 +227,11 @@ describe('allocate properties (section 9)', () => {
       fc.property(fc.nat({ max: MONEY_MAX_ABS }), input, (t, { members, weights }) => {
         const parts = allocate(t, members, weights);
         for (let i = 0; i < weights.length; i += 1) {
-          for (let j = 0; j < weights.length; j += 1) {
-            if ((weights[i] as number) > (weights[j] as number)) {
-              expect(parts[i] as number).toBeGreaterThanOrEqual(parts[j] as number);
-            }
+          const lighter = [...weights.keys()].filter(
+            (j) => (weights[i] as number) > (weights[j] as number),
+          );
+          for (const j of lighter) {
+            expect(parts[i] as number).toBeGreaterThanOrEqual(parts[j] as number);
           }
         }
       }),

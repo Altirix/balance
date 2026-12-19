@@ -1,3 +1,4 @@
+import { at } from '../../lookup';
 import { allocate } from '../../money/allocate';
 import type { SettleUpRow } from './parse';
 
@@ -28,7 +29,7 @@ function keys(n: number): string[] {
 export function settleUpRowLines(row: SettleUpRow): SettleUpRowLines {
   let total = 0;
   for (const p of row.paid) total += p;
-  const paid = row.payers.map((member, i) => ({ member, amount: row.paid[i] as number }));
+  const paid = row.payers.map((member, i) => ({ member, amount: at(row.paid, i) }));
   const split = row.splitAmounts;
   const weights = split === null ? row.participants.map(() => 1) : split.map((v) => Math.abs(v));
   let splitSum = 0;
@@ -43,7 +44,7 @@ export function settleUpRowLines(row: SettleUpRow): SettleUpRowLines {
     };
   }
   const parts = allocate(total, keys(row.participants.length), weights);
-  const owed = row.participants.map((member, i) => ({ member, amount: parts[i] as number }));
+  const owed = row.participants.map((member, i) => ({ member, amount: at(parts, i) }));
   return { total, paid, owed, adjusted };
 }
 
@@ -60,11 +61,11 @@ export function settleUpRowNets(row: SettleUpRow, memberCount: number): bigint[]
     total += BigInt(v);
   });
   row.payers.forEach((m, i) => {
-    nets[m] = (nets[m] as bigint) + BigInt(row.paid[i] as number);
+    nets[m] = at(nets, m) + BigInt(at(row.paid, i));
   });
   if (total !== 0n) {
     const weights = row.participants.map((_, i) =>
-      row.splitAmounts === null ? 1n : BigInt(Math.abs(row.splitAmounts[i] as number)),
+      row.splitAmounts === null ? 1n : BigInt(Math.abs(at(row.splitAmounts, i))),
     );
     const weightSum = weights.reduce((a, b) => a + b, 0n);
     const size = total < 0n ? -total : total;
@@ -74,12 +75,12 @@ export function settleUpRowNets(row: SettleUpRow, memberCount: number): bigint[]
     rests.sort((a, b) => (a.rest === b.rest ? a.i - b.i : a.rest > b.rest ? -1 : 1));
     for (const r of rests) {
       if (left === 0n) break;
-      floors[r.i] = (floors[r.i] as bigint) + 1n;
+      floors[r.i] = at(floors, r.i) + 1n;
       left -= 1n;
     }
     row.participants.forEach((m, i) => {
-      const owed = total < 0n ? -(floors[i] as bigint) : (floors[i] as bigint);
-      nets[m] = (nets[m] as bigint) - owed;
+      const owed = total < 0n ? -at(floors, i) : at(floors, i);
+      nets[m] = at(nets, m) - owed;
     });
   }
   if (row.type === 'income' && total > 0n) return nets.map((v) => -v);

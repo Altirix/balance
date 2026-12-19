@@ -13,6 +13,11 @@
   background: var(--color-surface);
 }
 
+/* A card that opens on its content, not on rows: as much room at the top as at the sides. */
+.split-card--roomy-top {
+  padding-top: var(--space-4);
+}
+
 /*
  * Where a row meets the card's edge, for a tint drawn out to it (below): a row is at the
  * top when it and every box round it inside the card come first, and at the bottom when they all

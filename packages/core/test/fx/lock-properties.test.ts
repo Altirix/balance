@@ -169,10 +169,10 @@ describe('lockRate (D11, D12)', () => {
           const merged = withDays(table, more);
           const before = lockRate({ table, expenseDate: date, from, to });
           const after = lockRate({ table: merged, expenseDate: date, from, to });
-          if (before.status === 'locked' && after.status === 'locked') {
-            expect((after.rateDate as string) >= (before.rateDate as string)).toBe(true);
-          }
-          if (before.status === 'locked') expect(after.status).toBe('locked');
+          // A lock stays a lock, on the same day or a later one.
+          const lockedDay = (lock: RateLock) => (lock.status === 'locked' ? lock.rateDate : null);
+          expect(before.status !== 'locked' || after.status === 'locked').toBe(true);
+          expect((lockedDay(after) ?? '') >= (lockedDay(before) ?? '')).toBe(true);
         },
       ),
       fcParams(),
@@ -209,7 +209,8 @@ describe('lockRate (D11, D12)', () => {
           const date = dayToIso(day);
           const a = lockRate({ table, expenseDate: date, from, to, lookBackDays: narrow });
           const b = lockRate({ table, expenseDate: date, from, to, lookBackDays: wide });
-          if (a.status === 'locked') expect(b).toEqual(a);
+          // The wider window keeps every lock of the narrow one.
+          expect(a.status === 'locked' ? b : a).toEqual(a);
         },
       ),
       fcParams(),
@@ -261,14 +262,15 @@ describe('rateIsFinal and nearestCachedRate (D12, D13)', () => {
         const date = dayToIso(day);
         const lock = lockRate({ table, expenseDate: date, from, to });
         const cached = nearestCachedRate(table, date, from, to);
-        if (lock.status === 'locked') {
-          expect(cached).toEqual({ rate: lock.rate, rateDate: lock.rateDate });
-        } else if (cached !== null) {
-          // Older than the window, or only later days exist.
-          expect(cached.rateDate < dayToIso(day - FX_LOOKBACK_DAYS) || cached.rateDate > date).toBe(
-            true,
-          );
-        }
+        const expected = () => {
+          if (lock.status === 'locked') return { rate: lock.rate, rateDate: lock.rateDate };
+          // Nothing, or a day older than the window, or only later days exist.
+          const outside =
+            cached !== null &&
+            (cached.rateDate < dayToIso(day - FX_LOOKBACK_DAYS) || cached.rateDate > date);
+          return outside ? cached : null;
+        };
+        expect(cached).toEqual(expected());
       }),
       fcParams(),
     );
@@ -301,21 +303,19 @@ describe('chooseRate precedence (D11, D13)', () => {
   it('manual beats the lock, which beats provisional, which beats nothing', () => {
     fc.assert(
       fc.property(maybe(plausibleRate), lockOf, provisional, (manual, lock, prov) => {
-        const out = chooseRate({ manual, lock, provisional: prov });
-        if (manual !== null) {
-          expect(out).toEqual({ status: 'locked', rate: manual, source: 'manual', rateDate: null });
-        } else if (lock.status === 'locked') {
-          expect(out).toEqual(lock);
-        } else if (prov !== null) {
-          expect(out).toEqual({
+        const expected = (): RateLock => {
+          if (manual !== null) {
+            return { status: 'locked', rate: manual, source: 'manual', rateDate: null };
+          }
+          if (lock.status === 'locked' || prov === null) return lock;
+          return {
             status: 'locked',
             rate: prov.rate,
             source: 'provisional',
             rateDate: prov.rateDate,
-          });
-        } else {
-          expect(out).toEqual(lock);
-        }
+          };
+        };
+        expect(chooseRate({ manual, lock, provisional: prov })).toEqual(expected());
       }),
       fcParams(),
     );

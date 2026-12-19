@@ -14,6 +14,7 @@ import { formatAmount } from '../../features/expenses/format';
 import { t } from '../../i18n';
 import { ReadingText, TotalsTable } from './CompareParts';
 import { Notice } from '../../components/Notice';
+import { focusTitle } from './scan-screen';
 
 interface CompareViewProps {
   session: CompareSession;
@@ -144,6 +145,7 @@ export function CompareView({ session, notes, onUse, onBack }: CompareViewProps)
       <PageHeader
         title={v.title}
         titleId="scan-title"
+        titleRef={focusTitle}
         titleFocusable
         onBack={onBack}
         backLabel={v.back}

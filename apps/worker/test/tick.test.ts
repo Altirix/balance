@@ -167,7 +167,7 @@ describe('recurring worker tick', () => {
     let posted = await postedExpenses(t.db, g.groupId);
     expect(posted.map((e) => e.payload.amount)).toEqual([120_000]);
 
-    // Edit again after the post. The same run now builds another payload under the same ID.
+    // Edit again after the post. The same run now builds another payload, under a new ID.
     await changeBill(t.db, g, billId, 'recurring.updated', billPayload(g, { amount: 150_000 }));
     const loader = createFoldingStateLoader();
     const state = await t.db.transaction(async (tx) => {
@@ -182,7 +182,7 @@ describe('recurring worker tick', () => {
       caller: SERVER_CALLER,
       allowSystemAuthor: true,
     });
-    expect(out.results[0]?.status).toBe('id_reuse');
+    expect(out.results[0]?.reason).toBe(OCCURRENCE_EXISTS_REASON);
 
     // The worker treats it as posted: lost bookkeeping and a retry post nothing new.
     await t.db.execute(sql`update recurring_bills set next_due = '2027-01-15'`);

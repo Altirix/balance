@@ -33,6 +33,9 @@ import {
 import { type TitleError, titleErrorOf } from './expenses/expense-draft';
 import { buildEnvelope, type EventAuthor } from '../group/envelope';
 import { queueEvent, type Who } from '../group/queue';
+import { memberTones } from '../group/local';
+import { selectableMembers, type MemberOption } from './expenses/members';
+import { t } from '../i18n';
 
 /**
  * The reason core gives against a bill, or null. Runs the schedule rule, so a bad date or day
@@ -524,7 +527,7 @@ export function liveBills(state: ProjectionState): RecurringRecord[] {
  */
 export function lastPostedRun(state: ProjectionState, billId: string): string | null {
   let last: string | null = null;
-  for (const expense of Object.values(state.expenses) as ExpenseRecord[]) {
+  for (const expense of Object.values(state.expenses)) {
     const { recurring_bill_id: bill, occurrence_date: date } = expense.data;
     if (bill === billId && date !== null && (last === null || date > last)) last = date;
   }
@@ -612,6 +615,67 @@ export function pastRuns(
   return { count: result.due.length, capped: result.truncated };
 }
 
+/** What the editor shows under the form: runs that post at once, and the next dates. */
+export function runPreview(
+  state: ProjectionState,
+  rule: BillRule | null,
+  bill: RecurringRecord | undefined,
+  today: string,
+): { past: PastRuns | null; dates: string[] } {
+  if (rule === null) return { past: null, dates: [] };
+  const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
+  const status = bill
+    ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
+    : { paused: false, resumeFrom: null };
+  return {
+    past: pastRuns(rule, status, lastPosted, today),
+    dates: previewDates(rule, lastPosted, today),
+  };
+}
+
+/**
+ * What a varying bill counts for each run: the average of its last real bills, else its amount;
+ * always its amount when the estimate comes from a set amount (a Direct Debit).
+ */
+export function billEstimate(
+  state: ProjectionState,
+  bill: RecurringRecord | undefined,
+  estimateFrom: EstimateFrom,
+  total: number | null,
+  today: string,
+): { amount: number | null; from: number } {
+  if (estimateFrom === 'amount') return { amount: total, from: 0 };
+  const recent = bill === undefined ? [] : recentRunAmounts(state, bill.id, today);
+  const from = Math.min(recent.length, ESTIMATE_RUNS);
+  if (from === 0) return { amount: total, from };
+  return { amount: estimateOf(recent, total ?? 0), from };
+}
+
+/** The members a bill can name, with their avatar tones. */
+export function billPeople(state: ProjectionState): {
+  members: MemberOption[];
+  tones: Map<string, number>;
+} {
+  return { members: selectableMembers(state), tones: memberTones(state) };
+}
+
+/** Save the editor: a new bill, or an edit of `bill` from the version it opened with. */
+export async function saveRecurring(
+  who: Who,
+  bill: { id: string; version: number } | undefined,
+  payload: RecurringCreatedPayload,
+): Promise<void> {
+  if (bill === undefined) await createRecurring(who, payload);
+  else await updateRecurring(who, bill.id, bill.version, payload);
+}
+
+/** Why a save failed, for the person: core's reason, or "not saved". */
+export function recurringSaveError(error: unknown): string {
+  return error instanceof RecurringInvalidError
+    ? t.recurring.issues[error.code]
+    : t.common.changeNotSaved;
+}
+
 /**
  * The next three dates for the form preview: runs on or after `today`, after the last posted
  * run. Runs before today are in the past runs note, not here.
@@ -669,7 +733,7 @@ export function billSummary(
   const varies = bill.data.varies === true;
   let runs = 0;
   let firstRun: string | null = null;
-  for (const expense of Object.values(state.expenses) as ExpenseRecord[]) {
+  for (const expense of Object.values(state.expenses)) {
     const date = expense.data.occurrence_date;
     if (expense.deleted || expense.data.recurring_bill_id !== bill.id || date === null) continue;
     runs += 1;

@@ -15,14 +15,13 @@ import { openReceiptIds } from '../../features/receipt-assign/model';
 import type { BalanceRow, BalanceView } from '../../features/settlements/model';
 import { useWide } from '../../features/layout/wide';
 import { formatShortDate } from '../../group/format';
-import { buildGroupLink } from '../../group/link';
-import { shareGroupLink } from '../../group/share';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import { inviteLinkOf, shareGroup } from '../../features/settlements/invite';
 import { loadLazyCopy, t } from '../../i18n';
 import { PaymentDetail, PaymentList } from './Payments';
-import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
+import { MyTransfer, OtherLine, settlePath } from './shared';
 import { ChevronRightIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { memberTones } from '../../group/local';
 import '../../styles/balances.css';
 
 /** Groups of this many members or fewer show every balance row; bigger ones show this many. */
@@ -34,7 +33,11 @@ const OTHERS_SHOWN = 2;
 const desktop = () => loadLazyCopy().then(() => import('./Desktop'));
 // Fetched with this screen, so a move to Balances draws them, not a gap where they come later.
 const DeskSide = partOnUse(async () => ({ default: (await desktop()).DeskSide }));
-const Recently = partOnUse<{ g: GroupView }>(() => loadLazyCopy().then(() => import('./Recently')));
+const Recently = partOnUse<{ g: GroupView }>(() =>
+  loadLazyCopy()
+    .then(() => import('./Recently'))
+    .then((part) => ({ default: part.Recently })),
+);
 // A failed fetch is tried again when the part draws.
 DeskSide.preload().catch(() => undefined);
 // A failed fetch is tried again when the part draws.
@@ -64,11 +67,13 @@ function HomeBody({ g }: { g: GroupView }) {
   const fresh = view.expenses.length === 0 && view.payments.length === 0;
   const wide = useWide();
 
-  async function share() {
-    const { group_id: id, token, name } = group;
-    const result = await shareGroupLink(id, token, name, s.shareMessage(name));
-    setShareNote(
-      result === 'copied' ? t.common.linkCopied : result === 'failed' ? s.shareFailed : null,
+  function share() {
+    shareGroup(group, s.shareMessage(group.name)).then(
+      (result) =>
+        setShareNote(
+          result === 'copied' ? t.common.linkCopied : result === 'failed' ? s.shareFailed : null,
+        ),
+      () => setShareNote(s.shareFailed),
     );
   }
 
@@ -84,7 +89,7 @@ function HomeBody({ g }: { g: GroupView }) {
           type="button"
           className="icon-button icon-button--framed share-button"
           aria-label={s.shareGroupLink}
-          onClick={() => void share()}
+          onClick={share}
         >
           <LinkIcon />
         </button>
@@ -112,12 +117,7 @@ function HomeBody({ g }: { g: GroupView }) {
           {t.receipt.homeNotice(open.length)}
         </Link>
       ) : null}
-      <BalanceList
-        rows={view.rows}
-        currency={view.currency}
-        fresh={fresh}
-        tones={memberTones(g.state)}
-      />
+      <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} tones={g.tones} />
       {wide ? (
         <Side>
           <Suspense fallback={null}>
@@ -143,9 +143,9 @@ function Transfers({ g, fresh }: { g: GroupView; fresh: boolean }) {
   return (
     <>
       {fresh ? (
-        <InviteCard groupId={group.group_id} token={group.token} />
+        <InviteCard link={inviteLinkOf(group)} />
       ) : view.transfers.length === 0 ? (
-        <SettledCard g={g} />
+        <SettledCard view={view} today={g.today} />
       ) : (
         <YourTransfers view={view} meId={g.who.memberId} />
       )}
@@ -336,18 +336,15 @@ function HomeCard(props: {
 }
 
 /** A new group (board NewGroup): the group link as one pill that copies it. */
-function InviteCard({ groupId, token }: { groupId: string; token: string }) {
+function InviteCard({ link }: { link: string }) {
   const s = t.balances;
-  const link = buildGroupLink(groupId, token);
   const shown = link.replace(/^https?:\/\//, '');
   const [note, setNote] = useState<string>('');
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setNote(t.common.linkCopied);
-    } catch {
-      setNote(s.shareFailed);
-    }
+  function copy() {
+    navigator.clipboard.writeText(link).then(
+      () => setNote(t.common.linkCopied),
+      () => setNote(s.shareFailed),
+    );
   }
   return (
     <HomeCard id="invite-title" icon={<LinkIcon />} title={s.inviteTitle}>
@@ -356,7 +353,7 @@ function InviteCard({ groupId, token }: { groupId: string; token: string }) {
         type="button"
         className="home-card__link"
         aria-label={s.copyLinkLabel(shown)}
-        onClick={() => void copy()}
+        onClick={copy}
       >
         <span className="home-card__link-text">{shown}</span>
         <span className="home-card__link-icon" aria-hidden="true">
@@ -371,9 +368,9 @@ function InviteCard({ groupId, token }: { groupId: string; token: string }) {
 }
 
 /** Everyone is square (board Settled), with the last payment if there is one. */
-function SettledCard({ g }: { g: GroupView }) {
+function SettledCard({ view, today }: { view: BalanceView; today: string }) {
   const s = t.balances;
-  const last = g.view.payments[0];
+  const last = view.payments[0];
   return (
     <HomeCard id="settled-title" icon={<TickIcon />} title={s.nothingToSettle} status>
       <p className="home-card__text">
@@ -383,8 +380,8 @@ function SettledCard({ g }: { g: GroupView }) {
           : ` ${s.lastPayment(
               last.fromName,
               last.toName,
-              formatAmount(last.record.data.base_amount, g.view.currency),
-              formatShortDate(last.record.data.settled_date, g.today),
+              formatAmount(last.record.data.base_amount, view.currency),
+              formatShortDate(last.record.data.settled_date, today),
             )}`}
       </p>
     </HomeCard>

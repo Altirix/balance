@@ -39,7 +39,12 @@ export {
   hasSubcategories,
   type CategoryParentProblem,
 } from './category-rules';
-export { checkBatchCommit, closesOpenBatch, isBatchMemberEvent } from './apply/batch';
+export {
+  checkBatchCommit,
+  closesOpenBatch,
+  isBatchMemberEvent,
+  repeatsRollback,
+} from './apply/batch';
 export { checkCommitBeforeWork } from './apply/index';
 export {
   expenseMemberIds,

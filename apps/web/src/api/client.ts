@@ -1,3 +1,4 @@
+import { isRecord } from '../db/record';
 import {
   ACCOUNT_REQUIRED_CODE,
   ACCOUNT_SESSION_HEADER,
@@ -118,20 +119,53 @@ export function setAccountSession(session: string | null): void {
   accountSession = session;
 }
 
+/**
+ * Most time one API call may take, its body included. A call with no answer by then fails as a
+ * `network` error, so a hung request never holds the sync lock (`group/constants` builds on it).
+ */
+export const API_TIMEOUT_MS = 30_000;
+
+/** Most time for a call that sends or reads a whole file (a photo, a receipt to scan). */
+export const API_FILE_TIMEOUT_MS = 5 * 60_000;
+
 /** Options of one call. `auth: null` is a public call that sends no account session either. */
 export interface CallInit extends Omit<RequestInit, 'headers'> {
   auth?: GroupAuth | null;
   headers?: Record<string, string>;
   /** Throw an `AbortError` from `fetch` as it is, not as a network error. */
   passAbort?: boolean;
+  /** `API_TIMEOUT_MS` unless set; null for a stream, which watches itself. */
+  timeoutMs?: number | null;
+}
+
+/** The `name` of a thrown value, as DOM errors and aborts carry it (any realm). */
+const nameOf = (error: unknown) => (isRecord(error) ? error.name : undefined);
+
+/**
+ * The signal of one call: the caller's signal, and a timer that aborts with a `TimeoutError`
+ * after `timeoutMs`. The timer also covers reading the body, so it is not cleared.
+ */
+function callSignal(signal: AbortSignal | null | undefined, timeoutMs: number | null) {
+  if (timeoutMs === null) return { signal: signal ?? undefined, timedOut: () => false };
+  const controller = new AbortController();
+  let timedOut = false;
+  setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException('The API call timed out', 'TimeoutError'));
+  }, timeoutMs);
+  if (signal?.aborted) controller.abort(signal.reason);
+  else signal?.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
+  return { signal: controller.signal, timedOut: () => timedOut };
 }
 
 /**
  * One `fetch` to the API. Adds `Authorization: Bearer`, `X-Pin-Grant` and `X-Account-Session`
- * (D52) as they apply. No answer throws a `network` error. Never logs the token.
+ * (D52) as they apply. No answer, or none within the timeout, throws a `network` error. Never
+ * logs the token.
  */
 export async function apiFetch(path: string, init: CallInit = {}): Promise<Response> {
-  const { auth, headers = {}, passAbort = false, ...rest } = init;
+  const { auth, headers = {}, passAbort = false, timeoutMs = API_TIMEOUT_MS, ...rest } = init;
+  const { signal, timedOut } = callSignal(rest.signal, timeoutMs);
   const all: Record<string, string> = { ...headers };
   if (typeof auth === 'string') all.Authorization = `Bearer ${auth}`;
   else if (auth) {
@@ -140,25 +174,31 @@ export async function apiFetch(path: string, init: CallInit = {}): Promise<Respo
   }
   if (auth !== null && accountSession !== null) all[ACCOUNT_SESSION_HEADER] = accountSession;
   try {
-    return await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, { ...rest, headers: all });
+    return await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, {
+      ...rest,
+      headers: all,
+      ...(signal === undefined ? {} : { signal }),
+    });
   } catch (error) {
-    if (passAbort && error instanceof DOMException && error.name === 'AbortError') throw error;
+    if (passAbort && nameOf(error) === 'AbortError' && !timedOut()) throw error;
     throw new ApiError('network', 0, 'network');
   }
 }
 
-/** The JSON body of a response, or undefined when it has none. */
+/** The JSON body of a response, or undefined when it has none. A body cut by the timeout throws. */
 export async function readJson(response: Response): Promise<unknown> {
   try {
-    return (await response.json()) as unknown;
-  } catch {
+    const json: unknown = await response.json();
+    return json;
+  } catch (error) {
+    if (nameOf(error) === 'TimeoutError') throw new ApiError('network', 0, 'network');
     return undefined;
   }
 }
 
 /** The error code of a JSON error body, or `unknown`. Only a short lower-case code is kept. */
 function errorCode(body: unknown): string {
-  const code = (body as { error?: { code?: unknown } } | undefined)?.error?.code;
+  const code = isRecord(body) && isRecord(body.error) ? body.error.code : undefined;
   return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'unknown';
 }
 
@@ -230,7 +270,7 @@ const NO_LINKS: MemberLinksResponse = { member_links: [], acting_member_id: null
 
 /** Reads `GET /v1/groups/{id}` leniently: optional fields of an older server get defaults. */
 function groupInfo(json: unknown): GroupInfo | null {
-  const g = (json ?? {}) as Record<string, unknown>;
+  const g = isRecord(json) ? json : {};
   const { id, name, base_currency, time_zone, head_seq, deletion_planned_on: planned } = g;
   if (
     typeof id !== 'string' ||
@@ -314,9 +354,6 @@ export function buildCreateGroupRequest(token: string, events: readonly ClientEv
   return { token, body: { events } };
 }
 
-/** One result of a create reply, read leniently. */
-type CreateResult = { id?: unknown; seq?: unknown; entity_version?: unknown; server_ts?: unknown };
-
 /** `POST /v1/groups`. */
 export async function createGroup(
   token: string,
@@ -326,24 +363,24 @@ export async function createGroup(
   const request = buildCreateGroupRequest(token, events);
   const reply = await call(
     '/groups',
-    (json) => {
-      const r = json as { group_id?: unknown; head_seq?: unknown; results?: unknown } | null;
-      return typeof r?.group_id === 'string' ? r : null;
-    },
+    (json) =>
+      isRecord(json) && typeof json.group_id === 'string'
+        ? { groupId: json.group_id, headSeq: json.head_seq, results: json.results }
+        : null,
     { method: 'POST', auth: request.token, body: request.body, signal },
   );
   const seqById = new Map<string, number>();
   const serverById = new Map<string, ServerFacts>();
-  const results = Array.isArray(reply.results) ? (reply.results as (CreateResult | null)[]) : [];
+  const results: unknown[] = Array.isArray(reply.results) ? reply.results : [];
   for (const r of results) {
-    if (typeof r?.id !== 'string' || typeof r.seq !== 'number') continue;
+    if (!isRecord(r) || typeof r.id !== 'string' || typeof r.seq !== 'number') continue;
     seqById.set(r.id, r.seq);
     if (typeof r.entity_version === 'number' && typeof r.server_ts === 'string') {
       serverById.set(r.id, { seq: r.seq, entityVersion: r.entity_version, serverTs: r.server_ts });
     }
   }
-  const headSeq = typeof reply.head_seq === 'number' ? reply.head_seq : events.length;
-  return { groupId: reply.group_id as string, headSeq, seqById, serverById };
+  const headSeq = typeof reply.headSeq === 'number' ? reply.headSeq : events.length;
+  return { groupId: reply.groupId, headSeq, seqById, serverById };
 }
 
 /**

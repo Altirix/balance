@@ -448,10 +448,9 @@ describe('planRateConfirmations properties', () => {
           const table: RateTable = { pivot: 'EUR', days: { '2026-01-10': { USD: published } } };
           const before = log.state.expenses[id]?.data;
           const plan = planRateConfirmations(log.state, table);
-          if (source !== 'provisional') {
-            expect(plan).toEqual([]);
-            return;
-          }
+          // Only a provisional rate is ever confirmed.
+          expect(source === 'provisional' || plan.length === 0).toBe(true);
+          if (source !== 'provisional') return;
           for (const p of plan) {
             log.add(p.entity_id, body(p.type, p.payload), { baseVersion: p.base_version });
           }
@@ -464,7 +463,7 @@ describe('planRateConfirmations properties', () => {
             xs.reduce((a, l) => a + l.base_amount, 0);
           expect(sum(after?.payers)).toBe(after?.base_amount);
           expect(sum(after?.shares)).toBe(after?.base_amount);
-          if (plan.length === 1) expect(after?.rate_source).toBe('provider');
+          expect(after?.rate_source).toBe(plan.length === 1 ? 'provider' : before?.rate_source);
           expect(planRateConfirmations(log.state, table)).toEqual([]);
         },
       ),

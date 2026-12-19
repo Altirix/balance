@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { partOnUse } from '../app/lazy';
 import { screenRoot } from '../app/screen-move';
 import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
@@ -11,7 +11,6 @@ import { SyncPill } from './SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
 import { DropFiles } from '../features/data-file/DropFiles';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
-import { SyncNotices } from '../sync/SyncNotices';
 import { UpdateBanner } from './UpdateBanner';
 import {
   HeaderSlotProvider,
@@ -50,6 +49,11 @@ export function isSheetPath(pathname: string): boolean {
 interface AppShellProps {
   /** Show the five-tab bottom navigation (group screens). */
   withNav: boolean;
+  /**
+   * The sync notices of the group, first in the banners. The routes pass them in: they read the
+   * sync engine and the database, which a shared component never loads itself.
+   */
+  notices: ReactNode;
 }
 
 /**
@@ -58,7 +62,7 @@ interface AppShellProps {
  * and left edge (`.app-column`). Entry screens (no group yet) get the brand as a home link and a
  * soft backdrop; group screens show the mark beside the group name.
  */
-export function AppShell({ withNav }: AppShellProps) {
+export function AppShell({ withNav, notices }: AppShellProps) {
   const { pathname } = useLocation();
   const first = useRef(true);
   const session = useGroupSession();
@@ -121,7 +125,7 @@ export function AppShell({ withNav }: AppShellProps) {
           </header>
           {/* Banners sit in the page flow above the content, so they never cover an action. */}
           <div className="app-notices app-column">
-            <SyncNotices />
+            {notices}
             <UpdateBanner />
             {/* "Who are you" is the first screen of a group too. */}
             {withNav || pathname === WHO_PATH ? <DemoNotice /> : null}

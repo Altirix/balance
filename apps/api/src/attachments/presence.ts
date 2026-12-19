@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { MAX_ATTACHMENTS_PER_OWNER, type ClientEvent } from '@balance/schema';
-import { revisionsOf, type AttachmentRecord, type ProjectionState } from '@balance/core';
+import { revisionsOf, type ProjectionState } from '@balance/core';
 import { tokenHashesEqual } from '../auth/token';
 import type { Transaction } from '../db/client';
 import { attachmentObjects } from '../db/schema/index';
@@ -61,7 +61,9 @@ export function ownerPhotoLimitReached(state: ProjectionState, e: ClientEvent): 
     (r) => r.direct && r.record.lastEventId === target,
   );
   // An unknown target is the fold's to refuse (ROLLBACK_TARGET_INVALID).
-  if (restored === undefined || (restored.record as AttachmentRecord).removed) return false;
+  if (restored === undefined || ('removed' in restored.record && restored.record.removed)) {
+    return false;
+  }
   const { owner_type: type, owner_id: id } = now.data;
   return ownerPhotos(state, type, id) >= MAX_ATTACHMENTS_PER_OWNER;
 }

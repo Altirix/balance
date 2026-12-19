@@ -1,4 +1,9 @@
-import { ocrPageFromTextItems, type PdfMatrix, type PdfTextItem } from '@balance/receipt-reader';
+import {
+  ocrPageFromTextItems,
+  PDF_PAGE_MAX_CELLS,
+  type PdfMatrix,
+  type PdfTextItem,
+} from '@balance/receipt-reader';
 
 /*
  * The printed lines of a PDF page, for the magnifier of the Photos sheet and the full-screen view:
@@ -46,7 +51,11 @@ export function pageLines(
   height: number,
 ): PageLine[] {
   const page = ocrPageFromTextItems(items, { viewport, width, height });
-  const boxes = page.lines.flatMap((l) => (l.bbox == null ? [] : [l.bbox]));
+  // The same cap as the bill reader's rows: a crafted page of many thousand lines must not hold
+  // the page's thread (review IP-2). Lines past it get no magnifier box.
+  const boxes = page.lines
+    .slice(0, PDF_PAGE_MAX_CELLS)
+    .flatMap((l) => (l.bbox == null ? [] : [l.bbox]));
   return wholeLines(boxes).map((b) => ({
     x: b.x0 / width,
     y: b.y0 / height,

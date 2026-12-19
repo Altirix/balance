@@ -3,7 +3,7 @@ import type { ProjectionState } from '@balance/core';
 import { formatDayShort, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';
 
-const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
+const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
 
 type Custom = Extract<SummaryView, { kind: 'custom' }>;
 type End = 'from' | 'to';

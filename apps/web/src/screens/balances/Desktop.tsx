@@ -1,15 +1,13 @@
-import { useMemo, type ReactNode } from 'react';
-import { summarize } from '@balance/core';
+import type { ReactNode } from 'react';
 import { Card } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { formatAmount } from '../../features/currency/format';
-import { rangeFor } from '../../features/summary';
-import { memberTones } from '../../group/local';
+import { rangeFor, summaryOf } from '../../features/summary';
 import { t } from '../../i18n';
 import { DayHeat } from '../summary/DayHeat';
 import { useNavigate } from '../../app/router';
 import type { SummaryView } from '../../features/summary';
-import type { GroupView } from './shared';
+import type { GroupView } from '../../features/settlements/group-view';
 import '../../styles/summary.css';
 import '../../styles/group-card.css';
 
@@ -32,9 +30,8 @@ export function DeskSide({ g, children }: { g: GroupView; children: ReactNode })
 /** Avatars, the group name, who is in it, and what it has spent (board Desktop, "The group"). */
 function GroupCard({ g }: { g: GroupView }) {
   const s = t.summary.desk;
-  const { state, view, group } = g;
-  const tones = memberTones(state);
-  const all = useMemo(() => summarize(state, rangeFor('all', g.today)), [state, g.today]);
+  const { state, view, group, tones } = g;
+  const all = summaryOf(state, rangeFor('all', g.today));
   const people = view.rows.length;
   return (
     <Card id="balances-group" title={s.theGroup} className="group-card">
@@ -65,10 +62,12 @@ function GroupCard({ g }: { g: GroupView }) {
 
 /** This month's spending as the Summary's day grid (board Desktop, "By day"). */
 function ByDay({ g }: { g: GroupView }) {
-  const range = useMemo(() => rangeFor('thisMonth', g.today), [g.today]);
-  const month = useMemo(() => summarize(g.state, range), [g.state, range]);
+  const range = rangeFor('thisMonth', g.today);
+  const month = summaryOf(g.state, range);
   const navigate = useNavigate();
-  const open = (view: SummaryView) => void navigate('/summaries', { state: { open: view } });
+  const open = (view: SummaryView) => {
+    navigate('/summaries', { state: { open: view } }).catch(() => undefined);
+  };
   if (month.count === 0) return null;
   return (
     <Card id="balances-by-day" title={t.summary.byDay} className="summary-card">

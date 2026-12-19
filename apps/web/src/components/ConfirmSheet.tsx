@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode, type RefObject } from 'react';
+import { useId, type ReactNode, type RefObject } from 'react';
+import { notSaved, useSubmit } from '../features/layout/submit';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
 import { useModal } from './useModal';
@@ -31,20 +32,9 @@ interface ConfirmSheetProps {
  */
 export function ConfirmSheet(props: ConfirmSheetProps) {
   const uid = useId();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const confirm = useSubmit(notSaved, () => props.onYes);
+  const { busy } = confirm;
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, busy, props.returnRef);
-
-  async function yes() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await props.onYes();
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
 
   return (
     <BottomSheet
@@ -78,13 +68,13 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
         {props.children}
       </div>
       <Notice tone="error" role="alert">
-        {failed && props.failed}
+        {confirm.problem && props.failed}
       </Notice>
       <button
         type="button"
         className="button button--block button--danger delete-sheet__yes"
         disabled={busy || props.ready === false}
-        onClick={() => void yes()}
+        onClick={() => confirm.submit()}
       >
         {props.yesIcon}
         {busy ? t.common.saving : props.yes}

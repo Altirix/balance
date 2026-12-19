@@ -25,6 +25,8 @@ export interface ExtraLabels {
 }
 
 export interface ExtraRow {
+  /** Names the row among the others: its part of the receipt. */
+  key: string;
   label: string;
   text: string;
 }
@@ -44,17 +46,20 @@ function taxRows(
   if (groups.length === 0 || taxGroup === undefined || taxUntyped === undefined) {
     return [
       {
+        key: 'tax',
         label: inputs.tax_included ? labels.taxIncluded : labels.tax,
         text: formatAmount(inputs.tax, currency),
       },
     ];
   }
   const rows = groups.map((g) => ({
+    key: `tax-${g.code}-${g.rate ?? ''}`,
     label: taxGroup(g.code, g.rate, inputs.tax_included),
     text: formatAmount(g.tax, currency),
   }));
   const rest = inputs.tax - groups.reduce((sum, g) => sum + g.tax, 0);
-  if (rest > 0) rows.push({ label: taxUntyped, text: formatAmount(rest, currency) });
+  if (rest > 0)
+    rows.push({ key: 'tax-rest', label: taxUntyped, text: formatAmount(rest, currency) });
   return rows;
 }
 
@@ -72,14 +77,22 @@ export function extraRows(
 ): ExtraRow[] {
   const rows: (ExtraRow | null)[] = [
     inputs.discount > 0
-      ? { label: labels.discount, text: formatDeduction(inputs.discount, currency) }
+      ? {
+          key: 'discount',
+          label: labels.discount,
+          text: formatDeduction(inputs.discount, currency),
+        }
       : null,
     ...taxRows(inputs, currency, labels, groups),
-    ...receiptFees(inputs).map((fee) => ({
+    // A fee has no ID: its place in the receipt's list of fees names it.
+    ...receiptFees(inputs).map((fee, place) => ({
+      key: `fee-${place}`,
       label: feeLabel(fee),
       text: formatAmount(fee.amount, currency),
     })),
-    inputs.tip > 0 ? { label: labels.tip, text: formatAmount(inputs.tip, currency) } : null,
+    inputs.tip > 0
+      ? { key: 'tip', label: labels.tip, text: formatAmount(inputs.tip, currency) }
+      : null,
   ];
   return rows.filter((r): r is ExtraRow => r !== null);
 }

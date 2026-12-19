@@ -65,6 +65,7 @@ export {
 } from './pdf-plan';
 export {
   billRows,
+  PDF_PAGE_MAX_CELLS,
   readBill,
   type BillReading,
   type BillReadingLine,

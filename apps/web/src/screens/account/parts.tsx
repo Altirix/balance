@@ -1,8 +1,9 @@
-import { useState } from 'react';
 import { formatRecoveryCode } from '@balance/schema';
 import { ActionRow, Card, Rows } from '../../components/Card';
 import { AlertCircleIcon, CopyIcon, DownloadIcon } from '../../components/icons';
 import { accountProblem, type AccountProblem } from '../../features/account/account';
+import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../features/layout/submit';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
@@ -42,19 +43,8 @@ export function problemText(problem: AccountProblem): string {
  * `codeText` replaces the text of a wrong or used code, which each place words its own way.
  */
 export function useStep(codeText?: string | null) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<AccountProblem | null>(null);
-  async function run(step: () => Promise<unknown>) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      await step();
-    } catch (error) {
-      setProblem(accountProblem(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const step = useTask(accountProblem);
+  const { busy, problem } = step;
   const text =
     problem === null
       ? null
@@ -64,7 +54,10 @@ export function useStep(codeText?: string | null) {
   return {
     busy,
     problem,
-    run,
+    run: (work: () => Promise<unknown>) =>
+      step.run(async () => {
+        await work();
+      }),
     alert: (
       <Notice tone="error" role="alert">
         {text}
@@ -75,11 +68,10 @@ export function useStep(codeText?: string | null) {
 
 /** Copies a text: `copied` once it worked, `failed` when the browser refused. */
 export function useCopy() {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const copy = (text: string) =>
-    void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard')))
-      .then(() => setState('copied'))
-      .catch(() => setState('failed'));
+  const copying = useTask(notSaved);
+  const state =
+    copying.state.kind === 'done' ? 'copied' : copying.problem === null ? 'idle' : 'failed';
+  const copy = (text: string) => copying.run(() => navigator.clipboard.writeText(text));
   return { state, copy };
 }
 

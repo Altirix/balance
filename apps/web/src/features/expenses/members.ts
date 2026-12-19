@@ -7,6 +7,10 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { IsoDate } from '@balance/schema';
+import { nameKey } from '../../group/name-check';
+
+/** Avatar tones of the members: each one's place in join order. */
+export { memberTones } from '../../group/local';
 
 export interface MemberOption {
   id: string;
@@ -69,4 +73,19 @@ export function membersForSplit(
   return ordered(state)
     .filter((m) => isMemberActiveOn(m, date) || (!m.archived && alsoIds.includes(m.id)))
     .map((m) => ({ id: m.id, name: m.data.name }));
+}
+
+/**
+ * The members whose name holds the typed search, ignoring case and accents. `searching` is false
+ * while nothing is typed: then every member shows.
+ */
+export function membersMatching<M extends { name: string }>(
+  members: readonly M[],
+  query: string,
+): { searching: boolean; shown: M[] } {
+  const needle = nameKey(query.trim());
+  return {
+    searching: needle !== '',
+    shown: members.filter((m) => needle === '' || nameKey(m.name).includes(needle)),
+  };
 }

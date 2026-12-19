@@ -41,7 +41,7 @@ import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../features/categories/visual';
-import { MoneyField, SwitchRow } from '../../screens/expenses/fields';
+import { MoneyField, SwitchRow } from '../../components/form/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';
 import '../../styles/category-tile.css';

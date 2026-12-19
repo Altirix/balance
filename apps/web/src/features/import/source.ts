@@ -39,14 +39,26 @@ interface ImportSource {
   columnIsEmpty(file: ImportFile, index: number): boolean;
 }
 
+/** The file as Splitwise's: only a Splitwise file has totals. */
+function splitwiseFile(file: ImportFile): SplitwiseFile {
+  if ('totals' in file) return file;
+  throw new Error('Not a Splitwise file');
+}
+
+/** The file as Settle Up's: only a Settle Up file has its column map. */
+function settleUpFile(file: ImportFile): SettleUpFile {
+  if ('columns' in file) return file;
+  throw new Error('Not a Settle Up file');
+}
+
 const IMPORT_SOURCES = {
   /** Splitwise group export (04 Algorithms section 10). */
   splitwise: {
     parse: parseSplitwiseCsv,
-    plan: (file, options) => planSplitwiseImport(file as SplitwiseFile, options),
-    requiredRates: (file, base) => requiredRates(file as SplitwiseFile, base),
+    plan: (file, options) => planSplitwiseImport(splitwiseFile(file), options),
+    requiredRates: (file, base) => requiredRates(splitwiseFile(file), base),
     columnIsEmpty: (file, index) => {
-      const { rows, totals } = file as SplitwiseFile;
+      const { rows, totals } = splitwiseFile(file);
       return (
         rows.every((row) => (row.nets[index] ?? 0) === 0) &&
         totals.every((total) => (total.balances[index] ?? 0) === 0)
@@ -56,11 +68,11 @@ const IMPORT_SOURCES = {
   /** Settle Up export (04 Algorithms section 11). Checked against one real export (UTF-16 LE). */
   settleup: {
     parse: parseSettleUpCsv,
-    plan: (file, options) => planSettleUpImport(file as SettleUpFile, options),
+    plan: (file, options) => planSettleUpImport(settleUpFile(file), options),
     requiredRates: (file, base, useFileRates) =>
-      requiredSettleUpRates(file as SettleUpFile, base, useFileRates),
+      requiredSettleUpRates(settleUpFile(file), base, useFileRates),
     columnIsEmpty: (file, index) =>
-      (file as SettleUpFile).rows.every((row) => {
+      settleUpFile(file).rows.every((row) => {
         const paid = row.payers.some((p, i) => p === index && (row.paid[i] ?? 0) !== 0);
         const owes = row.participants.some(
           (p, i) => p === index && (row.splitAmounts === null || (row.splitAmounts[i] ?? 0) !== 0),
@@ -75,9 +87,7 @@ export type SourceId = keyof typeof IMPORT_SOURCES;
 
 /** The calls of a source. Splitwise when the ID is missing or unknown. */
 export function sourceFor(id: string = 'splitwise'): ImportSource {
-  return Object.hasOwn(IMPORT_SOURCES, id)
-    ? IMPORT_SOURCES[id as SourceId]
-    : IMPORT_SOURCES.splitwise;
+  return isSourceId(id) ? IMPORT_SOURCES[id] : IMPORT_SOURCES.splitwise;
 }
 
 /** Everything the plan needs except the ID source, which cannot cross a worker boundary. */

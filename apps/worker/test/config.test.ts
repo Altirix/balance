@@ -34,7 +34,7 @@ describe('loadWorkerConfig', () => {
   });
 
   it('lists every problem', () => {
-    try {
+    const load = () =>
       loadWorkerConfig({
         DATABASE_URL: 'mysql://x',
         OBJECT_STORAGE_DRIVER: 'filesystem',
@@ -44,12 +44,11 @@ describe('loadWorkerConfig', () => {
         WORKER_BATCH_SIZE: '0',
         WORKER_ENV: 'staging',
       });
-      expect.unreachable();
-    } catch (err) {
-      expect(err).toBeInstanceOf(WorkerConfigError);
-      expect((err as WorkerConfigError).issues).toHaveLength(5);
-      expect((err as Error).message).toMatch(/^Invalid worker configuration/);
-    }
+    expect(load).toThrow(WorkerConfigError);
+    expect(load).toThrow(/^Invalid worker configuration/);
+    expect(load).toThrow(
+      expect.objectContaining({ issues: Array.from({ length: 5 }, () => expect.any(String)) }),
+    );
   });
 
   it('refuses a placeholder password unless in development', () => {

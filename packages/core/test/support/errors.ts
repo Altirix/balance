@@ -22,3 +22,20 @@ export function codeOf(run: () => unknown, ...types: CodedError[]): string | und
 export function codeOfFor(...types: CodedError[]): (run: () => unknown) => string | undefined {
   return (run) => codeOf(run, ...types);
 }
+
+/**
+ * Runs `run` and returns the error it throws, for checks on its fields.
+ * Fails when it does not throw; an error of another type is thrown again.
+ */
+export function thrownBy<E extends Error>(
+  run: () => unknown,
+  type: abstract new (...args: never[]) => E,
+): E {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof type) return error;
+    throw error;
+  }
+  throw new Error(`expected a ${type.name}`);
+}

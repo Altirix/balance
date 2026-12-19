@@ -258,8 +258,8 @@ describe('convergence of N devices (property)', () => {
         for (const n of notices.conflicts) {
           const event = serverLog.find((e) => e.id === n.eventId) as StoredEvent;
           expect(event.conflict).toBe(true);
-          if (n.kind === 'won' || n.kind === 'hidden') expect(event.device_id).toBe(deviceId);
-          else expect(event.device_id).not.toBe(deviceId);
+          const ownChange = n.kind === 'won' || n.kind === 'hidden';
+          expect(event.device_id === deviceId, `${n.kind} notice`).toBe(ownChange);
           expect(n.rows.length).toBeGreaterThan(0);
         }
         expect(new Set(notices.conflicts.map((n) => n.eventId)).size).toBe(

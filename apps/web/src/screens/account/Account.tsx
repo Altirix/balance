@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { SsoResult } from '@balance/schema';
 import { Link, useLocation, useNavigate } from '../../app/router';
 import { Notice } from '../../components/Notice';
@@ -14,6 +14,7 @@ import {
 import { signedIn } from '../../features/account/session';
 import { pendingApprove, pendingClaim } from '../../features/account/pending';
 import { useAccountsAvailable, useSso } from '../../features/instance';
+import { useAsyncEffect } from '../../features/layout/task';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ApproveDevice, ScanCode, ShowCode } from './Codes';
@@ -62,10 +63,14 @@ export function Account() {
   const location = useLocation();
   // Back from the SSO provider (D57): `?sso=<result>`. Read once, then taken out of the address.
   const [ssoReturn] = useState<SsoResult | null>(() => ssoResultIn(location.search));
-  useEffect(() => {
+  // Once, for the address it opened with.
+  useAsyncEffect(async () => {
     if (ssoReturn === null) return;
-    void finishSso(ssoReturn).finally(() => void navigate('/account', { replace: true }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the address it opened with
+    try {
+      await finishSso(ssoReturn);
+    } finally {
+      await navigate('/account', { replace: true });
+    }
   }, []);
 
   // A scanned approve link opened this page: approve it once signed in.
@@ -88,7 +93,7 @@ export function Account() {
       go({ kind: 'approve', code: found });
     } else {
       go(HOME);
-      void run(() => redeemPairCode(found));
+      run(() => redeemPairCode(found));
     }
     return true;
   }
@@ -136,7 +141,10 @@ export function Account() {
     <section aria-labelledby="screen-title" className="stack account">
       <PageHeader
         title={titleOf(shown, isSignedIn)}
-        onBack={() => (back ? void navigate(-1) : go(HOME))}
+        onBack={() => {
+          if (back) navigate(-1).catch(reportError);
+          else go(HOME);
+        }}
         backWithin={!back}
         backLabel={t.common.back}
       />

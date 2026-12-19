@@ -6,7 +6,7 @@ import { ChildLink } from '../../components/ChildLink';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { t } from '../../i18n';
-import { useDeviceGroups } from './device-groups';
+import { useDeviceGroups } from '../../features/instance/device-groups';
 import { FirstVisit } from './FirstVisit';
 import { GroupList } from './GroupList';
 import '../../styles/landing.css';

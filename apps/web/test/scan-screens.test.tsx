@@ -442,10 +442,29 @@ describe('messages for every refusal and failure', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(text);
     expect(screen.getByRole('button', { name: s.failure.byHand })).toBeVisible();
     expect(screen.getByRole('button', { name: s.failure.back })).toBeVisible();
-    const retry = screen.queryByRole('button', { name: s.failure.tryAgain });
-    const final = ['quota', 'offline', 'unavailable', 'reader_offline', 'reader_unavailable'];
-    if (final.includes(failure.kind)) expect(retry).toBeNull();
-    else expect(retry).toBeVisible();
+  });
+
+  // Trying again cannot help when the quota is used up or no reader can be reached.
+  const final = new Set([
+    'quota',
+    'offline',
+    'unavailable',
+    'reader_offline',
+    'reader_unavailable',
+  ]);
+
+  it.each(failures.filter(([f]) => !final.has(f.kind)))('offers Try again for %j', (failure) => {
+    render(
+      <FailureView failure={failure} onTryAgain={vi.fn()} onByHand={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: s.failure.tryAgain })).toBeVisible();
+  });
+
+  it.each(failures.filter(([f]) => final.has(f.kind)))('offers no Try again for %j', (failure) => {
+    render(
+      <FailureView failure={failure} onTryAgain={vi.fn()} onByHand={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: s.failure.tryAgain })).toBeNull();
   });
 
   it('says how long to wait when the server refuses for its daily quota', async () => {

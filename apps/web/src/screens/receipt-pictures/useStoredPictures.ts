@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
 import type { ReceiptPicture } from '@balance/schema';
-import { getDb } from '../../db/schema';
 import { fetchPhoto, type FetchOutcome } from '../../features/attachments/photos';
-import { asPhotoRow } from '../../features/attachments/photos';
+import { useStoredPictureRows } from '../../features/attachments/stored';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 
@@ -23,25 +21,10 @@ export function useStoredPictures(
   state: ProjectionState,
   inputs: { receipt_pictures?: readonly ReceiptPicture[] | undefined } | null,
 ): { pictures: StoredPicture[]; tops: number[] } {
-  const db = getDb();
   const list = inputs?.receipt_pictures ?? [];
-  const ids = list.map((p) => p.attachment_id as string);
+  const ids: string[] = list.map((p) => p.attachment_id);
   const idsKey = ids.join(',');
-  const rows = useLiveQuery(
-    async () => {
-      if (ids.length === 0) return [];
-      const [blobs, metas] = await Promise.all([
-        db.blobs.bulkGet(ids),
-        db.attachments.bulkGet(ids),
-      ]);
-      return ids.map((_, i) => ({
-        blob: blobs[i]?.blob ?? null,
-        meta: asPhotoRow(metas[i])?.data ?? null,
-      }));
-    },
-    [db, idsKey],
-    undefined,
-  );
+  const rows = useStoredPictureRows(ids);
   const [outcomes, setOutcomes] = useState<Readonly<Record<string, FetchOutcome>>>({});
 
   // Fetch each picture this device does not hold yet, once.
@@ -51,11 +34,12 @@ export function useStoredPictures(
     ids.forEach((id, i) => {
       const record = state.attachments[id];
       if (rows[i]?.blob != null || record === undefined || record.removed || id in outcomes) return;
-      void fetchPhoto({ id, groupId, ownerId: record.data.owner_id, data: record.data }).then(
-        (outcome) => {
-          if (live) setOutcomes((o) => ({ ...o, [id]: outcome }));
-        },
-      );
+      const show = (outcome: FetchOutcome) => {
+        if (live) setOutcomes((o) => ({ ...o, [id]: outcome }));
+      };
+      const photo = { id, groupId, ownerId: record.data.owner_id, data: record.data };
+      // A fetch that throws (the local store would not take the file) is a failed one.
+      fetchPhoto(photo).then(show, () => show('error'));
     });
     return () => {
       live = false;

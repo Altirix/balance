@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -10,7 +11,7 @@ import { StorageError, type ObjectInfo, type ObjectStorage, type StoredObject } 
 const META_SUFFIX = '.type';
 
 function isMissing(err: unknown): boolean {
-  return (err as { code?: unknown } | null)?.code === 'ENOENT';
+  return isRecord(err) && err.code === 'ENOENT';
 }
 
 /** Wraps a file system failure into the fixed `StorageError`, so no path leaks. */

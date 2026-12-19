@@ -1,4 +1,5 @@
 import {
+  at,
   currencyExponent,
   formatDecimalMinor,
   inferTaxCodes,
@@ -52,7 +53,7 @@ export function lookalikeCode(read: string, codes: readonly string[]): string | 
   const up = read.toUpperCase();
   if (codes.includes(up)) return up;
   const fits = codes.filter((c) => (CODE_LOOKALIKES[c] ?? '').includes(up));
-  return fits.length === 1 ? (fits[0] as string) : null;
+  return fits.length === 1 ? at(fits, 0) : null;
 }
 
 export interface LayoutCheckOptions {
@@ -328,7 +329,7 @@ function choiceDelta(
   choice: Choice,
   parts: readonly Part[],
 ): number[] {
-  const line = lines[choice.index] as LayoutLine;
+  const line = at(lines, choice.index);
   return parts.map((part) => {
     const now = partOf(part, line, line.lineMinor);
     if (choice.kind === 'doubtful' || choice.kind === 'loose') return -now;
@@ -439,6 +440,14 @@ function codeForced(
     if (run.solutions > 0) runs.push(run);
   }
   return intersectRuns(runs);
+}
+
+/** The warning with its line moved to `line`, or without a line when the line is gone. */
+function withMovedLine(w: ReceiptLayoutWarning, line: number | undefined): ReceiptLayoutWarning {
+  if (line !== undefined) return { ...w, line };
+  const rest = { ...w };
+  Reflect.deleteProperty(rest, 'line');
+  return rest;
 }
 
 /** A line as the warnings name it: its name (or `no name`) and its amount. */
@@ -553,7 +562,7 @@ function overshootDrops(
     .reverse();
   for (const { c, k } of open) {
     if (sum <= ceiling) break;
-    const amount = (lines[c.index] as LayoutLine).lineMinor;
+    const amount = at(lines, c.index).lineMinor;
     if (amount <= 0) continue;
     drops.push(k);
     sum -= amount;
@@ -579,11 +588,11 @@ function movedIndexes(
       )
       .map((c) => c.index),
   );
-  let at = 0;
+  let next = 0;
   lines.forEach((_line, index) => {
     if (dropped.has(index)) return;
-    moved[index] = at;
-    at += 1;
+    moved[index] = next;
+    next += 1;
   });
   return moved;
 }
@@ -657,16 +666,10 @@ function repairLines(
   const second = repairPass(first.lines, looseChoices(first.lines, totals), totals, exponent);
   for (const w of lookalikes) {
     const mid = w.line === undefined ? undefined : first.moved[w.line];
-    const at = mid === undefined ? undefined : second.moved[mid];
-    const rest: ReceiptLayoutWarning = { ...w };
-    delete (rest as { line?: number }).line;
-    warnings.push(at === undefined ? rest : { ...rest, line: at });
+    warnings.push(withMovedLine(w, mid === undefined ? undefined : second.moved[mid]));
   }
   for (const w of first.warnings) {
-    const at = w.line === undefined ? undefined : second.moved[w.line];
-    const rest: ReceiptLayoutWarning = { ...w };
-    delete (rest as { line?: number }).line;
-    warnings.push(at === undefined ? rest : { ...rest, line: at });
+    warnings.push(withMovedLine(w, w.line === undefined ? undefined : second.moved[w.line]));
   }
   warnings.push(...second.warnings);
   return linkLayoutCoupons(second.lines);
@@ -685,9 +688,9 @@ function repairPass(
   const moved = movedIndexes(lines, choices, taken);
   const warnings: ReceiptLayoutWarning[] = [];
   choices.forEach((c, k) => {
-    const at = moved[c.index];
-    const where = at === undefined ? {} : { line: at };
-    const line = lines[c.index] as LayoutLine;
+    const movedTo = moved[c.index];
+    const where = movedTo === undefined ? {} : { line: movedTo };
+    const line = at(lines, c.index);
     const w = choiceWarning(c, taken.has(k), line, where, exponent, over.has(k));
     if (w !== null) warnings.push(w);
   });
@@ -706,7 +709,7 @@ function agreedCodes(
     inferTaxCodes(asTax, groups, m),
   );
   // With the mode unknown, a code counts only when both modes give it.
-  const first = tries[0] as ReturnType<typeof inferTaxCodes>;
+  const first = at(tries, 0);
   const agreed = first.inferred.filter((i) =>
     tries.every((t) => t.inferred.includes(i) && t.codes[i] === first.codes[i]),
   );
@@ -747,7 +750,7 @@ function inferLineCodes(
     if (agreed.includes(index) || out[index]?.taxCode !== null) continue;
     warnings.push({
       code: 'tax_code_missing',
-      message: `${lineLabel(out[index] as LayoutLine, exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
+      message: `${lineLabel(at(out, index), exponent)}: no tax code was read, and the tax table does not settle it. Choose it.`,
       line: index,
     });
   }

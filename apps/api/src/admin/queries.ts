@@ -4,6 +4,8 @@ import { hashGroupId } from '../db/group-delete';
 import { inWarningPeriod, plannedAt, type RetentionSettings } from '../db/retention';
 import { groups } from '../db/schema/index';
 import { toStoredEventJson, type StoredEventJson } from '../db/stored-event';
+import { queryRows, rawRows } from '../db/raw-rows';
+import { z } from 'zod/mini';
 
 /**
  * Read side of `balance-admin`. Every query runs on the database with SQL aggregates. Nothing
@@ -70,11 +72,6 @@ interface Execute {
   execute: Database['execute'];
 }
 
-async function rows<T>(db: Execute, query: SQL): Promise<T[]> {
-  const result = (await db.execute(query)) as unknown as { rows: T[] };
-  return result.rows;
-}
-
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
 const isoUtc = (column: SQL): SQL => sql`to_char(${column} at time zone 'UTC', ${sql.raw(ISO)})`;
 
@@ -108,22 +105,23 @@ function afterCursor(sort: SortKey, cursor: PageCursor): SQL {
   return sql`(${beyond} or (${column} = ${key} and groups.id > ${cursor.id}::uuid))`;
 }
 
-interface SummaryRow {
-  id: string;
-  name: string;
-  created_at: string;
-  last_event_at: string | null;
-  last_activity_at: string;
-  events: string;
-  event_bytes: string;
-  file_count: string;
-  file_bytes: string;
-  pin_set: boolean;
-  deleting: boolean;
-  deletion_planned_on: string | null;
+const SummaryRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  created_at: z.string(),
+  last_event_at: z.nullable(z.string()),
+  last_activity_at: z.string(),
+  events: z.string(),
+  event_bytes: z.string(),
+  file_count: z.string(),
+  file_bytes: z.string(),
+  pin_set: z.boolean(),
+  deleting: z.boolean(),
+  deletion_planned_on: z.nullable(z.string()),
   /** The sort column as text, for the cursor of the next page. */
-  sort_key: string;
-}
+  sort_key: z.string(),
+});
+type SummaryRow = z.infer<typeof SummaryRow>;
 
 /** The page query. `where` and `order` use `groups` columns, which are unaliased here. */
 async function summaryRows(
@@ -136,7 +134,7 @@ async function summaryRows(
   const planned = retention.enabled
     ? sql`case when ${inWarningPeriod(retention)} then to_char(${plannedAt(retention)} at time zone 'UTC', 'YYYY-MM-DD') else null end`
     : sql`null`;
-  return rows<SummaryRow>(
+  return queryRows(
     db,
     sql`
       select
@@ -165,14 +163,11 @@ async function summaryRows(
       where ${where}
       order by ${orderOf(sort)}
       limit ${limit}`,
+    SummaryRow,
   );
 }
 
-interface CountRow {
-  group_id: string;
-  active: number;
-  archived: number;
-}
+const CountRow = z.object({ group_id: z.string(), active: z.number(), archived: z.number() });
 
 /** In list of UUID literals. IDs come from the database, never from user input. */
 function idList(ids: readonly string[]): SQL {
@@ -197,7 +192,7 @@ async function lifecycleCounts(
 ): Promise<Map<string, { active: number; archived: number }>> {
   const out = new Map<string, { active: number; archived: number }>();
   if (ids.length === 0) return out;
-  const found = await rows<CountRow>(
+  const found = await queryRows(
     db,
     sql`
       select group_id::text as group_id,
@@ -214,6 +209,7 @@ async function lifecycleCounts(
         order by group_id, entity_id, seq desc
       ) s
       group by group_id`,
+    CountRow,
   );
   for (const r of found) out.set(r.group_id, { active: r.active, archived: r.archived });
   return out;
@@ -311,7 +307,7 @@ export async function showGroup(
 ): Promise<GroupDetail | DeletedGroup | null> {
   const [row] = await summaryRows(db, sql`${groups.id} = ${id}::uuid`, 'created', 1, retention);
   if (row === undefined) {
-    const [tomb] = await rows<{ one: number }>(
+    const [tomb] = await rawRows(
       db,
       sql`select 1 as one from deleted_groups where group_id_hash = ${hashGroupId(id)} limit 1`,
     );
@@ -319,11 +315,12 @@ export async function showGroup(
   }
   const [summary] = await toSummaries(db, [row]);
   if (summary === undefined) return null;
-  const [meta] = await rows<{ base_currency: string; time_zone: string }>(
+  const [meta] = await queryRows(
     db,
     sql`select base_currency, time_zone from groups where id = ${id}::uuid`,
+    z.object({ base_currency: z.string(), time_zone: z.string() }),
   );
-  const memberRows = await rows<{ name: string; archived: boolean }>(
+  const memberRows = await queryRows(
     db,
     sql`
       select m.name, (st.type = 'member.archived') as archived
@@ -342,8 +339,9 @@ export async function showGroup(
         order by entity_id, seq desc
       ) st using (entity_id)
       order by archived, m.name`,
+    z.object({ name: z.string(), archived: z.boolean() }),
   );
-  const currencyRows = await rows<{ currency: string }>(
+  const currencyRows = await queryRows(
     db,
     sql`
       select distinct payload->>'currency' as currency from events
@@ -351,12 +349,14 @@ export async function showGroup(
         and type in ('expense.created', 'expense.updated', 'settlement.created', 'settlement.updated')
         and payload->>'currency' is not null
       order by 1`,
+    z.object({ currency: z.string() }),
   );
-  const countRows = await rows<{ type: string; n: number }>(
+  const countRows = await queryRows(
     db,
     sql`select type, count(*)::int as n from events where group_id = ${id}::uuid group by type order by type`,
+    z.object({ type: z.string(), n: z.number() }),
   );
-  const [batches] = await rows<{ n: number }>(
+  const [batches] = await queryRows(
     db,
     sql`
       select count(distinct b.batch_id)::int as n from events b
@@ -365,11 +365,13 @@ export async function showGroup(
           and c.type = 'import.committed' and c.entity_id = b.batch_id)
         and not exists (select 1 from events r where r.group_id = b.group_id
           and r.type = 'batch.rolled_back' and r.payload->>'target_batch_id' = b.batch_id::text)`,
+    z.object({ n: z.number() }),
   );
-  const [counters] = await rows<{ grants: number; devices: number }>(
+  const [counters] = await queryRows(
     db,
     sql`select (select count(*)::int from pin_grants where group_id = ${id}::uuid) as grants,
         (select count(*)::int from devices where group_id = ${id}::uuid) as devices`,
+    z.object({ grants: z.number(), devices: z.number() }),
   );
   const baseCurrency = meta?.base_currency ?? '';
   return {
@@ -418,13 +420,7 @@ export async function instanceStats(
   retention: RetentionSettings,
 ): Promise<InstanceStats> {
   const warning = retention.enabled ? inWarningPeriod(retention) : sql`false`;
-  const [g] = await rows<{
-    active: string;
-    pending: string;
-    deleting: string;
-    events: string;
-    bytes: string;
-  }>(
+  const [g] = await queryRows(
     db,
     sql`select
         (count(*) filter (where groups.deleted_at is null and not ${warning}))::text as active,
@@ -433,30 +429,41 @@ export async function instanceStats(
         coalesce(sum(groups.head_seq), 0)::text as events,
         coalesce(sum(groups.storage_bytes), 0)::text as bytes
       from groups`,
+    z.object({
+      active: z.string(),
+      pending: z.string(),
+      deleting: z.string(),
+      events: z.string(),
+      bytes: z.string(),
+    }),
   );
-  const [tombs] = await rows<{ n: string }>(
+  const [tombs] = await queryRows(
     db,
     sql`select count(*)::text as n from deleted_groups`,
+    z.object({ n: z.string() }),
   );
-  const [files] = await rows<{ n: string; bytes: string }>(
+  const [files] = await queryRows(
     db,
     sql`select count(*)::text as n, coalesce(sum(bytes), 0)::text as bytes from attachment_objects`,
+    z.object({ n: z.string(), bytes: z.string() }),
   );
-  const monthRows = await rows<{ month: string; n: number }>(
+  const monthRows = await queryRows(
     db,
     sql`select to_char(date_trunc('month', created_at at time zone 'UTC'), 'YYYY-MM') as month,
         count(*)::int as n
       from groups
       where created_at >= date_trunc('month', now() at time zone 'UTC') - interval '11 months'
       group by 1 order by 1`,
+    z.object({ month: z.string(), n: z.number() }),
   );
-  const [nowRow] = await rows<{ month: string }>(
+  const [nowRow] = await queryRows(
     db,
     sql`select to_char(date_trunc('month', now() at time zone 'UTC'), 'YYYY-MM') as month`,
+    z.object({ month: z.string() }),
   );
   const counted = new Map(monthRows.map((m) => [m.month, m.n]));
   const months: { month: string; groups: number }[] = [];
-  const [year, month] = (nowRow?.month ?? '1970-01').split('-').map(Number) as [number, number];
+  const [year = 1970, month = 1] = (nowRow?.month ?? '1970-01').split('-').map(Number);
   for (let back = 11; back >= 0; back -= 1) {
     const index = year * 12 + (month - 1) - back;
     const label = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;

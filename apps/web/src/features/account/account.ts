@@ -81,6 +81,38 @@ export function accountProblem(error: unknown): AccountProblem {
 export const passkeysSupported = (): boolean => browserSupportsWebAuthn();
 
 const account = (json: unknown) => AccountResponse.safeParse(json).data;
+
+/** True when `json` is an object with this key. */
+const hasKey = <K extends string>(json: unknown, key: K): json is Record<K, unknown> =>
+  typeof json === 'object' && json !== null && key in json;
+
+/**
+ * The server's WebAuthn options, checked for what the browser needs before it is asked: a
+ * challenge, and for a new passkey the site, the person and the key types.
+ */
+function creationOptions(options: object): PublicKeyCredentialCreationOptionsJSON {
+  if (isCreationOptions(options)) return options;
+  throw new Error('Passkey options without a challenge');
+}
+
+function isCreationOptions(options: object): options is PublicKeyCredentialCreationOptionsJSON {
+  return (
+    isRequestOptions(options) &&
+    hasKey(options, 'rp') &&
+    hasKey(options, 'user') &&
+    hasKey(options, 'pubKeyCredParams') &&
+    Array.isArray(options.pubKeyCredParams)
+  );
+}
+
+function requestOptions(options: object): PublicKeyCredentialRequestOptionsJSON {
+  if (isRequestOptions(options)) return options;
+  throw new Error('Passkey options without a challenge');
+}
+
+function isRequestOptions(options: object): options is PublicKeyCredentialRequestOptionsJSON {
+  return hasKey(options, 'challenge') && typeof options.challenge === 'string';
+}
 const anyObject = (json: unknown) => (typeof json === 'object' ? json : null);
 const post = <T>(path: string, parse: (json: unknown) => T | null | undefined, body: object = {}) =>
   call(path, parse, { method: 'POST', body });
@@ -112,7 +144,7 @@ export async function createAccount(label: string): Promise<string> {
     name: label,
   });
   const answer = await startRegistration({
-    optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
+    optionsJSON: creationOptions(options),
   });
   const recovery_code = newRecoveryCode();
   await signInWith('/accounts', (session): CreateAccountRequest => ({
@@ -129,7 +161,7 @@ export async function createAccount(label: string): Promise<string> {
 export async function signIn(): Promise<void> {
   const { challenge_id, options } = await passkeyOptions('/accounts/options/sign-in');
   const answer = await startAuthentication({
-    optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
+    optionsJSON: requestOptions(options),
   });
   await signInWith('/accounts/sign-in', (session): SignInRequest => ({
     challenge_id,
@@ -171,7 +203,7 @@ export async function readAccount(): Promise<AccountResponse | null> {
 export async function addPasskey(label: string): Promise<AccountResponse> {
   const { challenge_id, options } = await passkeyOptions('/accounts/me/options/passkey');
   const answer = await startRegistration({
-    optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
+    optionsJSON: creationOptions(options),
   });
   const body: AddPasskeyRequest = { challenge_id, answer: { ...answer }, label };
   return post('/accounts/me/passkeys', account, body);
@@ -252,9 +284,7 @@ export async function offerDeviceCode(
   await post('/accounts/device-code', anyObject, start);
   const until = Date.now() + PAIR_CODE_TTL_SECONDS * 1000;
   const waiting = (json: unknown) =>
-    (json as { status?: unknown } | null)?.status === DEVICE_CODE_WAITING
-      ? 'waiting'
-      : account(json);
+    hasKey(json, 'status') && json.status === DEVICE_CODE_WAITING ? 'waiting' : account(json);
   async function wait(signal: AbortSignal): Promise<void> {
     while (!signal.aborted && Date.now() < until) {
       const session = newGroupToken();

@@ -31,7 +31,7 @@ const wholeOrNull = z.catch(z.nullable(whole), null);
 const knownOf = <T extends string>(known: readonly T[]) =>
   z.pipe(
     z.catch(z.array(z.unknown()), []),
-    z.transform((list) => list.filter((v): v is T => known.includes(v as T))),
+    z.transform((list) => list.filter((v): v is T => known.some((k) => k === v))),
   );
 const textsOf = z.pipe(
   z.catch(z.array(z.unknown()), []),
@@ -117,7 +117,7 @@ const StoredReview = z.pipe(
     taxIncluded: z.boolean(),
     // A draft kept before tax codes has no tax table: it reads as an empty one.
     taxGroups: z.pipe(
-      z.transform((v) => (Array.isArray(v) ? v : [])),
+      z.transform((v): unknown[] => (Array.isArray(v) ? v : [])),
       z.array(StoredTaxGroup),
     ),
     nextGroupKey: z.catch(z.optional(z.number()), undefined),

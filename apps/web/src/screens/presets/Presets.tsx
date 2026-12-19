@@ -52,7 +52,12 @@ export function Presets() {
             />
           ))}
           <li>
-            <AddRow label={t.common.newPreset} onClick={() => void navigate('/more/presets/new')} />
+            <AddRow
+              label={t.common.newPreset}
+              onClick={() => {
+                navigate('/more/presets/new').catch(reportError);
+              }}
+            />
           </li>
         </Rows>
       </Card>

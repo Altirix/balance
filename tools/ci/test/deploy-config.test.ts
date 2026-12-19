@@ -56,7 +56,8 @@ describe('object storage user (M3 security review, S13)', () => {
   it('gives the migrate service its env file only, no filler values', async () => {
     const compose = await text('deploy/compose.yaml');
     const start = compose.indexOf('\n  migrate:\n');
-    const block = compose.slice(start, compose.indexOf('\n  minio-init:\n'));
+    // To the next service: the migrate block only.
+    const block = compose.slice(start, compose.indexOf('\n  db-roles:\n'));
     expect(block).toContain('env_file: ../config/migrate.env');
     expect(block).not.toMatch(/\n {4}environment:/);
     expect(block).not.toContain('API_PORT');

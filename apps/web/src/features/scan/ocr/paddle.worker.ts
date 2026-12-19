@@ -6,14 +6,11 @@ import { createPaddleWorker } from './paddle-worker-core';
 // blob). The work is in paddle-worker-core.ts. A message from another origin is dropped; the
 // core drops a message of another shape (claude/reviews/codeql-17-dec.md).
 
-const scope = self as unknown as {
-  location: { origin: string };
-  onmessage: ((event: MessageEvent<unknown>) => void) | null;
-  postMessage(message: PaddleFromWorker): void;
-};
-const worker = createPaddleWorker((message) => scope.postMessage(message));
-// One picture at a time: the page sends the next only after an answer.
-scope.onmessage = (event) => {
-  if (!fromOwnerPage(event, scope.location.origin)) return;
-  void worker.handle(event.data);
+const post = (message: PaddleFromWorker) => self.postMessage(message);
+const worker = createPaddleWorker(post);
+// One picture at a time: the page sends the next only after an answer. `handle` answers its own
+// failures with an error message, so nothing is left to catch.
+self.onmessage = (event: MessageEvent<unknown>) => {
+  if (!fromOwnerPage(event, self.location.origin)) return;
+  worker.handle(event.data).catch(() => undefined);
 };

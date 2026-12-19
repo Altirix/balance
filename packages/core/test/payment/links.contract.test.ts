@@ -38,9 +38,8 @@ describe('link contract per provider', () => {
     expect([...PROVIDER_ORDER].sort()).toEqual([...PaymentProvider.options].sort());
     expect(Object.keys(PROVIDERS).sort()).toEqual([...PaymentProvider.options].sort());
     const linkProviders = LINK_FIXTURES.map((f) => f.provider);
-    for (const [provider, config] of Object.entries(PROVIDERS)) {
-      if (config.kind === 'link') expect(linkProviders).toContain(provider);
-    }
+    const withLinks = Object.entries(PROVIDERS).filter(([, config]) => config.kind === 'link');
+    for (const [provider] of withLinks) expect(linkProviders).toContain(provider);
   });
 });
 

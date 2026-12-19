@@ -1,6 +1,6 @@
 {
-  "path": ["packages", "apps", "tools"],
-  "pattern": "*/src/**/*.{ts,tsx}",
+  "path": ["."],
+  "pattern": "{apps,packages,tools}/*/src/**/*.{ts,tsx}",
   "ignore": ["**/node_modules/**", "**/dist/**"],
   "minTokens": 70,
   "threshold": 1,

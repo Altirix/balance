@@ -1,4 +1,4 @@
-import { SYNTAX, specOf, type Filter, type QueryContext } from './keys';
+import { SYNTAX, readFilter, specOf, type Filter, type QueryContext } from './keys';
 import { foldText } from './values';
 
 /**
@@ -80,12 +80,12 @@ export function readWord(word: string, ctx: QueryContext): WordReading {
   }
   const value = word.slice(syntax.text.length).replace(/"/g, '').trim().replace(/\s+/g, ' ');
   if (value === '') return { kind: 'empty' };
-  const spec = specOf(syntax.key);
-  const read = spec.read(value, ctx, syntax.text);
-  const filter: Filter =
-    read === null
-      ? { key: 'error', problem: spec.problem, value, op: syntax.text }
-      : ({ key: syntax.key, ...read } as Filter);
+  const filter: Filter = readFilter(syntax.key, value, ctx, syntax.text) ?? {
+    key: 'error',
+    problem: specOf(syntax.key).problem,
+    value,
+    op: syntax.text,
+  };
   return { kind: 'filter', filter };
 }
 

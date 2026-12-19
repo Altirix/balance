@@ -1,3 +1,4 @@
+import { at } from './lookup';
 import { compareMemberIds } from './money/allocate';
 import { CodedError } from './money/errors';
 import type { ProjectionState } from './projection/state';
@@ -194,16 +195,16 @@ function greedyCore(entries: readonly Entry[]): Transfer[] {
     let c = -1;
     let d = -1;
     for (let i = 0; i < b.length; i += 1) {
-      const v = b[i] as number;
-      if (v > 0 && (c < 0 || v > (b[c] as number))) c = i;
-      if (v < 0 && (d < 0 || v < (b[d] as number))) d = i;
+      const v = at(b, i);
+      if (v > 0 && (c < 0 || v > at(b, c))) c = i;
+      if (v < 0 && (d < 0 || v < at(b, d))) d = i;
     }
     // Stryker restore all
     if (c < 0 || d < 0) return out;
-    const x = Math.min(b[c] as number, -(b[d] as number));
-    out.push({ from: (entries[d] as Entry)[0], to: (entries[c] as Entry)[0], amount: x });
-    b[c] = (b[c] as number) - x;
-    b[d] = (b[d] as number) + x;
+    const x = Math.min(at(b, c), -at(b, d));
+    out.push({ from: at(entries, d)[0], to: at(entries, c)[0], amount: x });
+    b[c] = at(b, c) - x;
+    b[d] = at(b, d) + x;
   }
 }
 
@@ -231,22 +232,22 @@ function zeroSumGroups(values: readonly number[]): number[][] {
   zero[0] = 1;
   for (let mask = 1; mask < size; mask += 1) {
     const low = mask & -mask;
-    sum[mask] = (sum[mask ^ low] as bigint) + (big[31 - Math.clz32(low)] as bigint);
+    sum[mask] = at(sum, mask ^ low) + at(big, 31 - Math.clz32(low));
     zero[mask] = sum[mask] === 0n ? 1 : 0;
     let best = -1;
     for (let rest = mask; rest !== 0; rest &= rest - 1) {
       const bit = rest & -rest;
-      if ((dp[mask ^ bit] as number) > best) {
-        best = dp[mask ^ bit] as number;
+      if (at(dp, mask ^ bit) > best) {
+        best = at(dp, mask ^ bit);
         choice[mask] = 31 - Math.clz32(bit);
       }
     }
-    dp[mask] = best + (zero[mask] as number);
+    dp[mask] = best + at(zero, mask);
   }
   const groups: number[][] = [];
   let current: number[] = [];
   for (let mask = size - 1; mask !== 0;) {
-    const i = choice[mask] as number;
+    const i = at(choice, mask);
     current.push(i);
     mask ^= 1 << i;
     if (zero[mask] === 1) {
@@ -265,7 +266,7 @@ export function exactTransfers(balances: Balances): Transfer[] {
   const entries = nonZero(balances);
   const groups = zeroSumGroups(entries.map(([, v]) => v));
   return sortTransfers(
-    groups.flatMap((g) => greedyCore([...g].sort((a, b) => a - b).map((i) => entries[i] as Entry))),
+    groups.flatMap((g) => greedyCore([...g].sort((a, b) => a - b).map((i) => at(entries, i)))),
   );
 }
 

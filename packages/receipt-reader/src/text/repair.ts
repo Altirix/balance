@@ -1,3 +1,4 @@
+import { at } from '@balance/core';
 /*
  * Which second readings the printed numbers force (D33). A line of a coded receipt may have two
  * readings of its amount (the line amount and the unit price disagree, or two photos disagree),
@@ -61,7 +62,7 @@ export function forcedChoices(
     }
   }
   if (solutions.length === 0) return { solutions: 0, open: false, forced: [] };
-  const forced = (solutions[0] as number[]).filter((k) => solutions.every((s) => s.includes(k)));
+  const forced = at(solutions, 0).filter((k) => solutions.every((s) => s.includes(k)));
   return { solutions: solutions.length, open: false, forced: forced.sort((a, b) => a - b) };
 }
 
@@ -80,7 +81,7 @@ function* subsetSums(
   for (let mask = 0; mask < 1 << ids.length; mask += 1) {
     total.fill(0);
     for (const k of fromMask(ids, mask)) {
-      const d = deltas[k] as readonly number[];
+      const d = at(deltas, k);
       for (let i = 0; i < dims; i += 1) total[i] = (total[i] ?? 0) + (d[i] ?? 0);
     }
     yield { key: total.join(','), total, mask };

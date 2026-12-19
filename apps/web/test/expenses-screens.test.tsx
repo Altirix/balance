@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { isPickableDay } from '../src/features/expenses/date-chips';
-import { longDay } from '../src/screens/expenses/MonthCalendar';
+import { longDay } from '../src/components/form/MonthCalendar';
 import { pickFormDate } from './date-sheet-support';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';

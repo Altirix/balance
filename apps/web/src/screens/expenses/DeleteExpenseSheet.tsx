@@ -5,8 +5,7 @@ import { TrashIcon } from '../../components/icons';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { deleteExpense } from '../../features/expenses/actions';
 import { formatAmount } from '../../features/expenses/format';
-import { memberName } from '../../features/expenses/members';
-import { payerNamesOf } from '../../features/expenses/view';
+import { payerNamesOf, touchedNames } from '../../features/expenses/view';
 import { navigateUp } from '../../features/navigation/up';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
@@ -29,19 +28,6 @@ function andList(names: readonly string[]): string {
   return names.length < 2
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
-/** Everyone whose balance the expense moves: its payers and its shares, in group order. */
-function touched(state: ProjectionState, record: ExpenseRecord): string[] {
-  const ids = new Set(
-    [...record.data.payers, ...record.data.shares]
-      .filter((l) => l.amount !== 0)
-      .map((l) => l.member_id as string),
-  );
-  return Object.keys(state.members)
-    .filter((id) => ids.has(id))
-    .concat([...ids].filter((id) => !(id in state.members)))
-    .map((id) => memberName(state, id));
 }
 
 /**
@@ -80,7 +66,7 @@ export function DeleteExpenseSheet(props: DeleteExpenseSheetProps) {
         navigateUp(navigate, '/expenses');
       }}
     >
-      {d.sheetBalances(andList(touched(props.state, props.record)))}
+      {d.sheetBalances(andList(touchedNames(props.state, props.record)))}
       {props.refundCount > 0 ? ` ${d.sheetRefunds(props.refundCount)}` : ''} {d.sheetUndo}
     </ConfirmSheet>
   );

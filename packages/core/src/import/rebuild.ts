@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { allocate } from '../money/allocate';
 
 /**
@@ -76,14 +77,14 @@ export function rebuildExpense(cost: number, nets: readonly number[]): RebuiltEx
     const parts = allocate(
       amount - sum,
       positive.map(columnKey),
-      positive.map((i) => m[i] as number),
+      positive.map((i) => at(m, i)),
     );
     positive.forEach((col, k) => {
-      extra[col] = parts[k] as number;
+      extra[col] = at(parts, k);
     });
   }
-  const paid = m.map((v, i) => (v > 0 ? v + (extra[i] as number) : 0));
-  const owed = m.map((v, i) => (v > 0 ? (extra[i] as number) : -v));
+  const paid = m.map((v, i) => (v > 0 ? v + at(extra, i) : 0));
+  const owed = m.map((v, i) => (v > 0 ? at(extra, i) : -v));
   const flip = (v: number): number => (v === 0 ? 0 : sign * v);
   return {
     kind: 'lines',
@@ -104,7 +105,7 @@ export function rebuildTransfer(nets: readonly number[]): RebuiltTransfer | null
   let from = -1;
   let to = -1;
   for (let i = 0; i < nets.length; i++) {
-    const v = nets[i] as number;
+    const v = at(nets, i);
     if (v > 0) {
       if (from !== -1) return null;
       from = i;
@@ -114,7 +115,7 @@ export function rebuildTransfer(nets: readonly number[]): RebuiltTransfer | null
     }
   }
   if (from === -1 || to === -1) return null;
-  const amount = nets[from] as number;
-  if (amount !== -(nets[to] as number)) return null;
+  const amount = at(nets, from);
+  if (amount !== -at(nets, to)) return null;
   return { kind: 'transfer', from, to, amount };
 }

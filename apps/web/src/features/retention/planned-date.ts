@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
 import { ApiError, getGroup, groupAuth, keepGroupOnServer } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { forgetDeletedGroup } from '../../group/deleted';
+import { createStore } from '../../state/create-store';
+import { useAsyncEffect } from '../layout/task';
 
 /**
  * The planned deletion date of an inactive group (O3), read from `GET /v1/groups/{id}`. The API
@@ -40,24 +41,28 @@ export async function keepGroup(groupId: string, db: BalanceDb = getDb()): Promi
   }
 }
 
+/** The planned date read last, with its group. One banner shows at a time. */
+const planned = createStore<{ groupId: string; date: string } | null>(null);
+
 /** The planned date of a group, or null. Read once for each group ID. */
 export function usePlannedDeletion(groupId: string | null): {
   date: string | null;
   clear: () => void;
 } {
-  const [date, setDate] = useState<string | null>(null);
-  useEffect(() => {
-    setDate(null);
-    if (groupId === null) return;
-    let cancelled = false;
-    void readPlannedDeletion(groupId).then((d) => {
-      if (!cancelled) setDate(d);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId]);
-  return { date, clear: () => setDate(null) };
+  useAsyncEffect(
+    async (signal) => {
+      planned.set(null);
+      if (groupId === null) return;
+      const date = await readPlannedDeletion(groupId);
+      if (!signal.aborted && date !== null) planned.set({ groupId, date });
+    },
+    [groupId],
+  );
+  const known = planned.use();
+  return {
+    date: known !== null && known.groupId === groupId ? known.date : null,
+    clear: () => planned.set(null),
+  };
 }
 
 /** A UTC date `YYYY-MM-DD` as a long date in the language of the app, for example "5 January 2027". */

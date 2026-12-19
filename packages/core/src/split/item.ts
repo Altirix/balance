@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import {
   MAX_RECEIPT_ASSIGNEE_ENTRIES,
   type ItemFee,
@@ -281,7 +282,7 @@ export function itemSplitMemberIds(
     'items' | 'service' | 'service_split' | 'fees' | 'tip_split' | 'discount_split'
   >,
 ): string[] {
-  const ids = inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id as string));
+  const ids: string[] = inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
   for (const fee of [...feeRules(inputs), ...chargeRules(inputs)]) {
     if (fee.split.mode === 'member') ids.push(fee.split.member_id);
   }
@@ -386,7 +387,7 @@ export function allocateByPrice(total: number, prices: readonly number[]): numbe
     keys,
     prices.map((p) => Math.max(-p, 0)),
   );
-  return pos.map((v, i) => v - (neg[i] as number));
+  return pos.map((v, i) => v - at(neg, i));
 }
 
 /** The tax groups of a receipt, checked, with the tax of each line that has a code. */
@@ -430,13 +431,13 @@ function taxPlan(inputs: ItemSplitInputs): TaxPlan {
         `line ${item.item_id} has tax code ${item.tax_code}, which no tax group names`,
       );
     }
-    (members[g] as number[]).push(i);
+    at(members, g).push(i);
   });
   const lineTax = inputs.items.map(() => 0);
   groups.forEach((g, gi) => {
     if (g.amount === 0) return;
-    const indexes = members[gi] as number[];
-    const prices = indexes.map((i) => (inputs.items[i] as ItemSplitInputs['items'][number]).price);
+    const indexes = at(members, gi);
+    const prices = indexes.map((i) => at(inputs.items, i).price);
     if (indexes.length === 0 || exactSum(prices) <= 0n) {
       throw new SplitError(
         'ITEM_TAX_GROUP_EMPTY',
@@ -445,7 +446,7 @@ function taxPlan(inputs: ItemSplitInputs): TaxPlan {
     }
     const parts = allocateByPrice(g.amount, prices);
     indexes.forEach((line, k) => {
-      lineTax[line] = parts[k] as number;
+      lineTax[line] = at(parts, k);
     });
   });
   return { groups, lineTax, untyped: inputs.tax - Number(groupSum) };
@@ -458,8 +459,8 @@ function taxPlan(inputs: ItemSplitInputs): TaxPlan {
 function checkAssignees(
   items: ItemSplitInputs['items'],
   context: ResolvedSplitContext | null,
-): { subtotals: Map<string, number>; withItems: Set<string> } {
-  const subtotals = new Map<string, number>();
+): { subtotals: Map<MemberId, number>; withItems: Set<string> } {
+  const subtotals = new Map<MemberId, number>();
   const withItems = new Set<string>();
   for (const item of items) {
     assertMinorAmount(item.price, `price of ${item.item_id}`);
@@ -546,21 +547,21 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
     }
     const parts = allocate(item.price, ids, lineWeights);
     ids.forEach((id, i) => {
-      const part = parts[i] as number;
+      const part = at(parts, i);
       subtotals.set(id, (subtotals.get(id) ?? 0) + part);
       if (!typed) untypedSubtotals.set(id, (untypedSubtotals.get(id) ?? 0) + part);
     });
-    const lineTax = plan.lineTax[index] as number;
+    const lineTax = at(plan.lineTax, index);
     if (lineTax !== 0) {
       const taxParts = allocate(lineTax, ids, lineWeights);
-      ids.forEach((id, i) => codedTax.set(id, (codedTax.get(id) ?? 0) + (taxParts[i] as number)));
+      ids.forEach((id, i) => codedTax.set(id, (codedTax.get(id) ?? 0) + at(taxParts, i)));
     }
   });
 
   // Steps 2 and 3: discount, untyped tax, and tip, each its own allocate() over s(m). The service
   // follows its rule (I26).
   const memberIds = [...subtotals.keys()].sort(compareMemberIds);
-  const keys = [...memberIds];
+  const keys: string[] = [...memberIds];
   const itemParts = memberIds.map((id) => subtotals.get(id) ?? 0);
   const weights = itemParts.map((v) => Math.max(v, 0));
   if (unassignedItems > 0) {
@@ -589,21 +590,21 @@ function breakdown(inputs: ItemSplitInputs, context: ResolvedSplitContext | null
   const feeParts = keys.map(() => 0);
   for (const fee of fees) {
     serviceParts(fee.amount, fee.split, keys, weights, withItems).forEach((part, i) => {
-      feeParts[i] = (feeParts[i] as number) + part;
+      feeParts[i] = at(feeParts, i) + part;
     });
   }
   const tipParts = serviceParts(tip, chargeSplitOf(inputs, 'tip'), keys, weights, withItems);
-  const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + (untypedParts[i] as number));
+  const memberTax = memberIds.map((id, i) => (codedTax.get(id) ?? 0) + at(untypedParts, i));
   const taxAdded = taxIncluded ? 0 : tax;
 
   const members = memberIds.map((id, i) => ({
-    member_id: id as MemberId,
+    member_id: id,
     ...amounts(
-      itemParts[i] as number,
-      noNegativeZero(discountParts[i] as number),
-      taxIncluded ? 0 : (memberTax[i] as number),
-      feeParts[i] as number,
-      tipParts[i] as number,
+      at(itemParts, i),
+      noNegativeZero(at(discountParts, i)),
+      taxIncluded ? 0 : at(memberTax, i),
+      at(feeParts, i),
+      at(tipParts, i),
     ),
   }));
   // The rest of each line stays with the unassigned part. Values are safe integers (<= 5 x max).
@@ -642,8 +643,8 @@ function lineTaxes(inputs: ItemSplitInputs, plan: TaxPlan): ItemLineTax[] {
       ? allocate(plan.untyped, lineKeys(items.length), untypedLines)
       : items.map(() => 0);
   return items.map((item, index) => {
-    const part = guide[index] as number;
-    const lineTax = (plan.lineTax[index] as number) + part;
+    const part = at(guide, index);
+    const lineTax = at(plan.lineTax, index) + part;
     const code = item.tax_code ?? null;
     return {
       item_id: item.item_id,
@@ -780,7 +781,7 @@ export function itemSplitPreview(
       saveError = error.code;
     }
   }
-  const memberTaxes = b.members.map((m, i) => totals(m.total, b.memberTax[i] as number));
+  const memberTaxes = b.members.map((m, i) => totals(m.total, at(b.memberTax, i)));
   const memberTaxSum = b.memberTax.reduce((n, t) => n + t, 0);
   return {
     members: b.members,
@@ -790,7 +791,7 @@ export function itemSplitPreview(
     assignmentIssue: assignmentIssueOf(b),
     saveError,
     memberTaxes: memberTaxes.map((t, i) => ({
-      member_id: (b.members[i] as ItemMemberBreakdown).member_id,
+      member_id: at(b.members, i).member_id,
       ...t,
     })),
     unassignedTax: totals(b.unassignedAmounts.total, inputs.tax - memberTaxSum),

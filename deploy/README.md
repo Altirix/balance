@@ -55,7 +55,8 @@ cp config/web.env.example config/web.env
 | Setting | Where |
 |---|---|
 | Your domain | `SITE_ADDRESS` in `web.env` |
-| Database password | `POSTGRES_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `api.env`, `migrate.env`, and `worker.env` |
+| Database owner password | `POSTGRES_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `migrate.env` |
+| Database app password | `APP_DB_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `api.env` and `worker.env`. See [Database roles](#database-roles). |
 | MinIO root password | `MINIO_ROOT_PASSWORD` in `minio.env` |
 | Bucket user | `MINIO_APP_USER` and `MINIO_APP_PASSWORD` in `minio.env`, and the same two values as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` in `api.env` and `worker.env`. Never put the MinIO root user there. |
 | Who may create groups | `GROUP_CREATION` in `api.env`: `open` (the default) or `operator`. See [Only the operator creates groups](#only-the-operator-creates-groups). |
@@ -103,11 +104,14 @@ BALANCE_VERSION=$VERSION docker compose -f deploy/compose.yaml up -d
 
 Set `BALANCE_VERSION` for every later `docker compose` command too, or put it in a `.env` file beside `deploy/compose.yaml`.
 
-The checksums show a download is complete. To check that a file was built by this repository's Release workflow, with the [GitHub CLI](https://cli.github.com/):
+The checksums show a download is complete. To check that a file was built by this repository's Release workflow on `main`, with the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify "balance-api-$VERSION.docker.tar.gz" --repo Altirix/balance
+gh attestation verify "balance-api-$VERSION.docker.tar.gz" --repo Altirix/balance \
+  --signer-workflow Altirix/balance/.github/workflows/release.yml --source-ref refs/heads/main
 ```
+
+With `--repo` alone, a file signed by any workflow of the repository, on any branch, passes. A release made from a pushed tag was built on the tag: use `--source-ref "refs/tags/v$VERSION"` for it.
 
 Each release also holds a CycloneDX SBOM of each image (`balance-<image>-<version>.sbom.cdx.json`) and the licences of the production dependencies (`licences-<version>.md`).
 
@@ -259,13 +263,14 @@ What the tool cannot do:
 
 ## Status
 
-The deploy files are checked but have not been run by the project. Please run the checklist once and report what fails.
+The Deploy smoke workflow (`.github/workflows/deploy-smoke.yml`) builds the images and starts this stack nightly and in each release, and checks the health of every service, the edge headers and the database role. Until its first run on `main`, the table below is the state. Please run the checklist once and report what fails.
 
 | Part | State |
 |---|---|
 | Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
 | Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
-| Caddy config | Not loaded by Caddy yet. `caddy validate` has not run. |
+| Caddy config | Loaded by the Caddy of `deploy/caddy` (built from its `go.mod`) outside a container on 2026-12-19: `caddy validate` passes, and the cache headers, the 3 MB body limit and the CSP answer as written. |
+| Database roles | `deploy/postgres/app-role.sql` and the `db-roles` service were run against Postgres 19 with the real migrations on 2026-12-19. The API, the operator tool and the worker ran as the app role. |
 | Operator tool | Tested against an in-memory database. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
 | Public demo group | Tested against an in-memory database and in the browser suite. Not run against a real Postgres or in a Compose container. |
 | Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
@@ -289,13 +294,14 @@ For a local run with no domain, leave `SITE_ADDRESS=localhost`: Caddy makes a te
 | 2 | `postgres`, `minio` | `preflight` finished |
 | 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
 | 3 | `minio-init` | `minio` healthy. Runs once, then exits. |
-| 4 | `api` | `migrate` and `minio-init` finished, `postgres` and `minio` healthy |
-| 4 | `worker` | `migrate` and `minio-init` finished, `postgres` healthy, `minio` started |
-| 5 | `web` | `api` healthy |
+| 4 | `db-roles` | `migrate` finished. Runs once, then exits. See [Database roles](#database-roles). |
+| 5 | `api` | `migrate`, `db-roles` and `minio-init` finished, `postgres` and `minio` healthy |
+| 5 | `worker` | `migrate`, `db-roles` and `minio-init` finished, `postgres` healthy, `minio` started |
+| 6 | `web` | `api` healthy |
 
 | Port | Service | Published |
 |---|---|---|
-| 80, 443, 443/udp (host) | `web` (Caddy) | Yes, on all addresses. Inside the container Caddy listens on 8080, 8443, and 8443/udp. |
+| 80, 443 (host) | `web` (Caddy) | Yes, on all addresses. Inside the container Caddy listens on 8080 and 8443. HTTP/1.1 and HTTP/2, no HTTP/3. |
 | 8787 | `api` | No. Only Caddy reaches it. |
 | 5432 | `postgres` | No |
 | 9000, 9001 | `minio` | No |
@@ -312,11 +318,13 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 |---|---|
 | `deploy/compose.yaml` | Services, networks, volumes, ports. No secrets. Has a check for placeholder passwords. |
 | `deploy/Dockerfile` | One file, three image targets: `api`, `worker`, `web`. |
+| `deploy/caddy/` | The Caddy of the `web` image: `main.go`, and its version and dependencies in `go.mod` and `go.sum`. |
+| `deploy/postgres/app-role.sql` | The database role of the API and the worker. Run by `db-roles`. |
 | `.dockerignore` | Keeps tests, docs, and `config/*.env` out of the build context. |
 | `config/Caddyfile` | Serves the web app. Sends `/v1` to the API. Sets cache rules. |
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API and the worker at start. |
-| `config/postgres.env.example` | Database name, user, and password. |
+| `config/postgres.env.example` | Database name, the owner role and the app role, and their passwords. |
 | `config/minio.env.example` | Object storage root login, bucket, and bucket user. |
 | `config/api.env.example` | API settings, including the proxy hop count, group creation, and the hosted scan. |
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
@@ -382,7 +390,7 @@ docker compose -f deploy/compose.yaml up -d
 docker compose -f deploy/compose.yaml ps -a
 ```
 
-`postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
+`postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, `db-roles`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
 
 **Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables.
 
@@ -424,9 +432,10 @@ docker compose -f deploy/compose.yaml logs --no-log-pipe worker
 docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
 ```
 
-**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository.
+**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository. The dump holds every group's data: `umask 077` makes the files readable by you only.
 
 ```bash
+umask 077
 docker compose -f deploy/compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$HOME/balance-drill.dump"
 ```
 
@@ -470,7 +479,7 @@ Back up the database and the attachment files together. A database row without i
 
 | What | In the Compose stack | How |
 |---|---|---|
-| Database | Volume `balance_postgres`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. |
+| Database | Volume `balance_postgres`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. Run it with `umask 077`: the dump holds every group's data. |
 | Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 10. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
 | Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
 | Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
@@ -484,11 +493,15 @@ On NixOS, the "Backups" section of the module's README shows a backup with `serv
 ### Updates
 
 1. Take a database backup. Migrations only go forward.
-2. Get the new code with `git pull`.
-3. Build and start again. Compose runs `migrate` before the new `api` (see [Migrations](#migrations)).
-4. Check `ps` and the logs, as in step 5 of the [quick start](#quick-start).
+2. Read the release notes of the new version (`docs/releases/<version>.md`) for steps of your own, such as a new setting.
+3. Get the code of the new release tag, not the latest `main`: a release passed every check, including the slow ones, and `main` between releases has not. Use the [release images](#use-the-release-images) of the same tag, or build them.
+4. Build and start again. Compose runs `migrate` before the new `api` (see [Migrations](#migrations)).
+5. Check `ps` and the logs, as in step 5 of the [quick start](#quick-start).
 
 ```bash
+VERSION=0.6.1
+git fetch --tags
+git switch --detach "v$VERSION"
 docker compose -f deploy/compose.yaml build
 docker compose -f deploy/compose.yaml up -d
 ```
@@ -564,8 +577,8 @@ openssl rand -base64 24
 
 Two checks stop a start with a placeholder:
 
-- The API refuses to start when `DATABASE_URL`, `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, or `OBJECT_STORAGE_SECRET_KEY` still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
-- Compose runs a small `preflight` service first. If `postgres.env` or `minio.env` still holds a placeholder (`MINIO_APP_PASSWORD` too), it fails and Postgres and MinIO do not start.
+- The API and the worker refuse to start when `DATABASE_URL` or `OBJECT_STORAGE_SECRET_KEY` still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
+- Compose runs a small `preflight` service first. If `postgres.env` or `minio.env` still holds a placeholder (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MINIO_ROOT_PASSWORD`, `MINIO_APP_PASSWORD`), it fails and Postgres and MinIO do not start.
 
 For local work only, the development settings of the [stack reference](#stack-reference) accept the placeholders. Never use them on a server.
 
@@ -779,14 +792,16 @@ The shared keys (`SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`
 
 | Topic | Detail |
 |---|---|
-| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, a dev dependency, so the install keeps dev dependencies. The images are larger than a compiled build would be. |
+| No JavaScript build | The API and worker have no build step. The images run TypeScript through `tsx`, which is a dependency of both, so the install is `--prod`: dev tools stay out. The images are larger than a compiled build would be. |
 | pnpm | The build runs `corepack enable`. Corepack takes the pnpm version from `packageManager` in the root `package.json`. The install uses `--frozen-lockfile`. |
 | Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
 | Source is part of the image | A code change needs `docker compose build`. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
 | Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate, minio-init, preflight, web), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. `postgres` has a read-only root too (socket folder and `/tmp` in memory), `no-new-privileges`, and only the five capabilities its entry point needs to set up the data folder and drop to the `postgres` user (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`). `minio` has `no-new-privileges` and no capability. |
 | Networks | `backend` (everything but Caddy) is internal: it has no route out, so Postgres, MinIO and the one-shot jobs cannot reach the internet. `edge` (Caddy and the API) is the way out for ACME and the optional scan and SSO providers. `egress` (the worker only) is the way out for the rate provider and an outside S3 store. |
-| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
+| Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`, as the owner role), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
+| Database role | `api` and `worker` connect as the app role of [Database roles](#database-roles): rows only, no superuser. |
+| Logs | Each long running service keeps at most three log files of 10 MB (`logging` in `deploy/compose.yaml`). |
 | Caddy admin | The admin API is off (`admin off`). The health check asks `http://127.0.0.1:8080/healthz`. |
 | Request size | Caddy refuses a `/v1` body over 3 MB (the largest API body is a 2 MiB photo). The scan upload route allows 21 MB. |
 
@@ -825,6 +840,60 @@ Postgres sorts text by a locale. The default of the official image is the C libr
 | An existing database | Postgres reads the setting only when it makes a new data folder. Add it before the next major upgrade, which makes a new one. |
 | The log warns `sorts text with the OS C library` | The database uses a C library locale. After an image change, run `REINDEX DATABASE` once, then move to the builtin locale at the next major upgrade. |
 
+## Database roles
+
+The API faces the internet, so it connects to Postgres as a role that can read and write rows and nothing else. Only the one-shot `migrate` job connects as the owner of the schema.
+
+| Role | Setting | Used by | Rights |
+|---|---|---|---|
+| Owner | `POSTGRES_USER`, `POSTGRES_PASSWORD` in `postgres.env` | `migrate`, `db-roles`, and you, for a database shell or a backup | The superuser that the Postgres image makes. Owns every table, runs the migrations. |
+| App | `APP_DB_USER`, `APP_DB_PASSWORD` in `postgres.env` | `api`, `worker`, the operator tool | Reads and writes the rows of the app tables. Rows of `events` are added and removed by a group delete, never changed. Cannot change or drop a table, run a program on the server, read its files, or turn off a trigger. |
+
+The one-shot `db-roles` service makes the app role after `migrate`, with `deploy/postgres/app-role.sql`. Each run sets the password of `postgres.env` and grants the same rights on every table, so a release that adds a table needs nothing from you. To change the app password, edit `postgres.env`, `api.env` and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d db-roles api worker`.
+
+Until the API and the worker stop running the migration at their start, the app role also has the right to create a schema in the database and a table in the `drizzle` schema. They find nothing to apply, but that check asks for this right. It gives no right on any existing table, and a pending migration still fails for this role.
+
+**Move a running server to the app role.** A server set up before this section has one role, and `api.env` and `worker.env` connect as the owner. Nothing changes until you take these steps: with no `APP_DB_USER`, `db-roles` does nothing and exits.
+
+1. Take a database backup ([Backups](#backups)).
+2. Add the two lines to `config/postgres.env`. Make the password with `openssl rand -base64 24`, and keep it free of `@`, `:` and `/`, or percent-encode it in the URLs:
+
+   ```
+   APP_DB_USER=balance_app
+   APP_DB_PASSWORD=<new password>
+   ```
+
+3. Make the role. `migrate` runs first and finds nothing to apply:
+
+   ```bash
+   docker compose -f deploy/compose.yaml up -d db-roles
+   docker compose -f deploy/compose.yaml logs --no-log-pipe db-roles
+   ```
+
+   The log ends with `database role balance_app ready`.
+4. In `config/api.env` and `config/worker.env`, change `DATABASE_URL` to the app role. `config/migrate.env` keeps the owner:
+
+   ```
+   DATABASE_URL=postgres://balance_app:<new password>@postgres:5432/balance
+   ```
+
+5. Start the API and the worker with the new setting, and check them as in step 5 of the [checklist](#first-deploy-checklist):
+
+   ```bash
+   docker compose -f deploy/compose.yaml up -d api worker
+   docker compose -f deploy/compose.yaml ps -a
+   ```
+
+6. Check who is connected. The answer lists `balance_app` only: the API and the worker.
+
+   ```bash
+   docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select usename, count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() group by usename"'
+   ```
+
+**Way back.** Set `DATABASE_URL` of `api.env` and `worker.env` back to the owner and run `docker compose -f deploy/compose.yaml up -d api worker`. The app role can stay; to remove it, take the two lines out of `postgres.env` and run `docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "drop owned by balance_app; drop role balance_app"'`.
+
+This section is for the Compose stack. The NixOS module of Altirix/nix-packages does not read `postgres.env` or `deploy/postgres/app-role.sql`.
+
 ## The attachment bucket and its user
 
 The API and the worker must not hold the MinIO root login. The one-shot `minio-init` service makes a user for them.
@@ -852,14 +921,17 @@ Images are pinned by digest. This is the state:
 |---|---|---|---|
 | `node:22-alpine` | `deploy/Dockerfile` (`NODE_IMAGE`) | tag and digest | `sha256:4e5e4d77...` read on 2026-12-05 |
 | `caddy:2-alpine` | `deploy/Dockerfile` (`CADDY_IMAGE`) | tag and digest | `sha256:003a9780...` read on 2026-12-05 |
-| `golang:1.27-alpine` | `deploy/Dockerfile` (`GO_IMAGE`), builds Caddy `CADDY_VERSION` from `deploy/caddy/main.go` with `CADDY_UPGRADES` | tag and digest | `sha256:5f450166...` read on 2026-12-16 |
-| `postgres:19-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`) | tag and digest | `sha256:cac45fb4...` read on 2026-12-13 |
-| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read. |
-| GitHub Actions | `.github/workflows/ci.yml` | tag only (`actions/checkout@v7` and others) | Open. Not yet pinned to commit SHAs. |
+| `golang:1.27-alpine` | `deploy/Dockerfile` (`GO_IMAGE`), builds the Caddy of `deploy/caddy/go.mod` | tag and digest | `sha256:5f450166...` read on 2026-12-16 |
+| Caddy and its Go modules | `deploy/caddy/go.mod` and `go.sum` | module version and checksum | Caddy `v2.11.9`, read on 2026-12-19 |
+| `postgres:19-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`, `db-roles`), `.github/workflows/database.yml` | tag and digest | `sha256:cac45fb4...` read on 2026-12-13 |
+| `postgres:17-alpine` | `.github/workflows/database.yml` (the old server of the upgrade test) | tag and digest | `sha256:f9cf3e1f...`, the digest of the 17 to 19 upgrade command below |
+| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read: `quay.io` was not reachable from the review machine on 2026-12-19 either. |
+| GitHub Actions | `.github/workflows/*.yml`, `.github/actions/*` | full commit SHA, version in a comment | Dependabot keeps them current. |
 
 Notes:
 
-- The web image runs a Caddy built from source, not the binary of `caddy:2-alpine`: the release image scan refuses that binary when Caddy's Go or dependencies lag behind security fixes. When you move `CADDY_IMAGE`, set `CADDY_VERSION` to its `caddy version`, and drop each entry of `CADDY_UPGRADES` that Caddy's own `go.mod` already requires.
+- The web image runs a Caddy built from source, not the binary of `caddy:2-alpine`: the release image scan refuses that binary when Caddy's Go or dependencies lag behind security fixes. Its version is the `github.com/caddyserver/caddy/v2` line of `deploy/caddy/go.mod`, which Dependabot updates. A moved `caddy:2-alpine` digest changes the base image only, not the Caddy binary. To move Caddy by hand: `go get github.com/caddyserver/caddy/v2@<version> && go mod tidy` in `deploy/caddy`. `golang.org/x/net` and `github.com/klauspost/compress` are raised above Caddy's own requirement for the image scan: once Caddy requires the same or newer, `go mod tidy` drops the raise on its own.
+- The images of `.github/workflows/database.yml` are the digests of this table, so the migration and upgrade tests run on the server images you run. Dependabot does not update an image in a workflow: move them with the compose ones.
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
 - The tags `22-alpine`, `2-alpine`, `19-alpine` move to new minor versions. The digest does not. Docker uses the digest.
 - The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.

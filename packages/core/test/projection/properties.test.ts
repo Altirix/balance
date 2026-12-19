@@ -2,6 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  at,
   applyEvent,
   applyEvents,
   emptyState,
@@ -110,15 +111,16 @@ describe('projection properties', () => {
     fc.assert(
       fc.property(steps(40), (program) => {
         let members = 0;
-        let seq: number | null = null;
+        const seqs: number[] = [];
         runProgram(program, (state) => {
           expect(validateStateInvariants(state)).toEqual([]);
           const count = Object.keys(state.members).length;
           expect(count).toBeGreaterThanOrEqual(members); // I09: never deleted
-          if (seq !== null) expect(state.lastSeq).toBe(seq + 1); // I02: gap-free
           members = count;
-          seq = state.lastSeq;
+          seqs.push(state.lastSeq);
         });
+        // I02: gap-free.
+        for (let i = 1; i < seqs.length; i += 1) expect(seqs[i]).toBe(at(seqs, i - 1) + 1);
       }),
       fcParams(),
     );

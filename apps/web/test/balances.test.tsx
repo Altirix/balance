@@ -430,6 +430,8 @@ describe('payments', () => {
       base_version: 1,
       payload: { amount: 3000, base_amount: 3000, settled_date: '2025-09-03' },
     });
+    // The form's own summary line says the same words, so wait for the form to close first.
+    await waitFor(() => expect(document.querySelector('.payment-detail')).toBeNull());
     expect(await screen.findByText(s.paymentLine('Ben', 'Ana', '£ 30.00'))).toBeInTheDocument();
   });
 

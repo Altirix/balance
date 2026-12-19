@@ -68,7 +68,8 @@ export function statsSummary(stats: CaptureStats, title = 'Receipt camera number
   const lines = [title];
   for (const k of Object.keys(stats.facts).sort()) lines.push(`${k}: ${stats.facts[k]}`);
   for (const k of Object.keys(stats.ranges).sort()) {
-    const r = stats.ranges[k] as StatRange;
+    const r = stats.ranges[k];
+    if (r === undefined) continue;
     lines.push(
       `${k}: ${shortNumber(r.min)} to ${shortNumber(r.max)}, mean ${shortNumber(r.sum / r.count)} (${r.count})`,
     );

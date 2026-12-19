@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod/mini';
 import { GroupToken } from '@balance/schema';
 import { readSessionHash, sessionInvalid } from '../auth/account-auth';
+import { declareAccess } from '../auth/access';
 import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import { findSession } from '../db/accounts';
 import type { Database, Transaction } from '../db/client';
@@ -32,6 +33,7 @@ import { assertCredentials, GroupDeletedError } from '../db/group-security';
 import { notifyGroupChanged } from '../db/head-notify';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
+import { refuseNonJson } from '../http/request';
 import { utcDate } from '../local-date';
 import type { RateLimits } from '../security/rate-limit';
 import type { GroupStateLoader } from '../sync/state-loader';
@@ -46,12 +48,12 @@ export async function linkFields(
   const accountId = sessionHash === null ? null : await findSession(db, sessionHash);
   const links = await linksOfGroup(db, groupId);
   const linked = links.length > 0;
-  const resets = linked ? await resetsOfGroup(db, groupId) : new Map();
+  const resets = linked ? await resetsOfGroup(db, groupId) : null;
   return {
     member_links: links.map((l) => ({
       member_id: l.memberId,
       linked_on: l.linkedOn,
-      reset: resets.get(l.memberId) ?? null,
+      reset: resets?.get(l.memberId) ?? null,
     })),
     acting_member_id: actingMember(links, accountId),
     admins: linked ? await adminsOf(db, groupId) : [],
@@ -169,13 +171,20 @@ export function memberLinkRoutes(
 
   for (const [path, action] of Object.entries(ACTIONS)) {
     const route = `/groups/:id/members/:memberId/${path}`;
-    routes.post(route, auth, refuseInDemo(), limits.push, async (c) => {
+    // A reset may be started by any link holder; every other action needs the account too.
+    const gate = declareAccess(
+      action.anyone === true ? 'group-grant' : 'group-grant-session',
+      auth,
+    );
+    routes.post(route, gate, refuseInDemo(), limits.push, async (c) => {
       const group = c.get('group');
       const memberId = c.req.param('memberId') ?? '';
       if (!UUID.test(memberId)) return c.json(errorBody('not_found', 'No such member.'), 404);
       const sessionHash = readSessionHash(c);
       const accountId = sessionHash === null ? null : await findSession(db, sessionHash);
       if (action.anyone !== true && accountId === null) return sessionInvalid(c);
+      const notJson = refuseNonJson(c);
+      if (notJson !== null) return notJson;
       const body: unknown = await c.req.json().catch(() => ({}));
       const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
       const now = options.now?.() ?? new Date();

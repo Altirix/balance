@@ -1,11 +1,12 @@
-import { ExpenseCreatedPayload, type ExpenseId } from '@balance/schema';
+import { ownEntry } from '../lookup';
+import { at } from '../lookup';
+import { ExpenseCreatedPayload } from '@balance/schema';
 import { convertExpenseLines } from '../fx';
 import { allocate } from '../money/allocate';
 import { CodedError } from '../money/errors';
 import type { ProjectionState } from '../projection/state';
 import { liveRefunds, refundedByMember } from './rules';
 import { refundStatus } from './status';
-import { ownEntry } from '../projection/records';
 
 /** Why a refund cannot be planned. */
 export type RefundPlanErrorCode =
@@ -49,7 +50,7 @@ function negativeParts(
   const use = weights.some((w) => w > 0) ? weights : fallback;
   const parts = allocate(-amount, ids, use);
   return ids
-    .map((member_id, i) => ({ member_id, amount: parts[i] as number }))
+    .map((member_id, i) => ({ member_id, amount: at(parts, i) }))
     .filter((line) => line.amount !== 0);
 }
 
@@ -133,6 +134,6 @@ export function planRefund(
     recurring_bill_id: null,
     occurrence_date: null,
     note: request.note,
-    refund_of: originalId as ExpenseId,
+    refund_of: originalId,
   });
 }

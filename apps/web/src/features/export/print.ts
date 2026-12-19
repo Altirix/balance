@@ -67,6 +67,7 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
       };
     }),
     transfers: simplifyDebts(balances).map((tr) => ({
+      key: `${tr.from}:${tr.to}`,
       from: nameOf(tr.from),
       to: nameOf(tr.to),
       amount: tr.amount,
@@ -88,6 +89,7 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
       };
     }),
     categories: summary.byCategory.map((c) => ({
+      key: c.categoryId,
       name: c.name,
       count: c.count,
       totalText: formatAmount(c.total, currency),
@@ -96,6 +98,7 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
     budgets: {
       noteText: budget.month === null ? s.budgetsNeedMonth : s.budgetsNote(budget.month),
       rows: budget.rows.map((row) => ({
+        key: row.key,
         name: row.name,
         amountText: formatAmount(row.amount, currency),
         spentText: row.spent === null ? null : formatAmount(row.spent, currency),

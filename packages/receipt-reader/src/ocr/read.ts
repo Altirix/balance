@@ -5,6 +5,7 @@
  * harness): this file only sees the small part of its API below, so it stays pure and the app
  * and the harness share one implementation. No timer, no I/O.
  */
+import { at } from '@balance/core';
 import { scaleBox } from './geometry';
 import { DB_DEFAULTS, dbBoxes, detectorSize, detectorTensor, type DbOptions } from './detect';
 import type { OcrPicture } from './picture';
@@ -116,11 +117,11 @@ export async function readOcrBoxes(
   hooks.onProgress?.(0);
   const { w, h } = detectorSize(pic.width, pic.height, detLimit);
   const input = models.tensor(detectorTensor(pic, w, h), [1, 3, h, w]);
-  const detOut = await detector.run({ [detector.inputNames[0] as string]: input });
-  const map = detOut[detector.outputNames[0] as string];
+  const detOut = await detector.run({ [at(detector.inputNames, 0)]: input });
+  const map = detOut[at(detector.outputNames, 0)];
   if (map === undefined) throw new Error('ocr detector gave no output');
-  const mh = map.dims[2] as number;
-  const mw = map.dims[3] as number;
+  const mh = at(map.dims, 2);
+  const mw = at(map.dims, 3);
   let found;
   try {
     found = dbBoxes(floats(map), mw, mh, { ...DB_DEFAULTS, ...options.db });
@@ -156,28 +157,20 @@ export async function readOcrBoxes(
     const stride = 3 * OCR_REC_HEIGHT * planeWidth;
     const data = new Float32Array(batch.length * stride);
     const widths = batch.map((b, k) =>
-      cutStrip(
-        pic,
-        boxes[b.i] as (typeof boxes)[number],
-        OCR_REC_HEIGHT,
-        planeWidth,
-        data,
-        k * stride,
-        planeWidth,
-      ),
+      cutStrip(pic, at(boxes, b.i), OCR_REC_HEIGHT, planeWidth, data, k * stride, planeWidth),
     );
     const tensor = models.tensor(data, [batch.length, 3, OCR_REC_HEIGHT, planeWidth]);
-    const recOut = await recogniser.run({ [recogniser.inputNames[0] as string]: tensor });
+    const recOut = await recogniser.run({ [at(recogniser.inputNames, 0)]: tensor });
     try {
-      const out = recOut[recogniser.outputNames[0] as string];
+      const out = recOut[at(recogniser.outputNames, 0)];
       if (out === undefined) throw new Error('ocr recogniser gave no output');
-      const steps = out.dims[1] as number;
-      const classes = out.dims[2] as number;
+      const steps = at(out.dims, 1);
+      const classes = at(out.dims, 2);
       const probs = floats(out);
       if (charset === null && typeof models.charset === 'function')
         charset = models.charset(classes);
       batch.forEach((b, k) => {
-        const used = Math.max(1, Math.round((steps * (widths[k] as number)) / planeWidth));
+        const used = Math.max(1, Math.round((steps * at(widths, k)) / planeWidth));
         const text = ctcDecode(
           probs,
           steps,
@@ -187,7 +180,7 @@ export async function readOcrBoxes(
           used,
         );
         results[b.i] = {
-          box: boxes[b.i] as (typeof boxes)[number],
+          box: at(boxes, b.i),
           text: spaceFactor > 0 ? spaceByGaps(text, spaceFactor) : text.text,
           confidence: text.confidence,
         };

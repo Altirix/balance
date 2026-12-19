@@ -1,11 +1,16 @@
-import { useEffect, useId, useState, type FormEvent, type RefObject } from 'react';
+import { useId, useState, type FormEvent, type RefObject } from 'react';
 import { Notice } from '../../components/Notice';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
 import { isGroupPinFormat } from '@balance/schema';
-import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
-import { refreshPinState, removePin, setPin, type SecurityOutcome } from '../../group/security';
+import { useAsyncEffect, useTask } from '../../features/layout/task';
+import {
+  refreshPinState,
+  removePin,
+  setPin,
+  usePinSet,
+  type SecurityOutcome,
+} from '../../features/security';
 import { t } from '../../i18n';
 import { Card, Rows } from '../../components/Card';
 import { FieldRow } from '../../components/FieldRow';
@@ -73,11 +78,6 @@ interface SheetProps {
   onClose: () => void;
 }
 
-/** The PIN of the group, true or false, or undefined while it loads. */
-export function usePinSet(groupId: string): boolean | undefined {
-  return useLiveQuery(async () => (await getDb().groups.get(groupId))?.pin_set, [groupId]);
-}
-
 /**
  * The "Group PIN" sheet of Settings (D03, board SettingsPin): set a PIN, or change or remove it.
  * The PIN rows sit in one card, the button under it.
@@ -85,15 +85,20 @@ export function usePinSet(groupId: string): boolean | undefined {
 export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
   const uid = useId();
   const pinSet = usePinSet(groupId);
-  const [chosen, setChosen] = useState<Mode>('change');
-  const [pins, setPins] = useState(EMPTY);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  // The form picked, what is typed, and what the last change did.
+  const [form, setForm] = useState<{
+    chosen: Mode;
+    pins: Record<Field, string>;
+    done: string | null;
+  }>({ chosen: 'change', pins: EMPTY, done: null });
+  const save = useTask<string>(() => s.errorFailed);
+  const { chosen, pins, done } = form;
+  const busy = save.busy;
+  const error = save.problem;
   const { rootRef, onKeyDown } = useModal<HTMLDivElement>(onClose, busy, returnRef);
 
-  useEffect(() => {
-    void refreshPinState(groupId);
+  useAsyncEffect(async () => {
+    await refreshPinState(groupId);
   }, [groupId]);
 
   // With no PIN there is only Set; with one, Change, and Remove one tap away.
@@ -101,30 +106,21 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
   const other: Mode = chosen === 'change' ? 'remove' : 'change';
 
   function choose(next: Mode) {
-    setChosen(next);
-    setPins(EMPTY);
-    setError(null);
-    setDone(null);
+    setForm({ chosen: next, pins: EMPTY, done: null });
+    save.reset();
   }
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     const { fields, send, done: doneText } = MODES[mode];
     const problem = formProblem(fields, pins);
-    if (problem !== null) return setError(problem);
-    setBusy(true);
-    setError(null);
-    try {
+    if (problem !== null) return save.fail(problem);
+    save.run(async () => {
       const result = await send(groupId, pins);
-      if (result.kind !== 'done') return setError(outcomeMessage(result));
-      choose('change');
-      setDone(doneText);
-    } catch {
-      setError(s.errorFailed);
-    } finally {
-      setBusy(false);
-    }
+      if (result.kind !== 'done') return outcomeMessage(result);
+      setForm({ chosen: 'change', pins: EMPTY, done: doneText });
+    });
   }
 
   const errorId = error === null ? undefined : 'pin-error';
@@ -149,7 +145,7 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
       {pinSet === undefined ? (
         <p>{s.stateUnknown}</p>
       ) : (
-        <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate aria-label={label}>
+        <form className="stack" onSubmit={onSubmit} noValidate aria-label={label}>
           <Card id={`${uid}-form`} title={mode === 'set' ? s.setHeading : label}>
             <Rows>
               {fields.map((field, i) => (
@@ -163,7 +159,7 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
                   // Keep digits only, so a pasted PIN with spaces still works.
                   onChange={(e) => {
                     const value = e.currentTarget.value.replace(/\D/g, '');
-                    setPins((p) => ({ ...p, [field]: value }));
+                    setForm((f) => ({ ...f, pins: { ...f.pins, [field]: value } }));
                   }}
                   aria-invalid={errorId !== undefined}
                   aria-describedby={errorId}

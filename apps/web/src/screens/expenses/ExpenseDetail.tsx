@@ -1,5 +1,4 @@
 import { Link, useParams } from '../../app/router';
-import { memberTones } from '../../group/local';
 import {
   isOpenReceipt,
   refundOriginal,
@@ -13,7 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatWithBase } from '../../features/currency/format';
 import { formatAmount } from '../../features/expenses/format';
-import { inactiveOnDate, memberName } from '../../features/expenses/members';
+import { inactiveOnDate, memberName, memberTones } from '../../features/expenses/members';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { payerNamesOf } from '../../features/expenses/view';
 import { billOfExpense, estimateBasis } from '../../features/recurring';

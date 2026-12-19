@@ -30,17 +30,23 @@ const ID_KEYS: ReadonlySet<string> = new Set([
 /** Keys that hold a list of IDs. */
 const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
 
-/** Returns the value with each ID replaced through `visit`. */
+/**
+ * Returns the value with each ID replaced through `visit`. The shape stays the same: only strings
+ * under ID keys change, and they stay strings, so the result has the type of the value.
+ */
+export function mapIds<T>(value: T, visit: (id: string) => string): T;
 export function mapIds(value: unknown, visit: (id: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => mapIds(item, visit));
+  if (Array.isArray(value)) return value.map((item: unknown) => mapIds(item, visit));
   if (typeof value !== 'object' || value === null) return value;
-  const entries = Object.entries(value).map(([key, inner]) => {
-    if (ID_KEYS.has(key) && typeof inner === 'string') return [key, visit(inner)];
-    if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
-      return [key, inner.map((item) => (typeof item === 'string' ? visit(item) : item))];
-    }
-    return [key, mapIds(inner, visit)];
-  });
+  const entries = Object.entries(value).map(
+    ([key, inner]: [string, unknown]): [string, unknown] => {
+      if (ID_KEYS.has(key) && typeof inner === 'string') return [key, visit(inner)];
+      if (ID_LIST_KEYS.has(key) && Array.isArray(inner)) {
+        return [key, inner.map((item: unknown) => (typeof item === 'string' ? visit(item) : item))];
+      }
+      return [key, mapIds(inner, visit)];
+    },
+  );
   return Object.fromEntries(entries);
 }
 
@@ -77,7 +83,7 @@ export function planImport(prepared: PreparedImport, newGroupId: string): Import
   const photoIds = prepared.photos.flatMap((p) => [p.id, p.eventId]);
   const ids = buildIdMap([...all.flatMap(idsOf), ...photoIds], prepared.file.group.id, newGroupId);
   const newId = (id: string) => ids.get(id) ?? id;
-  const mapEvent = (event: ClientEvent) => mapIds(event, newId) as ClientEvent;
+  const mapEvent = (event: ClientEvent) => mapIds(event, newId);
   const members = all.filter((e) => e.type === 'member.added').map((e) => e.entity_id);
   const photos = prepared.photos.map((p) => ({
     sourceId: p.id,

@@ -1,5 +1,6 @@
 import type { OcrPage, ReceiptReadingOptions } from '@balance/receipt-reader';
 import { useEffect, useState } from 'react';
+import { isRecord } from '../../../workers/owner-message';
 import {
   downloadFileSet,
   fileSetBytes,
@@ -64,8 +65,9 @@ interface DeviceReaderDeps extends ReaderDeps {
 }
 
 function deviceFacts(): DeviceFacts {
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  return { simd: supportsSimd(), deviceMemory: nav.deviceMemory };
+  // Not in every browser, and not in the DOM types.
+  const memory = 'deviceMemory' in navigator ? navigator.deviceMemory : undefined;
+  return { simd: supportsSimd(), deviceMemory: typeof memory === 'number' ? memory : undefined };
 }
 
 export type DeviceReader = ReturnType<typeof createDeviceReader>;
@@ -106,8 +108,8 @@ export function createDeviceReader(deps: DeviceReaderDeps = {}) {
     /** Bytes of the first download. 0 until the reader has loaded. */
     bytes: (): number => (loaded === null ? 0 : fileSetBytes(loaded.module.files(origin()))),
     /** Ends the engine, if any, so its memory goes back. */
-    async terminate(): Promise<void> {
-      await loaded?.engine?.terminate();
+    terminate(): void {
+      loaded?.engine?.terminate().catch(() => undefined);
     },
   };
 }
@@ -126,21 +128,21 @@ export function readerDownloadMb(): number {
   return Math.round(deviceReader.bytes() / 1_000_000);
 }
 
+/** Whether the reader runs here, and whether its files are in Cache Storage. */
+async function checkReader(): Promise<ReaderState> {
+  if ((await deviceReader.engine()) === null) return 'unsupported';
+  return (await deviceReader.isCached()) ? 'ready' : 'missing';
+}
+
 /** Loads the reader and reads Cache Storage once when the screen opens. */
 export function useReaderState(): ReaderState {
   const [state, setState] = useState<ReaderState>('checking');
   useEffect(() => {
     let live = true;
-    void (async () => {
-      let next: ReaderState;
-      try {
-        if ((await deviceReader.engine()) === null) next = 'unsupported';
-        else next = (await deviceReader.isCached()) ? 'ready' : 'missing';
-      } catch {
-        next = 'missing';
-      }
+    const show = (next: ReaderState) => {
       if (live) setState(next);
-    })();
+    };
+    checkReader().then(show, () => show('missing'));
     return () => {
       live = false;
     };
@@ -188,6 +190,7 @@ export function useReaderDownload(state: ReaderState, wanted: boolean): ReaderDo
 
 /** The browser's Data Saver: then the reader waits for the first photo. */
 function saveData(): boolean {
-  const connection = (navigator as { connection?: { saveData?: boolean } }).connection;
-  return connection?.saveData === true;
+  // Not in every browser, and not in the DOM types.
+  const connection = 'connection' in navigator ? navigator.connection : undefined;
+  return isRecord(connection) && connection.saveData === true;
 }

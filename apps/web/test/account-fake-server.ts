@@ -129,8 +129,20 @@ export class AccountServer {
 
   private accountRoute(path: string, session: string | null, body: Record<string, unknown>) {
     const options = () => this.reply({ challenge_id: newId(), options: { challenge: 'x' } });
+    // A new passkey's options also name the site, the person and the key types, as WebAuthn asks.
+    const createOptions = () =>
+      this.reply({
+        challenge_id: newId(),
+        options: {
+          challenge: 'x',
+          rp: { name: 'Balance' },
+          user: { id: 'dQ', name: 'This device', displayName: 'This device' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        },
+      });
     switch (path) {
       case '/accounts/options/create':
+        return createOptions();
       case '/accounts/options/sign-in':
         return options();
       case '/accounts':
@@ -167,7 +179,7 @@ export class AccountServer {
       case '/accounts/me':
         return this.reply(this.account());
       case '/accounts/me/options/passkey':
-        return options();
+        return createOptions();
       case '/accounts/me/passkeys':
         this.passkeys = [
           ...this.passkeys,

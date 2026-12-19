@@ -1,24 +1,20 @@
 import {
   buildOccurrenceExpense,
-  occurrenceEventId,
   recentRunAmounts,
-  occurrenceExpenseId,
   RecurrenceError,
   type LockedRate,
   type ProjectionState,
   type RecurringRecord,
 } from '@balance/core';
-import { ClientEvent, SYSTEM_DEVICE_ID } from '@balance/schema';
+import { ClientEvent, newId, SYSTEM_DEVICE_ID } from '@balance/schema';
 import { occurrenceRoster } from './roster';
 
 /** Payload schema version of the events the worker writes. */
 const WORKER_SCHEMA_VERSION = 1;
 
 /**
- * `client_ts` of a posted run: midnight UTC of the run date, the same instant as the time part
- * of its event ID. It does not depend on the clock, so a retry of the same run makes the same
- * event and the same payload hash: an unchanged retry is `duplicate`, and only an edited bill
- * gives a different hash (I03). The server sets `server_ts`, which shows when it was posted.
+ * `client_ts` of a posted run: midnight UTC of the run date. It does not depend on the clock.
+ * The server sets `server_ts`, which shows when it was posted.
  */
 function occurrenceClientTs(occurrenceDate: string): string {
   return `${occurrenceDate}T00:00:00.000Z`;
@@ -26,7 +22,10 @@ function occurrenceClientTs(occurrenceDate: string): string {
 
 /**
  * The `expense.created` event for one run of a bill (D18, D29): author `system`, device
- * `system`, ID and entity ID derived from group, bill and run date. The payload comes from core
+ * `system`, a new random event ID and expense ID. They are not derived from group, bill and run
+ * date: event IDs are unique across the instance, so anyone who knows those public values could
+ * store the derived IDs first, in a group of their own, and stop the bill (Fable review S3). A run
+ * posts once by its bill and date instead (I13, `recurring_occurrences`). The payload comes from core
  * `buildOccurrenceExpense` with the roster of the run date. A bill in another currency than the
  * group base currency needs `rate`, the final provider rate of the run date and its published
  * date (`lockRunRate`), stored as `rate`, `rate_source`, and `rate_date`.
@@ -57,11 +56,11 @@ export function occurrenceEvent(
       bill.data.varies === true ? recentRunAmounts(state, bill.id, occurrenceDate) : [],
   });
   const parsed = ClientEvent.safeParse({
-    id: occurrenceEventId(groupId, bill.id, occurrenceDate),
+    id: newId(),
     group_id: groupId,
     type: 'expense.created',
     entity_type: 'expense',
-    entity_id: occurrenceExpenseId(groupId, bill.id, occurrenceDate),
+    entity_id: newId(),
     base_version: 0,
     author_kind: 'system',
     author_member_id: null,

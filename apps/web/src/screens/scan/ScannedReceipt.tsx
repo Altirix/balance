@@ -13,7 +13,7 @@ import {
   type ItemLineDraft,
   type ItemsDraft,
 } from '../../features/expenses/split-draft';
-import type { MemberOption } from '../../features/expenses/members';
+import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../expenses/ItemsExtras';
 import '../../styles/items-view.css';
 import '../../styles/scanned.css';
+import { focusTitle, useScanScreen } from './scan-screen';
 
 interface ScannedReceiptProps {
   items: ItemsDraft;
@@ -33,9 +34,6 @@ interface ScannedReceiptProps {
   receiptTotal: number | null;
   /** The printed total of the receipt, or null when none was read. */
   printedTotal: number | null;
-  members: readonly MemberOption[];
-  meId: string;
-  tones: ReadonlyMap<string, number>;
   /** The Receipt card: how it was read, the photos, the compare, the keep switch. */
   receipt: ReactNode;
   /** What to check before using the items: notes of the readers, the total check. */
@@ -56,8 +54,6 @@ interface ScannedReceiptProps {
   /** A receipt typed by hand: the new item it opens on, to type in; its id is the first openId. */
   firstNew?: ItemLineDraft | null;
   onOpen: (id: string | null) => void;
-  onBack: () => void;
-  onChange: (items: ItemsDraft) => void;
   onClear: () => void;
   onUse: () => void;
   /** Wide windows: the column the open item shows in, and the item under the pointer. */
@@ -105,17 +101,18 @@ function UseFooter(props: {
 export function ScannedReceipt(props: ScannedReceiptProps) {
   const { items, currency } = props;
   const s = t.scan.scanned;
+  const { members, meId, tones, back, onChange } = useScanItems();
   const { openId, onOpen: setOpenId } = props;
   const [extra, setExtra] = useState<ExtraKey | null>(null);
   const rowRef = useRef<HTMLElement | null>(null);
-  const added = useNewItem(props, setOpenId);
+  const added = useNewItem(props, setOpenId, onChange);
   const open =
     added.draft !== null && added.draft.id === openId
       ? added.draft
       : (items.lines.find((l) => l.id === openId) ?? null);
   const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
 
-  const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
+  const setLines = (lines: ItemLineDraft[]) => onChange({ ...items, lines });
   // Boards ScanItemsList/Clear: the card's figure is the whole, charges included, as in the footer.
   const sum =
     props.receiptTotal ?? items.lines.reduce((total, l) => total + (priceOf(l, currency) ?? 0), 0);
@@ -125,9 +122,10 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
       <PageHeader
         title={s.title}
         titleId="scan-title"
+        titleRef={focusTitle}
         titleFocusable
         backLabel={t.common.back}
-        onBack={props.onBack}
+        onBack={back}
         action={<span className="items-view__count">{s.count(items.lines.length)}</span>}
       />
       {props.receipt}
@@ -167,21 +165,21 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           <ExtraRows
             items={items}
             currency={currency}
-            members={props.members}
-            meId={props.meId}
-            tones={props.tones}
+            members={members}
+            meId={meId}
+            tones={tones}
             open={extra}
             onOpen={(key, from) => {
-              if (from !== undefined) props.onChange(from);
+              if (from !== undefined) onChange(from);
               setExtra(key);
             }}
-            onChange={props.onChange}
+            onChange={onChange}
           />
           <li>
             <AddExtra
               items={items}
               currency={currency}
-              onPick={(kind) => setExtra(pickedKey(kind, items, currency, props.onChange))}
+              onPick={(kind) => setExtra(pickedKey(kind, items, currency, onChange))}
               onMenu={() => setExtra(null)}
             />
           </li>
@@ -225,12 +223,24 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
   );
 }
 
+/** The people of the group for the charges, the way back, and the edit of the scan's items. */
+function useScanItems() {
+  const { ctx, flow, back } = useScanScreen();
+  const onChange = (next: ItemsDraft) =>
+    flow.session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
+  return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange };
+}
+
 /**
  * "Add item": the new item is held here, out of the list, until Save item adds it. It shows while
  * its id is the open one, so opening another item or closing the sheet drops it.
  */
-function useNewItem(props: ScannedReceiptProps, setOpenId: (id: string | null) => void) {
-  const { items, currency, onChange } = props;
+function useNewItem(
+  props: ScannedReceiptProps,
+  setOpenId: (id: string | null) => void,
+  onChange: (items: ItemsDraft) => void,
+) {
+  const { items, currency } = props;
   const [draft, setDraft] = useState<ItemLineDraft | null>(props.firstNew ?? null);
   return {
     draft,

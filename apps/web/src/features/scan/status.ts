@@ -40,9 +40,12 @@ export function useScanLimits(): ScanLimits | null {
   useEffect(() => {
     if (!online) return;
     let live = true;
-    void loadScanStatus().then((answer) => {
-      if (live) setStatus(answer);
-    });
+    // `loadScanStatus` never rejects: no answer is null.
+    loadScanStatus()
+      .then((answer) => {
+        if (live) setStatus(answer);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };

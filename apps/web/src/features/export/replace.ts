@@ -399,7 +399,7 @@ function startPlanning(
     periodsOf: (id) => fixed.get(id) ?? prepared.state.members[id]?.data.periods ?? [],
     matched,
     toHere,
-    map: <T>(value: T): T => mapIds(value, toHere) as T,
+    map: <T>(value: T): T => mapIds(value, toHere),
     order,
     event: (entityType, entityId, type, payload, baseVersion, inBatch = false) =>
       ClientEvent.parse({

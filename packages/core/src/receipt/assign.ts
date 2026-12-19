@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import {
   MAX_ITEM_ASSIGNMENTS_PER_EVENT,
   type ExpenseCreatedPayload,
@@ -50,30 +51,25 @@ function deriveReceipt(
     }));
     return { shares, outcome };
   }
-  const shares = allocateBaseLines(data.amount, data.base_amount, outcome.lines).map((l) => ({
-    member_id: l.member_id as MemberId,
-    amount: l.amount,
-    base_amount: l.base_amount,
-  }));
-  return { shares, outcome };
+  return { shares: allocateBaseLines(data.amount, data.base_amount, outcome.lines), outcome };
 }
 
 /**
  * Sets one member weight on one line: weight 0 removes the member, any other weight changes the
  * weight in place or adds the member at the end. Returns null when nothing changes.
  */
-function setWeight(line: ItemLine, memberId: string, weight: number): ItemLine | null {
+function setWeight(line: ItemLine, memberId: MemberId, weight: number): ItemLine | null {
   const index = line.assignees.findIndex((a) => a.member_id === memberId);
   if (weight === 0) {
     if (index < 0) return null;
     return { ...line, assignees: line.assignees.filter((_, i) => i !== index) };
   }
   if (index >= 0) {
-    if ((line.assignees[index] as Assignee).weight === weight) return null;
+    if (at(line.assignees, index).weight === weight) return null;
     const assignees = line.assignees.map((a, i) => (i === index ? { ...a, weight } : a));
     return { ...line, assignees };
   }
-  const added: Assignee = { member_id: memberId as MemberId, weight };
+  const added: Assignee = { member_id: memberId, weight };
   return { ...line, assignees: [...line.assignees, added] };
 }
 
@@ -118,7 +114,7 @@ export function applyItemAssignments(
       stale.push(row);
       continue;
     }
-    const next = setWeight(lines[index] as ItemLine, row.member_id, row.weight);
+    const next = setWeight(at(lines, index), row.member_id, row.weight);
     if (next === null) continue;
     lines[index] = next;
     applied.push(row);

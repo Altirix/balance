@@ -161,8 +161,7 @@ function fillArea(
   let size = 0;
   const stack = [start];
   label[start] = start;
-  while (stack.length > 0) {
-    const k = stack.pop() as number;
+  for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
     size += 1;
     for (const n of neighbours(k, cols, rows)) {
       if (n < 0 || label[n] !== -1 || !paper(n)) continue;

@@ -1,5 +1,5 @@
 import { SectionLabel } from '../../components/Card';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from '../../app/router';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
 import { CategoryTile } from '../../components/CategoryTile';
@@ -7,14 +7,20 @@ import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PlusIcon, WalletIcon } from '../../components/icons';
-import { builtInRows, groupRowMeta, monthBudgets, ownRows } from '../../features/categories/pages';
+import {
+  budgetTargetOf,
+  builtInRows,
+  groupRowMeta,
+  monthBudgets,
+  ownRows,
+} from '../../features/categories/pages';
 import { liveCategories } from '../../features/categories';
 import { categoryVisual } from '../../features/categories/visual';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
-import { BudgetSheet, storedBudget } from './BudgetSheet';
+import { BudgetSheet } from './BudgetSheet';
 import { ButtonRow, LinkRow, RowCard } from './CategoryRows';
 import { categoryPath, NEW_CATEGORY_PATH } from './paths';
 import '../../styles/categories.css';
@@ -30,20 +36,18 @@ export function Categories() {
   const p = c.pages;
   const toast = useToast();
   const [groupSheet, setGroupSheet] = useState(false);
-  const state = ctx?.state;
-  const budgets = useMemo(() => (state ? monthBudgets(state, todayOf(state)) : null), [state]);
 
-  if (ctx === null || state === undefined || budgets === null) {
+  if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo="/more" text={c.loading} />;
   }
+  const state = ctx.state;
+  const budgets = monthBudgets(state, todayOf(state));
 
   const count = liveCategories(state).length;
   const full = count >= MAX_CUSTOM_CATEGORIES;
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const own = ownRows(state, budgets);
   const tile = (id: string) => <CategoryTile visual={categoryVisual(state, id)} size="sheet" />;
-  const groupRecord =
-    budgets.group === null ? null : (state.budgets[budgets.group.budgetId] ?? null);
 
   return (
     <section aria-labelledby="screen-title" className="cat-page cat-page--list">
@@ -120,7 +124,7 @@ export function Categories() {
           group
           name={t.common.wholeGroup}
           currency={budgets.currency}
-          target={storedBudget(who, null, groupRecord)}
+          target={budgetTargetOf(who, state, budgets, null)}
           spent={budgets.month.total}
           onDone={(message) => {
             toast.show(message);

@@ -188,6 +188,7 @@ describe('tolerant trigger', () => {
 
   it('with auto off never fires, and says the shutter is the way', () => {
     let state = initialTriggerState;
+    const waits: (string | null)[] = [];
     for (let t = 0; t <= 6000; t += 125) {
       const step = stepTrigger(
         state,
@@ -197,8 +198,10 @@ describe('tolerant trigger', () => {
       );
       expect(step.fire).toBe(false);
       state = step.state;
-      if (t > 0) expect(step.wait).toBe('manual');
+      waits.push(step.wait);
     }
+    // From the second frame on, the trigger waits for a manual capture.
+    expect(new Set(waits.slice(1))).toEqual(new Set(['manual']));
   });
 
   it('quantile', () => {

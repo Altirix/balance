@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { longDay } from '../src/screens/expenses/MonthCalendar';
+import { longDay } from '../src/components/form/MonthCalendar';
 import { t } from '../src/i18n';
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });

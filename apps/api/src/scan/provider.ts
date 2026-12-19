@@ -1,3 +1,4 @@
+import { readResponseCapped } from '../http/capped-body';
 import type {
   ScanDraft,
   ScanFailureReason,
@@ -176,24 +177,7 @@ export function readerFromAnswers(runtime: ScanRuntime): ScanReader {
 
 /** Reads a response body up to `max` bytes, then stops and cancels. */
 export async function readText(response: Response, max: number): Promise<string> {
-  const announced = Number(response.headers.get('content-length') ?? '');
-  if (Number.isFinite(announced) && announced > max) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new ScanRuntimeError('response_too_large');
-  }
-  if (response.body === null) return '';
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      throw new ScanRuntimeError('response_too_large');
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+  const bytes = await readResponseCapped(response, max);
+  if (bytes === null) throw new ScanRuntimeError('response_too_large');
+  return bytes.toString('utf8');
 }

@@ -6,6 +6,7 @@ import {
   type OcrModelSession,
   type OcrPicture,
 } from '@balance/receipt-reader';
+import { isRecord } from '../../../workers/owner-message';
 import { sha256Hex } from './assets';
 import {
   isPaddleRead,
@@ -92,6 +93,30 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   return response.arrayBuffer();
 }
 
+/** Whether a value is an object or a class with the method `name`. */
+const hasMethod = (value: unknown, name: string): boolean =>
+  (typeof value === 'object' || typeof value === 'function') &&
+  value !== null &&
+  typeof Reflect.get(value, name) === 'function';
+
+/** Whether a loaded module has the parts of ONNX Runtime that the worker uses. */
+function isOrtLike(module: unknown): module is OrtLike {
+  return (
+    isRecord(module) &&
+    isRecord(module.env) &&
+    isRecord(module.env.wasm) &&
+    hasMethod(module.InferenceSession, 'create') &&
+    typeof module.Tensor === 'function'
+  );
+}
+
+/** ONNX Runtime from its same origin URL (checked against its pin before this runs). */
+async function importRuntimeDefault(url: string): Promise<OrtLike> {
+  const runtime: unknown = await import(/* @vite-ignore */ url);
+  if (!isOrtLike(runtime)) throw new PaddleLoadError(`runtime ${url}`);
+  return runtime;
+}
+
 async function decodeDefault(image: Blob): Promise<OcrPicture> {
   const bitmap = await createImageBitmap(image);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -128,8 +153,7 @@ export function createPaddleWorker(
   post: (message: PaddleFromWorker) => void,
   deps: PaddleWorkerDeps = {},
 ): { handle(message: unknown): Promise<void> } {
-  const importRuntime =
-    deps.importRuntime ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<OrtLike>);
+  const importRuntime = deps.importRuntime ?? importRuntimeDefault;
   const readFile = deps.readFile ?? readFileDefault;
   const decode = deps.decode ?? decodeDefault;
   const digest = deps.digest ?? sha256Hex;

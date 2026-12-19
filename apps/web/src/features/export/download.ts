@@ -13,6 +13,8 @@ const MIME_TYPES = {
 
 type Extension = keyof typeof MIME_TYPES;
 
+const isExtension = (value: string): value is Extension => Object.hasOwn(MIME_TYPES, value);
+
 /**
  * Safe file name part from a group name: lower-case letters and digits, joined by single dashes.
  * Accents go through NFKD, so "Café" gives "cafe". No path part, dot, or control character stays.
@@ -50,8 +52,8 @@ export function downloadText(text: string, fileName: string): void {
 }
 
 /** Hands a binary file (a backup zip) to the browser, the same way as `downloadText`. */
-export function downloadBytes(bytes: Uint8Array, fileName: string): void {
-  downloadPart(bytes as Uint8Array<ArrayBuffer>, fileName);
+export function downloadBytes(bytes: Uint8Array<ArrayBuffer>, fileName: string): void {
+  downloadPart(bytes, fileName);
 }
 
 /** Hands a file kept on this device (a bill PDF) to the browser, the same way as `downloadText`. */
@@ -60,8 +62,9 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 function downloadPart(part: BlobPart, fileName: string): void {
-  const extension = fileName.slice(fileName.lastIndexOf('.') + 1) as Extension;
-  const url = URL.createObjectURL(new Blob([part], { type: MIME_TYPES[extension] }));
+  const extension = fileName.slice(fileName.lastIndexOf('.') + 1);
+  const type = isExtension(extension) ? MIME_TYPES[extension] : '';
+  const url = URL.createObjectURL(new Blob([part], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;

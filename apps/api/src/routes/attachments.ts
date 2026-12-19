@@ -262,7 +262,7 @@ export function attachmentRoutes(
     const read = await readCapped(
       c.req.raw.body,
       maxAttachmentBytes(mimeOfFormat(declared)),
-      upload.bodyDeadlineSeconds * 1000,
+      { firstByteMs: upload.firstByteSeconds * 1000, totalMs: upload.bodyDeadlineSeconds * 1000 },
       announced,
     );
     if (read.kind === 'too_large') {

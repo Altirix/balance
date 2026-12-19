@@ -1,26 +1,16 @@
-import type { ImportPlan, PlannedRepeat, RepeatAmountMode } from '@balance/core';
-import type { ImportFile, ImportRunner, PlanInput, WizardState } from '../../features/import';
+import type { PlannedRepeat, RepeatAmountMode } from '@balance/core';
+import { useImport, type WizardState } from '../../features/import';
 import { formatAmount } from '../../features/currency/format';
 import { formatDate, formatMonth } from '../../features/summary/dates';
 import { Card, Row, Rows, SelectRow } from '../../components/Card';
-import { SwitchRow } from '../expenses/fields';
+import { SwitchRow } from '../../components/form/fields';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
-import { usePlan } from './usePlan';
 
 const s = t.splitwise.repeats;
 const MODES: readonly RepeatAmountMode[] = ['same', 'steps', 'varies'];
 
-interface Props {
-  runner: ImportRunner;
-  file: ImportFile;
-  /** Inputs of the plan, without the choices of this step (they don't change what is found). */
-  input: PlanInput | null;
-  plan: ImportPlan | null;
-  onPlan: (plan: ImportPlan | null) => void;
-  choices: WizardState['repeats'];
-  onChoose: (key: string, keep: boolean, amountMode?: RepeatAmountMode) => void;
-}
+type OnChoose = (key: string, keep: boolean, amountMode?: RepeatAmountMode) => void;
 
 /** The series with the member's choices over what was found. */
 function chosen(series: PlannedRepeat, choices: WizardState['repeats']) {
@@ -86,7 +76,7 @@ function RepeatCard({
 }: {
   series: PlannedRepeat;
   choices: WizardState['repeats'];
-  onChoose: Props['onChoose'];
+  onChoose: OnChoose;
 }) {
   const { keep, mode } = chosen(series, choices);
   const first = series.runs[0]?.occurrence ?? '';
@@ -133,8 +123,17 @@ function RepeatCard({
  * becomes a recurring bill whose runs are its rows; names with no set day are listed, off, so
  * one can be switched on. The plan runs in the worker like the check step.
  */
-export function RepeatsStep({ runner, file, input, plan, onPlan, choices, onChoose }: Props) {
-  const failed = usePlan(runner, file, input, onPlan);
+export function RepeatsStep() {
+  const { session, view } = useImport();
+  const { plan, planFailed: failed } = view;
+  const choices = view.wizard.repeats;
+  const onChoose: OnChoose = (key, keep, amountMode) =>
+    session.dispatch({
+      type: 'repeat',
+      key,
+      keep,
+      ...(amountMode === undefined ? {} : { amountMode }),
+    });
   const monthly = plan?.repeats.filter((r) => r.monthly) ?? [];
   const others = plan?.repeats.filter((r) => !r.monthly) ?? [];
   return (

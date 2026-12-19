@@ -432,14 +432,12 @@ describe('rollback properties (F08, D05, D07)', { timeout: 300_000 }, () => {
           const record = view2.state.expenses[e] as EntityRecord;
           expect(recordContent(record)).toEqual(recordContent(plan.preview.after));
           expect(record.version).toBe(plan.preview.after.version);
-          let optimistic = view2.state;
           if (deleteAfter && !view2.state.expenses[e]?.deleted) {
-            const p3 = clientEvent(view2.state, e, body('expense.deleted'));
-            pending.push(p3);
-            const view3 = applyPending(confirmed, pending);
-            expect(view3.failed).toEqual([]);
-            optimistic = view3.state;
+            pending.push(clientEvent(view2.state, e, body('expense.deleted')));
           }
+          const view3 = applyPending(confirmed, pending);
+          expect(view3.failed).toEqual([]);
+          const optimistic = view3.state;
           expect(validateStateInvariants(optimistic)).toEqual([]);
           expect(sumOf([...computeBalances(optimistic).values()])).toBe(0n);
           if (foreign) {
@@ -454,17 +452,16 @@ describe('rollback properties (F08, D05, D07)', { timeout: 300_000 }, () => {
           expect(log.events.length).toBe(grown + pending.length);
           checkState(run, grown);
           expect(project(log.events)).toEqual(log.state);
-          if (!foreign) {
-            // Same content as the optimistic view, now with a seq.
-            expect(recordContent(log.state.expenses[e] as EntityRecord)).toEqual(
-              recordContent(optimistic.expenses[e] as EntityRecord),
-            );
-            expect(computeBalances(log.state)).toEqual(computeBalances(optimistic));
-          }
           // No pending event is left unconfirmed: re-layering them changes nothing.
           expect(applyPending(log.state, pending, new Set(pending.map((p) => p.id))).state).toBe(
             log.state,
           );
+          if (foreign) return;
+          // Same content as the optimistic view, now with a seq.
+          expect(recordContent(log.state.expenses[e] as EntityRecord)).toEqual(
+            recordContent(optimistic.expenses[e] as EntityRecord),
+          );
+          expect(computeBalances(log.state)).toEqual(computeBalances(optimistic));
         },
       ),
       fcParams(),

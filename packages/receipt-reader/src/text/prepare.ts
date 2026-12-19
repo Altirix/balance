@@ -1,3 +1,4 @@
+import { at } from '@balance/core';
 import {
   blurThreshold,
   cropGrey,
@@ -219,12 +220,15 @@ export interface OutlinePoint {
  * For a viewer that draws where the paper was found.
  */
 export function paperOutline(edges: PaperEdges): readonly OutlinePoint[] {
-  const at = (line: PaperEdges['left'], y: number): OutlinePoint => ({ x: line.a + line.b * y, y });
+  const pointAt = (line: PaperEdges['left'], y: number): OutlinePoint => ({
+    x: line.a + line.b * y,
+    y,
+  });
   return [
-    at(edges.left, edges.y0),
-    at(edges.right, edges.y0),
-    at(edges.right, edges.y1),
-    at(edges.left, edges.y1),
+    pointAt(edges.left, edges.y0),
+    pointAt(edges.right, edges.y0),
+    pointAt(edges.right, edges.y1),
+    pointAt(edges.left, edges.y1),
   ];
 }
 
@@ -269,11 +273,11 @@ export function prepareReceiptView(
   rgba: ArrayLike<number>,
   width: number,
   height: number,
-  reading: ReceiptReadingOptions = RECEIPT_READINGS[0] as ReceiptReadingOptions,
+  reading: ReceiptReadingOptions = at(RECEIPT_READINGS, 0),
 ): ReceiptPreparationView {
   const prepared = prepareReceiptReadings(rgba, width, height, [reading]);
   return {
-    image: prepared.images[0] as GreyImage,
+    image: at(prepared.images, 0),
     outline: prepared.edges === null ? null : paperOutline(prepared.edges),
     steps: preparationSteps(reading, prepared.edges !== null),
   };

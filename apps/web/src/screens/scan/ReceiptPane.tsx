@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { StripPlacement } from '@balance/receipt-reader';
 import {
   JOINED_WIDTH,
-  joinedLayout,
+  joinedOf,
   type ViewerLine,
   type ViewerPhoto,
 } from '../../features/receipt-pictures/viewer';
@@ -36,21 +36,15 @@ interface ReceiptPaneProps {
  * reader sees full screen (`onOpen`). With a mouse, a magnifying glass follows the
  * pointer, and shows a whole line when it is over one (`Magnifier`).
  */
-export default function ReceiptPane(props: ReceiptPaneProps) {
+export function ReceiptPane(props: ReceiptPaneProps) {
   const { photos, lines, openId, hoverId } = props;
-  const paneRef = useRef<HTMLDivElement>(null);
+  // The outline of each place of each line, by `<line key>-<place>`, to scroll to.
+  const outlines = useRef(new Map<string, SVGRectElement>());
   const processedOf = useMadePictures(photos, photos[0]?.key);
-  const strips = useMemo(
-    () =>
-      photos.map((p, page) => {
-        const done = processedOf(p);
-        return done === null || done === 'loading'
-          ? null
-          : { page, picture: done.picture, aspect: done.picture.height / done.picture.width };
-      }),
-    [photos, processedOf],
+  const joined = useMemo(
+    () => joinedOf(photos, processedOf, props.placements),
+    [photos, processedOf, props.placements],
   );
-  const joined = useMemo(() => joinedLayout(strips, props.placements), [strips, props.placements]);
   const rects = lineRectsOf('joined', lines, 0, null, joined.strips);
 
   // The place to show: the hovered item's first place, else the open item's place shown.
@@ -58,19 +52,23 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
   const targetPlace = hoverId === null ? props.placeAt : 0;
   useEffect(() => {
     if (target === null) return;
-    const found = paneRef.current?.querySelectorAll(`[data-line="${CSS.escape(target)}"]`);
-    found?.[Math.min(targetPlace, found.length - 1)]?.scrollIntoView({ block: 'nearest' });
+    // The place asked for, or the last place of a line read in fewer places.
+    let outline: SVGRectElement | undefined;
+    for (let place = targetPlace; place >= 0 && outline === undefined; place -= 1) {
+      outline = outlines.current.get(`${target}-${place}`);
+    }
+    outline?.scrollIntoView({ block: 'nearest' });
   }, [target, targetPlace, joined.height]);
 
   if (joined.height === 0) return null;
   const placeOf = new Map<string, number>();
   return (
-    <div className="receipt-pane" ref={paneRef}>
+    <div className="receipt-pane">
       <Magnifier
         width={JOINED_WIDTH}
         height={joined.height}
         label={t.pictures.viewer.joinedAlt}
-        lines={rects.flatMap(({ boxes }) => boxes.slice(0, 1))}
+        lines={rects.map(({ rect }) => rect)}
         overlay={[
           props.onOpen === undefined ? null : (
             <OpenArea
@@ -80,11 +78,10 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
               onOpen={props.onOpen}
             />
           ),
-          ...rects.map(({ line, boxes }) => {
+          ...rects.map(({ line, rect: box }) => {
             const place = placeOf.get(line.key) ?? 0;
             placeOf.set(line.key, place + 1);
-            const box = boxes[0];
-            if (box === undefined) return null;
+            const key = `${line.key}-${place}`;
             const open = line.key === openId;
             const state = open
               ? place === props.placeAt
@@ -95,7 +92,11 @@ export default function ReceiptPane(props: ReceiptPaneProps) {
                 : '';
             return (
               <rect
-                key={`${line.key}-${place}`}
+                key={key}
+                ref={(el) => {
+                  if (el === null) outlines.current.delete(key);
+                  else outlines.current.set(key, el);
+                }}
                 className={`receipt-pane__line${state}`}
                 data-line={line.key}
                 x={box.x}

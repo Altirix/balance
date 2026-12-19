@@ -7,6 +7,7 @@ import {
   inWarningPeriod,
   markGroupDeleted,
   pendingPurges,
+  rawRows,
   safeErrorLabel,
   type Database,
   type LimitsConfig,
@@ -56,10 +57,8 @@ export interface RetentionJob {
 }
 
 async function databaseNow(db: Database): Promise<Date> {
-  const result = (await db.execute(sql`select now() as now`)) as unknown as {
-    rows: { now: Date | string }[];
-  };
-  const value = result.rows[0]?.now;
+  const [row] = await rawRows(db, sql`select now() as now`);
+  const value = row?.now;
   return value instanceof Date ? value : new Date(String(value));
 }
 

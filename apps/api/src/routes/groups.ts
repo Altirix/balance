@@ -10,6 +10,7 @@ import {
   type InstanceResponse,
   type GroupResponse,
 } from '@balance/schema';
+import { declareAccess } from '../auth/access';
 import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
 import { hashGroupToken, readBearerToken } from '../auth/token';
 import { AUTH_HEADER } from '../constants';
@@ -102,7 +103,7 @@ export function groupRoutes(
   const wire = (r: AppendResult) => toPushResult(r, options.maxClockAheadMs);
 
   // Public settings that the app reads at start. No auth, no database, nothing sensitive.
-  routes.get('/instance', (c) => {
+  routes.get('/instance', declareAccess('public'), (c) => {
     return c.json({
       group_creation: options.groupCreation ?? 'open',
       demo: options.demo?.enabled() ?? false,
@@ -111,7 +112,7 @@ export function groupRoutes(
     } satisfies InstanceResponse);
   });
 
-  routes.post('/groups', async (c) => {
+  routes.post('/groups', declareAccess('group-create'), async (c) => {
     // A closed server refuses first: no token is read, no budget is held, nothing is stored.
     if (options.groupCreation === 'operator') {
       return c.json(errorBody(GROUP_CREATION_CLOSED_CODE, GROUP_CREATION_CLOSED_MESSAGE), 403);

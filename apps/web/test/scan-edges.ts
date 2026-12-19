@@ -55,7 +55,7 @@ export const ONE_PHOTO: ScanLimits = {
 };
 
 /** One scan as the server got it. */
-export interface ServerScan {
+interface ServerScan {
   /** The photos in the request, in order, each as the text of the picked file. */
   photos: string[];
   /** The OCR lines of the device reading that went with them, or null. */

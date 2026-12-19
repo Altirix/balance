@@ -1,12 +1,16 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense } from 'react';
 import type { ProjectionState } from '@balance/core';
 import type { SplitMethod } from '@balance/schema';
-import { memberName, type MemberOption } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/members';
 import { draftFromSplit } from '../../features/expenses/split-draft';
 import { livePresets, presetLine } from '../../features/presets';
-import type { RecurringDraft, RecurringEvaluation } from '../../features/recurring';
+import {
+  billPeople,
+  type RecurringDraft,
+  type RecurringEvaluation,
+} from '../../features/recurring';
 import { t } from '../../i18n';
-import { SplitPanel } from '../expenses/SplitPanel';
+import { SplitPanel } from '../../components/form/SplitPanel';
 
 /** The Preset ▾ menu loads on first open, with its styles. */
 const PresetMenu = lazy(() => import('../presets/PresetMenu'));
@@ -22,8 +26,6 @@ interface BillSplitProps {
   draft: RecurringDraft;
   evaluation: RecurringEvaluation;
   state: ProjectionState;
-  members: readonly MemberOption[];
-  tones: ReadonlyMap<string, number>;
   error: string | null;
   onChange: (change: Partial<RecurringDraft>) => void;
 }
@@ -32,17 +34,10 @@ interface BillSplitProps {
  * The split card of a recurring bill. Preset ▾ fills the split from a preset, which then splits
  * each run among the members active on its date; a change to the split makes it the bill's own.
  */
-export function BillSplit({
-  draft,
-  evaluation,
-  state,
-  members,
-  tones,
-  error,
-  onChange,
-}: BillSplitProps) {
-  const presets = useMemo(() => livePresets(state), [state]);
-  const memberIds = useMemo(() => members.map((m) => m.id), [members]);
+export function BillSplit({ draft, evaluation, state, error, onChange }: BillSplitProps) {
+  const presets = livePresets(state);
+  const { members, tones } = billPeople(state);
+  const memberIds = members.map((m) => m.id);
   const preset = draft.presetId === null ? undefined : state.presets[draft.presetId];
   const picker = t.presets.picker;
 

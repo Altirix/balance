@@ -1,3 +1,5 @@
+import { isRecord } from '../db/record';
+
 /** Most characters of one unfinished stream block. A longer block means a broken stream. */
 export const SSE_MAX_BLOCK_CHARS = 16_384;
 
@@ -27,9 +29,7 @@ function count(value: unknown, max: number): number | null {
 function readJson(data: string): Record<string, unknown> | null {
   try {
     const v: unknown = JSON.parse(data);
-    return typeof v === 'object' && v !== null && !Array.isArray(v)
-      ? (v as Record<string, unknown>)
-      : null;
+    return isRecord(v) ? v : null;
   } catch {
     return null;
   }

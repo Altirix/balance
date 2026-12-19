@@ -8,6 +8,7 @@ import { isDeletedGroupToken } from '../db/group-delete';
 import { groups, pinGrants } from '../db/schema/index';
 import { errorBody } from '../http/errors';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
+import { declareAccess } from './access';
 import { readSessionHash } from './account-auth';
 import { hashGroupToken, hashHeaderSecret, readBearerToken, tokenHashesEqual } from './token';
 
@@ -120,7 +121,7 @@ export function groupAuth(
       return tooManyRequests(c, budget.retryAfterSeconds);
     return unauthorized(c);
   };
-  return createMiddleware<GroupAuthEnv>(async (c, next) => {
+  const gate = createMiddleware<GroupAuthEnv>(async (c, next) => {
     const token = readBearerToken(c.req.header(AUTH_HEADER));
     if (token === null) return reject(c);
     const hash = hashGroupToken(token);
@@ -167,6 +168,7 @@ export function groupAuth(
     c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash, accountSessionHash });
     await next();
   });
+  return declareAccess(requireGrant ? 'group-grant' : 'group-token', gate);
 }
 
 /**

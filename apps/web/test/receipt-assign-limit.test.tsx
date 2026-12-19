@@ -79,32 +79,29 @@ describe('assign controller over the limit', () => {
     );
   }
 
-  it('refuses the tap, sets tooLarge and failed, and keeps the lines as they were', () => {
+  it('refuses the tap as too large and keeps the lines as they were', () => {
     const inputs = inputsWith(MAX_RECEIPT_ASSIGNEE_ENTRIES, 1);
     const { result } = setup(inputs);
     act(() => result.current.setWeight(inputs.items[0]!.item_id, ME, 1));
-    expect(result.current.tooLarge).toBe(true);
-    expect(result.current.failed).toBe(true);
+    expect(result.current.problem).toBe('too_large');
     expect(result.current.inputs).toEqual(inputs);
   });
 
-  it('clears the flags with the next tap that is sent', () => {
+  it('clears the problem with the next tap that is sent', () => {
     const inputs = inputsWith(MAX_RECEIPT_ASSIGNEE_ENTRIES, 1);
     const { result } = setup(inputs);
     const line = inputs.items[0]!;
     act(() => result.current.setWeight(line.item_id, ME, 1));
-    expect(result.current.tooLarge).toBe(true);
+    expect(result.current.problem).toBe('too_large');
     act(() => result.current.setWeight(line.item_id, line.assignees[0]!.member_id, 2));
-    expect(result.current.tooLarge).toBe(false);
-    expect(result.current.failed).toBe(false);
+    expect(result.current.problem).toBeNull();
   });
 
-  it('does not set the flag below the limit', () => {
+  it('reports no problem below the limit', () => {
     const inputs = inputsWith(3, 1);
     const { result } = setup(inputs);
     act(() => result.current.setWeight(inputs.items[0]!.item_id, ME, 1));
-    expect(result.current.tooLarge).toBe(false);
-    expect(result.current.failed).toBe(false);
+    expect(result.current.problem).toBeNull();
   });
 });
 

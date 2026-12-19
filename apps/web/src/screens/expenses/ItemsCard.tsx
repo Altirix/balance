@@ -24,7 +24,7 @@ interface ItemsCardProps {
  * "+ Add item" and "Scan the receipt". With items (board EditExpenseItems): what each person had,
  * read-only, and "Open items" with how many there are and whether all have someone.
  */
-export default function ItemsCard(props: ItemsCardProps) {
+export function ItemsCard(props: ItemsCardProps) {
   const { split, evaluation, currency } = props;
   const c = t.sheets.items;
   const lines = split.items.lines;

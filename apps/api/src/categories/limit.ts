@@ -1,5 +1,5 @@
 import { MAX_CUSTOM_CATEGORIES, type ClientEvent } from '@balance/schema';
-import { revisionsOf, type CategoryRecord, type ProjectionState } from '@balance/core';
+import { revisionsOf, type ProjectionState } from '@balance/core';
 
 /**
  * Fixed reason of a push result for a custom category over the limit of the group. Custom
@@ -40,6 +40,8 @@ export function customCategoryLimitReached(state: ProjectionState, e: ClientEven
     (r) => r.direct && r.record.lastEventId === target,
   );
   // An unknown target is the fold's to refuse (ROLLBACK_TARGET_INVALID).
-  if (restored === undefined || (restored.record as CategoryRecord).archived) return false;
+  if (restored === undefined || ('archived' in restored.record && restored.record.archived)) {
+    return false;
+  }
   return liveCategories(state) >= MAX_CUSTOM_CATEGORIES;
 }
