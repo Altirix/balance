@@ -1,4 +1,4 @@
-import { groupRange } from '../db/store';
+import { groupRange, type BalanceDb } from '../db/store';
 import {
   applyPending,
   countProvisionalRates,
@@ -13,11 +13,9 @@ import {
   RATES_MAX_AGE_SECONDS,
   type StoredEvent,
 } from '@balance/schema';
-import type { GroupAuth } from '../api/client';
-import { fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
+import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
-import type { BalanceDb } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import {
   addDays,
@@ -29,7 +27,7 @@ import {
   utcDate,
   type DateRange,
 } from '../fx/cache';
-import { buildEnvelope } from '../group/envelope';
+import { buildEnvelope } from '../group/events';
 import { loadConfirmedState, loadState } from '../group/local';
 import { RATE_NOTICE_KEY_PREFIX, RATE_REFUSED_BACKOFF_MS } from './constants';
 import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';

@@ -7,10 +7,9 @@ import {
 import { createGroup } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { buildCreateGroupEvents, type CreateGroupEvents } from '../../group/events';
-import { buildGroupLink } from '../../group/link';
+import { buildGroupLink, newGroupToken } from '../../group/link';
 import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
 import { nameProblem } from '../../group/name-check';
-import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 
 /**

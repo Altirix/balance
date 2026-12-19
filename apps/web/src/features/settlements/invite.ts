@@ -1,6 +1,5 @@
 import type { GroupRow } from '../../db/store';
-import { buildGroupLink } from '../../group/link';
-import { shareGroupLink, type ShareResult } from '../../group/share';
+import { buildGroupLink, shareGroupLink, type ShareResult } from '../../group/link';
 
 /** The link that lets someone into the group, as the invite card shows and copies it. */
 export const inviteLinkOf = (group: Pick<GroupRow, 'group_id' | 'token'>): string =>

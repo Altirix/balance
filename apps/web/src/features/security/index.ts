@@ -1,12 +1,10 @@
-import type { GroupRow } from '../../db/store';
-import { getDb } from '../../db/store';
+import { type GroupRow, getDb } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
 import { forgetLastCurrency } from '../currency/last';
 import { joinFromPendingLink } from '../../group/join';
-import { buildGroupLink } from '../../group/link';
+import { buildGroupLink, shareGroupLink, type ShareResult } from '../../group/link';
 import { leaveGroupOnDevice } from '../../group/security';
 import { readSession } from '../../group/session';
-import { shareGroupLink, type ShareResult } from '../../group/share';
 
 /*
  * Who may open a group on this device (D01, D03, D26): the group link, its PIN, joining from a

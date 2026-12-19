@@ -8,7 +8,7 @@ import { downloadAttachment, type DownloadFn } from '../../api/attachments';
 import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/store';
-import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { buildEnvelope, type EventAuthor } from '../../group/events';
 import { isRecord } from '../../workers/owner-message';
 import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';

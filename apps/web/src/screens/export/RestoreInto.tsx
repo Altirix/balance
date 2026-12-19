@@ -32,7 +32,7 @@ import {
   type RestoreIntoPhase,
 } from '../../features/export';
 import { t } from '../../i18n';
-import { useOwned, useView } from '../../state/view-store';
+import { useOwned, useView } from '../../state/store';
 import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
 import '../../styles/export.css';
 

@@ -7,7 +7,7 @@ import {
 } from '@balance/schema';
 import { call } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/store';
-import { newGroupToken } from '../../group/token';
+import { newGroupToken } from '../../group/link';
 import { keepSession } from './session';
 
 /**

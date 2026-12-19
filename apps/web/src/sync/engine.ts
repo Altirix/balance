@@ -1,6 +1,12 @@
 import { newId } from '@balance/schema';
-import { ApiError, classifyError, groupAuth, pullEvents, pushEvents } from '../api/client';
-import type { ErrorTable } from '../api/client';
+import {
+  ApiError,
+  classifyError,
+  groupAuth,
+  pullEvents,
+  pushEvents,
+  type ErrorTable,
+} from '../api/client';
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { liveQuery, type Subscription } from '../db/live';
 import { askPersistentStorage } from '../db/persist';
@@ -8,7 +14,7 @@ import { isRecord } from '../db/record';
 import { getDb, groupRange, isStorageFull, type BalanceDb } from '../db/store';
 import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
-import { createStore, type Store } from '../state/create-store';
+import { createStore, type Store } from '../state/store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
 import {
   BACKOFF_BASE_MS,

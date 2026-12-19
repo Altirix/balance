@@ -1,7 +1,7 @@
 import { ApiError, getGroup, groupAuth, postToGroup } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/store';
 import { forgetDeletedGroup } from '../../group/deleted';
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 import { useAsyncEffect } from '../layout/task';
 
 /**

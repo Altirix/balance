@@ -31,7 +31,7 @@ import {
   type SplitEvaluation,
 } from './expenses/split-draft';
 import { type TitleError, titleErrorOf } from './expenses/expense-draft';
-import { buildEnvelope, type EventAuthor } from '../group/envelope';
+import { buildEnvelope, type EventAuthor } from '../group/events';
 import { queueEvent, type Who } from '../group/queue';
 import { memberTones } from '../group/local';
 import { selectableMembers, type MemberOption } from './expenses/members';

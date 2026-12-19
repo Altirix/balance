@@ -20,7 +20,6 @@ import { askPersistentStorage } from '../db/persist';
 import { getDb, groupRange, type BalanceDb, type GroupRow, type OutboxRow } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import { refreshPendingCount } from '../sync/outbox';
-import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
 import { dateInZone, deviceTimeZone } from './events';
 
 /**
@@ -98,6 +97,12 @@ export function loadEvents(groupId: string, db: BalanceDb = getDb()): Promise<St
 export function loadOutbox(groupId: string, db: BalanceDb = getDb()): Promise<OutboxRow[]> {
   return db.outbox.select('[group_id+local_order]', groupRange(groupId));
 }
+
+/**
+ * Groups whose confirmed projected state `loadState` keeps in memory (security review F2). Each
+ * entry is a full projection with history; a device rarely has more than a few groups open.
+ */
+export const CONFIRMED_STATE_CACHE_MAX_GROUPS = 4;
 
 /** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */
 interface ConfirmedEntry {

@@ -8,7 +8,7 @@ import {
 import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
-import { buildEnvelope } from '../../group/envelope';
+import { buildEnvelope } from '../../group/events';
 import { saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState, queueOutbox } from '../../group/local';
 import { refreshPendingCount } from '../../sync/outbox';

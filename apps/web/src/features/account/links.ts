@@ -1,9 +1,9 @@
 import { MemberLinksResponse, SecurityLogResponse, type MemberLinkInfo } from '@balance/schema';
 import { ApiError, call, getGroup, groupAuth, groupPath } from '../../api/client';
 import type { GroupRow } from '../../db/store';
-import { newGroupToken } from '../../group/token';
+import { newGroupToken } from '../../group/link';
 import { t } from '../../i18n';
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 import { syncInputs } from '../../state/sync-status';
 import { useAsyncEffect } from '../layout/task';
 import { buildClaimLink } from './pending';

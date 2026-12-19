@@ -4,7 +4,7 @@ import {
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import { buildEnvelope } from './envelope';
+import { buildEnvelope } from './events';
 import { ClientEvent, newId, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/store';

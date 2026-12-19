@@ -1,6 +1,6 @@
 import { budgetIdFor, type BudgetLine, type BudgetRecord } from '@balance/core';
 import { CategoryId, ClientEvent } from '@balance/schema';
-import { buildEnvelope } from '../../group/envelope';
+import { buildEnvelope } from '../../group/events';
 import { queueEvent, type Who } from '../../group/queue';
 import { t } from '../../i18n';
 

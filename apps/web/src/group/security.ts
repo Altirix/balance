@@ -1,4 +1,5 @@
 import {
+  API_TIMEOUT_MS,
   ApiError,
   classifyError,
   type ErrorTable,
@@ -16,8 +17,7 @@ import {
   RATE_NOTICE_KEY_PREFIX,
   RATE_REFUSED_KEY_PREFIX,
 } from '../sync/constants';
-import { NEXT_CALL_WINDOW_MS } from './constants';
-import { newGroupToken } from './token';
+import { newGroupToken } from './link';
 
 /**
  * Group PIN (D03), link rotation (D26), and "Leave group on this device" (F11) on the client.
@@ -31,6 +31,14 @@ import { newGroupToken } from './token';
  * refusal of the pair proves nothing: the check may have reached the server before the change
  * committed. Only a refusal of a check sent after that call finished drops the pair (review R8).
  */
+
+/**
+ * How long a PIN or link call that sends a new token or grant may still reach the server
+ * (PIN review, R8). Until then a refusal of the saved pair does not drop it. Twice the API
+ * request timeout, for room on a slow network. After a call with no answer, or a tab that died
+ * mid-call, the clean-up of the pair waits this long.
+ */
+export const NEXT_CALL_WINDOW_MS = 2 * API_TIMEOUT_MS;
 
 /** How a PIN or link action ended, for the UI. */
 export type SecurityOutcome =

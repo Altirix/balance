@@ -12,7 +12,7 @@ import {
 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
-import { memberTones } from '../src/group/local';
+import { memberTones, loadEvents, loadOutbox } from '../src/group/local';
 import {
   ImportError,
   buildExportFile,
@@ -23,8 +23,7 @@ import {
   type ImportPlan,
   type PreparedImport,
 } from '../src/features/export';
-import { loadEvents, loadOutbox } from '../src/group/local';
-import { newGroupToken } from '../src/group/token';
+import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
 import { LogMaker, richLog, subcategoryLog } from './export-support';
 import { resetAll } from './helpers';

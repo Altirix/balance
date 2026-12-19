@@ -1,6 +1,6 @@
 import { setAccountSession } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/store';
-import { createStore } from '../../state/create-store';
+import { createStore } from '../../state/store';
 
 /**
  * The account session on this device. Kept apart from account.ts so that start-up code can read

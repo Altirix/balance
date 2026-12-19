@@ -9,7 +9,7 @@ import {
 } from '../src/api/client';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
-import { newGroupToken } from '../src/group/token';
+import { newGroupToken } from '../src/group/link';
 import { TOKEN, json, sampleLog } from './helpers';
 
 afterEach(() => {

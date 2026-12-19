@@ -1,7 +1,7 @@
 import { ClientEvent, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeConflict } from '../../src/sync/conflict-analysis';
-import { buildEnvelope } from '../../src/group/envelope';
+import { buildEnvelope } from '../../src/group/events';
 import { loadConfirmedState } from '../../src/group/local';
 import { saveAssignments } from '../../src/features/receipt-assign/actions';
 import { loadSyncNotices } from '../../src/sync/notices';

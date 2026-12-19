@@ -1,6 +1,6 @@
 import { inBackground } from '../../app/background';
 import { useLiveQuery } from '../../db/live';
-import { ViewStore } from '../../state/view-store';
+import { ViewStore } from '../../state/store';
 import { countWaiting } from '../../sync/outbox';
 import { loadJob } from '../import/job';
 import type { CustomRange, RangeKey } from '../summary';
