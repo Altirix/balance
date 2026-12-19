@@ -28,54 +28,36 @@ import {
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
 import { amountToInputText } from './format';
-import { formatScaled, parseAmountText, parseScaled } from './money-input';
+import { formatScaled, optionalMinor, parseAmountText, parseScaled } from './money-input';
 
-/** One receipt line in the item editor. Text fields hold what the person typed. */
+/** One receipt line in the item editor; text fields hold what the person typed. */
 export interface ItemLineDraft {
   id: string;
   name: string;
   price: string;
-  /** Members on the line. */
   assignees: string[];
-  /**
-   * Weight of a member on the line, by member ID (a member with 2 of 3 beers has 2). A member
-   * with no entry has weight 1. Kept from a saved receipt, so an edit never resets them.
-   */
+  /** By member: 2 of 3 beers is 2; no entry is 1. Kept from a saved receipt, never reset. */
   weights?: Record<string, number>;
-  /** Display quantity of a saved receipt line. The form has no field for it and keeps it. */
+  /** Saved fields the form has no input for, kept as saved (04 3.11, 13.5). */
   quantity?: number;
-  /** Tax code of a saved receipt line. The form has no field for it and keeps it (04 3.11). */
   taxCode?: string;
-  /** Coupon of a saved receipt line, display only. Kept as saved. */
   coupon?: number;
-  /**
-   * Where a saved receipt line was read on the kept receipt pictures (13.5). Display only. Kept
-   * while the line exists, through edits of its name or price; a new line has none.
-   */
   position?: ReceiptLinePosition;
-  /**
-   * Every place of a saved line read on several places of the receipt, in receipt order
-   * (`position` is the first). Display only, kept like `position`.
-   */
+  /** Every place of a line read on several places of the receipt; `position` is the first. */
   positions?: ReceiptLinePosition[];
-  /**
-   * The lines of a reading combined into this one, one per place on the receipt (scan/combine).
-   * Draft only: a save writes the place of each part.
-   */
+  /** Draft only: the lines of a reading combined into this one (scan/combine). */
   parts?: ItemLineDraft[];
-  /** A line split off a combined one: never combined again on its own. Draft only. */
+  /** Draft only: split off a combined line, never combined again on its own. */
   apart?: boolean;
 }
 
-/** One fee of a receipt as the form keeps it: a delivery fee, a service charge. */
+/** A receipt fee (delivery, service charge). Its place in the list is its stored identity. */
 export interface FeeDraft {
-  /** Draft only: the stored fee has no ID, its place in the list is its identity. */
   id: string;
   /** Empty: shown under the plain name ("Service charge"). */
   name: string;
-  /** Empty or 0: the fee is left out on save. */
+  /** Empty or 0: left out on save. */
   amount: string;
-  /** How the fee is split (04 Algorithms 3.16). */
   split: ServiceSplit;
 }
 
@@ -85,52 +67,45 @@ export interface ItemsDraft {
   tax: string;
   taxIncluded: boolean;
   tip: string;
-  /** How the tip is split (04 Algorithms 3.16). Absent: by item value. */
+  /** Absent: by item value (04 Algorithms 3.16). */
   tipSplit?: ServiceSplit;
-  /** How the receipt discount is split. Absent: by item value. */
   discountSplit?: ServiceSplit;
-  /** The fees of the receipt (delivery, service charge), in order. Absent: none. */
   fees?: FeeDraft[];
-  /** Tax groups of a saved receipt. The form has no field for them and keeps them as saved. */
+  /** Kept as saved. */
   taxGroups?: ItemTaxGroup[];
-  /** The kept receipt pictures of a saved receipt (13.5). Kept as saved. */
   receiptPictures?: ReceiptPicture[];
 }
 
 /** Everything the split editor edits. Each method keeps its own inputs when the tab changes. */
 export interface SplitDraft {
   method: SplitMethod;
-  /** Members who have a share (Equal, Exact, Percent, Weight). */
+  /** Members with a share (Equal, Exact, Percent, Weight). */
   included: string[];
   exact: Record<string, string>;
   percent: Record<string, string>;
   weight: Record<string, string>;
   items: ItemsDraft;
-  /**
-   * Set when a saved percent split opened as Shares (D50): the shares it opened with. While the
-   * shares are still exactly these, the split saves as the same percent split.
-   */
+  /** A saved percent split opened as Shares (D50): while unchanged it saves as that split. */
   fromPercent?: Record<string, string>;
 }
 
-/**
- * The methods the editors offer, in tab order (D50): Equal, Shares (stored as `weight`), Exact.
- * Percent and item stay in the data model. A saved item split adds its own tab.
- */
+/** Tab order (D50): Shares are stored as `weight`; percent and item stay in the data model. */
 export const EDITOR_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
 
-/** A scaled number as short text: "40.00" becomes "40", "33.30" becomes "33.3". */
-function shortScaled(value: number, decimals: number): string {
-  const text = formatScaled(value, decimals);
-  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+/** `value` without its undefined fields, so a saved record keeps only what it had. */
+function present<T extends object>(value: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const [key, v] of Object.entries(value)) if (v !== undefined) Reflect.set(out, key, v);
+  return out;
 }
 
-/** True while a percent split opened as Shares has not been changed (D50). */
+/** A list field, left out when empty. */
+const nonEmpty = <L extends readonly unknown[]>(list: L | undefined) =>
+  list === undefined || list.length === 0 ? undefined : list;
+
 function keepsPercent(draft: SplitDraft): boolean {
   const from = draft.fromPercent;
-  if (from === undefined) return false;
-  const ids = Object.keys(from);
-  if (ids.length !== draft.included.length) return false;
+  if (from === undefined || Object.keys(from).length !== draft.included.length) return false;
   return draft.included.every(
     (id) => from[id] !== undefined && (draft.weight[id] ?? '').trim() === from[id],
   );
@@ -149,10 +124,6 @@ export function feeDraft(
   };
 }
 
-function emptyItems(): ItemsDraft {
-  return { lines: [], discount: '', tax: '', taxIncluded: false, tip: '' };
-}
-
 /** Default split: equal among the given members (D15). */
 export function newSplitDraft(memberIds: readonly string[]): SplitDraft {
   return {
@@ -161,7 +132,7 @@ export function newSplitDraft(memberIds: readonly string[]): SplitDraft {
     exact: {},
     percent: {},
     weight: {},
-    items: emptyItems(),
+    items: { lines: [], discount: '', tax: '', taxIncluded: false, tip: '' },
   };
 }
 
@@ -169,28 +140,20 @@ export function newItemLine(name = ''): ItemLineDraft {
   return { id: newId(), name, price: '', assignees: [] };
 }
 
-/**
- * The line to open once `id` is deleted, so a wide window can go on down the list without a trip
- * back to it: the one after, or the one before when the last goes. Null when none is left.
- */
+/** The line to open once `id` is deleted: the one after, else the one before, else null. */
 export function lineAfterDelete(lines: readonly ItemLineDraft[], id: string): string | null {
   const at = lines.findIndex((l) => l.id === id);
   if (at === -1) return null;
   return (lines[at + 1] ?? lines[at - 1])?.id ?? null;
 }
 
-/** What the split needs to know about the expense. */
 export interface SplitContext {
   /** Signed expense amount in minor units, or null while the amount is not valid. */
   total: number | null;
   refund: boolean;
   currency: string;
-  /** Every member of the group. Core checks the split against this list. */
   groupMemberIds: readonly string[];
-  /**
-   * True for a scanned receipt: an item split with a line nobody has yet is an open receipt
-   * (I21), saved for the members to assign later, instead of an error.
-   */
+  /** A scanned receipt: a line nobody has yet makes an open receipt (I21), not an error. */
   openReceipt?: boolean;
 }
 
@@ -200,26 +163,34 @@ export interface SplitBalance {
   /** `pending` when there is nothing to compare yet. */
   kind: 'balanced' | 'short' | 'over' | 'pending';
   unit: 'money' | 'percent' | 'none';
-  /** Size of the gap, always 0 or more: minor units, or basis points for percent. */
+  /** 0 or more: minor units, or basis points for percent. */
   gap: number;
 }
 
-/** Why a receipt line name is not accepted, or null. */
-function itemNameProblem(name: string): NameProblem | null {
-  return nameProblem(name, MAX_ITEM_LABEL_LENGTH);
+/** How `sum` stands against `target`. */
+export function gapBalance(target: number, sum: number) {
+  const gap = target - sum;
+  if (gap === 0) return { kind: 'balanced' as const, gap: 0 };
+  return { kind: gap > 0 ? ('short' as const) : ('over' as const), gap: Math.abs(gap) };
 }
 
-/** What is wrong with one item line: its name, and whether its price does not read. */
+/** A line's price in minor units (a negative price is a discount line), or null. */
+export function linePrice(line: ItemLineDraft, currency: string): number | null {
+  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
+  return parsed.ok ? parsed.amount : null;
+}
+
 export interface ItemLineProblems {
   name: NameProblem | null;
   price: boolean;
 }
 
-/** What is wrong with an item line; a new item can be saved once both are fine. */
+/** A new item can be saved once both are fine. */
 export function itemLineProblems(line: ItemLineDraft, currency: string): ItemLineProblems {
-  // A negative price is a discount line.
-  const price = parseAmountText(line.price, currency, { allowNegative: true });
-  return { name: itemNameProblem(line.name), price: !price.ok };
+  return {
+    name: nameProblem(line.name, MAX_ITEM_LABEL_LENGTH),
+    price: linePrice(line, currency) === null,
+  };
 }
 
 interface ItemFieldErrors {
@@ -227,26 +198,24 @@ interface ItemFieldErrors {
   discount: boolean;
   tax: boolean;
   tip: boolean;
-  /** By fee ID: the name is too long, or the amount does not read. */
   fees: Record<string, { name: NameProblem | null; amount: boolean }>;
 }
 
 export interface SplitEvaluation {
   method: SplitMethod;
-  /** The split in schema form. Null when an input field is not valid. */
+  /** Null when an input field is not valid. */
   split: Split | null;
-  /** Shares from core `computeShares`. Null until the split is valid and the total is known. */
+  /** Null until the split is valid and the total is known. */
   shares: ShareLine[] | null;
-  /** First reason that core gives for refusing the split, or null. */
+  /** The first reason core gives for refusing the split. */
   error: SplitErrorCode | null;
   fieldErrors: Record<string, FieldKind>;
   balance: SplitBalance;
-  /** Item method: live breakdown. */
   preview: ItemSplitPreview | null;
   itemErrors: ItemFieldErrors;
-  /** Item method: the total of the receipt, or null when a price is not valid. */
+  /** Item method: null when a price is not valid. */
   receiptTotal: number | null;
-  /** Item method: an open receipt (I21). Its shares are the payer lines until all is assigned. */
+  /** An open receipt (I21): its shares are the payer lines until all is assigned. */
   open?: true;
   valid: boolean;
 }
@@ -259,15 +228,9 @@ const NO_ITEM_ERRORS: ItemFieldErrors = {
   fees: {},
 };
 const PENDING: SplitBalance = { kind: 'pending', unit: 'none', gap: 0 };
-/** Placeholder total that lets core check inputs that do not depend on the amount. */
+const BALANCED: SplitBalance = { kind: 'balanced', unit: 'none', gap: 0 };
+/** Lets core check inputs that do not depend on the amount. */
 const PROBE_TOTAL = 100;
-
-function moneyBalance(total: number | null, shareSum: number): SplitBalance {
-  if (total === null) return { kind: 'pending', unit: 'money', gap: 0 };
-  const gap = Math.abs(total) - shareSum;
-  if (gap === 0) return { kind: 'balanced', unit: 'money', gap: 0 };
-  return { kind: gap > 0 ? 'short' : 'over', unit: 'money', gap: Math.abs(gap) };
-}
 
 /** The sum of minor amounts, or null when core refuses one of them. */
 export function sumMinor(values: readonly number[], currency: string): number | null {
@@ -281,109 +244,78 @@ export function sumMinor(values: readonly number[], currency: string): number | 
   }
 }
 
-/** The error code of a thrown value, or rethrow when it is not a split error. */
 export function splitErrorCode(error: unknown): SplitErrorCode {
   if (error instanceof SplitError) return error.code;
   throw error;
 }
 
-function signed(value: number, refund: boolean, currency: string): number {
-  if (!refund || value === 0) return value;
-  return negate(money(value, currency)).amount;
-}
+/** Percent and Shares fields: scaled numbers, an empty one is 0. */
+const SCALED = {
+  percent: { decimals: 2, max: 10_000, key: 'basis_points' },
+  weight: { decimals: 3, max: 1_000_000_000, key: 'thousandths' },
+} as const;
 
 /** The participants for core, the fields that are not valid, and how far the inputs are off. */
-interface ReadParticipants {
-  participants: Record<string, unknown>[];
-  fieldErrors: Record<string, FieldKind>;
-  balance: SplitBalance;
-}
-
-function readParticipants(draft: SplitDraft, ctx: SplitContext): ReadParticipants {
-  switch (draft.method) {
-    case 'exact':
-      return exactParticipants(draft, ctx);
-    case 'percent':
-      return percentParticipants(draft);
-    case 'weight':
-      return weightParticipants(draft);
-    default:
-      return {
-        participants: draft.included.map((id) => ({ member_id: MemberId.parse(id) })),
-        fieldErrors: {},
-        balance: PENDING,
-      };
-  }
-}
-
-function exactParticipants(draft: SplitDraft, ctx: SplitContext): ReadParticipants {
+function readParticipants(draft: SplitDraft, ctx: SplitContext) {
   const fieldErrors: Record<string, FieldKind> = {};
-  const amounts: number[] = [];
-  const participants = draft.included.map((id) => {
-    const parsed = parseAmountText(draft.exact[id] ?? '', ctx.currency, {
-      allowZero: true,
-      emptyIsZero: true,
+  const { method, included } = draft;
+  if (method === 'exact') {
+    const amounts = included.map((id) => {
+      const parsed = parseAmountText(draft.exact[id] ?? '', ctx.currency, {
+        allowZero: true,
+        emptyIsZero: true,
+      });
+      if (!parsed.ok) fieldErrors[id] = 'money';
+      return parsed.ok ? parsed.amount : 0;
     });
-    if (!parsed.ok) fieldErrors[id] = 'money';
-    const amount = parsed.ok ? parsed.amount : 0;
-    amounts.push(amount);
-    return { member_id: MemberId.parse(id), amount: signed(amount, ctx.refund, ctx.currency) };
-  });
-  const total = sumMinor(amounts, ctx.currency);
-  return {
-    participants,
-    fieldErrors,
-    balance: total === null ? PENDING : moneyBalance(ctx.total, total),
-  };
-}
-
-function percentParticipants(draft: SplitDraft): ReadParticipants {
-  const fieldErrors: Record<string, FieldKind> = {};
+    const total = sumMinor(amounts, ctx.currency);
+    const signed = (v: number) =>
+      ctx.refund && v !== 0 ? negate(money(v, ctx.currency)).amount : v;
+    const balance: SplitBalance =
+      total === null
+        ? PENDING
+        : ctx.total === null
+          ? { kind: 'pending', unit: 'money', gap: 0 }
+          : { ...gapBalance(Math.abs(ctx.total), total), unit: 'money' };
+    const participants = included.map((id, i) => ({
+      member_id: MemberId.parse(id),
+      amount: signed(amounts[i] ?? 0),
+    }));
+    return { participants, fieldErrors, balance };
+  }
+  if (method !== 'percent' && method !== 'weight') {
+    const participants = included.map((id) => ({ member_id: MemberId.parse(id) }));
+    return { participants, fieldErrors, balance: PENDING };
+  }
+  const { decimals, max, key } = SCALED[method];
   let total = 0;
-  const participants = draft.included.map((id) => {
-    const text = draft.percent[id] ?? '';
-    const bp = text.trim() === '' ? 0 : parseScaled(text, 2, 10_000);
-    if (bp === null) fieldErrors[id] = 'percent';
-    total += bp ?? 0;
-    return { member_id: MemberId.parse(id), basis_points: bp ?? 0 };
+  const participants = included.map((id) => {
+    const text = draft[method][id] ?? '';
+    const value = text.trim() === '' ? 0 : parseScaled(text, decimals, max);
+    if (value === null) fieldErrors[id] = method;
+    total += value ?? 0;
+    return { member_id: MemberId.parse(id), [key]: value ?? 0 };
   });
-  const gap = 10_000 - total;
   const balance: SplitBalance =
-    gap === 0
-      ? { kind: 'balanced', unit: 'percent', gap: 0 }
-      : { kind: gap > 0 ? 'short' : 'over', unit: 'percent', gap: Math.abs(gap) };
+    method === 'percent' ? { ...gapBalance(10_000, total), unit: 'percent' } : PENDING;
   return { participants, fieldErrors, balance };
 }
 
-function weightParticipants(draft: SplitDraft): ReadParticipants {
-  const fieldErrors: Record<string, FieldKind> = {};
-  const participants = draft.included.map((id) => {
-    const text = draft.weight[id] ?? '';
-    const thousandths = text.trim() === '' ? 0 : parseScaled(text, 3, 1_000_000_000);
-    if (thousandths === null) fieldErrors[id] = 'weight';
-    return { member_id: MemberId.parse(id), thousandths: thousandths ?? 0 };
-  });
-  return { participants, fieldErrors, balance: PENDING };
-}
-
-/**
- * Core's shares of a valid split, or its error. Without an amount, a split other than Exact is
- * checked with a probe amount and gives no shares.
- */
+/** Core's shares; without an amount a split other than Exact is checked on a probe amount. */
 function sharesOf(
   split: Split | null,
-  includedCount: number,
-  method: SplitDraft['method'],
+  draft: SplitDraft,
   ctx: SplitContext,
 ): { shares: ShareLine[] | null; error: SplitErrorCode | null } {
   if (split === null) {
-    return { shares: null, error: includedCount === 0 ? 'NO_PARTICIPANTS' : 'SHARES_SUM_MISMATCH' };
+    const error = draft.included.length === 0 ? 'NO_PARTICIPANTS' : 'SHARES_SUM_MISMATCH';
+    return { shares: null, error };
   }
   const context = { memberIds: ctx.groupMemberIds };
   try {
     if (ctx.total !== null)
       return { shares: computeShares(ctx.total, split, context), error: null };
-    if (method !== 'exact') computeShares(PROBE_TOTAL, split, context);
+    if (draft.method !== 'exact') computeShares(PROBE_TOTAL, split, context);
     return { shares: null, error: null };
   } catch (e) {
     return { shares: null, error: splitErrorCode(e) };
@@ -391,30 +323,21 @@ function sharesOf(
 }
 
 function evaluateMembersSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
-  // An unchanged percent split shown as Shares saves as the percent split it was (D50). The
-  // ratios are the same, so the shares are the same to the cent.
+  // Same ratios, so the same shares to the cent (D50).
   if (draft.method === 'weight' && keepsPercent(draft)) {
     const kept = evaluateMembersSplit({ ...draft, method: 'percent', fromPercent: undefined }, ctx);
-    return {
-      ...kept,
-      method: 'weight',
-      balance: kept.error === null ? { kind: 'balanced', unit: 'none', gap: 0 } : kept.balance,
-    };
+    return { ...kept, method: 'weight', balance: kept.error === null ? BALANCED : kept.balance };
   }
-  const { method, included } = draft;
+  const { method } = draft;
   const read = readParticipants(draft, ctx);
   const { fieldErrors } = read;
-  const parsedSplit = Split.safeParse({ method, inputs: { participants: read.participants } });
-  const split = parsedSplit.success ? parsedSplit.data : null;
-  const { shares, error } =
-    Object.keys(fieldErrors).length === 0
-      ? sharesOf(split, included.length, method, ctx)
-      : { shares: null, error: null };
+  const parsed = Split.safeParse({ method, inputs: { participants: read.participants } });
+  const split = parsed.success ? parsed.data : null;
+  const fieldsOk = Object.keys(fieldErrors).length === 0;
+  const { shares, error } = fieldsOk ? sharesOf(split, draft, ctx) : { shares: null, error: null };
   // Equal and Shares have no total to reach: a split core takes is balanced.
-  const balance: SplitBalance =
-    (method === 'equal' || method === 'weight') && error === null
-      ? { kind: 'balanced', unit: 'none', gap: 0 }
-      : read.balance;
+  const balance =
+    (method === 'equal' || method === 'weight') && error === null ? BALANCED : read.balance;
   return {
     method,
     split,
@@ -425,104 +348,77 @@ function evaluateMembersSplit(draft: SplitDraft, ctx: SplitContext): SplitEvalua
     preview: null,
     itemErrors: NO_ITEM_ERRORS,
     receiptTotal: null,
-    valid: error === null && shares !== null && Object.keys(fieldErrors).length === 0,
+    valid: error === null && shares !== null && fieldsOk,
   };
 }
 
-function optionalAmount(text: string, currency: string): number | null {
-  const parsed = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
-  return parsed.ok ? parsed.amount : null;
-}
-
-/** Prices of the lines, the optional amounts, and which fields are not valid. */
-function readItemFields(draft: SplitDraft, currency: string) {
-  const itemErrors: ItemFieldErrors = { ...NO_ITEM_ERRORS, lines: {}, fees: {} };
-  const prices: Record<string, number> = {};
-  for (const line of draft.items.lines) {
-    // A negative price is a discount line.
-    const price = parseAmountText(line.price, currency, { allowNegative: true });
-    if (price.ok) prices[line.id] = price.amount;
-    itemErrors.lines[line.id] = itemLineProblems(line, currency);
-  }
-  const amounts = {
-    discount: optionalAmount(draft.items.discount, currency),
-    tax: optionalAmount(draft.items.tax, currency),
-    tip: optionalAmount(draft.items.tip, currency),
-    fees: (draft.items.fees ?? []).map((fee) => optionalAmount(fee.amount, currency)),
+/** The item split inputs for core, and which fields are not valid. */
+function readItems(items: ItemsDraft, currency: string) {
+  const optional = (text: string) => optionalMinor(text, currency);
+  const discount = optional(items.discount);
+  const tax = optional(items.tax);
+  const tip = optional(items.tip);
+  const feeList = items.fees ?? [];
+  const feeAmounts = feeList.map((fee) => optional(fee.amount));
+  const errors: ItemFieldErrors = {
+    lines: Object.fromEntries(items.lines.map((l) => [l.id, itemLineProblems(l, currency)])),
+    discount: discount === null,
+    tax: tax === null,
+    tip: tip === null,
+    fees: Object.fromEntries(
+      feeList.map((fee, i) => [
+        fee.id,
+        {
+          name: fee.name.trim() === '' ? null : nameProblem(fee.name, MAX_ITEM_LABEL_LENGTH),
+          amount: feeAmounts[i] === null,
+        },
+      ]),
+    ),
   };
-  itemErrors.discount = amounts.discount === null;
-  itemErrors.tax = amounts.tax === null;
-  itemErrors.tip = amounts.tip === null;
-  (draft.items.fees ?? []).forEach((fee, i) => {
-    const name = fee.name.trim() === '' ? null : itemNameProblem(fee.name);
-    itemErrors.fees[fee.id] = { name, amount: amounts.fees[i] === null };
-  });
   const invalid =
-    Object.values(itemErrors.lines).some((e) => e.price) ||
-    Object.values(itemErrors.fees).some((e) => e.amount || e.name !== null) ||
-    itemErrors.discount ||
-    itemErrors.tax ||
-    itemErrors.tip;
-  return { itemErrors, prices, amounts, invalid };
-}
-
-type ItemAmounts = ReturnType<typeof readItemFields>['amounts'];
-
-/** The item split inputs for core. */
-function itemInputsOf(draft: SplitDraft, prices: Record<string, number>, amounts: ItemAmounts) {
-  const { items } = draft;
-  const fees = (items.fees ?? []).flatMap((fee, i) => {
-    const amount = amounts.fees[i] ?? 0;
+    Object.values(errors.lines).some((e) => e.price) ||
+    Object.values(errors.fees).some((e) => e.amount || e.name !== null) ||
+    errors.discount ||
+    errors.tax ||
+    errors.tip;
+  const fees = feeList.flatMap((fee, i) => {
+    const amount = feeAmounts[i] ?? 0;
     const name = fee.name.trim();
     return amount > 0 ? [{ ...(name === '' ? {} : { name }), amount, split: fee.split }] : [];
   });
-  return {
+  const inputs = {
     items: items.lines.map((line) => ({
       item_id: ItemId.parse(line.id),
-      price: prices[line.id] ?? 0,
-      ...(line.quantity === undefined ? {} : { quantity: line.quantity }),
-      ...(line.taxCode === undefined ? {} : { tax_code: line.taxCode }),
-      ...(line.coupon === undefined ? {} : { coupon: line.coupon }),
-      ...(line.position === undefined ? {} : { position: line.position }),
-      ...(line.positions === undefined ? {} : { positions: line.positions }),
+      price: linePrice(line, currency) ?? 0,
+      ...present({
+        quantity: line.quantity,
+        tax_code: line.taxCode,
+        coupon: line.coupon,
+        position: line.position,
+        positions: line.positions,
+      }),
       assignees: line.assignees.map((id) => ({
         member_id: MemberId.parse(id),
         weight: line.weights?.[id] ?? 1,
       })),
     })),
-    discount: amounts.discount ?? 0,
-    tax: amounts.tax ?? 0,
+    discount: discount ?? 0,
+    tax: tax ?? 0,
     tax_included: items.taxIncluded,
-    ...(items.taxGroups === undefined || items.taxGroups.length === 0
-      ? {}
-      : { tax_groups: items.taxGroups }),
-    ...(fees.length === 0 ? {} : { fees }),
-    tip: amounts.tip ?? 0,
-    ...chargeSplitInput('tip', amounts.tip ?? 0, items.tipSplit),
-    ...chargeSplitInput('discount', amounts.discount ?? 0, items.discountSplit),
-    ...(items.receiptPictures === undefined || items.receiptPictures.length === 0
-      ? {}
-      : { receipt_pictures: items.receiptPictures }),
+    ...present({ tax_groups: nonEmpty(items.taxGroups), fees: nonEmpty(fees) }),
+    tip: tip ?? 0,
+    ...chargeSplitInput('tip', tip ?? 0, items.tipSplit),
+    ...chargeSplitInput('discount', discount ?? 0, items.discountSplit),
+    ...present({ receipt_pictures: nonEmpty(items.receiptPictures) }),
   };
+  return { errors, invalid, inputs };
 }
 
-/** Why the item split cannot be saved yet, before core computes the shares. */
-function itemSaveError(
-  preview: ItemSplitPreview,
-  lineCount: number,
-  ctx: SplitContext,
-): SplitErrorCode | null {
-  if (ctx.refund) return 'ITEM_REFUND_UNSUPPORTED';
-  if (lineCount === 0) return 'NO_ASSIGNED_ITEMS';
-  return preview.saveError;
-}
+type ItemInputs = ReturnType<typeof readItems>['inputs'];
+type Made = Pick<SplitEvaluation, 'split' | 'shares' | 'error' | 'open'>;
 
 /** Core's item split and shares, or its error. */
-function itemShares(
-  inputs: ReturnType<typeof itemInputsOf>,
-  total: number,
-  ctx: SplitContext,
-): { split: Split | null; shares: ShareLine[] | null; error: SplitErrorCode | null } {
+function itemSharesOf(inputs: ItemInputs, total: number, ctx: SplitContext): Made {
   const parsed = Split.safeParse({ method: 'item', inputs });
   const split = parsed.success ? parsed.data : null;
   if (split === null) return { split, shares: null, error: null };
@@ -537,15 +433,8 @@ function itemShares(
   }
 }
 
-/**
- * The open receipt (I21) of these inputs: lines nobody has yet, and every receipt rule kept. Null
- * when every line has a member, so the split counts as usual.
- */
-function openReceiptOf(
-  inputs: ReturnType<typeof itemInputsOf>,
-  total: number,
-  ctx: SplitContext,
-): Pick<SplitEvaluation, 'split' | 'shares' | 'error' | 'open'> | null {
+/** The open receipt (I21) of these inputs, every receipt rule kept; null when all is assigned. */
+function openReceiptOf(inputs: ItemInputs, total: number, ctx: SplitContext): Made | null {
   if (ctx.refund) return null;
   const parsed = Split.safeParse({ method: 'item', inputs });
   if (!parsed.success || parsed.data.method !== 'item') return null;
@@ -556,62 +445,56 @@ function openReceiptOf(
 
 function evaluateItemSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
   const { lines } = draft.items;
-  const fields = readItemFields(draft, ctx.currency);
+  const read = readItems(draft.items, ctx.currency);
   const base = {
     method: 'item' as const,
     split: null,
     shares: null,
     fieldErrors: {},
-    itemErrors: fields.itemErrors,
+    itemErrors: read.errors,
     balance: PENDING,
     preview: null,
     receiptTotal: null,
   };
-  if (fields.invalid) return { ...base, error: null, valid: false };
-
-  const inputs = itemInputsOf(draft, fields.prices, fields.amounts);
+  if (read.invalid) return { ...base, error: null, valid: false };
   let preview: ItemSplitPreview;
   try {
-    preview = itemSplitPreview(inputs, { memberIds: ctx.groupMemberIds });
+    preview = itemSplitPreview(read.inputs, { memberIds: ctx.groupMemberIds });
   } catch (e) {
     return { ...base, error: splitErrorCode(e), valid: false };
   }
   const receiptTotal = preview.receipt.total;
-  const namesOk = lines.every((l) => itemNameProblem(l.name) === null);
-  const open =
-    ctx.openReceipt === true ? openReceiptOf(inputs, ctx.total ?? receiptTotal, ctx) : null;
+  const total = ctx.total ?? receiptTotal;
+  const namesOk = lines.every((l) => nameProblem(l.name, MAX_ITEM_LABEL_LENGTH) === null);
+  const open = ctx.openReceipt === true ? openReceiptOf(read.inputs, total, ctx) : null;
   if (open !== null) {
     return { ...base, ...open, preview, receiptTotal, valid: open.error === null && namesOk };
   }
-  const saveError = itemSaveError(preview, lines.length, ctx);
+  const saveError: SplitErrorCode | null = ctx.refund
+    ? 'ITEM_REFUND_UNSUPPORTED'
+    : lines.length === 0
+      ? 'NO_ASSIGNED_ITEMS'
+      : preview.saveError;
   const made =
     saveError === null
-      ? itemShares(inputs, ctx.total ?? receiptTotal, ctx)
+      ? itemSharesOf(read.inputs, total, ctx)
       : { split: null, shares: null, error: saveError };
   return {
     ...base,
     ...made,
     preview,
     receiptTotal,
-    balance:
-      made.error === null
-        ? { kind: 'balanced', unit: 'money', gap: 0 }
-        : { ...PENDING, unit: 'money' },
+    balance: { kind: made.error === null ? 'balanced' : 'pending', unit: 'money', gap: 0 },
     valid: made.error === null && made.shares !== null && namesOk,
   };
 }
 
 /**
- * Evaluate a split draft with core. Everything that is money comes from core:
- * shares from `computeShares`, the receipt breakdown from `itemSplitPreview`.
- * The item method takes the receipt total when `ctx.total` is null.
+ * Evaluate a split draft with core: shares from `computeShares`, the receipt breakdown from
+ * `itemSplitPreview`. The item method takes the receipt total when `ctx.total` is null.
  */
 export function evaluateSplit(draft: SplitDraft, ctx: SplitContext): SplitEvaluation {
   return draft.method === 'item' ? evaluateItemSplit(draft, ctx) : evaluateMembersSplit(draft, ctx);
-}
-
-function allEmpty(values: Record<string, string>, ids: readonly string[]): boolean {
-  return ids.every((id) => (values[id] ?? '').trim() === '');
 }
 
 /**
@@ -626,18 +509,23 @@ export function selectMethod(
   const next: SplitDraft = { ...draft, method };
   const ids = draft.included;
   if (ids.length === 0) return next;
-  const ones = ids.map(() => 1);
-  if (method === 'exact' && allEmpty(draft.exact, ids) && ctx.total !== null) {
-    const parts = allocate(Math.abs(ctx.total), ids, ones);
-    next.exact = Object.fromEntries(
-      ids.map((id, i) => [id, amountToInputText(parts[i] ?? 0, ctx.currency)]),
+  const empty = (values: Record<string, string>) =>
+    ids.every((id) => (values[id] ?? '').trim() === '');
+  const equal = (total: number, text: (part: number) => string) => {
+    const parts = allocate(
+      total,
+      ids,
+      ids.map(() => 1),
     );
+    return Object.fromEntries(ids.map((id, i) => [id, text(parts[i] ?? 0)]));
+  };
+  if (method === 'exact' && empty(draft.exact) && ctx.total !== null) {
+    next.exact = equal(Math.abs(ctx.total), (part) => amountToInputText(part, ctx.currency));
   }
-  if (method === 'percent' && allEmpty(draft.percent, ids)) {
-    const parts = allocate(10_000, ids, ones);
-    next.percent = Object.fromEntries(ids.map((id, i) => [id, formatScaled(parts[i] ?? 0, 2)]));
+  if (method === 'percent' && empty(draft.percent)) {
+    next.percent = equal(10_000, (part) => formatScaled(part, 2));
   }
-  if (method === 'weight' && allEmpty(draft.weight, ids)) {
+  if (method === 'weight' && empty(draft.weight)) {
     next.weight = Object.fromEntries(ids.map((id) => [id, '1']));
   }
   return next;
@@ -656,6 +544,12 @@ export function toggleIncluded(draft: SplitDraft, memberId: string, order: reado
   return { ...draft, included, weight };
 }
 
+/** "40.00" becomes "40", "33.30" becomes "33.3". */
+function shortScaled(value: number, decimals: number): string {
+  const text = formatScaled(value, decimals);
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+}
+
 /** Rebuild a draft from a saved split and the labels of the saved expense items. */
 export function draftFromSplit(
   split: Split,
@@ -663,33 +557,30 @@ export function draftFromSplit(
   labels: Readonly<Record<string, string>>,
 ): SplitDraft {
   const base = newSplitDraft([]);
+  if (split.method === 'item')
+    return { ...base, ...itemsFromSplit(split.inputs, currency, labels) };
+  const byMember = <P extends { member_id: string }>(list: readonly P[], text: (p: P) => string) =>
+    Object.fromEntries(list.map((p) => [p.member_id, text(p)]));
+  const included = split.inputs.participants.map((p) => p.member_id);
   switch (split.method) {
     case 'equal':
-      return { ...base, included: split.inputs.participants.map((p) => p.member_id) };
+      return { ...base, included };
     case 'exact':
       return {
         ...base,
         method: 'exact',
-        included: split.inputs.participants.map((p) => p.member_id),
-        exact: Object.fromEntries(
-          split.inputs.participants.map((p) => [
-            p.member_id,
-            amountToInputText(p.amount, currency),
-          ]),
-        ),
+        included,
+        exact: byMember(split.inputs.participants, (p) => amountToInputText(p.amount, currency)),
       };
     case 'percent': {
       // Opens as Shares with the same ratios (D50); saves as percent until it changes.
-      const shares = Object.fromEntries(
-        split.inputs.participants.map((p) => [p.member_id, shortScaled(p.basis_points, 2)]),
-      );
+      const { participants } = split.inputs;
+      const shares = byMember(participants, (p) => shortScaled(p.basis_points, 2));
       return {
         ...base,
         method: 'weight',
-        included: split.inputs.participants.map((p) => p.member_id),
-        percent: Object.fromEntries(
-          split.inputs.participants.map((p) => [p.member_id, formatScaled(p.basis_points, 2)]),
-        ),
+        included,
+        percent: byMember(participants, (p) => formatScaled(p.basis_points, 2)),
         weight: shares,
         fromPercent: { ...shares },
       };
@@ -698,59 +589,53 @@ export function draftFromSplit(
       return {
         ...base,
         method: 'weight',
-        included: split.inputs.participants.map((p) => p.member_id),
-        weight: Object.fromEntries(
-          split.inputs.participants.map((p) => [p.member_id, formatScaled(p.thousandths, 3)]),
-        ),
+        included,
+        weight: byMember(split.inputs.participants, (p) => formatScaled(p.thousandths, 3)),
       };
-    case 'item': {
-      const {
-        items,
-        discount,
-        tax,
-        tax_included: taxIncluded,
-        tip,
-        tax_groups: taxGroups,
-        receipt_pictures: receiptPictures,
-      } = split.inputs;
-      const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
-      return {
-        ...base,
-        method: 'item',
-        // Everyone with a share: the members on a line, and a member who pays a whole fee.
-        included: [...new Set(itemSplitMemberIds(split.inputs))],
-        items: {
-          lines: items.map((i) => ({
-            id: i.item_id,
-            name: labels[i.item_id] ?? '',
-            price: amountToInputText(i.price, currency),
-            assignees: i.assignees.map((a) => a.member_id),
-            weights: Object.fromEntries(i.assignees.map((a) => [a.member_id, a.weight])),
-            ...(i.quantity === undefined ? {} : { quantity: i.quantity }),
-            ...(i.tax_code === undefined ? {} : { taxCode: i.tax_code }),
-            ...(i.coupon === undefined ? {} : { coupon: i.coupon }),
-            ...(i.position === undefined ? {} : { position: i.position }),
-            ...(i.positions === undefined ? {} : { positions: [...i.positions] }),
-          })),
-          discount: optional(discount),
-          tax: optional(tax),
-          taxIncluded,
-          tip: optional(tip),
-          ...(split.inputs.tip_split === undefined
-            ? {}
-            : { tipSplit: { ...split.inputs.tip_split } }),
-          ...(split.inputs.discount_split === undefined
-            ? {}
-            : { discountSplit: { ...split.inputs.discount_split } }),
-          fees: receiptFees(split.inputs).map((fee) => feeDraft(fee, currency)),
-          ...(taxGroups === undefined || taxGroups.length === 0
-            ? {}
-            : { taxGroups: taxGroups.map((g) => ({ ...g })) }),
-          ...(receiptPictures === undefined || receiptPictures.length === 0
-            ? {}
-            : { receiptPictures: receiptPictures.map((p) => ({ ...p })) }),
-        },
-      };
-    }
   }
+}
+
+function itemsFromSplit(
+  inputs: Extract<Split, { method: 'item' }>['inputs'],
+  currency: string,
+  labels: Readonly<Record<string, string>>,
+): Pick<SplitDraft, 'method' | 'included' | 'items'> {
+  const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
+  const copies = <T extends object>(list: readonly T[] | undefined) =>
+    nonEmpty(list)?.map((x) => ({ ...x }));
+  return {
+    method: 'item',
+    // Everyone with a share: the members on a line, and a member who pays a whole fee.
+    included: [...new Set(itemSplitMemberIds(inputs))],
+    items: {
+      lines: inputs.items.map((i) => ({
+        id: i.item_id,
+        name: labels[i.item_id] ?? '',
+        price: amountToInputText(i.price, currency),
+        assignees: i.assignees.map((a) => a.member_id),
+        weights: Object.fromEntries(i.assignees.map((a) => [a.member_id, a.weight])),
+        ...present({
+          quantity: i.quantity,
+          taxCode: i.tax_code,
+          coupon: i.coupon,
+          position: i.position,
+          positions: i.positions === undefined ? undefined : [...i.positions],
+        }),
+      })),
+      discount: optional(inputs.discount),
+      tax: optional(inputs.tax),
+      taxIncluded: inputs.tax_included,
+      tip: optional(inputs.tip),
+      ...present({
+        tipSplit: inputs.tip_split === undefined ? undefined : { ...inputs.tip_split },
+        discountSplit:
+          inputs.discount_split === undefined ? undefined : { ...inputs.discount_split },
+      }),
+      fees: receiptFees(inputs).map((fee) => feeDraft(fee, currency)),
+      ...present({
+        taxGroups: copies(inputs.tax_groups),
+        receiptPictures: copies(inputs.receipt_pictures),
+      }),
+    },
+  };
 }

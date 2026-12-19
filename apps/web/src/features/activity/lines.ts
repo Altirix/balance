@@ -16,17 +16,17 @@ import { memberName } from '../expenses/members';
 const a = t.activity;
 const d = a.diff;
 const l = d.labels;
+const none = t.common.none;
 
 /** What the line builders need to turn IDs and dates into words. */
 export interface LineContext {
   state: ProjectionState;
-  /** Today in the group time zone, `YYYY-MM-DD`. */
+  /** Today in the group time zone. */
   today: string;
   /** This device's member: their entries say "You". */
   meId?: string | undefined;
 }
 
-/** One changed field: label, old value and new value. The row preview shows the first one. */
 interface FieldChange {
   label: string;
   from: string;
@@ -36,18 +36,14 @@ interface FieldChange {
 /** A line of a diff: a field change, or a sentence such as "Receipt items changed". */
 export type DiffLine = string | FieldChange;
 
-/**
- * One row of the wide window's change card (board DesktopActivity): a fact of a new item, a
- * changed field, or a line that has no label of its own.
- */
+/** A row of the wide window's change card (board DesktopActivity). */
 export type PanelRow = { label: string; value: string } | FieldChange | { text: string };
 
 export const panelRowOf = (line: DiffLine): PanelRow =>
   typeof line === 'string' ? { text: line } : line;
 
-export function lineText(line: DiffLine): string {
-  return typeof line === 'string' ? line : d.change(line.label, line.from, line.to);
-}
+export const lineText = (line: DiffLine): string =>
+  typeof line === 'string' ? line : d.change(line.label, line.from, line.to);
 
 type Data = Record<string, unknown>;
 type ExpenseData = ExpenseRecord['data'];
@@ -60,13 +56,13 @@ export const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.
 const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
 const baseCurrencyOf = (ctx: LineContext, fallback: string): string =>
   ctx.state.group?.data.base_currency ?? fallback;
+const groupMoney = (ctx: LineContext, amount: number) =>
+  formatAmount(amount, ctx.state.group?.data.base_currency ?? '');
 
-export function categoryName(ctx: LineContext, id: string): string {
-  // Line art only (gap 96): a line of text names the category without an icon.
-  return categoryDisplay(ctx.state, id).label;
-}
+/** Line art only (gap 96): a line of text names the category without an icon. */
+export const categoryName = (ctx: LineContext, id: string) => categoryDisplay(ctx.state, id).label;
 
-/** Name of a custom category state, with its parent when it is a sub-category (D37). */
+/** Name of a custom category state, with its parent for a sub-category (D37). */
 export function categoryStateLabel(
   ctx: LineContext,
   data: { readonly name: string; readonly parent_id?: string | undefined },
@@ -76,20 +72,17 @@ export function categoryStateLabel(
 }
 
 export function periodsText(ctx: LineContext, periods: MemberRecord['data']['periods']): string {
+  const end = (leave: string | null) => (leave === null ? a.facts.open : date(ctx, leave));
   return periods
-    .map((p) =>
-      a.facts.periodsRange(
-        date(ctx, p.join_date),
-        p.leave_date === null ? a.facts.open : date(ctx, p.leave_date),
-      ),
-    )
+    .map((p) => a.facts.periodsRange(date(ctx, p.join_date), end(p.leave_date)))
     .join(', ');
 }
 
 /** "€40.00 (£34.45)" for an expense or a payment; just the amount in the group currency. */
-function moneyText(ctx: LineContext, x: { amount: number; currency: string; base_amount: number }) {
-  return formatWithBase(x.amount, x.currency, x.base_amount, baseCurrencyOf(ctx, x.currency));
-}
+const moneyText = (
+  ctx: LineContext,
+  x: { amount: number; currency: string; base_amount: number },
+) => formatWithBase(x.amount, x.currency, x.base_amount, baseCurrencyOf(ctx, x.currency));
 
 function payersText(ctx: LineContext, e: ExpenseData): string {
   if (e.payers.length === 1) return who(ctx, e.payers[0]?.member_id ?? '');
@@ -97,9 +90,6 @@ function payersText(ctx: LineContext, e: ExpenseData): string {
     .map((p) => `${who(ctx, p.member_id)} ${formatAmount(p.amount, e.currency)}`)
     .join(', ');
 }
-
-const budgetAmountText = (ctx: LineContext, amount: number) =>
-  formatAmount(amount, ctx.state.group?.data.base_currency ?? '');
 
 const FIELD_LABELS: Record<string, string> = {
   title: l.title,
@@ -119,19 +109,17 @@ const FIELD_LABELS: Record<string, string> = {
   time_zone: t.common.timeZone,
 };
 
-export function fieldLabel(key: string): string {
-  return FIELD_LABELS[key] ?? l.field(key);
-}
+export const fieldLabel = (key: string) => FIELD_LABELS[key] ?? l.field(key);
 
-/** Text of one plain field value, or null when it is a structure that a line cannot show. */
+/** Text of one plain field value, or null for a structure that a line cannot show. */
 export function showValue(
   key: string,
   value: unknown,
   data: Data,
   ctx: LineContext,
 ): string | null {
-  if (value === null || value === undefined || value === '') return t.common.none;
-  if (typeof value === 'boolean') return value ? a.facts.open : t.common.none;
+  if (value === null || value === undefined || value === '') return none;
+  if (typeof value === 'boolean') return value ? a.facts.open : none;
   if (typeof value === 'number') {
     const currency = typeof data.currency === 'string' ? data.currency : null;
     if (currency === null || !key.endsWith('amount')) return `${value}`;
@@ -145,21 +133,19 @@ export function showValue(
   return value;
 }
 
-/** Plain facts of a record: one line for each field that a line can show. */
-function genericFacts(data: Data, ctx: LineContext): string[] {
-  return Object.entries(data).flatMap(([key, value]) => {
+/** One line for each field of a record that a line can show. */
+const genericFacts = (data: Data, ctx: LineContext) =>
+  Object.entries(data).flatMap(([key, value]) => {
     const text = showValue(key, value, data, ctx);
     return text === null ? [] : [`${fieldLabel(key)} ${text}`];
   });
-}
 
 /** Field diff of any record data: every plain field, and one line for the structures. */
 function flatDiff(before: Data, after: Data, ctx: LineContext): DiffLine[] {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const lines: DiffLine[] = [];
   let other = false;
-  for (const key of keys) {
-    if (same(before[key], after[key])) continue;
+  for (const key of keys.filter((k) => !same(before[k], after[k]))) {
     const from = showValue(key, before[key], before, ctx);
     const to = showValue(key, after[key], after, ctx);
     if (from === null || to === null) other = true;
@@ -168,21 +154,20 @@ function flatDiff(before: Data, after: Data, ctx: LineContext): DiffLine[] {
   return other ? [...lines, d.other] : lines;
 }
 
-/** One field that a diff compares: its label, its words, and what counts as a change. */
+/** One field that a diff compares. */
 interface FieldSpec<D> {
   label: string;
-  /** Words for one version. `after` is the new version, for context such as the currency. */
+  /** Words for one version; `after` is the new version, for context such as the currency. */
   show: (data: D, ctx: LineContext, after: D) => string;
   /** What the diff compares. By default the words. */
   key?: (data: D) => unknown;
-  /** Extra rule: a change shows only when it holds. */
+  /** A change shows only when this holds. */
   when?: (before: D, after: D, ctx: LineContext) => boolean;
 }
 
 /** A field, or a part of the diff with lines of its own (shares, receipt items). */
 type DiffPart<D> = FieldSpec<D> | ((before: D, after: D, ctx: LineContext) => DiffLine[]);
 
-/** Runs a table of diff parts over two versions, in table order. */
 function diffFields<D>(
   parts: readonly DiffPart<D>[],
   before: D,
@@ -192,8 +177,7 @@ function diffFields<D>(
   return parts.flatMap((part): DiffLine[] => {
     if (typeof part === 'function') return part(before, after, ctx);
     const key = part.key ?? ((data: D) => part.show(data, ctx, after));
-    if (same(key(before), key(after))) return [];
-    if (part.when !== undefined && !part.when(before, after, ctx)) return [];
+    if (same(key(before), key(after)) || part.when?.(before, after, ctx) === false) return [];
     return [
       { label: part.label, from: part.show(before, ctx, after), to: part.show(after, ctx, after) },
     ];
@@ -203,7 +187,7 @@ function diffFields<D>(
 const itemInputs = (data: ExpenseData): ItemInputs | null =>
   data.split.method === 'item' ? data.split.inputs : null;
 
-/** The inputs without tax codes, coupons, tax groups, and the tax mode: what "other" changes. */
+/** The inputs without tax codes, coupons, tax groups and the tax mode: what "other" changes. */
 function withoutTax(data: ExpenseData): unknown {
   const inputs = itemInputs(data);
   if (inputs === null) return data.split.inputs;
@@ -219,29 +203,20 @@ function withoutTax(data: ExpenseData): unknown {
   return rest;
 }
 
-const moneyOrNone = (minor: number | undefined, currency: string): string =>
-  minor === undefined ? t.common.none : formatAmount(minor, currency);
-
-/** Tax fields of one receipt line. */
 const lineTaxFields = (name: string, currency: string): FieldSpec<ItemLine>[] => [
-  {
-    label: d.taxCodeOf(name),
-    key: (x) => x.tax_code ?? null,
-    show: (x) => x.tax_code ?? t.common.none,
-  },
+  { label: d.taxCodeOf(name), key: (x) => x.tax_code ?? null, show: (x) => x.tax_code ?? none },
   {
     label: d.couponOf(name),
     key: (x) => x.coupon ?? 0,
-    show: (x) => moneyOrNone(x.coupon, currency),
+    show: (x) => (x.coupon === undefined ? none : formatAmount(x.coupon, currency)),
   },
 ];
 
-/** Fields of one tax group that is in both versions. */
 const taxGroupFields = (code: string, currency: string): FieldSpec<TaxGroup>[] => [
   {
     label: d.taxRateOf(code),
     key: (g) => g.rate ?? null,
-    show: (g) => (g.rate === undefined ? t.common.none : `${g.rate}%`),
+    show: (g) => (g.rate === undefined ? none : `${g.rate}%`),
   },
   {
     label: d.taxAmountOf(code),
@@ -257,9 +232,8 @@ const TAX_MODE: FieldSpec<ItemInputs> = {
 };
 
 /**
- * Lines for the tax part of a receipt edit (04 section 3.11): a changed tax code or coupon of a
- * line, a tax group added, removed, or changed, and the switch between tax on top and tax in the
- * prices. Empty when both versions are not item splits, or nothing of this changed.
+ * The tax part of a receipt edit (04 section 3.11): a line's tax code or coupon, a tax group
+ * added, removed or changed, and tax on top versus in the prices. Empty unless both are item splits.
  */
 function taxLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): string[] {
   const was = itemInputs(b);
@@ -314,9 +288,6 @@ function shareLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): DiffLine[
   });
 }
 
-const amountChanged = (b: ExpenseData, e: ExpenseData) =>
-  b.amount !== e.amount || b.currency !== e.currency;
-
 const RATE_SOURCES: Record<string, string> = {
   manual: t.currency.diff.sourceManual,
   provisional: t.currency.diff.sourceProvisional,
@@ -337,7 +308,8 @@ const EXPENSE_DIFF: readonly DiffPart<ExpenseData>[] = [
     show: (x, ctx, after) => formatAmount(x.base_amount, baseCurrencyOf(ctx, after.currency)),
     when: (b, e, ctx) => {
       const base = baseCurrencyOf(ctx, e.currency);
-      return !(amountChanged(b, e) && b.currency === base && e.currency === base);
+      const amountChanged = b.amount !== e.amount || b.currency !== e.currency;
+      return !(amountChanged && b.currency === base && e.currency === base);
     },
   },
   { label: l.rate, show: (x) => x.rate },
@@ -360,32 +332,21 @@ const EXPENSE_DIFF: readonly DiffPart<ExpenseData>[] = [
   {
     label: t.common.preset,
     key: (x) => x.preset_id,
-    show: (x) => (x.preset_id === null ? t.common.none : d.presetSet),
+    show: (x) => (x.preset_id === null ? none : d.presetSet),
   },
-  { label: t.common.note, key: (x) => x.note, show: (x) => x.note ?? t.common.none },
-];
-
-const MEMBER_DIFF: readonly DiffPart<MemberRecord['data']>[] = [
-  { label: t.common.name, show: (x) => x.name || t.common.none },
-  { label: l.periods, key: (x) => x.periods, show: (x, ctx) => periodsText(ctx, x.periods) },
-  (b, e) => (same(b.payment_handles, e.payment_handles) ? [] : [d.handles]),
-];
-
-const BUDGET_DIFF: readonly DiffPart<RecordByType['budget']['data']>[] = [
-  { label: t.budget.activity.amountLabel, show: (x, ctx) => budgetAmountText(ctx, x.amount) },
+  { label: t.common.note, key: (x) => x.note, show: (x) => x.note ?? none },
 ];
 
 /** How the feed shows one kind of entity. Missing parts use the plain field rules. */
 interface EntityKind<D> {
   /** Short name, for a sentence. Empty when the record has none. */
   label: (data: D, ctx: LineContext) => string;
-  /** Key facts of a new entity: what a "created" entry shows. */
+  /** Key facts of a new entity. */
   created?: (data: D, ctx: LineContext) => string[];
   /** Full content of one version, for the deleted view and a conflict. Default: `created`. */
   facts?: (data: D, ctx: LineContext) => string[];
-  /** A new entity's fields as label and value for the change card, as its detail shows them. */
+  /** A new entity's fields for the change card, as its detail shows them. */
   rows?: (data: D, ctx: LineContext) => PanelRow[];
-  /** Amount for the row and a delete line. */
   amount?: (data: D, ctx: LineContext) => string;
   diff?: readonly DiffPart<D>[];
 }
@@ -396,10 +357,7 @@ const expenseFacts = (e: ExpenseData, ctx: LineContext) => [
   a.facts.split(t.expenses.methods[e.split.method]),
 ];
 
-/**
- * How the feed shows each entity type. A batch has no record to show: it has an empty label and
- * the plain rules. Typed as a mapped type, so `ENTITIES[type]` keeps the data type of `type`.
- */
+/** Mapped, so `ENTITIES[type]` keeps the data type of `type`. A batch has nothing to show. */
 const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
   group: { label: (x) => x.name },
   member: {
@@ -412,7 +370,11 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
       `${t.common.name} ${x.name}`,
       `${l.periods} ${periodsText(ctx, x.periods)}`,
     ],
-    diff: MEMBER_DIFF,
+    diff: [
+      { label: t.common.name, show: (x) => x.name || none },
+      { label: l.periods, key: (x) => x.periods, show: (x, ctx) => periodsText(ctx, x.periods) },
+      (b, e) => (same(b.payment_handles, e.payment_handles) ? [] : [d.handles]),
+    ],
   },
   expense: {
     label: (x) => x.title,
@@ -454,8 +416,8 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
   budget: {
     label: (x, ctx) =>
       x.category_id === null ? t.common.wholeGroup : categoryName(ctx, x.category_id),
-    created: (x, ctx) => [t.budget.activity.amount(budgetAmountText(ctx, x.amount))],
-    diff: BUDGET_DIFF,
+    created: (x, ctx) => [t.budget.activity.amount(groupMoney(ctx, x.amount))],
+    diff: [{ label: t.budget.activity.amountLabel, show: (x, ctx) => groupMoney(ctx, x.amount) }],
   },
   batch: { label: () => '' },
 };
@@ -464,91 +426,52 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
 export const isData = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The data of a record for the plain field rules; a batch that never committed has none. */
+/** A batch that never committed has no data. */
 export const dataOf = (record: EntityRecord): Data => (isData(record.data) ? record.data : {});
 
-/** An entity type of an event or a record, or null for a text this version does not know. */
+/** Null for a type this version does not know. */
 export const entityTypeFrom = (text: string): EntityType | null => {
   const parsed = EntityType.safeParse(text);
   return parsed.success ? parsed.data : null;
 };
 
-/** Entity type of an event for the feed. A batch has no record to show, so it gives null. */
+/** A batch has no record to show, so it gives null too. */
 export function entityTypeOf(event: { entity_type: string }): EntityType | null {
   const type = entityTypeFrom(event.entity_type);
   return type === 'batch' ? null : type;
 }
 
-/** Entity type that holds `id` in the state, or null. */
 export function entityTypeIn(state: ProjectionState, id: string): EntityType | null {
   const shown = ENTITY_TYPES.filter((type) => type !== 'batch');
   return shown.find((type) => getRecord(state, type, id) !== undefined) ?? null;
 }
 
-/*
- * `type` names the entity type of `record` (the caller read both from one event or revision).
- * The generic K ties the two, so the kind of `type` reads the data of `record`.
- */
+/** A view of a record whose entity type `type` names (both read from one event or revision). */
+type View<R> = <K extends EntityType>(type: K, record: RecordByType[K], ctx: LineContext) => R;
 
-/** Short name of an entity, for a sentence. Empty when the record has none. */
-export function entityLabel<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): string {
-  return ENTITIES[type].label(record.data, ctx);
-}
+export const entityLabel: View<string> = (type, record, ctx) =>
+  ENTITIES[type].label(record.data, ctx);
 
-export function amountOf<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): string {
-  return ENTITIES[type].amount?.(record.data, ctx) ?? '';
-}
-
-/** Rows of a new entity for the change card: its fields, or its key facts as plain lines. */
-export function createdRows<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): PanelRow[] {
-  const rows = ENTITIES[type].rows;
-  return rows === undefined
-    ? createdLines(type, record, ctx).map(panelRowOf)
-    : rows(record.data, ctx);
-}
+export const amountOf: View<string> = (type, record, ctx) =>
+  ENTITIES[type].amount?.(record.data, ctx) ?? '';
 
 /** Key facts of a new entity: what a "created" entry shows. */
-export function createdLines<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): string[] {
-  const created = ENTITIES[type].created;
-  return created === undefined ? genericFacts(dataOf(record), ctx) : created(record.data, ctx);
-}
+export const createdLines: View<string[]> = (type, record, ctx) =>
+  ENTITIES[type].created?.(record.data, ctx) ?? genericFacts(dataOf(record), ctx);
+
+/** Rows of a new entity for the change card: its fields, or its key facts as plain lines. */
+export const createdRows: View<PanelRow[]> = (type, record, ctx) =>
+  ENTITIES[type].rows?.(record.data, ctx) ?? createdLines(type, record, ctx).map(panelRowOf);
 
 /** Full content of one version, for the deleted view and for a conflict version. */
-export function factLines<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): string[] {
-  const facts = ENTITIES[type].facts;
-  return facts === undefined ? createdLines(type, record, ctx) : facts(record.data, ctx);
-}
+export const factLines: View<string[]> = (type, record, ctx) =>
+  ENTITIES[type].facts?.(record.data, ctx) ?? createdLines(type, record, ctx);
 
 /** Lines of a delete: what was removed. */
-export function removedLines<K extends EntityType>(
-  type: K,
-  record: RecordByType[K],
-  ctx: LineContext,
-): string[] {
-  const head = a.facts.removed(entityLabel(type, record, ctx), amountOf(type, record, ctx)).trim();
-  const rest = type === 'expense' ? createdLines(type, record, ctx).slice(1) : [];
-  return [head, ...rest];
-}
+export const removedLines: View<string[]> = (type, record, ctx) => [
+  a.facts.removed(entityLabel(type, record, ctx), amountOf(type, record, ctx)).trim(),
+  ...(type === 'expense' ? createdLines(type, record, ctx).slice(1) : []),
+];
 
 /** Record flags that mark a state other than active, and the state each one means. */
 export const STATUS_FLAGS = {
@@ -573,9 +496,8 @@ function stateOf(record: EntityRecord): string {
 }
 
 /**
- * Field-level change between two versions of one entity, with the field changes as data (the
- * row preview). `before` is the previous version from the entity history; undefined for a first
- * version. A change of state only (delete, restore, archive, pause) gives a status line.
+ * Field changes between two versions of one entity (`before` undefined for a first version), with
+ * a status line for a change of state (delete, restore, archive, pause).
  */
 export function diffChanges<K extends EntityType>(
   type: K,
@@ -589,29 +511,19 @@ export function diffChanges<K extends EntityType>(
     parts === undefined
       ? flatDiff(dataOf(before), dataOf(after), ctx)
       : diffFields(parts, before.data, after.data, ctx);
-  const was = stateOf(before);
-  const now = stateOf(after);
+  const [was, now] = [stateOf(before), stateOf(after)];
   return was === now ? lines : [...lines, d.deletedState(was, now)];
 }
 
-/** `diffChanges` as text lines. */
-export function diffLines<K extends EntityType>(
+export const diffLines = <K extends EntityType>(
   type: K,
   before: RecordByType[K] | undefined,
   after: RecordByType[K],
   ctx: LineContext,
-): string[] {
-  return diffChanges(type, before, after, ctx).map(lineText);
-}
-
-/** A line of text with a key for a list: the text, and which time the same text comes. */
-export interface KeyedLine {
-  key: string;
-  text: string;
-}
+): string[] => diffChanges(type, before, after, ctx).map(lineText);
 
 /** Keys for lines of text that may repeat (two shares of the same amount, two edited "Lunch"s). */
-export function keyedLines(texts: readonly string[]): KeyedLine[] {
+export function keyedLines(texts: readonly string[]): { key: string; text: string }[] {
   const seen = new Map<string, number>();
   return texts.map((text) => {
     const n = (seen.get(text) ?? 0) + 1;

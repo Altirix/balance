@@ -7,18 +7,10 @@ export type AmountResult =
   { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
 
 /**
- * Clean text that a person typed or pasted into a money field (docs/05 "Money input"). The one
- * cleaner of every money field: expenses, payments, budgets, and rates.
- *
- * - Symbols, letters, and spaces go away. "." and "," are both decimal marks; with several, the
- *   last one is the decimal mark and the others are grouping.
- * - A minus before the number is its sign, wherever the symbol is: "-5", "£-5", and "-£5" all
- *   give "-5". The sign is never dropped, so a field that takes only positive amounts can say so
- *   instead of turning a typed minus into a positive number.
- * - A minus inside or after the number is not a sign. It stays where it is, so the field says the
- *   text is not a valid amount ("5-" stays "5-").
- * - "5." and ".5" stay as typed, so a field cleaned on each key press can be typed into.
- *   `canonicalAmountText` makes them readable by core.
+ * Clean text typed or pasted into any money field (docs/05 "Money input"). Symbols, letters and
+ * spaces go; with several "." or ",", the last is the decimal mark. A leading minus is kept as the
+ * sign wherever the symbol is ("£-5", "-£5"), so a positive-only field can say so; a minus inside
+ * or after the number stays, so the text reads as invalid. "5." and ".5" stay, to be typed into.
  */
 export function cleanAmountText(raw: string): string {
   const kept = raw.replace(/[^0-9.,-]/g, '');
@@ -36,7 +28,6 @@ export function cleanAmountText(raw: string): string {
   return negative ? `-${text}` : text;
 }
 
-/** Make "5." and ".5" readable by core, which accepts only "5" and "0.5". */
 function canonicalAmountText(text: string): string {
   let out = text;
   if (out.startsWith('.')) out = `0${out}`;
@@ -44,12 +35,7 @@ function canonicalAmountText(text: string): string {
   return out;
 }
 
-/**
- * Parse a money field with core `parseMoney` (never a float). Result is positive minor units, or negative with `allowNegative`.
- * `allowZero` is for split fields, where 0 is a valid share. `allowNegative` is for a receipt line,
- * where a negative price is a discount line. Empty text is `empty` unless
- * `emptyIsZero` is set.
- */
+/** Parse a money field with core `parseMoney` (never a float) into minor units. */
 export function parseAmountText(
   raw: string,
   currency: string,
@@ -77,11 +63,7 @@ export function parseAmountText(
   }
 }
 
-/**
- * Parse a plain decimal text into an integer with `decimals` fraction digits, without floats.
- * "12.5" with 2 decimals gives 1250. Returns null when the text is not valid.
- * Used for percent (2 decimals, basis points) and weight (3 decimals, thousandths).
- */
+/** "12.5" with 2 decimals gives 1250, without floats; null when not valid or above `max`. */
 export function parseScaled(raw: string, decimals: number, max: number): number | null {
   const text = canonicalAmountText(cleanAmountText(raw));
   const match = /^(\d{1,9})(?:\.(\d+))?$/.exec(text);
@@ -92,11 +74,17 @@ export function parseScaled(raw: string, decimals: number, max: number): number 
   return Number.isSafeInteger(value) && value <= max ? value : null;
 }
 
-/** Format an integer with `decimals` fraction digits as plain text: 1250 gives "12.5". */
+/** 1250 with 2 decimals gives "12.5". */
 export function formatScaled(value: number, decimals: number): string {
   const digits = String(Math.abs(value)).padStart(decimals + 1, '0');
   const cut = digits.length - decimals;
   const fraction = digits.slice(cut).replace(/0+$/, '');
   const text = fraction === '' ? digits.slice(0, cut) : `${digits.slice(0, cut)}.${fraction}`;
   return value < 0 ? `-${text}` : text;
+}
+
+/** An optional amount field: empty is 0, null while it does not read. */
+export function optionalMinor(text: string, currency: string): number | null {
+  const parsed = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
+  return parsed.ok ? parsed.amount : null;
 }

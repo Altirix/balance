@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetLines } from '../src/screens/members/AccountSection';
+import { resetLines } from '../src/screens/members/MemberDetail';
 
 afterEach(() => vi.restoreAllMocks());
 

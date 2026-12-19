@@ -1,8 +1,10 @@
 import '../../styles/activity.css';
 import '../../styles/expenses.css';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { t } from '../../i18n';
+import { swapContent, swapSide } from '../../app/screen-move';
 import { DayGap } from '../../components/DayGap';
+import { EmptyState } from '../../components/EmptyState';
+import { ActivityIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { useMoreOnScroll } from '../../components/useNearView';
 import {
@@ -20,19 +22,23 @@ import {
   type Undoer,
 } from '../../features/activity';
 import type { PreparedBatchRollback } from '../../features/activity/rollback';
-import { ActivityRow } from './ActivityRow';
-import { ListSection, RemovalDialog, RollbackDialog, UndoShell } from './UndoDialog';
-import { EmptyState } from '../../components/EmptyState';
-import { ActivityIcon } from '../../components/icons';
 import { useWide } from '../../features/layout/wide';
-import { swapContent, swapSide } from '../../app/screen-move';
+import { t } from '../../i18n';
+import { ActivityRow } from './ActivityRow';
+import {
+  ListSection,
+  RemovalDialog,
+  RollbackDialog,
+  UndoShell,
+  type DialogProps,
+} from './UndoDialog';
 
+const a = t.activity;
 /** Entries that the feed renders first, and how many more load as its end nears the screen. */
 const PAGE_SIZE = 50;
 
 /** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
 export function Activity() {
-  const a = t.activity;
   const { who, model } = useGroupActivity();
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   useEffect(() => readOwnDeviceId(setOwnDeviceId), []);
@@ -40,14 +46,12 @@ export function Activity() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [undo, setUndo] = useState<UndoStep | null>(null);
   const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
-
   const filtered = model === undefined ? [] : entriesIn(model, filter);
   const shown = filtered.slice(0, limit);
   const pickOf = usePick(shown);
   const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
-
-  // What the rows get from the model: the same objects until it changes, so the memoized rows
-  // are not drawn again for an open dialog or a page more.
+  // The same objects until the model changes, so the memoized rows are not drawn again for an
+  // open dialog or a page more.
   const rowsOf = useMemo(
     () =>
       model && {
@@ -56,28 +60,34 @@ export function Activity() {
       },
     [model],
   );
-
   const close = () => setUndo(null);
-
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={t.common.activity} tabBack />
-      <FilterPills
-        filter={filter}
-        onPick={(key) =>
-          swapContent(() => {
-            setFilter(key);
-            setLimit(PAGE_SIZE);
-          })
-        }
-      />
-
+      {/* A pick fades the list over to the new one. */}
+      <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
+        {FILTER_KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="activity-pill"
+            aria-pressed={filter === key}
+            onClick={() =>
+              swapContent(() => {
+                setFilter(key);
+                setLimit(PAGE_SIZE);
+              })
+            }
+          >
+            {a.filters[key]}
+          </button>
+        ))}
+      </div>
       {undo?.kind === 'unavailable' ? (
         <p className="activity-notice" role="alert">
           {a.undo.unavailable}
         </p>
       ) : null}
-
       {model === undefined || rowsOf === undefined ? null : filtered.length === 0 ? (
         <EmptyState
           icon={<ActivityIcon className="icon" />}
@@ -120,7 +130,6 @@ export function Activity() {
           {a.loadMore}
         </button>
       ) : null}
-
       {who === null || undo === null || undo.kind === 'unavailable' ? null : (
         <OpenDialog step={undo} who={who} close={close} />
       )}
@@ -129,50 +138,40 @@ export function Activity() {
 }
 
 /** The confirm step that is open. */
-function OpenDialog(props: {
+function OpenDialog({
+  step,
+  who,
+  close,
+}: {
   step: Exclude<UndoStep, { kind: 'unavailable' }>;
   who: Undoer;
   close: () => void;
 }) {
-  const a = t.activity;
-  const { step, close } = props;
-  const submit = () => sendUndo(props.who, step);
-  if (step.kind === 'entity') {
-    return (
-      <RollbackDialog
-        prepared={step.prepared}
-        who={props.who}
-        confirmLabel={step.newest ? t.common.undoThisChange : a.undo.confirmRestoreBefore}
-        warning={step.newest ? undefined : a.undo.dropsLater}
-        onDone={close}
-        onCancel={close}
-      />
-    );
-  }
-  if (step.kind === 'remove') {
-    return (
-      <RemovalDialog prepared={step.prepared} submit={submit} onDone={close} onCancel={close} />
-    );
-  }
+  const props = { submit: () => sendUndo(who, step), onDone: close, onCancel: close };
+  if (step.kind === 'remove') return <RemovalDialog prepared={step.prepared} {...props} />;
+  if (step.kind === 'batch') return <BatchRollbackDialog prepared={step.prepared} {...props} />;
   return (
-    <BatchRollbackDialog prepared={step.prepared} submit={submit} onDone={close} onCancel={close} />
+    <RollbackDialog
+      prepared={step.prepared}
+      who={who}
+      confirmLabel={step.newest ? t.common.undoThisChange : a.undo.confirmRestoreBefore}
+      warning={step.newest ? undefined : a.undo.dropsLater}
+      onDone={close}
+      onCancel={close}
+    />
   );
-}
-
-// Here, not in UndoDialog.tsx: its copy (t.splitwise) loads with this lazy screen.
-interface BatchProps {
-  prepared: PreparedBatchRollback;
-  submit: () => Promise<unknown>;
-  onDone: () => void;
-  onCancel: () => void;
 }
 
 /**
  * Confirm step of "Undo import" (03 Data model 5b): what the import added, which of it was
  * edited since, and the balances after. Confirm queues one `batch.rolled_back`, and for a backup
- * restore the rollbacks that bring the group's own data back.
+ * restore the rollbacks that bring the group's own data back. Here, not in UndoDialog.tsx: its
+ * copy (t.splitwise) loads with this lazy screen.
  */
-function BatchRollbackDialog({ prepared, ...rest }: BatchProps) {
+function BatchRollbackDialog({
+  prepared,
+  ...rest
+}: DialogProps & { prepared: PreparedBatchRollback }) {
   const u = t.splitwise.undo;
   const editedId = useId();
   const restore = prepared.restore;
@@ -189,7 +188,6 @@ function BatchRollbackDialog({ prepared, ...rest }: BatchProps) {
         [t.common.payments, prepared.payments],
         [u.members, prepared.members],
       ];
-  const rows = counts.map(([head, count]) => ({ head, cells: [count] }));
   return (
     <UndoShell
       {...rest}
@@ -198,7 +196,7 @@ function BatchRollbackDialog({ prepared, ...rest }: BatchProps) {
       table={{
         caption: restore ? u.restoreCounts : u.countsLabel,
         head: [t.common.what, u.colCount],
-        rows,
+        rows: counts.map(([head, count]) => ({ head, cells: [count] })),
       }}
       effects={prepared.effects}
       notes={[u.historyNote]}
@@ -235,24 +233,4 @@ function usePick(shown: readonly { key: string }[]) {
     ];
   }, []);
   return (key: string) => (wide ? (key === current ? on : off) : undefined);
-}
-
-/** The filter pills above the log; a pick fades the list over to the new one. */
-function FilterPills({ filter, onPick }: { filter: FilterKey; onPick: (key: FilterKey) => void }) {
-  const a = t.activity;
-  return (
-    <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
-      {FILTER_KEYS.map((key) => (
-        <button
-          key={key}
-          type="button"
-          className="activity-pill"
-          aria-pressed={filter === key}
-          onClick={() => onPick(key)}
-        >
-          {a.filters[key]}
-        </button>
-      ))}
-    </div>
-  );
 }

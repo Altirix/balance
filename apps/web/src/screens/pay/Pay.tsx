@@ -1,45 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { readUkBank, ukBankText } from '@balance/core';
+import type { PaymentHandle } from '@balance/schema';
 import { useNavigate, useSearchParams } from '../../app/router';
+import { BottomSheet } from '../../components/BottomSheet';
+import { ActionRow, OpenRow, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { PayWays } from './PayWays';
-import { PageHeader } from '../../components/PageHeader';
-import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
-import { navigateUp } from '../../features/navigation/up';
-import { useGroupView, type GroupView } from '../../features/settlements/group-view';
-import { useHandleChange } from '../../features/settlements/handle-change';
-import { payWays } from '../../features/settlements/pay';
-import {
-  handleChangeNeedsNotice,
-  payTarget,
-  readAmount,
-  type HandleChange,
-} from '../../features/settlements/model';
-import { dateInZone } from '../../group/events';
-import { formatShortDate } from '../../group/format';
-import { t } from '../../i18n';
-import { RateSection } from '../../components/form/RateSection';
 import {
   AmountField,
   amountError,
   usePaymentForm,
   type PaymentForm,
 } from '../../components/form/payment-form';
+import { RateSection } from '../../components/form/RateSection';
+import { HandleLabel } from '../../components/HandleLabel';
+import { CopyIcon, Icon, type IconProps } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
+import { PageHeader } from '../../components/PageHeader';
+import { useModal } from '../../components/useModal';
+import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
+import { navigateUp } from '../../features/navigation/up';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import { handleKey, shownValue } from '../../features/settlements/handle-text';
+import { payTarget, readAmount } from '../../features/settlements/model';
+import {
+  handleChangeNeedsNotice,
+  payWays,
+  useHandleChange,
+  type PayItem,
+} from '../../features/settlements/pay';
+import { dateInZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
+import { t } from '../../i18n';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 
-/**
- * Where the member is with paying: `opened` once a payment app opened from here, `asking` while
- * "Mark as paid?" shows (after coming back from the app, or at once).
- */
-interface Visit {
-  opened: boolean;
-  asking: boolean;
-}
+const s = t.pay.screen;
 
 /** Pay: a payment app for a suggested transfer, then "Mark as paid?" (F11, F12, D22). */
 export function Pay() {
-  const s = t.pay.screen;
   const g = useGroupView();
   const [params] = useSearchParams();
   const from = params.get('from') ?? '';
@@ -64,14 +62,14 @@ export function Pay() {
 }
 
 function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
-  const s = t.pay.screen;
   const { view } = g;
   const navigate = useNavigate();
   const suggested = view.transfers.find((x) => x.from === from && x.to === to);
   const [sendTyped, setSendTyped] = useState<string | null>(null);
-  const [visit, setVisit] = useState<Visit>({ opened: false, asking: false });
-  // The amount of the link follows the suggested transfer until the member types; the amount
-  // paid follows the amount of the link.
+  // `opened` once a payment app opened from here; `asking` while "Mark as paid?" shows.
+  const [visit, setVisit] = useState({ opened: false, asking: false });
+  // The link's amount follows the suggested transfer until the member types; the amount paid
+  // follows the link's amount.
   const sendTextOf = (currency: string) =>
     sendTyped ??
     (suggested && currency === view.currency ? amountToInputText(suggested.amount, currency) : '');
@@ -156,10 +154,8 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
         )}
         {ways ? (
           <PayWays
-            items={ways.items}
-            suggested={ways.suggested}
+            {...ways}
             currency={form.currency}
-            iban={ways.iban}
             onOpen={() => setVisit((v) => ({ ...v, opened: true }))}
           />
         ) : null}
@@ -194,10 +190,19 @@ function focusOnMount(element: HTMLElement | null) {
   element?.focus();
 }
 
-/** "Mark as paid?": the amount paid, its rate, and the save. Takes the focus when it shows. */
-function PayPrompt(props: { form: PaymentForm; baseCurrency: string; onNotYet: () => void }) {
-  const s = t.pay.screen;
-  const { form } = props;
+/**
+ * "Mark as paid?": the amount paid, its rate, the transfers left, the overpayment warning, the
+ * save failure, and the save. Takes the focus when it shows.
+ */
+function PayPrompt({
+  form,
+  ...props
+}: {
+  form: PaymentForm;
+  baseCurrency: string;
+  onNotYet: () => void;
+}) {
+  const ok = form.amount.minor !== null;
   return (
     <form
       className="card stack pay__prompt"
@@ -221,7 +226,16 @@ function PayPrompt(props: { form: PaymentForm; baseCurrency: string; onNotYet: (
         hint={s.promptHint}
       />
       <RateSection {...form.rateProps} />
-      <PromptNotes form={form} />
+      <FieldError>{form.rateError}</FieldError>
+      {form.preview && ok ? (
+        <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
+      ) : null}
+      {form.confirming && ok ? (
+        <p role="alert" className="warning">
+          {s.overTitle}
+        </p>
+      ) : null}
+      <FieldError>{form.failed && t.balances.settle.saveFailed}</FieldError>
       <div className="button-row">
         <button type="button" className="button button--secondary" onClick={props.onNotYet}>
           {s.notYet}
@@ -239,32 +253,19 @@ function PayPrompt(props: { form: PaymentForm; baseCurrency: string; onNotYet: (
   );
 }
 
-/** The rate alert, the transfers left, the overpayment warning and the save failure. */
-function PromptNotes({ form }: { form: PaymentForm }) {
-  const ok = form.amount.minor !== null;
-  return (
-    <>
-      <FieldError>{form.rateError}</FieldError>
-      {form.preview && ok ? (
-        <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
-      ) : null}
-      {form.confirming && ok ? (
-        <p role="alert" className="warning">
-          {t.pay.screen.overTitle}
-        </p>
-      ) : null}
-      <FieldError>{form.failed && t.balances.settle.saveFailed}</FieldError>
-    </>
-  );
-}
-
 /**
  * Who last changed the payee's payment details and when, always shown (D52 fix C). A warning
  * when someone else, or the payee lately, changed them (security review T2).
  */
-function ChangeNotice(props: { g: GroupView; payeeId: string; change: HandleChange | null }) {
-  const s = t.pay.screen;
-  const { g, change } = props;
+function ChangeNotice({
+  g,
+  payeeId,
+  change,
+}: {
+  g: GroupView;
+  payeeId: string;
+  change: ReturnType<typeof useHandleChange>;
+}) {
   if (!change) return null;
   const author =
     (change.authorMemberId === null
@@ -272,13 +273,211 @@ function ChangeNotice(props: { g: GroupView; payeeId: string; change: HandleChan
       : g.state.members[change.authorMemberId]?.data.name) ?? s.handlesChangedUnknown;
   const zone = g.state.group?.data.time_zone ?? 'UTC';
   const date = formatShortDate(dateInZone(zone, new Date(change.at)), g.today);
-  if (!handleChangeNeedsNotice(change, props.payeeId, new Date())) {
+  if (!handleChangeNeedsNotice(change, payeeId, new Date())) {
     return <p className="field__hint">{s.handlesLastChanged(author, date)}</p>;
   }
   return (
     <div role="alert" className="notice notice--error pay__changed">
       <strong>{s.handlesChangedLabel}</strong>{' '}
-      <span>{s.handlesChanged(author, date, g.view.nameOf(props.payeeId))}</span>
+      <span>{s.handlesChanged(author, date, g.view.nameOf(payeeId))}</span>
     </div>
+  );
+}
+
+/** Opens in another app or tab: a box with an arrow out of its corner (Lucide external-link). */
+function ExternalIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </Icon>
+  );
+}
+
+/**
+ * Every way to pay the payee (in order, the suggested one first and tagged), one card row each:
+ * an app link opens the app, bank details open a sheet to copy them, a way that cannot take this
+ * payment says why. `iban` is the payee's IBAN, added to Copy all details of a UK account.
+ */
+function PayWays(props: {
+  items: readonly PayItem[];
+  suggested: PaymentHandle | null;
+  currency: string;
+  iban: string | undefined;
+  onOpen: () => void;
+}) {
+  const [open, setOpen] = useState<PayItem | null>(null);
+  return (
+    <>
+      <div className="split-card">
+        <Rows>
+          {props.items.map((item) => (
+            <WayRow
+              key={handleKey(item.handle)}
+              item={item}
+              suggested={item.handle === props.suggested}
+              currency={props.currency}
+              onOpen={props.onOpen}
+              onCopy={() => setOpen(item)}
+            />
+          ))}
+        </Rows>
+      </div>
+      {open === null ? null : (
+        <CopySheet item={open} iban={props.iban} onClose={() => setOpen(null)} />
+      )}
+    </>
+  );
+}
+
+function WayRow(props: {
+  item: PayItem;
+  suggested: boolean;
+  currency: string;
+  onOpen: () => void;
+  onCopy: () => void;
+}) {
+  const { handle, option } = props.item;
+  const name = t.pay.providers[handle.provider];
+  // The tag stays whole; the name and kind give way.
+  const label = (
+    <span className="pay-way__title">
+      <span className="pay-way__name">
+        <HandleLabel handle={handle} kinds={t.pay.providers} />
+      </span>
+      {props.suggested ? <span className="badge badge--accent">{t.common.suggested}</span> : null}
+    </span>
+  );
+  if (!option.ok) {
+    const r = s.refusal;
+    const why =
+      option.reason === 'currency_not_supported'
+        ? r.currency_not_supported(name, props.currency)
+        : option.reason === 'handle_invalid'
+          ? r.handle_invalid(name)
+          : r[option.reason];
+    return <OpenRow label={label} sub={why} disabled />;
+  }
+  // The account, the IBAN in groups of four, or the details.
+  const value = (
+    <span className="pay-way__sub" translate="no">
+      {option.kind === 'copy' && option.field === 'iban' ? option.value : shownValue(handle)}
+    </span>
+  );
+  if (option.kind !== 'link') return <OpenRow label={label} sub={value} onClick={props.onCopy} />;
+  return (
+    <li className="split-line">
+      <a
+        className="open-row"
+        href={option.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={s.open(handle.label ?? name)}
+        onClick={props.onOpen}
+      >
+        <span className="split-line__who">
+          <span className="split-line__name">{label}</span>
+          <span className="split-line__sub">{value}</span>
+        </span>
+        <ExternalIcon className="icon more__row-chevron" />
+      </a>
+    </li>
+  );
+}
+
+/** The lines of a detail to copy one at a time, and what Copy all details or the EPC copy. */
+function linesOf({ handle, option }: PayItem, iban: string | undefined) {
+  const u = t.members.ukBank;
+  if (!option.ok || option.kind !== 'copy') return null;
+  if (option.field === 'uk_bank') {
+    const d = readUkBank(option.value);
+    if (d === null) return null;
+    const rows = [
+      [u.name, d.name],
+      [u.sortCode, d.sortCode],
+      [u.account, d.account],
+    ] as const;
+    return {
+      rows: rows.map(([label, text]) => [label, text, u.copyRow(label)] as const),
+      all: ukBankText(d, iban),
+      epc: null,
+    };
+  }
+  const name = option.field === 'iban' ? s.copyIban : s.copyDetails;
+  return {
+    rows: [[t.pay.providers[handle.provider], option.value, name] as const],
+    all: null,
+    epc: option.epc,
+  };
+}
+
+function CopySheet(props: { item: PayItem; iban: string | undefined; onClose: () => void }) {
+  const u = t.members.ukBank;
+  const { handle } = props.item;
+  const uid = useId();
+  const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false);
+  const [status, setStatus] = useState('');
+  const lines = linesOf(props.item, props.iban);
+  const copy = (text: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => setStatus(u.copied),
+      () => setStatus(u.copyFailed),
+    );
+  };
+  let extra: ReactNode = null;
+  if (lines?.all != null) {
+    const all = lines.all;
+    extra = (
+      <button type="button" className="button button--block" onClick={() => copy(all)}>
+        {u.copyAll}
+      </button>
+    );
+  } else if (lines?.epc != null) {
+    const epc = lines.epc;
+    extra = (
+      <>
+        <button
+          type="button"
+          className="button button--block button--secondary"
+          onClick={() => copy(epc)}
+        >
+          {s.copyEpc}
+        </button>
+        <p className="field__hint">{s.epcHint}</p>
+      </>
+    );
+  }
+  return (
+    <BottomSheet
+      modal={{ rootRef, onKeyDown }}
+      titleId={`${uid}-title`}
+      title={handle.label ?? t.pay.providers[handle.provider]}
+      closeLabel={t.common.close}
+      closeRef={keepRef}
+      className="handle-sheet"
+      onClose={props.onClose}
+    >
+      <div className="split-card">
+        <Rows>
+          {(lines?.rows ?? []).map(([label, text, name]) => (
+            <li key={label}>
+              <ActionRow
+                Icon={null}
+                label={label}
+                value={<span translate="no">{text}</span>}
+                End={CopyIcon}
+                name={name}
+                onClick={() => copy(text)}
+              />
+            </li>
+          ))}
+        </Rows>
+      </div>
+      {extra}
+      <p role="status" className="field__hint">
+        {status}
+      </p>
+    </BottomSheet>
   );
 }

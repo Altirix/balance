@@ -34,23 +34,11 @@ export interface WhoAreYouState {
 
 const s = t.screens.whoAreYou;
 const MORE_PATH = '/more';
-/** The screen as a page of More, beside the More list on a wide window (app/routes.tsx). */
-const MORE_WHO_PATH = '/more/who';
-
-/** True when More opened the screen to switch (route state `{ change: true }`). */
-function asksToChange(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && 'change' in state && state.change === true;
-}
 
 /** "Ines" from "ines": the typed search, as a name to add. */
 function asName(query: string): string {
   const text = query.trim();
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
-}
-
-/** "an Ines", "a Marta": the name with its article, for the taken-name message. */
-function withArticle(name: string): string {
-  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
 }
 
 /**
@@ -61,8 +49,10 @@ function withArticle(name: string): string {
 export function WhoAreYou() {
   const session = useGroupSession();
   const { state, pathname } = useLocation();
-  // More opens it to switch: with `change`, or as its own page beside the More list (wide window).
-  const changing = asksToChange(state) || pathname === MORE_WHO_PATH;
+  // More opens it to switch: with `change`, or as its page beside the More list (wide window).
+  const changing =
+    (typeof state === 'object' && state !== null && 'change' in state && state.change === true) ||
+    pathname === '/more/who';
 
   if (session.status === 'loading') return null;
   if (session.status === 'none') return <Navigate to="/" replace />;
@@ -76,14 +66,9 @@ export function WhoAreYou() {
   );
 }
 
-interface PickerProps {
-  group: GroupRow;
-  changing: boolean;
-  /** The member this device is now, when More opened the screen. */
-  current: string | null;
-}
-
-function MemberPicker({ group, changing, current }: PickerProps) {
+/** `current`: the member this device is now, when More opened the screen. */
+function MemberPicker(props: { group: GroupRow; changing: boolean; current: string | null }) {
+  const { group, changing, current } = props;
   const navigate = useNavigate();
   const list = useMemberChoices(group.group_id);
   const [adding, setAdding] = useState<string | null>(null);
@@ -93,6 +78,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
   const busy = choosing.busy || choosing.state.kind === 'done';
   // A member linked to another account is not for this device (D52): it could not write as it.
   const links = useMemberLinks(group);
+  const isSignedIn = signedIn.use();
   const leave = () => navigate(changing ? MORE_PATH : '/group', { replace: true });
   const done = () => {
     leave().catch(reportError);
@@ -125,7 +111,12 @@ function MemberPicker({ group, changing, current }: PickerProps) {
         names={Object.fromEntries(members.map((x) => [x.id, x.name]))}
         onClaimed={choose}
       />
-      <SignInPrompt anyLinked={links.member_links.length > 0} />
+      {/* No board draws the sign-in link yet: it keeps the look it had on main. */}
+      {isSignedIn || links.member_links.length === 0 ? null : (
+        <Link className="button button--secondary" to="/account">
+          {t.account.member.linkSignIn}
+        </Link>
+      )}
 
       {searching ? (
         <label className="who__search">
@@ -187,17 +178,17 @@ function MemberPicker({ group, changing, current }: PickerProps) {
   );
 }
 
-interface WhoHeadProps {
+/**
+ * Eyebrow, "Who are you?" and the hint; from More also "‹ More" in the header. `me`: this device's
+ * member, from More; `count`: said when the list is long enough for search.
+ */
+function WhoHead(props: {
   changing: boolean;
   groupName: string;
-  /** This device's member, when More opened the screen. */
   me: string | null;
-  /** Member count, said when the list is long enough for search. */
   count: number | null;
-}
-
-/** Eyebrow, "Who are you?" and the hint; from More also "‹ More" in the header. */
-function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
+}) {
+  const { changing, groupName, me, count } = props;
   const hint = [
     changing && me !== null ? s.youAreNow(me) : null,
     count === null ? null : s.people(count),
@@ -233,19 +224,16 @@ function WhoHead({ changing, groupName, me, count }: WhoHeadProps) {
   );
 }
 
-interface MemberRowProps {
+/** `locked`: linked to another account (D52), so this device cannot write as it. */
+function MemberRow(props: {
   member: MemberChoice;
-  /** Short join date. */
   since: string;
-  /** The member this device is now (opened from More). */
   current: boolean;
-  /** Linked to another account (D52): this device cannot write as it. */
   locked: boolean;
   disabled: boolean;
   onChoose: () => void;
-}
-
-function MemberRow({ member, since, current, locked, disabled, onChoose }: MemberRowProps) {
+}) {
+  const { member, since, current, locked, disabled, onChoose } = props;
   return (
     <button
       type="button"
@@ -289,16 +277,15 @@ function NotListedRow({ typed, onOpen }: { typed: string | null; onOpen: (name: 
   );
 }
 
-interface AddMeProps {
+/** The add-me card (boards JoinAddMe, JoinAddMeError): opens in place under the list. */
+function AddMe(props: {
   groupId: string;
   members: MemberChoice[];
   initial: string;
   onCancel: () => void;
   onAdded: () => void;
-}
-
-/** The add-me card (boards JoinAddMe, JoinAddMeError): opens in place under the list. */
-function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
+}) {
+  const { groupId, members, initial, onCancel, onAdded } = props;
   const [name, setName] = useState(initial);
   const key = nameKey(name);
   const taken = key === '' ? undefined : members.find((m) => nameKey(m.name) === key);
@@ -319,7 +306,9 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
   );
   // Once added, the screen leaves: the button stays off meanwhile (useSubmit's busy).
   const { busy } = saving;
-  const problem = taken ? s.nameTaken(taken.name, withArticle(taken.name)) : saving.problem;
+  // "an Ines", "a Marta".
+  const article = taken && (/^[aeiou]/i.test(taken.name) ? 'an' : 'a');
+  const problem = taken ? s.nameTaken(taken.name, `${article} ${taken.name}`) : saving.problem;
 
   return (
     <form className="add-me" onSubmit={saving.onSubmit} noValidate>
@@ -369,19 +358,5 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
         </button>
       </div>
     </form>
-  );
-}
-
-/**
- * A way to sign in to pick a linked member (D52), while signed out. No board draws it yet: it
- * keeps the look it had on main.
- */
-function SignInPrompt({ anyLinked }: { anyLinked: boolean }) {
-  const isSignedIn = signedIn.use();
-  if (isSignedIn || !anyLinked) return null;
-  return (
-    <Link className="button button--secondary" to="/account">
-      {t.account.member.linkSignIn}
-    </Link>
   );
 }

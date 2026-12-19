@@ -7,7 +7,5 @@ export function shownValue(handle: PaymentHandle): string {
   return bank === null ? handle.value : `${bank.name} · ${bank.sortCode} · ${bank.account}`;
 }
 
-/** The key of a saved detail in a list: a member keeps one of each kind and name. */
-export function handleKey(handle: PaymentHandle): string {
-  return `${handle.provider}:${handle.label ?? ''}`;
-}
+/** A member keeps one detail of each kind and name. */
+export const handleKey = (handle: PaymentHandle) => `${handle.provider}:${handle.label ?? ''}`;

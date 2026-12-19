@@ -1,35 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import {
-  amountForRate,
-  chargeMinor,
-  itemsValue,
-  rateForAmount,
-  setTaxIncluded,
-  startChargeTyping,
-  tickTaxItem,
-  typeTaxAmount,
-  typeTaxRate,
-} from '../src/features/expenses/charge-edit';
-import { addFee, addTaxGroup, setTaxLine, taxLines } from '../src/features/expenses/item-extras';
-import {
   ALL_TAX,
+  addFee,
+  addTaxGroup,
+  amountForRate,
   chargeRows,
   feeKey,
   itemsAtLimit,
-  linePrice,
+  itemsValue,
   patchedLine,
   pickedExtra,
   pricesSum,
+  rateForAmount,
   rowMark,
   rowToggles,
+  setTaxIncluded,
+  setTaxLine,
+  startChargeTyping,
   taxKey,
+  taxLines,
+  tickTaxItem,
   tidiedFor,
   toggledItem,
+  typeTaxAmount,
+  typeTaxRate,
   withoutEmptyExtras,
-} from '../src/features/expenses/items-view';
+} from '../src/features/expenses/item-extras';
+import { optionalMinor } from '../src/features/expenses/money-input';
+import { linePrice } from '../src/features/expenses/split-draft';
 import { listAsk } from '../src/features/expenses/list';
 import { membersMatching } from '../src/features/expenses/members';
-import { saveFailureOf } from '../src/features/expenses/form-save';
+import { saveFailureOf } from '../src/features/expenses/form-draft';
 import type { ItemsDraft } from '../src/features/expenses/split-draft';
 import { StorageFullError } from '../src/db/store';
 
@@ -118,9 +119,9 @@ describe('Assign items rules (features/expenses/items-view)', () => {
 
 describe('charge typing (features/expenses/charge-edit)', () => {
   it('reads amounts with empty as zero and values the items', () => {
-    expect(chargeMinor('', EUR)).toBe(0);
-    expect(chargeMinor('1.5', EUR)).toBe(150);
-    expect(chargeMinor('abc', EUR)).toBeNull();
+    expect(optionalMinor('', EUR)).toBe(0);
+    expect(optionalMinor('1.5', EUR)).toBe(150);
+    expect(optionalMinor('abc', EUR)).toBeNull();
     expect(itemsValue(receipt(), EUR)).toBe(2000);
   });
 

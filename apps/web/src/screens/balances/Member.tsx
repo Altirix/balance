@@ -1,18 +1,20 @@
-import { AmountHero, Money } from '../../components/AmountHero';
-import { Card, SectionLabel } from '../../components/Card';
 import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
+import { AmountHero, Money } from '../../components/AmountHero';
+import { Card, SectionLabel } from '../../components/Card';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../features/currency/format';
 import { originState } from '../../features/navigation/up';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { MyTransfer, OtherLine, settlePath } from './shared';
 import '../../styles/balances.css';
+
+const m = t.member;
 
 /**
  * One member, opened from a balance row (D46): their balance, the transfers that involve them
@@ -27,11 +29,10 @@ export function MemberBalance() {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
-        {g === null ? null : <p>{t.member.notFound}</p>}
+        {g === null ? null : <p>{m.notFound}</p>}
       </section>
     );
   }
-  const m = t.member;
   const { view } = g;
   const isMe = otherId === g.who.memberId;
   const amount = view.balances.get(otherId) ?? 0;
@@ -76,7 +77,21 @@ export function MemberBalance() {
           {transfers.length === 0 ? (
             <p className="field__hint">{m.noTransfers}</p>
           ) : (
-            <TransferCards g={g} transfers={transfers} />
+            // My own transfers as cards: "Ana pays Ben" and the amount; each opens Settle up (D47).
+            <ul className="transfer-list">
+              {transfers.map((x) => (
+                <li key={`${x.from}:${x.to}`}>
+                  <Link className="transfer-card" to={settlePath(x)}>
+                    <span className="transfer-card__text">
+                      {t.balances.transferText(view.nameOf(x.from), view.nameOf(x.to))}
+                    </span>
+                    <strong className="transfer-card__amount">
+                      {formatAmount(x.amount, view.currency)}
+                    </strong>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       ) : (
@@ -89,47 +104,31 @@ export function MemberBalance() {
   );
 }
 
-/** My own transfers as cards: "Ana pays Ben" and the amount; each opens Settle up (D47). */
-function TransferCards({ g, transfers }: { g: GroupView; transfers: Transfer[] }) {
-  const { view } = g;
-  return (
-    <ul className="transfer-list">
-      {transfers.map((x) => (
-        <li key={`${x.from}:${x.to}`}>
-          <Link className="transfer-card" to={settlePath(x)}>
-            <span className="transfer-card__text">
-              {t.balances.transferText(view.nameOf(x.from), view.nameOf(x.to))}
-            </span>
-            <strong className="transfer-card__amount">
-              {formatAmount(x.amount, view.currency)}
-            </strong>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /**
  * The transfers that involve another member (boards Person, PersonPaysYou, PersonSeveral; gap
  * 70). One of mine: a card that says it. Else "Transfers with Tiago · 2": my lines with a round
  * button, then the others' lines, "not yours to pay". My payment opens Pay when the payee saved
  * payment details, else Settle up.
  */
-function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Transfer[] }) {
-  const m = t.member;
-  const location = useLocation();
-  const { g, transfers } = props;
+function MemberTransfers({
+  g,
+  otherId,
+  transfers,
+}: {
+  g: GroupView;
+  otherId: string;
+  transfers: Transfer[];
+}) {
+  const origin = originState(useLocation());
   const { view } = g;
   const meId = g.who.memberId;
-  const name = view.nameOf(props.otherId);
-  const canPay = (g.state.members[props.otherId]?.data.payment_handles.length ?? 0) > 0;
+  const name = view.nameOf(otherId);
+  const canPay = (g.state.members[otherId]?.data.payment_handles.length ?? 0) > 0;
   const pathOf = (x: Transfer) => settlePath(x, x.from === meId && canPay ? 'pay' : 'settle');
-  const origin = originState(location);
   const money = (minor: number) => formatAmount(minor, view.currency);
-  if (transfers.length === 0) return null;
+  const mine = (x: Transfer) => x.from === meId || x.to === meId;
   const only = transfers.length === 1 ? transfers[0] : undefined;
-  if (only !== undefined && (only.from === meId || only.to === meId)) {
+  if (only !== undefined && mine(only)) {
     const pays = only.from === meId;
     const amount = money(only.amount);
     return (
@@ -156,7 +155,7 @@ function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Tran
       </Link>
     );
   }
-  const mine = (x: Transfer) => x.from === meId || x.to === meId;
+  if (transfers.length === 0) return null;
   return (
     <section aria-label={m.transfersWith(name)} className="your-transfers member-transfers">
       <p className="your-transfers__head">
@@ -193,8 +192,7 @@ function MemberTransfers(props: { g: GroupView; otherId: string; transfers: Tran
 
 /** The expenses I share with another member, each with what it moved between us. */
 function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
-  const m = t.member;
-  const location = useLocation();
+  const origin = originState(useLocation());
   const name = g.view.nameOf(otherId);
   const shared = sharedExpenses(g.view, g.who.memberId, otherId);
   return (
@@ -204,21 +202,21 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
           <p className="empty-line">{m.noShared(name)}</p>
         ) : (
           <ul className="shared-list">
-            {shared.map(({ record, payerId, between }) => (
-              <li key={record.id}>
+            {shared.map(({ record: { id, data }, payerId, between }) => (
+              <li key={id}>
                 <Link
                   className="shared-row"
-                  to={`/expenses/${record.id}`}
-                  state={originState(location)}
+                  to={`/expenses/${id}`}
+                  state={origin}
                   data-direction={between > 0 ? 'owed' : 'owes'}
                 >
                   <span className="shared-row__main">
-                    <span className="shared-row__title">{record.data.title}</span>
+                    <span className="shared-row__title">{data.title}</span>
                     <span className="shared-row__meta">
                       {m.paidLine(
                         payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
-                        formatAmount(record.data.amount, record.data.currency),
-                        formatShortDate(record.data.expense_date, g.today),
+                        formatAmount(data.amount, data.currency),
+                        formatShortDate(data.expense_date, g.today),
                       )}
                     </span>
                   </span>

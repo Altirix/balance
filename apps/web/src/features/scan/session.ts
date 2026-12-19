@@ -4,7 +4,7 @@ import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ExpenseScreenContext } from '../expenses/state';
 import { groupAuth } from '../../api/client';
 import { useGroupSession } from '../../group/session';
-import { useIsDemoGroup } from '../demo';
+import { useIsDemoGroup } from '../demo/state';
 import { t } from '../../i18n';
 import { syncInputs } from '../../state/sync-status';
 import {

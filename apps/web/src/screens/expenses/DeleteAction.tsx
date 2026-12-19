@@ -28,30 +28,21 @@ export function DeleteAction(props: {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <>
-      {look === 'trash' ? (
-        <button
-          ref={ref}
-          type="button"
-          className="icon-button icon-button--framed header-delete"
-          aria-label={t.expenses.detail.delete}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          <TrashIcon className="icon" />
-        </button>
-      ) : (
-        <button
-          ref={ref}
-          type="button"
-          className="button button--secondary detail-delete"
-          aria-label={t.expenses.detail.delete}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          <TrashIcon className="icon" />
-          {t.common.delete}
-        </button>
-      )}
+      <button
+        ref={ref}
+        type="button"
+        className={
+          look === 'trash'
+            ? 'icon-button icon-button--framed header-delete'
+            : 'button button--secondary detail-delete'
+        }
+        aria-label={t.expenses.detail.delete}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <TrashIcon className="icon" />
+        {look === 'trash' ? null : t.common.delete}
+      </button>
       {open
         ? createPortal(
             <Suspense fallback={null}>

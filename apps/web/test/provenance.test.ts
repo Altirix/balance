@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PaymentHandle } from '@balance/schema';
-import { handleChangeNeedsNotice, lastHandleChange } from '../src/features/settlements/model';
+import { handleChangeNeedsNotice, lastHandleChange } from '../src/features/settlements/pay';
 
 const ANA = 'ana';
 const OLD = '2025-01-01T10:00:00.000Z';

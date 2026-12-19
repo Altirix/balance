@@ -9,32 +9,25 @@ function dayOf(iso: string, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
 }
 
-/** One clock formatter for each time zone: making an `Intl.DateTimeFormat` costs far more than using one. */
+// One clock formatter per time zone: making an `Intl.DateTimeFormat` costs far more than using one.
 const clocks = new Map<string, Intl.DateTimeFormat>();
 
-/** Clock time "10:42" of an event in the group time zone. Empty for an invalid timestamp. */
+/** "10:42" in the group time zone; '' for an invalid timestamp. */
 export function clockOf(iso: string, timeZone: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
-  let clock = clocks.get(timeZone);
-  if (clock === undefined) {
-    const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
-    clock = new Intl.DateTimeFormat('en-GB', options);
-    clocks.set(timeZone, clock);
-  }
+  const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
+  const clock = clocks.get(timeZone) ?? new Intl.DateTimeFormat('en-GB', options);
+  clocks.set(timeZone, clock);
   return clock.format(at);
 }
 
-/** "Today", "Yesterday", or null for any other day. */
 function nearDay(day: string, today: string): 'today' | 'yesterday' | null {
   if (day === today) return 'today';
   return day !== '' && daysBetween(day, today) === 1 ? 'yesterday' : null;
 }
 
-/**
- * Time of an event for a person: "Today 10:42", "Yesterday 18:20", or "30 Nov 18:20" (with the
- * year in another year). An invalid timestamp gives an empty string.
- */
+/** "Today 10:42", "Yesterday 18:20", or "30 Nov 18:20" (with the year in another year). */
 export function formatWhen(iso: string, timeZone: string, now: Date = new Date()): string {
   const day = dayOf(iso, timeZone);
   if (day === '') return '';
@@ -46,14 +39,14 @@ export function formatWhen(iso: string, timeZone: string, now: Date = new Date()
 }
 
 export interface DayGroup {
-  /** The key of its first entry: unique in the feed, also when a day comes back further down. */
+  /** The key of its first entry: unique, also when a day comes back further down. */
   key: string;
-  /** The calendar day in the group time zone, or '' for an entry with an invalid time. */
+  /** '' for an entry with an invalid time. */
   day: string;
   /** "Today", "Yesterday", "Sun 30 Nov", or "Sat 30 Nov 2024" in another year. */
   label: string;
   entries: ActivityEntry[];
-  /** True when one or more days with no entries lie between this day and the newer one above. */
+  /** One or more days with no entries lie between this day and the newer one above. */
   gapBefore: boolean;
 }
 

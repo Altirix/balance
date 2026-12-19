@@ -5,7 +5,7 @@ import { App } from '../src/app/App';
 import { createMemoryRouter } from '../src/app/router';
 import { routes } from '../src/app/routes';
 import { keepSession, signedIn } from '../src/features/account/session';
-import { startSsoSignIn } from '../src/features/account/sso';
+import { startSsoSignIn } from '../src/features/account/account';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
 import { seedBalancesGroup } from './balances-seed';

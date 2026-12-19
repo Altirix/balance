@@ -6,11 +6,7 @@ import { FieldError } from '../../components/Notice';
 
 const s = t.groupDelete.retention;
 
-/**
- * Non-blocking warning of the inactive group rule (O3): "This group will be deleted on DATE
- * unless someone adds an entry", with "Keep group". Shown only while the server reports a date.
- * It sits in the page flow like the other banners and never covers an action.
- */
+/** The inactive group warning (O3), with "Keep group", while the server reports a date. */
 export function RetentionBanner() {
   const session = useGroupSession();
   const groupId = session.status === 'ready' ? session.group.group_id : null;

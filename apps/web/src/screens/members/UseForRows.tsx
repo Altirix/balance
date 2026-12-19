@@ -4,20 +4,15 @@ import { CloseIcon } from '../../components/icons';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { t } from '../../i18n';
 
-interface UseForRowsProps {
-  id: string;
-  /** A category id, or '' for any payment. */
-  value: string;
-  onChange: (value: string) => void;
-}
-
 const NO_CATEGORIES = { categories: {} };
 
-/**
- * The category a payment detail is for, and the row that clears it: Pay suggests the detail when
- * that category holds most of what is owed. Rows of a card.
- */
-export function UseForRows({ id, value, onChange }: UseForRowsProps) {
+/** The category a payment detail is for ('' for any), and the row that clears it. Rows of a card. */
+export function UseForRows(props: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { id, value, onChange } = props;
   const h = t.members.handles;
   // The group's categories, read here rather than passed down through the payment sheet.
   const state = useExpenseScreenContext()?.state ?? NO_CATEGORIES;

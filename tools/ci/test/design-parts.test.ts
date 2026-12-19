@@ -49,6 +49,6 @@ describe('Shared parts page', () => {
     expect(props).toEqual(expect.arrayContaining(['label', 'Icon', 'to', 'disabled']));
     expect(
       usesOf(config.srcRoot, 'apps/web/src/components/Card.tsx', 'NavRow', /^design\//),
-    ).toContain('screens/More.tsx');
+    ).toContain('screens/settings/GroupSettings.tsx');
   });
 });

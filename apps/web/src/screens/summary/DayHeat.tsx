@@ -32,7 +32,6 @@ interface DayHeatProps {
   onOpenWeek?: (from: string, to: string) => void;
 }
 
-/** Moves of the arrow keys, in days. */
 /**
  * Spending by day as a calendar heat grid (D45). Each day is a button whose name says the date,
  * the amount and the count. A tap picks a day and the line under the grid says what was spent on

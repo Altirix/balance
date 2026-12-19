@@ -8,7 +8,7 @@ import {
   useDeletedNotice,
   useHeldGroup,
   wipeDeletedGroup,
-} from '../../features/retention/deleted';
+} from '../../features/retention/planned-date';
 import { useUnsentCount } from '../../features/security';
 import { dateInZone, deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
@@ -19,11 +19,9 @@ import { FieldError } from '../../components/Notice';
 const s = t.groupDelete.deleted;
 
 /**
- * "This group was deleted" (D27, O3). Shown once after this device deleted the group, or after
- * any call answered 410 `group_deleted`. The group and its data are already gone from the device,
- * unless the device still held unsent changes (T7): then the data stays here until the member
- * exports a copy and taps "Remove from this device". After a reset of the demo group (D36) it
- * says that the demo was reset instead.
+ * "This group was deleted" (D27, O3), once, after this device deleted it or any call heard 410. A
+ * device that held unsent changes (T7) keeps the data until the member exports a copy and removes
+ * it. After a demo group reset (D36) it says so instead.
  */
 export function GroupDeleted() {
   const held = useHeldGroup();
@@ -71,7 +69,6 @@ function Held({ group }: { group: GroupRow }) {
       downloadText(text, exportFileName(group.name, 'copy', today, 'json'));
     });
 
-  // Once removed, the group leaves this device and the screen with it: the button stays off.
   const remove = () => removal.run(() => wipeDeletedGroup(group.group_id));
 
   return (

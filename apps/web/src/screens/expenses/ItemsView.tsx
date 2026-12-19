@@ -10,7 +10,6 @@ import { amountToInputText, formatAmount } from '../../features/expenses/format'
 import { itemNumbers } from '../../features/expenses/item-numbers';
 import {
   itemsAtLimit,
-  linePrice,
   patchedLine,
   pickedExtra,
   pricesSum,
@@ -21,7 +20,7 @@ import {
   type ExtraKey,
   type ExtraKind,
   type ItemsOpen,
-} from '../../features/expenses/items-view';
+} from '../../features/expenses/item-extras';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
 import { useWide } from '../../features/layout/wide';
 import type { MemberOption } from '../../features/expenses/members';
@@ -29,6 +28,7 @@ import { parseAmountText, type AmountError } from '../../features/expenses/money
 import {
   itemLineProblems,
   lineAfterDelete,
+  linePrice,
   newItemLine,
   type ItemLineDraft,
   type ItemsDraft,
@@ -38,7 +38,7 @@ import { loadLazyCopy, t } from '../../i18n';
 import { AddExtra, ExtraRows } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { DeskFrame, useDesk } from '../scan/ScanDesk';
-import { useFormDeskState, type FormDeskState } from '../scan/ScanFormDesk';
+import { useFormDeskState } from '../scan/ScanFormDesk';
 import type { ScanDesk } from './scan-step';
 import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
@@ -46,7 +46,6 @@ import { amountMessage, itemNameMessage } from '../../components/form/messages';
 import '../../styles/items-view.css';
 
 export type { ItemsOpen };
-type Open = ItemsOpen;
 
 interface ItemsViewProps {
   items: ItemsDraft;
@@ -70,17 +69,15 @@ interface ItemsViewProps {
   desk?: ScanDesk | undefined;
   /**
    * In the Items tab of a scan's New expense on a wide window (board DesktopScanForm): the people,
-   * items and charges only. The form's frame holds what is open, for the receipt beside it, and
-   * gives the column the open item shows in.
+   * items and charges only; the form's frame holds what is open and the open item's column.
    */
   inline?: boolean;
 }
 
 /**
  * Assign items over the expense form (board ScanManual): choose a person, tap items to give them
- * to that person, and type new items in with "+ Add item". The header counts the items; the line
- * above Done says what the chosen person has and what is left to add to reach the amount.
- * The form keeps the items when Back or Done returns to it.
+ * to that person, and type new items in with "+ Add item". The line above Done says what the
+ * chosen person has and what is left to add to reach the amount.
  */
 export function ItemsView(props: ItemsViewProps) {
   const { items, members, evaluation, total, currency } = props;
@@ -88,33 +85,24 @@ export function ItemsView(props: ItemsViewProps) {
   const [chosenId, setChosenId] = useState(
     () => members.find((m) => m.id === props.meId)?.id ?? members[0]?.id ?? '',
   );
-  const inline = inlineOf(props.inline, useFormDeskState());
-  const { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save } =
-    useOpenRow(items, currency, props.onChange, inline);
+  const frame = useFormDeskState();
+  const inline = props.inline === true ? frame : null;
+  const row = useOpenRow(items, currency, props.onChange, inline);
+  const { editing, tidy, setOpen } = row;
   const chosen = chosenId === props.meId ? undefined : members.find((m) => m.id === chosenId);
-  const personOf = (id: string) => ({
-    name: members.find((m) => m.id === id)?.name ?? '?',
-    tone: props.tones.get(id) ?? 0,
-  });
-  const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
   const openLine =
     editing === null
       ? undefined
       : (editing.draft ?? items.lines.find((l) => l.id === editing.line));
-  const desk = deskOf(inline, useDesk(openLine?.id ?? null, props.desk !== undefined));
-  const wide = useWide();
+  const ownDesk = useDesk(openLine?.id ?? null, props.desk !== undefined);
+  const desk = inline === null ? ownDesk : inline.desk;
   const pane = props.desk?.pane(items.lines) ?? null;
   const done = () => {
     setOpen(null);
     props.onDone();
   };
-
   const { mine, receiptSum } = useSums(items, evaluation, chosenId, currency);
   const gap = itemsGap(total, receiptSum);
-  const whose = chosen === undefined ? c.yours : c.theirs(chosen.name);
-
-  const deskPane =
-    pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id }) };
   const people = <People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />;
   const lists = (
     <>
@@ -129,31 +117,32 @@ export function ItemsView(props: ItemsViewProps) {
             evaluation={evaluation}
             chosenId={chosenId}
             currency={currency}
-            personOf={personOf}
+            tones={props.tones}
             openId={openLine?.id ?? null}
             desk={desk.desk}
             onEdit={(id) => setOpen({ line: id })}
             onToggle={(id) => {
-              setOpenState(null);
+              row.setOpenState(null);
               props.onChange(toggledItem(tidy(items), id, chosenId, members));
             }}
-            people={rowPeople(desk.desk !== undefined, members, (id, memberId) =>
-              props.onChange(toggledItem(tidy(items), id, memberId, members)),
-            )}
+            onToggleMember={(id, memberId) =>
+              props.onChange(toggledItem(tidy(items), id, memberId, members))
+            }
+            members={members}
           />
           <li>
-            <AddRow label={c.add} disabled={atLimit} onClick={add} />
+            <AddRow label={c.add} disabled={row.atLimit} onClick={row.add} />
           </li>
         </ul>
       </Card>
       <ChargesCard
         {...props}
-        open={extra}
+        open={row.extra}
         onOpen={(key, from) => setOpen(key === null ? null : { extra: key }, from)}
-        onPick={pick}
+        onPick={row.pick}
         onMenu={() => setOpen(null)}
       />
-      {atLimit ? (
+      {row.atLimit ? (
         <p className="field__hint" role="status">
           {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
         </p>
@@ -168,14 +157,9 @@ export function ItemsView(props: ItemsViewProps) {
         desk={desk}
         scanDesk={props.desk}
         onOpen={(id, from) => setOpen(id === null ? null : { line: id }, from)}
-        onPatch={patchOpen}
-        onSave={save}
-        onDelete={() => {
-          // On a wide window the next item opens, so deleting a run needs no trip back to it.
-          const next = wide ? lineAfterDelete(items.lines, openLine.id) : null;
-          setOpenState(next === null ? null : { line: next });
-          setLines(items.lines.filter((l) => l.id !== openLine.id));
-        }}
+        onPatch={row.patchOpen}
+        onSave={row.save}
+        onDelete={() => row.remove(openLine.id)}
       />
     );
 
@@ -197,9 +181,20 @@ export function ItemsView(props: ItemsViewProps) {
         onBack={done}
         action={<span className="items-view__count">{c.count(items.lines.length)}</span>}
       />
-      <DeskFrame desk={desk} openId={openLine?.id ?? null} pane={deskPane} head={people}>
+      <DeskFrame
+        desk={desk}
+        openId={openLine?.id ?? null}
+        pane={pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id }) }}
+        head={people}
+      >
         {lists}
-        <ItemsFooter whose={whose} mine={mine} gap={gap} currency={currency} onDone={done} />
+        <ItemsFooter
+          whose={chosen === undefined ? c.yours : c.theirs(chosen.name)}
+          mine={mine}
+          gap={gap}
+          currency={currency}
+          onDone={done}
+        />
       </DeskFrame>
       {openItem}
     </section>
@@ -231,16 +226,6 @@ function ItemsFooter(props: {
       </button>
     </div>
   );
-}
-
-/** The frame's desk when the items are given out in the form, else the view's own. */
-function deskOf(inline: FormDeskState | null, own: ReturnType<typeof useDesk>) {
-  return inline === null ? own : inline.desk;
-}
-
-/** The form's frame, when the items are given out in it (`inline`) and it has one. */
-function inlineOf(inline: boolean | undefined, frame: FormDeskState | null): FormDeskState | null {
-  return inline === true ? frame : null;
 }
 
 /**
@@ -359,21 +344,21 @@ function useOpenRow(
   items: ItemsDraft,
   currency: string,
   onChange: (items: ItemsDraft) => void,
-  shared: { open: Open; setOpen: (open: Open) => void } | null,
+  shared: { open: ItemsOpen; setOpen: (open: ItemsOpen) => void } | null,
 ) {
-  const [own, setOwn] = useState<Open>(null);
+  const [own, setOwn] = useState<ItemsOpen>(null);
   const open = shared === null ? own : shared.open;
   const setOpenState = shared === null ? setOwn : shared.setOpen;
   const editing = open !== null && 'line' in open ? open : null;
   const extra = open !== null && 'extra' in open ? open.extra : null;
-  /** `next` is what opens now: a tax line about to open keeps its group. */
-  const tidy = (from: ItemsDraft, next: Open = null) => tidiedFor(from, currency, next);
-  const setOpen = (next: Open, from: ItemsDraft = items) => {
+  // A tax line about to open keeps its group.
+  const tidy = (from: ItemsDraft, next: ItemsOpen = null) => tidiedFor(from, currency, next);
+  const setOpen = (next: ItemsOpen, from: ItemsDraft = items) => {
     onChange(tidy(from, next));
     setOpenState(next);
   };
   const atLimit = itemsAtLimit(items);
-  /** A change to the open item: held on a new one until it is saved, else on its line at once. */
+  // A new item holds its changes until it is saved; a kept one takes them at once.
   const patchOpen = (patch: Partial<ItemLineDraft>) => {
     if (editing === null) return;
     const draft = editing.draft;
@@ -391,11 +376,30 @@ function useOpenRow(
     onChange(tidy(items));
     setOpenState({ line: line.id, draft: line });
   };
+  // On a wide window the next item opens, so deleting a run needs no trip back to it.
+  const wide = useWide();
+  const remove = (id: string) => {
+    const next = wide ? lineAfterDelete(items.lines, id) : null;
+    setOpenState(next === null ? null : { line: next });
+    onChange({ ...items, lines: items.lines.filter((l) => l.id !== id) });
+  };
   const pick = (kind: ExtraKind) => {
     const picked = pickedExtra(items, kind, currency);
     setOpen({ extra: picked.open }, picked.items);
   };
-  return { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save };
+  return {
+    editing,
+    extra,
+    tidy,
+    setOpen,
+    setOpenState,
+    add,
+    pick,
+    atLimit,
+    patchOpen,
+    save,
+    remove,
+  };
 }
 
 /** The chosen person's share, and the receipt total so far. */
@@ -415,23 +419,28 @@ function useSums(
   return { mine, receiptSum: evaluation.receiptTotal ?? itemsSum };
 }
 
-/** The items: a tap gives one to the chosen person; its name or price opens its sheet. */
+/** The items: a tap gives one to the chosen person; Edit opens its sheet. */
 function ItemRows(props: {
   items: ItemsDraft;
   evaluation: SplitEvaluation;
   chosenId: string;
   currency: string;
-  /** A member's name and avatar tone. */
-  personOf: (id: string) => Person;
+  tones: ReadonlyMap<string, number>;
   /** On a wide window: the item open beside the list, and the one under the pointer. */
   openId: string | null;
   desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
-  /** On a wide window: every member's initials on each row, one tap gives or takes the item. */
-  people: RowPeople | undefined;
+  members: readonly MemberOption[];
+  onToggleMember: (lineId: string, memberId: string) => void;
 }) {
-  const { currency, desk, people } = props;
+  const { currency, desk, members } = props;
+  const personOf = (id: string) => ({
+    name: members.find((m) => m.id === id)?.name ?? '?',
+    tone: props.tones.get(id) ?? 0,
+  });
+  // On a wide window with few members: every member's toggle on each row.
+  const toggles = rowToggles(desk !== undefined, members);
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -440,44 +449,24 @@ function ItemRows(props: {
       errors={props.evaluation.itemErrors.lines[line.id]}
       on={line.assignees.includes(props.chosenId)}
       currency={currency}
-      personOf={props.personOf}
+      personOf={personOf}
       mark={desk === undefined ? null : rowMark(line.id, props.openId, desk.hoverId)}
       onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
       people={
-        people === undefined
-          ? undefined
-          : { members: people.members, onToggle: (memberId) => people.onToggle(line.id, memberId) }
+        toggles
+          ? { members, onToggle: (memberId) => props.onToggleMember(line.id, memberId) }
+          : undefined
       }
     />
   ));
 }
 
-/** The row toggles on a wide window, with few enough members to fit beside the name. */
-function rowPeople(
-  wide: boolean,
-  members: readonly MemberOption[],
-  onToggle: RowPeople['onToggle'],
-): RowPeople | undefined {
-  return rowToggles(wide, members) ? { members, onToggle } : undefined;
-}
-
-interface RowPeople {
-  members: readonly MemberOption[];
-  onToggle: (lineId: string, memberId: string) => void;
-}
-
-/** A member as a row shows them. */
 interface Person {
   name: string;
   tone: number;
 }
-
-const ITEM_CLASS = {
-  open: 'items-view__item items-view__item--open',
-  hover: 'items-view__item items-view__item--hover',
-} as const;
 
 /** The figure on the items' label: what the items add up to, and "of £30.00" to a typed amount. */
 function ItemsSum(props: { sum: number; gap: ItemsGap; total: number | null; currency: string }) {
@@ -572,7 +561,7 @@ function ItemLine(props: {
   return (
     <li aria-current={props.mark === 'open' ? 'true' : undefined}>
       <div
-        className={props.mark === null ? 'items-view__item' : ITEM_CLASS[props.mark]}
+        className={`items-view__item${props.mark === null ? '' : ` items-view__item--${props.mark}`}`}
         onPointerEnter={() => props.onHover?.(true)}
         onPointerLeave={() => props.onHover?.(false)}
       >

@@ -4,7 +4,7 @@ import { addDays, daysIn } from './dates';
 /** The grid shows at most this many weeks: the ones that end with the last day of spending. */
 export const HEAT_MAX_WEEKS = 14;
 
-/** One day of the heat grid. Level 0 is no spending (or refunds only), 4 is the busiest day. */
+/** Level 0 is no spending (or refunds only), 4 is the busiest day. */
 export interface HeatDay {
   readonly date: string;
   readonly total: number;
@@ -17,7 +17,7 @@ export interface HeatModel {
   readonly weeks: readonly (readonly (HeatDay | null)[])[];
   /** The day with the most spending, the first one on a tie. */
   readonly peak: HeatDay;
-  /** True when the range had more weeks than the grid shows. */
+  /** The range had more weeks than the grid shows. */
   readonly capped: boolean;
 }
 
@@ -27,7 +27,7 @@ const monday = (date: string) => addDays(date, -weekday(date));
 const sunday = (date: string) => addDays(date, 6 - weekday(date));
 const min = (a: string, b: string) => (a < b ? a : b);
 
-/** Level of a day: its share of the peak, in four steps. A day with no positive spending is 0. */
+/** A day's share of the peak, in four steps; no positive spending is 0. */
 function levelOf(total: number, peak: number): HeatDay['level'] {
   if (total <= 0) return 0;
   const steps = (total / peak) * 4;
@@ -36,9 +36,9 @@ function levelOf(total: number, peak: number): HeatDay['level'] {
 
 /**
  * The heat grid of a summary: every day from the start of the range (or the first day of
- * spending) to its end (or the last day of spending), in weeks that start on Monday. When the
- * range holds `today`, it ends with this week's Sunday (gap 81). A long range keeps the last
- * `HEAT_MAX_WEEKS` weeks. Null when no day has positive spending.
+ * spending) to its end (or the last day of spending), in weeks from Monday. A range that holds
+ * `today` ends with this week's Sunday (gap 81). A long range keeps the last `HEAT_MAX_WEEKS`
+ * weeks. Null when no day has positive spending.
  */
 export function heatModel(
   byDay: readonly DaySpend[],
@@ -80,14 +80,10 @@ export function heatModel(
   return peak === null || peak.total <= 0 ? null : { weeks, peak, capped };
 }
 
-/** One cell of the grid: a day, or a pad (null), with the date it stands for. */
-export interface HeatCell {
-  readonly date: string;
-  readonly day: HeatDay | null;
-}
-
 /** The cells of a week with their dates, so a pad has a date too (its key in a list). */
-export function weekCells(week: readonly (HeatDay | null)[]): HeatCell[] {
+export function weekCells(
+  week: readonly (HeatDay | null)[],
+): { readonly date: string; readonly day: HeatDay | null }[] {
   const at = week.findIndex((d) => d !== null);
   const known = week[at];
   return week.map((day, i) => ({
@@ -104,9 +100,8 @@ const MOVES: Readonly<Record<string, number>> = {
 };
 
 /**
- * The day a key moves to from `from` in the heat grid: the arrows step a day or a week, Home and
- * End go to the first and last day. `null` when the key is not a move; `undefined` when the move
- * runs off the grid.
+ * The day a key moves to in the heat grid: arrows step a day or a week, Home and End go to the
+ * ends. `null` when the key is not a move; `undefined` when the move runs off the grid.
  */
 export function heatMove(
   days: readonly HeatDay[],

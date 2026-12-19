@@ -2,14 +2,15 @@ import { useState } from 'react';
 import type { SsoResult } from '@balance/schema';
 import { Link, useLocation, useNavigate } from '../../app/router';
 import { Notice } from '../../components/Notice';
-import { finishSso, ssoResultIn } from '../../features/account/sso';
 import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import {
   codeInLink,
+  finishSso,
   offerDeviceCode,
   offerPairCode,
   passkeysSupported,
+  ssoResultIn,
 } from '../../features/account/account';
 import { signedIn } from '../../features/account/session';
 import { pendingClaim, takePendingApprove } from '../../features/account/pending';
@@ -27,23 +28,17 @@ const HOME: AccountView = { kind: 'home' };
 /** The SSO results that worked (D57); the others are problems. */
 const SSO_WORKED = new Set<SsoResult>(['signed_in', 'created', 'linked']);
 
-/** The title of each view; `show` depends on the side. */
-function titleOf(view: AccountView, isSignedIn: boolean): string {
-  const c = t.common;
-  const titles: Record<AccountView['kind'], string> = {
-    home: c.yourAccount,
-    scan: c.scanACode,
-    show: isSignedIn ? c.addADevice : c.signIn,
-    recover: c.useYourRecoveryCode,
-    approve: c.addADevice,
-  };
-  return titles[view.kind];
-}
+const c = t.common;
+const TITLES = {
+  home: c.yourAccount,
+  scan: c.scanACode,
+  recover: c.useYourRecoveryCode,
+  approve: c.addADevice,
+};
 
 /**
- * `/account` (D52): one account per person, with no email and no password. It works without a
- * group, so a pairing link opens it on a new device. A new device signs in by scanning the code of
- * a signed-in device, or by showing its own code for a signed-in device to scan and approve.
+ * `/account` (D52): one account per person, no email, no password, no group needed. A new device
+ * signs in by scanning a signed-in device's code, or by showing its own for one to approve.
  */
 export function Account() {
   const a = t.account;
@@ -62,7 +57,6 @@ export function Account() {
   const location = useLocation();
   // Back from the SSO provider (D57): `?sso=<result>`. Read once, then taken out of the address.
   const [ssoReturn] = useState<SsoResult | null>(() => ssoResultIn(location.search));
-  // Once, for the address it opened with.
   useAsyncEffect(async () => {
     if (ssoReturn === null) return;
     try {
@@ -81,7 +75,7 @@ export function Account() {
     setOpened({ view: opens, signedIn: isSignedIn });
   }
 
-  /** Signed out, a pairing code signs in; signed in, a device code asks first. */
+  // Signed out, a pairing code signs in; signed in, a device code asks first.
   function scanned(text: string): boolean {
     const found = codeInLink(isSignedIn ? 'approve' : 'pair', text);
     if (found === null) return false;
@@ -136,7 +130,7 @@ export function Account() {
   return (
     <section aria-labelledby="screen-title" className="stack account">
       <PageHeader
-        title={titleOf(view, isSignedIn)}
+        title={view.kind === 'show' ? (isSignedIn ? c.addADevice : c.signIn) : TITLES[view.kind]}
         onBack={() => {
           if (back) navigate(-1).catch(reportError);
           else go(HOME);
@@ -147,7 +141,7 @@ export function Account() {
       {alert}
       {ssoReturn === null || code !== null ? null : (
         <Notice tone={SSO_WORKED.has(ssoReturn) ? 'info' : 'error'} role="status">
-          {a.sso.results[ssoReturn](sso?.name ?? t.account.sso.section)}
+          {a.sso.results[ssoReturn](sso?.name ?? a.sso.section)}
         </Notice>
       )}
       {isSignedIn && claim !== null && code === null ? (

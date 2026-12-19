@@ -31,12 +31,11 @@ export function itemNumbers(line: ItemLineDraft, currency: string): ItemNumbers 
   return { quantity, each, total, discount };
 }
 
-/** An amount as the draft's price text; a minus line (a voucher) keeps its sign. */
+/** A minus line (a voucher) keeps its sign. */
 function priceText(amount: number, currency: string): string {
   return `${amount < 0 ? '-' : ''}${amountToInputText(amount, currency)}`;
 }
 
-/** The total of `quantity` at `each`, less the discount, as the draft's price text. */
 function priceOf(each: number, quantity: number, discount: number, currency: string): string {
   return priceText(each * quantity - discount, currency);
 }

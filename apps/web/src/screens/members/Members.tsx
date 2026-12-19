@@ -1,38 +1,60 @@
-import { useRef, useState, type ReactNode } from 'react';
-import type { MemberRecord } from '@balance/core';
-import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
+import { useRef, useState } from 'react';
+import {
+  periodChangeImpact,
+  type MemberRecord,
+  type PeriodChangeImpact,
+  type ProjectionState,
+  type RosterFlag,
+} from '@balance/core';
+import {
+  IsoDate,
+  MAX_MEMBERS_PER_GROUP,
+  MAX_YEAR,
+  MIN_YEAR,
+  normalizeLabel,
+  stripForbiddenChars,
+  type MemberLinksResponse,
+} from '@balance/schema';
 import { ActionRow, AddRow, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { Field } from '../../components/Field';
 import { UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
-import type { GroupRow } from '../../db/store';
-import { linkOf, useMemberLinks } from '../../features/account/links';
+import {
+  linkOf,
+  readSecurityLog,
+  useMemberLinks,
+  type SecurityLogEntry,
+} from '../../features/account/links';
+import { formatAmount } from '../../features/expenses/format';
+import { focusOnMount } from '../../features/layout/focus';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../features/layout/task';
 import { notSaved, useSubmit } from '../../features/layout/submit';
 import {
   addMember,
+  changePeriods,
+  checkMemberName,
   chooseMember,
   FILTER_FROM,
   filterByName,
-  memberStatus,
   memberTones,
   restoreMember,
+  rosterMessage,
   rosterOf,
+  statusText,
   type PeriodChange,
 } from '../../features/roster';
 import { shareGroup } from '../../features/security';
+import type { GroupRow } from '../../db/store';
 import { dateInZone } from '../../group/events';
+import { formatShortDate, joinNames } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ClaimBanner } from '../account/ClaimBanner';
-import { ImpactStep } from './ImpactStep';
 import { MemberDetail } from './MemberDetail';
-import { checkMemberName, DateField, NameField, statusText } from './parts';
-import { SecurityLog } from './SecurityLog';
 import { EmptyState } from '../../components/EmptyState';
 import { FieldError, Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
@@ -41,6 +63,8 @@ type View =
   | { kind: 'list' }
   | { kind: 'member'; id: string; change?: PeriodChange }
   | { kind: 'confirm'; id: string; change: PeriodChange };
+
+const m = t.members;
 
 /** Members screen (F06, board Members): the roster, add, and each member's own screen. */
 export function Members() {
@@ -58,8 +82,9 @@ export function Members() {
   const accounts = useAccountsAvailable();
 
   if (ctx === null || session.status !== 'ready') {
-    return <LoadingScreen title={t.common.members} text={t.members.loading} />;
+    return <LoadingScreen title={t.common.members} text={m.loading} />;
   }
+  const { group } = session;
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];
   const toList = (message: string) => {
     say(message);
@@ -76,7 +101,7 @@ export function Members() {
       <MemberDetail
         ctx={ctx}
         member={member}
-        group={session.group}
+        group={group}
         links={links}
         change={view.change}
         onBack={() => setView({ kind: 'list' })}
@@ -86,31 +111,17 @@ export function Members() {
     );
   }
   // A member who is gone from the state (after a sync, say) leaves the list showing.
-  const { active, archived } = rosterOf(ctx.state);
-  const everyone = [...active, ...archived];
+  const everyone = Object.values(ctx.state.members);
   const names = Object.fromEntries(everyone.map((x) => [x.id, x.data.name]));
-  const tones = memberTones(ctx.state);
-  const today = dateInZone(ctx.timeZone);
-  const open = (id: string) => {
-    say(null);
-    setView({ kind: 'member', id });
-  };
-  const row = (m: MemberRecord, status: string) => (
-    <MemberRow
-      member={m}
-      tone={tones.get(m.id) ?? 0}
-      you={m.id === ctx.memberId}
-      linked={linkOf(links, m.id) !== undefined}
-      status={status}
-      onOpen={open}
-    />
-  );
 
-  async function share(group: GroupRow) {
-    const result = await shareGroup(group, t.balances.shareMessage(group.name));
-    say(result === 'copied' ? t.common.linkCopied : null);
-    if (result === 'failed') setProblem(t.members.shareFailed);
-  }
+  const share = () => {
+    shareGroup(group, t.balances.shareMessage(group.name))
+      .then((result) => {
+        say(result === 'copied' ? t.common.linkCopied : null);
+        if (result === 'failed') setProblem(m.shareFailed);
+      })
+      .catch(reportError);
+  };
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
@@ -119,85 +130,66 @@ export function Members() {
         {problem}
       </Notice>
       <ClaimBanner
-        group={session.group}
+        group={group}
         names={names}
         onClaimed={(id) => {
-          chooseMember(session.group.group_id, id).catch(reportError);
+          chooseMember(group.group_id, id).catch(reportError);
           say(t.account.claim.done(names[id] ?? ''));
         }}
       />
       {everyone.length === 1 ? (
         <EmptyState
           icon={<UsersIcon className="icon" />}
-          title={t.members.alone}
+          title={m.alone}
           action={
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => {
-                share(session.group).catch(reportError);
-              }}
-            >
+            <button type="button" className="button button--secondary" onClick={share}>
               {t.common.shareLink}
             </button>
           }
         />
       ) : null}
       <MemberLists
-        everyone={everyone.length}
-        active={active}
-        archived={archived}
-        today={today}
-        row={row}
         ctx={ctx}
-        names={everyone.map((x) => x.data.name)}
+        links={links}
+        onOpen={(id) => {
+          say(null);
+          setView({ kind: 'member', id });
+        }}
         onNotice={say}
         onProblem={setProblem}
       />
-      {accounts ? <SecurityLog group={session.group} names={names} /> : null}
+      {accounts ? <SecurityLog group={group} names={names} /> : null}
       <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );
 }
 
 interface MemberListsProps {
-  everyone: number;
-  active: MemberRecord[];
-  archived: MemberRecord[];
-  today: string;
-  row: (member: MemberRecord, status: string) => ReactNode;
   ctx: ExpenseScreenContext;
-  names: readonly string[];
+  links: MemberLinksResponse;
+  onOpen: (memberId: string) => void;
   onNotice: (message: string | null) => void;
   /** A failure, shown in the page (red) rather than as a toast. */
   onProblem: (message: string) => void;
 }
 
 /** The members, the add row (or the add form in its place), then the archived members. */
-function MemberLists({
-  everyone,
-  active,
-  archived,
-  today,
-  row,
-  ctx,
-  names,
-  onNotice,
-  onProblem,
-}: MemberListsProps) {
-  const m = t.members;
+function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsProps) {
+  const today = dateInZone(ctx.timeZone);
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   // What was typed stays when the form is closed and opened again; a member added clears it.
-  const [draft, setDraft] = useState<Draft>({ name: '', moveIn: today });
+  const [draft, setDraft] = useState({ name: '', moveIn: today });
   const restoring = useTask(notSaved);
-  const filtering = everyone > FILTER_FROM;
+  const { active, archived } = rosterOf(ctx.state);
+  const tones = memberTones(ctx.state);
+  const filtering = active.length + archived.length > FILTER_FROM;
   const filtered = (list: MemberRecord[]) =>
     filtering ? filterByName(list, search, (x) => x.data.name) : list;
   const shown = filtered(active);
   const shownArchived = filtered(archived);
 
-  function restore(member: MemberRecord) {
+  const restore = (member: MemberRecord) => {
     onNotice(null);
     restoring.run(async () => {
       try {
@@ -207,7 +199,26 @@ function MemberLists({
         onProblem(m.archive.restoreFailed);
       }
     });
-  }
+  };
+
+  // One row of the roster (board Members): avatar, name and badges, status; it opens the member.
+  const row = (member: MemberRecord, status: string) => (
+    <ActionRow
+      lead={<MemberAvatar name={member.data.name} index={tones.get(member.id) ?? 0} size="row" />}
+      label={
+        <>
+          {member.data.name}
+          {member.id === ctx.memberId ? <span className="badge">{t.common.you}</span> : null}
+          {linkOf(links, member.id) === undefined ? null : (
+            <span className="badge">{m.linkedBadge}</span>
+          )}
+        </>
+      }
+      sub={status}
+      name={m.manage(member.data.name)}
+      onClick={() => onOpen(member.id)}
+    />
+  );
 
   return (
     <>
@@ -231,7 +242,7 @@ function MemberLists({
         <Rows label={m.listLabel}>
           {shown.map((member) => (
             <li key={member.id} className="split-line">
-              {row(member, statusText(memberStatus(member, today), today))}
+              {row(member, statusText(member, today))}
             </li>
           ))}
         </Rows>
@@ -245,7 +256,7 @@ function MemberLists({
       {adding ? (
         <AddMemberForm
           ctx={ctx}
-          names={names}
+          names={[...active, ...archived].map((x) => x.data.name)}
           draft={draft}
           onDraft={setDraft}
           onNotice={onNotice}
@@ -280,37 +291,6 @@ function MemberLists({
   );
 }
 
-interface MemberRowProps {
-  member: MemberRecord;
-  /** Avatar tone: place in join order. */
-  tone: number;
-  you: boolean;
-  /** Linked to an account (D52). */
-  linked: boolean;
-  status: string;
-  onOpen: (memberId: string) => void;
-}
-
-/** One row of the roster (board Members): avatar, name and badges, status; the row opens the member. */
-function MemberRow({ member, tone, you, linked, status, onOpen }: MemberRowProps) {
-  const name = member.data.name;
-  return (
-    <ActionRow
-      lead={<MemberAvatar name={name} index={tone} size="row" />}
-      label={
-        <>
-          {name}
-          {you ? <span className="badge">{t.common.you}</span> : null}
-          {linked ? <span className="badge">{t.members.linkedBadge}</span> : null}
-        </>
-      }
-      sub={status}
-      name={t.members.manage(name)}
-      onClick={() => onOpen(member.id)}
-    />
-  );
-}
-
 interface Draft {
   name: string;
   moveIn: string;
@@ -318,7 +298,7 @@ interface Draft {
 
 interface AddMemberFormProps {
   ctx: ExpenseScreenContext;
-  /** The names of every member, archived ones too. */
+  /** Every member's, archived ones too. */
   names: readonly string[];
   draft: Draft;
   onDraft: (draft: Draft) => void;
@@ -327,7 +307,7 @@ interface AddMemberFormProps {
   onClose: () => void;
 }
 
-/** Add a member: a name and the day they move in. It opens in place of the add row. */
+/** A name and the day they move in. It opens in place of the add row. */
 function AddMemberForm({
   ctx,
   names,
@@ -337,10 +317,7 @@ function AddMemberForm({
   onAdded,
   onClose,
 }: AddMemberFormProps) {
-  const m = t.members;
   const { name, moveIn } = draft;
-  const setName = (next: string) => onDraft({ ...draft, name: next });
-  const setMoveIn = (next: string) => onDraft({ ...draft, moveIn: next });
   const nameRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const atLimit = names.length >= MAX_MEMBERS_PER_GROUP;
@@ -359,6 +336,7 @@ function AddMemberForm({
       onClose();
     };
   });
+  const nameError = !adding.attempted && name === '' ? null : check.error;
 
   return (
     <form
@@ -368,24 +346,53 @@ function AddMemberForm({
       aria-labelledby="add-member-title"
     >
       <h2 id="add-member-title">{t.common.addAMember}</h2>
-      <NameField
+      <Field
         id="member-name"
-        name={name}
+        label={t.common.name}
         hint={m.add.nameHint}
-        error={!adding.attempted && name === '' ? null : check.error}
-        lookAlike={check.lookAlike}
-        autoFocus
-        inputRef={nameRef}
-        onChange={setName}
-      />
-      <DateField
-        id="member-move-in"
-        label={t.common.moveInDate}
-        error={dateError}
-        value={moveIn}
-        inputRef={dateRef}
-        onChange={setMoveIn}
-      />
+        error={nameError}
+        ask={{ value: name, text: t.common.ask.name }}
+      >
+        {(aria) => (
+          <input
+            ref={nameRef}
+            id="member-name"
+            className="input"
+            value={name}
+            autoComplete="off"
+            autoFocus
+            onChange={(e) =>
+              onDraft({ ...draft, name: stripForbiddenChars(e.target.value, false) })
+            }
+            {...aria}
+            aria-describedby={
+              [aria['aria-describedby'], check.lookAlike === null ? null : 'member-name-lookalike']
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
+          />
+        )}
+      </Field>
+      {check.lookAlike === null ? null : (
+        <Notice tone="warning" id="member-name-lookalike" role="status">
+          {m.add.lookAlike(check.lookAlike)}
+        </Notice>
+      )}
+      <Field id="member-move-in" label={t.common.moveInDate} error={dateError}>
+        {(aria) => (
+          <input
+            ref={dateRef}
+            id="member-move-in"
+            className="input"
+            type="date"
+            min={`${MIN_YEAR}-01-01`}
+            max={`${MAX_YEAR}-12-31`}
+            value={moveIn}
+            onChange={(e) => onDraft({ ...draft, moveIn: e.target.value })}
+            {...aria}
+          />
+        )}
+      </Field>
       <FieldError>{atLimit && m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}</FieldError>
       <Notice tone="error" role="alert">
         {adding.problem && m.add.errorFailed}
@@ -399,5 +406,183 @@ function AddMemberForm({
         </button>
       </div>
     </form>
+  );
+}
+
+interface ImpactStepProps {
+  ctx: ExpenseScreenContext;
+  member: MemberRecord;
+  change: PeriodChange;
+  onBack: () => void;
+  onSaved: (message: string) => void;
+}
+
+function impactOf(state: ProjectionState, memberId: string, change: PeriodChange) {
+  try {
+    return periodChangeImpact(state, memberId, change.periods);
+  } catch (error) {
+    return error instanceof Error ? error : new Error('impact');
+  }
+}
+
+/**
+ * Confirm step of a period change (F06, 04 Algorithms 6.5): the balance that stays and the
+ * expenses that name the member outside the new dates. The log is never rewritten.
+ */
+function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
+  const i = t.members.impact;
+  const today = dateInZone(ctx.timeZone);
+  const saving = useTask<string>(() => t.common.changeNotSaved);
+  const busy = saving.busy || saving.state.kind === 'done';
+  const name = member.data.name;
+  const impact: PeriodChangeImpact | Error = impactOf(ctx.state, member.id, change);
+
+  const save = () =>
+    saving.run(async () => {
+      await changePeriods(ctx, member, change.periods);
+      onSaved(i.saved(name));
+    });
+
+  const date = change.date === null ? '' : formatShortDate(change.date, today);
+  const summary =
+    change.kind === 'rejoin'
+      ? i.rejoins(name, date)
+      : change.date === null
+        ? i.leaveRemoved(name)
+        : i.leaves(name, date);
+
+  if (impact instanceof Error) {
+    return (
+      <section aria-labelledby="screen-title" className="stack members">
+        <PageHeader title={i.title} titleRef={focusOnMount} onBack={onBack} backWithin />
+        <Notice tone="error" role="alert">
+          {rosterMessage(impact)}
+        </Notice>
+        <button type="button" className="button button--secondary" onClick={onBack}>
+          {t.common.goBack}
+        </button>
+      </section>
+    );
+  }
+
+  const newly = impact.flagged.filter((f) => f.wasActive);
+  const earlier = impact.flagged.filter((f) => !f.wasActive);
+  const owes = impact.balance < 0;
+  const amount = formatAmount(Math.abs(impact.balance), ctx.currency);
+
+  const rows = (flags: readonly RosterFlag[]) => (
+    <ul className="card card__rows">
+      {flags.map((f) => {
+        const title = ctx.state.expenses[f.expenseId]?.data.title ?? '?';
+        const roles = joinNames(
+          f.roles.map((r) => (r === 'payer' ? i.rolePayer : i.roleParticipant)),
+        );
+        return (
+          <li key={f.expenseId} className="card__row">
+            {i.flagged(title, formatShortDate(f.expenseDate, today), roles)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  return (
+    <section aria-labelledby="screen-title" className="stack members">
+      <PageHeader title={i.title} titleRef={focusOnMount} onBack={onBack} backWithin />
+      <p>{summary}</p>
+
+      {impact.leavesWithBalance ? (
+        <Notice tone="warning" role="status">
+          {owes ? i.owes(name, amount) : i.owed(name, amount)}
+        </Notice>
+      ) : null}
+
+      {impact.flagged.length === 0 ? (
+        <p>{i.none}</p>
+      ) : (
+        <>
+          {newly.length > 0 ? (
+            <section aria-labelledby="impact-new" className="stack">
+              <h2 id="impact-new">{i.newlyOutside(name)}</h2>
+              {rows(newly)}
+            </section>
+          ) : null}
+          {earlier.length > 0 ? (
+            <section aria-labelledby="impact-earlier" className="stack">
+              <h2 id="impact-earlier">{i.alreadyOutside(name)}</h2>
+              {rows(earlier)}
+            </section>
+          ) : null}
+          <p className="field__hint">{i.historyNote}</p>
+        </>
+      )}
+
+      <Notice tone="error" role="alert">
+        {saving.problem}
+      </Notice>
+      <div className="button-row">
+        <button type="button" className="button" disabled={busy} onClick={save}>
+          {busy ? t.common.saving : i.confirm}
+        </button>
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>
+          {t.common.goBack}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Account activity of the group (D52), newest first. Every link holder sees it, so no admin action
+ * is hidden. Loaded on request only.
+ */
+function SecurityLog(props: { group: GroupRow; names: Readonly<Record<string, string>> }) {
+  const { group, names } = props;
+  const l = t.account.log;
+  const [entries, setEntries] = useState<SecurityLogEntry[] | null>(null);
+  const loading = useTask(notSaved);
+
+  const load = () =>
+    loading.run(async () => {
+      setEntries(await readSecurityLog(group));
+    });
+
+  const nameOf = (id: string | null, fallback: string) =>
+    id === null ? fallback : (names[id] ?? t.common.someone);
+
+  return (
+    <section aria-labelledby="security-log-title" className="stack">
+      <h2 id="security-log-title">{l.heading}</h2>
+      <Notice tone="error" role="alert">
+        {loading.problem && l.failed}
+      </Notice>
+      {entries === null ? (
+        <button
+          type="button"
+          className="button button--secondary"
+          disabled={loading.busy}
+          onClick={load}
+        >
+          {l.show}
+        </button>
+      ) : entries.length === 0 ? (
+        <p className="field__hint">{l.empty}</p>
+      ) : (
+        <ul className="card__rows">
+          {entries.map((e) => (
+            <li key={e.id} className="card__row">
+              <span className="field__hint">{e.on}</span>{' '}
+              {l.kinds[e.kind](
+                nameOf(
+                  e.actor_member_id,
+                  e.kind === 'reset_done' ? t.common.balance : t.common.someone,
+                ),
+                nameOf(e.member_id, t.common.someone),
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

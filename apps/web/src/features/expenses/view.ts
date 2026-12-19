@@ -15,39 +15,34 @@ export interface ExpenseRow {
   id: string;
   title: string;
   date: string;
-  /** Signed minor units in the expense currency. Negative is a refund. */
+  /** Signed minor units; negative is a refund. */
   amount: number;
   currency: string;
-  /** Signed minor units in the group currency. Equal to `amount` for the group currency. */
+  /** Signed minor units in the group currency. */
   baseAmount: number;
-  /** The group currency. */
   baseCurrency: string;
-  /** True while the rate is a provisional rate from an offline device (D13). */
+  /** A provisional rate from an offline device (D13). */
   provisional: boolean;
   refund: boolean;
-  /** Names of the payers, the one who paid most first. */
+  /** The one who paid most first; `payerIds` in the same order. */
   payerNames: string[];
-  /** IDs of the payers, in the same order as `payerNames`. */
   payerIds: string[];
-  /** The stored category ID. */
   categoryId: string;
-  /** Stored ID of the parent when the category is a sub-category (D37), else null. */
+  /** The parent of a sub-category (D37). */
   categoryParentId: string | null;
-  /** The share of the given member, or null when that member is not in the split. */
+  /** Null when the member is not in the split. */
   yourShare: number | null;
-  /** Icon and name of the category. */
   category: CategoryDisplay;
   /** The category tile: tone and line icon (gap 53). */
   tile: CategoryVisual;
-  /** True while the last change waits in the outbox. */
+  /** The last change waits in the outbox. */
   pending: boolean;
-  /** The recurring bill that made this expense, or null for a manual expense. */
   recurringBillId: string | null;
   /** A run of a varying bill that counts its estimate until the real bill is put in (16 Dec). */
   estimate: boolean;
-  /** True for an item split with a line that has no member: it counts 0 until all are assigned. */
+  /** An item split with a line nobody has: it counts 0 until all are assigned. */
   openReceipt: boolean;
-  /** Linked refunds of this expense (D39): `full`, `partial`, or null when there is none. */
+  /** Linked refunds (D39). */
   refunded: 'full' | 'partial' | null;
   /** Receipt lines of an item split (gap 65): all, those you are on, those nobody is on. */
   items: { total: number; mine: number; unassigned: number } | null;
@@ -145,14 +140,13 @@ export function listExpenseRows(state: ProjectionState, memberId: string): Expen
     .map((e) => toRow(state, e, memberId));
 }
 
-/** Icon and name of a stored category ID. Unknown IDs show as "Other". */
 export interface CategoryDisplay {
   icon: string;
-  /** The name; for a sub-category, its parent and its name ("Utilities › Water", D37). */
+  /** For a sub-category, its parent and its name ("Utilities › Water", D37). */
   label: string;
-  /** Name of the top-level category: the parent of a sub-category, else the category itself. */
+  /** The parent of a sub-category, else the category itself. */
   topLabel: string;
-  /** Name of the sub-category, or '' for a top-level category. */
+  /** '' for a top-level category. */
   subLabel: string;
 }
 
@@ -176,18 +170,15 @@ export function categoryDisplay(
   };
 }
 
-/** The receipt list saved on an expense that is not split by items (shown on its detail). */
 export interface SavedItemList {
-  /** The lines, in receipt order. */
   lines: Item[];
-  /** Discount, tax, service, and tip rows that are above 0. */
+  /** Discount, tax, service and tip rows above 0. */
   charges: Item[];
 }
 
 /**
  * The saved list of an expense split another way than by items (a scanned receipt split
- * equally), or null: an item split shows its lines through the split, and most expenses have
- * no list.
+ * equally); an item split shows its lines through the split.
  */
 export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null {
   if (data.split.method === 'item' || data.items.length === 0) return null;
@@ -197,7 +188,7 @@ export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null
   };
 }
 
-/** A payment between two members, as a row of the Expenses list (mirrored row, 16 Dec pick B). */
+/** A payment between two members, as a row of the Expenses list (16 Dec pick B). */
 export interface PaymentRow {
   id: string;
   date: string;
@@ -205,17 +196,15 @@ export interface PaymentRow {
   toId: string;
   fromName: string;
   toName: string;
-  /** Minor units in the payment currency, above 0. */
+  /** Minor units, above 0. */
   amount: number;
   currency: string;
-  /** Minor units in the group currency. */
   baseAmount: number;
   baseCurrency: string;
-  /** True while the rate is a provisional rate from an offline device (D13). */
+  /** A provisional rate from an offline device (D13). */
   provisional: boolean;
-  /** The given member's side of the payment, or null when it is between two others. */
+  /** The given member's side, or null when it is between two others. */
   yourSide: 'paid' | 'got' | null;
-  /** True while the last change waits in the outbox. */
   pending: boolean;
 }
 

@@ -1,6 +1,6 @@
 import { compareMemberIds } from '../money/allocate';
 import { MONEY_MAX_ABS } from '../money/limits';
-import { SplitError } from './errors';
+import { SplitError, type SplitErrorCode } from './errors';
 import type { ResolvedSplitContext, SplitContext } from './types';
 
 export function resolveContext(context: SplitContext): ResolvedSplitContext {
@@ -30,21 +30,40 @@ export function assertMinorAmount(
   }
 }
 
-/** Throws unless `total` is a non-zero amount in range (section 2.3, EXPENSE_ZERO). */
+/** Throws unless `total` is a non-zero amount in range (section 2.3). */
 export function assertExpenseTotal(total: number): void {
   assertMinorAmount(total, 'total');
   if (total === 0) throw new SplitError('EXPENSE_ZERO', 'expense total is 0');
 }
 
-/** True when `value` is 0 or has the sign of `total` (sections 2.3 and 2.6). */
-export function hasSignOf(value: number, total: number): boolean {
-  return value === 0 || value > 0 === total > 0;
+/**
+ * Each line is valid minor units with the sign of `total` or 0 (sections 2.3, 2.6). With
+ * `sumCode`, the lines must also sum exactly to `total`.
+ */
+export function assertSignedLines(
+  lines: readonly { member_id: string; amount: number }[],
+  total: number,
+  what: string,
+  sumCode?: SplitErrorCode,
+): void {
+  for (const line of lines) {
+    assertMinorAmount(line.amount, what, line.member_id);
+    if (line.amount !== 0 && line.amount > 0 !== total > 0) {
+      throw new SplitError(
+        'SIGN_MISMATCH',
+        `${what} ${line.amount} of ${line.member_id} does not have the sign of ${total}`,
+        line.member_id,
+      );
+    }
+  }
+  if (sumCode === undefined) return;
+  const sum = exactSum(lines.map((l) => l.amount));
+  if (sum !== BigInt(total)) {
+    throw new SplitError(sumCode, `${what}s sum to ${sum}, not ${total}`);
+  }
 }
 
-/**
- * Throws DUPLICATE_MEMBER or UNKNOWN_MEMBER for a list of member IDs.
- * `kind` names the list in messages, such as "participant" or "payer".
- */
+/** Throws DUPLICATE_MEMBER or UNKNOWN_MEMBER; `kind` names the list in messages. */
 export function assertMembers(
   ids: readonly string[],
   context: ResolvedSplitContext,
@@ -66,7 +85,7 @@ export function exactSum(values: readonly number[]): bigint {
   return sum;
 }
 
-/** Returns a copy of `lines` in canonical member order (G5), with negative zero made 0. */
+/** A copy of `lines` in canonical member order (G5), with negative zero made 0. */
 export function canonicalLines<T extends { member_id: string; amount: number }>(
   lines: readonly T[],
 ): T[] {

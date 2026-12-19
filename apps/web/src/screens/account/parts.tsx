@@ -1,6 +1,12 @@
 import { formatRecoveryCode } from '@balance/schema';
 import { ActionRow, Card, Rows } from '../../components/Card';
-import { AlertCircleIcon, CopyIcon, DownloadIcon } from '../../components/icons';
+import {
+  AlertCircleIcon,
+  CopyIcon,
+  DownloadIcon,
+  Icon,
+  type IconProps,
+} from '../../components/icons';
 import { accountProblem, type AccountProblem } from '../../features/account/account';
 import { useTask } from '../../features/layout/task';
 import { notSaved } from '../../features/layout/submit';
@@ -8,18 +14,14 @@ import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
-/** The views of the account screen (D52). */
+/**
+ * The views of the account screen (D52). Scan: a pairing code when signed out, a device code when
+ * signed in; show: the other way round; approve a scanned device code: signed in only.
+ */
 export type AccountView =
-  | { kind: 'home' }
-  /** Scan or type a code: a pairing code when signed out, a device code when signed in. */
-  | { kind: 'scan' }
-  /** Show a code: a device code when signed out, a pairing code when signed in. */
-  | { kind: 'show' }
-  | { kind: 'recover' }
-  /** Approve the device of a scanned device code. Signed in only. */
-  | { kind: 'approve'; code: string };
+  { kind: 'home' | 'scan' | 'show' | 'recover' } | { kind: 'approve'; code: string };
 
-/** The text of each problem. `code` is a wrong recovery code unless the screen says otherwise. */
+/** `code` is a wrong recovery code unless the screen says otherwise. */
 export function problemText(problem: AccountProblem): string {
   const { errors: e, recover, passkeys, offline, sso } = t.account;
   const texts: Record<AccountProblem, string> = {
@@ -38,10 +40,7 @@ export function problemText(problem: AccountProblem): string {
   return texts[problem];
 }
 
-/**
- * Runs one account step at a time: `busy` while it runs, and the problem of the last failed step.
- * `codeText` replaces the text of a wrong or used code, which each place words its own way.
- */
+/** One account step at a time, and its problem. `codeText` words a wrong or used code. */
 export function useStep(codeText?: string | null) {
   const step = useTask(accountProblem);
   const { busy, problem } = step;
@@ -66,7 +65,7 @@ export function useStep(codeText?: string | null) {
   };
 }
 
-/** Copies a text: `copied` once it worked, `failed` when the browser refused. */
+/** `copied` once it worked, `failed` when the browser refused. */
 export function useCopy() {
   const copying = useTask(notSaved);
   const state =
@@ -75,7 +74,6 @@ export function useCopy() {
   return { state, copy };
 }
 
-/** Saves the recovery code as a small text file. */
 function saveToDevice(code: string) {
   const url = URL.createObjectURL(new Blob([`${code}\n`], { type: 'text/plain' }));
   const link = document.createElement('a');
@@ -127,5 +125,26 @@ export function RecoveryCodeView({ code, onDone }: { code: string; onDone: () =>
         </button>
       </div>
     </>
+  );
+}
+
+/** Show a code: a QR code (Lucide "qr-code", ISC). Not in components/icons, which ships on start. */
+export function QrCodeIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="3" y="3" width="5" height="5" rx="1" />
+      <rect x="16" y="3" width="5" height="5" rx="1" />
+      <rect x="3" y="16" width="5" height="5" rx="1" />
+      <path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1" />
+    </Icon>
+  );
+}
+
+/** A computer (Lucide "laptop", ISC). */
+export function LaptopIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16" />
+    </Icon>
   );
 }

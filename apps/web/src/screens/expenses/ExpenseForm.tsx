@@ -1,34 +1,33 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react';
 import type { ExpenseRecord } from '@balance/core';
 import { Navigate, useLocation, useNavigate, useParams } from '../../app/router';
-import { saveLastCurrency } from '../../features/currency/last';
 import type { ExpenseDraft } from '../../features/expenses/expense-draft';
-import { amountToInputText } from '../../features/expenses/format';
 import {
   changeDraftDate,
   changeDraftSplit,
   changeFormCurrency,
   chooseDraftPreset,
+  discardFormPhotos,
+  itemsDone,
   patchDraft,
+  saveExpenseForm,
+  saveFailureOf,
   startForm,
   withItems,
   type DraftRules,
 } from '../../features/expenses/form-draft';
-import { discardFormPhotos, saveFailureOf } from '../../features/expenses/form-save';
 import { memberTones, membersForSplit } from '../../features/expenses/members';
 import type { SplitDraft } from '../../features/expenses/split-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { navigateUp } from '../../features/navigation/up';
 import { loadLazyCopy } from '../../i18n';
 import { FIELD_IDS } from '../../components/form/field-ids';
-import { firstProblemId } from './expense-form-model';
 import { ExpenseFormPage } from './ExpenseFormPage';
 import { focusField } from '../../components/form/fields';
-import { saveForm, useFormFacts } from './form-facts';
+import { firstProblemId, useFormFacts } from './form-model';
 import { NotFound } from './NotFound';
 import type { ScanStep } from './scan-step';
 
-// The full split editor (behind "Add a person" and an item split's Edit) loads when first opened.
 // Assign items (board ScanManual) loads when first opened.
 const ItemsView = lazy(() =>
   loadLazyCopy()
@@ -48,10 +47,7 @@ export function AddExpense() {
   return <ExpenseForm ctx={ctx} />;
 }
 
-/**
- * Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): to change it, delete
- * it and refund again, so the route shows its detail.
- */
+/** Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): its detail shows. */
 export function EditExpense() {
   const { expenseId = '' } = useParams();
   const ctx = useExpenseScreenContext();
@@ -64,19 +60,19 @@ export function EditExpense() {
   return <ExpenseForm key={record.id} ctx={ctx} expense={record} />;
 }
 
-interface ExpenseFormProps {
-  ctx: ExpenseScreenContext;
-  /** The saved expense when editing. */
-  expense?: ExpenseRecord;
-  /** The form as the last step of a scan. */
-  scan?: ScanStep;
-}
-
 /**
- * Add or edit expense (board AddExpense). Assign items and New category are views over it. As
- * `ScanExpenseForm`, Add expense as the last step of a scan (board ScanItemsForm).
+ * Add or edit expense (board AddExpense); Assign items and New category are views over it. As
+ * `ScanExpenseForm`, the last step of a scan (board ScanItemsForm).
  */
-export function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
+function ExpenseForm({
+  ctx,
+  expense,
+  scan,
+}: {
+  ctx: ExpenseScreenContext;
+  expense?: ExpenseRecord;
+  scan?: ScanStep;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState(() =>
@@ -103,8 +99,6 @@ export function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
   };
   const draftTo = (change: (draft: ExpenseDraft) => ExpenseDraft) =>
     setForm((f) => ({ ...f, draft: change(f.draft) }));
-  const patch = (change: Partial<ExpenseDraft>) => draftTo((d) => patchDraft(d, change, rules));
-  const changeSplit = (split: SplitDraft) => draftTo((d) => changeDraftSplit(d, split));
   // The items total becomes the amount when none is typed, and on a scanned or saved receipt, whose
   // amount is its items (I14). A typed amount waits for the items to reach it (board ScanManual).
   const amountFollowsItems =
@@ -133,16 +127,8 @@ export function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
         draftTo((d) => withItems(d, split, receipt, rules));
       }}
       onDone={() => {
-        if (inline) return;
-        const receipt = evaluation.split.receiptTotal;
-        setForm((f) => ({
-          ...f,
-          view: { kind: 'form' },
-          draft:
-            amountFollowsItems && receipt !== null && receipt > 0
-              ? patchDraft(f.draft, { amount: amountToInputText(receipt, f.currency) }, rules)
-              : f.draft,
-        }));
+        const receipt = amountFollowsItems ? evaluation.split.receiptTotal : null;
+        if (!inline) setForm((f) => itemsDone(f, receipt, rules));
       }}
     />
   );
@@ -175,10 +161,10 @@ export function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
       scan={scan}
       itemsInline={facts.deskForm ? items(true) : undefined}
       onForm={setForm}
-      onPatch={patch}
+      onPatch={(change) => draftTo((d) => patchDraft(d, change, rules))}
       onDate={(date) => draftTo((d) => changeDraftDate(d, date, rules))}
       onPreset={(id) => draftTo((d) => chooseDraftPreset(d, id, rules))}
-      onSplit={changeSplit}
+      onSplit={(split) => draftTo((d) => changeDraftSplit(d, split))}
       onCurrency={(code) => setForm((f) => changeFormCurrency(f, code, rules))}
       onSave={async (target) => {
         setForm((f) => ({ ...f, attempted: true, save: 'idle' }));
@@ -189,8 +175,8 @@ export function ExpenseForm({ ctx, expense, scan }: ExpenseFormProps) {
         }
         setForm((f) => ({ ...f, save: 'saving' }));
         try {
-          const to = await saveForm(ctx, form, { expense, scan, facts });
-          saveLastCurrency(ctx.groupId, form.currency);
+          const { evalCtx, rateReady: rate } = facts;
+          const to = await saveExpenseForm(ctx, form, { expense, keep: scan?.keep, evalCtx, rate });
           scan?.onSaved();
           navigateUp(navigate, to);
         } catch (error) {

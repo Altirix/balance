@@ -4,15 +4,7 @@ import { buildEnvelope, type EventAuthor, todayOf } from '../../group/events';
 import { queueEvent, type Who, saveMember } from '../../group/queue';
 import type { ReadyRate } from '../expenses/rate-draft';
 
-/** A payment in another currency than the group currency (F04): its rate and base amount. */
-interface ForeignPayment {
-  currency: string;
-  rate: ReadyRate;
-  /** `convertMinor(amount, rate)` in base minor units (BASE_MATCHES_RATE). */
-  baseAmount: number;
-}
-
-export type SettlementChange =
+type SettlementChange =
   | {
       kind: 'created';
       id?: string;
@@ -21,33 +13,28 @@ export type SettlementChange =
       /** Minor units of `foreign.currency`, else of the group currency. */
       amount: number;
       date: string;
-      foreign?: ForeignPayment;
+      /** Paid in another currency (F04); `baseAmount` is `convertMinor(amount, rate)`. */
+      foreign?: { currency: string; rate: ReadyRate; baseAmount: number };
     }
-  | {
-      kind: 'updated';
-      record: SettlementRecord;
-      amount: number;
-      /** A new settled date. Only for a payment in the group currency, whose rate is 1. */
-      date?: string;
-    }
+  /** `date` only for a payment in the group currency, whose rate is 1. */
+  | { kind: 'updated'; record: SettlementRecord; amount: number; date?: string }
   | { kind: 'deleted'; record: SettlementRecord };
 
 /**
- * The event of a payment change (docs/04 section 5.1). A new payment in the group currency has
- * rate 1; in another currency it carries the rate, its source and date, and the base amount. A
- * new amount keeps the stored rate and converts again. A deleted payment stays in the log (D05).
+ * The event of a payment change (docs/04 section 5.1). A foreign payment carries its rate, source,
+ * date and base amount; a new amount keeps the stored rate and converts again. A deleted payment
+ * stays in the log (D05).
  */
 export function settlementEvent(
   author: EventAuthor,
   baseCurrency: string,
   change: SettlementChange,
 ): ClientEvent {
-  const base = { entity_type: 'settlement' };
   if (change.kind === 'created') {
     const { foreign: f, amount } = change;
     return ClientEvent.parse({
       ...buildEnvelope(author, change.id ?? newId(), 0),
-      ...base,
+      entity_type: 'settlement',
       type: 'settlement.created',
       payload: {
         from_member_id: change.from,
@@ -69,7 +56,10 @@ export function settlementEvent(
     });
   }
   const { record } = change;
-  const envelope = { ...buildEnvelope(author, record.id, record.version), ...base };
+  const envelope = {
+    ...buildEnvelope(author, record.id, record.version),
+    entity_type: 'settlement',
+  };
   if (change.kind === 'deleted') {
     return ClientEvent.parse({ ...envelope, type: 'settlement.deleted', payload: {} });
   }
@@ -89,7 +79,7 @@ export function settlementEvent(
   });
 }
 
-/** Queue a payment change. A new payment gets today's date in the group time zone. */
+/** Queues a payment change. A new payment gets today's date in the group time zone. */
 export async function saveSettlement(
   who: Who,
   change: SettlementChange | Omit<Extract<SettlementChange, { kind: 'created' }>, 'date'>,
@@ -103,7 +93,7 @@ export async function saveSettlement(
   );
 }
 
-/** Save a member's full list of payment details: `member.updated`; the name stays. */
+/** Saves a member's full list of payment details: `member.updated`; the name stays. */
 export async function saveHandles(
   who: Who,
   member: MemberRecord,

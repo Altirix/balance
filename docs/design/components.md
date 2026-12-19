@@ -50,7 +50,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 47 files: components (3), screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (8), screens/export (2), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 44 files: components (3), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (2), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `RowGroup`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/More.tsx, screens/account (2), screens/export, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/account (2), screens/export, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 41 files: components, screens/account (5), screens/balances, screens/categories (2), screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components, screens/account (4), screens/balances, screens/categories (2), screens/create-group, screens/expenses (6), screens/export (2), screens/import (5), screens/members (3), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: components, screens/account (4), screens/balances, screens/expenses (5), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 21 files: components, screens/account (3), screens/balances, screens/expenses (5), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -207,7 +207,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 19 files: screens/account (2), screens/categories, screens/create-group, screens/expenses (4), screens/members (4), screens/presets (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -242,7 +242,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 ### `NavRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/More.tsx, screens/export, screens/members, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/export, screens/members, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -258,7 +258,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 11 files: screens/account (4), screens/export, screens/members (3), screens/pay, screens/scan, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/scan, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -276,7 +276,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 ### `InfoRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/More.tsx, screens/export, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 2 files: screens/export, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -343,7 +343,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 5 files: components, screens/expenses (2), screens/receipt-pictures, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 4 files: components, screens/expenses, screens/receipt-pictures, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -457,7 +457,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (5), screens/export, screens/members, screens/receipt-assign (3), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/activity, screens/balances (5), screens/expenses (5), screens/export, screens/members, screens/receipt-assign (3), screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -501,7 +501,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 7 files: components, screens/categories, screens/members (3), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: components, screens/categories, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -521,7 +521,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `Field`
 
-[components/Field.tsx](../../apps/web/src/components/Field.tsx). 2 files: screens/members (2).
+[components/Field.tsx](../../apps/web/src/components/Field.tsx). 1 files: screens/members.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -596,7 +596,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 7 files: components, screens/categories, screens/members (3), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: components, screens/categories, screens/members (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -661,7 +661,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 47 files: components (3), screens/account (5), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (6), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (3), screens/account (5), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -673,7 +673,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `FieldError`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 13 files: features/retention, screens/balances (2), screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 12 files: features/retention, screens/balances, screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -755,7 +755,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 46 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (4), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -885,7 +885,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 12 files: screens/account (2), screens/balances, screens/expenses, screens/export, screens/members (2), screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 10 files: screens/account, screens/balances, screens/expenses, screens/export, screens/members, screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |

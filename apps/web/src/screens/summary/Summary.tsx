@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { ProjectionState } from '@balance/core';
 import type { Summary as SummaryResult, SummaryRange } from '@balance/core';
 import { useGroupState } from '../../features/expenses/state';
 import { formatAmount } from '../../features/currency/format';
@@ -14,6 +15,8 @@ import {
   shapeOf,
   spanLine,
   askedView,
+  crumbOf,
+  formatDayShort,
   isPresetKey,
   type RangeKey,
   type SummaryView,
@@ -28,16 +31,11 @@ import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { TabBack } from '../../components/TabBack';
 import { EmptyState } from '../../components/EmptyState';
-import { ChartIcon } from '../../components/icons';
+import { ChartIcon, ChevronRightIcon, CloseIcon } from '../../components/icons';
 import { PeriodControl } from '../../components/PeriodControl';
 import { CategoryBars } from './CategoryBars';
-import { CustomRange } from './CustomRange';
-import { DayExpenses } from './DayExpenses';
+import { DayExpenses, MemberRows, MonthBars, WeekBars } from './Cards';
 import { DayHeat } from './DayHeat';
-import { MemberRows } from './MemberRows';
-import { MonthBars } from './MonthBars';
-import { SummaryCrumbs } from './SummaryCrumbs';
-import { WeekBars } from './WeekBars';
 import { swapContent } from '../../app/screen-move';
 import '../../styles/summary.css';
 
@@ -45,6 +43,11 @@ import '../../styles/summary.css';
 const SUMMARY_KEYS: readonly RangeKey[] = ['thisMonth', 'thisYear', 'all', 'custom'];
 
 const START: SummaryView = { kind: 'preset', key: 'thisMonth' };
+
+const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
+
+type Custom = Extract<SummaryView, { kind: 'custom' }>;
+type End = 'from' | 'to';
 
 /**
  * Summary tab (F15, D23; boards Summaries, SummaryYearCompact, SummaryMonthOpened,
@@ -254,4 +257,124 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
 /** By category and By member: in the side column on a wide window (board DesktopSummary). */
 function SideOnWide({ wide, children }: { wide: boolean; children: ReactNode }) {
   return wide ? <Side>{children}</Side> : children;
+}
+
+interface SummaryCrumbsProps {
+  trail: readonly SummaryView[];
+  today: string;
+  /** Goes back to the step at `index` of the trail. */
+  onStep: (index: number) => void;
+  /** Closes the opened views: back to the period control. */
+  onClose: () => void;
+}
+
+/**
+ * The breadcrumb that replaces the period control on an opened month, week or day (gap 98, C2;
+ * boards SummaryMonthOpened, SummaryWeekOpened, SummaryDayOpened): × closes, earlier steps are
+ * chips that go back to them, and the current step is dark. The path is how you got there.
+ */
+function SummaryCrumbs({ trail, today, onStep, onClose }: SummaryCrumbsProps) {
+  const s = t.summary;
+  const last = trail.length - 1;
+  const list = useRef<HTMLOListElement>(null);
+  // A path wider than the screen scrolls so the current step shows.
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (el !== null) el.scrollLeft = el.scrollWidth;
+  }, [trail]);
+  return (
+    <nav className="crumbs" aria-label={s.crumbs}>
+      <button type="button" className="crumbs__close" aria-label={s.crumbsClose} onClick={onClose}>
+        <CloseIcon className="icon" />
+      </button>
+      <ol ref={list} className="crumbs__list">
+        {trail.map((view, index) => {
+          const label = crumbOf(view, today);
+          return (
+            // A step opens inside the one before: each view is in the trail once.
+            <li key={JSON.stringify(view)} className="crumbs__item">
+              {index > 0 ? <ChevronRightIcon className="icon crumbs__sep" /> : null}
+              {index === last ? (
+                <span className="crumbs__step crumbs__step--current" aria-current="page">
+                  {label}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="crumbs__step"
+                  aria-label={s.backTo(label)}
+                  onClick={() => onStep(index)}
+                >
+                  {label}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * From and To under the period control (board SummaryCustom). Each box shows its day and opens
+ * the app's date sheet (board AddExpenseDate) titled like the box. The range stays in order: a
+ * From after To moves To, and back.
+ */
+function CustomRange({
+  view,
+  today,
+  state,
+  onChange,
+}: {
+  view: Custom;
+  today: string;
+  state: ProjectionState;
+  onChange: (next: Custom) => void;
+}) {
+  const uid = useId();
+  const [open, setOpen] = useState<End | null>(null);
+  const set = (end: End, value: string) => {
+    const next = { ...view, [end]: value };
+    if (next.from > next.to) {
+      if (end === 'from') next.to = value;
+      else next.from = value;
+    }
+    onChange(next);
+  };
+  return (
+    <div className="summary-custom">
+      {(['from', 'to'] as const).map((end) => (
+        // Named "From" or "To", like the form's date rows; the day is read as its description.
+        <button
+          key={end}
+          type="button"
+          className="summary-custom__box"
+          aria-haspopup="dialog"
+          aria-labelledby={`${uid}-${end}`}
+          aria-describedby={`${uid}-${end}-day`}
+          onClick={() => setOpen(end)}
+        >
+          <span id={`${uid}-${end}`} className="summary-custom__label">
+            {t.common[end]}
+          </span>
+          <span id={`${uid}-${end}-day`} className="summary-custom__value">
+            {formatDayShort(view[end])}
+          </span>
+        </button>
+      ))}
+      {open === null ? null : (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={view[open]}
+            today={today}
+            state={state}
+            title={t.common[open]}
+            onUse={(day) => set(open, day)}
+            onClose={() => setOpen(null)}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
 }

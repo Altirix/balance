@@ -1,19 +1,19 @@
 import { setActiveGroupId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
-import { getDb, groupRange, type BalanceDb } from '../../db/store';
+import { getDb, groupRange, type BalanceDb, type GroupRow } from '../../db/store';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../settlements/model';
 
-/** One group on this device, as the returning start screen lists it (board LandingReturning). */
+/** One group on this device (board LandingReturning). */
 export interface DeviceGroup {
   groupId: string;
   name: string;
   currency: string;
   people: number;
-  /** The member's balance in base minor units, or null before "Who are you". */
+  /** Base minor units; null before "Who are you". */
   amount: number | null;
   direction: Direction | null;
-  /** Time of the newest change in the group (`client_ts`), or null for an empty log. */
+  /** `client_ts` of the newest change; null for an empty log. */
   lastActivity: string | null;
 }
 
@@ -28,10 +28,7 @@ async function lastActivity(groupId: string, db: BalanceDb): Promise<string | nu
   return times.sort().at(-1) ?? null;
 }
 
-async function readGroup(
-  row: { group_id: string; name: string; base_currency: string; selected_member_id: string | null },
-  db: BalanceDb,
-): Promise<DeviceGroup> {
+async function readGroup(row: GroupRow, db: BalanceDb): Promise<DeviceGroup> {
   const [state, last] = await Promise.all([
     loadState(row.group_id, db),
     lastActivity(row.group_id, db),
@@ -51,20 +48,19 @@ async function readGroup(
   };
 }
 
-/**
- * Every group on this device, newest activity first. A row that a join is still filling in (no
- * name yet) is left out. Undefined for the first moment.
- */
-async function readDeviceGroups(db: BalanceDb = getDb()): Promise<DeviceGroup[]> {
-  const rows = (await db.groups.toArray()).filter((g) => g.name !== '');
-  const groups = await Promise.all(rows.map((row) => readGroup(row, db)));
-  return groups.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''));
-}
-
-/** Every group on this device, live, for the returning start screen. */
+/** Newest activity first, live. A row a join is still filling in (no name yet) is left out. */
 export function useDeviceGroups(): DeviceGroup[] | undefined {
-  return useLiveQuery(() => readDeviceGroups(), [], undefined);
+  return useLiveQuery(
+    async () => {
+      const db = getDb();
+      const rows = (await db.groups.toArray()).filter((g) => g.name !== '');
+      const groups = await Promise.all(rows.map((row) => readGroup(row, db)));
+      return groups.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''));
+    },
+    [],
+    undefined,
+  );
 }
 
-/** Makes a group of this device the open one; the group screens then show it. */
+/** The group screens then show this group. */
 export const openGroup = (groupId: string): Promise<void> => setActiveGroupId(groupId);

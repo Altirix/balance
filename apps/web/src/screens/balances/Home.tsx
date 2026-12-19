@@ -1,46 +1,47 @@
 import { Suspense, useState, type ReactNode } from 'react';
+import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { partOnUse } from '../../app/lazy';
+import { Link, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
-import { TabBack } from '../../components/TabBack';
-import { EXACT_MEMBER_LIMIT } from '@balance/core';
-import { Link, useSearchParams } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
 import { ScreenBar, Side } from '../../components/HeaderSlot';
-import { CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
+import { ChevronRightIcon, CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { TabBack } from '../../components/TabBack';
 import { formatAmount, formatSigned } from '../../features/currency/format';
+import { useWide } from '../../features/layout/wide';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
-import type { BalanceRow, BalanceView } from '../../features/settlements/model';
-import { useWide } from '../../features/layout/wide';
+import {
+  inviteLinkOf,
+  shareGroup,
+  useGroupView,
+  type GroupView,
+} from '../../features/settlements/group-view';
 import { formatShortDate } from '../../group/format';
-import { useGroupView, type GroupView } from '../../features/settlements/group-view';
-import { inviteLinkOf, shareGroup } from '../../features/settlements/invite';
 import { loadLazyCopy, t } from '../../i18n';
 import { PaymentDetail, PaymentList } from './Payments';
 import { MyTransfer, OtherLine, settlePath } from './shared';
-import { ChevronRightIcon } from '../../components/icons';
-import { MemberAvatar } from '../../components/MemberAvatar';
 import '../../styles/balances.css';
 
+const s = t.balances;
 /** Groups of this many members or fewer show every balance row; bigger ones show this many. */
 const SHOWN_ROWS = 5;
 /** Transfers between others on the card before "and N more" (board BalancesSquare). */
 const OTHERS_SHOWN = 2;
 
-// The side column of a wide window, loaded only there (board Desktop).
-const desktop = () => loadLazyCopy().then(() => import('./Desktop'));
-// Fetched with this screen, so a move to Balances draws them, not a gap where they come later.
-const DeskSide = partOnUse(async () => ({ default: (await desktop()).DeskSide }));
+// The side column of a wide window and the Recently card, fetched with this screen so a move to
+// Balances draws them, not a gap where they come later. A failed fetch is tried again on draw.
+const desk = () => loadLazyCopy().then(() => import('./Desktop'));
+const DeskSide = partOnUse(async () => ({ default: (await desk()).DeskSide }));
 const Recently = partOnUse<{ g: GroupView }>(() =>
   loadLazyCopy()
     .then(() => import('./Recently'))
     .then((part) => ({ default: part.Recently })),
 );
-// A failed fetch is tried again when the part draws.
 DeskSide.preload().catch(() => undefined);
-// A failed fetch is tried again when the part draws.
 Recently.preload().catch(() => undefined);
 
 /**
@@ -51,23 +52,19 @@ Recently.preload().catch(() => undefined);
 export function GroupHome() {
   const g = useGroupView();
   const [params] = useSearchParams();
-  if (g === null) {
-    return <LoadingScreen title={t.common.balances} text={t.balances.loading} />;
-  }
+  if (g === null) return <LoadingScreen title={t.common.balances} text={s.loading} />;
   const paymentId = params.get('payment');
   if (paymentId !== null) return <PaymentDetail g={g} id={paymentId} />;
   return <HomeBody g={g} />;
 }
 
 function HomeBody({ g }: { g: GroupView }) {
-  const s = t.balances;
   const { view, group } = g;
   const [shareNote, setShareNote] = useState<string | null>(null);
   const open = openReceiptIds(g.state);
   const fresh = view.expenses.length === 0 && view.payments.length === 0;
   const wide = useWide();
-
-  function share() {
+  const share = () => {
     shareGroup(group, s.shareMessage(group.name)).then(
       (result) =>
         setShareNote(
@@ -75,8 +72,21 @@ function HomeBody({ g }: { g: GroupView }) {
         ),
       () => setShareNote(s.shareFailed),
     );
-  }
-
+  };
+  const transfers = (
+    <>
+      {fresh ? (
+        <InviteCard link={inviteLinkOf(group)} />
+      ) : view.transfers.length === 0 ? (
+        <SettledCard g={g} />
+      ) : (
+        <YourTransfers g={g} />
+      )}
+      {view.method === 'greedy' && view.transfers.length > 0 ? (
+        <p className="field__hint">{s.greedyNote(EXACT_MEMBER_LIMIT)}</p>
+      ) : null}
+    </>
+  );
   return (
     <section aria-labelledby="screen-title" className="balances">
       <ScreenBar>
@@ -117,17 +127,15 @@ function HomeBody({ g }: { g: GroupView }) {
           {t.receipt.homeNotice(open.length)}
         </Link>
       ) : null}
-      <BalanceList rows={view.rows} currency={view.currency} fresh={fresh} tones={g.tones} />
+      <BalanceList g={g} fresh={fresh} />
       {wide ? (
         <Side>
           <Suspense fallback={null}>
-            <DeskSide g={g}>
-              <Transfers g={g} fresh={fresh} />
-            </DeskSide>
+            <DeskSide g={g}>{transfers}</DeskSide>
           </Suspense>
         </Side>
       ) : (
-        <Transfers g={g} fresh={fresh} />
+        transfers
       )}
       <Suspense fallback={null}>
         <Recently g={g} />
@@ -137,39 +145,15 @@ function HomeBody({ g }: { g: GroupView }) {
   );
 }
 
-/** Where the member's money goes: an invite, everyone square, or the transfers card. */
-function Transfers({ g, fresh }: { g: GroupView; fresh: boolean }) {
-  const { view, group } = g;
-  return (
-    <>
-      {fresh ? (
-        <InviteCard link={inviteLinkOf(group)} />
-      ) : view.transfers.length === 0 ? (
-        <SettledCard view={view} today={g.today} />
-      ) : (
-        <YourTransfers view={view} meId={g.who.memberId} />
-      )}
-      {view.method === 'greedy' && view.transfers.length > 0 ? (
-        <p className="field__hint">{t.balances.greedyNote(EXACT_MEMBER_LIMIT)}</p>
-      ) : null}
-    </>
-  );
-}
-
 /** People, currency and age of the group; "Hi, <name>"; where I stand and my balance. */
-function Hero({ g, fresh }: { g: GroupView; fresh: boolean }) {
-  const s = t.balances;
-  const { view, today } = g;
+function Hero({ g: { view, today }, fresh }: { g: GroupView; fresh: boolean }) {
   const me = view.me;
   const since = view.since !== null && view.since < today ? view.since : today;
+  const sameYear = since.slice(0, 4) === today.slice(0, 4);
   const sinceText =
     since === today
       ? t.common.todayText
-      : s.metaSince(
-          since.slice(0, 4) === today.slice(0, 4)
-            ? formatShortDate(since, today)
-            : since.slice(0, 4),
-        );
+      : s.metaSince(sameYear ? formatShortDate(since, today) : since.slice(0, 4));
   const line = fresh
     ? s.heroEmpty
     : me?.direction === 'owes'
@@ -197,19 +181,11 @@ function Hero({ g, fresh }: { g: GroupView; fresh: boolean }) {
  * Everyone's balance: avatar, name, state in words, signed amount and a chevron; the row opens
  * the member (D46, D47). A big group shows the largest five and the rest behind "Show all".
  */
-function BalanceList(props: {
-  rows: readonly BalanceRow[];
-  currency: string;
-  fresh: boolean;
-  /** Avatar tones by member, in join order. */
-  tones: ReadonlyMap<string, number>;
-}) {
-  const s = t.balances;
+function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boolean }) {
   const [all, setAll] = useState(false);
-  const big = props.rows.length > SHOWN_ROWS;
-  const ordered = big
-    ? [...props.rows].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
-    : props.rows;
+  const { rows } = view;
+  const big = rows.length > SHOWN_ROWS;
+  const ordered = big ? [...rows].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)) : rows;
   const state = { owed: s.isOwed, owes: s.owes, settled: s.settled };
   return (
     <>
@@ -222,20 +198,14 @@ function BalanceList(props: {
                 className="balance-row"
                 direction={row.direction}
               >
-                <MemberAvatar
-                  name={row.name}
-                  index={props.tones.get(row.memberId) ?? 0}
-                  size="row"
-                />
+                <MemberAvatar name={row.name} index={tones.get(row.memberId) ?? 0} size="row" />
                 <span className="balance-row__name">
                   {row.name}
                   {row.isMe ? ` (${t.common.you})` : ''}
                 </span>
-                {props.fresh ? null : (
-                  <span className="balance-row__state">{state[row.direction]}</span>
-                )}
+                {fresh ? null : <span className="balance-row__state">{state[row.direction]}</span>}
                 <span className="balance-row__amount">
-                  {formatSigned(row.amount, props.currency)}
+                  {formatSigned(row.amount, view.currency)}
                 </span>
                 <ChevronRightIcon className="icon row-chevron" />
               </ChildLink>
@@ -250,7 +220,7 @@ function BalanceList(props: {
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? s.showFewer : s.showAll(props.rows.length)}
+          {all ? s.showFewer : s.showAll(rows.length)}
         </button>
       ) : null}
     </>
@@ -262,8 +232,8 @@ function BalanceList(props: {
  * button each, or "Nothing for you to pay", and Settle up in the head; then up to two transfers
  * between others and "and N more". Every line opens Settle up with it filled in.
  */
-function YourTransfers({ view, meId }: { view: BalanceView; meId: string }) {
-  const s = t.balances;
+function YourTransfers({ g: { view, who } }: { g: GroupView }) {
+  const meId = who.memberId;
   const paying = view.transfers.filter((x) => x.from === meId);
   const getting = view.transfers.filter((x) => x.to === meId);
   const others = view.transfers.filter((x) => x.from !== meId && x.to !== meId);
@@ -274,13 +244,15 @@ function YourTransfers({ view, meId }: { view: BalanceView; meId: string }) {
       : getting.length > 0
         ? s.youGet(getting.length)
         : s.nothingForYou;
-  const total = mine.reduce((sum, x) => sum + x.amount, 0);
+  const money = (minor: number) => formatAmount(minor, view.currency);
   return (
     <section aria-label={s.yourTransfers} className="your-transfers">
       <p className="your-transfers__head">
         <span className="your-transfers__title">{head}</span>
         {mine.length > 0 ? (
-          <span className="your-transfers__total">{formatAmount(total, view.currency)}</span>
+          <span className="your-transfers__total">
+            {money(mine.reduce((sum, x) => sum + x.amount, 0))}
+          </span>
         ) : null}
         <Link className="your-transfers__settle" to="/group/settle">
           {t.common.settleUp}
@@ -294,11 +266,7 @@ function YourTransfers({ view, meId }: { view: BalanceView; meId: string }) {
         <OtherLine
           key={`${x.from}:${x.to}`}
           to={settlePath(x)}
-          text={s.others(
-            view.nameOf(x.from),
-            view.nameOf(x.to),
-            formatAmount(x.amount, view.currency),
-          )}
+          text={s.others(view.nameOf(x.from), view.nameOf(x.to), money(x.amount))}
         />
       ))}
       {others.length > OTHERS_SHOWN ? (
@@ -337,15 +305,14 @@ function HomeCard(props: {
 
 /** A new group (board NewGroup): the group link as one pill that copies it. */
 function InviteCard({ link }: { link: string }) {
-  const s = t.balances;
   const shown = link.replace(/^https?:\/\//, '');
   const [note, setNote] = useState<string>('');
-  function copy() {
+  const copy = () => {
     navigator.clipboard.writeText(link).then(
       () => setNote(t.common.linkCopied),
       () => setNote(s.shareFailed),
     );
-  }
+  };
   return (
     <HomeCard id="invite-title" icon={<LinkIcon />} title={s.inviteTitle}>
       <p className="home-card__text">{s.inviteBody}</p>
@@ -368,8 +335,7 @@ function InviteCard({ link }: { link: string }) {
 }
 
 /** Everyone is square (board Settled), with the last payment if there is one. */
-function SettledCard({ view, today }: { view: BalanceView; today: string }) {
-  const s = t.balances;
+function SettledCard({ g: { view, today } }: { g: GroupView }) {
   const last = view.payments[0];
   return (
     <HomeCard id="settled-title" icon={<TickIcon />} title={s.nothingToSettle} status>

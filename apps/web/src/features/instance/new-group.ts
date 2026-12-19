@@ -1,4 +1,5 @@
 import {
+  currencyByCode,
   GroupCreatedPayload,
   MAX_GROUP_NAME_LENGTH,
   MAX_MEMBER_NAME_LENGTH,
@@ -11,29 +12,25 @@ import { buildGroupLink, newGroupToken } from '../../group/link';
 import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
+import { COMMON_CHOICES, OTHER_CHOICES } from '../currency/list';
 
-/**
- * A new group from the create form (F01): the checks of what was typed, then the events made on
- * this device, sent once, and stored. The first member is this device's.
- */
+// A new group from the create form (F01): checked, made on this device, sent once, stored.
 
-/** What the create form holds. `otherNames` are the typed rows, empty ones too. */
 export interface NewGroupForm {
   name: string;
   currency: string;
   timeZone: string;
   yourName: string;
+  /** The typed rows, empty ones too. */
   otherNames: readonly string[];
 }
 
-/** The problem of each field that has one. */
 export interface NewGroupErrors {
   name?: string;
   yourName?: string;
   otherMembers?: string;
 }
 
-/** The form, clean and ready to send. */
 export interface CleanGroup {
   name: string;
   currency: string;
@@ -42,37 +39,33 @@ export interface CleanGroup {
   otherNames: string[];
 }
 
-/** One name error: bad characters, too long, or missing. */
-function nameError(
-  problem: ReturnType<typeof nameProblem>,
-  texts: { chars: string; long: string; missing: string },
-): string {
-  if (problem === 'chars') return texts.chars;
-  return problem === 'long' ? texts.long : texts.missing;
+function nameError(name: string, max: number, chars: string, long: string, missing: string) {
+  const problem = nameProblem(name, max);
+  if (problem === 'chars') return chars;
+  return problem === 'long' ? long : missing;
 }
 
-/** The errors of the group name, your name and the other names. Empty when all are fine. */
 function formErrors(name: string, yourName: string, otherNames: readonly string[]): NewGroupErrors {
-  const strings = t.screens.createGroup;
+  const s = t.screens.createGroup;
   const next: NewGroupErrors = {};
   if (!GroupCreatedPayload.shape.name.safeParse(name).success) {
-    next.name = nameError(nameProblem(name, MAX_GROUP_NAME_LENGTH), {
-      chars: strings.errorNameChars,
-      long: strings.errorNameLong(MAX_GROUP_NAME_LENGTH),
-      missing: strings.errorName,
-    });
+    const max = MAX_GROUP_NAME_LENGTH;
+    next.name = nameError(name, max, s.errorNameChars, s.errorNameLong(max), s.errorName);
   }
   if (cleanMemberName(yourName) === null) {
-    next.yourName = nameError(nameProblem(yourName, MAX_MEMBER_NAME_LENGTH), {
-      chars: strings.errorYourNameChars,
-      long: strings.errorYourNameLong(MAX_MEMBER_NAME_LENGTH),
-      missing: strings.errorYourName,
-    });
+    const max = MAX_MEMBER_NAME_LENGTH;
+    next.yourName = nameError(
+      yourName,
+      max,
+      s.errorYourNameChars,
+      s.errorYourNameLong(max),
+      s.errorYourName,
+    );
   }
   if (otherNames.some((n) => cleanMemberName(n) === null)) {
     next.otherMembers = otherNames.some((n) => nameProblem(n, MAX_MEMBER_NAME_LENGTH) === 'chars')
-      ? strings.errorMemberChars
-      : strings.errorMemberName(MAX_MEMBER_NAME_LENGTH);
+      ? s.errorMemberChars
+      : s.errorMemberName(MAX_MEMBER_NAME_LENGTH);
   }
   return next;
 }
@@ -101,7 +94,6 @@ export interface NewGroupDraft extends CreateGroupEvents {
   token: string;
 }
 
-/** The events and token to send: the previous ones again when the input is the same. */
 export async function newGroupDraft(
   group: CleanGroup,
   previous: NewGroupDraft | null,
@@ -120,10 +112,7 @@ export async function newGroupDraft(
   return { ...events, key, token: newGroupToken() };
 }
 
-/**
- * Creates the group on the server and stores it here, with this device as its first member.
- * Returns the link to share.
- */
+/** Creates the group on the server and stores it here, this device as its first member. */
 export async function sendNewGroup(group: CleanGroup, draft: NewGroupDraft): Promise<string> {
   const { events, groupId, creatorId, token } = draft;
   const result = await createGroup(token, events);
@@ -140,4 +129,58 @@ export async function sendNewGroup(group: CleanGroup, draft: NewGroupDraft): Pro
     selectedMemberId: creatorId,
   });
   return buildGroupLink(groupId, token);
+}
+
+const EURO_REGIONS = new Set(
+  'AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES'.split(' '),
+);
+/** Each is its region's code plus one letter (US: USD). */
+const REGION_CURRENCIES = 'USD GBP CAD AUD NZD CHF JPY CNY INR MXN BRL SEK NOK DKK PLN'.split(' ');
+
+/** Currency for the device locale (`en-GB` gives GBP), else USD. */
+export function defaultCurrency(locale: string = navigator.language): string {
+  try {
+    const region = new Intl.Locale(locale).maximize().region;
+    if (region !== undefined) {
+      if (EURO_REGIONS.has(region)) return 'EUR';
+      const code = REGION_CURRENCIES.find((c) => c.startsWith(region));
+      if (code !== undefined && currencyByCode(code) !== undefined) return code;
+    }
+  } catch {
+    // An odd locale tag. Use the fallback.
+  }
+  return 'USD';
+}
+
+const option = (choice: { code: string; name: string }) => ({
+  code: choice.code,
+  label: `${choice.code} ${choice.name}`,
+});
+
+function makeCurrencyOptions() {
+  const common = COMMON_CHOICES.map(option);
+  const others = OTHER_CHOICES.map(option);
+  return { common, others, labels: new Map([...common, ...others].map((c) => [c.code, c.label])) };
+}
+
+let currencies: ReturnType<typeof makeCurrencyOptions> | undefined;
+
+/** Common currencies first, then all others in code order, as on the expense form. Made once. */
+export const currencyOptions = () => (currencies ??= makeCurrencyOptions());
+
+const zoneLists = new Map<string, string[]>();
+
+/** IANA time zones the browser knows, with the device zone always present. Made once a zone. */
+export function timeZoneOptions(deviceZone: string): string[] {
+  const known = zoneLists.get(deviceZone);
+  if (known !== undefined) return known;
+  let zones: string[];
+  try {
+    zones = Intl.supportedValuesOf('timeZone');
+  } catch {
+    zones = [];
+  }
+  const list = zones.includes(deviceZone) ? zones : [deviceZone, ...zones];
+  zoneLists.set(deviceZone, list);
+  return list;
 }

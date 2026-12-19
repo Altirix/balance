@@ -2,23 +2,20 @@
 import { useEffect, useReducer, useRef } from 'react';
 
 /*
- * The state of a step that a screen runs (save, sign in, copy...) and the effect that loads what a
- * screen shows. Screens keep no busy or failed flags of their own: a step is in one of four states,
- * so a step cannot be busy and failed at once.
+ * A step a screen runs (save, sign in, copy...) is in one of four states, so it cannot be busy and
+ * failed at once; and the effect that loads what a screen shows.
  */
 
-/** Where a step is: not run yet, running, done, or failed with a problem. */
 type TaskState<P> =
   { kind: 'idle' } | { kind: 'busy' } | { kind: 'done' } | { kind: 'failed'; problem: P };
 
-/** A change of the step, from run `run`. Only the latest run may end it. */
+/** Only the latest run may end the step. */
 type TaskEvent<P> = { run: number } & (
   { kind: 'start' } | { kind: 'succeed' } | { kind: 'fail'; problem: P } | { kind: 'reset' }
 );
 
 interface Tracked<P> {
   state: TaskState<P>;
-  /** The latest run: a start, a reset or a problem found before any work. */
   run: number;
 }
 
@@ -40,9 +37,7 @@ function next<P>(current: Tracked<P>, event: TaskEvent<P>): Tracked<P> {
 
 export interface Task<P> {
   state: TaskState<P>;
-  /** True while the step runs. */
   busy: boolean;
-  /** The problem of the last step, or null. */
   problem: P | null;
   /**
    * Runs `work`. A thrown error becomes `classify(error)`; a problem that `work` returns fails the
@@ -53,11 +48,10 @@ export interface Task<P> {
   runAsync: (work: () => Promise<P | undefined | void>) => Promise<void>;
   /** A problem found before any work, such as a field that is not filled in. */
   fail: (problem: P) => void;
-  /** Back to idle: the problem is gone. */
   reset: () => void;
 }
 
-/** A step of a screen. `classify` names the problem of an error that the step threw. */
+/** `classify` names the problem of an error that the step threw. */
 export function useTask<P>(classify: (error: unknown) => P): Task<P> {
   const [{ state }, dispatch] = useReducer(next<P>, { state: { kind: 'idle' }, run: 0 });
   const runs = useRef(0);
@@ -84,9 +78,8 @@ export function useTask<P>(classify: (error: unknown) => P): Task<P> {
 }
 
 /**
- * Runs `effect` when the screen opens and again when a dep changes. The signal aborts when the
- * screen closes or the deps change, so a late answer is dropped. An error the effect does not
- * catch is reported, never thrown in the screen.
+ * Runs `effect` on open and when a dep changes. The signal aborts on close or a dep change, so a
+ * late answer is dropped. An uncaught error is reported, never thrown in the screen.
  */
 export function useAsyncEffect(
   effect: (signal: AbortSignal) => Promise<void> | void,

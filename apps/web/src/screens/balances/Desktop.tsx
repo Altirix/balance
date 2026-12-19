@@ -1,84 +1,67 @@
 import type { ReactNode } from 'react';
+import { useNavigate } from '../../app/router';
 import { Card } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { formatAmount } from '../../features/currency/format';
-import { rangeFor, summaryOf } from '../../features/summary';
+import type { GroupView } from '../../features/settlements/group-view';
+import { rangeFor, summaryOf, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';
 import { DayHeat } from '../summary/DayHeat';
-import { useNavigate } from '../../app/router';
-import type { SummaryView } from '../../features/summary';
-import type { GroupView } from '../../features/settlements/group-view';
 import '../../styles/summary.css';
 import '../../styles/group-card.css';
 
-/*
- * The side column of Balances on a wide window (board Desktop): the group card, then (in Home)
- * the transfers card, then this month by day. Loads only on wide windows.
+/**
+ * The side column of Balances on a wide window (board Desktop): the group card with its
+ * avatars, people and spending, then `children` (the transfers card), then this month by day.
  */
-
-/** The side column: the group card, then `children` (the transfers card), then this month by day. */
 export function DeskSide({ g, children }: { g: GroupView; children: ReactNode }) {
-  return (
-    <>
-      <GroupCard g={g} />
-      {children}
-      <ByDay g={g} />
-    </>
-  );
-}
-
-/** Avatars, the group name, who is in it, and what it has spent (board Desktop, "The group"). */
-function GroupCard({ g }: { g: GroupView }) {
   const s = t.summary.desk;
+  const navigate = useNavigate();
   const { state, view, group, tones } = g;
   const all = summaryOf(state, rangeFor('all', g.today));
   const people = view.rows.length;
-  return (
-    <Card id="balances-group" title={s.theGroup} className="group-card">
-      <p className="group-card__avatars">
-        {view.rows.map((row) => (
-          <MemberAvatar key={row.memberId} name={row.name} index={tones.get(row.memberId) ?? 0} />
-        ))}
-      </p>
-      <p className="group-card__name">{group.name}</p>
-      <p className="group-card__people">{view.rows.map((row) => row.name).join(', ')}</p>
-      <dl className="group-card__stats">
-        <div>
-          <dt>{s.spent}</dt>
-          <dd>{formatAmount(all.total, view.currency)}</dd>
-        </div>
-        <div>
-          <dt>{s.expenses(all.count)}</dt>
-          <dd>{all.count}</dd>
-        </div>
-        <div>
-          <dt>{s.members(people)}</dt>
-          <dd>{people}</dd>
-        </div>
-      </dl>
-    </Card>
-  );
-}
-
-/** This month's spending as the Summary's day grid (board Desktop, "By day"). */
-function ByDay({ g }: { g: GroupView }) {
   const range = rangeFor('thisMonth', g.today);
-  const month = summaryOf(g.state, range);
-  const navigate = useNavigate();
-  const open = (view: SummaryView) => {
-    navigate('/summaries', { state: { open: view } }).catch(() => undefined);
+  const month = summaryOf(state, range);
+  const open = (next: SummaryView) => {
+    navigate('/summaries', { state: { open: next } }).catch(() => undefined);
   };
-  if (month.count === 0) return null;
+  const stats: [string, ReactNode][] = [
+    [s.spent, formatAmount(all.total, view.currency)],
+    [s.expenses(all.count), all.count],
+    [s.members(people), people],
+  ];
   return (
-    <Card id="balances-by-day" title={t.summary.byDay} className="summary-card">
-      <DayHeat
-        byDay={month.byDay}
-        range={range}
-        currency={month.currency}
-        today={g.today}
-        onOpenDay={(date) => open({ kind: 'day', date })}
-        onOpenWeek={(from, to) => open({ kind: 'week', from, to })}
-      />
-    </Card>
+    <>
+      <Card id="balances-group" title={s.theGroup} className="group-card">
+        <p className="group-card__avatars">
+          {view.rows.map((row) => (
+            <MemberAvatar key={row.memberId} name={row.name} index={tones.get(row.memberId) ?? 0} />
+          ))}
+        </p>
+        <p className="group-card__name">{group.name}</p>
+        <p className="group-card__people">{view.rows.map((row) => row.name).join(', ')}</p>
+        <dl className="group-card__stats">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      {children}
+      {month.count === 0 ? null : (
+        <Card id="balances-by-day" title={t.summary.byDay} className="summary-card">
+          <DayHeat
+            byDay={month.byDay}
+            range={range}
+            currency={month.currency}
+            today={g.today}
+            onOpenDay={(date) => open({ kind: 'day', date })}
+            onOpenWeek={(from, to) => open({ kind: 'week', from, to })}
+          />
+        </Card>
+      )}
+    </>
   );
 }

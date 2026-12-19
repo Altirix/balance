@@ -1,20 +1,19 @@
 import { useRef, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
 import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
-import { CameraIcon, KeyIcon, UndoIcon } from '../../components/icons';
-import { QrCodeIcon } from './icons';
-import { claimPair, createAccount, recover, signIn } from '../../features/account/account';
+import { CameraIcon, KeyIcon, ShieldIcon, UndoIcon } from '../../components/icons';
+
+import {
+  claimPair,
+  createAccount,
+  recover,
+  signIn,
+  startSsoSignIn,
+} from '../../features/account/account';
 import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
-import { useStep, type AccountView } from './parts';
-import { SsoStartCard } from './Sso';
-
-interface SignedOutProps {
-  /** A new recovery code was made: show it once. */
-  onCode: (code: string) => void;
-  onView: (view: AccountView) => void;
-}
+import { QrCodeIcon, useStep, type AccountView } from './parts';
 
 /** Signs in with a pairing code, which works once: used or refused, it is gone. */
 export async function redeemPairCode(code: string): Promise<void> {
@@ -25,9 +24,15 @@ export async function redeemPairCode(code: string): Promise<void> {
   }
 }
 
+const a = t.account;
+
 /** The account screen of a device that is not signed in: create, or sign in another way. */
-export function SignedOut({ onCode, onView }: SignedOutProps) {
-  const a = t.account;
+export function SignedOut(props: {
+  /** A new recovery code was made: show it once. */
+  onCode: (code: string) => void;
+  onView: (view: AccountView) => void;
+}) {
+  const { onCode, onView } = props;
   const pair = pendingPair.use();
   const sso = useSso();
   // Read when the form is sent: nothing else shows what is typed.
@@ -68,7 +73,22 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
         </Card>
       )}
 
-      {sso === null ? null : <SsoStartCard sso={sso} busy={busy} run={run} />}
+      {/* With SSO only, the SSO card carries the account intro, as the create card does. */}
+      {sso === null ? null : (
+        <section className="member-card" aria-labelledby="sso-title">
+          <h2 id="sso-title">{sso.only ? a.create.heading : a.sso.heading(sso.name)}</h2>
+          <p className="field__hint">{sso.only ? a.sso.intro(sso.name) : a.sso.hint}</p>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => run(() => startSsoSignIn())}
+          >
+            <ShieldIcon className="icon" />
+            {a.sso.submit(sso.name)}
+          </button>
+        </section>
+      )}
 
       {sso?.only === true ? null : (
         <form className="member-card" onSubmit={create} noValidate aria-labelledby="create-title">
@@ -125,30 +145,13 @@ const ONLY_ROWS = new Set<string>(['home', 'recover']);
 
 /** The ways in with an account made elsewhere; `home` signs in with a passkey right here. */
 const SIGN_IN_ROWS = [
-  { view: 'home', Icon: KeyIcon, label: t.account.signIn.submit, sub: t.account.signIn.hint },
-  {
-    view: 'scan',
-    Icon: CameraIcon,
-    label: t.common.scanACode,
-    sub: t.account.device.scanHintSignedOut,
-  },
-  {
-    view: 'show',
-    Icon: QrCodeIcon,
-    label: t.account.device.show,
-    sub: t.account.device.showHintSignedOut,
-  },
-  {
-    view: 'recover',
-    Icon: UndoIcon,
-    label: t.common.useYourRecoveryCode,
-    sub: t.account.recover.openHint,
-  },
+  { view: 'home', Icon: KeyIcon, label: a.signIn.submit, sub: a.signIn.hint },
+  { view: 'scan', Icon: CameraIcon, label: t.common.scanACode, sub: a.device.scanHintSignedOut },
+  { view: 'show', Icon: QrCodeIcon, label: a.device.show, sub: a.device.showHintSignedOut },
+  { view: 'recover', Icon: UndoIcon, label: t.common.useYourRecoveryCode, sub: a.recover.openHint },
 ] as const;
 
-/** The recovery code form. */
 export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
-  const a = t.account;
   // Read when the form is sent: nothing else shows what is typed.
   const code = useRef<HTMLInputElement>(null);
   const { busy, run, alert } = useStep();

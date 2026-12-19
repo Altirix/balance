@@ -16,6 +16,7 @@ import {
   LAST_PASSKEY_CODE,
   LAST_WAY_IN_CODE,
   SSO_ONLY_CODE,
+  SSO_RESULTS,
   SSO_UNAVAILABLE_CODE,
   PAIR_CODE_TTL_SECONDS,
   PASSKEY_FAILED_CODE,
@@ -24,6 +25,7 @@ import {
   RECOVERY_CODE_LENGTH,
   SIGN_IN_CODE_LENGTH,
   SESSION_INVALID_CODE,
+  SsoStartResponse,
   normalizeRecoveryCode,
   normalizeSignInCode,
   type AddPasskeyRequest,
@@ -32,23 +34,23 @@ import {
   type CreateAccountRequest,
   type RecoverAccountRequest,
   type SignInRequest,
+  type SsoResult,
   type StartDeviceCodeRequest,
+  type StartSsoRequest,
 } from '@balance/schema';
 import { ApiError, apiFetch, call, classifyError, type ErrorTable } from '../../api/client';
 import { PUBLIC_ORIGIN } from '../../config';
+import { getDb, type BalanceDb } from '../../db/store';
 import { newGroupToken } from '../../group/link';
 import { forgetSession, keepSession } from './session';
 
-/**
- * Accounts on this device (D52): one account per person, no email, no password. Sessions, pairing
- * codes, device codes and recovery codes are made here; the server keeps only their hashes. The
- * session lives in the `meta` store, like a group token in its row. Nothing here is logged.
+/*
+ * Accounts on this device (D52, SSO D57): no email, no password. Sessions and codes are made here;
+ * the server keeps only their hashes. Nothing here is logged.
  */
 
-/** Seconds between two checks of a device code that waits for approval. */
 const DEVICE_CODE_POLL_SECONDS = 3;
 
-/** Why an account step failed, for the screen. */
 export type AccountProblem =
   | 'cancelled'
   | 'passkey'
@@ -62,40 +64,38 @@ export type AccountProblem =
   | 'offline'
   | 'failed';
 
+const CODE_PROBLEMS: [string, AccountProblem][] = [
+  [SESSION_INVALID_CODE, 'session'],
+  [PASSKEY_FAILED_CODE, 'passkey'],
+  [CODE_INCORRECT_CODE, 'code'],
+  [LAST_PASSKEY_CODE, 'last_passkey'],
+  [LAST_WAY_IN_CODE, 'last_way_in'],
+  [SSO_ONLY_CODE, 'sso_only'],
+  [SSO_UNAVAILABLE_CODE, 'sso_unavailable'],
+];
+
 const PROBLEMS: ErrorTable<AccountProblem> = [
   [(e) => e.kind === 'network', 'offline'],
   [(e) => e.status === 429, 'busy'],
-  [(e) => e.code === SESSION_INVALID_CODE, 'session'],
-  [(e) => e.code === PASSKEY_FAILED_CODE, 'passkey'],
-  [(e) => e.code === CODE_INCORRECT_CODE, 'code'],
-  [(e) => e.code === LAST_PASSKEY_CODE, 'last_passkey'],
-  [(e) => e.code === LAST_WAY_IN_CODE, 'last_way_in'],
-  [(e) => e.code === SSO_ONLY_CODE, 'sso_only'],
-  [(e) => e.code === SSO_UNAVAILABLE_CODE, 'sso_unavailable'],
+  ...CODE_PROBLEMS.map(([code, problem]) => [(e: ApiError) => e.code === code, problem] as const),
 ];
 
-/** Maps any error of a step to a problem. The browser throws NotAllowedError when its prompt closes. */
+/** The browser throws NotAllowedError when its passkey prompt closes. */
 export function accountProblem(error: unknown): AccountProblem {
   if (error instanceof ApiError) return classifyError(error, PROBLEMS, 'failed');
   return error instanceof Error && error.name === 'NotAllowedError' ? 'cancelled' : 'passkey';
 }
 
-/** True when this browser can use passkeys at all. */
 export const passkeysSupported = (): boolean => browserSupportsWebAuthn();
 
 const account = (json: unknown) => AccountResponse.safeParse(json).data;
+const anyObject = (json: unknown) => (typeof json === 'object' ? json : null);
 
-/** True when `json` is an object with this key. */
 const hasKey = <K extends string>(json: unknown, key: K): json is Record<K, unknown> =>
   typeof json === 'object' && json !== null && key in json;
 
-/**
- * The server's WebAuthn options, checked for what the browser needs before it is asked: a
- * challenge, and for a new passkey the site, the person and the key types.
- */
-function creationOptions(options: object): PublicKeyCredentialCreationOptionsJSON {
-  if (isCreationOptions(options)) return options;
-  throw new Error('Passkey options without a challenge');
+function isRequestOptions(options: object): options is PublicKeyCredentialRequestOptionsJSON {
+  return hasKey(options, 'challenge') && typeof options.challenge === 'string';
 }
 
 function isCreationOptions(options: object): options is PublicKeyCredentialCreationOptionsJSON {
@@ -108,32 +108,25 @@ function isCreationOptions(options: object): options is PublicKeyCredentialCreat
   );
 }
 
-function requestOptions(options: object): PublicKeyCredentialRequestOptionsJSON {
-  if (isRequestOptions(options)) return options;
+/** The server's WebAuthn options, checked for what the browser needs before it is asked. */
+function checked<T extends object>(options: object, is: (o: object) => o is T): T {
+  if (is(options)) return options;
   throw new Error('Passkey options without a challenge');
 }
 
-function isRequestOptions(options: object): options is PublicKeyCredentialRequestOptionsJSON {
-  return hasKey(options, 'challenge') && typeof options.challenge === 'string';
-}
-const anyObject = (json: unknown) => (typeof json === 'object' ? json : null);
 const post = <T>(path: string, parse: (json: unknown) => T | null | undefined, body: object = {}) =>
   call(path, parse, { method: 'POST', body });
 const passkeyOptions = (path: string, body = {}) =>
   post(path, (json) => PasskeyOptionsResponse.safeParse(json).data, body);
 
-/** Signs this device in with a session made here, through one of the sign-in routes. */
-async function signInWith<B extends object>(
-  path: string,
-  body: (session: string) => B,
-): Promise<AccountResponse> {
+/** Signs this device in with a session made here; it is kept only once the server accepted it. */
+async function signInWith(path: string, body: (session: string) => object): Promise<void> {
   const session = newGroupToken();
-  const signed = await post(path, account, body(session));
+  await post(path, account, body(session));
   await keepSession(session);
-  return signed;
 }
 
-/** Random symbols of a code. 256 is a multiple of 32, so a byte's low 5 bits have no bias. */
+/** 256 is a multiple of 32, so a byte's low 5 bits have no bias. */
 function newCode(length: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return Array.from(bytes, (b) => RECOVERY_CODE_ALPHABET[b & 31]).join('');
@@ -146,9 +139,7 @@ export async function createAccount(label: string): Promise<string> {
   const { challenge_id, options } = await passkeyOptions('/accounts/options/create', {
     name: label,
   });
-  const answer = await startRegistration({
-    optionsJSON: creationOptions(options),
-  });
+  const answer = await startRegistration({ optionsJSON: checked(options, isCreationOptions) });
   const recovery_code = newRecoveryCode();
   await signInWith('/accounts', (session): CreateAccountRequest => ({
     challenge_id,
@@ -160,12 +151,9 @@ export async function createAccount(label: string): Promise<string> {
   return recovery_code;
 }
 
-/** Signs this device in with a passkey. */
 export async function signIn(): Promise<void> {
   const { challenge_id, options } = await passkeyOptions('/accounts/options/sign-in');
-  const answer = await startAuthentication({
-    optionsJSON: requestOptions(options),
-  });
+  const answer = await startAuthentication({ optionsJSON: checked(options, isRequestOptions) });
   await signInWith('/accounts/sign-in', (session): SignInRequest => ({
     challenge_id,
     answer: { ...answer },
@@ -173,7 +161,7 @@ export async function signIn(): Promise<void> {
   }));
 }
 
-/** Signs this device in with the recovery code. Returns the new code to show once. */
+/** Signs in with the recovery code. Returns the new code to show once. */
 export async function recover(typed: string): Promise<string> {
   const recovery_code = normalizeRecoveryCode(typed);
   // A code of the wrong shape never goes to the server: it reads as a wrong code.
@@ -187,7 +175,6 @@ export async function recover(typed: string): Promise<string> {
   return new_recovery_code;
 }
 
-/** Signs this device in with a pairing code from a signed-in device. */
 export const claimPair = (code: string) =>
   signInWith('/accounts/pair', (session): ClaimPairRequest => ({ code, session }));
 
@@ -202,27 +189,22 @@ export async function readAccount(): Promise<AccountResponse | null> {
   }
 }
 
-/** One more passkey for the signed-in account. */
 export async function addPasskey(label: string): Promise<AccountResponse> {
   const { challenge_id, options } = await passkeyOptions('/accounts/me/options/passkey');
-  const answer = await startRegistration({
-    optionsJSON: creationOptions(options),
-  });
+  const answer = await startRegistration({ optionsJSON: checked(options, isCreationOptions) });
   const body: AddPasskeyRequest = { challenge_id, answer: { ...answer }, label };
   return post('/accounts/me/passkeys', account, body);
 }
 
-/** Removes one passkey, never the last one. */
 export const removePasskey = (id: number) => post(`/accounts/me/passkeys/${id}/remove`, account);
 
-/** Replaces the recovery code. Returns the new code to show once. */
 export async function renewRecovery(): Promise<string> {
   const recovery_code = newRecoveryCode();
   await post('/accounts/me/recovery', account, { recovery_code });
   return recovery_code;
 }
 
-/** Ends the session of this device. The device forgets it even when the server is not reached. */
+/** The device forgets its session even when the server is not reached. */
 export async function signOut(): Promise<void> {
   try {
     await post('/accounts/me/sign-out', anyObject);
@@ -231,16 +213,15 @@ export async function signOut(): Promise<void> {
   }
 }
 
-/** Deletes the account (its members stay in their groups, unlinked), then forgets the session. */
 export async function deleteAccount(): Promise<void> {
   await post('/accounts/me/delete', anyObject);
   await forgetSession();
 }
 
-/** The links of the account screen: `pair` (a signed-in device's code), `approve` (a new device's). */
+/** `pair`: a signed-in device's code; `approve`: a new device's. */
 export type CodeKind = 'pair' | 'approve';
 
-/** `<origin>/account#<kind>=<code>`. In the fragment, so no server log or Referer sees it. */
+/** In the fragment, so no server log or Referer sees the code. */
 export function codeLink(
   kind: CodeKind,
   code: string,
@@ -249,7 +230,7 @@ export function codeLink(
   return `${origin}/account#${new URLSearchParams({ [kind]: code }).toString()}`;
 }
 
-/** The code of this kind in a scanned link, or a typed code. Null when there is none. */
+/** The code of this kind in a scanned link, or a typed code. */
 export function codeInLink(kind: CodeKind, text: string): string | null {
   const trimmed = text.trim();
   const at = trimmed.indexOf('#');
@@ -258,9 +239,8 @@ export function codeInLink(kind: CodeKind, text: string): string | null {
 }
 
 /**
- * An approved device code's session, not kept yet (Fable review, A3). The person compares `check`
- * with the approving device's screen: `confirm` keeps the session, `decline` ends it on the server
- * and this device never keeps it.
+ * An approved device code's session, not kept yet (Fable review, A3): the person compares `check`
+ * with the approving device's screen before `confirm` keeps it; `decline` ends it on the server.
  */
 export interface DeviceClaim {
   check: string;
@@ -268,16 +248,16 @@ export interface DeviceClaim {
   decline: () => Promise<void>;
 }
 
-/** A code this device offers, its QR link, and when it runs out (ms since epoch). */
 export interface OfferedCode {
   code: string;
   link: string;
+  /** ms since epoch */
   until: number;
-  /** A device code's wait until a signed-in device approves it. Null when it ran out first. */
+  /** A device code's wait for approval. Null when it ran out first. */
   wait?: (signal: AbortSignal) => Promise<DeviceClaim | null>;
 }
 
-/** Ends a session that this device collected but does not keep. Not the stored one. */
+/** Ends a session this device collected but does not keep (not the stored one). */
 async function endUnkeptSession(session: string): Promise<void> {
   const response = await apiFetch('/accounts/me/sign-out', {
     method: 'POST',
@@ -290,7 +270,6 @@ async function endUnkeptSession(session: string): Promise<void> {
     throw new ApiError('http', response.status, 'unknown');
 }
 
-/** A signed-in device offers a pairing code for 5 minutes. */
 export async function offerPairCode(): Promise<OfferedCode> {
   const code = newCode(SIGN_IN_CODE_LENGTH);
   await post('/accounts/me/pair', anyObject, { code });
@@ -298,10 +277,9 @@ export async function offerPairCode(): Promise<OfferedCode> {
 }
 
 /**
- * A new device offers a device code for 5 minutes and waits for a signed-in device to approve it.
- * The secret never leaves this device before the claim, so no other device can collect the
- * session. Any signed-in account could approve the code, so the session is kept only once the
- * person confirms the check (`DeviceClaim`).
+ * A new device offers a device code and waits for approval. The secret never leaves this device
+ * before the claim, so no other device can collect the session; any account could approve the
+ * code, so the session is kept only once the person confirms the check.
  */
 export async function offerDeviceCode(
   sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)),
@@ -338,15 +316,15 @@ export async function offerDeviceCode(
 export const peekDeviceCode = (code: string) =>
   post('/accounts/me/device-code/peek', (json) => DeviceCodeInfo.safeParse(json).data, { code });
 
-/** Signs the device of a device code in to this account. Returns the check both screens show. */
-export const approveDeviceCode = async (code: string): Promise<string> => {
-  const approved = await post(
-    '/accounts/me/device-code/approve',
-    (json) => DeviceCodeApproved.safeParse(json).data,
-    { code },
-  );
-  return approved.check;
-};
+/** Returns the check both screens show. */
+export const approveDeviceCode = async (code: string): Promise<string> =>
+  (
+    await post(
+      '/accounts/me/device-code/approve',
+      (json) => DeviceCodeApproved.safeParse(json).data,
+      { code },
+    )
+  ).check;
 
 const BROWSERS: [RegExp, string][] = [
   [/Edg\//, 'Edge'],
@@ -363,9 +341,58 @@ const SYSTEMS: [RegExp, string][] = [
   [/Linux/, 'Linux'],
 ];
 
-/** A short name for this device from its user agent, such as "Firefox on Linux". */
+/** "Firefox on Linux", from the user agent. */
 export function deviceLabel(userAgent: string = navigator.userAgent): string {
   const browser = BROWSERS.find(([re]) => re.test(userAgent))?.[1] ?? 'A browser';
   const system = SYSTEMS.find(([re]) => re.test(userAgent))?.[1];
   return system === undefined ? browser : `${browser} on ${system}`;
 }
+
+/*
+ * SSO (D57): the device makes its session before it leaves for the provider and keeps it aside
+ * until the server says the sign-in worked. The server ties the sign-in to this browser with a
+ * cookie, so a session made here only ever opens the account of the person who signs in here.
+ */
+
+const SSO_PENDING_KEY = 'sso_pending_session';
+
+const startAnswer = (json: unknown) => SsoStartResponse.safeParse(json).data;
+const assign = (url: string) => window.location.assign(url);
+
+/** Signs in (or makes the account) through SSO: the page leaves for the provider. */
+export async function startSsoSignIn(
+  db: BalanceDb = getDb(),
+  go: (url: string) => void = assign,
+): Promise<void> {
+  const session = newGroupToken();
+  await db.meta.put({ key: SSO_PENDING_KEY, value: session });
+  const body: StartSsoRequest = { session };
+  go((await post('/accounts/sso/start', startAnswer, body)).url);
+}
+
+/** Links SSO to the signed-in account: the page leaves for the provider. */
+export async function startSsoLink(go: (url: string) => void = assign): Promise<void> {
+  go((await post('/accounts/me/sso/start', startAnswer)).url);
+}
+
+/** The known result in `/account?sso=<result>`, or null. */
+export function ssoResultIn(search: string): SsoResult | null {
+  const raw = new URLSearchParams(search).get('sso');
+  return SSO_RESULTS.find((r) => r === raw) ?? null;
+}
+
+/** A sign-in that worked keeps its session; any other end forgets it. Used once either way. */
+export async function finishSso(result: SsoResult, db: BalanceDb = getDb()): Promise<void> {
+  const row = await db.meta.get(SSO_PENDING_KEY);
+  await db.meta.delete(SSO_PENDING_KEY);
+  const session = typeof row?.value === 'string' ? row.value : null;
+  if (session !== null && (result === 'signed_in' || result === 'created')) {
+    await keepSession(session, db);
+  }
+}
+
+/** The server refuses when no passkey is left. */
+export const unlinkSso = () => post('/accounts/me/sso/unlink', account);
+
+/** Removes the app passkeys and the recovery code; SSO is then the only way in. */
+export const moveToSsoOnly = () => post('/accounts/me/sso/move', account);

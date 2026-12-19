@@ -15,14 +15,13 @@ import { t } from '../../i18n';
 import { Card, Rows } from '../../components/Card';
 import { FieldRow } from '../../components/FieldRow';
 import { TrashIcon } from '../../components/icons';
-import { outcomeMessage, PIN_INPUT } from './PinField';
+import { outcomeMessage, PIN_INPUT, pinDigits } from './PinEntry';
 
 const s = t.security.pin;
 
 type Mode = 'set' | 'change' | 'remove';
 type Field = 'current' | 'next' | 'again';
 
-/** The fields, hint, button and done text of each form, and the call it makes. */
 const MODES: Record<
   Mode,
   {
@@ -64,7 +63,6 @@ const FIELDS: Record<Field, { label: string; placeholder?: string }> = {
 
 const EMPTY: Record<Field, string> = { current: '', next: '', again: '' };
 
-/** The first problem of a filled form, or null. */
 function formProblem(fields: Field[], pins: Record<Field, string>): string | null {
   const used = fields.filter((f) => f !== 'again');
   if (used.some((f) => !isGroupPinFormat(pins[f]))) return s.errorFormat;
@@ -72,20 +70,15 @@ function formProblem(fields: Field[], pins: Record<Field, string>): string | nul
   return null;
 }
 
-interface SheetProps {
+/** The "Group PIN" sheet of Settings (D03, board SettingsPin): set, change or remove the PIN. */
+export function GroupPinSheet(props: {
   groupId: string;
   returnRef: RefObject<HTMLElement | null>;
   onClose: () => void;
-}
-
-/**
- * The "Group PIN" sheet of Settings (D03, board SettingsPin): set a PIN, or change or remove it.
- * The PIN rows sit in one card, the button under it.
- */
-export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
+}) {
+  const { groupId, returnRef, onClose } = props;
   const uid = useId();
   const pinSet = usePinSet(groupId);
-  // The form picked, what is typed, and what the last change did.
   const [form, setForm] = useState<{
     chosen: Mode;
     pins: Record<Field, string>;
@@ -156,9 +149,8 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
                   placeholder={FIELDS[field].placeholder}
                   {...PIN_INPUT}
                   value={pins[field]}
-                  // Keep digits only, so a pasted PIN with spaces still works.
                   onChange={(e) => {
-                    const value = e.currentTarget.value.replace(/\D/g, '');
+                    const value = pinDigits(e.currentTarget.value);
                     setForm((f) => ({ ...f, pins: { ...f.pins, [field]: value } }));
                   }}
                   aria-invalid={errorId !== undefined}
