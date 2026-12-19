@@ -85,10 +85,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A card row led by an icon, lined up with the ActionRows under it. */
+/* A card row led by an icon, lined up with the ActionRows under it (board MemberAccount: the
+   row's own padding, no more). */
 .account-status {
   gap: var(--space-3);
-  padding-block: var(--space-2);
 }
 
 /* "You will not see it again": the red problem row of a card. */
