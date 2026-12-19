@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lineAfterDelete, type ItemLineDraft } from '../src/features/expenses/split-draft';
+import { lineAfterDelete, type ItemLineDraft } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
 

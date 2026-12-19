@@ -1,19 +1,8 @@
 import { categoryHistory } from '@balance/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { newExpenseDraft, type ExpenseDraft } from '../src/features/expenses/expense-draft';
+import { changeDraftDate, changeDraftSplit, chooseDraftPreset, clearParkedAdd, type DraftRules, type ExpenseDraft, newExpenseDraft, parkAdd, patchDraft, startDraft, takeParked } from '../src/features/expenses/form';
 import { createPreset } from '../src/features/presets';
 import { loadState } from '../src/group/local';
-import {
-  changeDraftDate,
-  changeDraftSplit,
-  chooseDraftPreset,
-  clearParkedAdd,
-  parkAdd,
-  patchDraft,
-  startDraft,
-  takeParked,
-  type DraftRules,
-} from '../src/features/expenses/form-draft';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
 

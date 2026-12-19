@@ -10,7 +10,7 @@ import {
   type QueryDoc,
 } from '../src/features/expenses/query';
 import { inRange, parseAmount, parseDateValue } from '../src/features/expenses/query/values';
-import type { ExpenseRow } from '../src/features/expenses/view';
+import type { ExpenseRow } from '../src/features/expenses/list';
 
 /** A Tuesday. */
 const TODAY = '2026-12-08';

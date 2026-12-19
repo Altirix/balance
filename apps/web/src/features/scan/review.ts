@@ -19,12 +19,10 @@ import {
   type ServiceSplit,
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
-import { titleErrorOf } from '../expenses/expense-draft';
+import { evaluatePayers, newPayersDraft, type PayersDraft, titleErrorOf } from '../expenses/form';
 import { t } from '../../i18n';
 import { amountToInputText } from '../../components/money';
-import { parseAmountText, type AmountError } from '../expenses/money-input';
-import { evaluatePayers, newPayersDraft, type PayersDraft } from '../expenses/payers-draft';
-import { defaultServiceSplit, serviceSplitProblem } from '../expenses/service-split';
+import { type AmountError, defaultServiceSplit, parseAmountText, serviceSplitProblem } from '../expenses/split';
 
 /** A line is an item, or a discount line (a coupon). A discount is typed as a positive amount. */
 export type LineKind = 'item' | 'discount';

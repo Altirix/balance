@@ -13,7 +13,7 @@ import { useRateDirection } from '../../components/rate-direction';
 import { ratePair, sourceText } from '../../components/rate-text';
 import { formatAmount } from '../../components/money';
 
-import { categoryDisplay } from '../../features/expenses/view';
+import { categoryDisplay } from '../../features/expenses/list';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';

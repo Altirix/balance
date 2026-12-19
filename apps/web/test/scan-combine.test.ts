@@ -3,7 +3,7 @@ import {
   newItemLine,
   type ItemLineDraft,
   type ItemsDraft,
-} from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 import {
   combineSameItems,
   combineWith,

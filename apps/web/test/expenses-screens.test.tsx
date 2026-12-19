@@ -14,8 +14,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { addExpense } from '../src/features/expenses/actions';
-import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
+import { addExpense } from '../src/features/expenses/data';
+import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';

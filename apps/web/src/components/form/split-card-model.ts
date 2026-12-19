@@ -1,4 +1,4 @@
-import type { SplitDraft } from '../../features/expenses/split-draft';
+import type { SplitDraft } from '../../features/expenses/split';
 
 // The Shares numbers of the split card (board AddExpenseShares): the total and each row's percent.
 

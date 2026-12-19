@@ -32,7 +32,7 @@ import {
 } from '../../features/account/links';
 import { signedIn } from '../../features/account/session';
 import { formatAmount } from '../../components/money';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { ExpenseScreenContext } from '../../features/expenses/data';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../components/useTask';
 import { notSaved } from '../../components/useSubmit';

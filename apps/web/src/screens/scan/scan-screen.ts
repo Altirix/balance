@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { ExpenseScreenContext } from '../../features/expenses/data';
 import type { ScanFlowState } from './scan-flow';
 
 /** What every view of the scan screen reads: the group, the scan session, and the way out. */

@@ -2,7 +2,7 @@ import { convertMinor, type MemberRecord, type SettlementRecord } from '@balance
 import { ClientEvent, newId, type PaymentHandle } from '@balance/schema';
 import { buildEnvelope, type EventAuthor, todayOf } from '../../group/events';
 import { queueEvent, type Who, saveMember } from '../../group/queue';
-import type { ReadyRate } from '../expenses/rate-draft';
+import type { ReadyRate } from '../expenses/form';
 
 type SettlementChange =
   | {

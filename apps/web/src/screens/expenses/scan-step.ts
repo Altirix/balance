@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import type { ExpenseCreatedPayload } from '@balance/schema';
 import type { StripPlacement } from '@balance/receipt-reader';
-import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split-draft';
+import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split';
 import type { ViewerLine, ViewerPhoto } from '../../features/receipt-pictures/viewer';
-import type { ExpenseDraft } from '../../features/expenses/expense-draft';
+import type { ExpenseDraft } from '../../features/expenses/form';
 import type { KeptPictures } from '../../features/scan/save';
 
 /**

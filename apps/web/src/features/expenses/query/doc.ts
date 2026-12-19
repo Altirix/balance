@@ -1,8 +1,8 @@
 import { currencyExponent, type ProjectionState } from '@balance/core';
 import { t } from '../../../i18n';
 import { allCategoryOptions } from '../../categories';
-import { memberName } from '../members';
-import type { ExpenseRow, PaymentRow } from '../view';
+import { memberName } from '../data';
+import type { ExpenseRow, PaymentRow } from '../list';
 import {
   filterMatches,
   type QueryCategory,

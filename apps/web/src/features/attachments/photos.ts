@@ -10,7 +10,7 @@ import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/store';
 import { buildEnvelope, type EventAuthor } from '../../group/events';
 import { isRecord } from '../../workers/owner-message';
-import { saveEvent } from '../expenses/save';
+import { saveEvent } from '../expenses/data';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
 import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
 

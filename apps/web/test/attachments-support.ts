@@ -1,9 +1,8 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { ClientEvent, newId } from '@balance/schema';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { addExpense } from '../src/features/expenses/actions';
-import { buildExpenseCreated } from '../src/features/expenses/events';
-import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
+import { addExpense, buildExpenseCreated } from '../src/features/expenses/data';
+import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { buildAttachmentAdded } from '../src/features/attachments/photos';
 import { getDb } from '../src/db/store';
 import { toStoredEvent } from '../src/group/local';

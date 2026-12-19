@@ -6,7 +6,7 @@ import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useModal } from '../../components/useModal';
 import type { CheckLine } from '../../features/bill-check/plan';
 import { amountToInputText } from '../../components/money';
-import { parseAmountText } from '../../features/expenses/money-input';
+import { parseAmountText } from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../../components/form/DetailsCard';
 import { SheetActions } from '../../components/SheetActions';

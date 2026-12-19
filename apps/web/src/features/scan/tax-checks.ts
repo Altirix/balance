@@ -1,6 +1,6 @@
 import { inferTaxCodes, scanTaxWarnings } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
-import { parseAmountText } from '../expenses/money-input';
+import { parseAmountText } from '../expenses/split';
 import { partsOf } from './combine';
 import type { ScanHandOff } from './hand-off';
 import { LIVE_TAX_WARNINGS, type ReviewState } from './review';

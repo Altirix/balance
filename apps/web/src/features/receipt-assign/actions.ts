@@ -4,7 +4,7 @@ import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
 import { buildEnvelope } from '../../group/events';
 import { loadState } from '../../group/local';
-import { saveEvent } from '../expenses/save';
+import { saveEvent } from '../expenses/data';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
 /**

@@ -5,9 +5,9 @@ import {
   draftFromExpense,
   newExpenseDraft,
   type ExpenseDraft,
-} from '../src/features/expenses/expense-draft';
-import { newItemLine, type ItemsDraft } from '../src/features/expenses/split-draft';
-import { savedItemList } from '../src/features/expenses/view';
+} from '../src/features/expenses/form';
+import { newItemLine, type ItemsDraft } from '../src/features/expenses/split';
+import { savedItemList } from '../src/features/expenses/list';
 
 const [ana, ben] = [MemberId.parse(newId()), MemberId.parse(newId())];
 const ctx = { currency: 'GBP', groupMemberIds: [ana, ben] };

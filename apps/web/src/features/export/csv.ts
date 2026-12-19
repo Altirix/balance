@@ -7,7 +7,7 @@ import {
 } from '@balance/core';
 import { t } from '../../i18n';
 import { monthRange } from '../summary/dates';
-import { categoryDisplay } from '../expenses/view';
+import { categoryDisplay } from '../expenses/list';
 import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
 
 const s = t.exportData.csv;

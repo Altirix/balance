@@ -17,8 +17,8 @@ import {
 import { keyedLines } from '../../features/activity/lines';
 import type { PreparedRollback } from '../../features/activity/rollback';
 import { formatWithBase } from '../../components/money';
-import { memberName } from '../../features/expenses/members';
-import { payerNamesOf } from '../../features/expenses/view';
+import { memberName } from '../../features/expenses/data';
+import { payerNamesOf } from '../../features/expenses/list';
 import { navigateUp } from '../../app/up';
 import { t } from '../../i18n';
 import { Fields, Hero, Rows } from '../expenses/detail-parts';

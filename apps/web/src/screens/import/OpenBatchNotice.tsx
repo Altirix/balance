@@ -1,7 +1,7 @@
 import type { ProjectionState } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { formatWhen } from '../../features/activity/time';
-import { memberName } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/data';
 import { useForeignOpenBatches, useImport } from '../../features/import';
 import { t } from '../../i18n';
 import { FieldError } from '../../components/Notice';

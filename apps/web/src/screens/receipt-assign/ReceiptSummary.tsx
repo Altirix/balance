@@ -4,7 +4,7 @@ import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
 import { formatAmount } from '../../components/money';
-import { memberName } from '../../features/expenses/members';
+import { memberName } from '../../features/expenses/data';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';

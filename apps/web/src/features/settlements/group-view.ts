@@ -7,7 +7,7 @@ import { memberTones } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 import { photoRowsOf, releaseDrafts, type PhotoRow } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
-import { useGroupState } from '../expenses/state';
+import { useGroupState } from '../expenses/data';
 import { buildBalanceView, type BalanceView } from './model';
 
 /** What every balances screen reads: the group, me, its state and its balances. */

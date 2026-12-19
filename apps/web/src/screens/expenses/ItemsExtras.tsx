@@ -7,46 +7,9 @@ import { CheckIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { Segments } from '../../components/Segments';
 import { useModal } from '../../components/useModal';
-import { currencySymbol } from '../../components/money';
-import { amountToInputText } from '../../components/money';
-import {
-  amountForRate,
-  canAddFee,
-  canAddGroup,
-  chargeRows,
-  extraAmount,
-  feeKey,
-  itemsValue,
-  rateForAmount,
-  rateOf,
-  removeFee,
-  removeTaxLine,
-  setFee,
-  setTaxIncluded,
-  startChargeTyping,
-  taxBase,
-  taxKey,
-  tickTaxItem,
-  toAllItems,
-  toSomeItems,
-  typeTaxAmount,
-  typeTaxRate,
-  type ChargeOf,
-  type ChargeStep,
-  type ChargeTyping,
-  type ExtraField,
-  type ExtraKey,
-  type ExtraKind,
-  type TaxLine,
-} from '../../features/expenses/item-extras';
-import type { MemberOption } from '../../features/expenses/members';
-import {
-  SERVICE_SPLIT_MODES,
-  chooseServiceMember,
-  chooseServiceMode,
-  defaultServiceSplit,
-} from '../../features/expenses/service-split';
-import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
+import { amountToInputText, currencySymbol } from '../../components/money';
+import { amountForRate, canAddFee, canAddGroup, type ChargeOf, chargeRows, type ChargeStep, type ChargeTyping, chooseServiceMember, chooseServiceMode, defaultServiceSplit, extraAmount, type ExtraField, type ExtraKey, type ExtraKind, type FeeDraft, feeKey, type ItemsDraft, itemsValue, rateForAmount, rateOf, removeFee, removeTaxLine, SERVICE_SPLIT_MODES, setFee, setTaxIncluded, startChargeTyping, taxBase, taxKey, type TaxLine, tickTaxItem, toAllItems, toSomeItems, typeTaxAmount, typeTaxRate } from '../../features/expenses/split';
+import type { MemberOption } from '../../features/expenses/data';
 import { t } from '../../i18n';
 import '../../styles/items-extras.css';
 import '../../styles/item-sheet.css';

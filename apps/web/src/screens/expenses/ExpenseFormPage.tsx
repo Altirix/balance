@@ -11,14 +11,13 @@ import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
 import { PayersCard } from '../../components/form/PayersCard';
-import { splitFooter, type SplitFooter } from '../../features/expenses/items-card';
+import { absentOn, addableMembers, splitCounts, type SplitDraft, splitFooter, type SplitFooter, splitPanel } from '../../features/expenses/split';
 import { useCategoryGroups } from '../../features/categories';
 import { isSuggestedCategory } from '../../features/categories/history';
-import { currencySymbol } from '../../components/money';
+import { currencySymbol, formatAmount } from '../../components/money';
 import type { PresetSplit } from '@balance/schema';
 import { SplitPanel } from '../../components/form/SplitPanel';
-import type { ExpenseDraft } from '../../features/expenses/expense-draft';
-import { absentOn, addableMembers, splitCounts } from '../../features/expenses/split-people';
+import { type ExpenseDraft, type ExpenseForm as Form, parkForm, payerIdsOf, payersCard, type SaveFailure } from '../../features/expenses/form';
 import {
   createPreset,
   presetIssueMessage,
@@ -28,16 +27,7 @@ import {
   presetSplitOf,
 } from '../../features/presets';
 import { PresetNotes } from '../presets/PresetNotes';
-import {
-  parkForm,
-  type ExpenseForm as Form,
-  type SaveFailure,
-} from '../../features/expenses/form-draft';
-import { formatAmount } from '../../components/money';
-import { memberName, memberTones, membersForSplit } from '../../features/expenses/members';
-import { payerIdsOf, payersCard } from '../../features/expenses/payers-draft';
-import { splitPanel, type SplitDraft } from '../../features/expenses/split-draft';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import { type ExpenseScreenContext, memberName, membersForSplit, memberTones } from '../../features/expenses/data';
 import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { formatShortDate, joinNames } from '../../group/format';

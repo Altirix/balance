@@ -17,7 +17,7 @@ import {
 } from '../../features/bill-check/plan';
 import { saveBillCheck } from '../../features/bill-check/save';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext } from '../../features/expenses/data';
 import { navigateUp } from '../../app/up';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';

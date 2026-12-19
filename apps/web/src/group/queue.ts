@@ -8,7 +8,7 @@ import { buildEnvelope } from './events';
 import { ClientEvent, newId, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { getDeviceId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/store';
-import { saveEvent } from '../features/expenses/save';
+import { saveEvent } from '../features/expenses/data';
 import { loadState } from './local';
 
 class EventRejectedError extends Error {}

@@ -3,7 +3,7 @@ import type { DaySpend, MemberSpend, ProjectionState, SummaryRange } from '@bala
 import { Link } from '../../app/router';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
-import { listExpenseRows } from '../../features/expenses/view';
+import { listExpenseRows } from '../../features/expenses/list';
 import {
   daysIn,
   formatDayBrief,

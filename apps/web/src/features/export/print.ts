@@ -6,9 +6,8 @@ import {
   type SummaryRange,
 } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount } from '../../components/money';
-import { categoryDisplay } from '../expenses/view';
-import { formatSigned } from '../../components/money';
+import { formatAmount, formatSigned } from '../../components/money';
+import { categoryDisplay } from '../expenses/list';
 import { formatPercent } from '../summary';
 import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
 

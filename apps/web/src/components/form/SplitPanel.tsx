@@ -9,8 +9,8 @@ import {
   formatAmount,
   MONEY_GAP,
 } from '../money';
-import type { MemberOption } from '../../features/expenses/members';
-import type { SplitDraft, SplitEdit, SplitEvaluation } from '../../features/expenses/split-draft';
+import type { MemberOption } from '../../features/expenses/data';
+import type { SplitDraft, SplitEdit, SplitEvaluation } from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
 import { AddChips, personChips } from './AddChips';

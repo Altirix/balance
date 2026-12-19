@@ -2,7 +2,7 @@ import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { useNavigate } from '../../app/router';
 import { Toast, useToast } from '../../components/Toast';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext } from '../../features/expenses/data';
 import {
   type BillSchedule,
   billSchedule,

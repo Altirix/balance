@@ -6,7 +6,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../components/category-visual';
-import { memberTones } from '../../features/expenses/members';
+import { memberTones } from '../../features/expenses/data';
 import {
   DATE_MODES,
   dateOperatorOf,

@@ -8,7 +8,7 @@ import {
   newId,
 } from '@balance/schema';
 import { z } from 'zod/mini';
-import { defaultServiceSplit, restoreServiceSplit } from '../expenses/service-split';
+import { defaultServiceSplit, restoreServiceSplit } from '../expenses/split';
 import { SCAN_DRAFT_VERSION } from './constants';
 import { storedReviewDraft } from './draft-slot';
 import type { ScanHandOff } from './hand-off';

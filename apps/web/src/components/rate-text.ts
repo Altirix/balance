@@ -9,7 +9,7 @@ import {
 import { t } from '../i18n';
 import { formatShortDate } from '../group/format';
 import { cleanAmountText } from './money';
-import type { ReadyRate } from '../features/expenses/rate-draft';
+import type { ReadyRate } from '../features/expenses/form';
 import type { RateDirection } from './rate-direction';
 
 const r = t.currency.rate;

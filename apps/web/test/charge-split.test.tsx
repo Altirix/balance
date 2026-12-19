@@ -2,13 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemberId, newId, type ServiceSplit } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import {
-  evaluateSplit,
-  newItemLine,
-  newSplitDraft,
-  type SplitDraft,
-} from '../src/features/expenses/split-draft';
-import { amountAtRate, rateOf } from '../src/features/expenses/item-extras';
+import { amountAtRate, evaluateSplit, newItemLine, newSplitDraft, rateOf, type SplitDraft } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 

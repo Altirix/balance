@@ -6,7 +6,7 @@ import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { PauseIcon, RepeatIcon, TrashIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { ExpenseScreenContext } from '../../features/expenses/data';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';

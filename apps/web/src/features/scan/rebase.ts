@@ -1,4 +1,4 @@
-import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
+import type { ItemLineDraft, ItemsDraft } from '../expenses/split';
 import { partsOf, withParts } from './combine';
 import type { ScanHandOff } from './hand-off';
 import type { ReviewState } from './review';

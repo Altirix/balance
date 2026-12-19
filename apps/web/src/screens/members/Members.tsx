@@ -30,7 +30,7 @@ import {
 } from '../../features/account/links';
 import { formatAmount } from '../../components/money';
 import { focusOnMount } from '../../features/layout/focus';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../components/useTask';
 import { notSaved, useSubmit } from '../../components/useSubmit';

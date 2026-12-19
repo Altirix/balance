@@ -6,7 +6,7 @@ import {
 } from '@balance/core';
 import { categoryById, newId, type ScanDraft, type ScanDraftItem } from '@balance/schema';
 import truth from '../../../packages/core/test/receipt/fixtures/uk-warehouse.truth.json';
-import { addExpense } from '../src/features/expenses/actions';
+import { addExpense } from '../src/features/expenses/data';
 import { seedWithDan } from './expenses-support';
 
 /**

@@ -1,7 +1,7 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { monthBudgets } from '../../features/categories/pages';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { ExpenseScreenContext } from '../../features/expenses/data';
 import { todayOf } from '../../group/events';
 import { CategoryEditor } from '../categories/CategoryEditor';
 import '../../styles/categories.css';

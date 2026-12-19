@@ -1,15 +1,8 @@
 import { receiptSplitInputs } from '@balance/core';
 import { newId } from '@balance/schema';
-import { newExpenseDraft, type ExpenseDraft } from '../expenses/expense-draft';
+import { newExpenseDraft, type ExpenseDraft } from '../expenses/form';
 import { amountToInputText } from '../../components/money';
-import { itemsGap, type ItemsGap } from '../expenses/items-card';
-import { hasServiceCharge } from '../expenses/service-split';
-import {
-  draftFromSplit,
-  newItemLine,
-  type ItemLineDraft,
-  type SplitDraft,
-} from '../expenses/split-draft';
+import { draftFromSplit, hasServiceCharge, type ItemLineDraft, itemsGap, type ItemsGap, newItemLine, type SplitDraft } from '../expenses/split';
 import { combineSameItems } from './combine';
 import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
 

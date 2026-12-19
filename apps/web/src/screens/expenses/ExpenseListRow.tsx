@@ -7,7 +7,7 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import { useWide } from '../../features/layout/wide';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../components/money';
-import type { ExpenseRow, PaymentRow } from '../../features/expenses/view';
+import type { ExpenseRow, PaymentRow } from '../../features/expenses/list';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 

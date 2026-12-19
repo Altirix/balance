@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionState } from '@balance/core';
-import { byOftenSplit, leftBefore, splitCounts } from '../src/features/expenses/split-people';
+import { byOftenSplit, leftBefore, splitCounts } from '../src/features/expenses/split';
 import { personChips } from '../src/components/form/AddChips';
 import { en } from '../src/i18n/en';
 import { AddToSplitSheet } from '../src/components/form/AddToSplitSheet';

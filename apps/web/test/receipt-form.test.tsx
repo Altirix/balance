@@ -2,15 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addExpense } from '../src/features/expenses/actions';
-import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/expense-draft';
-import { parseAmountText } from '../src/features/expenses/money-input';
-import {
-  draftFromSplit,
-  evaluateSplit,
-  newItemLine,
-  newSplitDraft,
-} from '../src/features/expenses/split-draft';
+import { addExpense } from '../src/features/expenses/data';
+import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/form';
+import { draftFromSplit, evaluateSplit, newItemLine, newSplitDraft, parseAmountText } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';

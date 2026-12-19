@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react';
 import type { ProjectionState } from '@balance/core';
 import type { SplitMethod } from '@balance/schema';
-import { memberName } from '../../features/expenses/members';
-import { draftFromSplit, splitPanel } from '../../features/expenses/split-draft';
+import { memberName } from '../../features/expenses/data';
+import { draftFromSplit, splitPanel } from '../../features/expenses/split';
 import { livePresets, presetLine } from '../../features/presets';
 import {
   billPeople,

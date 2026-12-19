@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { AlertCircleIcon, CloseIcon } from '../icons';
 import { amountToInputText, cleanAmountText, currencySymbol, formatAmount } from '../money';
-import type { MemberOption } from '../../features/expenses/members';
+import type { MemberOption } from '../../features/expenses/data';
 import type {
   PaidBy,
   PayersDraft,
   PayersEdit,
   PayersEvaluation,
-} from '../../features/expenses/payers-draft';
+} from '../../features/expenses/form';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
 import { AddChips, personChips } from './AddChips';

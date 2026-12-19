@@ -10,7 +10,7 @@ import {
   payersCard,
   startSeveral,
   type PaidBy,
-} from '../src/features/expenses/payers-draft';
+} from '../src/features/expenses/form';
 import { PayersCard } from '../src/components/form/PayersCard';
 
 /*

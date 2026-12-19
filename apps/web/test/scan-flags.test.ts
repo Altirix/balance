@@ -1,6 +1,6 @@
 import { MemberId, newId, type ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import type { ItemLineDraft } from '../src/features/expenses/split-draft';
+import type { ItemLineDraft } from '../src/features/expenses/split';
 import { partsOf } from '../src/features/scan/combine';
 import { copyFacts, copyRuns, keepBoth, removeCopy } from '../src/features/scan/duplicates';
 import { attachRows, startSession, type CompareSession } from '../src/features/scan/compare';

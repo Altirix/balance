@@ -1,27 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_RECEIPT_FEES } from '@balance/schema';
-import {
-  addFee,
-  canAddFee,
-  feeAmounts,
-  removeFee,
-  setFee,
-  addTaxGroup,
-  amountAtRate,
-  cleanRate,
-  dropEmptyGroups,
-  extraAmount,
-  rateOf,
-  removeTaxLine,
-  setTaxLine,
-  taxBase,
-  taxLines,
-  tickItem,
-  toAllItems,
-  toSomeItems,
-  untypedTax,
-} from '../src/features/expenses/item-extras';
-import type { ItemsDraft } from '../src/features/expenses/split-draft';
+import { addFee, addTaxGroup, amountAtRate, canAddFee, cleanRate, dropEmptyGroups, extraAmount, feeAmounts, type ItemsDraft, rateOf, removeFee, removeTaxLine, setFee, setTaxLine, taxBase, taxLines, tickItem, toAllItems, toSomeItems, untypedTax } from '../src/features/expenses/split';
 
 const EUR = 'EUR';
 

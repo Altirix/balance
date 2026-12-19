@@ -10,7 +10,7 @@ import {
   type ExpenseCreatedPayload,
   type ServiceSplit,
 } from '@balance/schema';
-import { addExpense } from '../src/features/expenses/actions';
+import { addExpense } from '../src/features/expenses/data';
 import { seedWithDan } from './expenses-support';
 
 /** A dinner: four lines, tax, service, and a tip. 29.00 of items, 33.50 in all. */

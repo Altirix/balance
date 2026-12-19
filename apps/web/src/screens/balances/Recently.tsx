@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Card } from '../../components/Card';
-import { listExpenseRows } from '../../features/expenses/view';
+import { listExpenseRows } from '../../features/expenses/list';
 import type { GroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
 import { ExpenseListRow } from '../expenses/ExpenseListRow';

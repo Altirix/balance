@@ -5,7 +5,7 @@ import { AddRow, Card } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { TrashIcon } from '../../components/icons';
 import { deletePreset } from '../../features/presets';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
+import type { ExpenseScreenContext } from '../../features/expenses/data';
 import { t } from '../../i18n';
 
 interface PresetActionsProps {

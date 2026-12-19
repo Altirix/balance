@@ -1,7 +1,6 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { ProjectionState } from '@balance/core';
-import type { Summary as SummaryResult, SummaryRange } from '@balance/core';
-import { useGroupState } from '../../features/expenses/state';
+import type { ProjectionState, Summary as SummaryResult, SummaryRange } from '@balance/core';
+import { useGroupState } from '../../features/expenses/data';
 import { formatAmount } from '../../components/money';
 import { todayOf } from '../../group/events';
 import {

@@ -16,8 +16,8 @@ import {
   type ReceiptLinePosition,
   type Split,
 } from '@balance/schema';
-import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/members';
-import { newestFirst } from '../expenses/view';
+import { defaultParticipantIds, membersForSplit, memberName } from '../expenses/data';
+import { newestFirst } from '../expenses/list';
 import { joinNames } from '../../group/format';
 import { memberTones } from '../../group/local';
 import { t } from '../../i18n';

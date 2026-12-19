@@ -1,7 +1,6 @@
 import type { CompareSide } from '@balance/receipt-reader';
 import { loadLastCurrency } from '../currency/last';
-import { selectableMembers } from '../expenses/members';
-import type { ExpenseScreenContext } from '../expenses/state';
+import { type ExpenseScreenContext, selectableMembers } from '../expenses/data';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { filesKey, type CompareSession, type Reading, type Readings } from './compare';

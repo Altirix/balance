@@ -16,7 +16,7 @@ import {
 import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
-import { saveEvent } from '../features/expenses/save';
+import { saveEvent } from '../features/expenses/data';
 import {
   addDays,
   loadRateTable,

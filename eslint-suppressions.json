@@ -224,7 +224,7 @@
       "count": 1
     }
   },
-  "apps/web/src/features/expenses/list-model.ts": {
+  "apps/web/src/features/expenses/list.ts": {
     "no-restricted-imports": {
       "count": 3
     }

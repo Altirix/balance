@@ -1,5 +1,5 @@
 import { formatAmount } from '../../components/money';
-import { parseAmountText } from '../../features/expenses/money-input';
+import { parseAmountText } from '../../features/expenses/split';
 import { Card, Row, Rows } from '../../components/Card';
 import type { CopyFacts } from '../../features/scan/duplicates';
 import type { GhostLine, LineFlag, ReadValue, Reader } from '../../features/scan/flags';

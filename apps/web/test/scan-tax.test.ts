@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearReviewDraft, saveReviewDraft } from '../src/features/scan/draft-slot';
 import { loadReviewDraft } from '../src/features/scan/draft-store';
-import { buildExpensePayload } from '../src/features/expenses/expense-draft';
+import { buildExpensePayload } from '../src/features/expenses/form';
 import { scanDraftOf } from '../src/features/scan/hand-off';
 import {
   evaluateReview,

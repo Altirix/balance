@@ -1,8 +1,7 @@
-import { SectionLabel } from '../../components/Card';
+import { Rows, SectionLabel } from '../../components/Card';
 import { useRef, useState, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
-import { Rows } from '../../components/Card';
 import { CategoryTile } from '../../components/CategoryTile';
 import { ChevronRightIcon } from '../../components/icons';
 import { setBudget, type BudgetTarget } from '../../features/budget';
@@ -28,7 +27,7 @@ import {
   UNCHOSEN_VISUAL,
   type CategoryVisual,
 } from '../../components/category-visual';
-import { categoryDisplay } from '../../features/expenses/view';
+import { categoryDisplay } from '../../features/expenses/list';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';

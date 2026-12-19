@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split-draft';
+import type { ItemLineDraft, ItemsDraft } from '../../features/expenses/split';
 import { combineWith, partsOf, splitAll, splitOff } from '../../features/scan/combine';
 import { copyFacts, keepBoth, removeCopy } from '../../features/scan/duplicates';
 import type { ScanHandOff } from '../../features/scan/hand-off';

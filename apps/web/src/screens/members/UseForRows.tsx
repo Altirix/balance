@@ -2,7 +2,7 @@ import { AddRow } from '../../components/Card';
 import { CategoryRow } from '../../components/CategoryRow';
 import { CloseIcon } from '../../components/icons';
 import { useCategoryGroups } from '../../features/categories';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext } from '../../features/expenses/data';
 import { t } from '../../i18n';
 
 const NO_CATEGORIES = { categories: {} };

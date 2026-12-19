@@ -5,20 +5,19 @@ import { emptyState, type ProjectionState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { addExpense } from '../src/features/expenses/actions';
-import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
+import { addExpense } from '../src/features/expenses/data';
+import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import {
   parseSearch,
   queryContextOf,
   queryDocs,
   queryMatcher,
 } from '../src/features/expenses/query';
-import type { ExpenseRow, PaymentRow } from '../src/features/expenses/view';
+import { type ExpenseRow, groupDays, mergeEntries, type PaymentRow } from '../src/features/expenses/list';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
 import { PAGE_SIZE } from '../src/screens/expenses/ExpensesList';
-import { groupDays, mergeEntries } from '../src/features/expenses/list';
 import { formatDayHeading as dayLabel } from '../src/group/format';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';

@@ -14,7 +14,7 @@ import {
   queryDocs,
   queryMatcher,
 } from '../src/features/expenses/query';
-import { listExpenseRows } from '../src/features/expenses/view';
+import { listExpenseRows } from '../src/features/expenses/list';
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { dateInZone } from '../src/group/events';

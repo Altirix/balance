@@ -9,7 +9,7 @@ import type { BalanceDb, ConflictRow } from '../db/store';
 import { getDeviceId } from '../db/identity';
 import { isRecord } from '../db/record';
 import { fieldRows, type ChangeRow } from '../features/activity/rollback';
-import { saveEvent } from '../features/expenses/save';
+import { saveEvent } from '../features/expenses/data';
 import { dateInZone, buildEnvelope } from '../group/events';
 import { loadOutbox, loadState } from '../group/local';
 import { analyzeConflict, type ConflictAnalysis, type ConflictRole } from './conflict-analysis';

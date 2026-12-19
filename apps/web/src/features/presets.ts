@@ -20,9 +20,8 @@ import {
   validatePreset,
 } from '@balance/core';
 import { queueEvent, type Who } from '../group/queue';
-import { draftFromSplit, type SplitDraft } from './expenses/split-draft';
-import { selectableMembers, type MemberOption } from './expenses/members';
-import { splitCounts } from './expenses/split-people';
+import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
+import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
 import { nameProblem, type NameProblem } from '../group/name-check';
 import { formatScaled } from '../components/money';

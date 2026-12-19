@@ -5,7 +5,7 @@ import {
   EDITOR_METHODS,
   draftFromSplit,
   evaluateSplit,
-} from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 
 const ids = [newId(), newId(), newId()];
 

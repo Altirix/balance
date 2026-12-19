@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAmountText, parseScaled } from '../src/features/expenses/money-input';
+import { parseAmountText, parseScaled } from '../src/features/expenses/split';
 import { cleanAmountText, formatAmount, formatScaled } from '../src/components/money';
 
 describe('money input', () => {

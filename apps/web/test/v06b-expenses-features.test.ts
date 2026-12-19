@@ -1,37 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ALL_TAX,
-  addFee,
-  addTaxGroup,
-  amountForRate,
-  chargeRows,
-  feeKey,
-  itemsAtLimit,
-  itemsValue,
-  patchedLine,
-  pickedExtra,
-  pricesSum,
-  rateForAmount,
-  rowMark,
-  rowToggles,
-  setTaxIncluded,
-  setTaxLine,
-  startChargeTyping,
-  taxKey,
-  taxLines,
-  tickTaxItem,
-  tidiedFor,
-  toggledItem,
-  typeTaxAmount,
-  typeTaxRate,
-  withoutEmptyExtras,
-} from '../src/features/expenses/item-extras';
-import { optionalMinor } from '../src/features/expenses/money-input';
-import { linePrice } from '../src/features/expenses/split-draft';
+import { addFee, addTaxGroup, ALL_TAX, amountForRate, chargeRows, feeKey, itemsAtLimit, type ItemsDraft, itemsValue, linePrice, optionalMinor, patchedLine, pickedExtra, pricesSum, rateForAmount, rowMark, rowToggles, setTaxIncluded, setTaxLine, startChargeTyping, taxKey, taxLines, tickTaxItem, tidiedFor, toggledItem, typeTaxAmount, typeTaxRate, withoutEmptyExtras } from '../src/features/expenses/split';
 import { listAsk } from '../src/features/expenses/list';
 import { membersMatching } from '../src/components/form/AddToSplitSheet';
-import { saveFailureOf } from '../src/features/expenses/form-draft';
-import type { ItemsDraft } from '../src/features/expenses/split-draft';
+import { saveFailureOf } from '../src/features/expenses/form';
 import { StorageFullError } from '../src/db/store';
 
 const EUR = 'EUR';

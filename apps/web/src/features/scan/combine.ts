@@ -1,7 +1,6 @@
 import { newId } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
-import { parseAmountText } from '../expenses/money-input';
-import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
+import { type ItemLineDraft, type ItemsDraft, parseAmountText } from '../expenses/split';
 
 /*
  * Lines of a reading that are the same item (Scan into Items): the same name and price printed on
