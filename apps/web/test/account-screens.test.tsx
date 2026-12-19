@@ -134,12 +134,34 @@ describe('account screen (D52)', () => {
     expect(await getDb().meta.get('account_session')).toBeUndefined();
   });
 
-  it('shows a code on a new device, and signs in once it is approved', async () => {
+  it('shows a code on a new device, and signs in once approved and the check matches', async () => {
     server.approveOnOffer = true;
     renderAt('/account');
     await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
+    expect(await screen.findByRole('heading', { name: a.check.heading })).toBeInTheDocument();
+    expect(screen.getByText(server.deviceCheck)).toBeInTheDocument();
+    // Nothing is kept until the person says both screens match.
+    expect(signedIn.get()).toBe(false);
+    expect(await getDb().meta.get('account_session')).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: a.check.same }));
     expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
     expect(server.deviceCode).toBeNull();
+    expect(signedIn.get()).toBe(true);
+  });
+
+  it('ends the session and shows a new code when the check differs (Fable review, A3)', async () => {
+    server.approveOnOffer = true;
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(a.device.show) }));
+    const first = server.deviceCode?.code;
+    server.approveOnOffer = false;
+    await userEvent.click(await screen.findByRole('button', { name: a.check.differ }));
+    expect(await screen.findByText(a.check.declined)).toBeInTheDocument();
+    expect(await screen.findByText(a.device.waiting)).toBeInTheDocument();
+    expect(server.deviceCode?.code).not.toBe(first);
+    expect(server.sessions.size).toBe(0);
+    expect(signedIn.get()).toBe(false);
+    expect(await getDb().meta.get('account_session')).toBeUndefined();
   });
 
   it('shows the code while it waits', async () => {
@@ -182,14 +204,35 @@ describe('account screen (D52)', () => {
     expect(await screen.findByText('4F7K-9TQ2')).toBeInTheDocument();
     expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: a.approve.yes }));
-    expect(await screen.findByRole('status')).toHaveTextContent(a.approve.done('Firefox on Linux'));
+    // The check the new device must show too.
+    expect(await screen.findByRole('heading', { name: a.check.approved })).toBeInTheDocument();
+    expect(screen.getByText(server.deviceCheck)).toBeInTheDocument();
     expect(server.deviceCode.approved).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: en.common.done }));
+    expect(await screen.findByRole('status')).toHaveTextContent(a.approve.done('Firefox on Linux'));
   });
 
-  it('opens a scanned approve link, and says so when the code is gone', async () => {
+  it('holds an approve link until the person picks Scan a code (Fable review, A3)', async () => {
+    await signInHere();
+    server.deviceCode = { code: CODE, secret: 'x', label: 'Firefox on Linux', approved: false };
+    pendingApprove.set(CODE);
+    renderAt('/account');
+    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: a.approve.heading })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(en.common.scanACode) }));
+    expect(await screen.findByRole('heading', { name: a.approve.heading })).toBeInTheDocument();
+    expect(await screen.findByText('4F7K-9TQ2')).toBeInTheDocument();
+    expect(pendingApprove.get()).toBeNull();
+    expect(server.deviceCode.approved).toBe(false);
+  });
+
+  it('opens an approve link from Scan a code, and says so when the code is gone', async () => {
     await signInHere();
     pendingApprove.set(CODE);
     renderAt('/account');
+    await userEvent.click(
+      await screen.findByRole('button', { name: new RegExp(en.common.scanACode) }),
+    );
     expect(await screen.findByRole('heading', { name: a.approve.heading })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(a.approve.gone);
     await userEvent.click(screen.getByRole('button', { name: a.approve.no }));
