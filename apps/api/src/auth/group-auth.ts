@@ -7,13 +7,13 @@ import type { Database } from '../db/client';
 import { isDeletedGroupToken } from '../db/group-delete';
 import { groups, pinGrants } from '../db/schema/index';
 import { errorBody } from '../http/errors';
+import type { ApiEnv } from '../http/route';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
-import { declareAccess } from './access';
 import { readSessionHash } from './account-auth';
 import { hashGroupToken, hashHeaderSecret, readBearerToken, tokenHashesEqual } from './token';
 
 /** Group that the request token opened. The token hash and PIN hash are not exposed. */
-interface AuthenticatedGroup {
+export interface AuthenticatedGroup {
   id: string;
   name: string;
   baseCurrency: string;
@@ -29,7 +29,7 @@ interface AuthenticatedGroup {
  * Credentials that opened the group, for routes that change them (PIN and link rotation). Hashes
  * only. Never put any of them in a response, an error, or a log.
  */
-interface GroupCredentials {
+export interface GroupCredentials {
   /** SHA-256 of the Bearer token of the request. */
   tokenHash: Uint8Array;
   /** Stored PIN hash, or null when the group has no PIN. */
@@ -42,11 +42,6 @@ interface GroupCredentials {
    * checks it again under the group row lock.
    */
   accountSessionHash: Uint8Array | null;
-}
-
-/** Hono environment of routes behind `groupAuth`: `c.get('group')` is the authenticated group. */
-export interface GroupAuthEnv {
-  Variables: { group: AuthenticatedGroup; credentials: GroupCredentials };
 }
 
 export interface GroupAuthOptions {
@@ -121,7 +116,7 @@ export function groupAuth(
       return tooManyRequests(c, budget.retryAfterSeconds);
     return unauthorized(c);
   };
-  const gate = createMiddleware<GroupAuthEnv>(async (c, next) => {
+  return createMiddleware<ApiEnv>(async (c, next) => {
     const token = readBearerToken(c.req.header(AUTH_HEADER));
     if (token === null) return reject(c);
     const hash = hashGroupToken(token);
@@ -168,7 +163,6 @@ export function groupAuth(
     c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash, accountSessionHash });
     await next();
   });
-  return declareAccess(requireGrant ? 'group-grant' : 'group-token', gate);
 }
 
 /**

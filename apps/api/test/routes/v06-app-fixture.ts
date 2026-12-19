@@ -20,7 +20,7 @@ import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 
 /*
  * An app with every optional route turned on (attachments, scan, accounts, SSO, demo), for the
- * route inventory and the boundary tests of 0.6. Nothing in it reaches the network: the SSO
+ * access test and the boundary tests of 0.6. Nothing in it reaches the network: the SSO
  * client and the scan runtime are fakes that always fail.
  */
 

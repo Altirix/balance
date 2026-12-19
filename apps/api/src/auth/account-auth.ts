@@ -6,17 +6,12 @@ import {
 } from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import { findAccountSession } from '../db/accounts';
+import { findAccountSession, findSession } from '../db/accounts';
 import type { Database } from '../db/client';
 import { errorBody } from '../http/errors';
+import type { ApiEnv } from '../http/route';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
-import { declareAccess } from './access';
 import { hashHeaderSecret } from './token';
-
-/** Hono environment of routes behind `accountAuth`. Hashes only: never the session itself. */
-export interface AccountAuthEnv {
-  Variables: { accountId: string; sessionHash: Uint8Array };
-}
 
 /** The 403 of a link-only session on a route it does not open (D57). */
 function ssoOnly(c: Context): Response {
@@ -41,6 +36,12 @@ export function readSessionHash(c: Context): Uint8Array | null {
   return hashHeaderSecret(c.req.header(ACCOUNT_SESSION_HEADER));
 }
 
+/** The account that the session header acts for in a group (D52), or null. Charges no budget. */
+export async function sessionAccountId(db: Database, c: Context): Promise<string | null> {
+  const hash = readSessionHash(c);
+  return hash === null ? null : await findSession(db, hash);
+}
+
 /**
  * Middleware of the account routes of a signed-in device (D52). Reads `X-Account-Session`, finds
  * its account by the SHA-256 hash, and sets `accountId`. A request whose session opens no account,
@@ -54,8 +55,7 @@ export function accountAuth(
   limits: Pick<RateLimits, 'chargeAuthFailure' | 'takeAccountSession'>,
   opts: { linkOnly: boolean; today: () => string },
 ) {
-  const access = opts.linkOnly ? 'account-any-session' : 'account-session';
-  const gate = createMiddleware<AccountAuthEnv>(async (c, next) => {
+  return createMiddleware<ApiEnv>(async (c, next) => {
     const hash = readSessionHash(c);
     const found = hash === null ? null : await findAccountSession(db, hash, opts.today());
     if (hash === null || found === null) {
@@ -70,5 +70,4 @@ export function accountAuth(
     c.set('sessionHash', hash);
     await next();
   });
-  return declareAccess(access, gate);
 }
