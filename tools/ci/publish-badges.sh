@@ -17,7 +17,10 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 git -C "$work" init -q
-git -C "$work" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+# gh hands GH_TOKEN to git as a credential helper, as in design-pictures.yml: the token is never
+# written into a remote URL or a git config file.
+gh auth setup-git
+git -C "$work" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
 git -C "$work" config user.name 'github-actions[bot]'
 git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 

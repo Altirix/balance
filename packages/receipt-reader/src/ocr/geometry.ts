@@ -3,6 +3,7 @@
  * rectangles, their convex hull fit, the DB unclip rule, and the axis aligned box the layout
  * reader takes. Pure.
  */
+import { at } from '@balance/core';
 import type { OcrBox } from '../text/types';
 
 /** A rotated rectangle: centre, size along its own axes, angle of the width axis in radians. */
@@ -32,17 +33,17 @@ export function convexHull(points: readonly Point[]): Point[] {
   for (const q of p) {
     while (
       lower.length >= 2 &&
-      cross(lower[lower.length - 2] as Point, lower[lower.length - 1] as Point, q) <= 0
+      cross(at(lower, lower.length - 2), at(lower, lower.length - 1), q) <= 0
     )
       lower.pop();
     lower.push(q);
   }
   const upper: Point[] = [];
   for (let i = p.length - 1; i >= 0; i -= 1) {
-    const q = p[i] as Point;
+    const q = at(p, i);
     while (
       upper.length >= 2 &&
-      cross(upper[upper.length - 2] as Point, upper[upper.length - 1] as Point, q) <= 0
+      cross(at(upper, upper.length - 2), at(upper, upper.length - 1), q) <= 0
     )
       upper.pop();
     upper.push(q);
@@ -62,8 +63,8 @@ export function minAreaRect(points: readonly Point[]): RotatedBox {
   let bestArea = Infinity;
   const n = hull.length;
   for (let i = 0; i < Math.max(1, n); i += 1) {
-    const a = hull[i] as Point;
-    const b = hull[(i + 1) % n] as Point;
+    const a = at(hull, i);
+    const b = at(hull, (i + 1) % n);
     let ux = b.x - a.x;
     let uy = b.y - a.y;
     const len = Math.hypot(ux, uy);
@@ -128,22 +129,23 @@ export function unclipBox(box: RotatedBox, ratio: number): RotatedBox {
 }
 
 /** Corners of a rotated rectangle: top left, top right, bottom right, bottom left. */
-export function boxCorners(box: RotatedBox): Point[] {
+export function boxCorners(box: RotatedBox): [Point, Point, Point, Point] {
   const ux = Math.cos(box.angle);
   const uy = Math.sin(box.angle);
   const hw = box.width / 2;
   const hh = box.height / 2;
-  const at = (su: number, sv: number): Point => ({
+  const corner = (su: number, sv: number): Point => ({
     x: box.cx + su * hw * ux - sv * hh * uy,
     y: box.cy + su * hw * uy + sv * hh * ux,
   });
-  return [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];
+  return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
 }
 
 /** The box after a scale of x and y (the map of the detector to the picture). */
 export function scaleBox(box: RotatedBox, sx: number, sy: number): RotatedBox {
-  const c = boxCorners(box).map((p) => ({ x: p.x * sx, y: p.y * sy }));
-  const [p0, p1, , p3] = c as [Point, Point, Point, Point];
+  const scaled = (p: Point): Point => ({ x: p.x * sx, y: p.y * sy });
+  const [c0, c1, , c3] = boxCorners(box);
+  const [p0, p1, p3] = [scaled(c0), scaled(c1), scaled(c3)];
   return normaliseAngle({
     cx: box.cx * sx,
     cy: box.cy * sy,

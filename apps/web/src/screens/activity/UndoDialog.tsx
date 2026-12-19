@@ -1,20 +1,27 @@
 import { useId, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
+import { keyedLines } from '../../features/activity/lines';
+import type { Undoer } from '../../features/activity';
 import {
-  submitRemoval,
   submitRollback,
   type PreparedRemoval,
   type PreparedRollback,
 } from '../../features/activity/rollback';
-import type { Who } from '../../group/queue';
 import '../../styles/activity.css';
 import { useModal } from '../../components/useModal';
 
 interface ShellProps {
   title: string;
   body: string;
-  /** The changes or counts, with the column heads; the first cell of a row is its head. */
-  table: { caption: string; head: string[]; rows: (string | number)[][] };
+  /**
+   * The changes or counts, with the column heads: `head` names the row, `cells` the other
+   * columns in order.
+   */
+  table: {
+    caption: string;
+    head: readonly [string, ...string[]];
+    rows: readonly { head: string; cells: readonly (string | number)[] }[];
+  };
   /** What shows instead of an empty table. */
   emptyTable?: string;
   /** Sections between the table and the balances. */
@@ -39,20 +46,14 @@ interface ShellProps {
 export function UndoShell(p: ShellProps) {
   const titleId = useId();
   const bodyId = useId();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const busy = status === 'busy';
   const { rootRef, keepRef, onKeyDown } = useModal(p.onCancel, busy);
+  const [, ...columns] = p.table.head;
 
-  async function confirm() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await p.submit();
-      p.onDone();
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
+  function confirm() {
+    setStatus('busy');
+    p.submit().then(p.onDone, () => setStatus('failed'));
   }
 
   return (
@@ -85,11 +86,11 @@ export function UndoShell(p: ShellProps) {
               </tr>
             </thead>
             <tbody>
-              {p.table.rows.map(([head, ...cells], i) => (
-                <tr key={i}>
-                  <th scope="row">{head}</th>
-                  {cells.map((cell, j) => (
-                    <td key={j}>{cell}</td>
+              {keyedLines(p.table.rows.map((row) => row.head)).map(({ key, text }, i) => (
+                <tr key={key}>
+                  <th scope="row">{text}</th>
+                  {columns.map((column, j) => (
+                    <td key={column}>{p.table.rows[i]?.cells[j]}</td>
                   ))}
                 </tr>
               ))}
@@ -108,13 +109,13 @@ export function UndoShell(p: ShellProps) {
             {note}
           </p>
         ))}
-        {failed ? (
+        {status === 'failed' ? (
           <p className="rollback__error" role="alert">
             {p.failedText}
           </p>
         ) : null}
         <div className="button-row">
-          <button type="button" className="button" disabled={busy} onClick={() => void confirm()}>
+          <button type="button" className="button" disabled={busy} onClick={confirm}>
             {busy ? t.common.saving : p.confirmLabel}
           </button>
           <button
@@ -150,8 +151,8 @@ export function ListSection(props: {
         <p>{props.empty}</p>
       ) : (
         <ul className="rollback__effects">
-          {props.items.map((item, i) => (
-            <li key={i}>{item}</li>
+          {keyedLines(props.items).map((item) => (
+            <li key={item.key}>{item.text}</li>
           ))}
         </ul>
       )}
@@ -161,7 +162,7 @@ export function ListSection(props: {
 
 interface RollbackProps {
   prepared: PreparedRollback;
-  who: Who;
+  who: Undoer;
   /** The log says "Undo this change", a conflict "Restore other version". */
   confirmLabel: string;
   /** Extra line, for example that later changes are dropped. */
@@ -185,7 +186,7 @@ export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }
       table={{
         caption: u.changesLabel,
         head: [t.common.what, t.common.now, u.colAfter],
-        rows: prepared.rows.map((row) => [row.label, row.now, row.after]),
+        rows: prepared.rows.map((row) => ({ head: row.label, cells: [row.now, row.after] })),
       }}
       emptyTable={u.noChanges}
       effects={prepared.effects}
@@ -200,7 +201,8 @@ export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }
 
 interface RemovalProps {
   prepared: PreparedRemoval;
-  who: Who;
+  /** Queues the deletes. */
+  submit: () => Promise<unknown>;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -209,7 +211,7 @@ interface RemovalProps {
  * Confirm step of undoing a new expense, payment or recurring bill: the item goes from active to
  * deleted, with the balances after. The delete shows in the log with its own undo.
  */
-export function RemovalDialog({ prepared, who, ...rest }: RemovalProps) {
+export function RemovalDialog({ prepared, ...rest }: RemovalProps) {
   const u = t.activity.undo;
   const r = u.remove;
   const notes = [
@@ -225,14 +227,13 @@ export function RemovalDialog({ prepared, who, ...rest }: RemovalProps) {
       table={{
         caption: u.changesLabel,
         head: [t.common.what, t.common.now, u.colAfter],
-        rows: [[t.common.status, t.common.active, t.common.deleted]],
+        rows: [{ head: t.common.status, cells: [t.common.active, t.common.deleted] }],
       }}
       effects={prepared.effects}
       notes={notes}
       failedText={u.failed}
       confirmLabel={r.confirm}
       cancelLabel={u.cancel}
-      submit={() => submitRemoval(who, prepared)}
     />
   );
 }

@@ -1,9 +1,9 @@
 # Balance edge: TLS, the built web app, and the /v1 proxy to the API.
 # Set SITE_ADDRESS to your domain. The default is for local tests only.
 #
-# Caddy runs as a user with no capabilities, so it listens on 8080 (HTTP) and 8443 (HTTPS and
-# HTTP/3) inside the container. The compose file maps host ports 80 and 443 to them. This file
-# was never run with a Caddy binary (see deploy/README.md).
+# Caddy runs as a user with no capabilities, so it listens on 8080 (HTTP) and 8443 (HTTPS)
+# inside the container. The compose file maps host ports 80 and 443 to them. The Deploy
+# smoke workflow (.github/workflows/deploy-smoke.yml) starts it in the compose stack.
 {
 	# No admin API. Nothing in the container can reconfigure Caddy, and the health check uses
 	# /healthz below, not the admin port.
@@ -17,6 +17,13 @@
 	# Caddy would redirect to https on its own port (8443). The redirect below uses the public
 	# port, so the automatic one is off. Certificates are still issued and renewed.
 	auto_https disable_redirects
+
+	# HTTP/1.1 and HTTP/2 only. With HTTP/3 on, Caddy tells browsers to use UDP port 8443
+	# (Alt-Svc: h3=":8443"), its own port, which the host does not publish, so HTTP/3 never
+	# connected.
+	servers {
+		protocols h1 h2
+	}
 }
 
 # Plain HTTP on 8080: the health check, and a redirect to https for everything else. The ACME
@@ -111,9 +118,12 @@ http:// {
 		@group path /g /g/*
 		header @group Cache-Control "no-store"
 
-		# The app shell and the service worker must be checked on every load.
-		@shell path / /index.html /sw.js /manifest.webmanifest
-		header @shell Cache-Control "no-cache"
+		# Everything else here is checked on every load: the app shell, the service worker, and
+		# index.html for a client route such as /new or a deep link. The header goes on every
+		# answer of this block, not on a list of paths, because try_files below serves index.html
+		# for any path. Files that never change under one name have their own blocks above.
+		@notGroup not path /g /g/*
+		header @notGroup Cache-Control "no-cache"
 
 		# Client routes such as /g and /new serve index.html.
 		try_files {path} /index.html

@@ -1,3 +1,5 @@
+import { isRecord } from './record';
+
 /*
  * A small layer over IndexedDB with the table API the app uses: get, put, update, delete, and
  * queries on an index (`where('[group_id+seq]').between(...)`) read through a cursor. A table is
@@ -9,7 +11,15 @@
 export type Key = IDBValidKey;
 /** A key to query by; compound keys may be read-only tuples such as `[groupId, 0] as const`. */
 export type QueryKey = Key | readonly QueryKey[];
-const valid = (key: QueryKey) => key as Key;
+
+function isList(key: QueryKey): key is readonly QueryKey[] {
+  return Array.isArray(key);
+}
+
+/** A key IndexedDB takes: a read-only tuple becomes an array. */
+function valid(key: QueryKey): Key {
+  return isList(key) ? key.map(valid) : key;
+}
 export type Mode = 'r' | 'rw';
 
 /** Waits for a request. */
@@ -48,7 +58,7 @@ interface Query<T> {
 }
 
 /** The rows of a query, read through a cursor. */
-export class Collection<T, K extends Key> {
+export class Collection<T extends object, K extends Key> {
   constructor(
     private readonly table: Table<T, K>,
     private readonly query: Query<T>,
@@ -90,10 +100,10 @@ export class Collection<T, K extends Key> {
               resolve();
               return;
             }
-            const row = cursor.value as T;
+            const row = this.table.row(cursor.value);
             if (filters.every((test) => test(row))) {
               seen += 1;
-              visit(row, cursor.primaryKey as K, cursor);
+              visit(row, this.table.key(cursor.primaryKey), cursor);
             }
             cursor.continue();
           };
@@ -126,11 +136,8 @@ export class Collection<T, K extends Key> {
   }
 
   async toArray(): Promise<T[]> {
-    const all = this.bulk(
-      (source, range, count) => source.getAll(range, count) as IDBRequest<T[]>,
-      true,
-    );
-    if (all !== null) return (await all).flat();
+    const all = this.bulk((source, range, count) => source.getAll(range, count), true);
+    if (all !== null) return this.table.rows((await all).flat());
     const rows: T[] = [];
     await this.walk('r', (row) => rows.push(row));
     return rows;
@@ -153,11 +160,8 @@ export class Collection<T, K extends Key> {
   }
 
   async primaryKeys(): Promise<K[]> {
-    const all = this.bulk(
-      (source, range, count) => source.getAllKeys(range, count) as unknown as IDBRequest<K[]>,
-      true,
-    );
-    if (all !== null) return (await all).flat();
+    const all = this.bulk((source, range, count) => source.getAllKeys(range, count), true);
+    if (all !== null) return (await all).flat().map((key) => this.table.key(key));
     const keys: K[] = [];
     await this.walk('r', (_row, key) => keys.push(key));
     return keys;
@@ -177,7 +181,7 @@ export class Collection<T, K extends Key> {
     let n = 0;
     await this.walk('rw', (row, _key, cursor) => {
       if (typeof change === 'function') change(row);
-      else Object.assign(row as object, change);
+      else Object.assign(row, change);
       cursor.update(row);
       n += 1;
     });
@@ -197,7 +201,7 @@ export class Collection<T, K extends Key> {
 }
 
 /** Starts a query on an index (or the primary key): which keys to read. */
-export class WhereClause<T, K extends Key> {
+export class WhereClause<T extends object, K extends Key> {
   constructor(
     private readonly table: Table<T, K>,
     private readonly index: string | null,
@@ -240,17 +244,58 @@ export class WhereClause<T, K extends Key> {
 }
 
 /** One object store. `K` is its primary key. */
-export class Table<T, K extends Key> {
+export class Table<T extends object, K extends Key> {
+  /** The fields of the primary key, in order. */
+  private readonly keyFields: readonly string[];
+
   constructor(
     readonly name: string,
     /** The primary key as written in the schema, such as `id` or `[date+quote]`. */
     private readonly primaryKey: string,
     readonly scope: Scope,
-  ) {}
+  ) {
+    this.keyFields = keyFields(primaryKey);
+  }
 
   /** Says that this store changed. */
   changed(): void {
     this.scope.changed(this.name);
+  }
+
+  /**
+   * A row read back from the store. The store holds only what `put` and `add` wrote, as `T`;
+   * IndexedDB itself checks that each row has its primary key, which the guard checks again.
+   */
+  row(value: unknown): T {
+    if (!this.isRow(value)) throw new Error(`A row of ${this.name} has no primary key`);
+    return value;
+  }
+
+  rows(values: readonly unknown[]): T[] {
+    return values.map((value) => this.row(value));
+  }
+
+  private isRow(value: unknown): value is T {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      this.keyFields.every((field) => Object.hasOwn(value, field))
+    );
+  }
+
+  /** A primary key read back from the store: a string, or a list of them for a compound key. */
+  key(value: IDBValidKey): K {
+    if (!this.isKey(value)) throw new Error(`A key of ${this.name} has the wrong shape`);
+    return value;
+  }
+
+  private isKey(value: IDBValidKey): value is K {
+    if (this.keyFields.length === 1) return typeof value === 'string';
+    return (
+      Array.isArray(value) &&
+      value.length === this.keyFields.length &&
+      value.every((part) => typeof part === 'string')
+    );
   }
 
   private read<R>(work: (os: IDBObjectStore) => IDBRequest<R>): Promise<R> {
@@ -263,22 +308,27 @@ export class Table<T, K extends Key> {
     return result;
   }
 
-  get(key: K): Promise<T | undefined> {
-    return this.read((os) => os.get(key) as IDBRequest<T | undefined>);
+  private found(value: unknown): T | undefined {
+    return value === undefined ? undefined : this.row(value);
   }
 
-  bulkGet(keys: readonly K[]): Promise<(T | undefined)[]> {
-    return this.scope.run(this.name, 'r', (os) =>
-      Promise.all(keys.map((key) => request(os.get(key) as IDBRequest<T | undefined>))),
+  async get(key: K): Promise<T | undefined> {
+    return this.found(await this.read((os): IDBRequest<unknown> => os.get(key)));
+  }
+
+  async bulkGet(keys: readonly K[]): Promise<(T | undefined)[]> {
+    const found = await this.scope.run(this.name, 'r', (os) =>
+      Promise.all(keys.map((key) => request<unknown>(os.get(key)))),
     );
+    return found.map((value) => this.found(value));
   }
 
   put(row: T): Promise<K> {
-    return this.write(async (os) => (await request(os.put(row))) as K);
+    return this.write(async (os) => this.key(await request(os.put(row))));
   }
 
   add(row: T): Promise<K> {
-    return this.write(async (os) => (await request(os.add(row))) as K);
+    return this.write(async (os) => this.key(await request(os.add(row))));
   }
 
   async bulkPut(rows: readonly T[]): Promise<void> {
@@ -295,8 +345,8 @@ export class Table<T, K extends Key> {
    */
   update(key: K, changes: Partial<T>): Promise<0 | 1> {
     return this.write(async (os) => {
-      const row = (await request(os.get(key))) as Record<string, unknown> | undefined;
-      if (row === undefined) return 0;
+      const row: unknown = await request<unknown>(os.get(key));
+      if (!isRecord(row)) return 0;
       for (const [field, value] of Object.entries(changes)) {
         if (value === undefined) delete row[field];
         else row[field] = value;
@@ -322,8 +372,8 @@ export class Table<T, K extends Key> {
     return this.read((os) => os.count());
   }
 
-  toArray(): Promise<T[]> {
-    return this.read((os) => os.getAll() as IDBRequest<T[]>);
+  async toArray(): Promise<T[]> {
+    return this.rows(await this.read((os): IDBRequest<unknown[]> => os.getAll()));
   }
 
   /** The index of this name, or null when the name is the primary key. */
@@ -356,6 +406,11 @@ export class Table<T, K extends Key> {
   each(visit: (row: T) => void): Promise<void> {
     return this.toCollection().each(visit);
   }
+}
+
+/** The fields of a key path as the schema writes it: `id`, or `[date+quote]`. */
+function keyFields(spec: string): string[] {
+  return spec.startsWith('[') ? spec.slice(1, -1).split('+') : [spec];
 }
 
 /** Lowest and highest keys, for a range over every key that starts with some fields. */

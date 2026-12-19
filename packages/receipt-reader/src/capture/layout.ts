@@ -1,3 +1,4 @@
+import { at } from '@balance/core';
 /*
  * Where each photo of a receipt goes in the joined preview (02 Architecture 13.3). Pure. The
  * preview is for the member only: it places the photos one under another by the travel that the
@@ -33,7 +34,7 @@ export function previewLayout(
   let bottom = 0;
   pieces.forEach((piece, i) => {
     if (i > 0) {
-      const before = pieces[i - 1] as PreviewPiece;
+      const before = at(pieces, i - 1);
       const advance = piece.advance ?? defaultAdvance;
       top += Math.max(0, Math.min(1, advance)) * before.height;
     }

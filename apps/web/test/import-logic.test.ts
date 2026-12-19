@@ -274,9 +274,10 @@ describe('work of the worker (parse and plan)', () => {
     const plan = await planOf(w, fixtureText('names-and-formulas'));
     const names = plan.members.map((m) => m.sourceName);
     expect(names.some((n) => /^[=+@-]/.test(n))).toBe(true);
-    for (const event of plan.events) {
-      if (event.type === 'expense.created') expect(typeof event.payload.title).toBe('string');
-    }
+    const titleTypes = plan.events.flatMap((event) =>
+      event.type === 'expense.created' ? [typeof event.payload.title] : [],
+    );
+    expect(titleTypes.filter((type) => type !== 'string')).toEqual([]);
   });
 });
 

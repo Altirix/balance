@@ -1,20 +1,26 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useContext, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from '../../app/router';
-import { useLiveQuery } from '../../db/live';
 import { MAX_MEMBER_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
-import { setSelectedMember } from '../../db/identity';
 import type { GroupRow } from '../../db/schema';
-import { dateInZone, deviceTimeZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
-import { activeMembers, addMeToGroup, loadState, type MemberChoice } from '../../group/local';
-import { nameKey, nameProblem } from '../../group/name-check';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { filterByName, FILTER_FROM } from '../../features/roster';
+import { useTask } from '../../features/layout/task';
+import { useSubmit } from '../../features/layout/submit';
+import {
+  addMeToGroup,
+  chooseMember,
+  filterByName,
+  FILTER_FROM,
+  memberNameProblem,
+  nameKey,
+  useMemberChoices,
+  type MemberChoice,
+} from '../../features/roster';
 import { lockedForMe, useMemberLinks } from '../../features/account/links';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { signedIn } from '../../features/account/session';
@@ -26,20 +32,14 @@ export interface WhoAreYouState {
   change?: boolean;
 }
 
-interface MemberList {
-  today: string;
-  members: MemberChoice[];
-}
-
 const s = t.screens.whoAreYou;
 const MORE_PATH = '/more';
 /** The screen as a page of More, beside the More list on a wide window (app/routes.tsx). */
 const MORE_WHO_PATH = '/more/who';
 
-async function readMembers(groupId: string): Promise<MemberList> {
-  const state = await loadState(groupId);
-  const today = dateInZone(state.group?.data.time_zone ?? deviceTimeZone());
-  return { today, members: activeMembers(state, today) };
+/** True when More opened the screen to switch (route state `{ change: true }`). */
+function asksToChange(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'change' in state && state.change === true;
 }
 
 /** "Ines" from "ines": the typed search, as a name to add. */
@@ -60,12 +60,9 @@ function withArticle(name: string): string {
  */
 export function WhoAreYou() {
   const session = useGroupSession();
-  const { state, pathname } = useLocation() as {
-    state: WhoAreYouState | null;
-    pathname: string;
-  };
+  const { state, pathname } = useLocation();
   // More opens it to switch: with `change`, or as its own page beside the More list (wide window).
-  const changing = state?.change === true || pathname === MORE_WHO_PATH;
+  const changing = asksToChange(state) || pathname === MORE_WHO_PATH;
 
   if (session.status === 'loading') return null;
   if (session.status === 'none') return <Navigate to="/" replace />;
@@ -88,25 +85,24 @@ interface PickerProps {
 
 function MemberPicker({ group, changing, current }: PickerProps) {
   const navigate = useNavigate();
-  const list = useLiveQuery(() => readMembers(group.group_id), [group.group_id]);
+  const list = useMemberChoices(group.group_id);
   const [adding, setAdding] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const choosing = useTask<string>(() => s.errorFailed);
+  // Once chosen, the screen leaves: the rows stay off meanwhile.
+  const busy = choosing.busy || choosing.state.kind === 'done';
   // A member linked to another account is not for this device (D52): it could not write as it.
   const links = useMemberLinks(group);
-  const done = () => void navigate(changing ? MORE_PATH : '/group', { replace: true });
+  const leave = () => navigate(changing ? MORE_PATH : '/group', { replace: true });
+  const done = () => {
+    leave().catch(reportError);
+  };
 
-  async function choose(memberId: string) {
-    setBusy(true);
-    try {
-      await setSelectedMember(group.group_id, memberId);
-      done();
-    } catch {
-      setError(s.errorFailed);
-      setBusy(false);
-    }
-  }
+  const choose = (memberId: string) =>
+    choosing.run(async () => {
+      await chooseMember(group.group_id, memberId);
+      await leave();
+    });
 
   const members = list?.members ?? [];
   const searching = members.length > FILTER_FROM;
@@ -123,12 +119,13 @@ function MemberPicker({ group, changing, current }: PickerProps) {
         count={searching ? members.length : null}
       />
 
-      <AccountPrompts
+      {/* A claim link opened on this device, and a way to sign in to pick a linked member (D52). */}
+      <ClaimBanner
         group={group}
-        members={members}
-        anyLinked={links.member_links.length > 0}
-        onClaimed={(id) => void choose(id)}
+        names={Object.fromEntries(members.map((x) => [x.id, x.name]))}
+        onClaimed={choose}
       />
+      <SignInPrompt anyLinked={links.member_links.length > 0} />
 
       {searching ? (
         <label className="who__search">
@@ -161,7 +158,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
                   current={m.id === current}
                   locked={lockedForMe(links, m.id)}
                   disabled={busy}
-                  onChoose={() => void choose(m.id)}
+                  onChoose={() => choose(m.id)}
                 />
               </li>
             ))}
@@ -181,7 +178,7 @@ function MemberPicker({ group, changing, current }: PickerProps) {
               onOpen={(name) => setAdding(name)}
             />
           )}
-          <FieldError>{error}</FieldError>
+          <FieldError>{choosing.problem}</FieldError>
         </>
       ) : null}
 
@@ -303,39 +300,29 @@ interface AddMeProps {
 /** The add-me card (boards JoinAddMe, JoinAddMeError): opens in place under the list. */
 function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
   const [name, setName] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-
   const key = nameKey(name);
   const taken = key === '' ? undefined : members.find((m) => nameKey(m.name) === key);
-  const problem = taken ? s.nameTaken(taken.name, withArticle(taken.name)) : error;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (key === '' || taken) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await addMeToGroup(groupId, name);
-      onAdded();
-    } catch (e) {
-      if (e instanceof Error && e.message === 'Invalid member name') {
-        setError(
-          nameProblem(name, MAX_MEMBER_NAME_LENGTH) === 'chars'
-            ? s.errorNameChars
-            : s.errorName(MAX_MEMBER_NAME_LENGTH),
-        );
-      } else {
-        setError(s.errorFailed);
-      }
-      setBusy(false);
-    }
-  }
+  const saving = useSubmit<string>(
+    (e) =>
+      e instanceof Error && e.message === 'Invalid member name'
+        ? memberNameProblem(name) === 'chars'
+          ? s.errorNameChars
+          : s.errorName(MAX_MEMBER_NAME_LENGTH)
+        : s.errorFailed,
+    () =>
+      key === '' || taken
+        ? null
+        : async () => {
+            await addMeToGroup(groupId, name);
+            onAdded();
+          },
+  );
+  // Once added, the screen leaves: the button stays off meanwhile (useSubmit's busy).
+  const { busy } = saving;
+  const problem = taken ? s.nameTaken(taken.name, withArticle(taken.name)) : saving.problem;
 
   return (
-    <form className="add-me" onSubmit={(e) => void submit(e)} noValidate>
+    <form className="add-me" onSubmit={saving.onSubmit} noValidate>
       <div className="add-me__head">
         <span className="add-me__avatar" aria-hidden="true">
           {Array.from(name.trim())[0]?.toUpperCase()}
@@ -351,12 +338,12 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
         value={name}
         onChange={(e) => {
           setName(stripForbiddenChars(e.target.value, false));
-          setError(null);
+          saving.reset();
         }}
         maxLength={MAX_MEMBER_NAME_LENGTH}
         autoComplete="given-name"
         autoCapitalize="words"
-        ref={ref}
+        autoFocus
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? 'add-me-note' : undefined}
       />
@@ -385,32 +372,16 @@ function AddMe({ groupId, members, initial, onCancel, onAdded }: AddMeProps) {
   );
 }
 
-interface AccountPromptsProps {
-  group: GroupRow;
-  members: MemberChoice[];
-  /** Some member of the group is linked to an account. */
-  anyLinked: boolean;
-  onClaimed: (memberId: string) => void;
-}
-
 /**
- * A claim link opened on this device, and a way to sign in to pick a linked member (D52). No board
- * draws these yet: they keep the look they had on main.
+ * A way to sign in to pick a linked member (D52), while signed out. No board draws it yet: it
+ * keeps the look it had on main.
  */
-function AccountPrompts({ group, members, anyLinked, onClaimed }: AccountPromptsProps) {
+function SignInPrompt({ anyLinked }: { anyLinked: boolean }) {
   const isSignedIn = signedIn.use();
+  if (isSignedIn || !anyLinked) return null;
   return (
-    <>
-      <ClaimBanner
-        group={group}
-        names={Object.fromEntries(members.map((x) => [x.id, x.name]))}
-        onClaimed={onClaimed}
-      />
-      {!isSignedIn && anyLinked ? (
-        <Link className="button button--secondary" to="/account">
-          {t.account.member.linkSignIn}
-        </Link>
-      ) : null}
-    </>
+    <Link className="button button--secondary" to="/account">
+      {t.account.member.linkSignIn}
+    </Link>
   );
 }

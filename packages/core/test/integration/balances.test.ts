@@ -168,12 +168,11 @@ describe('whole-group history: balances', () => {
         expect((builder.state[`${type}s`][id] as { deleted: boolean }).deleted).toBe(wasDeleted);
 
         // The restore event is another way back, when the entity was live before.
-        if (!wasDeleted) {
-          const other = HistoryBuilder.resume(h.events);
-          other.add(id, eventOf(`${type}.deleted`, type, {}));
-          other.add(id, eventOf(`${type}.restored`, type, {}));
-          expect(balanceEntries(other.state)).toEqual(before);
-        }
+        if (wasDeleted) return;
+        const other = HistoryBuilder.resume(h.events);
+        other.add(id, eventOf(`${type}.deleted`, type, {}));
+        other.add(id, eventOf(`${type}.restored`, type, {}));
+        expect(balanceEntries(other.state)).toEqual(before);
       }),
       fcParams(),
     );
@@ -279,14 +278,13 @@ describe('whole-group history: roster', () => {
           const before = computeBalances(builder.state);
           const built = buildExpense(builder.state, spec, builder.fresh).payload;
           const named = new Set(expenseMemberIds(built));
-          for (const id of canonicalMemberIds(builder.state)) {
-            if (!active.includes(id)) expect(named.has(id)).toBe(false);
-          }
+          const inactive = canonicalMemberIds(builder.state).filter((id) => !active.includes(id));
+          for (const id of inactive) expect(named.has(id)).toBe(false);
           builder.add(builder.fresh(KIND.entity), eventOf('expense.created', 'expense', built));
           const after = computeBalances(builder.state);
           // Every member that the expense does not name, inactive ones included, keeps its balance.
-          for (const [id, value] of before) {
-            if (!named.has(id)) expect(after.get(id)).toBe(value);
+          for (const [id, value] of [...before].filter(([key]) => !named.has(key))) {
+            expect(after.get(id)).toBe(value);
           }
         },
       ),
@@ -299,8 +297,8 @@ describe('whole-group history: roster', () => {
       fc.property(groupHistory, (h) => {
         const named = namedInLiveRecords(h.state);
         const balances = computeBalances(h.state);
-        for (const id of h.memberIds) {
-          if (!named.has(id)) expect(balances.get(id)).toBe(0);
+        for (const id of h.memberIds.filter((key) => !named.has(key))) {
+          expect(balances.get(id)).toBe(0);
         }
         // Deleting every live expense and settlement leaves everybody at 0.
         const builder = HistoryBuilder.resume(h.events);

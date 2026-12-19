@@ -1,22 +1,24 @@
 import '../../styles/activity.css';
-import { memberTones } from '../../group/local';
 import '../../styles/expenses.css';
 import '../../styles/form-actions.css';
 import { use, useState, type ReactNode } from 'react';
 import { TitleLevel } from '../../components/AmountHero';
-import { revisionsOf, type ExpenseRecord } from '@balance/core';
+import type { ExpenseRecord } from '@balance/core';
 import { Link } from '../../app/router';
 import { UndoIcon } from '../../components/icons';
 import { t } from '../../i18n';
-import { dateInZone } from '../../group/events';
-import { useGroupSession } from '../../group/session';
-import type { Who } from '../../group/queue';
 import { formatWithBase } from '../../features/currency/format';
 import { memberName } from '../../features/expenses/members';
 import { payerNamesOf } from '../../features/expenses/view';
-import { formatWhen, useActivity } from '../../features/activity';
-import { entityLabel, entityTypeIn, factLines } from '../../features/activity/lines';
-import { prepareRollback, type PreparedRollback } from '../../features/activity/rollback';
+import {
+  deletedItemOf,
+  formatWhen,
+  planRestore,
+  useGroupActivity,
+  type ActivityModel,
+} from '../../features/activity';
+import { keyedLines } from '../../features/activity/lines';
+import type { PreparedRollback } from '../../features/activity/rollback';
 import { Fields, Hero, Rows } from '../expenses/detail-parts';
 import { RollbackDialog } from './UndoDialog';
 
@@ -37,19 +39,13 @@ export function DeletedItem({
   children?: ReactNode;
 }) {
   const d = t.activity.deleted;
-  const session = useGroupSession();
-  const who: Who | null =
-    session.status === 'ready'
-      ? { groupId: session.group.group_id, memberId: session.memberId }
-      : null;
-  const model = useActivity(who?.groupId, who?.memberId);
+  const { who, model } = useGroupActivity();
   const [restoring, setRestoring] = useState<PreparedRollback | null>(null);
   const level = use(TitleLevel);
   if (model === undefined) return null;
 
-  const last = revisionsOf(model.state, entityId).at(-1);
-  const type = entityTypeIn(model.state, entityId);
-  if (last === undefined || type === null) {
+  const item = deletedItemOf(model, entityId);
+  if (item === null) {
     return (
       <>
         <p>{d.notFoundBody}</p>
@@ -60,17 +56,8 @@ export function DeletedItem({
     );
   }
 
-  const today = dateInZone(model.timeZone);
-  const ctx = { state: model.state, today };
-  const deleter = model.entries.find((e) => e.eventIds.includes(last.record.lastEventId));
-  const expense = type === 'expense' ? (last.record as ExpenseRecord) : null;
-  const undo = deleter?.undo?.kind === 'available' ? deleter.undo : null;
+  const { type, deleter, expense } = item;
   const Title = level === 2 ? 'h2' : 'h1';
-
-  function restore() {
-    if (undo === null || model === undefined) return;
-    setRestoring(prepareRollback(model.state, undo.target, model.timeZone, undo.versionAt));
-  }
 
   return (
     <>
@@ -85,21 +72,31 @@ export function DeletedItem({
       {expense === null ? (
         <>
           <Title id="deleted-title" className="deleted-item__title">
-            {entityLabel(type, last.record, ctx)}
+            {item.label}
           </Title>
           <ul className="activity-entry__lines">
-            {factLines(type, last.record, ctx).map((line, i) => (
-              <li key={i}>{line}</li>
+            {keyedLines(item.facts).map((line) => (
+              <li key={line.key}>{line.text}</li>
             ))}
           </ul>
         </>
       ) : (
-        <DeletedExpense record={expense} model={model} memberId={who?.memberId} today={today} />
+        <DeletedExpense
+          record={expense}
+          model={model}
+          memberId={who?.memberId}
+          today={item.today}
+          tones={item.tones}
+        />
       )}
       {children}
-      {undo === null ? null : (
+      {item.restore === null ? null : (
         <div className="form-actions detail-actions">
-          <button type="button" className="button button--block" onClick={restore}>
+          <button
+            type="button"
+            className="button button--block"
+            onClick={() => setRestoring(planRestore(model, item))}
+          >
             <UndoIcon className="icon" />
             {type === 'expense' ? d.restoreExpense : d.restorePayment}
           </button>
@@ -124,9 +121,10 @@ export function DeletedItem({
 /** The deleted expense as Expense detail shows it: hero, fields and shares. */
 function DeletedExpense(props: {
   record: ExpenseRecord;
-  model: NonNullable<ReturnType<typeof useActivity>>;
+  model: ActivityModel;
   memberId: string | undefined;
   today: string;
+  tones: ReadonlyMap<string, number>;
 }) {
   const { record, model, memberId, today } = props;
   const { state } = model;
@@ -150,7 +148,7 @@ function DeletedExpense(props: {
         today={today}
         noSplit
       />
-      <Rows title={t.common.shares} rows={shares} tones={memberTones(state)} />
+      <Rows title={t.common.shares} rows={shares} tones={props.tones} />
     </>
   );
 }

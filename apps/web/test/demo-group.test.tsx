@@ -75,7 +75,7 @@ describe('demo group on the start page (D36)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/g'));
     // The join screen took the link, or it still waits in the pending slot.
     const pending = await peekPendingLink();
-    if (pending !== undefined) expect(pending).toEqual({ token: DEMO_TOKEN, groupId: DEMO_GROUP });
+    expect([undefined, { token: DEMO_TOKEN, groupId: DEMO_GROUP }]).toContainEqual(pending);
   });
 
   it('says so when the demo cannot be opened', async () => {

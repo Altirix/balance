@@ -8,7 +8,8 @@ import {
   type PushStatus,
 } from '@balance/schema';
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
-import type { BalanceDb, EventRow, OutboxRow } from '../db/schema';
+import { isRecord } from '../db/record';
+import type { BalanceDb, OutboxRow } from '../db/schema';
 import { rateCacheSignature } from '../fx/cache';
 import { groupRange } from '../group/local';
 import { isWaiting } from './waiting';
@@ -62,9 +63,8 @@ export async function loadRateRefused(
   db: BalanceDb,
   groupId: string,
 ): Promise<RateRefusedNote | null> {
-  const note = (await db.meta.get(rateRefusedKey(groupId)))?.value as
-    Partial<RateRefusedNote> | undefined;
-  return typeof note?.at === 'number' && typeof note.signature === 'string'
+  const note = (await db.meta.get(rateRefusedKey(groupId)))?.value;
+  return isRecord(note) && typeof note.at === 'number' && typeof note.signature === 'string'
     ? { at: note.at, signature: note.signature }
     : null;
 }
@@ -163,7 +163,7 @@ export type PushTally = Record<Verdict | 'gone' | 'clockAhead', number>;
 
 /** The server stored the event: confirm the row, or drop it when a pull already stored it. */
 async function confirmRow(db: BalanceDb, id: string, r: PushResult) {
-  if ((await db.events.get(id as EventRow['id'])) !== undefined) return db.outbox.delete(id);
+  if ((await db.events.get(id)) !== undefined) return db.outbox.delete(id);
   return db.outbox.update(id, {
     state: 'confirmed',
     seq: r.seq,
@@ -279,24 +279,61 @@ export interface PushSummary {
 }
 
 /**
+ * Member authors whose events wait for an account sign-in (D52): the server refuses a whole push
+ * that holds one of them (403 `account_required`). The batch is halved until the refused event
+ * is alone; then every row of its author stays `pending` and is left out for the rest of the
+ * push, so the rows of other authors still go. The push throws the refusal at its end.
+ */
+class AccountHolds {
+  private readonly authors = new Set<string>();
+  private refusal: ApiError | null = null;
+
+  /** Rows whose author is not held. */
+  sendable(rows: readonly OutboxRow[]): OutboxRow[] {
+    return rows.filter((r) => !this.authors.has(String(r.event.author_member_id)));
+  }
+
+  /** The next batch size while the refused event is not alone, null once its author is held. */
+  hold(err: ApiError, sent: readonly ClientEvent[]): number | null {
+    if (sent.length > 1) return Math.ceil(sent.length / 2);
+    const author = sent[0]?.author_member_id ?? null;
+    if (author === null) throw err;
+    this.authors.add(String(author));
+    this.refusal = err;
+    return null;
+  }
+
+  /** At the end of the push: throws the refusal when an author was held. */
+  settle(summary: PushSummary): PushSummary {
+    if (this.refusal !== null) throw this.refusal;
+    return summary;
+  }
+}
+
+/**
  * A request that failed: a stop refusal throws `SyncStop`; a split refusal halves the batch or
- * rejects its one event; anything else throws as it is. Returns the next batch size.
+ * rejects its one event; an account refusal holds its author; anything else throws as it is.
+ * Returns the next batch size.
  */
 async function afterFailedPush(
   db: BalanceDb,
   err: unknown,
-  sentIds: readonly string[],
+  sent: readonly ClientEvent[],
   summary: PushSummary,
+  holds: AccountHolds,
 ): Promise<number | null> {
   if (!(err instanceof ApiError) || err.kind !== 'http') throw err;
+  if (err.isAccountRequired) return holds.hold(err, sent);
   const matches = (r: { status: number; code: string | null }) =>
     err.status === r.status && (r.code === null || err.code === r.code);
   const stop = STOP_REFUSALS.find(matches);
   if (stop !== undefined) throw new SyncStop(stop.stop);
   const split = SPLIT_REFUSALS.find(matches);
   if (split === undefined) throw err;
-  if (sentIds.length > 1) return Math.ceil(sentIds.length / 2);
-  await rejectLocally(db, sentIds[0] as string, split.reject, split.reason);
+  if (sent.length > 1) return Math.ceil(sent.length / 2);
+  const [only] = sent;
+  if (only === undefined) throw err;
+  await rejectLocally(db, String(only.id), split.reject, split.reason);
   summary.rejected += 1;
   return null;
 }
@@ -337,7 +374,8 @@ async function sendableRows(
  * limits. Each reply is applied in one transaction (`applyPushResults`). Aborted events are
  * pushed again without the failing ones, in the same relative order, so events of one entity
  * stay in order. Network and server errors throw after the rows return to `pending`; the next
- * run retries the same event IDs (D06). `beforeRequest` renews the sync lock.
+ * run retries the same event IDs (D06). Events that wait for an account sign-in stay `pending`
+ * while the rest go (`AccountHolds`). `beforeRequest` renews the sync lock.
  *
  * Each round reads one window of rows after `done`: the local order up to which every row is
  * confirmed, rejected, or was not waiting. A row that goes back to `pending` keeps `done` where
@@ -355,12 +393,13 @@ export async function pushOutbox(
 ): Promise<PushSummary> {
   let maxEvents = PUSH_BATCH_MAX_EVENTS;
   let done = 0;
+  const holds = new AccountHolds();
   // A round is one batch. A window with nothing to send moves `done` on and is not a round.
   for (let round = 0; round < PUSH_MAX_ROUNDS;) {
     const window = await outboxWindow(db, groupId, done, PUSH_BATCH_MAX_EVENTS);
     const last = window.at(-1);
-    if (last === undefined) return summary;
-    const sendable = await sendableRows(db, groupId, window, summary);
+    if (last === undefined) return holds.settle(summary);
+    const sendable = holds.sendable(await sendableRows(db, groupId, window, summary));
     const batch = selectBatch(sendable, maxEvents, PUSH_BATCH_MAX_BYTES);
     if (batch.length === 0) {
       done = last.local_order;
@@ -378,7 +417,7 @@ export async function pushOutbox(
     const outcome = await push(groupId, token, events).catch(async (err: unknown) => {
       // Back to `pending`: the reply was never read.
       await eachWaiting(db, sentIds, (row, tx) => tx.outbox.update(row.id, { state: 'pending' }));
-      maxEvents = (await afterFailedPush(db, err, sentIds, summary)) ?? maxEvents;
+      maxEvents = (await afterFailedPush(db, err, events, summary, holds)) ?? maxEvents;
       return null;
     });
     if (outcome === null) continue;

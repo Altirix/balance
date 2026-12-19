@@ -3,6 +3,7 @@
  * its probability map (the DB rule of PaddleOCR: threshold, connected regions, the smallest
  * rotated rectangle, grown back by the unclip ratio). Pure.
  */
+import { at, defined } from '@balance/core';
 import { minAreaRect, unclipBox, type Point, type RotatedBox } from './geometry';
 import { addBilinear, type OcrPicture } from './picture';
 
@@ -84,11 +85,10 @@ function growRegion(map: ProbMap, label: Int32Array, start: number, id: number):
   const region: Region = { sum: 0, count: 0, rowMin: new Map(), rowMax: new Map() };
   label[start] = id;
   const stack = [start];
-  while (stack.length > 0) {
-    const at = stack.pop() as number;
-    const x = at % width;
-    const y = (at - x) / width;
-    region.sum += prob[at] ?? 0;
+  for (let pixel = stack.pop(); pixel !== undefined; pixel = stack.pop()) {
+    const x = pixel % width;
+    const y = (pixel - x) / width;
+    region.sum += prob[pixel] ?? 0;
     region.count += 1;
     if (x < (region.rowMin.get(y) ?? Infinity)) region.rowMin.set(y, x);
     if (x > (region.rowMax.get(y) ?? -Infinity)) region.rowMax.set(y, x);
@@ -125,7 +125,7 @@ function pushNeighbours(
 function regionHull(region: Region): Point[] {
   const points: Point[] = [];
   for (const [y, x0] of region.rowMin) {
-    const x1 = (region.rowMax.get(y) as number) + 1;
+    const x1 = defined(region.rowMax.get(y), 'row end') + 1;
     points.push({ x: x0, y }, { x: x1, y }, { x: x0, y: y + 1 }, { x: x1, y: y + 1 });
   }
   return points;
@@ -162,10 +162,10 @@ export function detectorTensor(pic: OcrPicture, w: number, h: number): Float32Ar
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       areaSum(pic, grid, x, y, sum);
-      const at = y * w + x;
+      const pixel = y * w + x;
       for (let q = 0; q < 3; q += 1) {
-        const v = (sum[source[q] as number] as number) / divisor;
-        out[q * plane + at] = (v - (MEAN_BGR[q] as number)) / (STD_BGR[q] as number);
+        const v = at(sum, at(source, q)) / divisor;
+        out[q * plane + pixel] = (v - at(MEAN_BGR, q)) / at(STD_BGR, q);
       }
     }
   }

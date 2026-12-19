@@ -56,22 +56,3 @@ export interface ScanDesk {
     at: { at: number; onAt: (index: number) => void },
   ) => ReactNode;
 }
-
-/**
- * The form opened over a scan. A form that was being typed when Scan was opened keeps its
- * payers and a typed description; the amount, date and items come from the receipt, and the
- * split opens on Items.
- */
-export function withScan(typed: ExpenseDraft | null, scan: ExpenseDraft): ExpenseDraft {
-  if (typed === null) return scan;
-  return {
-    ...typed,
-    amount: scan.amount === '' ? typed.amount : scan.amount,
-    title: typed.title.trim() === '' ? scan.title : typed.title,
-    date: scan.date,
-    ...(typed.categoryTouched ? {} : { categoryId: scan.categoryId }),
-    split: scan.split,
-    splitTouched: true,
-    presetId: null,
-  };
-}

@@ -50,11 +50,15 @@ export function CategoryBars({ rows, group }: Props) {
 }
 
 /** Amount, share (when not budgeted) and the open/closed chevron of a row. */
-function Figures({ row, open }: { row: Omit<CategoryRow, 'visual'>; open: boolean | null }) {
+function Figures({
+  amount,
+  share,
+  open,
+}: Pick<CategoryRow, 'amount' | 'share'> & { open: boolean | null }) {
   return (
     <>
-      <span className="cat-bar__amount">{row.amount}</span>
-      {row.share === null ? null : <span className="cat-bar__share">{row.share}</span>}
+      <span className="cat-bar__amount">{amount}</span>
+      {share === null ? null : <span className="cat-bar__share">{share}</span>}
       {open === null ? null : open ? (
         <ChevronUpIcon className="cat-bar__chevron" />
       ) : (
@@ -65,11 +69,11 @@ function Figures({ row, open }: { row: Omit<CategoryRow, 'visual'>; open: boolea
 }
 
 /** The bar and, for a budget, the note under it. The bar only draws what the row says. */
-function BarAndNote({ row }: { row: Omit<CategoryRow, 'visual'> }) {
+function BarAndNote({ bar, note }: { bar: number; note: string | undefined }) {
   return (
     <>
-      <meter className="cat-bar__meter" min={0} max={100} value={row.bar} aria-hidden="true" />
-      {row.budget === null ? null : <p className="cat-bar__note">{row.budget.note}</p>}
+      <meter className="cat-bar__meter" min={0} max={100} value={bar} aria-hidden="true" />
+      {note === undefined ? null : <p className="cat-bar__note">{note}</p>}
     </>
   );
 }
@@ -82,9 +86,9 @@ function GroupRow({ row }: { row: Omit<CategoryRow, 'visual'> }) {
           <WalletIcon className="cat-tile__icon" />
         </span>
         <span className="cat-bar__name">{row.name}</span>
-        <Figures row={row} open={null} />
+        <Figures amount={row.amount} share={row.share} open={null} />
       </p>
-      <BarAndNote row={row} />
+      <BarAndNote bar={row.bar} note={row.budget?.note} />
     </li>
   );
 }
@@ -98,7 +102,7 @@ function CategoryItem({ row }: { row: CategoryRow }) {
     <>
       <CategoryTile visual={row.visual} size="summary" />
       <span className="cat-bar__name">{row.name}</span>
-      <Figures row={row} open={subs.length > 0 ? open : null} />
+      <Figures amount={row.amount} share={row.share} open={subs.length > 0 ? open : null} />
     </>
   );
   return (
@@ -119,7 +123,7 @@ function CategoryItem({ row }: { row: CategoryRow }) {
       ) : (
         <p className="cat-bar__head">{head}</p>
       )}
-      <BarAndNote row={row} />
+      <BarAndNote bar={row.bar} note={row.budget?.note} />
       {subs.length > 0 && open ? (
         <ul className="cat-bars cat-bars--subs" id={panelId}>
           {subs.map((sub) => (
@@ -129,7 +133,7 @@ function CategoryItem({ row }: { row: CategoryRow }) {
                 <span className="cat-bar__name">{sub.name}</span>
                 <span className="cat-bar__amount">{sub.amount}</span>
               </p>
-              <BarAndNote row={sub} />
+              <BarAndNote bar={sub.bar} note={sub.budget?.note} />
             </li>
           ))}
         </ul>

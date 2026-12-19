@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { MAX_TITLE_LENGTH } from '@balance/schema';
 import { convertMinor } from '../fx';
 import { cleanLabel, type MemberNoun } from './common';
@@ -76,7 +77,7 @@ function addTo(
     map.set(currency, sums);
   }
   values.forEach((v, i) => {
-    sums[i] = (sums[i] as bigint) + BigInt(v);
+    sums[i] = at(sums, i) + BigInt(v);
   });
 }
 
@@ -160,7 +161,7 @@ function expenseBuilt<R extends SourceRow>(
   }
   const title = rowTitle(ctx, row);
   const { amount, paid, owed } = lines;
-  const delta = paid.map((p, i) => p - (owed[i] as number));
+  const delta = paid.map((p, i) => p - at(owed, i));
   return { row, entityId: ctx.options.nextId(), delta, expense: { amount, paid, owed, title } };
 }
 

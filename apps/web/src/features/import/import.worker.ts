@@ -8,15 +8,13 @@ import { handleRequest, isWorkerRequest } from './source';
  * and reads nothing but the messages it gets. A message from another origin, or of another
  * shape, is dropped (claude/reviews/codeql-17-dec.md).
  */
-const scope = self as unknown as {
-  location: { origin: string };
-  onmessage: ((event: MessageEvent<unknown>) => void) | null;
-  postMessage(message: unknown): void;
-};
-
-scope.onmessage = (event) => {
-  if (!fromOwnerPage(event, scope.location.origin)) return;
+self.addEventListener('message', (event: MessageEvent<unknown>) => {
+  if (!fromOwnerPage(event, self.location.origin)) return;
   const request = event.data;
   if (!isWorkerRequest(request)) return;
-  void handleRequest(request).then((response) => scope.postMessage(response));
-};
+  // handleRequest never throws: work that fails gives a `failed` answer.
+  handleRequest(request).then(
+    (response) => self.postMessage(response),
+    () => undefined,
+  );
+});

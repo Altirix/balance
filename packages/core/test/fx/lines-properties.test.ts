@@ -120,9 +120,12 @@ describe('convertExpenseLines over every exponent pair (P10, P11)', () => {
         const out = convert(e.amount, e.payers, e.shares, from, to, r);
         if (out === undefined) return;
         expect(out.base_amount === 0 || out.base_amount > 0 === e.amount > 0).toBe(true);
-        for (const line of [...out.payers, ...out.shares]) {
-          if (line.amount === 0) expect(line.base_amount).toBe(0);
-          if (line.base_amount !== 0) expect(line.base_amount > 0).toBe(e.amount > 0);
+        const lines = [...out.payers, ...out.shares];
+        for (const line of lines.filter((l) => l.amount === 0)) expect(line.base_amount).toBe(0);
+        for (const line of lines.filter((l) => l.base_amount !== 0)) {
+          expect(line.base_amount > 0).toBe(e.amount > 0);
+        }
+        for (const line of lines) {
           expect(Math.abs(line.base_amount)).toBeLessThanOrEqual(Math.abs(out.base_amount));
         }
       }),
@@ -304,9 +307,9 @@ describe('BASE_MATCHES_RATE accepts what convertExpenseLines produces (I12)', ()
         expect(validateBaseMatchesRate(base, currency)).toEqual([]);
         expect(validateBaseMatchesRate({ ...base, rate: '1.000' }, currency)).toEqual([]);
         const other = formatRate(r);
-        if (other !== '1') {
-          expect(validateBaseMatchesRate({ ...base, rate: other }, currency).length).toBe(1);
-        }
+        expect(validateBaseMatchesRate({ ...base, rate: other }, currency).length).toBe(
+          other === '1' ? 0 : 1,
+        );
       }),
       fcParams(),
     );

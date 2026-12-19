@@ -7,6 +7,7 @@ import {
 import { ClientEvent, type EntityType, type StoredEvent } from '@balance/schema';
 import type { BalanceDb, ConflictRow } from '../db/schema';
 import { getDeviceId } from '../db/identity';
+import { isRecord } from '../db/record';
 import { fieldRows, type ChangeRow } from '../features/activity/rollback';
 import { saveEvent } from '../features/expenses/save';
 import { dateInZone } from '../group/events';
@@ -54,8 +55,8 @@ export interface SyncNoticesData {
 }
 
 function textField(value: unknown, key: 'title' | 'name'): string | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const field = (value as Record<string, unknown>)[key];
+  if (!isRecord(value)) return null;
+  const field = value[key];
   return typeof field === 'string' && field.length > 0 ? field : null;
 }
 
@@ -66,8 +67,7 @@ function titleOf(
   id: string,
   payload?: unknown,
 ): string | null {
-  const record = getRecord(state, type, id) as { data?: unknown } | undefined;
-  const data = record?.data ?? payload;
+  const data: unknown = getRecord(state, type, id)?.data ?? payload;
   return textField(data, 'title') ?? textField(data, 'name');
 }
 
@@ -89,7 +89,7 @@ async function analyzeRow(
   row: ConflictRow,
   deviceId: string | null,
 ): Promise<{ event: StoredEvent; analysis: ConflictAnalysis } | null> {
-  const event = await db.events.get(row.event_id as StoredEvent['id']);
+  const event = await db.events.get(row.event_id);
   if (event === undefined) return null;
   const history = await db.events
     .where('[group_id+entity_id]')
@@ -104,8 +104,7 @@ async function analyzeRow(
 }
 
 function seqOf(row: ConflictRow): number {
-  const seq = (row.data as { seq?: unknown } | null)?.seq;
-  return typeof seq === 'number' ? seq : 0;
+  return isRecord(row.data) && typeof row.data.seq === 'number' ? row.data.seq : 0;
 }
 
 /** Conflict rows of a group, newest first. */

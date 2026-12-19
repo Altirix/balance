@@ -26,15 +26,11 @@ describe('loadConfig', () => {
     expect(loadConfig(good).groupCreation).toBe('open');
     expect(loadConfig({ ...good, GROUP_CREATION: 'operator' }).groupCreation).toBe('operator');
     expect(loadConfig({ ...good, GROUP_CREATION: ' Open ' }).groupCreation).toBe('open');
-    try {
-      loadConfig({ ...good, GROUP_CREATION: 'closed' });
-      expect.unreachable();
-    } catch (err) {
-      expect(err).toBeInstanceOf(ConfigError);
-      expect((err as ConfigError).issues).toEqual([
-        'GROUP_CREATION must be one of: open, operator',
-      ]);
-    }
+    const closed = () => loadConfig({ ...good, GROUP_CREATION: 'closed' });
+    expect(closed).toThrow(ConfigError);
+    expect(closed).toThrow(
+      expect.objectContaining({ issues: ['GROUP_CREATION must be one of: open, operator'] }),
+    );
   });
 
   it('reads DEMO_GROUP: off by default, on on request, nothing else (D36)', () => {
@@ -43,13 +39,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...good, DEMO_GROUP: ' ON ' }).demoGroup).toBe(true);
     expect(loadConfig({ ...good, DEMO_GROUP: 'off' }).demoGroup).toBe(false);
     for (const bad of ['true', 'yes', '1']) {
-      try {
-        loadConfig({ ...good, DEMO_GROUP: bad });
-        expect.unreachable();
-      } catch (err) {
-        expect(err).toBeInstanceOf(ConfigError);
-        expect((err as ConfigError).issues).toEqual(['DEMO_GROUP must be one of: off, on']);
-      }
+      const load = () => loadConfig({ ...good, DEMO_GROUP: bad });
+      expect(load).toThrow(ConfigError);
+      expect(load).toThrow(
+        expect.objectContaining({ issues: ['DEMO_GROUP must be one of: off, on'] }),
+      );
     }
   });
 
@@ -69,15 +63,11 @@ describe('loadConfig', () => {
 
   it('rejects a bad env and lists every problem', () => {
     const bad = { API_PORT: '99999', DATABASE_URL: 'mysql://x', LOG_LEVEL: 'loud' };
-    try {
-      loadConfig(bad);
-      expect.unreachable();
-    } catch (err) {
-      expect(err).toBeInstanceOf(ConfigError);
-      const issues = (err as ConfigError).issues;
-      // Port, database URL, log level, and the endpoint and two keys of the object store.
-      expect(issues.length).toBe(6);
-    }
+    expect(() => loadConfig(bad)).toThrow(ConfigError);
+    // Port, database URL, log level, and the endpoint and two keys of the object store.
+    expect(() => loadConfig(bad)).toThrow(
+      expect.objectContaining({ issues: Array.from({ length: 6 }, () => expect.any(String)) }),
+    );
   });
 
   it('rejects missing required keys', () => {

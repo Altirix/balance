@@ -1,10 +1,6 @@
-import {
-  IsoDate,
-  MAX_MEMBER_PERIODS,
-  type MemberId,
-  type MemberPeriod,
-  type Split,
-} from '@balance/schema';
+import { asMemberId } from './ids';
+import { at } from './lookup';
+import { IsoDate, MAX_MEMBER_PERIODS, type MemberPeriod, type Split } from '@balance/schema';
 import { computeBalances, type BalanceSource } from './balance';
 import { compareMemberIds } from './money/allocate';
 import { CodedError } from './money/errors';
@@ -111,7 +107,7 @@ export function checkPeriods(
   }
   const sorted = sortPeriods(periods);
   sorted.slice(1).forEach((next, i) => {
-    const p = sorted[i] as MemberPeriod;
+    const p = at(sorted, i);
     if (p.leave_date === null || p.leave_date >= next.join_date) {
       const message = `period from ${p.join_date} overlaps the period from ${next.join_date}`;
       throw new RosterError('PERIODS_OVERLAP', message, memberId);
@@ -131,17 +127,18 @@ function closePeriod(
 ): MemberPeriod[] {
   if (leaveDate !== null) requireIsoDate(leaveDate, memberId);
   const sorted = sortPeriods(periods);
-  const at = which === 'open' ? sorted.findIndex((p) => p.leave_date === null) : sorted.length - 1;
-  const current = sorted[at];
-  if (which === 'open' && current === undefined) {
+  const index =
+    which === 'open' ? sorted.findIndex((p) => p.leave_date === null) : sorted.length - 1;
+  const current = sorted[index];
+  if (current === undefined && which === 'open') {
     throw new RosterError('NO_OPEN_PERIOD', 'the member is not active', memberId);
   }
-  if (which === 'last closed' && (current === undefined || current.leave_date === null)) {
+  if (current === undefined || (which === 'last closed' && current.leave_date === null)) {
     throw new RosterError('NO_CLOSED_PERIOD', 'the member has no last day to change', memberId);
   }
-  const join = (current as MemberPeriod).join_date;
+  const join = current.join_date;
   if (leaveDate !== null && leaveDate < join) throw beforeJoin(leaveDate, join, memberId);
-  const next = sorted.map((p, i) => (i === at ? { ...p, leave_date: leaveDate } : p));
+  const next = sorted.map((p, i) => (i === index ? { ...p, leave_date: leaveDate } : p));
   checkPeriods(next, memberId);
   return next;
 }
@@ -207,7 +204,7 @@ export interface DefaultParticipants {
 /** The members active on `date`, split equally (D15). The person can change them before saving. */
 export function defaultParticipants(state: RosterSource, date: string): DefaultParticipants {
   const memberIds = activeMemberIds(state, date);
-  const participants = memberIds.map((id) => ({ member_id: id as MemberId }));
+  const participants = memberIds.map((id) => ({ member_id: asMemberId(id) }));
   const split: Split | null =
     memberIds.length === 0 ? null : { method: 'equal', inputs: { participants } };
   return { date, memberIds, split };

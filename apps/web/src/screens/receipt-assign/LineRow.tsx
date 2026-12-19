@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ScalesIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
@@ -12,14 +13,13 @@ import {
 } from '../../features/receipt-assign/model';
 import { lineCouponText, lineTaxText } from '../../features/receipt-assign/line-text';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 
 interface LineRowProps {
   line: ReceiptLineView;
   /** Avatar tones by member, in join order. */
   tones: ReadonlyMap<string, number>;
-  /** Where the line was read on the kept receipt picture. Null: no handle. */
-  peek?: PeekTarget | null;
+  /** The handle that peeks at where the line was read on the kept receipt picture. Null: none. */
+  peek?: ReactNode;
   currency: string;
   /** The member that a tap adds or removes. */
   chosen: AssignMember;
@@ -58,7 +58,7 @@ export function LineRow(props: LineRowProps) {
     >
       <div className="assign-line__row">
         {/* A long press on the line opens the weights, so the handle is the way to the peek. */}
-        {props.peek == null ? null : <LinePeek target={props.peek} />}
+        {props.peek}
         <button
           type="button"
           className="assign-line__toggle"

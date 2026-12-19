@@ -20,6 +20,9 @@ export interface ResolvedSplitContext {
 /** Inputs of one split method, taken from the schema `Split` union. */
 export type SplitInputsOf<M extends SplitMethod> = Extract<Split, { method: M }>['inputs'];
 
+/** The inputs of every method, by method: lets a generic dispatcher match handler and inputs. */
+export type SplitInputsByMethod = { readonly [M in SplitMethod]: SplitInputsOf<M> };
+
 /**
  * Makes the share lines for one split method.
  * `total` is already checked: a non-zero amount in range. The handler checks its own inputs.
@@ -27,7 +30,7 @@ export type SplitInputsOf<M extends SplitMethod> = Extract<Split, { method: M }>
  */
 export type SplitHandler<M extends SplitMethod> = (
   total: number,
-  inputs: SplitInputsOf<M>,
+  inputs: SplitInputsByMethod[M],
   context: ResolvedSplitContext,
 ) => ShareLine[];
 

@@ -24,9 +24,25 @@ const photo = (n: number, mime: ScanImage['mime'] = 'image/jpeg'): ScanImage => 
 });
 const signal = () => new AbortController().signal;
 
-// The request body is read loosely: the tests check its shape one field at a time.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type FakeBody = any;
+/** One part of the user message: a photo or the text of the OCR lines. */
+interface FakePart {
+  type: string;
+  text?: string;
+}
+
+/** The fields of the request body the tests read: a system message, then the user message. */
+interface FakeBody {
+  model?: string;
+  max_tokens?: number;
+  messages: [
+    system: { role: string; content: string },
+    user?: { role: string; content: FakePart[] },
+  ];
+  response_format?: {
+    type: string;
+    json_schema: { name: string; schema: { properties: { items?: unknown } } };
+  };
+}
 
 interface Call {
   url: string;
@@ -155,18 +171,18 @@ describe('createOpenAiCompatibleRuntime request', () => {
 
     await rt.infer([photo(1)], signal(), lines);
 
-    const content = (calls[0] as Call).body.messages[1].content as FakeBody[];
+    const content = (calls[0] as Call).body.messages[1]?.content ?? [];
     expect(content.map((part) => part.type)).toEqual(['image_url', 'text']);
-    expect(JSON.parse((content[1] as { text: string }).text)).toEqual(lines);
+    expect(JSON.parse(String(content[1]?.text))).toEqual(lines);
   });
 
   it('asks for the scan schema as a json_schema response format, and nothing with none', async () => {
     const asked = runtime([completion('{}')]);
     await asked.rt.infer([photo(1)], signal());
     const format = (asked.calls[0] as Call).body.response_format;
-    expect(format.type).toBe('json_schema');
-    expect(format.json_schema.name).toBe('receipt');
-    expect(format.json_schema.schema.properties.items).toBeDefined();
+    expect(format?.type).toBe('json_schema');
+    expect(format?.json_schema.name).toBe('receipt');
+    expect(format?.json_schema.schema.properties.items).toBeDefined();
 
     const plain = runtime([completion('{}')], { responseFormat: 'none' });
     await plain.rt.infer([photo(1)], signal());

@@ -1,3 +1,5 @@
+import { at } from './lookup';
+import { asMemberId } from './ids';
 import {
   ExpenseCreatedPayload,
   MAX_WEIGHT_THOUSANDTHS,
@@ -83,15 +85,20 @@ function sortedIds(ids: Iterable<string>): string[] {
 function equalSplit(memberIds: readonly string[]): Split {
   return {
     method: 'equal',
-    inputs: { participants: memberIds.map((member_id) => ({ member_id })) },
-  } as Split;
+    inputs: { participants: memberIds.map((id) => ({ member_id: asMemberId(id) })) },
+  };
 }
 
 function weightSplit(rows: readonly { member_id: string; weight: number }[]): Split {
   return {
     method: 'weight',
-    inputs: { participants: rows.map((r) => ({ member_id: r.member_id, thousandths: r.weight })) },
-  } as Split;
+    inputs: {
+      participants: rows.map((r) => ({
+        member_id: asMemberId(r.member_id),
+        thousandths: r.weight,
+      })),
+    },
+  };
 }
 
 /** Base weight of each template row (section 6.4): 1 for equal, else the percent or weight. */
@@ -194,12 +201,16 @@ function proRataSplit(amount: number, rows: readonly { member_id: string; weight
     reduced.map((r) => r.member_id),
     reduced.map((r) => r.weight),
   );
-  return {
+  const split: Split = {
     method: 'exact',
     inputs: {
-      participants: reduced.map((r, i) => ({ member_id: r.member_id, amount: shares[i] })),
+      participants: reduced.map((r, i) => ({
+        member_id: asMemberId(r.member_id),
+        amount: at(shares, i),
+      })),
     },
-  } as Split;
+  };
+  return split;
 }
 
 function assertActiveDays(days: ReadonlyMap<string, number>): void {
@@ -253,7 +264,7 @@ function templateOf(input: OccurrenceExpenseInput): Split {
   if (input.preset === undefined || input.preset === null) {
     throw new RecurrenceError('PRESET_MISSING', `the split of preset ${bill.preset_id} is missing`);
   }
-  return input.preset as Split;
+  return input.preset;
 }
 
 function invalid(message: string): RecurrenceError {

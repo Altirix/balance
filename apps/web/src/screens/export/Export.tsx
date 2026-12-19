@@ -1,20 +1,17 @@
-import { useMemo, useState } from 'react';
-import { useLiveQuery } from '../../db/live';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
-  PRINT_PATH,
-  PRINT_QUERY,
+  YourData,
   buildBalancesCsv,
-  buildBackupZip,
   buildBudgetsCsv,
   buildExpensesCsv,
-  downloadBytes,
-  downloadText,
   exportFileName,
   exportJsonText,
+  printPathFor,
+  useYourDataFacts,
+  type YourDataView,
 } from '../../features/export';
 import { todayOf } from '../../group/events';
-import { RANGE_KEYS, isBackwards, rangeFor, type RangeKey } from '../../features/summary';
+import { RANGE_KEYS, isBackwards, rangeFor } from '../../features/summary';
 import {
   ActionRow,
   FieldRow,
@@ -24,10 +21,8 @@ import {
   PickRow,
   RowGroup,
 } from '../../components/Card';
-import { getDb } from '../../db/schema';
 import { DATA_FILE_ACCEPT, useOpenDataFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
-import { loadJob } from '../../features/import';
 import {
   ArchiveIcon,
   CalendarIcon,
@@ -42,13 +37,21 @@ import {
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { SPLITWISE_IMPORT_PATH } from '../../features/import/constants';
-import { countWaiting } from '../../sync/waiting';
 import { t } from '../../i18n';
+import { useOwned, useView } from '../../state/view-store';
 import { HowSheet } from '../import/HowSheet';
 import { FieldError } from '../../components/Notice';
 import '../../styles/export.css';
 
 const s = t.exportData.screen;
+
+/** What each part of the screen reads: the group, this visit, and the day. */
+interface PartProps {
+  ctx: ExpenseScreenContext;
+  data: YourData;
+  view: YourDataView;
+  today: string;
+}
 
 /**
  * Your data (F13, card-reuse sheet 04): the backup (ZIP with photos, or JSON) and its restore, the
@@ -57,34 +60,9 @@ const s = t.exportData.screen;
  */
 export function Export() {
   const ctx = useExpenseScreenContext();
-  const [key, setKey] = useState<RangeKey>('all');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [error, setError] = useState<string | null>(null);
-  // The backup zip: photos fetched so far while it is made, then how many could not be had.
-  const [zip, setZip] = useState<
-    { name: 'working'; done: number; total: number } | { name: 'done'; missing: number } | null
-  >(null);
-  const groupId = ctx?.groupId;
-  const waiting = useLiveQuery(
-    async () => (groupId === undefined ? 0 : countWaiting(groupId)),
-    [groupId],
-    0,
-  );
-
-  // An import that did not finish goes on from the wizard (F13).
-  const unfinished = useLiveQuery(
-    async () => (groupId === undefined ? false : (await loadJob(groupId, getDb())) !== null),
-    [groupId],
-    false,
-  );
-  const demo = useIsDemoGroup();
-  // Both rows open the file picker; the file's kind picks the restore or the import.
-  const openFile = useOpenDataFile();
-  const [how, setHow] = useState(false);
-
-  const today = ctx ? todayOf(ctx.state) : '';
-  const range = useMemo(() => rangeFor(key, today, custom), [key, today, custom]);
-  const backwards = isBackwards(range);
+  const data = useOwned(() => new YourData());
+  const view = useView(data);
+  const facts = useYourDataFacts(ctx?.groupId);
 
   if (ctx === null) {
     return (
@@ -96,72 +74,41 @@ export function Export() {
       />
     );
   }
-  const groupName = ctx.state.group?.data.name ?? '';
-
-  function run(make: () => string | Promise<string>, kind: string, ext: 'csv' | 'json') {
-    setError(null);
-    void (async () => {
-      try {
-        const text = await make();
-        downloadText(text, exportFileName(groupName, kind, today, ext));
-      } catch {
-        setError(s.failed);
-      }
-    })();
-  }
-
-  function runZip(groupId: string) {
-    setError(null);
-    setZip({ name: 'working', done: 0, total: 0 });
-    void (async () => {
-      try {
-        const backup = await buildBackupZip(groupId, {
-          onProgress: (done, total) => setZip({ name: 'working', done, total }),
-        });
-        downloadBytes(backup.bytes, exportFileName(groupName, 'backup', today, 'zip'));
-        setZip({ name: 'done', missing: backup.missing });
-      } catch {
-        setZip(null);
-        setError(s.failed);
-      }
-    })();
-  }
-
-  const query = new URLSearchParams();
-  if (range.from !== null) query.set(PRINT_QUERY.from, range.from);
-  if (range.to !== null) query.set(PRINT_QUERY.to, range.to);
-  const printTo = query.size > 0 ? `${PRINT_PATH}?${query}` : PRINT_PATH;
-  const csv = [
-    {
-      kind: 'expenses',
-      label: s.csvExpenses,
-      sub: s.csvExpensesSub,
-      name: s.csvExpensesName,
-      make: () => buildExpensesCsv(ctx.state).text,
-    },
-    {
-      kind: 'balances',
-      label: s.csvBalances,
-      name: s.csvBalancesName,
-      make: () => buildBalancesCsv(ctx.state).text,
-    },
-    {
-      kind: 'budgets',
-      label: s.csvBudgets,
-      sub: s.csvBudgetsSub,
-      name: s.csvBudgetsName,
-      make: () => buildBudgetsCsv(ctx.state, today).text,
-    },
-  ];
+  const part = { ctx, data, view, today: todayOf(ctx.state) };
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader title={t.common.yourData} backTo="/more" />
-      {error === null ? null : (
+      {view.failed ? (
         <p role="alert" className="field__error">
-          {error}
+          {s.failed}
         </p>
-      )}
+      ) : null}
+      <BackupRows {...part} waiting={facts.waiting} />
+      <ImportRows data={data} how={view.how} unfinished={facts.unfinished} />
+      <CsvRows {...part} />
+      <PrintRows {...part} />
+    </section>
+  );
+}
 
+/** File name of a download of this group today. */
+function fileName(
+  ctx: ExpenseScreenContext,
+  today: string,
+  kind: string,
+  ext: 'csv' | 'json' | 'zip',
+) {
+  return exportFileName(ctx.state.group?.data.name ?? '', kind, today, ext);
+}
+
+/** The backup as a zip or JSON, its restore, and how the zip is going. */
+function BackupRows({ ctx, data, view, today, waiting }: PartProps & { waiting: number }) {
+  const demo = useIsDemoGroup();
+  // Both file rows open the file picker; the file's kind picks the restore or the import.
+  const openFile = useOpenDataFile();
+  const { zip } = view;
+  return (
+    <>
       <RowGroup id="export-json-title" heading={s.backupTitle}>
         <li>
           <ActionRow
@@ -171,7 +118,7 @@ export function Export() {
             Icon={ArchiveIcon}
             End={DownloadIcon}
             disabled={zip?.name === 'working'}
-            onClick={() => runZip(ctx.groupId)}
+            onClick={() => data.downloadZip(ctx.groupId, fileName(ctx, today, 'backup', 'zip'))}
           />
         </li>
         <li>
@@ -181,7 +128,9 @@ export function Export() {
             name={s.jsonDownload}
             Icon={FileIcon}
             End={DownloadIcon}
-            onClick={() => run(() => exportJsonText(ctx.groupId), 'copy', 'json')}
+            onClick={() =>
+              data.download(() => exportJsonText(ctx.groupId), fileName(ctx, today, 'copy', 'json'))
+            }
           />
         </li>
         <li>
@@ -214,13 +163,28 @@ export function Export() {
         </p>
       ) : null}
       {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
+    </>
+  );
+}
 
+interface ImportRowsProps {
+  data: YourData;
+  how: boolean;
+  /** An import that did not finish goes on in the wizard, without a file. */
+  unfinished: boolean;
+}
+
+/** The import from another app, or the way back into one that did not finish. */
+function ImportRows({ data, how, unfinished }: ImportRowsProps) {
+  const demo = useIsDemoGroup();
+  const openFile = useOpenDataFile();
+  return (
+    <>
       <RowGroup id="export-import-title" heading={t.common.importFromAnotherApp}>
         <li>
           {demo ? (
             <InfoRow label={s.importRow} sub={t.demo.refused.import} Icon={UploadIcon} />
           ) : unfinished ? (
-            // An import that did not finish goes on in the wizard, without a file.
             <NavRow
               to={SPLITWISE_IMPORT_PATH}
               label={t.splitwise.entry.continue}
@@ -244,25 +208,63 @@ export function Export() {
               label={t.splitwise.file.howTitle}
               sub={t.splitwise.file.howSub}
               Icon={InfoIcon}
-              onClick={() => setHow(true)}
+              onClick={() => data.showHow(true)}
             />
           </li>
         )}
       </RowGroup>
-      {how ? <HowSheet onClose={() => setHow(false)} /> : null}
-      <RowGroup id="export-csv-title" heading={s.csvTitle}>
-        {csv.map(({ kind, make, ...row }) => (
-          <li key={kind}>
-            <ActionRow
-              {...row}
-              Icon={TableIcon}
-              End={DownloadIcon}
-              onClick={() => run(make, kind, 'csv')}
-            />
-          </li>
-        ))}
-      </RowGroup>
+      {how ? <HowSheet onClose={() => data.showHow(false)} /> : null}
+    </>
+  );
+}
 
+/** The CSV downloads, one row each. */
+function CsvRows({ ctx, data, today }: PartProps) {
+  const csv = [
+    {
+      kind: 'expenses',
+      label: s.csvExpenses,
+      sub: s.csvExpensesSub,
+      name: s.csvExpensesName,
+      make: () => buildExpensesCsv(ctx.state).text,
+    },
+    {
+      kind: 'balances',
+      label: s.csvBalances,
+      name: s.csvBalancesName,
+      make: () => buildBalancesCsv(ctx.state).text,
+    },
+    {
+      kind: 'budgets',
+      label: s.csvBudgets,
+      sub: s.csvBudgetsSub,
+      name: s.csvBudgetsName,
+      make: () => buildBudgetsCsv(ctx.state, today).text,
+    },
+  ];
+  return (
+    <RowGroup id="export-csv-title" heading={s.csvTitle}>
+      {csv.map(({ kind, make, ...row }) => (
+        <li key={kind}>
+          <ActionRow
+            {...row}
+            Icon={TableIcon}
+            End={DownloadIcon}
+            onClick={() => data.download(make, fileName(ctx, today, kind, 'csv'))}
+          />
+        </li>
+      ))}
+    </RowGroup>
+  );
+}
+
+/** The summary for print, with its period. */
+function PrintRows({ data, view, today }: PartProps) {
+  const { key, custom } = view;
+  const range = rangeFor(key, today, custom);
+  const backwards = isBackwards(range);
+  return (
+    <>
       <RowGroup id="export-pdf-title" heading={`${s.pdfTitle} · ${s.pdfFormat}`}>
         <li>
           <PickRow
@@ -273,7 +275,7 @@ export function Export() {
             value={key}
             options={RANGE_KEYS}
             name={(k) => t.summary.ranges[k]}
-            onChange={setKey}
+            onChange={data.setKey}
           />
         </li>
         {key === 'custom'
@@ -286,7 +288,7 @@ export function Export() {
                     type="date"
                     value={custom[end]}
                     aria-invalid={backwards}
-                    onChange={(e) => setCustom({ ...custom, [end]: e.target.value })}
+                    onChange={(e) => data.setCustom(end, e.target.value)}
                   />
                 </FieldRow>
               </li>
@@ -294,7 +296,7 @@ export function Export() {
           : null}
         <li>
           <NavRow
-            to={printTo}
+            to={printPathFor(range)}
             label={s.pdfOpen}
             sub={s.pdfOpenSub}
             Icon={PrinterIcon}
@@ -303,6 +305,6 @@ export function Export() {
         </li>
       </RowGroup>
       <FieldError>{backwards && t.summary.customBackwards}</FieldError>
-    </section>
+    </>
   );
 }

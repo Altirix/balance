@@ -1,5 +1,5 @@
 import { MAX_PIN_LENGTH } from '@balance/schema';
-import type { SecurityOutcome } from '../../group/security';
+import type { SecurityOutcome } from '../../features/security';
 import { t } from '../../i18n';
 
 const s = t.security.pin;

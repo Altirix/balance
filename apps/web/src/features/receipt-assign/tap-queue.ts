@@ -8,9 +8,16 @@ export interface QueueClock {
   now: () => number;
 }
 
+/** A timer of the real clock: the handle that `clearTimeout` takes back. */
+class RealTimer {
+  constructor(readonly id: ReturnType<typeof setTimeout>) {}
+}
+
 const realClock: QueueClock = {
-  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
-  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+  setTimeout: (fn, ms) => new RealTimer(globalThis.setTimeout(fn, ms)),
+  clearTimeout: (handle) => {
+    if (handle instanceof RealTimer) globalThis.clearTimeout(handle.id);
+  },
   now: () => Date.now(),
 };
 
@@ -91,7 +98,7 @@ export class TapQueue {
     if (this.timer !== null) this.clock.clearTimeout(this.timer);
     this.timer = this.clock.setTimeout(() => {
       this.timer = null;
-      void this.flush();
+      this.flush().catch(reportError);
     }, this.windowMs);
   }
 

@@ -9,9 +9,9 @@ import { formatAmount, formatSigned } from '../../features/currency/format';
 import { originState } from '../../features/navigation/up';
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
-import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
-import { MyTransfer, OtherLine, settlePath, useGroupView, type GroupView } from './shared';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import { MyTransfer, OtherLine, settlePath } from './shared';
 import '../../styles/balances.css';
 
 /**
@@ -54,7 +54,7 @@ export function MemberBalance() {
       <div className="member-balance__head">
         <MemberAvatar
           name={member.data.name}
-          index={memberTones(g.state).get(otherId) ?? 0}
+          index={g.tones.get(otherId) ?? 0}
           className="member-balance__avatar"
         />
         <AmountHero

@@ -1,10 +1,8 @@
-import { useEffect, useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useNavigate } from '../../app/router';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { SignOutIcon } from '../../components/icons';
-import { forgetLastCurrency } from '../../features/currency/last';
-import { countWaiting } from '../../sync/waiting';
-import { leaveGroupOnDevice } from '../../group/security';
+import { leaveGroup, useUnsentCount } from '../../features/security';
 import { t } from '../../i18n';
 
 const s = t.security.leave;
@@ -20,19 +18,14 @@ export function LeaveGroupSheet(props: {
 }) {
   const { groupId } = props;
   const navigate = useNavigate();
-  const [unsynced, setUnsynced] = useState<number | null>(null);
-
-  useEffect(() => {
-    void countWaiting(groupId).then(setUnsynced);
-  }, [groupId]);
+  const unsynced = useUnsentCount(groupId);
 
   async function leave() {
-    await leaveGroupOnDevice(groupId);
-    forgetLastCurrency(groupId);
-    void navigate('/', { replace: true });
+    await leaveGroup(groupId);
+    await navigate('/', { replace: true });
   }
 
-  if (unsynced === null) return null;
+  if (unsynced === undefined) return null;
   return (
     <ConfirmSheet
       title={s.confirmTitle}

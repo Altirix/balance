@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
 import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/schema';
 import { getInstance } from '../../api/client';
 import { ApiError } from '../../api/client';
 import { createStore } from '../../state/create-store';
 import { syncInputs } from '../../state/sync-status';
+import { useAsyncEffect } from '../layout/task';
 
 /**
  * Who may create a group on this server, as far as this page knows. `null` is unknown: the
@@ -78,8 +78,8 @@ export function resetGroupCreation(): void {
 function useGroupCreation(): GroupCreationMode | null {
   const online = syncInputs.use().online;
   const current = mode.use();
-  useEffect(() => {
-    if (online && current === null) void loadGroupCreation();
+  useAsyncEffect(() => {
+    if (online && current === null) return loadGroupCreation();
   }, [online, current]);
   return current;
 }

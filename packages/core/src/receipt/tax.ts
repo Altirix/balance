@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import {
   MAX_RECEIPT_TAX_GROUPS,
   MAX_TAX_CODE_LENGTH,
@@ -218,19 +219,19 @@ export function inferTaxCodes(
     });
     gaps.set(g.code, expected - sum);
   }
-  const openSum = open.reduce((n, i) => n + netOf(lines[i] as TaxCodeLine), 0);
+  const openSum = open.reduce((n, i) => n + netOf(at(lines, i)), 0);
   const withGap = [...gaps.entries()].filter(([, gap]) => gap !== 0);
   const inferred: number[] = [];
-  if (withGap.length === 1 && (withGap[0] as [string, number])[1] === openSum) {
-    const code = (withGap[0] as [string, number])[0];
+  if (withGap.length === 1 && at(withGap, 0)[1] === openSum) {
+    const code = at(withGap, 0)[0];
     for (const i of open) codes[i] = code;
     return { codes, inferred: open };
   }
   for (const i of open) {
-    const amount = netOf(lines[i] as TaxCodeLine);
+    const amount = netOf(at(lines, i));
     const match = [...gaps.entries()].filter(([, gap]) => gap !== 0 && gap === amount);
     if (match.length !== 1) continue;
-    const code = (match[0] as [string, number])[0];
+    const code = at(match, 0)[0];
     codes[i] = code;
     gaps.set(code, (gaps.get(code) ?? 0) - amount);
     inferred.push(i);

@@ -40,7 +40,6 @@ import {
   showGroup,
   SORTS,
   type GroupSummary,
-  type SortKey,
 } from './queries';
 
 /** Exit codes. 0 is success. */
@@ -180,8 +179,9 @@ async function list(deps: CliDeps, args: string[]): Promise<number> {
     },
     allowPositionals: false,
   });
-  const sort = (values.sort ?? 'created') as SortKey;
-  if (!SORTS.includes(sort)) throw new UsageError(`--sort must be one of: ${SORTS.join(', ')}`);
+  const wanted = values.sort ?? 'created';
+  const sort = SORTS.find((s) => s === wanted);
+  if (sort === undefined) throw new UsageError(`--sort must be one of: ${SORTS.join(', ')}`);
   const limit = positive(values.limit, '--limit');
   const inactiveDays = positive(values['inactive-days'], '--inactive-days', 0);
   const rows = listGroups(deps.db, {
@@ -538,10 +538,10 @@ function wantsHelp(argv: readonly string[]): boolean {
 /** Prints a failed command's error and gives its exit code. */
 async function failedExit(deps: CliDeps, err: unknown): Promise<number> {
   // parseArgs errors name the option, never a value.
-  const parseError =
-    err instanceof TypeError && 'code' in err && String(err.code).startsWith('ERR_PARSE_ARGS');
-  if (err instanceof UsageError || parseError) {
-    await deps.stderr(`${(err as Error).message}\n`);
+  const parseError = (e: unknown): e is TypeError =>
+    e instanceof TypeError && 'code' in e && String(e.code).startsWith('ERR_PARSE_ARGS');
+  if (err instanceof UsageError || parseError(err)) {
+    await deps.stderr(`${err.message}\n`);
     return EXIT.usage;
   }
   // The class name and SQLSTATE only: database messages can hold SQL and values.

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { fxRates, type Database } from '@balance/api/store';
+import { fxRates, rawRows, type Database } from '@balance/api/store';
 import type { RateSnapshot } from './provider';
 
 /** Rows of one insert statement. Keeps the statement far below the parameter limit. */
@@ -66,8 +66,9 @@ export async function storedDates(
   from: string,
   to: string,
 ): Promise<string[]> {
-  const result = (await db.execute(
+  const rows = await rawRows(
+    db,
     sql`select distinct ${fxRates.date} as d from ${fxRates} where ${fxRates.base} = ${base} and ${fxRates.date} between ${from}::date and ${to}::date order by d`,
-  )) as unknown as { rows: { d: string }[] };
-  return result.rows.map((r) => r.d);
+  );
+  return rows.map((r) => String(r.d));
 }

@@ -68,5 +68,7 @@ export function buildCreateGroupEvents(input: CreateGroupInput): CreateGroupEven
     members: [creatorName, ...otherNames],
     now: group.now ?? new Date(),
   });
-  return { groupId: built.groupId, creatorId: built.memberIds[0] as string, events: built.events };
+  const [creatorId] = built.memberIds;
+  if (creatorId === undefined) throw new Error('A group needs its creator');
+  return { groupId: built.groupId, creatorId, events: built.events };
 }

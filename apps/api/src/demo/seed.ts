@@ -1,6 +1,7 @@
 import {
   EVENT_SCHEMA_VERSION,
   buildReceiptExpense,
+  defined,
   firstGroupEvents,
   computeShares,
   convertExpenseLines,
@@ -12,9 +13,9 @@ import {
   ExpenseCreatedPayload,
   isSeedCategory,
   newId,
-  type CategoryId,
-  type ItemId,
-  type MemberId,
+  CategoryId,
+  ItemId,
+  MemberId,
 } from '@balance/schema';
 import { localDate } from '../local-date';
 import {
@@ -53,9 +54,9 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
   const { group } = DEMO_SEED;
   const groupId = newId();
   const memberIds = new Map<DemoMember, MemberId>(
-    DEMO_SEED.members.map((name) => [name, newId() as MemberId]),
+    DEMO_SEED.members.map((name) => [name, MemberId.parse(newId())]),
   );
-  const member = (name: DemoMember): MemberId => memberIds.get(name) as MemberId;
+  const member = (name: DemoMember): MemberId => defined(memberIds.get(name), name);
   const creator = member(DEMO_SEED.members[0]);
   const daysAgo = (days: number): Date => new Date(now.getTime() - days * DAY_MS);
   const dateOf = (days: number): string => localDate(group.timeZone, daysAgo(days));
@@ -80,13 +81,13 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
     });
 
   const customCategories = new Map<string, CategoryId>(
-    DEMO_SEED.categories.map((c) => [c.key, newId() as CategoryId]),
+    DEMO_SEED.categories.map((c) => [c.key, CategoryId.parse(newId())]),
   );
   const categoryOf = (key: string): CategoryId => {
     const custom = customCategories.get(key);
     if (custom !== undefined) return custom;
     if (!isSeedCategory(key)) throw new DemoSeedError(`unknown category ${key}`);
-    return categoryById(key).entityId as CategoryId;
+    return CategoryId.parse(categoryById(key).entityId);
   };
 
   const [groupCreated, ...followUp] = firstGroupEvents({
@@ -98,7 +99,8 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
     groupId,
     deviceId: DEMO_SEED_DEVICE_ID,
     now: daysAgo(DEMO_SEED.joinedDaysAgo),
-  }).events as [ClientEvent, ...ClientEvent[]];
+  }).events;
+  if (groupCreated === undefined) throw new DemoSeedError('no group.created event');
   for (const c of DEMO_SEED.categories) {
     followUp.push(
       event(
@@ -114,7 +116,8 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
     );
   }
   const context = { memberIds: [...memberIds.values()] };
-  for (const e of DEMO_SEED.expenses as readonly (DemoEqualExpense | DemoItemExpense)[]) {
+  const expenses: readonly (DemoEqualExpense | DemoItemExpense)[] = DEMO_SEED.expenses;
+  for (const e of expenses) {
     const payload =
       e.kind === 'equal'
         ? equalExpense(e, member, categoryOf(e.category), dateOf(e.daysAgo), context)
@@ -220,7 +223,7 @@ function itemExpense(
   date: string,
 ): ExpenseCreatedPayload {
   const lines = e.lines.map((l) => ({
-    item_id: newId() as ItemId,
+    item_id: ItemId.parse(newId()),
     name: l.name,
     quantity: null,
     price: l.price,

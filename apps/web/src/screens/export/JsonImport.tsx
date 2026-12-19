@@ -1,16 +1,14 @@
-import { useRef, useState } from 'react';
 import { useNavigate } from '../../app/router';
-import { GROUP_CREATION_CLOSED_CODE, newId } from '@balance/schema';
-import { markGroupCreationClosed, useKnownGroupCreationClosed } from '../../features/instance';
+import { inBackground } from '../../app/background';
+import { useKnownGroupCreationClosed } from '../../features/instance';
 import {
   EXPORT_PATH,
-  ImportError,
-  planImport,
-  runImport,
-  type ImportPlan,
+  NewGroupRestore,
+  refusedForRates,
+  type BackupPhotos,
+  type NewGroupPhase,
   type PreparedImport,
 } from '../../features/export';
-import { check, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
 import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
 import {
   ActivityIcon,
@@ -21,31 +19,11 @@ import {
   UsersIcon,
 } from '../../components/icons';
 import { ProgressBar } from '../../components/ProgressBar';
-import { buildGroupLink } from '../../group/link';
-import { newGroupToken } from '../../group/token';
-import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
+import { useOwned, useView } from '../../state/view-store';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
-
-/** Progress of a restore: the history, then the photos of a zip. */
-type Running = { sent: number; total: number; creating: boolean; photos: boolean };
-
-type Phase =
-  | { name: 'pick' }
-  | { name: 'checking' }
-  | { name: 'preview'; prepared: PreparedImport }
-  | ({ name: 'running'; prepared: PreparedImport } & Running)
-  | {
-      name: 'incomplete';
-      prepared: PreparedImport;
-      refused: number;
-      stalled: boolean;
-      code: string | null;
-    }
-  | { name: 'create-failed'; prepared: PreparedImport }
-  | { name: 'done'; groupName: string; link: string; photoNote: string | null };
 
 /**
  * Restore screen: pick a backup zip or JSON file that Balance exported, see what it holds, and
@@ -57,78 +35,9 @@ export function JsonImport() {
   const navigate = useNavigate();
   const closed = useKnownGroupCreationClosed();
   const s = t.exportData.import;
-  const [phase, setPhase] = useState<Phase>({ name: 'pick' });
-  const [error, setError] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<BackupPhotos>(null);
-  // One plan and token for a whole import, so a retry sends the same event IDs.
-  const attempt = useRef<{ prepared: PreparedImport; plan: ImportPlan; token: string } | null>(
-    null,
-  );
-
-  async function onFile(file: File) {
-    setError(null);
-    setPhase({ name: 'checking' });
-    try {
-      const { result, photos: matched } = await check(file);
-      if (!result.ok) {
-        setError(refusalText(result));
-        setPhase({ name: 'pick' });
-        return;
-      }
-      attempt.current = null;
-      setPhotos(matched);
-      setPhase({ name: 'preview', prepared: result });
-    } catch {
-      setError(refusalText({ ok: false, code: 'invalid' }));
-      setPhase({ name: 'pick' });
-    }
-  }
-
-  async function start(prepared: PreparedImport) {
-    if (attempt.current === null || attempt.current.prepared !== prepared) {
-      attempt.current = {
-        prepared,
-        plan: planImport(prepared, newId()),
-        token: newGroupToken(),
-      };
-    }
-    const { plan, token } = attempt.current;
-    const total = plan.replay.length;
-    const show = (running: Running) => setPhase({ name: 'running', prepared, ...running });
-    show({ sent: 0, total, creating: true, photos: false });
-    try {
-      const outcome = await runImport(plan, token, (sent) =>
-        show({ sent, total, creating: false, photos: false }),
-      );
-      if (outcome.refused > 0 || outcome.waiting > 0) {
-        setPhase({
-          name: 'incomplete',
-          prepared,
-          refused: outcome.refused,
-          stalled: false,
-          code: outcome.code,
-        });
-        return;
-      }
-      const photoNote = await sendPhotos(plan, photos, (sent, all) =>
-        show({ sent, total: all, creating: false, photos: true }),
-      );
-      setPhase({
-        name: 'done',
-        groupName: prepared.preview.groupName,
-        link: buildGroupLink(plan.groupId, token),
-        photoNote,
-      });
-    } catch (caught) {
-      if (caught instanceof ImportError && caught.stage === 'create') {
-        // A stale answer: the server closed group creation. The screen then shows the notice.
-        if (caught.code === GROUP_CREATION_CLOSED_CODE) markGroupCreationClosed();
-        setPhase({ name: 'create-failed', prepared });
-      } else {
-        setPhase({ name: 'incomplete', prepared, refused: 0, stalled: true, code: null });
-      }
-    }
-  }
+  const restore = useOwned(() => new NewGroupRestore());
+  const { phase, error, photos } = useView(restore);
+  const openGroups = () => inBackground(navigate('/who'));
 
   const header = (
     <PageHeader
@@ -144,7 +53,7 @@ export function JsonImport() {
         groupName={phase.groupName}
         link={phase.link}
         notice={phase.photoNote}
-        onContinue={() => void navigate('/who')}
+        onContinue={openGroups}
       />
     );
   }
@@ -163,7 +72,7 @@ export function JsonImport() {
           intro={s.intro}
           checking={phase.name === 'checking'}
           error={error}
-          onFile={onFile}
+          onFile={restore.pickFile}
         />
       ) : null}
 
@@ -172,9 +81,9 @@ export function JsonImport() {
           <Preview prepared={phase.prepared} photos={photos} />
           <PhaseStep
             phase={phase}
-            onStart={() => void start(phase.prepared)}
-            onCancel={() => setPhase({ name: 'pick' })}
-            onOpen={() => void navigate('/who')}
+            onStart={() => restore.start(phase.prepared)}
+            onCancel={restore.cancel}
+            onOpen={openGroups}
           />
         </>
       ) : null}
@@ -183,7 +92,7 @@ export function JsonImport() {
 }
 
 interface PhaseStepProps {
-  phase: Extract<Phase, { prepared: PreparedImport }>;
+  phase: Extract<NewGroupPhase, { prepared: PreparedImport }>;
   onStart: () => void;
   onCancel: () => void;
   onOpen: () => void;
@@ -250,10 +159,10 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
 }
 
 /** Why the import did not finish: no answer, no rates, or refused changes. */
-function incompleteText(phase: Extract<Phase, { name: 'incomplete' }>): string {
+function incompleteText(phase: Extract<NewGroupPhase, { name: 'incomplete' }>): string {
   const s = t.exportData.import;
   if (phase.stalled) return s.stalled;
-  return phase.code === RATE_UNAVAILABLE_CODE ? s.refusedRates : s.refused(phase.refused);
+  return refusedForRates(phase.code) ? s.refusedRates : s.refused(phase.refused);
 }
 
 /** What the photos of the file become: back from a zip, or missing. */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { browserCamera } from '../../features/scan/camera/browser';
 import { piecesToFiles, type CameraPiece } from '../../features/scan/camera/preview';
@@ -33,13 +33,13 @@ import {
 import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import { Notice } from '../../components/Notice';
 import { ProgressBar } from '../../components/ProgressBar';
+import { focusTitle, useScanScreen } from './scan-screen';
 
 interface CameraViewProps {
   /** Most photos (`SCAN_MAX_PHOTOS`). */
   max: number;
   /** The stills, in order, for the reader. The view lets go of them after this. */
   onDone: (files: File[]) => void;
-  onCancel: () => void;
   /** The camera could not start before any photo: back to the capture view with this reason. */
   onUnavailable: (code: CameraErrorCode) => void;
   /** "What the reader sees" before reading: the photos of the viewer for these stills. */
@@ -52,14 +52,16 @@ interface CameraViewProps {
  * guidance, then a check of the photos with the joined preview and a retake for each. The photos
  * live in memory only, and go to the reader as ordinary photos.
  */
-export function CameraView({ max, onDone, onCancel, onUnavailable, viewer }: CameraViewProps) {
+export function CameraView({ max, onDone, onUnavailable, viewer }: CameraViewProps) {
+  // Cancel goes back to the ways to scan.
+  const onCancel = useScanScreen().flow.session.toCapture;
   const c = t.scan.camera;
   const [pieces, setPieces] = useState<readonly CameraPiece[]>([]);
-  const [view, setView] = useState<'live' | 'review'>('live');
+  // The photos so far are checked in 'review'; 'stopped' is that check after the camera stopped.
+  const [view, setView] = useState<'live' | 'review' | 'stopped'>('live');
   const [target, setTarget] = useState<ScanTarget>({ kind: 'pan' });
   const [mode, setMode] = useState<CameraMode>('sweep');
   const [auto, setAuto] = useState(true);
-  const [stopped, setStopped] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const nextId = useRef(1);
@@ -102,8 +104,7 @@ export function CameraView({ max, onDone, onCancel, onUnavailable, viewer }: Cam
       onUnavailable(code);
       return;
     }
-    setStopped(true);
-    setView('review');
+    setView('stopped');
   };
 
   const scanner = useCameraScanner({
@@ -120,26 +121,19 @@ export function CameraView({ max, onDone, onCancel, onUnavailable, viewer }: Cam
     onError,
   });
 
-  // The heading takes focus when the view changes, so a screen reader hears the new view.
-  useEffect(() => {
-    document.getElementById('scan-title')?.focus();
-  }, [view]);
-
-  if (view === 'review') {
+  if (view !== 'live') {
     return (
       <CameraReview
         pieces={pieces}
         {...(viewer === undefined ? {} : { viewer })}
         max={max}
-        notice={stopped ? c.review.cameraStopped : null}
+        notice={view === 'stopped' ? c.review.cameraStopped : null}
         onRead={() => onDone(piecesToFiles(pieces))}
         onMore={() => {
-          setStopped(false);
           setTarget({ kind: 'pan' });
           setView('live');
         }}
         onRetake={(index) => {
-          setStopped(false);
           setTarget({ kind: 'retake', index });
           setView('live');
         }}
@@ -221,6 +215,7 @@ function LiveView({
       <PageHeader
         title={t.common.scanWithCamera}
         titleId="scan-title"
+        titleRef={focusTitle}
         titleFocusable
         onBack={onCancel}
         backLabel={c.back}

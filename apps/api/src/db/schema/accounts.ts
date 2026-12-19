@@ -1,3 +1,4 @@
+import type { SecurityLogKind } from '../member-access';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -318,7 +319,7 @@ export const groupSecurityLog = pgTable(
       .notNull()
       .references(() => groups.id, { onDelete: 'cascade' }),
     on: date('on', { mode: 'string' }).notNull(),
-    kind: text('kind').notNull(),
+    kind: text('kind').$type<SecurityLogKind>().notNull(),
     memberId: uuid('member_id').notNull(),
     actorMemberId: uuid('actor_member_id'),
   },

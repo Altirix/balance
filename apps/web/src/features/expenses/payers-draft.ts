@@ -263,7 +263,8 @@ export function removePayer(value: PaidBy, memberId: string, order: readonly str
   const now = payerIdsOf(value, order);
   if (!value.payers.several || !now.includes(memberId) || now.length <= 1) return value;
   const rest = now.filter((id) => id !== memberId);
-  if (rest.length === 1) return { payerId: rest[0] as string, payers: newPayersDraft() };
+  const [only] = rest;
+  if (rest.length === 1 && only !== undefined) return { payerId: only, payers: newPayersDraft() };
   const amounts = { ...value.payers.amounts };
   delete amounts[memberId];
   return {

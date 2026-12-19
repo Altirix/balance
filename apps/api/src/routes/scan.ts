@@ -20,6 +20,7 @@ import {
   type ScanJobCreatedResponse,
   type ScanStatusResponse,
 } from '@balance/schema';
+import { declareAccess } from '../auth/access';
 import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
@@ -27,7 +28,6 @@ import { announcedLength, readCapped } from '../http/capped-body';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody, routeNotFound } from '../http/errors';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
-import { scanIpKey } from '../scan/ip-key';
 import type { ScanImage } from '../scan/provider';
 import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
 import {
@@ -149,7 +149,7 @@ function ocrOfPart(value: string): ScanOcrLines | null | 'invalid' {
  * parse works on bounded memory.
  */
 async function uploadOfForm(
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   header: string,
   maxPhotos: number,
   limits: LimitsConfig['scan'],
@@ -163,8 +163,7 @@ async function uploadOfForm(
   try {
     // The capped read makes its arrays on a plain ArrayBuffer. The DOM types (used when the e2e
     // harness compiles this file) take only that kind of array as a body.
-    const body = bytes as Uint8Array<ArrayBuffer>;
-    form = await new Response(body, { headers: { 'content-type': header } }).formData();
+    form = await new Response(bytes, { headers: { 'content-type': header } }).formData();
   } catch {
     return invalid;
   }
@@ -210,7 +209,7 @@ async function uploadOfForm(
 
 /** The upload of a scan body: one raw photo of the declared type, or the parts of a form. */
 async function uploadOfBody(
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   declared: ScanImageMime | null,
   contentType: string,
   maxPhotos: number,
@@ -245,7 +244,7 @@ async function uploadOfBody(
  * of the attachment upload, plus the queue and the quota. The image is held in memory only.
  *
  * Every scan budget of a client (requests, body slots, active jobs, GPU seconds) uses the scan IP
- * key: IPv4 as is, IPv6 by its `/56` (`scanIpKey`, M5 review, U2).
+ * key: IPv4 as is, IPv6 by its `/56` (`clientIpKey`, M5 review, U2).
  */
 export function scanRoutes(
   db: Database,
@@ -256,7 +255,7 @@ export function scanRoutes(
   const routes = new Hono<GroupAuthEnv>();
   const { limits } = options;
 
-  routes.get(SCAN_STATUS_PATH, rate.rates, (c) => {
+  routes.get(SCAN_STATUS_PATH, declareAccess('public', rate.rates), (c) => {
     let body: ScanStatusResponse = { enabled: false };
     if (service?.enabled() === true) {
       const photos = service.maxPhotos();
@@ -333,14 +332,14 @@ export function scanRoutes(
     ip: string,
     cap: number,
     announced: number | null,
-  ): Promise<Uint8Array | Response> {
+  ): Promise<Uint8Array<ArrayBuffer> | Response> {
     const leave = slots.enter(ip);
     if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
     try {
       const read = await readCapped(
         c.req.raw.body,
         cap,
-        limits.bodyDeadlineSeconds * 1000,
+        { firstByteMs: limits.firstByteSeconds * 1000, totalMs: limits.bodyDeadlineSeconds * 1000 },
         announced,
       );
       if (read.kind === 'too_large') {
@@ -362,7 +361,7 @@ export function scanRoutes(
 
     // The IP budget is first and is used even when the request fails a later check, so a client
     // cannot probe the checks for free.
-    const ip = scanIpKey(clientIpKey(c, options.trustedProxyHops));
+    const ip = clientIpKey(c, options.trustedProxyHops);
     const budget = byIp.take(ip);
     if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
 

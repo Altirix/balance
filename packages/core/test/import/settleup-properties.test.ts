@@ -238,10 +238,12 @@ describe('Settle Up import properties', () => {
         const want = new Map<string, bigint[]>();
         for (const [code, sums] of truth(c.ledger)) {
           const row = file.members.map(() => 0n);
+          const indexOf = (i: number) => byName.get(c.ledger.names[i] as string);
+          // A ledger name that is no plan member owes nothing.
+          for (const v of sums.filter((_, i) => indexOf(i) === undefined)) expect(v).toBe(0n);
           sums.forEach((v, i) => {
-            const at = byName.get(c.ledger.names[i] as string);
-            if (at !== undefined) row[at] = v;
-            else expect(v).toBe(0n);
+            const index = indexOf(i);
+            if (index !== undefined) row[index] = v;
           });
           want.set(code, row);
         }

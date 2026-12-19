@@ -1,24 +1,14 @@
 name: Database
 
 # Migrations on real Postgres servers, and the major upgrade of deploy/README.md ("Postgres major
-# upgrades"). A pull request runs this only when it changes what these checks run, so most pull
-# requests start no runner for it. It runs nightly on main, and so does a release
+# upgrades"). A pull request runs the `postgres` job only when it changes what these checks run;
+# otherwise the job is skipped, which counts as passed. It is skipped, not left out by a `paths:`
+# filter, because main's ruleset requires it (claude/reviews/required-checks.md) and a required
+# check that never starts blocks the merge. It runs nightly on main, and so does a release
 # (.github/workflows/release.yml).
 
 on:
   pull_request:
-    paths:
-      - apps/api/drizzle/**
-      - apps/api/src/db/**
-      - apps/api/test/db/**
-      - apps/api/package.json
-      - packages/schema/**
-      - deploy/**
-      - config/postgres.env.example
-      - tools/ci/pg-major-upgrade.sh
-      - pnpm-lock.yaml
-      - .github/workflows/database.yml
-      - .github/actions/setup/**
   schedule:
     # Nightly on main: 02:40 UTC, after CI's.
     - cron: '40 2 * * *'
@@ -35,14 +25,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Whether a pull request changes what the `postgres` job checks. Always yes on main and in a
+  # release. A few seconds: no install, no database.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
+
+      - name: Changes that reach the database checks
+        id: diff
+        run: |
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 -- apps/api/drizzle \
+            apps/api/src/db apps/api/test/db apps/api/package.json packages/schema deploy \
+            config/postgres.env.example tools/ci/pg-major-upgrade.sh pnpm-lock.yaml \
+            .github/workflows/database.yml .github/actions/setup; then
+            echo 'Nothing the database checks run changed: postgres skipped.' >> "$GITHUB_STEP_SUMMARY"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
   # One job with both supported majors: the migration tests on each, then a database migrated on
   # 17 moves to 19 by dump and restore. The new server uses the locale of
   # config/postgres.env.example.
   postgres:
+    needs: changes
+    if: ${{ needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
+    # The images by digest, as deploy/README.md pins them ("Update the pinned images"): 19 is the
+    # server of deploy/compose.yaml, 17 the old server of the 17 to 19 upgrade.
     services:
       pgold:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: balance
@@ -52,7 +76,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
           --health-retries 10
       pgnew:
-        image: postgres:19-alpine
+        image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: balance

@@ -1,33 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
-import { formatIban, paymentOptions, suggestHandle } from '@balance/core';
-import { useLiveQuery } from '../../db/live';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PayWays } from './PayWays';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import { useHandleChange } from '../../features/settlements/handle-change';
+import { payWays } from '../../features/settlements/pay';
 import {
   handleChangeNeedsNotice,
-  lastHandleChange,
+  payTarget,
   readAmount,
+  type HandleChange,
 } from '../../features/settlements/model';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
-import { loadEvents, loadOutbox } from '../../group/local';
 import { t } from '../../i18n';
-import { RateSection } from '../expenses/RateSection';
+import { RateSection } from '../../components/form/RateSection';
 import {
   AmountField,
   amountError,
-  useGroupView,
   usePaymentForm,
-  type GroupView,
   type PaymentForm,
-} from '../balances/shared';
+} from '../../components/form/payment-form';
 import { FieldError, Notice } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
+
+/**
+ * Where the member is with paying: `opened` once a payment app opened from here, `asking` while
+ * "Mark as paid?" shows (after coming back from the app, or at once).
+ */
+interface Visit {
+  opened: boolean;
+  asking: boolean;
+}
 
 /** Pay: a payment app for a suggested transfer, then "Mark as paid?" (F11, F12, D22). */
 export function Pay() {
@@ -36,12 +44,17 @@ export function Pay() {
   const [params] = useSearchParams();
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
-  const ids = g?.view.rows.map((r) => r.memberId) ?? [];
-  const known = from !== to && ids.includes(from) && ids.includes(to);
+  const target = g === null ? null : payTarget(g.view, g.who.memberId, from, to);
+  // Pay opens only for a transfer this device's member owes (UI-7), and stays open once it did:
+  // a payment that settles the transfer must not swap the form for the notice mid-save.
+  const pair = `${from}>${to}`;
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (target === 'owed' && openedFor !== pair) setOpenedFor(pair);
+  const open = target === 'owed' || openedFor === pair;
   return (
     <section aria-labelledby="screen-title" className="settle">
       <PageHeader title={s.title} backTo="/group" backLabel={t.common.backToBalances} />
-      {g === null ? null : known ? (
+      {g === null ? null : open ? (
         <PayForm g={g} from={from} to={to} />
       ) : (
         <p className="notice notice--info">{s.noTransfer}</p>
@@ -56,9 +69,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   const navigate = useNavigate();
   const suggested = view.transfers.find((x) => x.from === from && x.to === to);
   const [sendTyped, setSendTyped] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const promptRef = useRef<HTMLHeadingElement>(null);
+  const [visit, setVisit] = useState<Visit>({ opened: false, asking: false });
   // The amount of the link follows the suggested transfer until the member types; the amount
   // paid follows the amount of the link.
   const sendTextOf = (currency: string) =>
@@ -75,43 +86,23 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   const sendText = sendTextOf(form.currency);
   const send = readAmount(sendText, form.currency);
   const handles = g.state.members[to]?.data.payment_handles ?? [];
-  // The log, to tell who last changed the payee's details. The options wait for it (T2).
-  const history = useLiveQuery(
-    async () => ({
-      events: await loadEvents(g.who.groupId),
-      outbox: await loadOutbox(g.who.groupId),
-    }),
-    [g.who.groupId],
-  );
-  const options =
-    send.minor === null || history === undefined
+  // Who last changed the payee's details. The options wait for it (T2).
+  const change = useHandleChange(g.who.groupId, to);
+  const ways =
+    send.minor === null || change === undefined
       ? null
-      : paymentOptions(handles, {
+      : payWays(g.state, from, to, {
           amount: send.minor,
           currency: form.currency,
           note: s.linkNote,
           payeeName: view.nameOf(to),
         });
-  // Every way to pay, the suggested one first: the detail whose "Use for" category holds most
-  // of what is owed (options keep the handles' order).
-  const items = options?.map((option, i) => ({ option, handle: handles[i]! })) ?? [];
-  const pick = suggestHandle(
-    g.state,
-    items.filter((x) => x.option.ok).map((x) => x.handle),
-    from,
-    to,
-  );
-  const ordered =
-    pick === null
-      ? items
-      : [...items.filter((x) => x.handle === pick), ...items.filter((x) => x.handle !== pick)];
-  const iban = handles.find((h) => h.provider === 'iban' && h.label === undefined);
 
   // After a payment app opened, ask "Mark as paid?" when this page is visible again.
   useEffect(() => {
-    if (!opened) return;
+    if (!visit.opened) return;
     const back = () => {
-      if (document.visibilityState === 'visible') setAsking(true);
+      if (document.visibilityState === 'visible') setVisit({ opened: true, asking: true });
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -119,10 +110,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
-  }, [opened]);
-  useEffect(() => {
-    if (asking) promptRef.current?.focus();
-  }, [asking]);
+  }, [visit.opened]);
 
   return (
     <>
@@ -162,69 +150,37 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
       <section aria-labelledby="pay-ways-title" className="card stack">
         <h2 id="pay-ways-title">{s.waysTitle(view.nameOf(to))}</h2>
         {handles.length > 0 ? (
-          <ChangeNotice g={g} payeeId={to} history={history} />
+          <ChangeNotice g={g} payeeId={to} change={change ?? null} />
         ) : (
           <Notice>{s.noHandles(view.nameOf(to))}</Notice>
         )}
-        {options ? (
+        {ways ? (
           <PayWays
-            items={ordered}
-            suggested={pick}
+            items={ways.items}
+            suggested={ways.suggested}
             currency={form.currency}
-            iban={iban === undefined ? undefined : formatIban(iban.value)}
-            onOpen={() => setOpened(true)}
+            iban={ways.iban}
+            onOpen={() => setVisit((v) => ({ ...v, opened: true }))}
           />
         ) : null}
-        {opened ? <p className="field__hint">{s.afterOpen}</p> : null}
+        {visit.opened ? <p className="field__hint">{s.afterOpen}</p> : null}
       </section>
-      {asking ? (
-        <form
-          className="card stack pay__prompt"
-          noValidate
-          aria-labelledby="pay-prompt-title"
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.markPaid();
+      {visit.asking ? (
+        <PayPrompt
+          form={form}
+          baseCurrency={view.currency}
+          onNotYet={() => {
+            setVisit((v) => ({ ...v, asking: false }));
+            form.cancelConfirm();
           }}
-        >
-          <h2 id="pay-prompt-title" ref={promptRef} tabIndex={-1}>
-            {s.promptTitle}
-          </h2>
-          <AmountField
-            id="pay-amount"
-            label={s.paidLabel}
-            value={form.text}
-            currency={form.currency}
-            onChange={form.setText}
-            error={form.error}
-            hint={s.promptHint}
-          />
-          <RateSection {...form.rateProps} />
-          <PromptNotes form={form} />
-          <div className="button-row">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => {
-                setAsking(false);
-                form.cancelConfirm();
-              }}
-            >
-              {s.notYet}
-            </button>
-            <button type="submit" className="button" disabled={form.busy}>
-              {form.confirming ? s.overYes : s.yes}
-            </button>
-          </div>
-          {form.amount.minor !== null && form.foreign && form.baseMinor !== null ? (
-            <p className="field__hint">
-              {formatWithBase(form.amount.minor, form.currency, form.baseMinor, view.currency)}
-            </p>
-          ) : null}
-        </form>
+        />
       ) : (
         <div className="settle__actions">
-          <button type="button" className="button button--block" onClick={() => setAsking(true)}>
+          <button
+            type="button"
+            className="button button--block"
+            onClick={() => setVisit((v) => ({ ...v, asking: true }))}
+          >
             {t.common.markAsPaid}
           </button>
         </div>
@@ -233,14 +189,62 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   );
 }
 
+/** Focuses an element once, when it mounts: a stable ref, so later draws leave the focus be. */
+function focusOnMount(element: HTMLElement | null) {
+  element?.focus();
+}
+
+/** "Mark as paid?": the amount paid, its rate, and the save. Takes the focus when it shows. */
+function PayPrompt(props: { form: PaymentForm; baseCurrency: string; onNotYet: () => void }) {
+  const s = t.pay.screen;
+  const { form } = props;
+  return (
+    <form
+      className="card stack pay__prompt"
+      noValidate
+      aria-labelledby="pay-prompt-title"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.markPaid(e.currentTarget);
+      }}
+    >
+      <h2 id="pay-prompt-title" ref={focusOnMount} tabIndex={-1}>
+        {s.promptTitle}
+      </h2>
+      <AmountField
+        id="pay-amount"
+        label={s.paidLabel}
+        value={form.text}
+        currency={form.currency}
+        onChange={form.setText}
+        error={form.error}
+        hint={s.promptHint}
+      />
+      <RateSection {...form.rateProps} />
+      <PromptNotes form={form} />
+      <div className="button-row">
+        <button type="button" className="button button--secondary" onClick={props.onNotYet}>
+          {s.notYet}
+        </button>
+        <button type="submit" className="button" disabled={form.busy}>
+          {form.confirming ? s.overYes : s.yes}
+        </button>
+      </div>
+      {form.amount.minor !== null && form.foreign && form.baseMinor !== null ? (
+        <p className="field__hint">
+          {formatWithBase(form.amount.minor, form.currency, form.baseMinor, props.baseCurrency)}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 /** The rate alert, the transfers left, the overpayment warning and the save failure. */
 function PromptNotes({ form }: { form: PaymentForm }) {
   const ok = form.amount.minor !== null;
   return (
     <>
-      <FieldError>
-        {form.attempted && form.rateBlocked && ok && t.currency.settle.needsRate}
-      </FieldError>
+      <FieldError>{form.rateError}</FieldError>
       {form.preview && ok ? (
         <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
       ) : null}
@@ -254,19 +258,13 @@ function PromptNotes({ form }: { form: PaymentForm }) {
   );
 }
 
-type History = {
-  events: Parameters<typeof lastHandleChange>[0];
-  outbox: Parameters<typeof lastHandleChange>[1];
-};
-
 /**
  * Who last changed the payee's payment details and when, always shown (D52 fix C). A warning
  * when someone else, or the payee lately, changed them (security review T2).
  */
-function ChangeNotice(props: { g: GroupView; payeeId: string; history: History | undefined }) {
+function ChangeNotice(props: { g: GroupView; payeeId: string; change: HandleChange | null }) {
   const s = t.pay.screen;
-  const { g, history } = props;
-  const change = history && lastHandleChange(history.events, history.outbox, props.payeeId);
+  const { g, change } = props;
   if (!change) return null;
   const author =
     (change.authorMemberId === null

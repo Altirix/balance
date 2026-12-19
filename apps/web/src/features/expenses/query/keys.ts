@@ -111,8 +111,10 @@ const key = <V>(spec: KeySpec<V>) => spec;
 
 /** A chip or phrase that only one value makes. */
 function one<V, R>(make: (value: V, ctx: QueryContext) => R) {
-  return (values: readonly V[], ctx: QueryContext) =>
-    values.length === 1 ? make(values[0] as V, ctx) : null;
+  return (values: readonly V[], ctx: QueryContext) => {
+    const [only] = values;
+    return values.length === 1 && only !== undefined ? make(only, ctx) : null;
+  };
 }
 
 /** The member a value names: `me`, a handle, or a full name that only one member has. */
@@ -201,21 +203,21 @@ function onDays(span: DaySpan, when: string, ctx: QueryContext): string {
 }
 
 /** A key with a fixed list of values: the chip and sentence part of each. */
-function choice<W extends string>(
+function choice(
   syntax: string,
-  chips: Readonly<Record<W, string>>,
-  parts: Readonly<Record<W, Part>>,
+  chips: Readonly<Record<string, string>>,
+  parts: Readonly<Record<string, Part>>,
 ): KeySpec<Values['word']> {
   return {
     syntax: [syntax],
     problem: 'choice',
     read: (raw) => {
       const word = foldText(raw);
-      return word in chips ? { word } : null;
+      return Object.hasOwn(chips, word) ? { word } : null;
     },
     matches: (doc, value) => doc.flags.has(value.word),
-    chip: one((value) => chips[value.word as W]),
-    phrase: one((value) => parts[value.word as W]),
+    chip: one((value) => chips[value.word] ?? null),
+    phrase: one((value) => parts[value.word] ?? null),
   };
 }
 
@@ -317,20 +319,45 @@ export interface ErrorFilter {
   op: string;
 }
 
+/** The filter of one key, with its value read. */
+type FilterOf<K extends QueryKey> = { [P in K]: { key: P } & KeyValues[P] }[K];
+
 /** One finished operator, with its value read. */
-export type Filter = { [K in QueryKey]: { key: K } & KeyValues[K] }[QueryKey] | ErrorFilter;
+export type Filter = FilterOf<QueryKey> | ErrorFilter;
 
 /** A filter whose value was read. */
-export type KeyFilter = Exclude<Filter, ErrorFilter>;
+type KeyFilter = Exclude<Filter, ErrorFilter>;
+
+export function isKeyFilter(filter: Filter): filter is KeyFilter {
+  return filter.key !== 'error';
+}
 
 /** The table row of a key, typed by its value. */
 export function specOf<K extends QueryKey>(key: K): KeySpec<KeyValues[K]> {
   return QUERY_KEYS[key];
 }
 
+/**
+ * The filter of a key from the text of its value, or null when the value cannot be read.
+ * `op` is the syntax it was written with.
+ */
+export function readFilter<K extends QueryKey>(
+  key: K,
+  raw: string,
+  ctx: QueryContext,
+  op: string,
+): FilterOf<K> | null {
+  const value = specOf(key).read(raw, ctx, op);
+  return value === null ? null : { key, ...value };
+}
+
+function isQueryKey(key: string): key is QueryKey {
+  return Object.hasOwn(QUERY_KEYS, key);
+}
+
 /** Every way to write a key, longest first, so `>=` is tried before `>`. */
 export const SYNTAX: readonly { text: string; key: QueryKey }[] = Object.entries(QUERY_KEYS)
-  .flatMap(([key, spec]) => spec.syntax.map((text) => ({ text, key: key as QueryKey })))
+  .flatMap(([key, spec]) => (isQueryKey(key) ? spec.syntax.map((text) => ({ text, key })) : []))
   .sort((a, b) => b.text.length - a.text.length);
 
 /** True when the expense meets one filter. An error filter meets nothing. */

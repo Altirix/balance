@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Notice } from '../../components/Notice';
 import { createPortal } from 'react-dom';
 import { Card, Row, Rows } from '../../components/Card';
@@ -8,7 +8,6 @@ import { readOrigin, useGoUp } from '../../features/navigation/up';
 import { ChevronRightIcon, TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { memberTones } from '../../group/local';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, currencySymbol, formatWithBase } from '../../features/currency/format';
@@ -17,9 +16,12 @@ import { readAmount, type PaymentItem } from '../../features/settlements/model';
 import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { DateRow } from '../expenses/DetailsCard';
-import { MoneyField } from '../expenses/fields';
-import { ALL_PAYMENTS, amountError, useGroupView, type GroupView } from './shared';
+import { DateRow } from '../../components/form/DetailsCard';
+import { MoneyField } from '../../components/form/fields';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import { ALL_PAYMENTS } from './shared';
+import { amountError } from '../../components/form/payment-form';
+import { notSaved, useSubmit } from '../../features/layout/submit';
 import '../../styles/details-card.css';
 
 /** Payments on the home screen before the "All payments" link. */
@@ -45,17 +47,22 @@ function dateOf(p: PaymentItem, day: (isoDate: string) => string) {
 }
 
 /** Compact rows with the payer's avatar that open the payment. */
-function PaymentRows({ g, payments }: { g: GroupView; payments: PaymentItem[] }) {
+function PaymentRows(props: {
+  payments: PaymentItem[];
+  currency: string;
+  today: string;
+  tones: ReadonlyMap<string, number>;
+}) {
+  const { payments, tones } = props;
   // The rows' dates show the year on all or none of them.
   const day = shortDatesFor(
     payments.map((p) => p.record.data.settled_date),
-    g.today,
+    props.today,
   );
-  const tones = memberTones(g.state);
   return (
     <ul className="payment-list">
       {payments.map((p) => {
-        const line = lineOf(p, g.view.currency);
+        const line = lineOf(p, props.currency);
         return (
           <li key={p.record.id}>
             <Link
@@ -87,7 +94,12 @@ export function PaymentList({ g }: { g: GroupView }) {
   return (
     <>
       <Card id="payments-title" title={t.common.payments}>
-        <PaymentRows g={g} payments={payments.slice(0, RECENT_PAYMENTS)} />
+        <PaymentRows
+          payments={payments.slice(0, RECENT_PAYMENTS)}
+          currency={g.view.currency}
+          today={g.today}
+          tones={g.tones}
+        />
       </Card>
       {payments.length > RECENT_PAYMENTS ? (
         <Link className="button button--secondary button--block" {...ALL_PAYMENTS}>
@@ -155,30 +167,22 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
   const { data } = record;
   const [text, setText] = useState(() => amountToInputText(data.amount, data.currency));
   const [date, setDate] = useState(data.settled_date);
-  const [attempted, setAttempted] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
   const amount = readAmount(text, data.currency);
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setAttempted(true);
-    if (amount.minor === null) {
-      document.getElementById(AMOUNT_ID)?.focus();
-      return;
-    }
-    if (amount.minor === data.amount && date === data.settled_date) return goUp();
-    setStatus('saving');
-    try {
-      await saveSettlement(g.who, { kind: 'updated', record, amount: amount.minor, date });
+  const saving = useSubmit(notSaved, () => {
+    const minor = amount.minor;
+    if (minor === null) return AMOUNT_ID;
+    return async () => {
+      if (minor !== data.amount || date !== data.settled_date) {
+        await saveSettlement(g.who, { kind: 'updated', record, amount: minor, date });
+      }
       goUp();
-    } catch {
-      setStatus('failed');
-    }
-  }
+    };
+  });
 
   return (
     <>
-      <form className="stack" noValidate onSubmit={(e) => void save(e)}>
+      <form className="stack" noValidate onSubmit={saving.onSubmit}>
         <div className="amount-hero">
           <MoneyField
             id={AMOUNT_ID}
@@ -189,14 +193,14 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
             placeholder="0.00"
             value={text}
             onChange={setText}
-            error={attempted ? amountError(amount.problem, data.currency) : null}
+            error={saving.attempted ? amountError(amount.problem, data.currency) : null}
           />
         </div>
         <PaymentDetailsCard
           payment={payment}
           currency={g.view.currency}
           today={g.today}
-          tones={memberTones(g.state)}
+          tones={g.tones}
         >
           <DateRow
             id="payment-date"
@@ -216,7 +220,7 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
           ownerId={record.id}
         />
         <div className="form-actions">
-          {status === 'failed' ? (
+          {saving.problem ? (
             <p id="save-summary" role="alert" className="form-actions__problem">
               {c.changeNotSaved}
             </p>
@@ -228,14 +232,10 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
           <button
             type="submit"
             className="button button--block"
-            disabled={status === 'saving'}
+            disabled={saving.busy}
             aria-describedby="save-summary"
           >
-            {status === 'saving'
-              ? c.saving
-              : status === 'failed'
-                ? c.tryAgain
-                : t.expenses.form.saveChanges}
+            {saving.busy ? c.saving : saving.problem ? c.tryAgain : t.expenses.form.saveChanges}
           </button>
         </div>
       </form>

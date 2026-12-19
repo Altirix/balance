@@ -181,15 +181,15 @@ describe('text parser properties', () => {
           expect(result.draft.total_minor).toBe(sum + receipt.tax + receipt.tip);
           expect(result.draft.tax_minor).toBe(receipt.tax);
           expect(result.draft.tip_minor).toBe(receipt.tip);
-          if (receipt.tax > 0) expect(result.draft.tax_included).toBe(false);
+          expect(receipt.tax === 0 || result.draft.tax_included === false).toBe(true);
           const codes = result.warnings.map((w) => w.code);
           expect(codes).not.toContain('total_mismatch');
           expect(codes).not.toContain('line_unparsed');
-          if (layout === 'quantity_below') {
-            expect(result.draft.items.map((i) => i.unit_minor)).toEqual(
-              receipt.items.map((i) => i.unit),
-            );
-          }
+          // A quantity on its own line gives the unit price too.
+          const unitsShown = layout === 'quantity_below';
+          expect(result.draft.items.map((i) => (unitsShown ? i.unit_minor : null))).toEqual(
+            receipt.items.map((i) => (unitsShown ? i.unit : null)),
+          );
         },
       ),
       fcParams(),

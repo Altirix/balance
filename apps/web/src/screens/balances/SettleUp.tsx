@@ -1,47 +1,37 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Transfer } from '@balance/core';
 import { newId } from '@balance/schema';
-import { useLiveQuery } from '../../db/live';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { Dropdown } from '../../components/Dropdown';
 import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
-import { getDb } from '../../db/schema';
-import { photoRowsOf, releaseDrafts, removePhoto } from '../../features/attachments/photos';
-import { kickUploads } from '../../features/attachments/queue';
+import { removePhoto } from '../../features/attachments/photos';
 import {
   amountToInputText,
   currencySymbol,
   formatAmount,
   formatSigned,
-  formatWithBase,
 } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import type { BalanceView, Over, PaymentPreview } from '../../features/settlements/model';
+import { releasePaymentPhotos, usePaymentPhotos } from '../../features/settlements/photos';
 import { formatShortDate } from '../../group/format';
-import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
-import { MoneyField } from '../expenses/fields';
-import { RateSection } from '../expenses/RateSection';
-import {
-  ALL_PAYMENTS,
-  usePaymentForm,
-  useGroupView,
-  type GroupView,
-  type PaymentForm,
-} from './shared';
+import { MoneyField } from '../../components/form/fields';
+import { RateSection } from '../../components/form/RateSection';
+import { ALL_PAYMENTS } from './shared';
+import { usePaymentForm, type PaymentForm } from '../../components/form/payment-form';
+import { SettlePick, startPick, type Pair, type PickState } from './SettlePick';
 import { FieldError, Notice } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
-
-type Pair = Pick<Transfer, 'from' | 'to'>;
 
 /** Settle up: who pays whom (partial is fine), the amount, then Mark as paid. */
 export function SettleUp() {
@@ -75,12 +65,6 @@ function pairOf(params: URLSearchParams, ids: readonly string[]): Pair | null {
   return from !== to && ids.includes(from) && ids.includes(to) ? { from, to } : null;
 }
 
-/** I pay the first other member, for "Or record another payment". */
-function firstOther(ids: readonly string[], meId: string): Pair {
-  const from = ids.includes(meId) ? meId : (ids[0] ?? '');
-  return { from, to: ids.find((id) => id !== from) ?? '' };
-}
-
 function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
   const s = t.balances.settle;
   const { view } = g;
@@ -89,9 +73,10 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
   const fixed = pairOf(params, ids);
   // From the transfer card in the query, else the first suggested transfer, else me and another.
   const [pair, setPair] = useState<Pair>(
-    () => fixed ?? view.transfers[0] ?? firstOther(ids, g.who.memberId),
+    () => fixed ?? view.transfers[0] ?? startPick(view, ids, g.who.memberId, null).other,
   );
-  const [picking, setPicking] = useState(false);
+  // "Choose a payment" over the form, while open: what it has picked so far.
+  const [picking, setPicking] = useState<PickState | null>(null);
   // A new payment has its ID from the start, so photos picked in the form can name their owner.
   const [paymentId] = useState(newId);
   const suggested = view.transfers.find((x) => x.from === pair.from && x.to === pair.to);
@@ -104,9 +89,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
     followed: (currency) =>
       suggested && currency === view.currency ? amountToInputText(suggested.amount, currency) : '',
     async onSaved() {
-      // The payment is queued: its photos may upload now. It never waits for them.
-      await releaseDrafts(getDb(), paymentId);
-      kickUploads(g.who.groupId);
+      await releasePaymentPhotos(g.who.groupId, paymentId);
       navigateUp(navigate, '/group');
     },
   });
@@ -122,11 +105,14 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
   }
   const index = view.transfers.findIndex((x) => x.from === pair.from && x.to === pair.to);
   const position = index < 0 ? t.common.change : s.position(index + 1, view.transfers.length);
-  const { preview, amount } = form;
   return (
     <>
-      <section aria-labelledby="screen-title" className="settle settle--screen" hidden={picking}>
-        {picking ? null : (
+      <section
+        aria-labelledby="screen-title"
+        className="settle settle--screen"
+        hidden={picking !== null}
+      >
+        {picking !== null ? null : (
           <PageHeader
             title={t.common.settleUp}
             backTo="/group"
@@ -136,7 +122,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
                 type="button"
                 className="settle__position"
                 aria-label={s.positionLabel(position)}
-                onClick={() => setPicking(true)}
+                onClick={() => setPicking(startPick(view, ids, g.who.memberId, pair))}
               >
                 {position}
               </button>
@@ -148,54 +134,46 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            form.markPaid();
+            form.markPaid(e.currentTarget);
           }}
         >
           <PairHead g={g} pair={pair} />
           <AmountBlock form={form} view={view} suggested={suggested} />
           <RateSection {...form.rateProps} />
-          <FieldError>
-            {form.attempted &&
-              form.rateBlocked &&
-              amount.minor !== null &&
-              t.currency.settle.needsRate}
-          </FieldError>
+          <FieldError>{form.rateError}</FieldError>
           <Preview form={form} view={view} pair={pair} />
           <PickedPhotos g={g} ownerId={paymentId} />
-          {form.confirming && preview?.over && form.baseMinor !== null && amount.minor !== null ? (
-            <OverSheet
-              over={preview.over}
-              view={view}
-              pair={pair}
-              amount={formatWithBase(amount.minor, form.currency, form.baseMinor, view.currency)}
-              form={form}
-            />
-          ) : null}
+          {form.overConfirm === null ? null : (
+            <OverSheet {...form.overConfirm} view={view} pair={pair} form={form} />
+          )}
           <SettleFoot form={form} />
         </form>
       </section>
       {/* Kept mounted while Settle up shows, so photos picked there stay with the payment. */}
       <SettlePick
-        open={picking}
-        g={g}
+        picking={picking}
+        view={view}
+        meId={g.who.memberId}
         ids={ids}
         pair={pair}
-        form={form}
-        photos={
-          <PhotoSection
-            groupId={g.who.groupId}
-            memberId={g.who.memberId}
-            state={g.state}
-            ownerType="settlement"
-            ownerId={paymentId}
-            draft
-          />
+        onPick={setPicking}
+        withPayment={
+          <WithPayment form={form}>
+            <PhotoSection
+              groupId={g.who.groupId}
+              memberId={g.who.memberId}
+              state={g.state}
+              ownerType="settlement"
+              ownerId={paymentId}
+              draft
+            />
+          </WithPayment>
         }
-        onBack={() => setPicking(false)}
+        onBack={() => setPicking(null)}
         onUse={(next) => {
           setPair(next);
           form.setText(null);
-          setPicking(false);
+          setPicking(null);
         }}
       />
     </>
@@ -249,7 +227,7 @@ function SettleFoot({ form }: { form: PaymentForm }) {
 /** Both avatars with a dashed arrow, and "Marta pays Ines" (board SettleUp). */
 function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
   const s = t.balances.settle;
-  const tones = useMemo(() => memberTones(g.state), [g.state]);
+  const { tones } = g;
   const name = g.view.nameOf;
   return (
     <div className="settle__pair-head">
@@ -442,7 +420,7 @@ function OverSheet(props: {
         type="button"
         className="button button--block delete-sheet__yes"
         disabled={form.busy}
-        onClick={() => void form.save()}
+        onClick={form.save}
       >
         <CheckIcon className="icon" />
         {s.overSheetYes(props.amount)}
@@ -497,8 +475,7 @@ function SettledState({ g }: { g: GroupView }) {
  * are drafts until Mark as paid, so × drops one at once.
  */
 function PickedPhotos({ g, ownerId }: { g: GroupView; ownerId: string }) {
-  const db = getDb();
-  const rows = useLiveQuery(() => photoRowsOf(db, ownerId), [db, ownerId], []);
+  const rows = usePaymentPhotos(ownerId);
   const items = photoItems(rows, g.state.attachments, ownerId, g.who.groupId);
   if (items.length === 0) return null;
   return (
@@ -508,7 +485,9 @@ function PickedPhotos({ g, ownerId }: { g: GroupView; ownerId: string }) {
           key={item.photo.id}
           item={item}
           number={i + 1}
-          onRemove={() => void removePhoto(g.who, item.photo.id, null)}
+          onRemove={() => {
+            removePhoto(g.who, item.photo.id, null).catch(() => undefined);
+          }}
         />
       ))}
     </ul>
@@ -552,7 +531,7 @@ function PhotoRow({
 }
 
 /** "With the payment": the currency it was paid in, then the photos (board SettleUpPick). */
-function WithPayment({ form, photos }: { form: PaymentForm; photos: ReactNode }) {
+function WithPayment({ form, children }: { form: PaymentForm; children: ReactNode }) {
   const s = t.balances.settle;
   return (
     <>
@@ -571,113 +550,7 @@ function WithPayment({ form, photos }: { form: PaymentForm; photos: ReactNode })
           />
         </div>
       </div>
-      {photos}
+      {children}
     </>
-  );
-}
-
-interface SettlePickProps {
-  /** Shown over Settle up. It stays mounted while hidden, so its photos stay. */
-  open: boolean;
-  g: GroupView;
-  ids: string[];
-  pair: Pair;
-  form: PaymentForm;
-  photos: ReactNode;
-  onBack: () => void;
-  onUse: (pair: Pair) => void;
-}
-
-/**
- * Choose a payment (board SettleUpPick), opened from "1 of 3": the suggested transfers as radios,
- * or any member paying any member; a photo and the currency of the payment. "Use this payment"
- * goes back with the pair; the amount is set there.
- */
-function SettlePick(props: SettlePickProps) {
-  const s = t.balances.settle;
-  const { view } = props.g;
-  const meId = props.g.who.memberId;
-  const start = () => {
-    const i = view.transfers.findIndex((x) => x.from === props.pair.from && x.to === props.pair.to);
-    return {
-      chosen: i >= 0 ? i : ('other' as const),
-      other: i >= 0 ? firstOther(props.ids, meId) : props.pair,
-    };
-  };
-  const [pick, setPick] = useState<{ chosen: number | 'other'; other: Pair }>(start);
-  // Each time it opens, it starts from the payment Settle up shows.
-  const [wasOpen, setWasOpen] = useState(props.open);
-  if (props.open !== wasOpen) {
-    setWasOpen(props.open);
-    if (props.open) setPick(start());
-  }
-  const picked = pick.chosen === 'other' ? pick.other : (view.transfers[pick.chosen] ?? pick.other);
-  const role = (x: Pair) => (x.from === meId ? s.youPay : x.to === meId ? s.paysYou : null);
-  const row = (text: ReactNode, sub: string | null) => (
-    <span className="settle-pick__text">
-      <span>{text}</span>
-      {sub === null ? null : <span className="settle-pick__sub">{sub}</span>}
-    </span>
-  );
-  return (
-    <section aria-labelledby="screen-title" className="settle settle-pick" hidden={!props.open}>
-      {props.open ? (
-        <PageHeader title={s.pickTitle} backLabel={t.common.backToBalances} onBack={props.onBack} />
-      ) : null}
-      {view.transfers.length > 0 ? (
-        <>
-          <h2 id="pick-suggested" className="settle-pick__head">
-            {s.pickSuggested}
-          </h2>
-          <div role="radiogroup" aria-labelledby="pick-suggested" className="settle-pick__card">
-            {view.transfers.map((x, i) => (
-              <label key={`${x.from}:${x.to}`} className="settle-pick__row">
-                <input
-                  type="radio"
-                  name="settle-pick"
-                  checked={pick.chosen === i}
-                  onChange={() => setPick({ ...pick, chosen: i })}
-                />
-                {row(s.arrow(view.nameOf(x.from), view.nameOf(x.to)), role(x))}
-                <span className="settle-pick__amount">{formatAmount(x.amount, view.currency)}</span>
-              </label>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <h2 className="settle-pick__head">{s.pickOther}</h2>
-      <div className="settle-pick__pair">
-        {(['from', 'to'] as const).map((side) => (
-          <div key={side} className="field">
-            <label className="field__label" htmlFor={`settle-${side}`}>
-              {t.common[side]}
-            </label>
-            <span className="settle-pick__select">
-              <Dropdown
-                id={`settle-${side}`}
-                className="input dropdown-field"
-                value={picked[side]}
-                options={view.rows.map((r) => r.memberId)}
-                name={(id) => view.rows.find((r) => r.memberId === id)?.name ?? ''}
-                onChange={(id) => setPick({ chosen: 'other', other: { ...picked, [side]: id } })}
-              />
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="field__hint">{s.pickOtherHint}</p>
-      <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
-      <WithPayment form={props.form} photos={props.photos} />
-      <div className="form-actions">
-        <button
-          type="button"
-          className="button button--block"
-          disabled={picked.from === picked.to}
-          onClick={() => props.onUse(picked)}
-        >
-          {s.usePayment}
-        </button>
-      </div>
-    </section>
   );
 }

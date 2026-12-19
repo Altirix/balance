@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { isGroupPinFormat } from '@balance/schema';
-import type { SecurityOutcome } from '../../group/security';
+import { useTask } from '../../features/layout/task';
+import type { SecurityOutcome } from '../../features/security';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { outcomeMessage, PinField } from './PinField';
@@ -19,31 +20,25 @@ interface PinEntryProps {
 /** "Enter the group PIN" (D03): the screen a device sees before it can open a group with a PIN. */
 export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
   const [pin, setPin] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const check = useTask<string>(() => s.pin.errorFailed);
+  const error = check.problem;
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (check.busy) return;
     if (!isGroupPinFormat(pin)) {
-      setError(s.pin.errorFormat);
+      check.fail(s.pin.errorFormat);
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
+    check.run(async () => {
       const result = await submit(pin);
       if (result.kind === 'unlocked' || result.kind === 'done') {
         onUnlocked();
         return;
       }
-      setError(outcomeMessage(result));
       setPin('');
-    } catch {
-      setError(s.pin.errorFailed);
-    } finally {
-      setBusy(false);
-    }
+      return outcomeMessage(result);
+    });
   }
 
   return (
@@ -52,7 +47,7 @@ export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
         <PageHeader title={s.unlock.title} />
         <p>{body}</p>
       </div>
-      <form className="stack" onSubmit={(e) => void onSubmit(e)} noValidate>
+      <form className="stack" onSubmit={onSubmit} noValidate>
         <PinField
           id="unlock-pin"
           label={t.common.groupPin}
@@ -67,8 +62,8 @@ export function PinEntry({ body, submit, onUnlocked }: PinEntryProps) {
             {error}
           </p>
         )}
-        <button type="submit" className="button button--block" disabled={busy}>
-          {busy ? s.unlock.checking : s.unlock.submit}
+        <button type="submit" className="button button--block" disabled={check.busy}>
+          {check.busy ? s.unlock.checking : s.unlock.submit}
         </button>
       </form>
       <p className="field__hint">{s.unlock.noAccount}</p>

@@ -3,7 +3,15 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_PDF_ATTACHMENT_BYTES,
 } from '@balance/schema';
-import { apiFetch, ApiError, groupPath, invalidResponse, refusal, type GroupAuth } from './client';
+import {
+  API_FILE_TIMEOUT_MS,
+  apiFetch,
+  ApiError,
+  groupPath,
+  invalidResponse,
+  refusal,
+  type GroupAuth,
+} from './client';
 
 /** One file to upload: the bytes the pipeline made and the hash it computed. */
 export interface UploadInput {
@@ -34,6 +42,7 @@ export const uploadAttachment: UploadFn = async (input, signal) => {
       [ATTACHMENT_SHA256_HEADER]: input.sha256,
     },
     body: input.blob,
+    timeoutMs: API_FILE_TIMEOUT_MS,
     ...(signal ? { signal } : {}),
   });
   if (response.status !== 200 && response.status !== 201) throw await refusal(response);
@@ -93,6 +102,7 @@ export const downloadAttachment: DownloadFn = async (groupId, attachmentId, auth
     method: 'GET',
     auth,
     cache: 'no-store',
+    timeoutMs: API_FILE_TIMEOUT_MS,
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) throw await refusal(response);

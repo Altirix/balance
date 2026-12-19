@@ -87,9 +87,14 @@ export async function loadPending(db: BalanceDb = getDb()): Promise<void> {
     db.meta.get(PENDING_CLAIM_KEY),
   ]);
   if (typeof pair?.value === 'string') pendingPair.set(pair.value);
-  const value = claim?.value as Partial<PendingClaim> | undefined;
+  const value: unknown = claim?.value;
   if (
-    typeof value?.groupId === 'string' &&
+    typeof value === 'object' &&
+    value !== null &&
+    'groupId' in value &&
+    'memberId' in value &&
+    'code' in value &&
+    typeof value.groupId === 'string' &&
     typeof value.memberId === 'string' &&
     typeof value.code === 'string'
   ) {

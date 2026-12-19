@@ -1,6 +1,9 @@
-import { and, asc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, lte, sql, type SQL } from 'drizzle-orm';
 import {
+  defined,
   dueOccurrences,
+  occurrenceKey,
+  ownEntry,
   RecurrenceError,
   type CatchUpResult,
   type RateTable,
@@ -11,17 +14,15 @@ import type { ClientEvent, PushErrorCode } from '@balance/schema';
 import {
   appendInTransaction,
   SERVER_CALLER,
-  claimKey,
-  events,
   EventsRejectedError,
   InstanceFullError,
   lastPostedDate,
   lockGroupRow,
   OCCURRENCE_EXISTS_REASON,
   QuotaExceededError,
+  rawRows,
   recurringBills,
   safeErrorLabel,
-  takenOccurrences,
   type AppendOutcome,
   type AppendResult,
   type Database,
@@ -176,28 +177,21 @@ async function dueBills(
 /** Takes the worker lock of one bill for the transaction, or returns false when another holds it. */
 async function tryLockBill(tx: Transaction, bill: DueBill): Promise<boolean> {
   const key = `${bill.groupId}:${bill.billId}`;
-  const result = (await tx.execute(
+  const [row] = await rawRows(
+    tx,
     sql`select pg_try_advisory_xact_lock(${BILL_LOCK_CLASS}::int, hashtext(${key})) as locked`,
-  )) as unknown as { rows: { locked: boolean }[] };
-  return result.rows[0]?.locked === true;
-}
-
-async function storedEventIds(tx: Transaction, ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const rows = await tx.select({ id: events.id }).from(events).where(inArray(events.id, ids));
-  return new Set(rows.map((r) => r.id));
+  );
+  return row?.locked === true;
 }
 
 /**
- * A result that means the run is already posted: the same event (`duplicate`), the same ID with
- * another payload after a bill edit (`id_reuse`, I03), or another expense for the bill and date
- * (I13).
+ * A result that means the run is already posted: the same event (`duplicate`), or another
+ * expense for the bill and date (I13). An `id_reuse` is not: run event IDs are random, so the ID
+ * is taken by some other event, maybe in another group, and the run did not post (Fable review S3).
  */
 function alreadyPosted(r: AppendResult): boolean {
   return (
-    r.status === 'duplicate' ||
-    r.status === 'id_reuse' ||
-    (r.status === 'invalid' && r.reason === OCCURRENCE_EXISTS_REASON)
+    r.status === 'duplicate' || (r.status === 'invalid' && r.reason === OCCURRENCE_EXISTS_REASON)
   );
 }
 
@@ -276,7 +270,7 @@ async function appendRuns(
       skipped += appended.results.length - posted;
       return { appended, posted, skipped, failure };
     } catch (err) {
-      const first = pending[0] as Run;
+      const first = defined(pending[0], 'pending run');
       const cap = capFailure(err, first);
       if (cap !== null) return { appended: null, posted: 0, skipped, failure: cap };
       if (!(err instanceof EventsRejectedError)) throw err;
@@ -378,25 +372,13 @@ function buildRuns(
 }
 
 /**
- * The runs not posted yet. Already posted: the event ID is stored (same run, maybe with an older
- * payload), or the bill and date already have an expense (I13).
+ * The runs not posted yet: the group log holds no expense for the bill and run date (I13). The
+ * log is read, not `recurring_occurrences`, so runs whose bookkeeping rows were lost still count.
  */
-async function unpostedRuns(tx: Transaction, bill: DueBill, runs: readonly Run[]): Promise<Run[]> {
-  const stored = await storedEventIds(
-    tx,
-    runs.map((r) => r.event.id),
+function unpostedRuns(state: ProjectionState, billId: string, runs: readonly Run[]): Run[] {
+  return runs.filter(
+    (r) => ownEntry(state.occurrences, occurrenceKey(billId, r.date)) === undefined,
   );
-  const taken = await takenOccurrences(
-    tx,
-    bill.groupId,
-    runs.map((r) => ({
-      billId: bill.billId,
-      occurrenceDate: r.date,
-      expenseId: r.event.entity_id,
-      eventId: r.event.id,
-    })),
-  );
-  return runs.filter((r) => !stored.has(r.event.id) && !taken.has(claimKey(bill.billId, r.date)));
 }
 
 /**
@@ -431,8 +413,15 @@ async function postChunk(
     }
     const loaded = await deps.loader.load(tx, bill.groupId, group.headSeq);
     const record = loaded.state.recurring[bill.billId];
-    const timeZone = loaded.state.group?.data.time_zone;
-    if (record === undefined || record.paused || record.deleted || timeZone === undefined) {
+    const groupData = loaded.state.group?.data;
+    const timeZone = groupData?.time_zone;
+    if (
+      record === undefined ||
+      record.paused ||
+      record.deleted ||
+      groupData === undefined ||
+      timeZone === undefined
+    ) {
       await tx.update(recurringBills).set({ nextDue: null }).where(where);
       return { kind: 'idle' };
     }
@@ -442,13 +431,13 @@ async function postChunk(
 
     // A bill in another currency than the base currency posts a run only with the final
     // provider rate of its date (D11, D13). One read covers every run of the chunk.
-    const baseCurrency = loaded.state.group?.data.base_currency as string;
+    const baseCurrency = groupData.base_currency;
     const table = await rateTableFor(tx, record.data.currency, baseCurrency, due.due);
     const built = buildRuns(loaded.state, bill.groupId, record, due.due, table, baseCurrency);
     const { runs } = built;
     let failure = built.failure;
     const wait = built.wait;
-    const fresh = await unpostedRuns(tx, bill, runs);
+    const fresh = unpostedRuns(loaded.state, bill.billId, runs);
     let skipped = runs.length - fresh.length;
     let posted = 0;
     let appended: AppendOutcome | null = null;

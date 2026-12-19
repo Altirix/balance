@@ -2,6 +2,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import type { ScanFailure } from '../../features/scan/failure';
 import { retryText } from '../../features/scan/retry-text';
+import { focusTitle } from './scan-screen';
 
 interface FailureViewProps {
   failure: ScanFailure;
@@ -52,7 +53,7 @@ export function FailureView({
   const text = failureText(failure);
   return (
     <section aria-labelledby="scan-title" className="scan">
-      <PageHeader title={text.title} titleId="scan-title" titleFocusable />
+      <PageHeader title={text.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
         <p role="alert" className="notice scan-failure" data-failure={failure.kind}>
           {text.body}

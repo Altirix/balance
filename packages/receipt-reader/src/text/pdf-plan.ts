@@ -1,3 +1,4 @@
+import { at } from '@balance/core';
 /*
  * How to read each page of a receipt PDF (04 Algorithms section 3.13), from facts the app takes
  * from the PDF library: how much text the page's text layer has, and the pictures it draws. Pure.
@@ -85,7 +86,7 @@ function largest(page: PdfPageFacts): PdfPagePicture | null {
  */
 export function paginatedImage(pages: readonly PdfPageFacts[]): boolean {
   if (pages.length < 2) return false;
-  const first = largest(pages[0] as PdfPageFacts);
+  const first = largest(at(pages, 0));
   if (first === null) return false;
   const tops = new Set<number>();
   for (const page of pages) {

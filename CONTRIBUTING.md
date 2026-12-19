@@ -52,6 +52,25 @@ Run one package with `pnpm vitest run --project @balance/core`. Section 10 of th
 | Docs: short plain sentences, no em dashes, valid Mermaid      | `tools/docs/docs-lint.config.json`                                                                |
 | Every screen has a design board, or is listed as a gap        | [Design map](docs/design/design-map.md)                                                           |
 
+## The six rules
+
+These six rules hold for every change. CI checks each one in the `check` job. `pnpm rules:check` runs rules 1, 2, 3, 4 and 6 locally, against the merge base with `origin/main` (run `git fetch origin main` first).
+
+| Rule                           | Command                                   | Fails when                                                                                                                         | What to do                                                                                   |
+| ------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1. No new lint suppressions    | `pnpm lint:ratchet`                       | For any lint rule, the entries in `eslint-suppressions.json` plus the inline `eslint-disable` comments in `src` and `test` rise.   | Fix the code. Never add suppressions, and never trade one for an inline disable: both count. |
+| 2. Fix at the shared cause     | `pnpm duplication:ratchet`                | jscpd finds more clones or more duplicated lines than on the base.                                                                 | Move the shared code into one place, then use it from both.                                  |
+| 3. Shared components only      | `pnpm one-offs:ratchet`                   | `oneOffs` in `docs/design/parts.json` grows.                                                                                       | Use the shared part. A new pattern goes into `parts` first.                                  |
+| 4. Screens only display things | `pnpm depcruise`, `pnpm boundary:ratchet` | A screen or component loads `api/`, `db/`, `sync/`, `dexie` or a `group/` data module at run time. `features/` imports `screens/`. | Move the access into a hook in `features/<domain>/`. `import type` is allowed.               |
+| 5. No PR without its cleanup   | `pnpm knip`                               | A file or dependency is unused.                                                                                                    | Delete the old path in the same pull request.                                                |
+| 6. One owner per area          | `pnpm areas:check`                        | A file under `apps/*/src`, `packages/*/src` or `tools/*/src` has no area in `areas.json`, or has two.                              | Add a glob to the area that owns the file.                                                   |
+
+The ratchets compare with the base commit (CI passes `--base HEAD^1`). Without one, they compare with `tools/ci/rules-baseline.json` and say so.
+
+Bookkeeping that is out of date only warns. When a count drops, lower the baseline with `pnpm rules:baseline`. When a known boundary breach is fixed, shrink its list with `pnpm depcruise:baseline`. Never raise either file by hand.
+
+A new lint rule comes in with its hits fixed, or as a warning first: its suppressions would count as new.
+
 A new event field or event type needs a schema change in `packages/schema` and a test. Old events must still fold.
 
 A database change needs a new migration. Never edit one that is on `main`. Read the rules in the [developer guide](docs/guide/developer-guide.md#9-changing-the-database-schema), section 9.

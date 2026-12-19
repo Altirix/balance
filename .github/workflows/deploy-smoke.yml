@@ -1,0 +1,33 @@
+name: Deploy smoke
+
+# Starts the reference stack of deploy/compose.yaml as an operator would, from this commit: the
+# images build, every service gets healthy, and the edge, the database role and the operator tool
+# work (tools/ci/deploy-smoke.sh). About ten minutes. Nightly on main and in each release
+# (.github/workflows/release.yml), never on a pull request, so a pull request's checks stay short.
+
+on:
+  schedule:
+    # Nightly on main: 03:10 UTC, after CI and Database.
+    - cron: '10 3 * * *'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Named here, not after github.workflow: a called workflow takes its caller's name.
+concurrency:
+  group: deploy-smoke-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the stack and check it
+        run: tools/ci/deploy-smoke.sh

@@ -31,14 +31,21 @@ export const SETTLEUP_COLUMNS = [
 /** One known Settle Up column. */
 export type SettleUpColumn = (typeof SETTLEUP_COLUMNS)[number];
 
-/** Columns that a file must have. The others are optional. */
-export const SETTLEUP_REQUIRED_COLUMNS: readonly SettleUpColumn[] = [
+const REQUIRED_COLUMNS = [
   'whoPaid',
   'amount',
   'currency',
   'forWhom',
   'dateTime',
-];
+] as const satisfies readonly SettleUpColumn[];
+
+/** Columns that a file must have. The others are optional. */
+export const SETTLEUP_REQUIRED_COLUMNS: readonly SettleUpColumn[] = REQUIRED_COLUMNS;
+
+/** 1-based CSV column of each known column of a header: the required ones always. */
+type HeaderColumns = Readonly<
+  Record<(typeof REQUIRED_COLUMNS)[number], number> & Partial<Record<SettleUpColumn, number>>
+>;
 
 /** Header names (normalized) for each column. The first one is the expected name. */
 const COLUMN_NAMES: Readonly<Record<SettleUpColumn, readonly string[]>> = {
@@ -127,7 +134,7 @@ function columnOf(cell: string): SettleUpColumn | null {
 export type SettleUpHeader =
   | {
       readonly ok: true;
-      readonly columns: Partial<Record<SettleUpColumn, number>>;
+      readonly columns: HeaderColumns;
       readonly ignored: number[];
     }
   | { readonly ok: false };
@@ -145,8 +152,21 @@ export function readSettleUpHeader(cells: readonly string[]): SettleUpHeader {
     if (columns[column] !== undefined) return { ok: false };
     columns[column] = c + 1;
   }
-  if (!SETTLEUP_REQUIRED_COLUMNS.every((c) => columns[c] !== undefined)) return { ok: false };
-  return { ok: true, columns, ignored };
+  const { whoPaid, amount, currency, forWhom, dateTime } = columns;
+  if (
+    whoPaid === undefined ||
+    amount === undefined ||
+    currency === undefined ||
+    forWhom === undefined ||
+    dateTime === undefined
+  ) {
+    return { ok: false };
+  }
+  return {
+    ok: true,
+    columns: { ...columns, whoPaid, amount, currency, forWhom, dateTime },
+    ignored,
+  };
 }
 
 /**
@@ -160,10 +180,9 @@ export function settleUpDate(cell: string): string | null {
       cell.trim(),
     );
   if (match === null) return null;
-  const date = match[1] as string;
+  const [, date = '', h = '0', m = '0', s = '0'] = match;
   if (!IsoDate.safeParse(date).success) return null;
-  const [h, m, s] = [match[2], match[3], match[4]].map((v) => (v === undefined ? 0 : Number(v)));
-  if ((h as number) > 23 || (m as number) > 59 || (s as number) > 59) return null;
+  if (Number(h) > 23 || Number(m) > 59 || Number(s) > 59) return null;
   return date;
 }
 
@@ -190,13 +209,13 @@ class Members {
 }
 
 interface Reader {
-  readonly columns: Partial<Record<SettleUpColumn, number>>;
+  readonly columns: HeaderColumns;
   readonly record: CsvRecord;
 }
 
 function cellOf(r: Reader, column: SettleUpColumn): string {
-  const at = r.columns[column];
-  return at === undefined ? '' : (r.record.cells[at - 1] ?? '');
+  const col = r.columns[column];
+  return col === undefined ? '' : (r.record.cells[col - 1] ?? '');
 }
 
 function optional(r: Reader, column: SettleUpColumn): string | null {
@@ -205,23 +224,24 @@ function optional(r: Reader, column: SettleUpColumn): string | null {
 }
 
 function namesOf(r: Reader, column: 'whoPaid' | 'forWhom'): string[] {
-  const at = r.columns[column] as number;
+  const col = r.columns[column];
   const names = listOf(cellOf(r, column));
   if (names.length === 0) {
-    rowError('LIST_INVALID', 'A row has no name in Who paid or For whom', r.record.line, at);
+    rowError('LIST_INVALID', 'A row has no name in Who paid or For whom', r.record.line, col);
   }
   if (names.some((n) => n === '')) {
-    rowError('LIST_INVALID', 'A list of names has an empty item', r.record.line, at);
+    rowError('LIST_INVALID', 'A list of names has an empty item', r.record.line, col);
   }
   if (new Set(names.map((n) => n.normalize('NFC'))).size !== names.length) {
-    rowError('LIST_INVALID', 'A name appears twice in one list', r.record.line, at);
+    rowError('LIST_INVALID', 'A name appears twice in one list', r.record.line, col);
   }
   return names;
 }
 
 function amountsOf(r: Reader, column: 'amount' | 'splitAmounts', exponent: number): number[] {
-  const at = r.columns[column] as number;
-  return listOf(cellOf(r, column)).map((item) => readAmount(item, exponent, r.record.line, at));
+  const col = r.columns[column];
+  if (col === undefined) return [];
+  return listOf(cellOf(r, column)).map((item) => readAmount(item, exponent, r.record.line, col));
 }
 
 function signOf(values: readonly number[]): number {
@@ -309,9 +329,9 @@ function readRow(r: Reader, members: Members): SettleUpRow {
     purpose: cellOf(r, 'purpose'),
     category: cellOf(r, 'category'),
     currency,
-    payers: payerNames.map((n) => members.indexOf(n, r.columns.whoPaid as number)),
+    payers: payerNames.map((n) => members.indexOf(n, r.columns.whoPaid)),
     paid,
-    participants: participantNames.map((n) => members.indexOf(n, r.columns.forWhom as number)),
+    participants: participantNames.map((n) => members.indexOf(n, r.columns.forWhom)),
     splitAmounts: split.length === 0 ? null : split,
     exchangeRate: optional(r, 'exchangeRate'),
     convertedAmount: optional(r, 'convertedAmount'),
@@ -365,7 +385,7 @@ export function parseSettleUpCsv(
   const members = new Members();
   const rows: SettleUpRow[] = [];
   const rowErrors: ImportIssue<RowIssueCode>[] = [];
-  const lastRequired = Math.max(...SETTLEUP_REQUIRED_COLUMNS.map((c) => columns[c] as number));
+  const lastRequired = Math.max(...REQUIRED_COLUMNS.map((c) => columns[c]));
   const failure = readRows(csv.body, rowErrors, (record) => {
     const width = record.cells.length;
     if (width > header.cells.length || width < lastRequired) {

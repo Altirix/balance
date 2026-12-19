@@ -1,6 +1,8 @@
+import { ownEntry } from '../lookup';
+import { at } from '../lookup';
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { isBatchMemberEvent } from './apply/batch';
-import { getRecord, ownEntry } from './records';
+import { getRecord } from './records';
 import type { AppliedEvent, ProjectionState } from './state';
 
 /** Server fields that the server adds at append. */
@@ -39,7 +41,7 @@ function stagedCount(staged: readonly AppliedEvent[], entityId: string): number 
     stagedCounts.set(staged, entry);
   }
   for (let i = entry.length; i < staged.length; i++) {
-    const id = (staged[i] as AppliedEvent).entity_id;
+    const id = at(staged, i).entity_id;
     entry.byEntity.set(id, (entry.byEntity.get(id) ?? 0) + 1);
   }
   entry.length = staged.length;
@@ -82,7 +84,7 @@ export function resolveClientEvent(state: ProjectionState, event: ClientEvent): 
     seq: null,
     entity_version: currentEntityVersion(state, event) + 1,
     conflict: conflictFlag(state, event),
-  } as AppliedEvent;
+  };
 }
 
 /**
@@ -100,5 +102,5 @@ export function stampEvent(
     server_ts: stamp.serverTs,
     entity_version: currentEntityVersion(state, event) + 1,
     conflict: conflictFlag(state, event),
-  } as StoredEvent;
+  };
 }

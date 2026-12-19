@@ -548,17 +548,17 @@ describe('many groups', () => {
         return t.db.execute(q);
       }) as typeof t.db.execute,
     };
-    let n = 0;
+    const sizes: number[] = [];
     for await (const g of listGroups(counting, {
       sort: 'size',
       limit: null,
       inactiveDays: null,
       retention: PERMISSIVE_TEST_LIMITS.retention,
     })) {
-      if (n === 0) expect(g.event_bytes).toBe(450);
-      n += 1;
+      sizes.push(g.event_bytes);
     }
-    expect(n).toBe(450);
+    expect(sizes).toHaveLength(450);
+    expect(sizes[0]).toBe(450);
     // Three pages, each one page query and two count queries. Never one query for each group.
     expect(queries).toBeLessThanOrEqual(9);
     const stats = JSON.parse((await run(['stats', '--json'])).out) as {

@@ -160,7 +160,8 @@ function weekOf(today: string, weeks: number): DaySpan {
 
 function monthAround(today: string, months: number): DaySpan {
   const at = new Date(Date.UTC(yearOf(today), Number(today.slice(5, 7)) - 1 + months, 1));
-  return monthSpan(at.getUTCFullYear(), at.getUTCMonth() + 1) as DaySpan;
+  const [y, m] = [at.getUTCFullYear(), at.getUTCMonth() + 1];
+  return { from: iso(y, m, 1), to: iso(y, m, daysIn(y, m)) };
 }
 
 const yearAround = (today: string, years: number) => ({
@@ -169,7 +170,7 @@ const yearAround = (today: string, years: number) => ({
 });
 
 /** Days named by words, around `today`. A week starts on Monday. */
-export const RELATIVE_DAYS: Readonly<Record<string, (today: string) => DaySpan>> = {
+export const RELATIVE_DAYS = {
   today: (today) => ({ from: today, to: today }),
   yesterday: (today) => ({ from: addDays(today, -1), to: addDays(today, -1) }),
   'this week': (today) => weekOf(today, 0),
@@ -178,7 +179,13 @@ export const RELATIVE_DAYS: Readonly<Record<string, (today: string) => DaySpan>>
   'last month': (today) => monthAround(today, -1),
   'this year': (today) => yearAround(today, 0),
   'last year': (today) => yearAround(today, -1),
-};
+} satisfies Readonly<Record<string, (today: string) => DaySpan>>;
+
+/** The days a word such as `today` or `last month` names, or undefined for any other word. */
+export function relativeDays(word: string): ((today: string) => DaySpan) | undefined {
+  const table: Readonly<Record<string, (today: string) => DaySpan>> = RELATIVE_DAYS;
+  return table[word];
+}
 
 /**
  * One date as an operator value: `3dec`, `3-dec-2026`, `2026-12-03`, `dec`, `dec2026`, `2026`,
@@ -186,7 +193,7 @@ export const RELATIVE_DAYS: Readonly<Record<string, (today: string) => DaySpan>>
  */
 export function parseDateValue(raw: string, today: string): DaySpan | null {
   const word = foldText(raw);
-  const relative = RELATIVE_DAYS[word];
+  const relative = relativeDays(word);
   if (relative !== undefined) return relative(today);
   const date = readDate([word]);
   return date === null ? null : latest(date, today);

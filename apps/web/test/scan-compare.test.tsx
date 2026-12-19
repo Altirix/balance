@@ -412,6 +412,8 @@ describe('the compare view', () => {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: c.view.use }));
     await review();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(itemRowNames().map((n) => n.slice(-4))).toEqual(['5.00', '2.00']);
   });
 });
 

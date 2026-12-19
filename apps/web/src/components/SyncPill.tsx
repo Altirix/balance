@@ -1,6 +1,11 @@
-import { useSyncEngineStatus } from '../sync/runtime';
+import type { EngineStatus } from '../sync/engine';
 import { t } from '../i18n';
-import { requestRetry, useSyncStatus, type SyncStatus } from '../state/sync-status';
+import {
+  requestRetry,
+  useSyncEngineStatus,
+  useSyncStatus,
+  type SyncStatus,
+} from '../state/sync-status';
 
 function labelFor(status: SyncStatus): string {
   switch (status.kind) {
@@ -22,12 +27,15 @@ function labelFor(status: SyncStatus): string {
   }
 }
 
+/** Reason lines by engine problem. A problem with no line shows only "Cannot sync. Retry". */
+const REASONS: Partial<Record<NonNullable<EngineStatus['problem']>, string>> = t.sync.reason;
+
 /** The reason of a failed sync, when the engine knows one. */
-function reasonFor(engine: ReturnType<typeof useSyncEngineStatus>): string | null {
+function reasonFor(engine: EngineStatus | null): string | null {
   if (engine === null) return null;
   if (engine.linkInvalid) return t.sync.reason.link;
   if (engine.pinRequired) return t.sync.reason.pin;
-  return engine.problem === null ? null : t.sync.reason[engine.problem];
+  return engine.problem === null ? null : (REASONS[engine.problem] ?? null);
 }
 
 /**

@@ -2,17 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { PDF_MIME } from '@balance/schema';
 import { useObjectUrl } from '../../components/useObjectUrl';
-import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
 import {
-  PHOTO_STORE,
   fetchPhoto,
   payloadOf,
-  touchViewed,
   type FetchOutcome,
   type PhotoRow,
   type RemotePhoto,
 } from '../../features/attachments/photos';
+import { markPhotoViewed, useStoredFile } from '../../features/attachments/stored';
 
 /** One photo to show: its facts, and the upload state when it is on this device. */
 export interface Item {
@@ -89,22 +86,23 @@ export function usePhotoFile(
   photo: RemotePhoto,
   canLoad: boolean,
 ): { file: PhotoFile; retry: () => void } {
-  const db = getDb();
   const { id, groupId } = photo;
-  const row = useLiveQuery(async () => (await db.blobs.get(id)) ?? null, [id, db], undefined);
-  const blob = row?.blob ?? null;
+  const stored = useStoredFile(id);
+  const blob = stored ?? null;
   const url = useObjectUrl(blob);
   const [outcome, setOutcome] = useState<FetchOutcome | 'idle'>('idle');
   const [attempt, setAttempt] = useState(0);
-  const absent = row === null;
+  const absent = stored === null;
 
   useEffect(() => {
     if (!absent || !canLoad) return;
     let live = true;
     setOutcome('idle');
-    void fetchPhoto(photo).then((result) => {
+    // A fetch that throws (the local store would not take the file) shows as a failed load.
+    const show = (result: FetchOutcome) => {
       if (live) setOutcome(result);
-    });
+    };
+    fetchPhoto(photo).then(show, () => show('error'));
     return () => {
       live = false;
     };
@@ -112,9 +110,8 @@ export function usePhotoFile(
   }, [absent, canLoad, id, groupId, attempt]);
 
   useEffect(() => {
-    if (blob === null) return;
-    void touchViewed(db, id, Date.now(), PHOTO_STORE.viewedTouchMs).catch(() => undefined);
-  }, [blob, db, id]);
+    if (blob !== null) markPhotoViewed(id);
+  }, [blob, id]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   if (url !== null && blob !== null) return { file: { status: 'ready', url, blob }, retry };

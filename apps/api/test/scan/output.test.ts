@@ -19,20 +19,16 @@ function draftOf(answer: string, base = 'EUR') {
 describe('model answer fixtures', () => {
   for (const fx of loadModelFixtures()) {
     it(`${fx.name}`, () => {
-      const built = (() => {
-        const output = parseModelOutput(fx.answer);
-        return output === null ? null : buildDraft(output, fx.baseCurrency);
-      })();
-      if ('failure' in fx.expected) {
-        expect(built).toBeNull();
-        return;
-      }
-      expect(built).not.toBeNull();
-      expect(built?.draft).toEqual(fx.expected.draft);
-      expect(built?.warnings.map((w) => w.code)).toEqual(fx.expected.warnings);
+      const { expected } = fx;
+      const built = draftOf(fx.answer, fx.baseCurrency);
+      expect(built === null).toBe('failure' in expected);
+      const want = 'failure' in expected ? null : expected;
+      expect(built?.draft).toEqual(want?.draft);
+      expect(built?.warnings.map((w) => w.code)).toEqual(want?.warnings);
+      if (built === null) return;
       // The draft and its warnings always pass the wire schemas.
-      expect(ScanDraft.safeParse(built?.draft).success).toBe(true);
-      for (const w of built?.warnings ?? []) expect(ScanWarning.safeParse(w).success).toBe(true);
+      expect(ScanDraft.safeParse(built.draft).success).toBe(true);
+      for (const w of built.warnings) expect(ScanWarning.safeParse(w).success).toBe(true);
     });
   }
 

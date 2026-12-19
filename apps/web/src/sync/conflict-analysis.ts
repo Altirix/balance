@@ -8,6 +8,7 @@ import {
   type RollbackTarget,
 } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
+import { isRecord } from '../db/record';
 
 /**
  * What one conflict means for this device (D07, 05 User flows 3l).
@@ -59,9 +60,8 @@ type Flat = Record<string, unknown>;
 /** Data fields and status fields of a record in one flat map (meta fields left out). */
 function flatten(record: EntityRecord | undefined): Flat {
   if (record === undefined) return {};
-  const content = recordContent(record) as Record<string, unknown>;
-  const { data, ...status } = content;
-  return { ...((data ?? {}) as Flat), ...status };
+  const { data, ...status } = recordContent(record);
+  return { ...data, ...status };
 }
 
 /**
@@ -70,8 +70,8 @@ function flatten(record: EntityRecord | undefined): Flat {
  */
 export function canonicalJson(value: unknown, omitTop: ReadonlySet<string> = new Set()): string {
   if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
+  if (isRecord(value)) {
+    const entries = Object.entries(value)
       .filter(([k, v]) => v !== undefined && !omitTop.has(k))
       .sort(([a], [b]) => (a < b ? -1 : 1));
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
@@ -203,8 +203,8 @@ export function analyzeConflict(
   if (replaced === undefined || current === undefined) return null;
 
   const others = replacedEvents(entityEvents, event);
-  if (others.length === 0) return null;
-  const loser = others[others.length - 1] as StoredEvent;
+  const loser = others.at(-1);
+  if (loser === undefined) return null;
 
   const now = flatten(current.record);
   const other = flatten(replaced.record);

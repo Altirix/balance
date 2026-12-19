@@ -1,6 +1,7 @@
+import { ownEntry } from '../../lookup';
 import type { EntityType } from '@balance/schema';
 import { ProjectionError } from '../errors';
-import { getRecord, ownEntry } from '../records';
+import { getRecord } from '../records';
 import type { AppliedEvent, ProjectionState, RecordByType } from '../state';
 
 /** Returns the existing record of the event's entity. The dispatcher has checked that it exists. */

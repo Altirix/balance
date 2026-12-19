@@ -46,6 +46,8 @@ export function formatWhen(iso: string, timeZone: string, now: Date = new Date()
 }
 
 export interface DayGroup {
+  /** The key of its first entry: unique in the feed, also when a day comes back further down. */
+  key: string;
   /** The calendar day in the group time zone, or '' for an entry with an invalid time. */
   day: string;
   /** "Today", "Yesterday", "Sun 30 Nov", or "Sat 30 Nov 2024" in another year. */
@@ -74,7 +76,7 @@ export function groupByDay(
     const label = near === null ? (day === '' ? '' : formatDayHeading(day, today)) : t.common[near];
     const gapBefore =
       last !== undefined && last.day !== '' && day !== '' && daysBetween(day, last.day) > 1;
-    groups.push({ day, label, entries: [entry], gapBefore });
+    groups.push({ key: entry.key, day, label, entries: [entry], gapBefore });
   }
   return groups;
 }

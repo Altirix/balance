@@ -68,11 +68,9 @@ export function planRepeats(
   });
 }
 
-/** The payer of a run: the member who paid the most (the first on a tie). */
+/** The payer of a run: the member who paid the most (the first on a tie). Payers are never empty. */
 function mainPayer(p: ExpenseCreatedPayload): MemberId {
-  let best = p.payers[0];
-  for (const l of p.payers) if (best === undefined || l.amount > best.amount) best = l;
-  return best?.member_id ?? ('' as MemberId);
+  return p.payers.reduce((best, l) => (l.amount > best.amount ? l : best)).member_id;
 }
 
 /** Amount, payer and split of a run, as the bill keeps them. */

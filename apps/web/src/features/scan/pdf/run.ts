@@ -37,11 +37,11 @@ export async function planPicked(
   input: { currency: string; signal: AbortSignal },
   deps: { pdf?: PdfDeps; tall?: TallDeps } = {},
 ): Promise<PickedPlan> {
-  const pdfs = files.filter(isPdfFile);
-  if (pdfs.length > 0) {
+  const pdf = files.find(isPdfFile);
+  if (pdf !== undefined) {
     if (files.length > 1) return { kind: 'failed', failure: { kind: 'pdf_mixed' } };
     const out = await readPdf(
-      { file: pdfs[0] as File, currency: input.currency, signal: input.signal },
+      { file: pdf, currency: input.currency, signal: input.signal },
       deps.pdf ?? browserPdf,
     );
     if (out.kind !== 'ok') return out;

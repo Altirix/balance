@@ -1,6 +1,5 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { Notice } from '../../components/Notice';
-import { memberTones } from '../../group/local';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
@@ -8,13 +7,7 @@ import { formatAmount, formatDeduction } from '../../features/expenses/format';
 import { memberName } from '../../features/expenses/members';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
-import {
-  readReceipt,
-  receiptLines,
-  receiptStatus,
-  safeAssignView,
-  whoText,
-} from '../../features/receipt-assign/model';
+import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon } from '../../components/icons';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
@@ -32,7 +25,6 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
-  const tones = memberTones(state);
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -43,11 +35,8 @@ export function ReceiptSummary(props: {
   const d = t.receipt.detail;
   const { inputs } = source;
   const { currency } = record.data;
-  const lines = receiptLines(state, record, inputs);
+  const { lines, view, status, tones } = receiptSummaryData(state, record, inputs);
   const open = isOpenReceipt(record.data.split);
-  const memberIds = [...new Set(record.data.shares.map((s) => s.member_id))];
-  const view = safeAssignView(inputs, memberIds);
-  const status = view === null ? null : receiptStatus(view);
   const money = (n: number) => formatAmount(n, currency);
   const extras = extraRows(inputs, currency, d);
 
@@ -69,7 +58,7 @@ export function ReceiptSummary(props: {
       ) : null}
       <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
-          <ItemRow key={line.id} peek={storedPeekTarget(stored.pictures, line.position)}>
+          <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
             <span className="card__who">{line.label}</span>
             <span>{money(line.price)}</span>
             <span className="field__hint card__sub">
@@ -88,7 +77,7 @@ export function ReceiptSummary(props: {
           </ItemRow>
         ))}
         {extras.map((r) => (
-          <li key={r.label} className="card__row">
+          <li key={r.key} className="card__row">
             <span>{r.label}</span>
             <span>{r.text}</span>
           </li>
@@ -138,11 +127,24 @@ export function ReceiptSummary(props: {
   );
 }
 
+/** The peek handle of a line read from a kept picture, or null. */
+function peekOf(target: PeekTarget | null) {
+  if (target === null) return null;
+  return (row: RefObject<HTMLLIElement | null>) => <LinePeek target={target} holdTarget={row} />;
+}
+
 /**
  * One saved receipt line. Rows here are not edited, so holding the row itself peeks at where it
  * was read; the handle at the row start is the way for a keyboard and a screen reader.
  */
-function ItemRow({ peek, children }: { peek: PeekTarget | null; children: ReactNode }) {
+function ItemRow({
+  peek,
+  children,
+}: {
+  /** The peek handle, held by the row. Null: the line was not read from a kept picture. */
+  peek: ((row: RefObject<HTMLLIElement | null>) => ReactNode) | null;
+  children: ReactNode;
+}) {
   const row = useRef<HTMLLIElement>(null);
   if (peek === null) return <li className="card__row card__row--stack">{children}</li>;
   return (
@@ -151,7 +153,7 @@ function ItemRow({ peek, children }: { peek: PeekTarget | null; children: ReactN
       className="card__row card__row--stack line-peek-row receipt-item--peek"
       data-testid="receipt-item-peek-row"
     >
-      <LinePeek target={peek} holdTarget={row} />
+      {peek(row)}
       {children}
     </li>
   );

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/icons';
 import { t } from '../../i18n';
+import '../../styles/item-sheet.css';
 
 /** A swipe this far (px) moves to the next or the previous place. */
 const SWIPE = 40;

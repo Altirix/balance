@@ -245,11 +245,6 @@
 }
 
 /* The Category card (card-reuse sheet 17): the category line, then the sub-category typed in place. */
-/* No label above this card, so it keeps a card's full top padding. */
-.split-card.cat-editor__card {
-  padding-top: var(--space-4);
-}
-
 .cat-editor__card .split-line:first-child {
   border-top: 0;
 }

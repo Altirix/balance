@@ -8,6 +8,7 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/schema';
+import { isRecord } from '../../db/record';
 import { loadEvents, loadOutbox } from '../../group/local';
 
 /** Spaces of indent in the JSON file. Two keeps the file readable and small. */
@@ -55,7 +56,7 @@ export function keepCommittedBatches<T extends BatchFields>(events: readonly T[]
     if (event.type !== 'batch.rolled_back') {
       return event.batch_id === null || committed.has(event.batch_id);
     }
-    const target = (event.payload as { target_batch_id?: unknown } | null)?.target_batch_id;
+    const target = isRecord(event.payload) ? event.payload['target_batch_id'] : undefined;
     return typeof target !== 'string' || committed.has(target);
   });
 }

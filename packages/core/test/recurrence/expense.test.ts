@@ -6,6 +6,7 @@ import { buildOccurrenceExpense, type OccurrenceExpenseInput } from '../../src/r
 import { applyPreset } from '../../src/preset';
 import { allocate } from '../../src/money/index';
 import { validateExpenseInvariants } from '../../src/projection/invariants';
+import { codeOf } from '../support/errors';
 import { fcParams } from '../support/fc-config';
 import { KIND, uid } from '../projection/builders';
 
@@ -366,18 +367,14 @@ describe('recurrence and applyPreset agree (one preset rule, section 6.3)', () =
         (preset, active, amount) => {
           const b = bill({ preset_id: PRESET, split: null, amount });
           const manual = applyPreset({ name: 'P', split: preset }, amount, 'GBP', active);
-          let recurring;
-          try {
-            recurring = buildOccurrenceExpense(
-              input({ bill: b, preset, roster: { activeMemberIds: active } }),
-            );
-          } catch (error) {
-            expect(manual.ok).toBe(false);
-            expect((error as RecurrenceError).code).toBe('NO_ACTIVE_MEMBERS');
-            return;
-          }
-          expect(manual.ok).toBe(true);
+          const build = () =>
+            buildOccurrenceExpense(input({ bill: b, preset, roster: { activeMemberIds: active } }));
+          // Both refuse together, when nobody is active.
+          expect(codeOf(build, RecurrenceError) ?? 'built').toBe(
+            manual.ok ? 'built' : 'NO_ACTIVE_MEMBERS',
+          );
           if (!manual.ok) return;
+          const recurring = build();
           expect(recurring.payload.split).toEqual(manual.split);
           expect(recurring.payload.shares.map((s) => [s.member_id, s.amount])).toEqual(
             manual.shares.map((s) => [s.member_id, s.amount]),

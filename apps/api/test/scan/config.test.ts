@@ -233,15 +233,8 @@ describe('loadConfig, hosted provider', () => {
     expect(() => loadConfig({ ...base, SCAN_PROVIDER: 'anthropic' })).toThrow(
       /ANTHROPIC_API_KEY is required/,
     );
-    try {
-      loadConfig({
-        ...base,
-        ...HOSTED,
-        SCAN_ANTHROPIC_MAX_TOKENS: 'x',
-      });
-      throw new Error('expected a failure');
-    } catch (err) {
-      expect(String((err as Error).message)).not.toContain(KEY);
-    }
+    const load = () => loadConfig({ ...base, ...HOSTED, SCAN_ANTHROPIC_MAX_TOKENS: 'x' });
+    expect(load).toThrow();
+    expect(load).not.toThrow(KEY);
   });
 });

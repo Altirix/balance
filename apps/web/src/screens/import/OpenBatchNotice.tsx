@@ -1,17 +1,14 @@
-import { useState } from 'react';
-import { useLiveQuery } from '../../db/live';
 import type { ProjectionState } from '@balance/core';
+import { inBackground } from '../../app/background';
 import { formatWhen } from '../../features/activity/time';
 import { memberName } from '../../features/expenses/members';
-import { closeOpenBatch, loadForeignOpenBatches, type OpenBatch } from '../../features/import';
+import { useForeignOpenBatches, useImport } from '../../features/import';
 import { t } from '../../i18n';
 import { FieldError } from '../../components/Notice';
 
 const s = t.splitwise.openBatch;
 
 interface Props {
-  groupId: string;
-  memberId: string;
   state: ProjectionState;
   deviceId: string;
   timeZone: string;
@@ -22,31 +19,13 @@ interface Props {
  * with a `batch.rolled_back` (the server allows it), after a confirm step. The closed batch
  * leaves the state, so the notice goes away by itself.
  */
-export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }: Props) {
-  const batches = useLiveQuery(
-    () => loadForeignOpenBatches(groupId, state, deviceId),
-    [groupId, state, deviceId],
-    [] as OpenBatch[],
-  );
-  const [asking, setAsking] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+export function OpenBatchNotice({ state, deviceId, timeZone }: Props) {
+  const { session, view } = useImport();
+  const batches = useForeignOpenBatches(session.context.groupId, state, deviceId);
+  const { asking, status } = view.batchClose;
+  const busy = status === 'closing';
 
   if (batches.length === 0) return null;
-
-  async function close(batchId: string) {
-    setBusy(true);
-    setFailed(false);
-    try {
-      const done = await closeOpenBatch(groupId, batchId, memberId);
-      if (!done) setFailed(true);
-      else setAsking(null);
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="stack">
@@ -76,7 +55,7 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
                     type="button"
                     className="button"
                     disabled={busy}
-                    onClick={() => void close(batch.batchId)}
+                    onClick={() => inBackground(session.closeBatch(batch.batchId))}
                   >
                     {busy ? s.closing : s.confirm}
                   </button>
@@ -84,7 +63,7 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
                     type="button"
                     className="button button--secondary"
                     disabled={busy}
-                    onClick={() => setAsking(null)}
+                    onClick={() => session.askClose(null)}
                   >
                     {t.common.keepIt}
                   </button>
@@ -95,16 +74,13 @@ export function OpenBatchNotice({ groupId, memberId, state, deviceId, timeZone }
                 <button
                   type="button"
                   className="button button--secondary"
-                  onClick={() => {
-                    setFailed(false);
-                    setAsking(batch.batchId);
-                  }}
+                  onClick={() => session.askClose(batch.batchId)}
                 >
                   {s.close}
                 </button>
               </div>
             )}
-            <FieldError>{failed && asking === batch.batchId && s.failed}</FieldError>
+            <FieldError>{status === 'failed' && asking === batch.batchId && s.failed}</FieldError>
           </section>
         );
       })}

@@ -340,13 +340,9 @@ describe('planImport', () => {
     const seeds = new Set(DEFAULT_CATEGORIES.map((c) => c.entityId));
     const text = JSON.stringify([...plan.create, ...plan.replay]);
     const seedIds = new Set<string>(seeds);
-    for (const old of olds) {
-      if (seedIds.has(old)) continue;
-      if (text.includes(old)) {
-        // Only free text may hold an old ID: the dinner title and note name two members.
-        expect([ana, ben]).toContain(old);
-      }
-    }
+    const left = [...olds].filter((old) => !seedIds.has(old) && text.includes(old));
+    // Only free text may hold an old ID: the dinner title and note name two members.
+    expect([ana, ben]).toEqual(expect.arrayContaining(left));
     const dinner = plan.replay.find((e) => e.type === 'expense.created');
     expect(dinner?.type === 'expense.created' && dinner.payload.title).toContain(ana);
     expect(plan.create.every((e) => e.group_id === plan.groupId)).toBe(true);

@@ -67,7 +67,8 @@ function idOf(filter: Filter, key: PickKey, ctx: QueryContext): string | null {
 /** The ids of a top-level term the sheet owns: one operator of the key, or an OR of only those. */
 function idsOf(node: QueryNode, key: PickKey, ctx: QueryContext): string[] | null {
   const ids = (groupOf(node, ctx)?.filters ?? []).map((f) => idOf(f, key, ctx));
-  return ids.length === 0 || ids.includes(null) ? null : (ids as string[]);
+  const known = ids.filter((id) => id !== null);
+  return ids.length === 0 || known.length < ids.length ? null : known;
 }
 
 /** What the query picks for the sheet of `key`. A NOT, a mixed OR or a sub-category stays out. */
@@ -193,7 +194,7 @@ export function presetsOf(mode: DateMode): readonly DatePreset[] {
 
 /** The days of a preset chip; the week starts on Monday. */
 export function presetSpan(preset: DatePreset, today: string): DaySpan {
-  return (RELATIVE_DAYS[PRESETS[preset]] as (today: string) => DaySpan)(today);
+  return RELATIVE_DAYS[PRESETS[preset]](today);
 }
 
 /** A pick of a preset: Day keeps one day, the rest become a range. */
@@ -215,29 +216,36 @@ export function isInside(pick: DatePick, day: string): boolean {
   return pick.mode === 'range' && pick.to !== null && day > pick.from && day < pick.to;
 }
 
-/** The weeks of a month for the calendar, Monday first; null pads the days of other months. */
-export function monthWeeks(year: number, month: number): (string | null)[][] {
-  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+/** The month shown, as "2026-06", moved by some months. */
+export function movedMonth(month: string, by: number): string {
+  const at = new Date(`${month}-01T00:00:00Z`);
+  at.setUTCMonth(at.getUTCMonth() + by);
+  return at.toISOString().slice(0, 7);
+}
+
+/**
+ * The weeks of a month ("2026-06") for the calendar, Monday first. The first and last weeks run
+ * into the months around it: those days are not part of the month (`day.startsWith(month)`).
+ */
+export function monthWeeks(month: string): string[][] {
+  const first = `${month}-01`;
   const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const days: (string | null)[] = Array.from({ length: lead }, () => null);
-  for (let day = first; day.slice(5, 7) === first.slice(5, 7); day = addDays(day, 1)) {
+  const days: string[] = [];
+  let day = addDays(first, -lead);
+  while (day < first || day.startsWith(month) || days.length % 7 !== 0) {
     days.push(day);
+    day = addDays(day, 1);
   }
-  while (days.length % 7 !== 0) days.push(null);
   return Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
 }
 
-/** Where a range runs past the month shown (board ExpensesDatePickerMonths). */
+/** Where a range runs past the month shown, "2026-06" (board ExpensesDatePickerMonths). */
 export function rangeOutside(
   pick: DatePick,
-  year: number,
-  month: number,
+  month: string,
 ): { startsBefore: string | null; endsAfter: string | null } {
-  const days = monthWeeks(year, month)
-    .flat()
-    .filter((d) => d !== null);
-  const first = days[0] ?? '';
-  const last = days.at(-1) ?? '';
+  const first = `${month}-01`;
+  const last = addDays(`${movedMonth(month, 1)}-01`, -1);
   const { from, to } = pick;
   if (pick.mode !== 'range' || from === null || to === null || to < first || from > last) {
     return { startsBefore: null, endsAfter: null };

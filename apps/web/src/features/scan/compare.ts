@@ -184,7 +184,13 @@ function differsFromRow(session: CompareSession, line: ReviewLine, currency: str
   const item = row === undefined ? null : chosenItem(row, choiceOf(session.choices, row.id));
   if (item === null) return false;
   const fields = scanLineFields(item, currency);
-  return (Object.keys(fields) as (keyof typeof fields)[]).some((k) => fields[k] !== line[k]);
+  return (
+    fields.name !== line.name ||
+    fields.quantity !== line.quantity ||
+    fields.price !== line.price ||
+    fields.coupon !== line.coupon ||
+    fields.taxCode !== line.taxCode
+  );
 }
 
 /** The fields of the totals block and the tax table: what a side of the totals replaces. */

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { PhotosSheet } from '../../components/PhotosSheet';
-import type { ReviewState } from '../../features/scan/review';
 import {
   addPhotos,
   removePhoto,
@@ -8,7 +7,8 @@ import {
   type ScanPhoto,
 } from '../../features/scan/stitch/photos';
 import { t } from '../../i18n';
-import { maxPhotosOn, type ScanFlowState } from './scan-flow';
+import { maxPhotosOn } from './scan-flow';
+import { useScanScreen } from './scan-screen';
 import { Notice } from '../../components/Notice';
 
 /**
@@ -17,24 +17,22 @@ import { Notice } from '../../components/Notice';
  * member edited the items, it waits for a yes first, as the old photo list did.
  */
 export function ScanPhotosSheet({
-  review,
-  flow,
   onEnlarge,
-  onClose,
 }: {
-  review: ReviewState;
-  flow: ScanFlowState;
   /** A tap on the photo: what the reader sees, from this photo. Absent: nothing to show yet. */
   onEnlarge?: ((index: number) => void) | undefined;
-  onClose: () => void;
 }) {
   const s = t.scan.stitch;
+  const { flow, setPhotosOpen } = useScanScreen();
   const { session, snapshot, reader } = flow;
+  // The sheet opens on the Scanned receipt, so there is a review.
+  const source = snapshot.review?.source ?? 'device';
+  const onClose = () => setPhotosOpen(false);
   const { list } = snapshot;
   const [index, setIndex] = useState(0);
   const [pending, setPending] = useState<(() => void) | null>(null);
-  const toServer = review.source === 'server';
-  const max = maxPhotosOn(review.source, reader.serverMax);
+  const toServer = source === 'server';
+  const max = maxPhotosOn(source, reader.serverMax);
   const change = toServer ? session.send : session.stitch;
   const photo = list.photos[Math.min(index, list.photos.length - 1)];
   if (photo === undefined) return null;

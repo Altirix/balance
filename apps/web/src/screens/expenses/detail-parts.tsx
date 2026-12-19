@@ -18,7 +18,7 @@ import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { RatePair } from './RatePair';
+import { RatePair } from '../../components/form/RatePair';
 
 /*
  * The parts of an expense shown read-only: the hero, the card of fields and the cards of members

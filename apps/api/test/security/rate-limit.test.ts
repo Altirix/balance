@@ -172,6 +172,16 @@ describe('token bucket', () => {
     expect(normalizeIp('203.0.113.9')).toBe('203.0.113.9');
     expect(normalizeIp('::ffff:203.0.113.9')).toBe('203.0.113.9');
     expect(normalizeIp('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(normalizeIp('2001:db8:1:2::1'));
+  });
+
+  it('keys every IPv6 address by its /56 (Fable review, A5)', () => {
+    // The 256 /64 networks of one /56 are one key, so a routed prefix cannot cycle keys.
+    expect(normalizeIp('2001:db8:1:200::1')).toBe('2001:db8:1:200::/56');
+    expect(normalizeIp('2001:db8:1:2ff:ffff::9')).toBe('2001:db8:1:200::/56');
+    expect(normalizeIp('2001:0DB8:0001:02AB::1')).toBe('2001:db8:1:200::/56');
+    expect(normalizeIp('2001:db8:1:ff::1')).toBe('2001:db8:1:0::/56');
+    expect(normalizeIp('::1')).toBe('0:0:0:0::/56');
+    expect(normalizeIp('2001:db8:1:300::1')).not.toBe(normalizeIp('2001:db8:1:200::1'));
     expect(normalizeIp('not an ip')).toBeNull();
   });
 });

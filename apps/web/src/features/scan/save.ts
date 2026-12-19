@@ -150,15 +150,18 @@ async function preparedStrips(
   const out: PreparedImage[] = [];
   try {
     for (const picture of plan.pictures) {
-      const parts = picture.parts.map((cut) => ({ cut, strip: pictures.strips[cut.page] }));
-      if (parts.some((p) => p.strip === null || p.strip === undefined)) return null;
+      const parts = picture.parts.flatMap((cut) => {
+        const strip = pictures.strips[cut.page];
+        return strip === null || strip === undefined ? [] : [{ cut, image: strip.image }];
+      });
+      if (parts.length < picture.parts.length) return null;
       const [only] = parts;
       const made =
         parts.length === 1 && only !== undefined
-          ? await (deps.cut ?? cutStrip)((only.strip as SaveStrip).image, only.cut)
+          ? await (deps.cut ?? cutStrip)(only.image, only.cut)
           : await (deps.join ?? joinStrips)(
-              parts.map(({ cut, strip }) => ({
-                image: (strip as SaveStrip).image,
+              parts.map(({ cut, image }) => ({
+                image,
                 y0: cut.y0,
                 y1: cut.y1,
                 offset: cut.offset,

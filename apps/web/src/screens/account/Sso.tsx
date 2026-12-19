@@ -16,7 +16,7 @@ import { t } from '../../i18n';
 const s = t.account.sso;
 
 /** A step of the account screen: runs one change at a time, and shows its problem. */
-type Run = (step: () => Promise<unknown>) => Promise<void>;
+type Run = (step: () => Promise<unknown>) => void;
 
 /**
  * Signed out: one button to the provider. With SSO only it carries the account intro, as the
@@ -31,7 +31,7 @@ export function SsoStartCard({ sso, busy, run }: { sso: SsoInfo; busy: boolean; 
         type="button"
         className="button"
         disabled={busy}
-        onClick={() => void run(() => startSsoSignIn())}
+        onClick={() => run(() => startSsoSignIn())}
       >
         <ShieldIcon className="icon" />
         {s.submit(sso.name)}
@@ -66,7 +66,7 @@ export function SsoSection(props: SsoSectionProps) {
             Icon={LinkIcon}
             label={s.link(sso.name)}
             disabled={busy}
-            onClick={() => void run(() => startSsoLink())}
+            onClick={() => run(() => startSsoLink())}
           />
         ) : (
           <>
@@ -82,7 +82,7 @@ export function SsoSection(props: SsoSectionProps) {
                     className="split-line__remove"
                     disabled={busy}
                     aria-label={s.unlinkLabel(sso.name)}
-                    onClick={() => void run(async () => onAccount(await unlinkSso()))}
+                    onClick={() => run(async () => onAccount(await unlinkSso()))}
                   >
                     <CloseIcon className="icon" />
                   </button>
@@ -142,7 +142,7 @@ export function LinkOnlyNotice({ sso, busy, run }: { sso: SsoInfo; busy: boolean
         type="button"
         className="button"
         disabled={busy}
-        onClick={() => void run(() => startSsoLink())}
+        onClick={() => run(() => startSsoLink())}
       >
         <LinkIcon className="icon" />
         {s.link(sso.name)}

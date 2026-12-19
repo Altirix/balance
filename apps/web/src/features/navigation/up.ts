@@ -1,4 +1,3 @@
-import { useCallback, useEffect } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -6,6 +5,7 @@ import {
   type Location,
   type NavigateFunction,
 } from '../../app/router';
+import { useAsyncEffect } from '../layout/task';
 
 /**
  * The back arrow is "up", one rule for the whole app:
@@ -40,10 +40,10 @@ export function originState(location: Pick<Location, 'pathname' | 'search' | 'st
 
 /** The origin a link passed, if any. Only an in-app path counts. */
 export function readOrigin(state: unknown): Origin | null {
-  if (typeof state !== 'object' || state === null) return null;
-  const from = (state as { from?: unknown }).from;
+  if (typeof state !== 'object' || state === null || !('from' in state)) return null;
+  const { from } = state;
   if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//')) return null;
-  return { from, fromState: (state as { fromState?: unknown }).fromState ?? null };
+  return { from, fromState: ('fromState' in state ? state.fromState : null) ?? null };
 }
 
 interface Entry {
@@ -92,7 +92,7 @@ export function resetTrail(): void {
 export function useRecordTrail(): void {
   const location = useLocation();
   const action = useNavigationType();
-  useEffect(() => {
+  useAsyncEffect(() => {
     recordEntry(location.key, location.pathname + location.search, action);
   }, [location.key, location.pathname, location.search, action]);
 }
@@ -116,11 +116,11 @@ export function upTarget(
 export function useGoUp(parent: string, parentState?: unknown): () => void {
   const location = useLocation();
   const navigate = useNavigate();
-  return useCallback(() => {
+  return () => {
     const up = upTarget(location.state, parent, parentState);
-    if (up.pop) void navigate(-1);
-    else void navigate(up.to, { replace: true, state: up.state });
-  }, [location.state, navigate, parent, parentState]);
+    const moved = up.pop ? navigate(-1) : navigate(up.to, { replace: true, state: up.state });
+    moved.catch(reportError);
+  };
 }
 
 /**
@@ -129,6 +129,6 @@ export function useGoUp(parent: string, parentState?: unknown): () => void {
  * left between the parent and the next screen.
  */
 export function navigateUp(navigate: NavigateFunction, to: string): void {
-  if (previousPath() === to) void navigate(-1);
-  else void navigate(to, { replace: true });
+  const moved = previousPath() === to ? navigate(-1) : navigate(to, { replace: true });
+  moved.catch(reportError);
 }

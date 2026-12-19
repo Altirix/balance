@@ -1,7 +1,7 @@
-import { FieldProblems, problemsOf } from '../../components/FieldRow';
+import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import type { MemberRecord } from '@balance/core';
-import { normalizeLabel, type MemberLinksResponse } from '@balance/schema';
+import { normalizeLabel, stripForbiddenChars, type MemberLinksResponse } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { ArchiveIcon, RestoreIcon } from '../../components/icons';
@@ -11,18 +11,22 @@ import { lockedForMe } from '../../features/account/links';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
+import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../features/layout/submit';
 import {
+  archiveMember,
   lastDayOf,
   memberBalance,
   memberStatus,
   planPeriods,
+  renameMember,
+  restoreMember,
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
-import { saveMember } from '../../group/queue';
 import { t } from '../../i18n';
-import { DateRow, TextRow } from '../expenses/DetailsCard';
+import { DateRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
 import '../../styles/details-card.css';
@@ -77,7 +81,6 @@ export function MemberDetail(props: MemberDetailProps) {
       ) : null}
       {open ? (
         <PaymentHandles
-          state={ctx.state}
           groupId={ctx.groupId}
           authorId={ctx.memberId}
           member={member}
@@ -217,13 +220,17 @@ function DetailsCard({
 
 /** The typed name of a member and its check, shared by its row, the problem line and Save. */
 function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
-  const [name, setName] = useState(member.data.name);
+  // What is typed, and how many times Save pointed at it: each time the field mounts again focused.
+  const [draft, setDraft] = useState({ name: member.data.name, pointed: 0 });
+  const { name, pointed } = draft;
+  const setName = (next: string) => setDraft((d) => ({ ...d, name: next }));
   const others = Object.values(ctx.state.members)
     .filter((x) => x.id !== member.id)
     .map((x) => x.data.name);
   const check = checkMemberName(name, others);
   const changed = normalizeLabel(name) !== member.data.name;
-  return { name, setName, check, changed, error: changed ? check.error : null };
+  const point = () => setDraft((d) => ({ ...d, pointed: d.pointed + 1 }));
+  return { name, setName, pointed, point, check, changed, error: changed ? check.error : null };
 }
 
 type NameDraft = ReturnType<typeof useNameDraft>;
@@ -241,7 +248,7 @@ function NameRow({
   locked: boolean;
   draft: NameDraft;
 }) {
-  const { name, setName, check } = draft;
+  const { name, setName, pointed, check } = draft;
   if (locked) {
     return (
       <Row label={t.common.name} sub={t.account.member.other}>
@@ -251,13 +258,16 @@ function NameRow({
   }
   return (
     <>
-      <TextRow
+      <FieldRow
+        key={pointed}
         id="rename-field"
         label={t.common.name}
         value={name}
+        autoComplete="off"
         placeholder=""
         error={draft.error}
-        onChange={setName}
+        autoFocus={pointed > 0}
+        onChange={(e) => setName(stripForbiddenChars(e.target.value, false))}
       />
       {check.lookAlike === null ? null : (
         <li role="status" className="details-card__notice notice notice--warning">
@@ -290,47 +300,34 @@ function SaveChanges({
 }) {
   const d = t.members.detail;
   const { name, setName, check, changed } = draft;
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const saving = useTask(notSaved);
 
-  async function save() {
-    setFailed(false);
+  function save() {
+    saving.reset();
     if (changed && check.error !== null) {
-      document.getElementById('rename-field')?.focus();
+      draft.point();
       return;
     }
-    if (changed) {
-      const clean = normalizeLabel(name);
-      setBusy(true);
-      try {
-        const payload = { name: clean, payment_handles: member.data.payment_handles };
-        await saveMember(ctx, member, { type: 'member.updated', payload });
+    saving.run(async () => {
+      if (changed) {
+        const clean = normalizeLabel(name);
+        await renameMember(ctx, member, clean);
         setName(clean);
         if (change === null) onSaved(d.renamed(clean));
-      } catch {
-        setFailed(true);
-        return;
-      } finally {
-        setBusy(false);
       }
-    }
-    if (change !== null) onReview(change);
+      if (change !== null) onReview(change);
+    });
   }
 
   if (!changed && change === null) return null;
   return (
     <div className="form-actions">
-      {failed ? (
+      {saving.problem ? (
         <p role="alert" className="form-actions__problem">
           {t.common.changeNotSaved}
         </p>
       ) : null}
-      <button
-        type="button"
-        className="button button--block"
-        disabled={busy}
-        onClick={() => void save()}
-      >
+      <button type="button" className="button button--block" disabled={saving.busy} onClick={save}>
         {t.common.save}
       </button>
     </div>
@@ -345,20 +342,15 @@ interface StepProps {
 
 function RestoreCard({ ctx, member, onDone }: StepProps) {
   const a = t.members.archive;
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const restoring = useTask(notSaved);
+  // Once restored, the list shows with the message: the row stays off meanwhile.
+  const busy = restoring.busy || restoring.state.kind === 'done';
 
-  async function restore() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await saveMember(ctx, member, { type: 'member.restored', payload: {} });
+  const restore = () =>
+    restoring.run(async () => {
+      await restoreMember(ctx, member);
       onDone(a.restored(member.data.name));
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
+    });
 
   return (
     <>
@@ -373,13 +365,13 @@ function RestoreCard({ ctx, member, onDone }: StepProps) {
               name={a.restore}
               disabled={busy}
               End={null}
-              onClick={() => void restore()}
+              onClick={restore}
             />
           </li>
         </Rows>
       </div>
       <Notice tone="error" role="alert">
-        {failed && a.restoreFailed}
+        {restoring.problem && a.restoreFailed}
       </Notice>
     </>
   );
@@ -419,10 +411,7 @@ function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }
           yes={t.common.archiveMember}
           failed={a.errorFailed}
           onYes={async () => {
-            await saveMember(ctx, member, {
-              type: 'member.archived',
-              payload: { reason: 'manual' },
-            });
+            await archiveMember(ctx, member);
             onDone(a.saved(name));
           }}
           onClose={() => setAsking(false)}

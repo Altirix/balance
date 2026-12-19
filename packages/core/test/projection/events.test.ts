@@ -23,6 +23,8 @@ const covered = new Set<string>();
 function eventTest(type: string, fn: () => void) {
   covered.add(type);
   it(type, () => {
+    // Each body checks the event: a body with no assertion fails.
+    expect.hasAssertions();
     fn();
   });
 }

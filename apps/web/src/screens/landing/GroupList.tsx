@@ -1,10 +1,9 @@
 import { useNavigate } from '../../app/router';
-import { setActiveGroupId } from '../../db/identity';
 import { formatAmount, formatSigned } from '../../features/currency/format';
+import { openGroup, type DeviceGroup } from '../../features/instance/device-groups';
 import { ChildLink } from '../../components/ChildLink';
 import { ChevronRightIcon, PlusIcon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { DeviceGroup } from './device-groups';
 import { lastActivityText } from './when';
 
 const s = t.screens.landing;
@@ -50,8 +49,8 @@ function GroupRow({ group }: { group: DeviceGroup }) {
 
   // The guard of the group screens sends a group without a chosen member to "Who are you".
   async function open() {
-    await setActiveGroupId(group.groupId);
-    void navigate('/group');
+    await openGroup(group.groupId);
+    await navigate('/group');
   }
 
   return (
@@ -60,7 +59,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
       href="/group"
       onClick={(event) => {
         event.preventDefault();
-        void open();
+        open().catch(reportError);
       }}
     >
       <span className="landing-group__tile" aria-hidden="true">

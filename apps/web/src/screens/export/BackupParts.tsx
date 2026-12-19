@@ -69,7 +69,7 @@ interface PickStepProps {
   quiet?: boolean;
   checking: boolean;
   error: string | null;
-  onFile: (file: File) => Promise<void>;
+  onFile: (file: File) => void;
 }
 
 /** Pick the file, with the check running and the refusal. */
@@ -93,7 +93,7 @@ export function PickStep({ intro, quiet = false, checking, error, onFile }: Pick
             value={s.choose}
             accept=".zip,.json,application/zip,application/json"
             disabled={checking}
-            onFile={(file) => void onFile(file)}
+            onFile={onFile}
           />
         </Rows>
       </Card>

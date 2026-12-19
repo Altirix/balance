@@ -103,11 +103,15 @@ async function readBody(
     }
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value as Uint8Array<ArrayBuffer>);
+    chunks.push(onArrayBuffer(value) ? value : new Uint8Array(value));
     onBytes(value.byteLength);
   }
   return new Blob(chunks);
 }
+
+/** Whether the bytes sit on a plain `ArrayBuffer` (a stream chunk always does), not a shared one. */
+const onArrayBuffer = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer;
 
 export interface DownloadOptions {
   signal?: AbortSignal;

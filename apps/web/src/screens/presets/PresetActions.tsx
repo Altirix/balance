@@ -23,7 +23,7 @@ export function PresetActions({ ctx, preset }: PresetActionsProps) {
 
   async function remove() {
     await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, preset);
-    void navigate('/more/presets', { replace: true, state: { notice: p.deleted(name) } });
+    await navigate('/more/presets', { replace: true, state: { notice: p.deleted(name) } });
   }
 
   return (

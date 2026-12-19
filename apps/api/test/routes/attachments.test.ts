@@ -858,6 +858,28 @@ describe('upload memory: body slots and deadline (S1)', () => {
     expect((await put(a, g, newId(), file)).status).toBe(201);
   }, 10_000);
 
+  it('answers 408 within the first-byte deadline to a body that sends nothing (Fable review, A7)', async () => {
+    const a = withUpload({ maxInFlight: 1, firstByteSeconds: 1, bodyDeadlineSeconds: 20 });
+    const g = await createGroup(a);
+    const file = f.webp();
+    const silent = new ReadableStream<Uint8Array>(
+      { pull: () => new Promise<void>(() => undefined) },
+      { highWaterMark: 0 },
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const answered: { status?: number } = {};
+    void putFrom(a, g, newId(), file, '198.51.100.31', silent).then((res) => {
+      answered.status = res.status;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    vi.useRealTimers();
+    expect(answered.status).toBe(408);
+    // The slot is free again at once.
+    expect((await put(a, g, newId(), file)).status).toBe(201);
+  }, 10_000);
+
   it('stores exactly the bytes that arrived when Content-Length is right or wrong', async () => {
     const g = await createGroup(app);
     const file = f.webp(800, 600, 200);

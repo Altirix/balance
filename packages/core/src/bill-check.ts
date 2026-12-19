@@ -29,8 +29,11 @@ export interface BillCheckRun extends BillRun {
 /** Runs of a bill that are not deleted, by date. */
 function runsOf(state: ProjectionState, billId: string) {
   return Object.values(state.expenses)
-    .filter((e) => !e.deleted && e.data.recurring_bill_id === billId && e.data.occurrence_date)
-    .sort((a, b) => (a.data.occurrence_date ?? '').localeCompare(b.data.occurrence_date ?? ''));
+    .flatMap((run) => {
+      const date = run.data.occurrence_date;
+      return !run.deleted && run.data.recurring_bill_id === billId && date ? [{ run, date }] : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**
@@ -48,25 +51,24 @@ export function billCheckRuns(
   if (anchor === undefined || billId === null || billId === undefined) return [];
   const runs = runsOf(state, billId);
   const bill = state.recurring[billId]?.data;
-  const periods = runs.map((run, i) => {
-    const start = run.data.occurrence_date as string;
+  const periods = runs.map(({ date: start }, i) => {
     const next =
-      runs[i + 1]?.data.occurrence_date ??
+      runs[i + 1]?.date ??
       (bill === undefined ? null : nextOccurrence(bill, start)) ??
       addDays(start, 31);
     return { start, end: addDays(next, -1) };
   });
-  const at = runs.findIndex((r) => r.id === anchorId);
+  const anchorIndex = runs.findIndex((r) => r.run.id === anchorId);
   const holding =
     billEnd === null ? -1 : periods.findIndex((p) => p.start <= billEnd && billEnd <= p.end);
-  const shift = holding < 0 ? 0 : at - holding;
-  return runs.flatMap((run, i) => {
+  const shift = holding < 0 ? 0 : anchorIndex - holding;
+  return runs.flatMap(({ run, date }, i) => {
     const period = periods[i - shift];
     if (period === undefined) return [];
     return [
       {
         id: run.id,
-        date: run.data.occurrence_date as string,
+        date,
         version: run.version,
         start: period.start,
         end: period.end,

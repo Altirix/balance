@@ -30,7 +30,8 @@ const min = (a: string, b: string) => (a < b ? a : b);
 /** Level of a day: its share of the peak, in four steps. A day with no positive spending is 0. */
 function levelOf(total: number, peak: number): HeatDay['level'] {
   if (total <= 0) return 0;
-  return Math.min(4, Math.max(1, Math.ceil((total / peak) * 4))) as HeatDay['level'];
+  const steps = (total / peak) * 4;
+  return steps <= 1 ? 1 : steps <= 2 ? 2 : steps <= 3 ? 3 : 4;
 }
 
 /**
@@ -77,4 +78,44 @@ export function heatModel(
     weeks[weeks.length - 1]?.push(day);
   }
   return peak === null || peak.total <= 0 ? null : { weeks, peak, capped };
+}
+
+/** One cell of the grid: a day, or a pad (null), with the date it stands for. */
+export interface HeatCell {
+  readonly date: string;
+  readonly day: HeatDay | null;
+}
+
+/** The cells of a week with their dates, so a pad has a date too (its key in a list). */
+export function weekCells(week: readonly (HeatDay | null)[]): HeatCell[] {
+  const at = week.findIndex((d) => d !== null);
+  const known = week[at];
+  return week.map((day, i) => ({
+    date: day?.date ?? (known ? addDays(known.date, i - at) : ''),
+    day,
+  }));
+}
+
+const MOVES: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
+
+/**
+ * The day a key moves to from `from` in the heat grid: the arrows step a day or a week, Home and
+ * End go to the first and last day. `null` when the key is not a move; `undefined` when the move
+ * runs off the grid.
+ */
+export function heatMove(
+  days: readonly HeatDay[],
+  from: HeatDay,
+  key: string,
+): HeatDay | undefined | null {
+  const step = MOVES[key];
+  if (step !== undefined) return days[days.indexOf(from) + step];
+  if (key === 'Home') return days[0];
+  if (key === 'End') return days[days.length - 1];
+  return null;
 }

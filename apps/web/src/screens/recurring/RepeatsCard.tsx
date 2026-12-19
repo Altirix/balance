@@ -5,8 +5,8 @@ import { Card, Row, Rows, Tabs } from '../../components/Card';
 import { Dropdown } from '../../components/Dropdown';
 import type { RecurringDraft } from '../../features/recurring';
 import { t } from '../../i18n';
-import { DateRow } from '../expenses/DetailsCard';
-import { SwitchRow } from '../expenses/fields';
+import { DateRow } from '../../components/form/DetailsCard';
+import { SwitchRow } from '../../components/form/fields';
 
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
 /** The anchor's own day (''), then 1 to 31. */

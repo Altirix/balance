@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { focusOnMount } from '../../features/layout/focus';
 import { t } from '../../i18n';
 import { LinkPill } from '../../components/LinkPill';
 import { Notice } from '../../components/Notice';
@@ -14,23 +14,17 @@ interface ShareStepProps {
 
 /** Step after create: the group link as a pill that copies on tap and, where the browser has it, the share sheet. */
 export function ShareStep({ groupName, link, onContinue, notice = null }: ShareStepProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const canShare = typeof navigator.share === 'function';
 
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-
-  async function shareLink() {
-    try {
-      await navigator.share({
+  function shareLink() {
+    navigator
+      .share({
         title: t.common.balance,
         text: t.screens.createGroup.shareMessage(groupName),
         url: link,
-      });
-    } catch {
+      })
       // The member closed the share sheet. Nothing to do.
-    }
+      .catch(() => undefined);
   }
 
   return (
@@ -39,7 +33,7 @@ export function ShareStep({ groupName, link, onContinue, notice = null }: ShareS
         <PageHeader
           title={t.screens.createGroup.shareTitle}
           titleId="share-title"
-          titleRef={headingRef}
+          titleRef={focusOnMount}
         />
         <p>{t.screens.createGroup.shareIntro}</p>
       </div>
@@ -57,11 +51,7 @@ export function ShareStep({ groupName, link, onContinue, notice = null }: ShareS
       />
       {canShare ? (
         <div className="button-row">
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={() => void shareLink()}
-          >
+          <button type="button" className="button button--secondary" onClick={shareLink}>
             {t.common.shareLink}
           </button>
         </div>

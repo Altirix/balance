@@ -10,6 +10,13 @@ packages:
 # eval script reads text and image data, so it is not installed for pdf.js.
 overrides:
   'pdfjs-dist>@napi-rs/canvas': '-'
+  # Dev-only tools pinned past moderate advisories (pnpm audit, 19 Dec 2026): drizzle-kit's
+  # loader (esbuild), Stryker (qs, minimatch) and workbox-build (glob). Drop an entry once the
+  # parent ships a fixed range.
+  '@esbuild-kit/core-utils>esbuild': '^0.25.0'
+  'typed-rest-client>qs': '^6.16.1'
+  '@stryker-mutator/core>minimatch': '^11.0.8'
+  'workbox-build>glob': '^14.0.6'
 
 # Supply chain guards (docs/guide/developer-guide.md, 10.8). A version published less than a day
 # ago is not installed: most hijacked versions are found and pulled within hours. no-downgrade

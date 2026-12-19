@@ -1,8 +1,9 @@
+import { getDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { loadEvents, loadOutbox } from '../../group/local';
 import { readSession } from '../../group/session';
-import { buildActivity, type LooseEvent } from './build';
+import { buildActivity } from './build';
 import type { ActivityModel } from './types';
 
 /** Reads the confirmed log and the outbox of a group and builds the feed. */
@@ -12,7 +13,25 @@ export async function loadActivity(
   meId?: string,
 ): Promise<ActivityModel> {
   const [events, outbox] = await Promise.all([loadEvents(groupId, db), loadOutbox(groupId, db)]);
-  return buildActivity({ groupId, events: events as unknown as LooseEvent[], outbox, meId });
+  return buildActivity({ groupId, events, outbox, meId });
+}
+
+/**
+ * Reads this device's ID, to label its own entries, and hands it to `use`. For an effect: the
+ * returned function stops a read that has not finished.
+ */
+export function readOwnDeviceId(use: (id: string) => void): () => void {
+  let live = true;
+  getDeviceId().then(
+    (id) => {
+      if (live) use(id);
+    },
+    // Without an ID no entry is labelled as this device's.
+    () => undefined,
+  );
+  return () => {
+    live = false;
+  };
 }
 
 /** The last feed built for each group and member, shown at once when the tab opens again. */

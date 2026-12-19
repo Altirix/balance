@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { SCAN_OUTLIER_FACTOR } from '@balance/schema';
 
 /**
@@ -25,13 +26,13 @@ export function outlierItemIndexes(
   const out: number[] = [];
   for (const p of positive) {
     // The median of the other lines: the sorted list without one copy of this amount.
-    const at = sorted.indexOf(p.minor);
-    const others = [...sorted.slice(0, at), ...sorted.slice(at + 1)];
+    const self = sorted.indexOf(p.minor);
+    const others = [...sorted.slice(0, self), ...sorted.slice(self + 1)];
     const mid = Math.floor(others.length / 2);
     const median =
       others.length % 2 === 1
-        ? (others[mid] as number)
-        : Math.floor(((others[mid - 1] as number) + (others[mid] as number)) / 2);
+        ? at(others, mid)
+        : Math.floor((at(others, mid - 1) + at(others, mid)) / 2);
     if (median > 0 && p.minor >= median * factor) out.push(p.index);
   }
   return out;

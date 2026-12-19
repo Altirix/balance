@@ -6,6 +6,7 @@ import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import { ReceiptViewer } from '../receipt-pictures/ReceiptViewer';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
+import { focusTitle } from './scan-screen';
 
 interface CameraReviewProps {
   pieces: readonly CameraPiece[];
@@ -51,10 +52,12 @@ export function CameraReview({
   useEffect(() => {
     let cancelled = false;
     setJoined(null);
-    void joinPreview(pieces).then((blob) => {
+    const show = (blob: Blob | null) => {
       if (cancelled) return;
       setJoined(blob === null || typeof URL.createObjectURL !== 'function' ? 'none' : blob);
-    });
+    };
+    // A preview that fails to draw says so, as one that cannot be drawn.
+    joinPreview(pieces).then(show, () => show(null));
     return () => {
       cancelled = true;
     };
@@ -65,6 +68,7 @@ export function CameraReview({
       <PageHeader
         title={r.title}
         titleId="scan-title"
+        titleRef={focusTitle}
         titleFocusable
         onBack={onCancel}
         backLabel={t.common.cancel}

@@ -212,7 +212,8 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
     );
     if (signal.aborted) return { kind: 'cancelled' };
     input.onStage('uploading');
-    const body = uploads.length === 1 ? (uploads[0] as SentImage) : uploads;
+    const [only] = uploads;
+    const body = uploads.length === 1 && only !== undefined ? only : uploads;
     const start = deps.start ?? startScan;
     // Only a server that says it reads them gets the OCR lines: an older one refuses the part.
     const ocr = limits.reads_ocr === true ? (input.ocr ?? null) : null;

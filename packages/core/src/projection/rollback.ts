@@ -1,6 +1,7 @@
+import { at, isRecord } from '../lookup';
 import {
   NON_ROLLBACK_ENTITY_TYPES,
-  type EventId,
+  EventId,
   type EntityRolledBackPayload,
   type EntityType,
   type RollbackEntityType,
@@ -106,17 +107,18 @@ function isRollbackType(type: EntityType): type is RollbackEntityType {
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((v, i) => sameValue(v, b[i]))
+    );
   }
+  if (!isRecord(a) || !isRecord(b)) return false;
   const ka = Object.keys(a);
   const kb = Object.keys(b);
-  const rb = b as Record<string, unknown>;
-  const ra = a as Record<string, unknown>;
-  return (
-    ka.length === kb.length && ka.every((k) => Object.hasOwn(rb, k) && sameValue(ra[k], rb[k]))
-  );
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && sameValue(a[k], b[k]));
 }
 
 function locate(
@@ -201,10 +203,15 @@ function balanceEffect(
   return toBalances(totals);
 }
 
+/** The fields of a record or of its data: always a plain object. */
+function fieldsOf(value: unknown): Readonly<Record<string, unknown>> {
+  return isRecord(value) ? value : {};
+}
+
 /** The fields that differ between two objects, except `skip`. */
 function changedFields(
-  before: Record<string, unknown>,
-  after: Record<string, unknown>,
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
   skip?: string,
 ): FieldChange[] {
   return [...new Set([...Object.keys(after), ...Object.keys(before)])]
@@ -213,11 +220,12 @@ function changedFields(
 }
 
 function fieldChanges(before: EntityRecord, after: EntityRecord): FieldChange[] {
-  const b = recordContent(before) as Record<string, unknown>;
-  const a = recordContent(after) as Record<string, unknown>;
-  const beforeData = b['data'] as Record<string, unknown>;
-  const afterData = a['data'] as Record<string, unknown>;
-  return [...changedFields(beforeData, afterData), ...changedFields(b, a, 'data')];
+  const b = fieldsOf(recordContent(before));
+  const a = fieldsOf(recordContent(after));
+  return [
+    ...changedFields(fieldsOf(b['data']), fieldsOf(a['data'])),
+    ...changedFields(b, a, 'data'),
+  ];
 }
 
 /**
@@ -248,17 +256,21 @@ export function planRollback(
     entity_type: type,
     entity_id: target.entity_id,
     base_version: record.version,
-    payload: { target_event_id: target.id as EventId },
+    payload: { target_event_id: EventId.parse(target.id) },
   };
-  const applied = {
+  const applied: AppliedEvent = {
     ...event,
     id: options.eventId ?? ROLLBACK_PREVIEW_EVENT_ID,
     group_id: state.groupId ?? state.group?.id ?? '',
     batch_id: null,
+    // A preview has no author: the reducer reads the author only to group an import batch.
+    author_kind: 'system',
+    author_member_id: null,
+    device_id: '',
     seq: null,
     entity_version: record.version + 1,
     conflict: false,
-  } as AppliedEvent;
+  };
   // The draft copies what it writes, so `state` stays as it is and the draft is dropped.
   const draft = new Draft(state);
   applyResolved(draft, applied);
@@ -294,7 +306,7 @@ export function undoTarget(state: ProjectionState, entityId: string): RollbackTa
   if (type === undefined || !isRollbackType(type)) return null;
   const now = recordContent(latest.record);
   for (let i = revisions.length - 2; i >= 0; i--) {
-    const r = revisions[i] as Revision;
+    const r = at(revisions, i);
     if (r.direct && !sameValue(recordContent(r.record), now)) {
       return { id: r.record.lastEventId, entity_type: type, entity_id: entityId };
     }

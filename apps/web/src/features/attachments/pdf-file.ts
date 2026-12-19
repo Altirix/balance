@@ -1,6 +1,7 @@
 import { MAX_PDF_ATTACHMENT_BYTES, PDF_MIME, readPdfFile, sniffPdf } from '@balance/schema';
-import { fitWithin, ImageError, MAX_IMAGE_SIDE, sha256Hex } from './image';
+import { fitWithin, ImageError, MAX_IMAGE_SIDE, plainBytes, sha256Hex } from './image';
 import type { OpenPdf } from './pdf-view';
+import { isRecord } from '../../workers/owner-message';
 
 /*
  * Makes a stored PDF (a bill) from a picked file (D19). Unlike a photo it is kept as it came, so
@@ -42,7 +43,7 @@ async function firstPageSize(bytes: Uint8Array, open: OpenPdf) {
     // pdf.js may take the buffer over to its worker: it gets a copy.
     doc = await open(bytes.slice());
   } catch (error) {
-    const locked = (error as { code?: unknown } | null)?.code === 'locked';
+    const locked = isRecord(error) && error.code === 'locked';
     throw new ImageError(locked ? 'pdf-locked' : 'pdf-damaged', { cause: error });
   }
   try {
@@ -69,7 +70,7 @@ export async function preparePdf(file: Blob, open: OpenPdf = openInApp): Promise
   if (report.active.length > 0) throw new ImageError('pdf-active');
   const size = await firstPageSize(bytes, open);
   return {
-    blob: file.type === PDF_MIME ? file : new Blob([bytes as BlobPart], { type: PDF_MIME }),
+    blob: file.type === PDF_MIME ? file : new Blob([plainBytes(bytes)], { type: PDF_MIME }),
     ...size,
     bytes: bytes.length,
     mime: PDF_MIME,

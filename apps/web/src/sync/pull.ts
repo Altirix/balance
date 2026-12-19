@@ -1,7 +1,7 @@
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { invalidResponse, type PullPage } from '../api/client';
 import type { BalanceDb } from '../db/schema';
-import { groupRange } from '../group/local';
+import { foldablePrefix, groupRange } from '../group/local';
 import { canonicalJson, MERGING_EVENT_TYPES } from './conflict-analysis';
 import { PULL_MAX_PAGES, SyncStop } from './constants';
 import { reviewConflicts } from './notices';
@@ -109,7 +109,8 @@ export async function storePulledPage(
 /**
  * Pulls after the stored cursor until `has_more` is false, each page with its cursor in one
  * transaction. A gap stops with `SyncStop('gap')` after its good prefix is stored, so the next
- * run pulls again from there. `beforeRequest` renews the sync lock. After new events it settles
+ * run pulls again from there. An event the fold of this build refuses is never stored: the
+ * events before it are, then the pull stops with `SyncStop('mismatch')`. `beforeRequest` renews the sync lock. After new events it settles
  * the conflict notices of this device; that never fails the pull (the banner filters on read).
  */
 export async function pullToHead(
@@ -126,9 +127,12 @@ export async function pullToHead(
     if (group === undefined) throw new SyncStop('gone');
     await beforeRequest();
     const page = await pull(groupId, token, { after: group.cursor_seq, limit });
-    const result = await storePulledPage(db, groupId, group.cursor_seq, page.events);
+    const foldable = await foldablePrefix(groupId, group.cursor_seq, page.events, db);
+    const result = await storePulledPage(db, groupId, group.cursor_seq, foldable.events);
     stored += result.stored;
     if (result.gap) throw new SyncStop('gap');
+    // An event this build cannot fold: the events before it are kept, it is not (WD-1).
+    if (foldable.refused && !result.stale) throw new SyncStop('mismatch');
     if (result.stale) continue;
     if (!page.hasMore) {
       if (stored > 0) await reviewConflicts(db, groupId).catch(() => undefined);

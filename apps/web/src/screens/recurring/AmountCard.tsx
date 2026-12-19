@@ -16,7 +16,7 @@ import {
 import { shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 
-const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
+const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
 
 const MODES: readonly AmountMode[] = ['same', 'steps', 'varies'];
 const SOURCES: readonly EstimateFrom[] = ['recent', 'amount'];
@@ -52,6 +52,9 @@ export function AmountCard({
 }: AmountCardProps) {
   const a = t.recurring.form.amount;
   const mode = draft.amountMode;
+  // The step whose date sheet is open.
+  const [picking, setPicking] = useState<number | null>(null);
+  const picked = picking === null ? undefined : draft.steps[picking];
   return (
     <>
       {/* "Amount" on screen; "Amount changes" to screen readers, apart from the amount field. */}
@@ -75,7 +78,7 @@ export function AmountCard({
         />
         <div id={AMOUNT_IDS.rows} role="tabpanel" aria-labelledby={`recurring-amount-${mode}`}>
           {mode === 'steps' ? (
-            <StepRows draft={draft} today={today} state={state} onChange={onChange} />
+            <StepRows draft={draft} today={today} onChange={onChange} onPickDate={setPicking} />
           ) : null}
           {mode === 'varies' ? (
             <EstimateRows draft={draft} estimate={estimate} onChange={onChange} />
@@ -92,6 +95,19 @@ export function AmountCard({
           { id: AMOUNT_IDS.steps, error: stepsError === null ? null : a.errors[stepsError] },
         ])}
       />
+      {picking === null || picked === undefined ? null : (
+        <Suspense fallback={null}>
+          <FormDateSheet
+            value={picked.from}
+            today={today}
+            state={state}
+            title={a.stepDate}
+            later
+            onUse={(from) => onChange({ steps: withStep(draft.steps, picking, { from }) })}
+            onClose={() => setPicking(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -141,20 +157,24 @@ function EstimateRows(props: {
   );
 }
 
+/** The steps with one changed, in date order. */
+function withStep(steps: readonly StepDraft[], index: number, change: Partial<StepDraft>) {
+  return sortSteps(steps.map((s, i) => (i === index ? { ...s, ...change } : s)));
+}
+
 /** The steps, newest first, then the first run; the last row adds a step from today. */
 function StepRows(props: {
   draft: RecurringDraft;
   today: string;
-  state: ProjectionState;
   onChange: (change: Partial<RecurringDraft>) => void;
+  /** Opens the date sheet of the step at `index`. */
+  onPickDate: (index: number) => void;
 }) {
   const { draft, today, onChange } = props;
   const a = t.recurring.form.amount;
   const now = currentStep(draft.steps, today);
   const setStep = (index: number, change: Partial<StepDraft>) =>
-    onChange({
-      steps: sortSteps(draft.steps.map((s, i) => (i === index ? { ...s, ...change } : s))),
-    });
+    onChange({ steps: withStep(draft.steps, index, change) });
   const add = () => {
     const from = draft.steps.some((s) => s.from === today) || today <= draft.anchor ? '' : today;
     const last = draft.steps.at(-1)?.amount ?? draft.amount;
@@ -172,10 +192,8 @@ function StepRows(props: {
           amount={step.amount}
           sub={index === now ? a.now : undefined}
           currency={draft.currency}
-          today={today}
           dayOf={dayOf}
-          state={props.state}
-          onDate={(from) => setStep(index, { from })}
+          onPickDate={() => props.onPickDate(index)}
           onAmount={(amount) => setStep(index, { amount })}
           onRemove={() => onChange({ steps: draft.steps.filter((_, i) => i !== index) })}
         />
@@ -186,9 +204,7 @@ function StepRows(props: {
         amount={draft.amount}
         sub={now === null ? `${a.firstRun} · ${a.now}` : a.firstRun}
         currency={draft.currency}
-        today={today}
         dayOf={dayOf}
-        state={props.state}
         onAmount={(amount) => onChange({ amount })}
       />
       <li>
@@ -205,12 +221,10 @@ interface StepRowProps {
   amount: string;
   sub?: string;
   currency: string;
-  today: string;
   /** The steps' dates, with the year on all of them or none. */
   dayOf: (isoDate: string) => string;
-  state: ProjectionState;
-  /** Absent for the first run: its date is the bill's first date, set under Repeats every. */
-  onDate?: (date: string) => void;
+  /** Opens the date sheet. Absent for the first run: its date is set under Repeats every. */
+  onPickDate?: () => void;
   onAmount: (amount: string) => void;
   onRemove?: () => void;
 }
@@ -218,13 +232,12 @@ interface StepRowProps {
 /** "From 19 Sep 2025" (a date button on a step) and the amount typed in place. */
 function StepRow(props: StepRowProps) {
   const a = t.recurring.form.amount;
-  const [open, setOpen] = useState(false);
   const day = props.date === '' ? '–' : props.dayOf(props.date);
-  const { onDate } = props;
+  const { onPickDate } = props;
   return (
     <li className="split-line details-card__row step-row">
       <span className="split-line__who">
-        {onDate === undefined ? (
+        {onPickDate === undefined ? (
           <span className="split-line__name">{a.from(day)}</span>
         ) : (
           <button
@@ -232,7 +245,7 @@ function StepRow(props: StepRowProps) {
             type="button"
             className="details-card__value split-line__name step-row__date"
             aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
+            onClick={onPickDate}
           >
             {a.from(day)}
             <span aria-hidden="true"> ▾</span>
@@ -267,19 +280,6 @@ function StepRow(props: StepRowProps) {
           <CloseIcon className="icon" />
         </button>
       )}
-      {open && onDate !== undefined ? (
-        <Suspense fallback={null}>
-          <FormDateSheet
-            value={props.date}
-            today={props.today}
-            state={props.state}
-            title={a.stepDate}
-            later
-            onUse={onDate}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
-      ) : null}
     </li>
   );
 }

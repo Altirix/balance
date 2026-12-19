@@ -45,11 +45,16 @@ export function createPgHeadListener(options: PgHeadListenerOptions): HeadListen
   let wait = LISTEN_RETRY_MIN_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Connects in the background. `connect` handles its own failures; this is the last guard. */
+  const connectSoon = (): void => {
+    connect().catch((err: unknown) => options.onError?.(safeErrorLabel(err)));
+  };
+
   const later = () => {
     if (stopped || timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
-      void connect();
+      connectSoon();
     }, wait);
     timer.unref();
     wait = Math.min(wait * 2, LISTEN_RETRY_MAX_MS);
@@ -92,7 +97,7 @@ export function createPgHeadListener(options: PgHeadListenerOptions): HeadListen
     start(h) {
       handlers = h;
       h.onReady(false);
-      void connect();
+      connectSoon();
     },
     async stop() {
       stopped = true;

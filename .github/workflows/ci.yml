@@ -41,12 +41,14 @@ jobs:
       # Side by side on the runner's 4 cores (one group each in the log): lint and typecheck take
       # about 40 seconds each, one after the other they took over 100. Dead code: unused files and
       # dependencies fail, unused exports are warnings. Module graph: run-time import cycles and
-      # the layer rules on the resolved module graph.
-      - name: Format, lint, dead code, duplication, module graph, typecheck
+      # the layer rules on the resolved module graph. 0.6 rules (CONTRIBUTING.md, about 10 seconds):
+      # the lint, duplication, one-off and screen-boundary ratchets against the pull request's
+      # base (HEAD^1), and the area map.
+      - name: Format, lint, dead code, duplication, module graph, 0.6 rules, typecheck
         run: >-
           tools/ci/parallel.sh 'Format check=pnpm format:check' 'Lint=pnpm lint'
           'Dead code=pnpm knip' 'Duplication=pnpm duplication' 'Module graph=pnpm depcruise'
-          'Typecheck=pnpm typecheck'
+          '0.6 rules=pnpm rules:check --base HEAD^1' 'Typecheck=pnpm typecheck'
 
       # A schema change with no migration would reach a server as a missing column.
       - name: Migrations match the schema
@@ -424,6 +426,26 @@ jobs:
           pattern: design-compare-*
           retention-days: 14
           delete-merged: true
+
+  # The one check that main's ruleset requires (claude/reviews/required-checks.md): red when any
+  # check job above failed or was cancelled, green when each passed or was skipped. Requiring this
+  # name alone keeps the ruleset right when a job is renamed or a matrix changes.
+  ci-ok:
+    name: CI result
+    needs: [check, boards, audit, unit, coverage, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check job passed or was skipped
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'any(.[]; .result != "success" and .result != "skipped")' > /dev/null; then
+            echo 'A check job above failed or was cancelled.' >&2
+            exit 1
+          fi
+        env:
+          RESULTS: ${{ toJSON(needs) }}
 
   # Only when a pull request is red: compares its failing checks with main's latest finished run
   # and says in the run summary whether they are unrelated (safe to merge past) or not

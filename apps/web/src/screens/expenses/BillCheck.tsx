@@ -1,5 +1,6 @@
-import { useId, useMemo, useState } from 'react';
-import type { BillReading } from '@balance/receipt-reader';
+import { useId, useState } from 'react';
+import type { BillPayment, BillReading } from '@balance/receipt-reader';
+import { newId } from '@balance/schema';
 import { Link, useNavigate, useParams } from '../../app/router';
 import { AmountHero } from '../../components/AmountHero';
 import { AddRow, Card, FileRow, Row, Rows } from '../../components/Card';
@@ -27,8 +28,11 @@ import '../../styles/bill-check.css';
 
 type Ctx = NonNullable<ReturnType<typeof useExpenseScreenContext>>;
 
-/** A line being edited in the sheet: its place in the list, or null for a new line. */
-type Editing = { index: number | null } | null;
+/** A line of the bill, with an ID while it is on the screen. */
+type Line = CheckLine & { id: string };
+
+/** A line being edited in the sheet: its ID, or null for a new line. */
+type Editing = { id: string | null } | null;
 
 /**
  * Route "/expenses/:expenseId/bill" (17 Dec, board BillCheck): a supplier's bill put on the runs
@@ -50,30 +54,40 @@ export function BillCheck() {
 interface Read {
   file: string;
   reading: BillReading;
+  /** The payments of the bill, with an ID each. */
+  payments: readonly (BillPayment & { id: string })[];
 }
+
+/** Saving: `busy` while the file is read or the runs are saved. */
+type Status = 'idle' | 'busy' | 'saveFailed';
 
 function BillCheckStep({ ctx, expenseId }: { ctx: Ctx; expenseId: string }) {
   const s = t.billCheck;
   const navigate = useNavigate();
   const back = `/expenses/${expenseId}`;
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<Status>('idle');
   const [read, setRead] = useState<Read | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [lines, setLines] = useState<CheckLine[]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [lines, setLines] = useState<Line[]>([]);
 
   async function pick(file: File) {
-    setBusy(true);
+    setStatus('busy');
     setFailure(null);
     const result: BillFileResult = await readBillFile(file);
-    setBusy(false);
+    setStatus('idle');
     if (result.kind === 'failed') {
       setFailure(s.failed[result.reason]);
       return;
     }
-    setRead({ file: file.name, reading: result.reading });
+    const { reading } = result;
+    setRead({
+      file: file.name,
+      reading,
+      payments: reading.payments.map((payment) => ({ ...payment, id: newId() })),
+    });
     setLines(
-      result.reading.lines.map(({ kind, amount, from, to, label }) => ({
+      reading.lines.map(({ kind, amount, from, to, label }) => ({
+        id: newId(),
         kind,
         amount,
         from,
@@ -84,14 +98,12 @@ function BillCheckStep({ ctx, expenseId }: { ctx: Ctx; expenseId: string }) {
   }
 
   async function save(plan: CheckPlan) {
-    setBusy(true);
-    setSaveFailed(false);
+    setStatus('busy');
     try {
       await saveBillCheck({ groupId: ctx.groupId, memberId: ctx.memberId }, plan);
       navigateUp(navigate, back);
     } catch {
-      setSaveFailed(true);
-      setBusy(false);
+      setStatus('saveFailed');
     }
   }
 
@@ -100,10 +112,12 @@ function BillCheckStep({ ctx, expenseId }: { ctx: Ctx; expenseId: string }) {
       <PageHeader title={s.title} backTo={back} backLabel={t.common.back} />
       {read === null ? (
         <PickStep
-          busy={busy}
+          busy={status === 'busy'}
           failure={failure}
           expenseId={expenseId}
-          onFile={(f) => void pick(f)}
+          onFile={(f) => {
+            pick(f).catch(reportError);
+          }}
         />
       ) : (
         <Checked
@@ -111,10 +125,12 @@ function BillCheckStep({ ctx, expenseId }: { ctx: Ctx; expenseId: string }) {
           expenseId={expenseId}
           read={read}
           lines={lines}
-          busy={busy}
-          saveFailed={saveFailed}
+          busy={status === 'busy'}
+          saveFailed={status === 'saveFailed'}
           onLines={setLines}
-          onSave={(plan) => void save(plan)}
+          onSave={(plan) => {
+            save(plan).catch(reportError);
+          }}
         />
       )}
     </section>
@@ -158,10 +174,10 @@ interface CheckedProps {
   ctx: Ctx;
   expenseId: string;
   read: Read;
-  lines: CheckLine[];
+  lines: Line[];
   busy: boolean;
   saveFailed: boolean;
-  onLines: (lines: CheckLine[]) => void;
+  onLines: (lines: Line[]) => void;
   onSave: (plan: CheckPlan) => void;
 }
 
@@ -170,17 +186,13 @@ function Checked(props: CheckedProps) {
   const s = t.billCheck;
   const today = dateInZone(ctx.timeZone);
   const [editing, setEditing] = useState<Editing>(null);
-  const plan = useMemo(
-    () =>
-      planBillCheck({
-        state: ctx.state,
-        runId: props.expenseId,
-        lines,
-        period: read.reading.period,
-        baseCurrency: ctx.currency,
-      }),
-    [ctx.state, ctx.currency, props.expenseId, lines, read.reading.period],
-  );
+  const plan = planBillCheck({
+    state: ctx.state,
+    runId: props.expenseId,
+    lines,
+    period: read.reading.period,
+    baseCurrency: ctx.currency,
+  });
   const money = (n: number) => formatAmount(n, ctx.currency);
   const day = (d: string) => formatShortDate(d, today);
   const total = read.reading.total;
@@ -199,10 +211,10 @@ function Checked(props: CheckedProps) {
         }
       />
       <CheckNotice ok={ok} total={total} net={plan.net} money={money} />
-      <LinesCard lines={lines} money={money} day={day} onEdit={(index) => setEditing({ index })} />
+      <LinesCard lines={lines} money={money} day={day} onEdit={(id) => setEditing({ id })} />
       <ChangesCard plan={plan} money={money} day={day} />
       {plan.outside === 0 ? null : <p className="field__hint">{s.outside(money(plan.outside))}</p>}
-      <PaidCard reading={read.reading} money={money} day={day} />
+      <PaidCard payments={read.payments} money={money} day={day} />
       <p className="field__hint">{ok || total === null ? s.saveHint : s.fixFirst}</p>
       <Notice tone="error" role="alert">
         {props.saveFailed && s.saveFailed}
@@ -232,22 +244,24 @@ function Checked(props: CheckedProps) {
           state={ctx.state}
           today={today}
           currency={ctx.currency}
-          line={editing.index === null ? null : (lines[editing.index] ?? null)}
+          line={lines.find((l) => l.id === editing.id) ?? null}
           fallback={period ?? { from: today, to: today }}
           onClose={() => setEditing(null)}
           onDone={(line) => {
-            const next = [...lines];
-            if (editing.index === null) {
-              if (line !== null) next.push(line);
-            } else if (line === null) next.splice(editing.index, 1);
-            else next[editing.index] = line;
-            props.onLines(next);
+            props.onLines(withLine(lines, editing.id, line));
             setEditing(null);
           }}
         />
       )}
     </>
   );
+}
+
+/** The lines with one added (`id` null), fixed, or taken out (`line` null). */
+function withLine(lines: readonly Line[], id: string | null, line: CheckLine | null): Line[] {
+  if (id === null) return line === null ? [...lines] : [...lines, { ...line, id: newId() }];
+  if (line === null) return lines.filter((l) => l.id !== id);
+  return lines.map((l) => (l.id === id ? { ...line, id } : l));
 }
 
 function CheckNotice(props: {
@@ -273,10 +287,10 @@ function CheckNotice(props: {
 }
 
 function LinesCard(props: {
-  lines: readonly CheckLine[];
+  lines: readonly Line[];
   money: (n: number) => string;
   day: (d: string) => string;
-  onEdit: (index: number | null) => void;
+  onEdit: (id: string | null) => void;
 }) {
   const s = t.billCheck;
   const id = useId();
@@ -285,9 +299,9 @@ function LinesCard(props: {
   return (
     <Card id={`${id}-title`} title={s.linesTitle}>
       <Rows>
-        {props.lines.map((line, i) => (
-          <li key={i} className="split-line">
-            <button type="button" className="open-row" onClick={() => props.onEdit(i)}>
+        {props.lines.map((line) => (
+          <li key={line.id} className="split-line">
+            <button type="button" className="open-row" onClick={() => props.onEdit(line.id)}>
               <span className="split-line__who">
                 <span className="split-line__name">{line.label || s.line.title}</span>
                 <span className="split-line__sub">
@@ -356,19 +370,19 @@ function ChangesCard(props: {
 }
 
 function PaidCard(props: {
-  reading: BillReading;
+  payments: Read['payments'];
   money: (n: number) => string;
   day: (d: string) => string;
 }) {
   const s = t.billCheck;
   const id = useId();
-  if (props.reading.payments.length === 0) return null;
+  if (props.payments.length === 0) return null;
   return (
     <Card id={`${id}-title`} title={s.paidTitle}>
       <Rows>
-        {props.reading.payments.map((p, i) => (
+        {props.payments.map((p) => (
           <Row
-            key={i}
+            key={p.id}
             label={p.amount < 0 ? s.refund : s.payment}
             sub={p.on === null ? undefined : props.day(p.on)}
           >

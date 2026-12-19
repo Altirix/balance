@@ -1,3 +1,4 @@
+import { at } from '../lookup';
 import { MoneyError } from './errors';
 
 /** True for a UTF-16 surrogate code unit (half of a code point above U+FFFF). */
@@ -8,13 +9,13 @@ function isSurrogate(unit: number): boolean {
 
 /** Code point order of two strings, the slow way: arrays of code points. */
 function compareCodePoints(a: string, b: string): number {
-  const aPoints = Array.from(a, (ch) => ch.codePointAt(0) as number);
-  const bPoints = Array.from(b, (ch) => ch.codePointAt(0) as number);
+  const aPoints = Array.from(a, (ch) => ch.codePointAt(0) ?? 0);
+  const bPoints = Array.from(b, (ch) => ch.codePointAt(0) ?? 0);
   // Stryker disable next-line all: a surrogate unit differs before either string ends.
   const length = Math.min(aPoints.length, bPoints.length);
   // Stryker disable next-line EqualityOperator: same reason.
   for (let i = 0; i < length; i += 1) {
-    const diff = (aPoints[i] as number) - (bPoints[i] as number);
+    const diff = at(aPoints, i) - at(bPoints, i);
     if (diff !== 0) return diff;
   }
   return aPoints.length - bPoints.length;
@@ -100,15 +101,15 @@ export function allocate(
     // (an even split) needs no order at all.
     const order = members.map((_, i) => i);
     order.sort((i, j) => {
-      const ri = remainders[i] as bigint;
-      const rj = remainders[j] as bigint;
+      const ri = at(remainders, i);
+      const rj = at(remainders, j);
       // Stryker disable next-line EqualityOperator: ri and rj differ here, so > and >= agree.
       if (ri !== rj) return ri > rj ? -1 : 1;
-      return compareMemberIds(members[i] as string, members[j] as string);
+      return compareMemberIds(at(members, i), at(members, j));
     });
     for (let k = 0; k < leftover; k += 1) {
-      const index = order[k] as number;
-      quotients[index] = (quotients[index] as bigint) + 1n;
+      const index = at(order, k);
+      quotients[index] = at(quotients, index) + 1n;
     }
   }
 

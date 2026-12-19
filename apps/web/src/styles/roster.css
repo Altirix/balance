@@ -26,27 +26,6 @@
   padding-block: var(--space-2);
 }
 
-.preset-notes {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.save-preset {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.save-preset > div:has(> .button) {
-  display: flex;
-}
-
-.save-preset .button-row .button {
-  flex: 1 1 0;
-}
-
 /* The name reads as a muted value until it is being typed (board MemberDetail). */
 .members .details-card__input:not(:focus) {
   color: var(--color-text-muted);

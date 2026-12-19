@@ -33,10 +33,11 @@ function identities(base: FormBase) {
   const places = new Map<string, ItemLineDraft>();
   const keys = new Map<string, string>();
   for (const place of base.form.draft.split.items.lines.flatMap(partsOf)) {
+    const key = base.form.lineKeys[place.id];
     const id = of(base.form, place.id);
-    if (id === undefined) continue;
+    if (id === undefined || key === undefined) continue;
     places.set(id, place);
-    keys.set(id, base.form.lineKeys[place.id] as string);
+    keys.set(id, key);
   }
   return { of, places, keys };
 }
@@ -68,10 +69,9 @@ export function rebaseForm(current: ScanHandOff, before: FormBase, after: FormBa
   const lineKeys: Record<string, string> = {};
   const keep = (place: ItemLineDraft, id: string | undefined) => {
     const key = id === undefined ? undefined : fresh.keys.get(id);
+    const had = current.lineKeys[place.id];
     if (key !== undefined) lineKeys[place.id] = key;
-    else if (current.lineKeys[place.id]?.startsWith(ROW)) {
-      lineKeys[place.id] = current.lineKeys[place.id] as string;
-    }
+    else if (had?.startsWith(ROW)) lineKeys[place.id] = had;
     return place;
   };
 
@@ -131,7 +131,8 @@ export function carryForm(current: ScanHandOff, before: ScanHandOff, after: Scan
   const now = current.draft;
   const will = after.draft;
   const draft = { ...will };
-  for (const field of Object.keys(will) as (keyof typeof will)[]) {
+  const isField = (key: string): key is keyof typeof will => Object.hasOwn(will, key);
+  for (const field of Object.keys(will).filter(isField)) {
     if (field !== 'split')
       Object.assign(draft, { [field]: pick(now[field], was[field], will[field]) });
   }

@@ -1,19 +1,15 @@
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 import { Notice } from '../../components/Notice';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
-import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
 import { LinkIcon } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
-import { buildGroupLink } from '../../group/link';
-import { rotateLink } from '../../group/security';
+import { useTask } from '../../features/layout/task';
+import { groupLink, rotateLink, useGroupAccess } from '../../features/security';
 import { t } from '../../i18n';
 import { outcomeMessage } from './PinField';
 
 const s = t.security.link;
-
-type Step = 'ask' | 'working' | 'done';
 
 /**
  * The "Get a new link?" sheet of Settings (D26, board SettingsLink). The new token is made on this device.
@@ -27,35 +23,28 @@ export function GroupLinkSheet(props: {
 }) {
   const { groupId } = props;
   const uid = useId();
-  const row = useLiveQuery(() => getDb().groups.get(groupId), [groupId]);
-  const [step, setStep] = useState<Step>('ask');
-  const [error, setError] = useState<string | null>(null);
+  const row = useGroupAccess(groupId);
+  const rotation = useTask<string>(() => t.security.pin.errorFailed);
   // The token that the rotation replaced. The new link shows only once the stored row has moved on.
   const replaced = useRef<string | null>(null);
-  const working = step === 'working';
+  const working = rotation.busy;
+  const done = rotation.state.kind === 'done';
+  const error = rotation.problem;
   // Focus starts on the ×, so Escape and Tab work at once (nothing here is typed).
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, working, props.returnRef);
 
-  async function rotate() {
-    setStep('working');
-    setError(null);
+  function rotate() {
     replaced.current = row?.token ?? null;
-    try {
+    rotation.run(async () => {
       const result = await rotateLink(groupId);
-      if (result.kind === 'done') {
-        setStep('done');
-        return;
-      }
-      setError(result.kind === 'unreachable' ? s.errorUnreachable : outcomeMessage(result));
-    } catch {
-      setError(t.security.pin.errorFailed);
-    }
-    setStep('ask');
+      if (result.kind === 'done') return;
+      return result.kind === 'unreachable' ? s.errorUnreachable : outcomeMessage(result);
+    });
   }
 
   // The link is built from IndexedDB at render time and never kept in component state.
   const link =
-    row === undefined || row.token === replaced.current ? null : buildGroupLink(groupId, row.token);
+    row === undefined || row.token === replaced.current ? null : groupLink(groupId, row.token);
 
   return (
     <BottomSheet
@@ -69,24 +58,19 @@ export function GroupLinkSheet(props: {
       onClose={props.onClose}
     >
       <p className="field__hint">{s.rotateAbout}</p>
-      {row?.pin_set === true ? <p className="field__hint">{s.rotateWithPin}</p> : null}
+      {row?.pinSet === true ? <p className="field__hint">{s.rotateWithPin}</p> : null}
       {error === null ? null : (
         <p role="alert" className="field__error">
           {error}
         </p>
       )}
-      {step === 'done' ? null : (
-        <button
-          type="button"
-          className="button button--block"
-          disabled={working}
-          onClick={() => void rotate()}
-        >
+      {done ? null : (
+        <button type="button" className="button button--block" disabled={working} onClick={rotate}>
           <LinkIcon className="icon" />
           {working ? s.working : s.confirm}
         </button>
       )}
-      {step === 'done' && link !== null ? (
+      {done && link !== null ? (
         <div className="stack">
           <Notice tone="success" role="status">
             {s.done}

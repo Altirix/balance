@@ -68,6 +68,8 @@ export function budgetRows(state: ProjectionState, range: SummaryRange) {
   return {
     month,
     rows: lines.map((line) => ({
+      /** The budget's ID: one row each. */
+      key: line.budgetId,
       name: budgetLineName(line),
       amount: line.amount,
       spent: month === null ? null : Math.max(0, line.spent),

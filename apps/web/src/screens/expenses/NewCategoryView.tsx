@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { monthBudgets } from '../../features/categories/pages';
@@ -23,14 +22,13 @@ interface NewCategoryViewProps {
  */
 export function NewCategoryView({ ctx, name, onBack, onCreated }: NewCategoryViewProps) {
   const { state } = ctx;
-  const budgets = useMemo(() => monthBudgets(state, todayOf(state)), [state]);
   return (
     <section aria-labelledby="screen-title" className="cat-page">
       <PageHeader title={t.common.newCategory} backLabel={t.common.back} onBack={onBack} />
       <CategoryEditor
         state={state}
         who={{ groupId: ctx.groupId, memberId: ctx.memberId }}
-        budgets={budgets}
+        budgets={monthBudgets(state, todayOf(state))}
         editing={{ kind: 'new', parentId: null, name }}
         onDone={(_notice, _deleted, id) => (id === undefined ? onBack() : onCreated(id))}
       />

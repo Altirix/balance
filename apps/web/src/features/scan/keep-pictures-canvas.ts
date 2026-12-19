@@ -62,7 +62,8 @@ export async function joinStrips(parts: readonly JoinPart[], aspect: number): Pr
     const ctx = canvas.getContext('2d');
     if (ctx === null) throw new Error('no canvas');
     parts.forEach((part, i) => {
-      const bitmap = bitmaps[i] as ImageBitmap;
+      const bitmap = bitmaps[i];
+      if (bitmap === undefined) return;
       const { top, rows } = keptRows(bitmap, part);
       ctx.drawImage(
         bitmap,

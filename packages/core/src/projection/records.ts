@@ -1,29 +1,6 @@
+import { keysOf, ownEntry } from '../lookup';
 import type { EntityType } from '@balance/schema';
-import type { AppliedEvent, ProjectionState, RecordByType, RecordMap, RecordMeta } from './state';
-
-/** State key of the record map for each entity type except `group`. */
-export const COLLECTION_KEY = {
-  member: 'members',
-  expense: 'expenses',
-  settlement: 'settlements',
-  preset: 'presets',
-  recurring: 'recurring',
-  category: 'categories',
-  attachment: 'attachments',
-  batch: 'batches',
-  budget: 'budgets',
-} as const satisfies Record<Exclude<EntityType, 'group'>, keyof ProjectionState>;
-
-const ENTITY_TYPES_IN_STATE = ['group', ...Object.keys(COLLECTION_KEY)] as readonly EntityType[];
-
-/**
- * `map[key]` when the map holds `key` as its own key, else undefined. Record maps are plain
- * objects keyed by IDs from events, so an ID such as `constructor` or `__proto__` must never
- * read the object prototype as a record.
- */
-export function ownEntry<T>(map: Readonly<Record<string, T>>, key: string): T | undefined {
-  return Object.hasOwn(map, key) ? map[key] : undefined;
-}
+import type { AppliedEvent, ProjectionState, RecordByType, RecordMeta } from './state';
 
 /**
  * True for `__proto__`: as a key of a plain object it would set the object's prototype, not
@@ -33,20 +10,32 @@ export function isPrototypeKey(id: string): boolean {
   return id === '__proto__';
 }
 
+/** Reads the record of one entity, for each entity type. */
+const RECORD_OF: {
+  readonly [K in EntityType]: (state: ProjectionState, id: string) => RecordByType[K] | undefined;
+} = {
+  group: (state, id) => (state.group !== null && state.group.id === id ? state.group : undefined),
+  member: (state, id) => ownEntry(state.members, id),
+  expense: (state, id) => ownEntry(state.expenses, id),
+  settlement: (state, id) => ownEntry(state.settlements, id),
+  preset: (state, id) => ownEntry(state.presets, id),
+  recurring: (state, id) => ownEntry(state.recurring, id),
+  category: (state, id) => ownEntry(state.categories, id),
+  attachment: (state, id) => ownEntry(state.attachments, id),
+  batch: (state, id) => ownEntry(state.batches, id),
+  budget: (state, id) => ownEntry(state.budgets, id),
+};
+
+/** Every entity type, the group first: the order `findEntityType` looks in. */
+const ENTITY_TYPES_IN_STATE = keysOf(RECORD_OF);
+
 /** Returns the record of one entity, or undefined. */
 export function getRecord<K extends EntityType>(
   state: ProjectionState,
   type: K,
   id: string,
 ): RecordByType[K] | undefined {
-  if (type === 'group') {
-    const group = state.group;
-    return (group !== null && group.id === id ? group : undefined) as RecordByType[K] | undefined;
-  }
-  const map = state[COLLECTION_KEY[type as Exclude<EntityType, 'group'>]] as RecordMap<
-    RecordByType[K]
-  >;
-  return ownEntry(map, id);
+  return RECORD_OF[type](state, id);
 }
 
 /** Returns the entity type that holds `id`, or undefined when no entity has it. */

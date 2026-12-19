@@ -14,6 +14,7 @@ import {
 } from '@balance/schema';
 import type { GroupAuth } from '../api/client';
 import { fetchRates as defaultFetchRates, type FetchRates } from '../api/rates';
+import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
 import type { BalanceDb } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
@@ -227,15 +228,17 @@ interface RateNoticeRow {
 
 async function readRateNotice(db: BalanceDb, groupId: string) {
   const key = `${RATE_NOTICE_KEY_PREFIX}${groupId}`;
-  const value = (await db.meta.get(key))?.value as Partial<RateNoticeRow> | undefined;
-  const { cursor, changed } = value ?? {};
-  const row =
-    typeof cursor === 'number' && typeof changed === 'number' ? { cursor, changed } : null;
+  const value = (await db.meta.get(key))?.value;
+  const row: RateNoticeRow | null =
+    isRecord(value) && typeof value.cursor === 'number' && typeof value.changed === 'number'
+      ? { cursor: value.cursor, changed: value.changed }
+      : null;
   return { key, row };
 }
 
 function baseAmountOf(revision: Revision | undefined): unknown {
-  return (revision?.record as { data?: { base_amount?: unknown } } | undefined)?.data?.base_amount;
+  const data: unknown = revision?.record.data;
+  return isRecord(data) ? data.base_amount : undefined;
 }
 
 /** True when the confirmation `event` changed the base amount of its entity (balances moved). */

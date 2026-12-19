@@ -1,0 +1,95 @@
+{
+  "$comment": "Rule 6 of 0.6 (CONTRIBUTING.md): one owner per area. Every file under apps/*/src, packages/*/src and tools/*/src matches exactly one area here. A new file needs a glob in the area that owns it; `pnpm areas:check` fails on a file with no area or with two. `owner` is who reviews changes to the area (the pass 2 slices; `integration` is the shared code that only the merge of the slices changes). Globs: `**` any folders, `*` part of a name, `{a,b}` either.",
+  "areas": [
+    {
+      "name": "expenses",
+      "owner": "P-A expenses",
+      "globs": ["apps/web/src/screens/expenses/**", "apps/web/src/features/expenses/**"]
+    },
+    {
+      "name": "expense-extras",
+      "owner": "P-B expense extras",
+      "globs": [
+        "apps/web/src/screens/{receipt-assign,presets,recurring,categories}/**",
+        "apps/web/src/features/{receipt-assign,categories,budget}/**",
+        "apps/web/src/features/{presets,recurring}.ts"
+      ]
+    },
+    {
+      "name": "scan-and-photos",
+      "owner": "P-C scan & photos",
+      "globs": [
+        "apps/web/src/screens/{scan,receipt-pictures,attachments}/**",
+        "apps/web/src/features/{scan,receipt-pictures,attachments,bill-check}/**"
+      ]
+    },
+    {
+      "name": "money-views",
+      "owner": "P-D money views",
+      "globs": [
+        "apps/web/src/screens/{balances,pay,summary,activity}/**",
+        "apps/web/src/features/{activity,settlements,summary,currency}/**"
+      ]
+    },
+    {
+      "name": "people-and-group",
+      "owner": "P-E people & group",
+      "globs": [
+        "apps/web/src/screens/{members,who-are-you,account,security,settings,join,create-group,landing}/**",
+        "apps/web/src/screens/{More,index}.tsx",
+        "apps/web/src/features/{account,navigation,layout,retention,instance,demo,theme,security}/**",
+        "apps/web/src/features/roster.ts"
+      ]
+    },
+    {
+      "name": "data-layer",
+      "owner": "P-F data layer",
+      "globs": [
+        "apps/web/src/{app,api,sync,db,state,group,fx,workers}/**",
+        "apps/web/src/{main.tsx,config.ts}",
+        "apps/web/src/screens/{import,export}/**",
+        "apps/web/src/features/{import,export,data-file}/**"
+      ]
+    },
+    {
+      "name": "shared-ui",
+      "owner": "integration",
+      "globs": ["apps/web/src/{components,styles,i18n,design,assets}/**"]
+    },
+    {
+      "name": "schema",
+      "owner": "integration",
+      "globs": ["packages/schema/src/**"]
+    },
+    {
+      "name": "core",
+      "owner": "P-H non-web debt",
+      "globs": ["packages/core/src/**"]
+    },
+    {
+      "name": "receipt-reader",
+      "owner": "P-H non-web debt",
+      "globs": ["packages/receipt-reader/src/**"]
+    },
+    {
+      "name": "api",
+      "owner": "P-H non-web debt",
+      "globs": ["apps/api/src/**"]
+    },
+    {
+      "name": "worker",
+      "owner": "P-H non-web debt",
+      "globs": ["apps/worker/src/**"]
+    },
+    {
+      "name": "ci-tools",
+      "owner": "P-G CI rules",
+      "globs": ["tools/ci/src/**"]
+    },
+    {
+      "name": "docs-tools",
+      "owner": "integration",
+      "globs": ["tools/docs/src/**"]
+    }
+  ]
+}

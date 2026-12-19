@@ -1,6 +1,8 @@
+import { ownEntry } from '../../lookup';
 import type { ExpenseCreatedPayload, ExpenseRateConfirmedPayload } from '@balance/schema';
 import { applyItemAssignments } from '../../receipt/assign';
 import { refundLinkViolations } from '../../refund/rules';
+import type { Draft } from '../draft';
 import { SplitError } from '../../split/errors';
 import { CONFIRMED_RATE_SOURCE } from '../constants';
 import { ProjectionError, throwIfViolations } from '../errors';
@@ -17,7 +19,7 @@ import {
   type ExpenseRecord,
   type ProjectionState,
 } from '../state';
-import { ownEntry } from '../records';
+
 import { baseCurrency, requireMembers } from './common';
 import { checkConfirmationRateDate, confirmationApplies, withRateDate } from './rate';
 
@@ -154,10 +156,11 @@ export function assignItems(
 
 /** Throws `INVARIANT_VIOLATION` when the record breaks the refund link rules (I29). */
 export function checkRefundLinks(
-  state: ProjectionState,
+  state: Draft,
   next: ExpenseRecord,
   prev: ExpenseRecord | undefined,
   event: AppliedEvent,
 ): void {
-  throwIfViolations(refundLinkViolations(state, next, prev), event.id);
+  const violations = refundLinkViolations(state, next, prev, (id) => state.refundTally(id));
+  throwIfViolations(violations, event.id);
 }

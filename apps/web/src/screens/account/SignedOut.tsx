@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
 import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
 import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { CameraIcon, KeyIcon, UndoIcon } from '../../components/icons';
@@ -30,12 +30,14 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
   const a = t.account;
   const pair = pendingPair.use();
   const sso = useSso();
-  const [label, setLabel] = useState<string>(t.common.thisDevice);
+  // Read when the form is sent: nothing else shows what is typed.
+  const label = useRef<HTMLInputElement>(null);
   const { busy, run, alert } = useStep(pair === null ? null : a.pair.expired);
 
   const create = (event: FormEvent) => {
     event.preventDefault();
-    void run(async () => onCode(await createAccount(label.trim() || t.common.thisDevice)));
+    const typed = label.current?.value.trim() ?? '';
+    run(async () => onCode(await createAccount(typed || t.common.thisDevice)));
   };
 
   return (
@@ -49,14 +51,16 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
               type="button"
               className="button"
               disabled={busy}
-              onClick={() => void run(() => redeemPairCode(pair))}
+              onClick={() => run(() => redeemPairCode(pair))}
             >
               {a.pair.submit}
             </button>
             <button
               type="button"
               className="button button--secondary"
-              onClick={() => void clearPair()}
+              onClick={() => {
+                clearPair().catch(reportError);
+              }}
             >
               {a.pair.dismiss}
             </button>
@@ -79,10 +83,10 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
             <input
               id="passkey-label"
               className="input"
-              value={label}
+              ref={label}
+              defaultValue={t.common.thisDevice}
               maxLength={MAX_PASSKEY_LABEL_LENGTH}
               autoComplete="off"
-              onChange={(e) => setLabel(e.target.value)}
             />
           </div>
           <button
@@ -107,7 +111,7 @@ export function SignedOut({ onCode, onView }: SignedOutProps) {
               label={row.label}
               sub={row.sub}
               disabled={row.view === 'home' && busy}
-              onClick={() => (row.view === 'home' ? void run(signIn) : onView({ kind: row.view }))}
+              onClick={() => (row.view === 'home' ? run(signIn) : onView({ kind: row.view }))}
             />
           </li>
         ))}
@@ -145,11 +149,13 @@ const SIGN_IN_ROWS = [
 /** The recovery code form. */
 export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
   const a = t.account;
-  const [code, setCode] = useState('');
+  // Read when the form is sent: nothing else shows what is typed.
+  const code = useRef<HTMLInputElement>(null);
   const { busy, run, alert } = useStep();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(async () => onCode(await recover(code)));
+    const typed = code.current?.value ?? '';
+    run(async () => onCode(await recover(typed)));
   };
   return (
     <form className="stack" onSubmit={submit} noValidate>
@@ -163,11 +169,10 @@ export function RecoverForm({ onCode }: { onCode: (code: string) => void }) {
             <input
               id="recovery-field"
               className="details-card__input"
-              value={code}
+              ref={code}
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}
-              onChange={(e) => setCode(e.target.value)}
               aria-describedby="recovery-hint"
             />
           </Row>

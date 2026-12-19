@@ -172,7 +172,7 @@ function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<boolea
     await setPhotoState(tx, row, 'uploaded');
     const known =
       (await tx.outbox.get(event.id)) !== undefined ||
-      (await tx.events.get(event.id as never)) !== undefined;
+      (await tx.events.get(event.id)) !== undefined;
     if (!known) await saveEvent(event, tx);
     return true;
   });

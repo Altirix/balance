@@ -11,8 +11,10 @@ import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
+import { notSaved } from '../../features/layout/submit';
+import { useTask } from '../../features/layout/task';
 
-const FormDateSheet = lazy(() => import('../expenses/FormDateSheet'));
+const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
 
 interface BillActionsProps {
   ctx: ExpenseScreenContext;
@@ -28,29 +30,26 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
   const r = t.recurring;
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<'resume' | 'delete' | null>(null);
-  const [failed, setFailed] = useState(false);
+  const action = useTask(notSaved);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const today = dateInZone(ctx.timeZone);
   const title = bill.data.title;
 
   const done = (notice: string) =>
-    void navigate('/more/recurring', { replace: true, state: { notice } });
+    navigate('/more/recurring', { replace: true, state: { notice } });
 
-  async function run(action: () => Promise<void>, notice: string) {
-    setFailed(false);
-    try {
-      await action();
-      done(notice);
-    } catch {
-      setFailed(true);
-    }
+  function run(work: () => Promise<void>, notice: string) {
+    action.run(async () => {
+      await work();
+      await done(notice);
+    });
   }
 
   return (
     <Card id="bill-actions-title" title={r.manage}>
       <Notice tone="error" role="alert">
-        {failed && t.common.changeNotSaved}
+        {action.problem && t.common.changeNotSaved}
       </Notice>
       {bill.paused ? (
         <AddRow
@@ -64,7 +63,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           label={r.row.pauseShort}
           name={r.row.pause(title)}
           Icon={PauseIcon}
-          onClick={() => void run(() => pauseRecurring(who, bill), r.paused(title))}
+          onClick={() => run(() => pauseRecurring(who, bill), r.paused(title))}
         />
       )}
       <AddRow
@@ -85,7 +84,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
             note={r.resume.hint}
             later
             onUse={(day) =>
-              void run(
+              run(
                 () => resumeRecurring(who, bill, day),
                 r.resumed(title, formatShortDate(day, today)),
               )
@@ -106,7 +105,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           returnRef={deleteRef}
           onYes={async () => {
             await deleteRecurring(who, bill);
-            done(r.deleted(title));
+            await done(r.deleted(title));
           }}
           onClose={() => setSheet(null)}
         >

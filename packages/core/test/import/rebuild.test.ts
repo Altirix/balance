@@ -80,10 +80,9 @@ describe('rebuildExpense', () => {
     fc.assert(
       fc.property(nets, fc.integer({ min: -3_000_000_000, max: 3_000_000_000 }), (n, cost) => {
         const r = rebuildExpense(cost, n);
-        if (r.kind === 'none') {
-          expect(n.every((v) => v === 0)).toBe(true);
-          return;
-        }
+        // Nothing to rebuild only when every net is 0.
+        expect(r.kind !== 'none' || n.every((v) => v === 0)).toBe(true);
+        if (r.kind === 'none') return;
         n.forEach((v, i) => expect((r.paid[i] as number) - (r.owed[i] as number)).toBe(v));
         expect(sum(r.paid)).toBe(r.amount);
         expect(sum(r.owed)).toBe(r.amount);
@@ -92,7 +91,8 @@ describe('rebuildExpense', () => {
         }
         const positive = sum(n.map((v) => Math.max(0, cost < 0 ? -v : v)));
         expect(r.adjusted).toBe(Math.abs(cost) < positive);
-        if (!r.adjusted) expect(r.amount).toBe(cost === 0 ? 0 : cost);
+        // Without an adjustment the amount is the cost.
+        expect(r.adjusted || Object.is(r.amount, cost === 0 ? 0 : cost)).toBe(true);
       }),
       fcParams(),
     );

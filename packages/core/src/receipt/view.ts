@@ -1,3 +1,4 @@
+import { defined } from '../lookup';
 import type { ItemId, MemberId } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
 import {
@@ -85,7 +86,7 @@ export function receiptAssignView(
   for (const m of preview.members) rows.set(m.member_id, m);
   for (const t of preview.memberTaxes) taxRows.set(t.member_id, t);
   const members = [...rows.values()].sort((a, b) => compareMemberIds(a.member_id, b.member_id));
-  const memberTaxes = members.map((m) => taxRows.get(m.member_id) as ItemMemberTax);
+  const memberTaxes = members.map((m) => defined(taxRows.get(m.member_id), 'member tax row'));
   return {
     taxIncluded: inputs.tax_included,
     lines: preview.lines,

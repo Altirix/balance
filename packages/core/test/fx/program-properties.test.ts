@@ -379,68 +379,76 @@ describe('planRateConfirmations over random programs (04 section 4.5, D13)', () 
               date: r.data.settled_date,
             })),
           ];
-          for (const { kind, r, date } of records) {
-            const data = r.data;
-            const open = !r.deleted && data.rate_source === 'provisional';
-            // Never touches manual or provider rates, nor a deleted record.
-            if (!open) {
-              expect(planned.has(r.id)).toBe(false);
-              continue;
-            }
+          const checks = records.map(({ kind, r, date }) => {
             const lock = lockRate({
               table: world.table,
               expenseDate: date,
-              from: data.currency,
+              from: r.data.currency,
               to: base,
             });
+            const open = !r.deleted && r.data.rate_source === 'provisional';
             const final =
-              lock.status === 'locked' && rateIsFinal(world.table, date, data.currency, base);
-            const body_ = plan.find((p) => p.entity_id === r.id);
-            if (!final) {
-              expect(body_).toBeUndefined();
-              continue;
-            }
-            if (body_ === undefined) {
-              // Only an amount that cannot convert is skipped.
-              if (kind === 'settlement') {
-                const amount = (data as SettlementCreatedPayload).amount;
-                // Either the base rounds to 0 (I08) or the amount is over the money range.
-                const b = inRange(() =>
-                  convertMinor(amount, (lock as { rate: string }).rate, data.currency, base),
-                );
-                if (b !== undefined) expect(b).toBeLessThanOrEqual(0);
-              } else {
-                expect(() => {
-                  const e = data as ExpenseCreatedPayload;
-                  convertExpenseLines({
-                    amount: e.amount,
-                    currency: e.currency,
-                    baseCurrency: base,
-                    rate: (lock as { rate: string }).rate,
-                    payers: e.payers,
-                    shares: e.shares,
-                  });
-                }).toThrow(FxError);
-              }
-              continue;
-            }
+              open &&
+              lock.status === 'locked' &&
+              rateIsFinal(world.table, date, r.data.currency, base);
+            const rate = lock.status === 'locked' ? lock.rate : '';
+            const rateDate = lock.status === 'locked' ? lock.rateDate : null;
+            return {
+              kind,
+              r,
+              data: r.data,
+              final,
+              rate,
+              rateDate,
+              body: plan.find((p) => p.entity_id === r.id),
+            };
+          });
+          // Never touches manual or provider rates, nor a deleted record, nor a rate not yet final.
+          for (const c of checks.filter((c) => !c.final)) {
+            expect(planned.has(c.r.id)).toBe(false);
+          }
+          // Only an amount that cannot convert is skipped.
+          const skipped = checks.filter((c) => c.final && c.body === undefined);
+          for (const c of skipped.filter((c) => c.kind === 'settlement')) {
+            const amount = (c.data as SettlementCreatedPayload).amount;
+            // Either the base rounds to 0 (I08) or the amount is over the money range.
+            const b = inRange(() => convertMinor(amount, c.rate, c.data.currency, base));
+            expect(b === undefined || b <= 0).toBe(true);
+          }
+          for (const c of skipped.filter((c) => c.kind === 'expense')) {
+            const e = c.data as ExpenseCreatedPayload;
+            expect(() =>
+              convertExpenseLines({
+                amount: e.amount,
+                currency: e.currency,
+                baseCurrency: base,
+                rate: c.rate,
+                payers: e.payers,
+                shares: e.shares,
+              }),
+            ).toThrow(FxError);
+          }
+          const confirmed = checks.flatMap((c) =>
+            c.final && c.body !== undefined ? [{ ...c, body: c.body }] : [],
+          );
+          for (const { r, rate, rateDate, body: body_ } of confirmed) {
             expect(body_.base_version).toBe(r.version);
-            expect(ratesEqual(body_.payload.rate, (lock as { rate: string }).rate)).toBe(true);
-            expect(body_.payload.rate_date).toBe((lock as { rateDate: string }).rateDate);
-            if (ratesEqual(data.rate, body_.payload.rate)) {
-              // Equal value: the stored text stays, so every base value stays.
-              expect(body_.payload.rate).toBe(data.rate);
-              expect(body_.payload.base_amount).toBe(data.base_amount);
-              if (body_.type === 'expense.rate_confirmed') {
-                const e = data as ExpenseCreatedPayload;
-                expect(body_.payload.payers).toEqual(
-                  e.payers.map((l) => ({ member_id: l.member_id, base_amount: l.base_amount })),
-                );
-                expect(body_.payload.shares).toEqual(
-                  e.shares.map((l) => ({ member_id: l.member_id, base_amount: l.base_amount })),
-                );
-              }
-            }
+            expect(ratesEqual(body_.payload.rate, rate)).toBe(true);
+            expect(body_.payload.rate_date).toBe(rateDate);
+          }
+          // Equal value: the stored text stays, so every base value stays.
+          const sameRate = confirmed.filter((c) => ratesEqual(c.data.rate, c.body.payload.rate));
+          for (const { data, body: body_ } of sameRate) {
+            expect(body_.payload.rate).toBe(data.rate);
+            expect(body_.payload.base_amount).toBe(data.base_amount);
+          }
+          for (const { data, body: body_ } of sameRate) {
+            if (body_.type !== 'expense.rate_confirmed') continue;
+            const e = data as ExpenseCreatedPayload;
+            const baseSide = (lines: ExpenseCreatedPayload['payers']) =>
+              lines.map((l) => ({ member_id: l.member_id, base_amount: l.base_amount }));
+            expect(body_.payload.payers).toEqual(baseSide(e.payers));
+            expect(body_.payload.shares).toEqual(baseSide(e.shares));
           }
           // Apply the plan on a copy and check the effect on every planned record.
           const after = (() => {
@@ -465,11 +473,13 @@ describe('planRateConfirmations over random programs (04 section 4.5, D13)', () 
               originalSide(was?.data as ExpenseCreatedPayload),
             );
           }
-          for (const [id, r] of Object.entries(before.expenses)) {
-            if (!planned.has(id)) expect(after.expenses[id]?.data).toEqual(r.data);
+          const unplanned = <T>(records: Readonly<Record<string, T>>) =>
+            Object.entries(records).filter(([id]) => !planned.has(id));
+          for (const [id, r] of unplanned(before.expenses)) {
+            expect(after.expenses[id]?.data).toEqual(r.data);
           }
-          for (const [id, r] of Object.entries(before.settlements)) {
-            if (!planned.has(id)) expect(after.settlements[id]?.data).toEqual(r.data);
+          for (const [id, r] of unplanned(before.settlements)) {
+            expect(after.settlements[id]?.data).toEqual(r.data);
           }
           // Idempotent: nothing is left to plan for those records.
           expect(
@@ -543,8 +553,9 @@ describe('planRateConfirmations over random programs (04 section 4.5, D13)', () 
           copy.add(p.entity_id, body(p.type, p.payload), { baseVersion: p.base_version });
         }
         // A deleted record is never confirmed: it stays provisional until it is restored.
-        for (const r of [...Object.values(before.expenses), ...Object.values(before.settlements)]) {
-          if (r.deleted) expect(plan.some((p) => p.entity_id === r.id)).toBe(false);
+        const records = [...Object.values(before.expenses), ...Object.values(before.settlements)];
+        for (const r of records.filter((x) => x.deleted)) {
+          expect(plan.some((p) => p.entity_id === r.id)).toBe(false);
         }
         // Only a record that cannot convert at the final rate stays provisional: a settlement
         // whose base rounds to 0 (I08), or a base past the money range. A provisional rate can

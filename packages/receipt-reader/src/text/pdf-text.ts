@@ -1,4 +1,8 @@
+import { at } from '@balance/core';
 import type { OcrLine, OcrPage } from './types';
+
+/** Rotations of a page, by quarter turn. */
+const QUARTER_TURNS = [0, 90, 180, 270] as const;
 
 /*
  * The text layer of a digital receipt PDF (04 Algorithms section 3.13) as the OCR page that the
@@ -127,7 +131,7 @@ export function viewportMatrix(
   const [x0, y0, x1, y1] = viewBox;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  const r = (((rotation % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+  const r = ((rotation % 360) + 360) % 360;
   let [a, b, c, d] = [1, 0, 0, -1];
   if (r === 90) [a, b, c, d] = [0, 1, 1, 0];
   else if (r === 180) [a, b, c, d] = [-1, 0, 0, 1];
@@ -209,7 +213,7 @@ function mainAngle(items: readonly PdfTextItem[], viewport: PdfMatrix): 0 | 90 |
   }
   let best = 0;
   for (let q = 1; q < 4; q += 1) if ((weight[q] ?? 0) > (weight[best] ?? 0)) best = q;
-  return (best * 90) as 0 | 90 | 180 | 270;
+  return at(QUARTER_TURNS, best);
 }
 
 /**
@@ -231,7 +235,7 @@ export function pdfTextChars(items: readonly PdfTextItem[]): number {
 /** Median of a non-empty list. */
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((x, y) => x - y);
-  return sorted[Math.floor(sorted.length / 2)] as number;
+  return at(sorted, Math.floor(sorted.length / 2));
 }
 
 /** The runs of the items on the rendered page, turned so the main direction is left to right. */
@@ -285,7 +289,7 @@ function groupLines(runs: readonly Run[]): Run[][] {
     let target: (typeof lines)[number] | null = null;
     // The nearest line above within reach (lines are few per height; look back a little).
     for (let k = lines.length - 1; k >= 0 && k >= lines.length - 3; k -= 1) {
-      const line = lines[k] as (typeof lines)[number];
+      const line = at(lines, k);
       const reach = BASELINE_SHARE * Math.min(line.size, run.size);
       if (Math.abs(line.base - run.base) <= reach) {
         target = line;
@@ -305,8 +309,8 @@ function segmentsOf(runs: readonly Run[]): OcrLine[] {
   // maybe with wide tracking).
   const glyphGaps: number[] = [];
   for (let i = 1; i < runs.length; i += 1) {
-    const a = runs[i - 1] as Run;
-    const b = runs[i] as Run;
+    const a = at(runs, i - 1);
+    const b = at(runs, i);
     if (a.text.length === 1 && b.text.length === 1) glyphGaps.push(b.x0 - a.x1);
   }
   const letterGap =

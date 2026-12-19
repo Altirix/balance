@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import type { EngineStatus, SyncEngine } from '../sync/engine';
 import { createStore } from './create-store';
 
 /** What the pill shows. "Conflict" and "Provisional" are separate UI later. */
@@ -86,4 +88,28 @@ export function watchOnline(target: Window = window): () => void {
 /** Reset to defaults. For tests. */
 export function resetSyncStatus(): void {
   syncInputs.set(initialInputs());
+}
+
+/** The engine of the active group, or null. `sync/runtime` sets it; React reads it with `use()`. */
+export const activeEngine = createStore<SyncEngine | null>(null);
+
+/** Follows the status of whichever engine is active: a new engine is followed from then on. */
+function subscribeStatus(listener: () => void): () => void {
+  let offStatus = activeEngine.get()?.status.subscribe(listener);
+  const offEngine = activeEngine.subscribe(() => {
+    offStatus?.();
+    offStatus = activeEngine.get()?.status.subscribe(listener);
+    listener();
+  });
+  return () => {
+    offEngine();
+    offStatus?.();
+  };
+}
+
+const statusNow = () => activeEngine.get()?.status.get() ?? null;
+
+/** Live status of the active group's engine, or null when sync is not running. */
+export function useSyncEngineStatus(): EngineStatus | null {
+  return useSyncExternalStore(subscribeStatus, statusNow, statusNow);
 }

@@ -132,24 +132,21 @@ describe('tax groups', () => {
         expect(p.receipt.total).toBe(r.total);
         expect(sum(p.memberTaxes.map((m) => m.tax)) + p.unassignedTax.tax).toBe(r.inputs.tax);
         expect(sum(p.lines.map((l) => l.tax))).toBe(r.inputs.tax);
-        for (const g of p.taxGroups) {
-          const coded = p.lines.filter((l) => l.tax_code === g.code && l.tax_exact);
-          if (coded.length === p.lines.filter((l) => l.tax_code === g.code).length) {
-            expect(sum(coded.map((l) => l.tax))).toBe(g.tax);
-          }
-        }
-        if (p.saveError === null) {
-          const shares = computeShares(r.total, split(r.inputs), { memberIds: r.members });
-          expect(sum(shares.map((s) => s.amount))).toBe(r.total);
-          for (const s of shares) expect(s.amount).toBeGreaterThanOrEqual(0);
-          const ref = referenceReceipt(r.inputs);
-          expect(ref.open).toBe(false);
-          expect(ref.shares).toEqual(
-            p.members.map((m) => ({ member_id: m.member_id, amount: m.total })),
-          );
-        } else if (p.assignmentIssue !== null) {
-          expect(referenceReceipt(r.inputs).open).toBe(true);
-        }
+        // A group whose every line has an exact tax carries the group tax.
+        const linesOf = (code: string | null) => p.lines.filter((l) => l.tax_code === code);
+        const exactGroups = p.taxGroups.filter((g) => linesOf(g.code).every((l) => l.tax_exact));
+        for (const g of exactGroups) expect(sum(linesOf(g.code).map((l) => l.tax))).toBe(g.tax);
+        // A receipt that saves is closed; one with an assignment issue stays open.
+        const ref = referenceReceipt(r.inputs);
+        expect(p.saveError === null && ref.open).toBe(false);
+        expect(p.saveError !== null && p.assignmentIssue !== null && !ref.open).toBe(false);
+        if (p.saveError !== null) return;
+        const shares = computeShares(r.total, split(r.inputs), { memberIds: r.members });
+        expect(sum(shares.map((s) => s.amount))).toBe(r.total);
+        for (const s of shares) expect(s.amount).toBeGreaterThanOrEqual(0);
+        expect(ref.shares).toEqual(
+          p.members.map((m) => ({ member_id: m.member_id, amount: m.total })),
+        );
       }),
       fcParams(),
     );
@@ -262,10 +259,11 @@ describe('tax groups', () => {
           fc.pre(prices.reduce((n, p) => n + p, 0) > 0);
           const parts = allocateByPrice(total, prices);
           expect(parts.reduce((n, p) => n + p, 0)).toBe(total);
+          // A free line gets nothing; any other part has the sign of its price, or is 0.
+          for (const part of parts.filter((_, i) => prices[i] === 0)) expect(part).toBe(0);
           parts.forEach((part, i) => {
             const p = prices[i] as number;
-            if (p === 0) expect(part).toBe(0);
-            else expect(Math.sign(part) === Math.sign(p) || part === 0).toBe(true);
+            expect(p === 0 || Math.sign(part) === Math.sign(p) || part === 0).toBe(true);
           });
         },
       ),

@@ -6,17 +6,24 @@ import {
   canAddFee,
   canAddGroup,
   extraAmount,
-  feeAmounts,
   rateOf,
   taxBase,
-  taxLines,
   type ExtraField,
   type TaxLine,
 } from '../../features/expenses/item-extras';
-import type { MemberOption } from '../../features/expenses/members';
+import { itemsValue } from '../../features/expenses/charge-edit';
+import {
+  ALL_TAX,
+  chargeRows,
+  feeKey,
+  taxKey,
+  type ExtraKey,
+  type ExtraKind,
+} from '../../features/expenses/items-view';
 import type { FeeDraft, ItemsDraft } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
-import { ChargeSheet, itemsValue, type ChargeOf } from './ChargeSheet';
+import type { ChargeContext } from './ChargeParts';
+import { ChargeSheet } from './ChargeSheet';
 import '../../styles/items-extras.css';
 
 /*
@@ -25,29 +32,12 @@ import '../../styles/items-extras.css';
  * that open in place. "Add tax, tip or charge" opens a menu of what can be added.
  */
 
-/** Which row is open: `tax:all`, `tax:<code>`, `fee:<id>`, or an extra field. */
-export type ExtraKey = `tax:${string}` | `fee:${string}` | ExtraField;
+export { ALL_TAX, feeKey, taxKey, type ExtraKey, type ExtraKind };
 
-export function feeKey(id: string): ExtraKey {
-  return `fee:${id}`;
-}
-
-export const ALL_TAX: ExtraKey = 'tax:all';
-
-export function taxKey(code: string | null): ExtraKey {
-  return code === null ? ALL_TAX : `tax:${code}`;
-}
-
-interface ExtrasProps {
-  items: ItemsDraft;
-  currency: string;
-  members: readonly MemberOption[];
-  meId: string;
-  tones: ReadonlyMap<string, number>;
+interface ExtrasProps extends ChargeContext {
   open: ExtraKey | null;
   /** Open a row; `from` is the items to keep when they changed with it. */
   onOpen: (key: ExtraKey | null, from?: ItemsDraft) => void;
-  onChange: (items: ItemsDraft) => void;
 }
 
 const c = () => t.sheets.items;
@@ -55,29 +45,10 @@ const c = () => t.sheets.items;
 /** Tax lines, fees, discount, tip: shown when they have an amount or are open. */
 export function ExtraRows(props: ExtrasProps) {
   const { items, currency, open } = props;
-  const lines = taxLines(items, currency);
-  if (open === ALL_TAX && !lines.some((l) => l.code === null)) {
-    lines.push({ code: null, amount: 0, rate: null });
-  }
-  const feeAmount = new Map(feeAmounts(items, currency).map(({ fee, amount }) => [fee.id, amount]));
-  const fees = (items.fees ?? []).filter((fee) => feeAmount.has(fee.id) || feeKey(fee.id) === open);
-  const fields = (['discount', 'tip'] as const).filter(
-    (f) => f === open || extraAmount(items, f, currency) > 0,
-  );
-  const openTax = lines.find((l) => taxKey(l.code) === open);
-  const openFee = fees.find((fee) => feeKey(fee.id) === open);
-  const openField = fields.find((f) => f === open);
-  const charge: ChargeOf | null =
-    openTax !== undefined
-      ? { tax: openTax }
-      : openFee !== undefined
-        ? { fee: openFee.id }
-        : openField !== undefined
-          ? { field: openField }
-          : null;
+  const rows = chargeRows(items, currency, open);
   return (
     <>
-      {lines.map((line) => (
+      {rows.taxes.map((line) => (
         <ClosedRow
           key={taxKey(line.code)}
           label={c().extras.tax}
@@ -86,16 +57,16 @@ export function ExtraRows(props: ExtrasProps) {
           onOpen={() => props.onOpen(taxKey(line.code))}
         />
       ))}
-      {fees.map((fee) => (
+      {rows.fees.map(({ fee, amount }) => (
         <ClosedRow
           key={fee.id}
           label={fee.name.trim() || c().unnamedFee}
-          sub={feeSub(props, fee, feeAmount.get(fee.id) ?? 0)}
-          amount={amountToInputText(feeAmount.get(fee.id) ?? 0, currency)}
+          sub={feeSub(props, fee, amount)}
+          amount={amountToInputText(amount, currency)}
           onOpen={() => props.onOpen(feeKey(fee.id))}
         />
       ))}
-      {fields.map((field) => (
+      {rows.fields.map((field) => (
         <ClosedRow
           key={field}
           label={c().extras[field]}
@@ -107,17 +78,12 @@ export function ExtraRows(props: ExtrasProps) {
           onOpen={() => props.onOpen(field)}
         />
       ))}
-      {charge === null ? null : (
+      {rows.open === null ? null : (
         <ChargeSheet
           key={open}
-          charge={charge}
-          items={items}
-          currency={currency}
-          members={props.members}
-          meId={props.meId}
-          tones={props.tones}
+          charge={rows.open}
+          extras={props}
           onMove={(code, next) => props.onOpen(taxKey(code), next)}
-          onChange={props.onChange}
           onClose={() => props.onOpen(null)}
         />
       )}
@@ -172,9 +138,6 @@ function ClosedRow(props: { label: string; sub: string; amount: string; onOpen: 
   );
 }
 
-/** What "Add tax, tip or charge" can add: `service` adds a fee. */
-export type ExtraKind = 'tax' | 'service' | ExtraField;
-
 /** "Add tax, tip or charge" and its menu, above the button (board ScanManualExtras). */
 export function AddExtra(props: {
   items: ItemsDraft;
@@ -190,9 +153,8 @@ export function AddExtra(props: {
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)
-      ) {
+      const inside = e.target instanceof Node && box.current?.contains(e.target) === true;
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !inside) {
         setOpen(false);
       }
     };

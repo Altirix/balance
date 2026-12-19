@@ -2,6 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/receipt-reader';
 import type { ExpenseDraft } from '../expenses/expense-draft';
 import type { ExpenseScreenContext } from '../expenses/state';
+import { groupAuth } from '../../api/client';
+import { useGroupSession } from '../../group/session';
 import { useIsDemoGroup } from '../demo';
 import { t } from '../../i18n';
 import { syncInputs } from '../../state/sync-status';
@@ -137,6 +139,9 @@ export interface ScanEnv {
 
 type Done<T> = Exclude<T, { kind: 'cancelled' }>;
 
+const isDone = <T extends { kind: string }>(outcome: T): outcome is Done<T> =>
+  outcome.kind !== 'cancelled';
+
 /** What a running read may do while it is the current one. */
 interface Live {
   signal: AbortSignal;
@@ -182,6 +187,9 @@ async function readSide(path: ScanMode, { files, photos, env, live, device }: Si
           });
     return out.kind === 'done' ? { kind: out.kind, reading: { ...out, key }, shrunk: false } : out;
   }
+  if (env.limits === null) {
+    return { kind: 'failed', failure: { kind: env.online ? 'unavailable' : 'offline' } } as const;
+  }
   const sent = files.slice(0, env.serverMax);
   // The device's OCR lines go along only when the server reads all the photos they are of.
   const ocr = sent.length === files.length ? (device?.ocr ?? null) : null;
@@ -189,7 +197,7 @@ async function readSide(path: ScanMode, { files, photos, env, live, device }: Si
     files: sent,
     groupId: env.ctx.groupId,
     auth: env.auth,
-    limits: env.limits as ScanLimits,
+    limits: env.limits,
     signal: live.signal,
     onStage: (stage) => live.working(path, { stage, photos: sent.length }),
     ocr: ocr?.lines ?? null,
@@ -357,11 +365,14 @@ export class ScanSession {
           this.set({ prepared: new Map(this.state.prepared).set(file, picture) });
       },
     };
-    void task(live).then((outcome) => {
-      if (this.abort !== controller) return;
-      this.abort = null;
-      if (outcome.kind !== 'cancelled') done(outcome as Done<T>);
-    });
+    // A read reports its own failures as an outcome: a throw is a bug, reported as one.
+    task(live)
+      .then((outcome) => {
+        if (this.abort !== controller) return;
+        this.abort = null;
+        if (isDone(outcome)) done(outcome);
+      })
+      .catch(reportError);
   };
 
   /**
@@ -747,7 +758,7 @@ export class ScanSession {
     this.stopRun();
     this.both = false;
     // The reader worker stops with the cancel. Its memory goes back at once.
-    void deviceReader.terminate();
+    deviceReader.terminate();
     const back = this.before;
     this.before = null;
     if (back !== null && back.review !== null) {
@@ -930,7 +941,7 @@ export class ScanSession {
         fresh: this.fresh,
       });
     this.stopRun();
-    void deviceReader.terminate();
+    deviceReader.terminate();
   };
 }
 
@@ -971,6 +982,12 @@ function takeHandedOver(groupId: string): ScanSession | null {
   const session = handedOver;
   handedOver = null;
   return session !== null && session.groupId === groupId ? session : null;
+}
+
+/** The headers of the group open now, for the scan's requests; null while it is not ready. */
+export function useScanAuth(): ScanEnv['auth'] | null {
+  const session = useGroupSession();
+  return session.status === 'ready' ? groupAuth(session.group) : null;
 }
 
 /** The scan session of the screen, with the server reader of the group. */

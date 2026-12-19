@@ -11,6 +11,7 @@ import { categoryNameProblem, type CategoryOption } from '../../features/categor
 import { categoryVisual } from '../../features/categories/visual';
 import { t } from '../../i18n';
 import { nameErrorOf } from './name-error';
+import '../../styles/category-sheet.css';
 
 interface CategoryChooserProps {
   state: ProjectionState;
@@ -51,7 +52,11 @@ export function CategoryChooser(props: CategoryChooserProps) {
       onClose={props.onClose}
     >
       {naming ? (
-        <NameStep state={props.state} first={query.trim()} onAdd={props.onNew} />
+        <NameStep
+          first={query.trim()}
+          problemOf={(name) => categoryNameProblem(name, props.state, null)}
+          onAdd={props.onNew}
+        />
       ) : (
         <>
           <label className="cat-search">
@@ -93,11 +98,16 @@ export function CategoryChooser(props: CategoryChooserProps) {
 }
 
 /** The name of a new top-level category, checked before it goes back to the editor. */
-function NameStep(props: { state: ProjectionState; first: string; onAdd: (name: string) => void }) {
+function NameStep(props: {
+  first: string;
+  /** Why a name is refused, or null. */
+  problemOf: (name: string) => ReturnType<typeof categoryNameProblem>;
+  onAdd: (name: string) => void;
+}) {
   const e = t.categories.editor;
   const [name, setName] = useState(props.first);
   const [tried, setTried] = useState(false);
-  const problem = categoryNameProblem(name, props.state, null);
+  const problem = props.problemOf(name);
   const error = tried || name !== '' ? nameErrorOf(problem) : null;
   return (
     <div className="cat-sheet__body">

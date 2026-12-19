@@ -35,7 +35,7 @@ const NOW = new Date('2026-12-05T10:00:00.000Z');
 const DEVICE = 'device-of-importer';
 
 /** Bytes that stand in for a photo file. Made up: no real picture is needed to move a file. */
-function fakeFile(seed: number, length = 300): Uint8Array {
+function fakeFile(seed: number, length = 300): Uint8Array<ArrayBuffer> {
   return Uint8Array.from({ length }, (_, i) => (i * 31 + seed) % 256);
 }
 

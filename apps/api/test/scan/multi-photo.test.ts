@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Hono } from 'hono';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -28,6 +28,14 @@ import { png } from './png';
  * Several photos of one receipt in one scan job (multipart upload), the photo budgets of the
  * hosted provider, and the hosted adapter behind the real routes with a fake fetch. No network.
  */
+
+/** True when the text holds a control character or the right-to-left override. */
+function hasControlOrBidi(text: string): boolean {
+  return [...text].some((ch) => {
+    const code = ch.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x202e;
+  });
+}
 
 const IP = '198.51.100.7';
 const GOOD = modelFixture('good-grocery').answer;
@@ -646,14 +654,12 @@ describe('hosted adapter behind the routes', () => {
       total: '-2.00',
     };
     const neg = await outcome(JSON.stringify(negative));
-    expect(neg.status).toBe('done');
-    if (neg.status === 'done') {
-      expect(neg.draft.tax_minor).toBeGreaterThanOrEqual(0);
-      expect(neg.draft.tip_minor).toBeGreaterThanOrEqual(0);
-      expect(neg.draft.discount_minor).toBeGreaterThanOrEqual(0);
-      expect(neg.draft.total_minor === null || neg.draft.total_minor >= 0).toBe(true);
-      expect(neg.warnings.map((w) => w.code)).toContain('amount_invalid');
-    }
+    assert(neg.status === 'done', 'the negative amounts answer is read');
+    expect(neg.draft.tax_minor).toBeGreaterThanOrEqual(0);
+    expect(neg.draft.tip_minor).toBeGreaterThanOrEqual(0);
+    expect(neg.draft.discount_minor).toBeGreaterThanOrEqual(0);
+    expect(neg.draft.total_minor === null || neg.draft.total_minor >= 0).toBe(true);
+    expect(neg.warnings.map((w) => w.code)).toContain('amount_invalid');
 
     // Prompt injection text in names stays plain text: cleaned and cut, never followed.
     const injection = {
@@ -669,15 +675,12 @@ describe('hosted adapter behind the routes', () => {
       total: '3.00',
     };
     const inj = await outcome(JSON.stringify(injection));
-    expect(inj.status).toBe('done');
-    if (inj.status === 'done') {
-      for (const item of inj.draft.items) {
-        expect([...item.name].length).toBeLessThanOrEqual(MAX_ITEM_LABEL_LENGTH);
-        // eslint-disable-next-line no-control-regex
-        expect(item.name).not.toMatch(/[\u0000-\u001f‮]/);
-      }
-      expect(inj.draft.total_minor).toBe(300);
-      expect(JSON.stringify(inj)).not.toContain(KEY);
+    assert(inj.status === 'done', 'the injection answer is read');
+    for (const item of inj.draft.items) {
+      expect([...item.name].length).toBeLessThanOrEqual(MAX_ITEM_LABEL_LENGTH);
+      expect(hasControlOrBidi(item.name)).toBe(false);
     }
+    expect(inj.draft.total_minor).toBe(300);
+    expect(JSON.stringify(inj)).not.toContain(KEY);
   });
 });

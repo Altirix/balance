@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { MemberRecord } from '@balance/core';
 import { IsoDate, MAX_MEMBERS_PER_GROUP, normalizeLabel } from '@balance/schema';
 import { ActionRow, AddRow, Rows } from '../../components/Card';
@@ -7,22 +7,26 @@ import { Field } from '../../components/Field';
 import { UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
-import { setSelectedMember } from '../../db/identity';
+import type { GroupRow } from '../../db/schema';
 import { linkOf, useMemberLinks } from '../../features/account/links';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
+import { useTask } from '../../features/layout/task';
+import { notSaved, useSubmit } from '../../features/layout/submit';
 import {
+  addMember,
+  chooseMember,
   FILTER_FROM,
   filterByName,
   memberStatus,
+  memberTones,
+  restoreMember,
   rosterOf,
   type PeriodChange,
 } from '../../features/roster';
+import { shareGroup } from '../../features/security';
 import { dateInZone } from '../../group/events';
-import { memberTones } from '../../group/local';
-import { addMember, saveMember } from '../../group/queue';
 import { useGroupSession } from '../../group/session';
-import { shareGroupLink } from '../../group/share';
 import { t } from '../../i18n';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { ImpactStep } from './ImpactStep';
@@ -102,15 +106,8 @@ export function Members() {
     />
   );
 
-  async function share() {
-    const g = session.status === 'ready' ? session.group : null;
-    if (g === null) return;
-    const result = await shareGroupLink(
-      g.group_id,
-      g.token,
-      g.name,
-      t.balances.shareMessage(g.name),
-    );
+  async function share(group: GroupRow) {
+    const result = await shareGroup(group, t.balances.shareMessage(group.name));
     say(result === 'copied' ? t.common.linkCopied : null);
     if (result === 'failed') setProblem(t.members.shareFailed);
   }
@@ -125,7 +122,7 @@ export function Members() {
         group={session.group}
         names={names}
         onClaimed={(id) => {
-          void setSelectedMember(session.group.group_id, id);
+          chooseMember(session.group.group_id, id).catch(reportError);
           say(t.account.claim.done(names[id] ?? ''));
         }}
       />
@@ -134,7 +131,13 @@ export function Members() {
           icon={<UsersIcon className="icon" />}
           title={t.members.alone}
           action={
-            <button type="button" className="button button--secondary" onClick={() => void share()}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                share(session.group).catch(reportError);
+              }}
+            >
               {t.common.shareLink}
             </button>
           }
@@ -187,23 +190,23 @@ function MemberLists({
   const [adding, setAdding] = useState(false);
   // What was typed stays when the form is closed and opened again; a member added clears it.
   const [draft, setDraft] = useState<Draft>({ name: '', moveIn: today });
-  const [busy, setBusy] = useState<string | null>(null);
+  const restoring = useTask(notSaved);
   const filtering = everyone > FILTER_FROM;
-  const [shown, shownArchived] = [active, archived].map((list) =>
-    filtering ? filterByName(list, search, (x) => x.data.name) : list,
-  ) as [MemberRecord[], MemberRecord[]];
+  const filtered = (list: MemberRecord[]) =>
+    filtering ? filterByName(list, search, (x) => x.data.name) : list;
+  const shown = filtered(active);
+  const shownArchived = filtered(archived);
 
-  async function restore(member: MemberRecord) {
-    setBusy(member.id);
+  function restore(member: MemberRecord) {
     onNotice(null);
-    try {
-      await saveMember(ctx, member, { type: 'member.restored', payload: {} });
-      onNotice(m.archive.restored(member.data.name));
-    } catch {
-      onProblem(m.archive.restoreFailed);
-    } finally {
-      setBusy(null);
-    }
+    restoring.run(async () => {
+      try {
+        await restoreMember(ctx, member);
+        onNotice(m.archive.restored(member.data.name));
+      } catch {
+        onProblem(m.archive.restoreFailed);
+      }
+    });
   }
 
   return (
@@ -262,8 +265,8 @@ function MemberLists({
                     type="button"
                     className="button button--secondary"
                     aria-label={m.archive.restoreShort(member.data.name)}
-                    disabled={busy !== null}
-                    onClick={() => void restore(member)}
+                    disabled={restoring.busy}
+                    onClick={() => restore(member)}
                   >
                     {m.archive.restore}
                   </button>
@@ -338,40 +341,29 @@ function AddMemberForm({
   const { name, moveIn } = draft;
   const setName = (next: string) => onDraft({ ...draft, name: next });
   const setMoveIn = (next: string) => onDraft({ ...draft, moveIn: next });
-  const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const atLimit = names.length >= MAX_MEMBERS_PER_GROUP;
   const check = checkMemberName(name, names);
   const dateError = IsoDate.safeParse(moveIn).success ? null : m.add.errorDate;
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setAttempted(true);
-    setFailed(false);
+  const adding = useSubmit(notSaved, () => {
     onNotice(null);
-    if (check.error !== null || dateError !== null || atLimit) {
-      document.getElementById(check.error !== null ? 'member-name' : 'member-move-in')?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
+    if (check.error !== null) return nameRef;
+    if (dateError !== null || atLimit) return dateRef;
+    return async () => {
       const clean = normalizeLabel(name);
       await addMember(ctx, clean, moveIn);
       onNotice(m.add.added(clean));
       onAdded();
       onClose();
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+    };
+  });
 
   return (
     <form
       className="stack card members__form"
-      onSubmit={(e) => void submit(e)}
+      onSubmit={adding.onSubmit}
       noValidate
       aria-labelledby="add-member-title"
     >
@@ -380,9 +372,10 @@ function AddMemberForm({
         id="member-name"
         name={name}
         hint={m.add.nameHint}
-        error={!attempted && name === '' ? null : check.error}
+        error={!adding.attempted && name === '' ? null : check.error}
         lookAlike={check.lookAlike}
         autoFocus
+        inputRef={nameRef}
         onChange={setName}
       />
       <DateField
@@ -390,15 +383,16 @@ function AddMemberForm({
         label={t.common.moveInDate}
         error={dateError}
         value={moveIn}
+        inputRef={dateRef}
         onChange={setMoveIn}
       />
       <FieldError>{atLimit && m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}</FieldError>
       <Notice tone="error" role="alert">
-        {failed && m.add.errorFailed}
+        {adding.problem && m.add.errorFailed}
       </Notice>
       <div className="button-row">
-        <button type="submit" className="button" disabled={busy || atLimit}>
-          {busy ? t.common.saving : m.add.submit}
+        <button type="submit" className="button" disabled={adding.busy || atLimit}>
+          {adding.busy ? t.common.saving : m.add.submit}
         </button>
         <button type="button" className="button button--secondary" onClick={onClose}>
           {t.common.cancel}

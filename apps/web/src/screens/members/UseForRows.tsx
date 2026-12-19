@@ -1,23 +1,26 @@
-import type { ProjectionState } from '@balance/core';
 import { AddRow } from '../../components/Card';
 import { CategoryRow } from '../../components/CategoryRow';
 import { CloseIcon } from '../../components/icons';
+import { useExpenseScreenContext } from '../../features/expenses/state';
 import { t } from '../../i18n';
 
 interface UseForRowsProps {
   id: string;
   /** A category id, or '' for any payment. */
   value: string;
-  state: Pick<ProjectionState, 'categories'>;
   onChange: (value: string) => void;
 }
+
+const NO_CATEGORIES = { categories: {} };
 
 /**
  * The category a payment detail is for, and the row that clears it: Pay suggests the detail when
  * that category holds most of what is owed. Rows of a card.
  */
-export function UseForRows({ id, value, state, onChange }: UseForRowsProps) {
+export function UseForRows({ id, value, onChange }: UseForRowsProps) {
   const h = t.members.handles;
+  // The group's categories, read here rather than passed down through the payment sheet.
+  const state = useExpenseScreenContext()?.state ?? NO_CATEGORIES;
   return (
     <>
       <CategoryRow

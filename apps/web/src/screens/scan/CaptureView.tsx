@@ -12,6 +12,7 @@ import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/ico
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
 import { ProgressBar } from '../../components/ProgressBar';
+import { focusTitle } from './scan-screen';
 
 /** Which reader the member chose. */
 export type ScanMode = 'device' | 'server';
@@ -96,7 +97,7 @@ export function CaptureView({
   return (
     <section aria-labelledby="scan-title" className="scan scan--start">
       <PageHeader title={t.common.scanReceipt} plainTitle backTo="/group/add" backLabel={c.back} />
-      <h1 id="scan-title" className="scan__title" tabIndex={-1}>
+      <h1 id="scan-title" className="scan__title" tabIndex={-1} ref={focusTitle}>
         {c.title}
       </h1>
       <p className="scan__lead">

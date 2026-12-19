@@ -37,6 +37,23 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # A new Postgres major starts on an empty cluster: it needs deploy/postgres-upgrade/upgrade.sh
+    # (deploy/README.md, "Postgres major upgrades"), so it is moved by hand, never by a merge.
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+
+  # The Caddy of the web image (deploy/caddy/go.mod): its version is the module version here, not
+  # the caddy image's tag.
+  - package-ecosystem: gomod
+    directory: /deploy/caddy
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      caddy:
+        patterns: ['*']
 
   # The audit tools of CI (tools/ci/audit/README.md): Go tools by module checksum, Python tools by
   # hash, images by digest.

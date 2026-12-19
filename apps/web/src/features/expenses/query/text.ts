@@ -3,7 +3,7 @@ import {
   specOf,
   type ErrorFilter,
   type Filter,
-  type KeyFilter,
+  isKeyFilter,
   type Part,
   type QueryContext,
 } from './keys';
@@ -36,7 +36,7 @@ function chipOf(filters: readonly Filter[], ctx: QueryContext): string | null {
   const [first] = filters;
   if (first?.key === 'error') return t.search.errors[first.problem](shownValue(first));
   if (first === undefined || filters.some((f) => f.key !== first.key)) return null;
-  return specOf(first.key).chip(filters as KeyFilter[], ctx);
+  return specOf(first.key).chip(filters.filter(isKeyFilter), ctx);
 }
 
 /** What the chip of one filter says. */
@@ -132,7 +132,7 @@ function phraseOf(term: QueryNode, ctx: QueryContext): Part | null {
   const filters = groupOf(term, ctx)?.filters ?? [];
   const first = filters[0];
   if (first === undefined || first.key === 'error') return null;
-  return specOf(first.key).phrase(filters as KeyFilter[], ctx);
+  return specOf(first.key).phrase(filters.filter(isKeyFilter), ctx);
 }
 
 /** "groceries or transport over €200", or null when the filters do not make one sentence. */

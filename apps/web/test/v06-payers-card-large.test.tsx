@@ -10,7 +10,7 @@ import {
   startSeveral,
   type PaidBy,
 } from '../src/features/expenses/payers-draft';
-import { PayersCard } from '../src/screens/expenses/PayersCard';
+import { PayersCard } from '../src/components/form/PayersCard';
 
 /*
  * Several payers in a big group, on the Paid by card the expense form uses (it took over from the

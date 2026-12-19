@@ -37,7 +37,7 @@ export function ocrOfPhotos(pages: readonly { photo: number; ocr: OcrPage }[]): 
       if (text === '') continue;
       bytes += encoder.encode(JSON.stringify(text)).byteLength + 1;
       if (lines.length >= SCAN_OCR_MAX_LINES || bytes > SCAN_OCR_MAX_BYTES) {
-        return lines.length > 0 ? { lines: lines as ScanOcrLines, places } : null;
+        return lines.length > 0 ? { lines, places } : null;
       }
       const box =
         line.bbox === undefined || line.bbox === null
@@ -47,7 +47,7 @@ export function ocrOfPhotos(pages: readonly { photo: number; ocr: OcrPage }[]): 
       places.push(box === null ? null : { photo, box });
     }
   }
-  return lines.length > 0 ? { lines: lines as ScanOcrLines, places } : null;
+  return lines.length > 0 ? { lines, places } : null;
 }
 
 /**

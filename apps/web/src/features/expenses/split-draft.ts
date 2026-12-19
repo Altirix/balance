@@ -292,8 +292,6 @@ function signed(value: number, refund: boolean, currency: string): number {
   return negate(money(value, currency)).amount;
 }
 
-type MembersMethod = Exclude<SplitDraft['method'], 'item'>;
-
 /** The participants for core, the fields that are not valid, and how far the inputs are off. */
 interface ReadParticipants {
   participants: Record<string, unknown>[];
@@ -302,7 +300,7 @@ interface ReadParticipants {
 }
 
 function readParticipants(draft: SplitDraft, ctx: SplitContext): ReadParticipants {
-  switch (draft.method as MembersMethod) {
+  switch (draft.method) {
     case 'exact':
       return exactParticipants(draft, ctx);
     case 'percent':

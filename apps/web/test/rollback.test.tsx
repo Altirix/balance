@@ -10,7 +10,7 @@ import { buildActivity, type LooseEvent } from '../src/features/activity';
 import { prepareRollback, prepareRestoreOther } from '../src/features/activity/rollback';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { SyncNotices } from '../src/sync/SyncNotices';
+import { SyncNotices } from '../src/app/SyncNotices';
 import { LogBuilder } from './activity-seed';
 import { entriesOf, entryOf as rowOf } from './activity-support';
 import { resetAll } from './helpers';

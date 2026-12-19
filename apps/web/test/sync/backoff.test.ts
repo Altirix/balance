@@ -47,7 +47,7 @@ describe('engine retry timing (fake timers)', () => {
     a.db.close();
   });
 
-  it('retries with exponential delays, shows the error after a few failures, stops at the cap', async () => {
+  it('retries with exponential delays, shows the error after a few failures, never gives up', async () => {
     await queue(
       a.db,
       settlementEvent(w, {
@@ -88,10 +88,15 @@ describe('engine retry timing (fake timers)', () => {
       });
       expect(engine.status.get().error).toBe(failure + 1 >= FAILURES_BEFORE_ERROR);
     }
-    // The cap: no timer left, nothing more happens.
-    expect(engine.status.get().nextRetryAt).toBeNull();
-    vi.advanceTimersByTime(BACKOFF_MAX_MS * 10);
-    expect(attempts).toBe(MAX_AUTO_RETRIES);
+    // Past the fast retries the engine keeps trying, at most the longest delay apart (WD-6).
+    const left = (engine.status.get().nextRetryAt ?? Number.POSITIVE_INFINITY) - Date.now();
+    expect(left).toBeLessThanOrEqual(BACKOFF_MAX_MS);
+    vi.advanceTimersByTime(left);
+    await vi.waitFor(() => expect(attempts).toBe(MAX_AUTO_RETRIES + 1), {
+      timeout: 2000,
+      interval: 5,
+    });
+    expect(engine.status.get().nextRetryAt).not.toBeNull();
 
     // A fresh trigger (the member taps Retry) starts again and succeeds.
     w.server.mode = 'ok';

@@ -10,7 +10,7 @@ import { loadState } from '../../src/group/local';
 import { en } from '../../src/i18n/en';
 import { CONFLICT_NOTICES_VISIBLE } from '../../src/sync/constants';
 import { loadSyncNotices } from '../../src/sync/notices';
-import { SyncNotices } from '../../src/sync/SyncNotices';
+import { SyncNotices } from '../../src/app/SyncNotices';
 import { resetAll } from '../helpers';
 import {
   anyEvent,

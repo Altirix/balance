@@ -17,6 +17,7 @@
  *   look is good enough, with no wait for stillness.
  */
 
+import { at } from '@balance/core';
 import type { CaptureConfig } from './config';
 
 export interface TriggerLook {
@@ -115,8 +116,8 @@ export interface TriggerStep {
 export function quantile(values: readonly number[], share: number): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
-  const at = Math.min(sorted.length - 1, Math.max(0, Math.ceil(share * sorted.length) - 1));
-  return sorted[at] as number;
+  const rank = Math.min(sorted.length - 1, Math.max(0, Math.ceil(share * sorted.length) - 1));
+  return at(sorted, rank);
 }
 
 /** The paper in view, forgiving one missed look. */

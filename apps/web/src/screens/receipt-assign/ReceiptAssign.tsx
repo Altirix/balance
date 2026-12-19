@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { memberTones } from '../../group/local';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from '../../app/router';
 import { receiptFees, type ReceiptAssignView } from '@balance/core';
 import type { ItemFee } from '@balance/schema';
@@ -9,19 +8,22 @@ import { t } from '../../i18n';
 import { memberName } from '../../features/expenses/members';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { extraRows, serviceRow } from '../../features/receipt-assign/extras';
-import { useAssignController } from '../../features/receipt-assign/controller';
 import {
-  assignMembers,
-  everyoneIds,
+  useAssignController,
+  type AssignController,
+  type TapProblem,
+} from '../../features/receipt-assign/controller';
+import {
+  assignScreenData,
   readReceipt,
-  receiptLines,
-  receiptStatus,
-  safeAssignView,
   statusText,
+  type AssignMember,
   type ItemInputs,
+  type ReceiptStatus,
 } from '../../features/receipt-assign/model';
 import { MemberChip } from '../../components/MemberChip';
 import { LineRow } from './LineRow';
+import { LinePeek } from '../receipt-pictures/LinePeek';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
@@ -55,15 +57,6 @@ export function ReceiptAssign(props: { tapWindowMs?: number }) {
   return <AssignScreen ctx={ctx} expenseId={expenseId} tapWindowMs={props.tapWindowMs} />;
 }
 
-function Gone(props: { title: string; body: string; link: string; to: string; alert?: boolean }) {
-  return (
-    <section aria-labelledby="screen-title">
-      <PageHeader title={props.title} backTo={props.to} backLabel={props.link} />
-      <p role={props.alert ? 'alert' : undefined}>{props.body}</p>
-    </section>
-  );
-}
-
 /** The expense is gone, was deleted, or is not split by item. */
 function GoneScreen({
   kind,
@@ -73,34 +66,20 @@ function GoneScreen({
   expenseId: string;
 }) {
   const s = t.receipt.assign;
-  if (kind === 'missing') {
-    return (
-      <Gone
-        title={t.common.expenseNotFound}
-        body={s.notFoundBody}
-        link={t.common.backToExpenses}
-        to="/expenses"
-      />
-    );
-  }
-  if (kind === 'deleted') {
-    return (
-      <Gone
-        title={s.deletedTitle}
-        body={s.deletedBody}
-        link={t.common.backToExpenses}
-        to="/expenses"
-        alert
-      />
-    );
-  }
+  const gone = {
+    missing: { title: t.common.expenseNotFound, body: s.notFoundBody, alert: false },
+    deleted: { title: s.deletedTitle, body: s.deletedBody, alert: true },
+    not_item: { title: s.notItemTitle, body: s.notItemBody, alert: false },
+  }[kind];
+  const back =
+    kind === 'not_item'
+      ? { to: `/expenses/${expenseId}`, label: s.notItemLink }
+      : { to: '/expenses', label: t.common.backToExpenses };
   return (
-    <Gone
-      title={s.notItemTitle}
-      body={s.notItemBody}
-      link={s.notItemLink}
-      to={`/expenses/${expenseId}`}
-    />
+    <section aria-labelledby="screen-title">
+      <PageHeader title={gone.title} backTo={back.to} backLabel={back.label} />
+      <p role={gone.alert ? 'alert' : undefined}>{gone.body}</p>
+    </section>
   );
 }
 
@@ -111,18 +90,15 @@ function progressText(total: number, unassigned: number): string {
   return `${s.progress(total - unassigned, total)}. ${t.expenses.common.toGo(String(unassigned))}`;
 }
 
-interface AssignNoticesProps {
-  status: ReturnType<typeof receiptStatus>;
+/** Whether every line is counted, that someone edited the receipt, and a failed tap. */
+function AssignNotices(props: {
+  status: ReceiptStatus;
   edited: boolean;
   onEditedOk: () => void;
-  failed: boolean;
-  tooLarge: boolean;
-}
-
-/** Whether every line is counted, that someone edited the receipt, and a failed tap. */
-function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignNoticesProps) {
+  problem: TapProblem;
+}) {
   const s = t.receipt.assign;
-  const text = statusText(status);
+  const text = statusText(props.status);
   return (
     <>
       {text === null ? null : (
@@ -130,16 +106,16 @@ function AssignNotices({ status, edited, onEditedOk, failed, tooLarge }: AssignN
           {text}
         </Notice>
       )}
-      {edited ? (
+      {props.edited ? (
         <div className="notice notice--info assign-edited" role="status">
           <span>{s.editedNotice}</span>
-          <button type="button" className="button button--secondary" onClick={onEditedOk}>
+          <button type="button" className="button button--secondary" onClick={props.onEditedOk}>
             {t.common.ok}
           </button>
         </div>
       ) : null}
       <Notice tone="error" role="alert">
-        {failed && (tooLarge ? s.tooLarge : s.tapFailed)}
+        {props.problem !== null && (props.problem === 'too_large' ? s.tooLarge : s.tapFailed)}
       </Notice>
     </>
   );
@@ -166,9 +142,6 @@ function AssignScreen(props: {
 
   const [chosenId, setChosenId] = useState(ctx.memberId);
   const [openLine, setOpenLine] = useState<string | null>(null);
-  const [choosing, setChoosing] = useState(false);
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [note, setNote] = useState('');
 
   // The receipt as it was when the screen opened, to tell a later edit from a tap.
   const history = ctx.state.history[expenseId] ?? [];
@@ -180,42 +153,18 @@ function AssignScreen(props: {
 
   const record = source.kind === 'ready' ? source.record : undefined;
   const inputs = controller.inputs;
-  const members = useMemo(
-    () => (record === undefined || inputs === null ? [] : assignMembers(ctx.state, record, inputs)),
-    [ctx.state, record, inputs],
-  );
-  const view = useMemo(
-    () =>
-      inputs === null
-        ? null
-        : safeAssignView(
-            inputs,
-            members.map((m) => m.id),
-          ),
-    [inputs, members],
-  );
+  const data =
+    record === undefined || inputs === null ? null : assignScreenData(ctx.state, record, inputs);
 
   // The kept receipt pictures, for the peek of each line (02 Architecture 13.5).
   const stored = useStoredPictures(ctx.groupId, ctx.state, inputs);
 
-  // A tap on the chosen member that leaves them out of the list falls back to the first member.
-  const chosen = members.find((m) => m.id === chosenId) ?? members[0];
-  useEffect(() => {
-    if (chosen !== undefined && chosen.id !== chosenId) setChosenId(chosen.id);
-  }, [chosen, chosenId]);
-
-  // The strip scrolls sideways: the chosen member always sits in view, in the middle if it can.
-  const strip = useRef<HTMLDivElement>(null);
-  const chosenKey = chosen?.id;
-  useEffect(() => {
-    const row = strip.current;
-    const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row === null || row === undefined || on === null || on === undefined) return;
-    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  }, [chosenKey, members.length]);
+  // A member who leaves the list hands the choice to the first member.
+  const chosen = data?.members.find((m) => m.id === chosenId) ?? data?.members[0];
+  if (chosen !== undefined && chosen.id !== chosenId) setChosenId(chosen.id);
 
   if (source.kind !== 'ready') return <GoneScreen kind={source.kind} expenseId={expenseId} />;
-  if (record === undefined || inputs === null || view === null || chosen === undefined) {
+  if (record === undefined || inputs === null || data === null || chosen === undefined) {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
@@ -227,21 +176,8 @@ function AssignScreen(props: {
   }
 
   const { currency } = record.data;
-  const lines = receiptLines(ctx.state, record, inputs);
-  const status = receiptStatus(view);
-  const mine = chosen.id === ctx.memberId;
-  const everyone = everyoneIds(ctx.state, record);
+  const { members, view, lines, tones } = data;
   const nameOf = (id: string) => memberName(ctx.state, id);
-  const tones = memberTones(ctx.state);
-  const listed = new Set(members.map((m) => m.id));
-  const unassignedCount = view.unassigned.length;
-  const onChosen = lines.filter((l) => l.assignees.some((a) => a.memberId === chosen.id)).length;
-
-  const applySplit = (ids: readonly string[]) => {
-    const n = controller.splitRest(ids);
-    setNote(s.splitDone(n, ids.length));
-    setChoosing(false);
-  };
 
   return (
     <section aria-labelledby="screen-title" className="assign">
@@ -249,93 +185,179 @@ function AssignScreen(props: {
       <p className="assign__subtitle">{record.data.title}</p>
 
       <AssignNotices
-        status={status}
+        status={data.status}
         edited={edited}
         onEditedOk={() => setAcknowledged(history.length)}
-        failed={controller.failed}
-        tooLarge={controller.tooLarge}
+        problem={controller.problem}
       />
 
-      <div className="assign-sticky">
-        <div
-          ref={strip}
-          role="group"
-          aria-label={s.chooserLabel}
-          className="assign-strip"
-          data-testid="assign-strip"
-        >
-          {members.map((m) => (
-            <MemberChip
-              key={m.id}
-              name={m.name}
-              tone={tones.get(m.id) ?? 0}
-              aria-pressed={m.id === chosen.id}
-              aria-label={s.chooserMember(m.name, m.id === ctx.memberId)}
-              title={m.name}
-              onClick={() => setChosenId(m.id)}
-            />
-          ))}
-        </div>
-      </div>
-      <p className="assign__mode">{mine ? s.modeMine : s.modeFor(chosen.name)}</p>
+      <MemberStrip
+        members={members}
+        chosenId={chosen.id}
+        meId={ctx.memberId}
+        tones={tones}
+        onChoose={setChosenId}
+      />
+      <p className="assign__mode">
+        {chosen.id === ctx.memberId ? s.modeMine : s.modeFor(chosen.name)}
+      </p>
       <p className="field__hint">{s.modeHint}</p>
 
       <ul className="assign-lines" aria-label={t.common.receiptItems}>
-        {lines.map((line) => (
-          <LineRow
-            key={line.id}
-            line={line}
-            peek={storedPeekTarget(stored.pictures, line.position)}
-            currency={currency}
-            chosen={chosen}
-            members={members}
-            tones={tones}
-            open={openLine === line.id}
-            disabled={false}
-            onToggle={() => controller.toggle(line.id, chosen.id)}
-            onOpenChange={(open) => setOpenLine(open ? line.id : null)}
-            onWeight={(memberId, weight) => controller.setWeight(line.id, memberId, weight)}
-          />
-        ))}
+        {lines.map((line) => {
+          const peek = storedPeekTarget(stored.pictures, line.position);
+          return (
+            <LineRow
+              key={line.id}
+              line={line}
+              peek={peek === null ? null : <LinePeek target={peek} />}
+              currency={currency}
+              chosen={chosen}
+              members={members}
+              tones={tones}
+              open={openLine === line.id}
+              disabled={false}
+              onToggle={() => controller.toggle(line.id, chosen.id)}
+              onOpenChange={(open) => setOpenLine(open ? line.id : null)}
+              onWeight={(memberId, weight) => controller.setWeight(line.id, memberId, weight)}
+            />
+          );
+        })}
       </ul>
 
       <Extras inputs={inputs} view={view} currency={currency} nameOf={nameOf} />
 
-      <Totals view={view} currency={currency} nameOf={nameOf} tones={tones} listed={listed} />
+      <Totals
+        view={view}
+        currency={currency}
+        nameOf={nameOf}
+        tones={tones}
+        listed={new Set(members.map((m) => m.id))}
+      />
 
+      <AssignFooter
+        expenseId={expenseId}
+        controller={controller}
+        members={members}
+        everyone={data.everyone}
+        chosen={chosen}
+        mine={chosen.id === ctx.memberId}
+        lineCount={lines.length}
+        unassigned={view.unassigned.length}
+        onChosen={lines.filter((l) => l.assignees.some((a) => a.memberId === chosen.id)).length}
+      />
+    </section>
+  );
+}
+
+/**
+ * The member a tap is for. The strip scrolls sideways: the chosen member always sits in view, in
+ * the middle if it can.
+ */
+function MemberStrip(props: {
+  members: readonly AssignMember[];
+  chosenId: string;
+  meId: string;
+  tones: ReadonlyMap<string, number>;
+  onChoose: (memberId: string) => void;
+}) {
+  const s = t.receipt.assign;
+  const strip = useRef<HTMLDivElement>(null);
+  const { chosenId } = props;
+  const count = props.members.length;
+  // The chips are the strip's children, in the order of `members`.
+  const at = props.members.findIndex((m) => m.id === chosenId);
+  useEffect(() => {
+    const row = strip.current;
+    const on = row?.children.item(at);
+    if (row == null || !(on instanceof HTMLElement)) return;
+    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, [at, count]);
+  return (
+    <div className="assign-sticky">
+      <div
+        ref={strip}
+        role="group"
+        aria-label={s.chooserLabel}
+        className="assign-strip"
+        data-testid="assign-strip"
+      >
+        {props.members.map((m) => (
+          <MemberChip
+            key={m.id}
+            name={m.name}
+            tone={props.tones.get(m.id) ?? 0}
+            aria-pressed={m.id === chosenId}
+            aria-label={s.chooserMember(m.name, m.id === props.meId)}
+            title={m.name}
+            onClick={() => props.onChoose(m.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Split the rest (among everyone or the members picked), clear the chosen member, and the bar
+ * with the progress and Done.
+ */
+function AssignFooter(props: {
+  expenseId: string;
+  controller: AssignController;
+  members: readonly AssignMember[];
+  everyone: readonly string[];
+  chosen: AssignMember;
+  mine: boolean;
+  lineCount: number;
+  unassigned: number;
+  /** Lines the chosen member is on. */
+  onChosen: number;
+}) {
+  const s = t.receipt.assign;
+  const { controller, chosen } = props;
+  // The members picked for "Split the rest", while the picker is open.
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [note, setNote] = useState('');
+
+  const applySplit = (ids: readonly string[]) => {
+    const n = controller.splitRest(ids);
+    setNote(s.splitDone(n, ids.length));
+    setPicked(null);
+  };
+
+  return (
+    <>
       <div className="assign-actions">
         <button
           type="button"
           className="button button--secondary"
-          disabled={unassignedCount === 0}
-          aria-expanded={choosing}
-          onClick={() => {
-            setPicked(new Set(everyone));
-            setChoosing(!choosing);
-          }}
+          disabled={props.unassigned === 0}
+          aria-expanded={picked !== null}
+          onClick={() => setPicked(picked === null ? new Set(props.everyone) : null)}
         >
           {s.splitRestChoose}
         </button>
-        {unassignedCount === 0 ? <p className="field__hint">{s.splitRestNone}</p> : null}
-        {choosing ? (
+        {props.unassigned === 0 ? <p className="field__hint">{s.splitRestNone}</p> : null}
+        {picked === null ? null : (
           <SplitPicker
-            members={members}
-            picked={picked ?? new Set()}
+            members={props.members}
+            picked={picked}
             onChange={setPicked}
-            onApply={() => applySplit([...(picked ?? [])])}
-            onCancel={() => setChoosing(false)}
+            onApply={() => applySplit([...picked])}
+            onCancel={() => setPicked(null)}
           />
-        ) : null}
+        )}
         <button
           type="button"
           className="button button--secondary"
-          disabled={onChosen === 0}
+          disabled={props.onChosen === 0}
           onClick={() => {
             const n = controller.clearMember(chosen.id);
             setNote(s.clearDone(chosen.name, n));
           }}
         >
-          {mine ? s.clearMine : s.clearFor(chosen.name)}
+          {props.mine ? s.clearMine : s.clearFor(chosen.name)}
         </button>
         <p role="status" className="field__hint">
           {note}
@@ -345,24 +367,24 @@ function AssignScreen(props: {
 
       <div className="assign-bar">
         <span className="assign-bar__left" data-testid="assign-left">
-          {progressText(lines.length, unassignedCount)}
+          {progressText(props.lineCount, props.unassigned)}
         </span>
         {/* Nothing left to split: the count already says so, so the shortcut goes. */}
-        {unassignedCount === 0 ? null : (
+        {props.unassigned === 0 ? null : (
           <button
             type="button"
             className="button button--secondary assign-bar__split"
             aria-label={s.splitRest}
-            onClick={() => applySplit(everyone)}
+            onClick={() => applySplit(props.everyone)}
           >
             {t.common.splitTheRest}
           </button>
         )}
-        <UpLink className="button assign-bar__done" to={`/expenses/${expenseId}`}>
+        <UpLink className="button assign-bar__done" to={`/expenses/${props.expenseId}`}>
           {t.common.done}
         </UpLink>
       </div>
-    </section>
+    </>
   );
 }
 
@@ -390,8 +412,8 @@ function Extras(props: {
     <section aria-labelledby="assign-extras-title" className="assign-extras">
       <h2 id="assign-extras-title">{ownRule ? s.extrasHeadingFee : s.extrasHeading}</h2>
       <ul className="assign-extras__list">
-        {rows.map((r, i) => (
-          <li key={`${i}-${r.label}`} className="assign-extras__row">
+        {rows.map((r) => (
+          <li key={r.key} className="assign-extras__row">
             <span>{r.label}</span>
             <span>{r.text}</span>
           </li>

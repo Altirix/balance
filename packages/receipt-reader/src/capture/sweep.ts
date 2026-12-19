@@ -133,10 +133,14 @@ function leastNeeded(
   const unsure = kept.filter((f) => f.travel === null).sort((a, b) => a.time - b.time);
   let worst: SweepFrame | null = null;
   let gap = Number.POSITIVE_INFINITY;
-  const consider = (list: readonly SweepFrame[], at: (f: SweepFrame) => number, scale: number) => {
+  const consider = (
+    list: readonly SweepFrame[],
+    metric: (f: SweepFrame) => number,
+    scale: number,
+  ) => {
     for (let k = 1; k < list.length - 1; k += 1) {
       if (stay.has(list[k]!.id)) continue;
-      const g = (at(list[k + 1]!) - at(list[k - 1]!)) * scale;
+      const g = (metric(list[k + 1]!) - metric(list[k - 1]!)) * scale;
       // On a tie the less sharp one goes.
       if (g < gap || (g === gap && worst !== null && quality(list[k]!) < quality(worst))) {
         gap = g;
@@ -267,8 +271,9 @@ function sharpRange(
 export function stepSweep(state: SweepState, look: SweepLook, config: CaptureConfig): SweepStep {
   const now = look.time;
   const id = state.nextId;
-  const sure = look.paper && look.step !== null;
-  const travel = state.travel + (sure ? (look.step as number) : 0);
+  const step = look.paper ? look.step : null;
+  const sure = step !== null;
+  const travel = state.travel + (step ?? 0);
   const reach = Math.max(state.reach, travel);
   const recent = [
     ...state.recent.filter((r) => now - r.time <= 2_000),
@@ -396,15 +401,15 @@ function coverTravel(sure: readonly SweepFrame[], config: CaptureConfig): SweepF
   const top = sure[0]!.travel!;
   const bottom = sure[sure.length - 1]!.travel!;
   // The top: a frame at most a few rows below the highest one, so no row above is lost.
-  let at = pickSharp(
+  let current = pickSharp(
     sure.filter((f) => f.travel! <= top + config.sweepTopSlack),
     false,
     config,
   );
-  const chosen = [at];
-  while (at.travel! < bottom) {
-    at = nextFrame(sure, at.travel!, bottom, config);
-    chosen.push(at);
+  const chosen = [current];
+  while (current.travel! < bottom) {
+    current = nextFrame(sure, current.travel!, bottom, config);
+    chosen.push(current);
   }
   return chosen;
 }

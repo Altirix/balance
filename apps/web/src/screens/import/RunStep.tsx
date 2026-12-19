@@ -1,5 +1,5 @@
 import { Link } from '../../app/router';
-import { OPEN_LIMIT_CODE, type ImportCapacity, type RunOutcome } from '../../features/import';
+import { OPEN_LIMIT_CODE, type RunView } from '../../features/import';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
@@ -9,19 +9,6 @@ import { ProgressBar } from '../../components/ProgressBar';
 const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
 
 const s = t.splitwise.run;
-
-/** Where the sending stands. */
-export type RunView =
-  | { kind: 'running'; sent: number; total: number; resumed: boolean }
-  | {
-      kind: 'stopped';
-      outcome: Exclude<RunOutcome, 'done'>;
-      sent: number;
-      total: number;
-      refused: number;
-      code: string | null;
-      noRoom: ImportCapacity | null;
-    };
 
 type Stopped = Extract<RunView, { kind: 'stopped' }>;
 

@@ -335,8 +335,9 @@ describe('screenshots and tall pictures', () => {
       const s = strips[k] as { y0: number; y1: number };
       expect(s.y1 - s.y0).toBeLessThanOrEqual(150);
       expect(text(s.y1 - 1) && s.y1 < height && text(s.y1)).toBe(false);
-      if (k > 0) expect(s.y0).toBe(strips[k - 1]?.y1);
     }
+    // Each strip starts where the one before it ends.
+    for (let k = 1; k < strips.length; k += 1) expect(strips[k]?.y0).toBe(strips[k - 1]?.y1);
     // A picture with no blank row (a checkerboard) is cut at the most height.
     const solid = {
       width: 10,

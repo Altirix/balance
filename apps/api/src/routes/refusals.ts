@@ -36,10 +36,13 @@ const ACCESS: Record<AccessReason, [403 | 404 | 409, string, string]> = {
 };
 
 type ErrorClass<E> = abstract new (...args: never[]) => E;
-type Refusal = readonly [ErrorClass<Error>, (c: Context, err: never) => Response];
+/** The fixed response of one error class, or null for any other error. */
+type Refusal = (c: Context, err: unknown) => Response | null;
 
-const refusal = <E extends Error>(type: ErrorClass<E>, answer: (c: Context, err: E) => Response) =>
-  [type, answer] as Refusal;
+const refusal =
+  <E extends Error>(type: ErrorClass<E>, answer: (c: Context, err: E) => Response): Refusal =>
+  (c, err) =>
+    err instanceof type ? answer(c, err) : null;
 
 /**
  * Errors that a store or service throws on purpose, and the fixed response of each. `app.onError`
@@ -73,6 +76,9 @@ const REFUSALS: readonly Refusal[] = [
 
 /** The fixed response of a known refusal, or null. */
 export function refusalResponse(c: Context, err: unknown): Response | null {
-  const found = REFUSALS.find(([type]) => err instanceof type);
-  return found === undefined ? null : found[1](c, err as never);
+  for (const refuse of REFUSALS) {
+    const response = refuse(c, err);
+    if (response !== null) return response;
+  }
+  return null;
 }

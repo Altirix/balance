@@ -1,4 +1,4 @@
-import { distance, normalizeTaxRate } from '@balance/core';
+import { at, distance, normalizeTaxRate } from '@balance/core';
 import type { ScanDraft, ScanDraftItem } from '@balance/schema';
 import type { CompareField, CompareRow, CompareTotalsField } from './types';
 
@@ -106,8 +106,8 @@ class LineTable {
     this.named = new Uint8Array(n * m);
     for (let i = 0; i < n; i += 1) {
       for (let j = 0; j < m; j += 1) {
-        const a = as[i] as ScanDraftItem;
-        const b = bs[j] as ScanDraftItem;
+        const a = at(as, i);
+        const b = at(bs, j);
         const r = nameSimilarity(a.name, b.name);
         this.raw[i * m + j] = pairScore(a, b, r);
         this.named[i * m + j] = r >= NAME_FAR ? 1 : 0;
@@ -193,8 +193,8 @@ function compareRow(
   as: readonly ScanDraftItem[],
   bs: readonly ScanDraftItem[],
 ): CompareRow {
-  const a = p.a === null ? null : (as[p.a] as ScanDraftItem);
-  const b = p.b === null ? null : (bs[p.b] as ScanDraftItem);
+  const a = p.a === null ? null : at(as, p.a);
+  const b = p.b === null ? null : at(bs, p.b);
   if (a !== null && b !== null) {
     const fields = differingFields(a, b);
     return {

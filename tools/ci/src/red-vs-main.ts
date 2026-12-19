@@ -2,7 +2,8 @@
  * May a pull request merge past its red checks? Only when each failing check also fails on main
  * for the same screens, and the pull request touches none of them (docs/guide/developer-guide.md,
  * 10.9). This compares the pull request's latest CI run with main's latest finished one and says
- * "unrelated, safe to merge" or why not.
+ * "unrelated, safe to merge" or why not. A red or unfinished run of another workflow on the same
+ * commit (Database, Mutation (changed lines), CodeQL) is never safe: only CI's jobs are compared.
  *
  * Usage: pnpm ci:red-vs-main --pr <number> [--repo <owner>/<name>] [--report-only]
  *        pnpm ci:red-vs-main --run <run id> ...   (CI's own `red-vs-main` job)
@@ -51,11 +52,47 @@ export interface Finding {
 const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required']);
 
 /** Jobs whose failures follow another job's: judged with it, never on their own. */
-const FOLLOWERS = new Set(['design-compare', 'red-vs-main']);
+const FOLLOWERS = new Set(['design-compare', 'red-vs-main', 'CI result']);
 
 export const isFailed = (job: Job) => job.conclusion !== null && FAILED.has(job.conclusion);
 const isE2e = (name: string) => name.startsWith('e2e (');
 const isUnit = (name: string) => name.startsWith('unit (') || name === 'coverage';
+
+/** A run of any workflow on the pull request's commit. */
+export interface WorkflowRun {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+}
+
+/**
+ * The pull request's runs of workflows other than CI: each red or unfinished one is a finding
+ * that is never safe, since this tool compares CI's jobs only.
+ */
+export function judgeOtherWorkflows(runs: readonly WorkflowRun[]): Finding[] {
+  return runs
+    .filter((run) => run.name !== 'CI')
+    .flatMap((run): Finding[] => {
+      if (run.status !== 'completed')
+        return [
+          {
+            check: run.name,
+            ok: false,
+            why: `still running, try again when it is done: ${run.html_url}`,
+          },
+        ];
+      if (run.conclusion !== null && FAILED.has(run.conclusion))
+        return [
+          {
+            check: run.name,
+            ok: false,
+            why: `red, and only CI is compared with main: ${run.html_url}`,
+          },
+        ];
+      return [];
+    });
+}
 
 /** The failed unit tests in a Vitest log: its `FAIL  <file> > <name>` lines. */
 export function unitFailuresFromLog(log: string): string[] {
@@ -340,6 +377,22 @@ function toRun(value: unknown): Run {
   return { id, head_sha, html_url, conclusion, prNumbers };
 }
 
+function toWorkflowRun(value: unknown): WorkflowRun {
+  if (
+    !has(value, 'name') ||
+    !has(value, 'status') ||
+    !has(value, 'conclusion') ||
+    !has(value, 'html_url') ||
+    !isText(value.name) ||
+    !isText(value.status) ||
+    !isConclusion(value.conclusion) ||
+    !isText(value.html_url)
+  )
+    return wrongShape('a workflow run');
+  const { name, status, conclusion, html_url } = value;
+  return { name, status, conclusion, html_url };
+}
+
 function toJob(value: unknown): Job {
   if (
     !has(value, 'id') ||
@@ -387,6 +440,19 @@ function report(repo: string, jobs: Job[], wanted: (job: Job) => boolean): RunRe
     if (job.name === 'coverage') out.unit = unitFailuresFromLog(log);
   }
   return out;
+}
+
+/** Every workflow's latest run on the commit, by workflow name (a re-run replaces a run). */
+function otherRuns(repo: string, headSha: string): WorkflowRun[] {
+  const runs = listOf(
+    gh(`repos/${repo}/actions/runs?head_sha=${headSha}&event=pull_request&per_page=100`),
+    'workflow_runs',
+    toWorkflowRun,
+  );
+  const latest = new Map<string, WorkflowRun>();
+  // GitHub lists the newest run first.
+  for (const run of runs) if (!latest.has(run.name)) latest.set(run.name, run);
+  return [...latest.values()];
 }
 
 function jobsOf(repo: string, runId: number): Job[] {
@@ -467,11 +533,14 @@ function main(): void {
   const wanted = (j: Job) => (needsE2e && isE2e(j.name)) || (needsUnit && j.name === 'coverage');
   // Only the pull request's failed e2e jobs: a passing one has nothing to compare.
   const pr = report(repo, prJobs, (j) => wanted(j) && (!isE2e(j.name) || isFailed(j)));
-  const findings = judge(
-    pr,
-    report(repo, jobsOf(repo, base.id), wanted),
-    failing.length === 0 ? [] : changedFiles(repo, number),
-  );
+  const findings = [
+    ...judge(
+      pr,
+      report(repo, jobsOf(repo, base.id), wanted),
+      failing.length === 0 ? [] : changedFiles(repo, number),
+    ),
+    ...judgeOtherWorkflows(otherRuns(repo, run.head_sha)),
+  ];
   const markdown = reportMarkdown(
     findings,
     run.html_url,

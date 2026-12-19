@@ -25,7 +25,7 @@ import {
   settlementPayload,
   uid,
 } from '../projection/builders';
-import { codeOfFor } from '../support/errors';
+import { codeOfFor, thrownBy } from '../support/errors';
 
 const codeOf = codeOfFor(RosterError);
 
@@ -224,12 +224,8 @@ describe('setLeaveDate', () => {
   });
 
   it('puts the error on the member', () => {
-    try {
-      setLeaveDate([open('2026-01-01')], null, 'm1');
-      expect.unreachable();
-    } catch (error) {
-      expect((error as RosterError).memberId).toBe('m1');
-    }
+    const error = thrownBy(() => setLeaveDate([open('2026-01-01')], null, 'm1'), RosterError);
+    expect(error.memberId).toBe('m1');
   });
 
   it('never changes its input', () => {

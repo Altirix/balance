@@ -7,6 +7,7 @@ import {
   type Summary,
 } from '@balance/core';
 import { DEFAULT_CATEGORIES } from '@balance/schema';
+import { storedBudget, type BudgetTarget } from '../budget';
 import { formatAmount } from '../currency/format';
 import { rangeFor } from '../summary/dates';
 import { t } from '../../i18n';
@@ -16,6 +17,7 @@ import {
   isHiddenCategory,
   liveCategories,
   subcategoryCount,
+  type Who,
 } from '.';
 
 /*
@@ -33,6 +35,18 @@ export interface MonthBudgets {
   month: Summary;
   group: BudgetLine | null;
   byCategory: ReadonlyMap<string, BudgetLine>;
+}
+
+/** The stored budget of a category, or of the group when `categoryId` is null. */
+export function budgetTargetOf(
+  who: Who,
+  state: State,
+  budgets: MonthBudgets,
+  categoryId: string | null,
+): BudgetTarget {
+  const line = categoryId === null ? budgets.group : budgets.byCategory.get(categoryId);
+  const record = line == null ? null : (state.budgets[line.budgetId] ?? null);
+  return storedBudget(who, categoryId, record);
 }
 
 export function monthBudgets(state: State, today: string): MonthBudgets {

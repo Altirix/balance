@@ -1,3 +1,4 @@
+import { keysOf } from './lookup';
 import {
   MAX_PAYMENT_HANDLE_LENGTH,
   MAX_PAYMENT_LINK_NOTE_LENGTH,
@@ -95,7 +96,7 @@ export const PROVIDERS: Readonly<Record<PaymentProvider, ProviderConfig>> = {
 };
 
 /** The providers in the order the app lists them. */
-export const PROVIDER_ORDER = Object.keys(PROVIDERS) as PaymentProvider[];
+export const PROVIDER_ORDER = keysOf(PROVIDERS);
 
 /** EPC069-12 field limits, and the longest IBAN the standard allows. */
 const EPC_NAME_MAX = 70;

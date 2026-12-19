@@ -79,8 +79,8 @@ describe('item split properties', () => {
             it.assignees.filter((a) => a.weight > 0).map((a) => a.member_id),
           ),
         );
-        for (const s of sharesOf(r)) {
-          if (!carried.has(s.member_id)) expect(s.amount).toBe(0);
+        for (const s of sharesOf(r).filter((x) => !carried.has(x.member_id))) {
+          expect(s.amount).toBe(0);
         }
       }),
       fcParams(),
@@ -215,26 +215,25 @@ describe('item split properties', () => {
         const split = itemSplit(r.inputs);
         const memberIds = r.inputs.items.flatMap((i) => i.assignees.map((a) => a.member_id));
         const outcome = itemShareOutcome(total, r.inputs, { memberIds });
-        if (isOpenReceipt(split)) {
-          expect(outcome).toMatchObject({
-            kind: 'open',
-            receiptError: openReceiptError(total, r.inputs),
-          });
-          return;
-        }
-        let expected: ReturnType<typeof computeShares> | SplitError;
-        try {
-          expected = computeShares(total, split, { memberIds });
-        } catch (error) {
-          if (!(error instanceof SplitError)) throw error;
-          expected = error;
-        }
-        if (expected instanceof SplitError) {
-          expect(outcome.kind).toBe('invalid');
-          if (outcome.kind === 'invalid') expect(outcome.error.message).toBe(expected.message);
-        } else {
-          expect(outcome).toEqual({ kind: 'counted', lines: expected });
-        }
+        // The outcome without the open issue, and with the message of an error.
+        const seen = (() => {
+          if (outcome.kind === 'open') return { kind: 'open', receiptError: outcome.receiptError };
+          if (outcome.kind === 'invalid')
+            return { kind: 'invalid', message: outcome.error.message };
+          return outcome;
+        })();
+        const expected = (() => {
+          if (isOpenReceipt(split)) {
+            return { kind: 'open', receiptError: openReceiptError(total, r.inputs) };
+          }
+          try {
+            return { kind: 'counted', lines: computeShares(total, split, { memberIds }) };
+          } catch (error) {
+            if (!(error instanceof SplitError)) throw error;
+            return { kind: 'invalid', message: error.message };
+          }
+        })();
+        expect(seen).toEqual(expected);
       }),
       fcParams(),
     );

@@ -1,6 +1,6 @@
 import { FxError, parseRate } from '@balance/core';
 import { CURRENCIES, IsoDate, isKnownCurrency } from '@balance/schema';
-import { FX_BLEND_SOURCE, utcDate } from '@balance/api/store';
+import { FX_BLEND_SOURCE, readResponseCapped, utcDate } from '@balance/api/store';
 import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 
@@ -94,26 +94,9 @@ function isObject(v: unknown): v is Obj {
 
 /** Reads a body as text, at most `max` bytes. Throws TOO_LARGE past that. */
 async function readBounded(res: Response, max: number): Promise<string> {
-  const declared = Number(res.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > max) {
-    await res.body?.cancel().catch(() => undefined);
-    throw new RateProviderError('TOO_LARGE');
-  }
-  if (res.body === null) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      throw new RateProviderError('TOO_LARGE');
-    }
-    chunks.push(value);
-  }
-  return decodeUtf8(Buffer.concat(chunks));
+  const bytes = await readResponseCapped(res, max);
+  if (bytes === null) throw new RateProviderError('TOO_LARGE');
+  return decodeUtf8(bytes);
 }
 
 /** The body as UTF-8 text. Bytes that are not UTF-8 are a broken answer, not a network fault. */
@@ -277,9 +260,10 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
    */
   function toDays(body: unknown): Days {
     if (!Array.isArray(body)) throw new RateProviderError('BAD_RESPONSE');
+    const records: readonly unknown[] = body;
     const today = utcDate(now());
     const days: Days = new Map();
-    for (const raw of body as unknown[]) {
+    for (const raw of records) {
       const record = checkedRecord(raw, today);
       const quotes = days.get(record.date) ?? new Map<string, string>();
       days.set(record.date, quotes);
@@ -350,11 +334,11 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
       const when: When = date === 'latest' ? { latest: true } : { date };
       const days = await reference(when);
       // One day is wanted: the newest the answer holds.
-      const newest = [...days.keys()].sort().at(-1);
-      if (newest === undefined) throw new RateProviderError('BAD_RESPONSE');
+      const newestDay = [...days].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).at(-1);
+      if (newestDay === undefined) throw new RateProviderError('BAD_RESPONSE');
+      const [newest, quotes] = newestDay;
       // A dated request is answered with that day or an earlier one, never a later one.
       if (date !== 'latest' && newest > date) throw new RateProviderError('BAD_RESPONSE');
-      const quotes = days.get(newest) as Map<string, string>;
       const extra = (await blended(when, new Map([[newest, quotes]]))).get(newest);
       return snapshotOf(newest, quotes, extra);
     },
@@ -372,9 +356,9 @@ export function createFrankfurterProvider(options: FrankfurterOptions = {}): Rat
         else if (date > to) throw new RateProviderError('BAD_RESPONSE');
       }
       const extra = await blended(when, days);
-      return [...days.keys()].sort().map((date) => {
-        return snapshotOf(date, days.get(date) as Map<string, string>, extra.get(date));
-      });
+      return [...days]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([date, quotes]) => snapshotOf(date, quotes, extra.get(date)));
     },
   };
 }

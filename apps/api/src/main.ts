@@ -8,7 +8,7 @@ import { makeLog } from './log';
 import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
 import { scanLimitIssues, scanProviderOf } from './scan/config';
 import { createScanService } from './scan/service';
-import { logUnhandledError } from './security/safe-error';
+import { logUnhandledError, safeErrorLabel } from './security/safe-error';
 import { createPgHeadListener } from './sync/head-listener';
 import { createStreamHub, streamSettings } from './sync/stream-hub';
 import { createObjectStorage } from './storage/config';
@@ -130,7 +130,9 @@ async function main(): Promise<void> {
     const timer = setTimeout(() => process.exit(1), 10_000);
     timer.unref();
     // Open streams would keep the server from closing. End them first; devices reconnect.
-    void streamHub.close();
+    streamHub
+      .close()
+      .catch((err: unknown) => log('error', `stream close failed: ${safeErrorLabel(err)}`));
     scan?.close();
     server.close((err) => {
       dbClient.close().then(

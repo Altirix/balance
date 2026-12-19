@@ -310,7 +310,8 @@ A pull request runs only the checks that are fast or that its changes can break.
 | Dead code | `pnpm knip` | A file or a dependency is not used. Unused exports are warnings. |
 | Changed-line coverage | `pnpm --filter @balance/tools-ci diff-coverage coverage/lcov.info origin/main` | Under 80% of the code lines the pull request changes are covered (`tools/ci/diff-coverage.config.json`). |
 | Duplication | `pnpm duplication` | More than 1% of the source lines are copies (`.jscpd.json`). |
-| Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). |
+| Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). A screen loads the data layer (section 10.10). |
+| The six rules | `pnpm rules:check` | A ratchet rises above the base, or a source file has no area or two (section 10.10). |
 | Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
 | Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
 | Bundle size | `pnpm --filter @balance/tools-ci bundle-size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`; a warning from 90% does not fail), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
@@ -514,7 +515,32 @@ pnpm does not install a version published less than a day ago (`minimumReleaseAg
 
 At release, Trivy scans the three images and fails on a high or critical vulnerability that has a fix. It also writes an SBOM of each image. gitleaks reads every commit, and lychee checks the links of the docs (a warning only, in the job summary).
 
+The Deploy smoke workflow (`.github/workflows/deploy-smoke.yml`) starts the stack of `deploy/compose.yaml` from the commit. It runs nightly on `main` and in each release, never on a pull request. Its script, `tools/ci/deploy-smoke.sh`, checks these:
+
+| Part | Check |
+|---|---|
+| Start | Preflight refuses the example passwords. Every service gets healthy, and every one-shot service exits 0. |
+| Edge, through Caddy | The health route, the CSP, the cache headers, no `Alt-Svc`, and the 3 MB body limit. |
+| Database | The API and the worker connect as the app role, which is no superuser. |
+| Operator tool | `groups create` works in the `api` container. |
+ Run it on your own machine with Docker and nothing on ports 80 and 443: `tools/ci/deploy-smoke.sh`. It refuses to start when `config/*.env` exists.
+
+The Caddy of the web image is a Go module, `deploy/caddy/go.mod` and `go.sum`. Dependabot updates it like the audit tools.
+
+All workflow jobs run on GitHub's runners. Never add a self-hosted runner to this repository. The repository is public, and a pull request from a fork can point any workflow's `runs-on` at it.
+
 ### 10.9 Merging past red checks
+
+The ruleset of `main` requires four checks:
+
+| Check | Workflow |
+|---|---|
+| `CI result` | CI: fails when any job of `ci.yml` failed |
+| `postgres` | Database |
+| `mutation-changed` | Mutation (changed lines) |
+| `analyze` | CodeQL |
+
+[claude/reviews/required-checks.md](../../claude/reviews/required-checks.md) has the commands that set them, and their rollback. Database and Mutation (changed lines) start on every pull request. When the pull request changes nothing they check, they skip their work and pass.
 
 A pull request merges when its checks are green. It may merge past a red check only when both of these hold:
 
@@ -527,7 +553,7 @@ Do not judge this by eye. When CI is red on a pull request, the `red-vs-main` jo
 pnpm ci:red-vs-main --pr <number>
 ```
 
-It exits 0 when every red check is unrelated and 1 when one is not. While the run is still going it exits 2. A check counts as unrelated only when:
+It exits 0 when every red check is unrelated and 1 when one is not. While the run is still going it exits 2. It compares the jobs of the CI workflow only. A red or unfinished run of another workflow on the same commit is always "not safe". The `red-vs-main` job runs the pull request's own copy of the tool. So its verdict is advice for the person who merges, not a gate. A check counts as unrelated only when:
 
 | Check | Unrelated when |
 |---|---|
@@ -536,6 +562,29 @@ It exits 0 when every red check is unrelated and 1 when one is not. While the ru
 | Any other job | Never: `check`, `boards` and `audit` have no screens to compare. Fix them. |
 
 The e2e jobs print their failed tests and steps as one line of JSON, `E2E_FAILURES [...]` (`tests/e2e/support/failure-reporter.ts`, CI only). A run from before that line existed cannot be compared, so the verdict is "not safe".
+
+### 10.10 The six rules and their ratchets
+
+The six rules of 0.6 are listed in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-six-rules), with their commands. CI runs `pnpm rules:check --base HEAD^1` beside lint in the `check` job. It takes about 10 seconds. The code is in `tools/ci/src/rules`, with tests in `tools/ci/test/rules-*.test.ts`.
+
+| Check | Compares | Fails when |
+|---|---|---|
+| Lint ratchet | Per rule: `eslint-suppressions.json` entries plus inline `eslint-disable` comments, now and on the base | Any rule rises. The error names the files where it rose. |
+| Duplication ratchet | jscpd clones and duplicated lines, now and on the base, both with today's `.jscpd.json` | Either rises. The error names the new copies. |
+| One-offs ratchet | The `oneOffs` list of `docs/design/parts.json`, now and on the base | The list grows. |
+| Screen boundary | `screens-no-data-layer` and `features-never-import-screens` in `.dependency-cruiser.mjs` | A screen or component loads the data layer at run time, outside the known list. |
+| Boundary ratchet | `tools/ci/depcruise-known-violations.json`, now and on the base | The list gains an entry. |
+| Area map | Each file of `apps/*/src`, `packages/*/src` and `tools/*/src` against `areas.json` | A file has no area, or two. |
+
+The base is the commit the change goes onto. CI passes `HEAD^1`, the base of the merge commit. Locally it is the merge base with `origin/main`. When that commit is not in the checkout, each ratchet compares with `tools/ci/rules-baseline.json` and warns.
+
+Stale bookkeeping warns and never fails:
+
+- A count in `tools/ci/rules-baseline.json` above today's count. Run `pnpm rules:baseline`, which only lowers counts.
+- A known boundary breach that is fixed. `pnpm depcruise` names it. Run `pnpm depcruise:baseline`, which only drops fixed entries.
+- A glob in `areas.json` that matches no file. Remove it.
+
+The known boundary list holds the breaches from before the rule. Fixing them is the pass 2 target, so the list should end empty.
 
 ## 11. Making a release
 
@@ -549,13 +598,14 @@ The version is a number such as `0.2`, `0.2.1`, or `0.2.0-rc.1` for a pre-releas
 
 The `version` job stops the run at once when the run is not on `main`, the notes file is missing, or the tag already exists.
 
-Pushing a `v*` tag yourself still works: the run then checks and releases that tag's commit.
+Pushing a `v*` tag yourself still works for a commit on `main`: the run checks and releases that commit. The `version` job stops a tag on any other commit. A `v*` tag never moves and is never deleted. The tag ruleset is in [claude/reviews/required-checks.md](../../claude/reviews/required-checks.md).
 
 | Job | What it does |
 |---|---|
-| `version` | Reads the version (from the input or the pushed tag) and checks its format, the notes file and that the tag is new. |
+| `version` | Reads the version (from the input or the pushed tag) and checks its format, the notes file, that the tag is new, and that a pushed tag's commit is on `main`. |
 | `ci` | Runs every job of the CI workflow, with both themes of spec 49 and the board pictures check. |
 | `database` | Runs the Database workflow: migrations on Postgres 17 and 19, and the major upgrade. |
+| `deploy-smoke` | Runs the Deploy smoke workflow: builds the images, starts the compose stack and checks it (section 10.8). |
 | `mutation` | Runs every mutation shard of section 10.4 (`stryker.shards.json`) at the same time. |
 | `lighthouse` | Builds the web app and packs it. Runs Lighthouse three times on the start page and on Create group. Budgets are in `lighthouserc.json`. |
 | `images` | Builds the `api`, `worker` and `web` images of `deploy/Dockerfile` and saves each one as a file. Nothing is pushed to a registry. Scans each image with Trivy and writes its SBOM (section 10.8). |
@@ -574,29 +624,34 @@ The release notes are `docs/releases/<version>.md`, then the list of pull reques
 | `licences-<version>.md` | The licence of each production dependency. |
 | `SHA256SUMS-<version>.txt` | The checksum of each file. |
 
-Each file also has a signed build provenance attestation. `gh attestation verify <file> --repo Altirix/balance` shows that the Release workflow of this repository built it.
+Each file also has a signed build provenance attestation. This shows that the Release workflow of this repository built it, on `main`:
+
+```bash
+gh attestation verify <file> --repo Altirix/balance \
+  --signer-workflow Altirix/balance/.github/workflows/release.yml --source-ref refs/heads/main
+```
+
+`--repo` alone accepts a file that any workflow of the repository signed, on any branch. A release from a pushed tag was built on the tag: use `--source-ref refs/tags/v<version>` for it.
 
 After the run, the Badges workflow updates the mutation and Lighthouse badges of the README.
 
-After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs`, `pnpm design:parts` and `pnpm design:boards`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). CI does not start on that pull request by itself, because the workflow's token opened it. It holds pictures only.
+After the release, the `screenshots` job runs the Design pictures workflow (`.github/workflows/design-pictures.yml`) on `main`: it takes every picture in `docs/design` again (`pnpm design:docs`, `pnpm design:parts` and `pnpm design:boards`), uploads them as the `design-pictures` artifact and, when a picture changed, opens a pull request named "Design pictures after vX". Run that workflow by hand (Actions, Design pictures, Run workflow) to retake the pictures from any branch for review. Opening the pull request needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General). With it on, any workflow job that has `pull-requests: write` can also approve a pull request. That does no harm while `main` asks for no approval. Turn the setting off before the ruleset asks for one. No check starts on that pull request by itself, because the workflow's token opened it. Close and reopen it once to start the checks that `main` requires. It holds pictures only.
 
 When a check fails, no release and no tag are made. Fix it on `main` and run the workflow again with the same version. A tag that exists never moves: a fix after a release ships as the next patch version.
 
 To run every check with no release, run the workflow with the version left empty, on any branch. The reports and the built files are artifacts of the run.
 
-### 11.1 A faster machine for mutation testing
+### 11.1 Mutation testing on your own machine
 
-The mutation jobs can run on your own machine. Every other job stays on GitHub's runners. Only people with write access can start the Release workflow, so pull request code never runs there.
+The mutation jobs of a release run on GitHub's runners, like every other job. A self-hosted runner is not offered for them. The repository is public. A runner registered to it takes any job whose `runs-on` names its labels. That includes the job of a fork's pull request that edits a workflow. GitHub cannot limit a runner of a personal repository to the Release workflow.
 
-| Step | What to do |
-|---|---|
-| 1 | In the repository settings, open Actions, then Runners, then New self-hosted runner. Follow its steps on a Linux machine with Node 22 and Git. |
-| 2 | Give the runner the extra label `balance-release`. |
-| 3 | For more shards at the same time, add more runners with the same label. One runner runs one shard at a time. |
-| 4 | Add the repository variable `RELEASE_RUNNER_LABELS` with the value `["self-hosted", "balance-release"]`. |
-| 5 | With several runners on one machine, add the variable `RELEASE_STRYKER_CONCURRENCY`: the cores divided by the runners. |
+To see the mutation results sooner, run a shard on your own machine. The shard names are in `stryker.shards.json`:
 
-Delete `RELEASE_RUNNER_LABELS` to go back to GitHub's runners. A release then waits for no machine of yours.
+```bash
+STRYKER_SHARD=<shard> pnpm mutation
+```
+
+The report is in `reports/mutation`. `STRYKER_CONCURRENCY` sets the test runners (default: one per core, less one). On GitHub's runners the repository variable `RELEASE_STRYKER_CONCURRENCY` sets the same.
 
 After you publish, bump the pinned commit in [Altirix/nix-packages](https://github.com/Altirix/nix-packages), as its `balance/README.md` says.
 

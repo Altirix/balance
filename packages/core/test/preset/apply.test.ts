@@ -1,6 +1,6 @@
 import type { PresetCreatedPayload } from '@balance/schema';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { applyPreset, validatePreset } from '../../src/index';
 import { mid } from '../split/helpers';
 
@@ -244,11 +244,9 @@ describe('applyPreset properties', () => {
     fc.assert(
       fc.property(presetArb, amountArb, activeArb, (preset, amount, active) => {
         const r = applyPreset(preset, amount, 'EUR', active);
-        expect(r.ok).toBe(true);
-        if (r.ok) {
-          expect(r.shares.reduce((a, s) => a + s.amount, 0)).toBe(amount);
-          expect(r.shares.every((s) => active.includes(s.member_id))).toBe(true);
-        }
+        assert(r.ok, 'the preset applies');
+        expect(r.shares.reduce((a, s) => a + s.amount, 0)).toBe(amount);
+        expect(r.shares.every((s) => active.includes(s.member_id))).toBe(true);
       }),
     );
   });

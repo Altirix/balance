@@ -7,6 +7,7 @@ import { FX_BLEND_SOURCE, fxRates } from '../db/schema/fx-rates';
 import { errorBody } from '../http/errors';
 import { toIssues } from '../http/request';
 import type { RateLimits } from '../security/rate-limit';
+import { declareAccess } from '../auth/access';
 
 const RATES_PATH = '/rates';
 
@@ -41,7 +42,7 @@ function matches(header: string | undefined, etag: string): boolean {
 export function rateRoutes(db: Database, limits: Pick<RateLimits, 'rates'>): Hono {
   const routes = new Hono();
 
-  routes.get(RATES_PATH, limits.rates, async (c) => {
+  routes.get(RATES_PATH, declareAccess('public', limits.rates), async (c) => {
     const query = RatesQuery.safeParse(c.req.query());
     if (!query.success) {
       return c.json(errorBody('invalid_request', 'Query is invalid.', toIssues(query.error)), 400);

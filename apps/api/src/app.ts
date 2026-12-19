@@ -1,5 +1,5 @@
 import { DATA_REJECTED_CODE } from '@balance/schema';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig, type PasskeyConfig } from './config';
@@ -19,6 +19,7 @@ import { rateRoutes } from './routes/rates';
 import { demoRoutes, type DemoSwitch } from './routes/demo';
 import { demoQuota } from './demo/reset';
 import { scanRoutes, SCAN_PATH } from './routes/scan';
+import { declareAccess } from './auth/access';
 import { sameOriginOnly } from './security/cors';
 import { createInstanceGuard } from './security/instance';
 import { createRateLimits, type RateLimits } from './security/rate-limit';
@@ -136,7 +137,8 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const nowDate = dateClock(deps.now);
 
-  app.use('*', sameOriginOnly());
+  // The passkey origin is the public origin of the site, when accounts are on.
+  app.use('*', sameOriginOnly(deps.passkey?.origin ?? null));
 
   app.use('*', async (c, next) => {
     await next();
@@ -156,15 +158,17 @@ export function createApp(deps: AppDeps): Hono {
   // any route.
   const uploadPath = routePattern(ATTACHMENT_PATH);
   const scanUploadPath = routePattern(SCAN_PATH);
-  app.use('*', (c, next) =>
+  const bodyLimitUnlessUpload: MiddlewareHandler = (c, next) =>
     (c.req.method === 'PUT' && uploadPath.test(c.req.path)) ||
     (c.req.method === 'POST' && scanUploadPath.test(c.req.path))
       ? next()
-      : jsonBodyLimit(c, next),
-  );
+      : jsonBodyLimit(c, next);
+  app.use('*', bodyLimitUnlessUpload);
 
   const v1 = new Hono();
-  v1.get('/healthz', (c) => c.json({ status: 'ok', version: config.version }));
+  v1.get('/healthz', declareAccess('public'), (c) =>
+    c.json({ status: 'ok', version: config.version }),
+  );
   // The failed-auth budget lives in `groupAuth`: it charges only requests that fail auth, so a
   // valid token is never refused by it (F3). The health check has no auth and no budget.
   v1.route(

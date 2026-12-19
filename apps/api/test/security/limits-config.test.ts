@@ -20,6 +20,9 @@ describe('limits file', () => {
     delete base.rate.pinCheckPerIp;
     delete base.rate.pinHashSlots;
     delete base.rate.ratesPerIp;
+    delete base.rate.accountCreateGlobal;
+    delete base.rate.accountSessionPerAccount;
+    delete base.rate.accountSessionPerIp;
     delete base.quota.maxInstanceGroups;
     delete base.quota.maxInstanceStorageBytes;
     delete base.quota.maxInstanceAttachmentBytes;

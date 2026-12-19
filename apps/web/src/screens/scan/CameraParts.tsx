@@ -137,7 +137,12 @@ export function CameraControls({
   return (
     <div className="scan-camera__controls">
       {sweeping ? (
-        <SweepButton scanner={scanner} full={full} />
+        <SweepButton
+          phase={phase}
+          off={scanner.status !== 'live' || full}
+          onStart={scanner.startSweep}
+          onFinish={scanner.finishSweep}
+        />
       ) : (
         <button
           type="button"
@@ -172,15 +177,21 @@ export function CameraControls({
   );
 }
 
-function SweepButton({ scanner, full }: { scanner: ScannerView; full: boolean }) {
-  const phase = scanner.sweep.phase;
+/** Start a sweep, or Done while one runs. `off`: no start (no live camera, or no room). */
+function SweepButton(props: {
+  phase: ScannerView['sweep']['phase'];
+  off: boolean;
+  onStart: () => void;
+  onFinish: () => void;
+}) {
+  const { phase } = props;
   if (phase === 'ready') {
     return (
       <button
         type="button"
         className="button scan-camera__shutter"
-        onClick={scanner.startSweep}
-        disabled={scanner.status !== 'live' || full}
+        onClick={props.onStart}
+        disabled={props.off}
       >
         {c.sweep.start}
       </button>
@@ -190,7 +201,7 @@ function SweepButton({ scanner, full }: { scanner: ScannerView; full: boolean })
     <button
       type="button"
       className="button scan-camera__shutter"
-      onClick={scanner.finishSweep}
+      onClick={props.onFinish}
       disabled={phase !== 'recording'}
     >
       {t.common.done}
@@ -306,10 +317,12 @@ export function DetailsPanel(props: {
   const rows =
     details === null
       ? []
-      : (Object.keys(d.labels) as (keyof typeof d.labels)[]).flatMap((k) => {
-          const v = detailValue(details[k]);
-          return v === null ? [] : [[k, v] as const];
-        });
+      : Object.keys(d.labels)
+          .filter((k): k is keyof typeof d.labels => Object.hasOwn(d.labels, k))
+          .flatMap((k) => {
+            const v = detailValue(details[k]);
+            return v === null ? [] : [[k, v] as const];
+          });
   return (
     <div className="scan-camera__details">
       <button

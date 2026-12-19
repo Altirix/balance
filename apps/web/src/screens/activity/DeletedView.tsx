@@ -1,12 +1,10 @@
 import '../../styles/activity.css';
 import '../../styles/expenses.css';
-import { revisionsOf } from '@balance/core';
 import { useNavigate, useParams } from '../../app/router';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { useGroupSession } from '../../group/session';
-import { useActivity } from '../../features/activity';
-import { entityTypeIn } from '../../features/activity/lines';
+import { deletedItemOf, useGroupActivity } from '../../features/activity';
+import { navigateUp } from '../../features/navigation/up';
 import { DeletedItem } from './DeletedItem';
 
 /**
@@ -17,26 +15,21 @@ export function DeletedView() {
   const { entityId = '' } = useParams();
   const navigate = useNavigate();
   const d = t.activity.deleted;
-  const session = useGroupSession();
-  const ready = session.status === 'ready';
-  const model = useActivity(
-    ready ? session.group.group_id : undefined,
-    ready ? session.memberId : undefined,
-  );
+  const { model } = useGroupActivity();
   if (model === undefined) return null;
-  const type = entityTypeIn(model.state, entityId);
-  const found = revisionsOf(model.state, entityId).length > 0 && type !== null;
-  const title = !found
-    ? d.notFoundTitle
-    : type === 'expense'
-      ? d.kindExpense
-      : type === 'settlement'
-        ? d.kindPayment
-        : d.kindOther;
+  const type = deletedItemOf(model, entityId)?.type ?? null;
+  const title =
+    type === null
+      ? d.notFoundTitle
+      : type === 'expense'
+        ? d.kindExpense
+        : type === 'settlement'
+          ? d.kindPayment
+          : d.kindOther;
   return (
     <section aria-labelledby="deleted-title" className="expense-detail">
       <PageHeader title={title} plainTitle backTo="/activity" backLabel={d.back} />
-      <DeletedItem entityId={entityId} onRestored={() => void navigate('/activity')} />
+      <DeletedItem entityId={entityId} onRestored={() => navigateUp(navigate, '/activity')} />
     </section>
   );
 }

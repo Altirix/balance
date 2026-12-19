@@ -32,9 +32,13 @@ export function useSize(blob: Blob | null, known: Size | null) {
     let live = true;
     // Held only while the viewer shows it: closing the viewer lets the decode go.
     const release = holdPicture(blob);
-    void pictureBitmap(blob).then((b) => {
-      if (live && b !== null) setSize({ width: b.width, height: b.height });
-    });
+    // `pictureBitmap` never rejects: a picture that does not decode is null.
+    pictureBitmap(blob).then(
+      (b) => {
+        if (live && b !== null) setSize({ width: b.width, height: b.height });
+      },
+      () => undefined,
+    );
     return () => {
       live = false;
       release();
@@ -77,12 +81,10 @@ export function useMadePictures(
     const next = todo.find((p) => p.key === currentKey) ?? todo[0];
     if (next?.make === undefined) return;
     setMade((m) => ({ ...m, [next.key]: 'loading' }));
-    void next
-      .make()
-      .catch(() => null)
-      .then((out) => {
-        if (mounted.current) setMade((m) => ({ ...m, [next.key]: out }));
-      });
+    const done = (out: Processed) => {
+      if (mounted.current) setMade((m) => ({ ...m, [next.key]: out }));
+    };
+    next.make().then(done, () => done(null));
   }, [photos, currentKey, made, busy]);
   return processedOf;
 }
@@ -142,7 +144,8 @@ export function usePanZoom(
   };
   const pointers: PanZoom['pointers'] = {
     onPointerDown: (event) => {
-      if ((event.target as Element).closest('rect[role="button"]') !== null) return;
+      const { target } = event;
+      if (target instanceof Element && target.closest('rect[role="button"]') !== null) return;
       held.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       event.currentTarget.setPointerCapture?.(event.pointerId);
     },

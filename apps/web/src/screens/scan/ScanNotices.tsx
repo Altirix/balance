@@ -10,6 +10,7 @@ import {
 import type { KeepSummary } from '../../features/scan/save';
 import { warningText } from './review-text';
 import { Notice } from '../../components/Notice';
+import { keyed, textKey } from './keyed';
 
 /* The notes and warnings under the Scanned receipt cards. They only show the state. */
 
@@ -39,8 +40,8 @@ export function DeviceCheck({ state }: { state: ReviewState }) {
         <>
           <p className="field__hint">{r.checkHint}</p>
           <ul className="scan-warnings">
-            {state.checkLines.map((text, i) => (
-              <li key={`${i}-${text}`} className="scan-warning">
+            {keyed(state.checkLines, textKey).map(({ key, item: text }) => (
+              <li key={key} className="scan-warning">
                 {text}
               </li>
             ))}
@@ -63,13 +64,13 @@ export function Warnings({
 }) {
   // The tax and count checks are run again on every edit and shown from there.
   const shown = items.filter(
-    (w) => warningPlace(w) === place && !(LIVE_TAX_WARNINGS as readonly string[]).includes(w.code),
+    (w) => warningPlace(w) === place && !LIVE_TAX_WARNINGS.some((code) => code === w.code),
   );
   if (shown.length === 0) return null;
   return (
     <ul className="scan-warnings">
-      {shown.map((w, i) => (
-        <li key={`${w.code}-${i}`} className="scan-warning">
+      {keyed(shown, (w) => w.code).map(({ key, item: w }) => (
+        <li key={key} className="scan-warning">
           <span className="scan-warning__prefix">{t.scan.warningPrefix}</span>{' '}
           {warningText(w, currency)}
         </li>

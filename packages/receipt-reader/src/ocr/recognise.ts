@@ -3,6 +3,7 @@
  * text box, the greedy CTC decoding of its output, the class list of a dictionary, and the
  * spaces put back where the recogniser dropped them. Pure.
  */
+import { at } from '@balance/core';
 import type { RotatedBox } from './geometry';
 import { addBilinear, type OcrPicture } from './picture';
 
@@ -95,17 +96,17 @@ export function spaceByGaps(decoded: CtcText, factor = 1.6): string {
   const gaps: number[] = [];
   for (let i = 1; i < chars.length; i += 1) {
     if (chars[i] !== ' ' && chars[i - 1] !== ' ')
-      gaps.push((decoded.positions[i] as number) - (decoded.positions[i - 1] as number));
+      gaps.push(at(decoded.positions, i) - at(decoded.positions, i - 1));
   }
   if (gaps.length < 2) return decoded.text;
   const sorted = [...gaps].sort((a, b) => a - b);
-  const pitch = sorted[Math.floor(sorted.length / 2)] as number;
+  const pitch = at(sorted, Math.floor(sorted.length / 2));
   if (pitch <= 0) return decoded.text;
-  let out = chars[0] as string;
+  let out = at(chars, 0);
   for (let i = 1; i < chars.length; i += 1) {
-    const gap = (decoded.positions[i] as number) - (decoded.positions[i - 1] as number);
+    const gap = at(decoded.positions, i) - at(decoded.positions, i - 1);
     if (chars[i] !== ' ' && chars[i - 1] !== ' ' && gap > pitch * factor) out += ' ';
-    out += chars[i] as string;
+    out += at(chars, i);
   }
   return out;
 }
@@ -138,8 +139,7 @@ export function cutStrip(
       sample.fill(0);
       addBilinear(pic, box.cx + su * ux - sv * uy - 0.5, box.cy + su * uy + sv * ux - 0.5, sample);
       for (let k = 0; k < 3; k += 1) {
-        out[outOffset + k * plane + v * planeWidth + u] =
-          (sample[source[k] as number] as number) / 127.5 - 1;
+        out[outOffset + k * plane + v * planeWidth + u] = at(sample, at(source, k)) / 127.5 - 1;
       }
     }
   }

@@ -2,6 +2,7 @@
  * Pictures for the models of the device reader (D33): grey or RGB bytes, and the bilinear
  * sampling that the detector input and the recogniser strips use. Pure.
  */
+import { at } from '@balance/core';
 import type { GreyImage } from '../text/image';
 
 /** Pixels of a picture for the models: 1 (grey) or 3 (RGB) channels, row major, interleaved. */
@@ -43,10 +44,9 @@ export function addBilinear(pic: OcrPicture, x: number, y: number, acc: Float64A
   const bottomLeft = (y1 * width + x0) * channels;
   const bottomRight = (y1 * width + x1) * channels;
   for (let c = 0; c < channels; c += 1) {
-    const top = (data[topLeft + c] as number) * (1 - fx) + (data[topRight + c] as number) * fx;
-    const bottom =
-      (data[bottomLeft + c] as number) * (1 - fx) + (data[bottomRight + c] as number) * fx;
-    acc[c] = (acc[c] as number) + (top * (1 - fy) + bottom * fy);
+    const top = at(data, topLeft + c) * (1 - fx) + at(data, topRight + c) * fx;
+    const bottom = at(data, bottomLeft + c) * (1 - fx) + at(data, bottomRight + c) * fx;
+    acc[c] = at(acc, c) + (top * (1 - fy) + bottom * fy);
   }
 }
 

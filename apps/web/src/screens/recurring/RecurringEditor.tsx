@@ -1,52 +1,44 @@
 import { BillActions } from './BillActions';
+import { SaveRow } from '../../components/SaveRow';
 import { BillSplit } from './BillSplit';
 import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
 import { AMOUNT_IDS, AmountCard } from './AmountCard';
-import { type FormEvent, useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
-import {
-  ESTIMATE_RUNS,
-  estimateOf,
-  type PresetRecord,
-  type ProjectionState,
-  recentRunAmounts,
-  type RecurringRecord,
-} from '@balance/core';
+import type { PresetRecord, ProjectionState, RecurringRecord } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { Card, Row, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
+import { useSubmit } from '../../features/layout/submit';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../features/currency/format';
-import { type MemberOption, selectableMembers } from '../../features/expenses/members';
+import { selectableMembers } from '../../features/expenses/members';
 import { newPayersDraft } from '../../features/expenses/payers-draft';
 import { draftFromSplit } from '../../features/expenses/split-draft';
 import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
 import { livePresets } from '../../features/presets';
 import {
-  createRecurring,
+  billEstimate,
+  billPeople,
   currentStep,
   draftFromRecurring,
   evaluateRecurring,
-  lastPostedRun,
   newRecurringDraft,
-  pastRuns,
-  type PastRuns,
-  previewDates,
   type RecurringDraft,
   type RecurringEvaluation,
-  RecurringInvalidError,
-  updateRecurring,
+  recurringSaveError,
+  runPreview,
+  saveRecurring,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
-import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
-import { DetailsCard } from '../expenses/DetailsCard';
-import { FIELD_IDS } from '../expenses/expense-form-model';
-import { MoneyField } from '../expenses/fields';
-import { shownAmountMessage, splitProblem, titleMessage } from '../expenses/messages';
-import { PayersCard } from '../expenses/PayersCard';
+import { DetailsCard } from '../../components/form/DetailsCard';
+import { FIELD_IDS } from '../../components/form/field-ids';
+import { MoneyField } from '../../components/form/fields';
+import { shownAmountMessage, splitProblem, titleMessage } from '../../components/form/messages';
+import { PayersCard } from '../../components/form/PayersCard';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
@@ -126,48 +118,35 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const { state } = ctx;
   const categoryHistory = useCategoryHistory(state);
   const [draft, setDraft] = useState<RecurringDraft>(() => initialDraft(ctx, bill));
-  const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const baseVersion = useRef(bill?.version ?? 0);
+  // An edit saves against the version the editor opened with, so a change from elsewhere conflicts.
+  const opened = useRef(bill === undefined ? undefined : { id: bill.id, version: bill.version });
   const today = dateInZone(ctx.timeZone);
 
-  const groupMemberIds = useMemo(() => Object.keys(state.members), [state.members]);
-  const members = useMemo(() => selectableMembers(state), [state]);
-  const tones = useMemo(() => memberTones(state), [state]);
-  const livePresetIds = useMemo(() => livePresets(state).map((p) => p.id), [state]);
-  const evaluation = useMemo(
-    () => evaluateRecurring(draft, { groupMemberIds, livePresetIds }),
-    [draft, groupMemberIds, livePresetIds],
-  );
+  const { members, tones } = billPeople(state);
+  const evaluation = evaluateRecurring(draft, {
+    groupMemberIds: Object.keys(state.members),
+    livePresetIds: livePresets(state).map((p) => p.id),
+  });
 
   const patch = (change: Partial<RecurringDraft>) => setDraft((d) => ({ ...d, ...change }));
 
-  const errors = recurringErrors(draft, evaluation, attempted);
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setAttempted(true);
-    setFailed(null);
+  const saving = useSubmit(recurringSaveError, () => {
     const payload = evaluation.payload;
-    if (!evaluation.valid || payload === null) {
-      document.getElementById(firstProblemId(evaluation))?.focus();
-      return;
-    }
-    setBusy(true);
-    const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-    try {
-      if (bill) await updateRecurring(who, bill.id, baseVersion.current, payload);
-      else await createRecurring(who, payload);
-      void navigate('/more/recurring', {
+    if (!evaluation.valid || payload === null) return firstProblemId(evaluation);
+    return async () => {
+      await saveRecurring(
+        { groupId: ctx.groupId, memberId: ctx.memberId },
+        opened.current,
+        payload,
+      );
+      await navigate('/more/recurring', {
         replace: true,
         state: { notice: t.recurring.saved(payload.title) },
       });
-    } catch (error) {
-      setFailed(failureMessage(error));
-      setBusy(false);
-    }
-  }
+    };
+  });
+  const { attempted } = saving;
+  const errors = recurringErrors(draft, evaluation, attempted);
 
   return (
     <section aria-labelledby="screen-title" className="stack">
@@ -177,7 +156,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         backLabel={t.recurring.back}
       />
 
-      <form className="stack" onSubmit={(e) => void save(e)} noValidate>
+      <form className="stack" onSubmit={saving.onSubmit} noValidate>
         <BillAmount
           draft={draft}
           today={today}
@@ -204,7 +183,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           today={today}
           state={state}
           stepsError={evaluation.stepsError}
-          estimate={billEstimate(state, bill, draft, evaluation.total, today)}
+          estimate={billEstimate(state, bill, draft.estimateFrom, evaluation.total, today)}
           onChange={patch}
         />
 
@@ -217,59 +196,42 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           onChange={patch}
         />
 
-        <BillPayer
-          draft={draft}
+        {/* Paid by with one payer: a bill stores one payer, picked in the row. */}
+        <PayersCard
+          value={{ payerId: draft.payerId, payers: newPayersDraft() }}
+          evaluation={null}
           total={evaluation.total}
+          currency={draft.currency}
           members={members}
-          tones={tones}
+          addable={members}
+          pickerId={IDS.payer}
           error={errors.payer}
-          onChange={patch}
+          absent={NO_ABSENT}
+          tones={tones}
+          single
+          onChange={(next) => patch({ payerId: next.payerId })}
         />
 
         <BillSplit
           draft={draft}
           evaluation={evaluation}
           state={state}
-          members={members}
-          tones={tones}
           error={errors.split}
           onChange={patch}
         />
 
         <RunPreview rule={evaluation.rule} bill={bill} state={state} today={today} />
 
-        <Notice tone="error" role="alert">
-          {attempted && !evaluation.valid && f.fixErrors}
-        </Notice>
-        <Notice tone="error" role="alert">
-          {failed}
-        </Notice>
-
-        <button type="submit" className="button button--block" disabled={busy}>
-          {busy ? t.common.saving : f.save}
-        </button>
+        <SaveRow
+          fixErrors={attempted && !evaluation.valid ? f.fixErrors : null}
+          problem={saving.problem}
+          busy={saving.busy}
+          label={f.save}
+        />
       </form>
       {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
   );
-}
-
-/**
- * What a varying bill counts for each run: the average of its last real bills, else its amount;
- * always its amount when the estimate comes from a set amount (a Direct Debit).
- */
-function billEstimate(
-  state: ProjectionState,
-  bill: RecurringRecord | undefined,
-  draft: RecurringDraft,
-  total: number | null,
-  today: string,
-): { amount: number | null; from: number } {
-  if (draft.estimateFrom === 'amount') return { amount: total, from: 0 };
-  const recent = bill === undefined ? [] : recentRunAmounts(state, bill.id, today);
-  const from = Math.min(recent.length, ESTIMATE_RUNS);
-  if (from === 0) return { amount: total, from };
-  return { amount: estimateOf(recent, total ?? 0), from };
 }
 
 /**
@@ -319,34 +281,6 @@ function BillAmount(props: {
   );
 }
 
-/** The Paid by card with one payer: a bill stores one payer, picked in the row. */
-function BillPayer(props: {
-  draft: RecurringDraft;
-  total: number | null;
-  members: readonly MemberOption[];
-  tones: ReadonlyMap<string, number>;
-  error: string | null;
-  onChange: (change: Partial<RecurringDraft>) => void;
-}) {
-  const { draft } = props;
-  return (
-    <PayersCard
-      value={{ payerId: draft.payerId, payers: newPayersDraft() }}
-      evaluation={null}
-      total={props.total}
-      currency={draft.currency}
-      members={props.members}
-      addable={props.members}
-      pickerId={IDS.payer}
-      error={props.error}
-      absent={NO_ABSENT}
-      tones={props.tones}
-      single
-      onChange={(next) => props.onChange({ payerId: next.payerId })}
-    />
-  );
-}
-
 /** The first field with a problem, in the order of the form. */
 function firstProblemId(evaluation: RecurringEvaluation): string {
   const order: readonly [boolean, string][] = [
@@ -357,29 +291,6 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
     [evaluation.payerError, IDS.payer],
   ];
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
-}
-
-/** Past runs and the next dates. */
-function runNotice(
-  rule: RecurringEvaluation['rule'],
-  bill: RecurringRecord | undefined,
-  lastPosted: string | null,
-  today: string,
-): { past: PastRuns | null; dates: string[] } {
-  if (rule === null) return { past: null, dates: [] };
-  const status = bill
-    ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
-    : { paused: false, resumeFrom: null };
-  return {
-    past: pastRuns(rule, status, lastPosted, today),
-    dates: previewDates(rule, lastPosted, today),
-  };
-}
-
-function failureMessage(error: unknown): string {
-  return error instanceof RecurringInvalidError
-    ? t.recurring.issues[error.code]
-    : t.common.changeNotSaved;
 }
 
 interface RecurringErrors {
@@ -432,11 +343,7 @@ interface RunPreviewProps {
 /** Runs that post at once, and the next dates of the bill, from core and the draft as it is now. */
 function RunPreview({ rule, bill, state, today }: RunPreviewProps) {
   const f = t.recurring.form;
-  const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
-  const { past, dates } = useMemo(
-    () => runNotice(rule, bill, lastPosted, today),
-    [rule, bill, lastPosted, today],
-  );
+  const { past, dates } = runPreview(state, rule, bill, today);
   const day = shortDatesFor(dates, today);
   return (
     <>

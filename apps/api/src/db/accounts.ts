@@ -337,7 +337,9 @@ export async function changePasskeys(
 }
 
 /**
- * Signs a device in with the recovery code: the code is replaced and every other session ends.
+ * Signs a device in with the recovery code: the code is replaced, every other session ends, and
+ * every way to make a new session that another device set up goes too: the account's open
+ * challenges (pairing codes among them) and the device codes it approved (Fable review, A2).
  * Returns the account, or null when no account has this code.
  */
 export async function recoverAccount(
@@ -362,6 +364,8 @@ export async function recoverAccount(
     const terms = await passkeyTerms(tx, row.id, input.ssoOnly);
     await replaceRecovery(tx, row.id, input.newRecoveryHash);
     await tx.delete(accountSessions).where(eq(accountSessions.accountId, row.id));
+    await tx.delete(accountChallenges).where(eq(accountChallenges.accountId, row.id));
+    await tx.delete(accountDeviceCodes).where(eq(accountDeviceCodes.accountId, row.id));
     await putSession(tx, row.id, input.sessionHash, input.date, terms);
     return row.id;
   });

@@ -40,10 +40,32 @@ export async function setBudget(
 }
 
 /** Remove a budget: `budget.cleared`. Rollback in the activity log can bring it back. */
-export async function clearBudget(who: Who, budget: BudgetRecord): Promise<void> {
+async function clearBudget(who: Who, budget: BudgetRecord): Promise<void> {
   await queueEvent(who, (deviceId) =>
     budgetEvent(who, deviceId, budget.id, budget.version, { type: 'budget.cleared', payload: {} }),
   );
+}
+
+/** What the budget sheet changes: a stored budget, or the one a new category will get. */
+export interface BudgetTarget {
+  /** The monthly amount now, or null for none. */
+  amount: number | null;
+  save: (amount: number) => Promise<void>;
+  /** Null when there is nothing to remove. */
+  remove: (() => Promise<void>) | null;
+}
+
+/** The stored budget of a category, or of the group when `categoryId` is null. */
+export function storedBudget(
+  who: Who,
+  categoryId: string | null,
+  record: BudgetRecord | null,
+): BudgetTarget {
+  return {
+    amount: record === null ? null : record.data.amount,
+    save: (amount) => setBudget(who, categoryId, amount),
+    remove: record === null ? null : () => clearBudget(who, record),
+  };
 }
 
 /** Name of a budget line: the group word, a category, or a sub-category with its parent (D37). */

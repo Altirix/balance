@@ -7,14 +7,9 @@ import { HandleLabel } from '../../components/HandleLabel';
 import { CopyIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { handleKey, shownValue } from '../../features/settlements/handle-text';
+import type { PayItem } from '../../features/settlements/pay';
 import { t } from '../../i18n';
 import { ExternalIcon } from './icons';
-
-/** A saved detail of the payee and what it can do for this payment. */
-export interface PayItem {
-  handle: PaymentHandle;
-  option: PaymentResult;
-}
 
 interface PayWaysProps {
   /** In the order to show: the suggested one first. */
@@ -147,19 +142,17 @@ function CopySheet(props: { item: PayItem; iban: string | undefined; onClose: ()
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false);
   const [status, setStatus] = useState('');
   const lines = linesOf(props.item, props.iban);
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus(u.copied);
-    } catch {
-      setStatus(u.copyFailed);
-    }
+  function copy(text: string) {
+    navigator.clipboard.writeText(text).then(
+      () => setStatus(u.copied),
+      () => setStatus(u.copyFailed),
+    );
   }
   let extra: ReactNode = null;
   if (lines?.all != null) {
     const all = lines.all;
     extra = (
-      <button type="button" className="button button--block" onClick={() => void copy(all)}>
+      <button type="button" className="button button--block" onClick={() => copy(all)}>
         {u.copyAll}
       </button>
     );
@@ -170,7 +163,7 @@ function CopySheet(props: { item: PayItem; iban: string | undefined; onClose: ()
         <button
           type="button"
           className="button button--block button--secondary"
-          onClick={() => void copy(epc)}
+          onClick={() => copy(epc)}
         >
           {s.copyEpc}
         </button>
@@ -198,7 +191,7 @@ function CopySheet(props: { item: PayItem; iban: string | undefined; onClose: ()
                 value={<span translate="no">{text}</span>}
                 End={CopyIcon}
                 name={name}
-                onClick={() => void copy(text)}
+                onClick={() => copy(text)}
               />
             </li>
           ))}

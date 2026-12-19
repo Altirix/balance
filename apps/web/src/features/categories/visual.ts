@@ -85,7 +85,11 @@ const FALLBACK_ICON: LineIconKey = 'tag';
 /** A stored icon when it is a line icon key; an older emoji or nothing is not shown (gap 96). */
 function lineIcon(stored: string): LineIconKey | null {
   const key = stored.trim();
-  return Object.hasOwn(LINE_ICONS, key) ? (key as LineIconKey) : null;
+  return isLineIconKey(key) ? key : null;
+}
+
+function isLineIconKey(key: string): key is LineIconKey {
+  return Object.hasOwn(LINE_ICONS, key);
 }
 
 /** A category's own icon: a built-in's line icon, or a stored line icon key. */

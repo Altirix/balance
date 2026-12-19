@@ -21,6 +21,8 @@ import { buildEnvelope } from '../../group/envelope';
 import { nameProblem, type NameProblem } from '../../group/name-check';
 import { queueEvent, type Who } from '../../group/queue';
 
+export type { Who };
+
 type State = Pick<ProjectionState, 'categories'>;
 
 /** Icon stored for a new custom category until the member picks another one. */

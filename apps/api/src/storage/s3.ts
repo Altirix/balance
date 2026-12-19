@@ -50,6 +50,17 @@ function trimTrailingSlashes(text: string): string {
  * and AWS S3 in path style. No dependency. Errors carry the HTTP status only, never a URL, a key,
  * a response body, or a credential.
  */
+/**
+ * The bytes as a view on a plain ArrayBuffer, which every fetch typing takes as a body (the DOM
+ * types of the e2e harness refuse a view that may be on a SharedArrayBuffer). No copy when the
+ * bytes already are on one.
+ */
+function arrayBufferView(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
+}
+
 export function createS3Storage(options: S3Options): S3Storage {
   const doFetch = options.fetch ?? fetch;
   const now = options.now ?? (() => new Date());
@@ -94,7 +105,7 @@ export function createS3Storage(options: S3Options): S3Storage {
       return await doFetch(url, {
         method,
         headers,
-        body: body === null ? undefined : (body as unknown as RequestInit['body']),
+        body: body === null ? undefined : arrayBufferView(body),
         signal: controller?.signal ?? AbortSignal.timeout(timeoutMs),
         redirect: 'error',
       });

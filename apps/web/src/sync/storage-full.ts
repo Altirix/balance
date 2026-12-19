@@ -1,15 +1,13 @@
+import { isRecord } from '../db/record';
+
 /**
  * Full device storage (IndexedDB `QuotaExceededError`). Dexie may hand the browser error back as
  * it is, or wrap it (an aborted transaction keeps it as `inner`).
  */
 export function isStorageFull(error: unknown): boolean {
-  for (
-    let e: unknown = error, depth = 0;
-    typeof e === 'object' && e !== null && depth < 5;
-    depth += 1
-  ) {
-    if ((e as { name?: unknown }).name === 'QuotaExceededError') return true;
-    e = (e as { inner?: unknown; cause?: unknown }).inner ?? (e as { cause?: unknown }).cause;
+  for (let e: unknown = error, depth = 0; isRecord(e) && depth < 5; depth += 1) {
+    if (e.name === 'QuotaExceededError') return true;
+    e = e.inner ?? e.cause;
   }
   return false;
 }

@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { DemoInfo, DemoResponse } from '@balance/schema';
+import { GroupId, type DemoInfo, type DemoResponse } from '@balance/schema';
 import type { LimitsConfig } from '../config';
 import type { Database } from '../db/client';
 import { readCurrentDemo, resetDemoGroup, type CurrentDemo } from '../demo/reset';
 import { routeNotFound } from '../http/errors';
 import type { RateLimits } from '../security/rate-limit';
+import { declareAccess } from '../auth/access';
 import type { GroupStateLoader } from '../sync/state-loader';
 
 const DEMO_PATH = '/demo';
@@ -40,11 +41,11 @@ export function demoRoutes(
     if (!demo.enabled()) return routeNotFound(c);
     await next();
   });
-  routes.get(DEMO_PATH, guard, rate.rates, async (c) => {
+  routes.get(DEMO_PATH, declareAccess('demo', guard), rate.rates, async (c) => {
     const current =
       (await readCurrentDemo(db)) ?? (await resetDemoGroup({ db, loader, limits }, 'missing')).demo;
     const body: DemoResponse = {
-      group_id: current.groupId as DemoResponse['group_id'],
+      group_id: GroupId.parse(current.groupId),
       token: current.token,
       ...demoInfo(current, limits.demo.resetHours),
     };

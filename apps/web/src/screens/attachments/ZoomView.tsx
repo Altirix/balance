@@ -21,16 +21,21 @@ export interface ZoomPicture {
   alt: string;
 }
 
-interface Props {
-  title: string;
-  /** Null while the picture loads or when it cannot show; `status` then says why. */
-  picture: ZoomPicture | null;
-  status: string;
+/** Where the view is among the pictures and pages, and the turn to the one before or after. */
+export interface ZoomPager {
   /** "Page 2 of 34" or "1 of 3"; null when there is only the one picture. */
   counter: string | null;
   back: boolean;
   forward: boolean;
   onTurn: (step: -1 | 1) => void;
+}
+
+interface Props {
+  title: string;
+  /** Null while the picture loads or when it cannot show; `status` then says why. */
+  picture: ZoomPicture | null;
+  status: string;
+  pager: ZoomPager;
   onClose: () => void;
 }
 
@@ -41,7 +46,7 @@ interface Props {
  * page, in the theme's colours, with the controls centred under the picture.
  */
 export function ZoomView(props: Props) {
-  const { picture, onTurn } = props;
+  const { picture, pager } = props;
   const titleId = useId();
   const modal = useModal(props.onClose, false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -52,15 +57,15 @@ export function ZoomView(props: Props) {
     [aspect],
   );
   // A new page, or the first picture of one, starts fitted.
-  const panZoom = usePanZoom(content, `${props.counter ?? ''}:${aspect > 0}`, bodyRef);
+  const panZoom = usePanZoom(content, `${pager.counter ?? ''}:${aspect > 0}`, bodyRef);
   const { view, zoom, pan, fit, fitted } = panZoom;
 
   const turn = (step: -1 | 1) => {
-    if (step < 0 ? props.back : props.forward) onTurn(step);
+    if (step < 0 ? pager.back : pager.forward) pager.onTurn(step);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' || event.key === 'Tab') return modal.onKeyDown(event);
-    if ((event.target as Element).tagName === 'BUTTON') return;
+    if (event.target instanceof Element && event.target.tagName === 'BUTTON') return;
     const step = view === null ? 0 : view.w / 8;
     const keys: Record<string, () => void> = {
       '+': () => zoom(ZOOM_STEP),
@@ -134,9 +139,9 @@ export function ZoomView(props: Props) {
         <ZoomControls
           zoom={zoom}
           fit={fit}
-          counter={props.counter}
-          back={props.back}
-          forward={props.forward}
+          counter={pager.counter}
+          back={pager.back}
+          forward={pager.forward}
           turn={turn}
         />
       </div>

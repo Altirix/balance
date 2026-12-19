@@ -2,6 +2,7 @@ import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
 import type { PresetApplication } from '../../features/presets';
 import { Notice } from '../../components/Notice';
+import '../../styles/preset-notes.css';
 
 interface PresetNotesProps {
   chosen: PresetRecord | undefined;

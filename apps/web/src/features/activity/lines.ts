@@ -6,7 +6,7 @@ import {
   type ProjectionState,
   type RecordByType,
 } from '@balance/core';
-import type { EntityType } from '@balance/schema';
+import { ENTITY_TYPES, EntityType } from '@balance/schema';
 import { categoryDisplay } from '../expenses/view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
@@ -390,16 +390,17 @@ interface EntityKind<D> {
   diff?: readonly DiffPart<D>[];
 }
 
-type ShownType = Exclude<EntityType, 'batch'>;
-
 const expenseFacts = (e: ExpenseData, ctx: LineContext) => [
   a.facts.paidBy(payersText(ctx, e)),
   a.facts.date(date(ctx, e.expense_date)),
   a.facts.split(t.expenses.methods[e.split.method]),
 ];
 
-/** Every entity type that the feed shows (a batch has no record to show). */
-const ENTITIES = {
+/**
+ * How the feed shows each entity type. A batch has no record to show: it has an empty label and
+ * the plain rules. Typed as a mapped type, so `ENTITIES[type]` keeps the data type of `type`.
+ */
+const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
   group: { label: (x) => x.name },
   member: {
     label: (x) => x.name,
@@ -456,54 +457,94 @@ const ENTITIES = {
     created: (x, ctx) => [t.budget.activity.amount(budgetAmountText(ctx, x.amount))],
     diff: BUDGET_DIFF,
   },
-} satisfies { [K in ShownType]: EntityKind<RecordByType[K]['data']> };
+  batch: { label: () => '' },
+};
 
-const kindOf = (type: EntityType): EntityKind<Data> | undefined =>
-  (ENTITIES as unknown as Partial<Record<EntityType, EntityKind<Data>>>)[type];
-const dataOf = (record: EntityRecord): Data => (record as unknown as { data: Data }).data;
+/** A plain object: what the plain field rules can read. */
+export const isData = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The data of a record for the plain field rules; a batch that never committed has none. */
+export const dataOf = (record: EntityRecord): Data => (isData(record.data) ? record.data : {});
+
+/** An entity type of an event or a record, or null for a text this version does not know. */
+export const entityTypeFrom = (text: string): EntityType | null => {
+  const parsed = EntityType.safeParse(text);
+  return parsed.success ? parsed.data : null;
+};
 
 /** Entity type of an event for the feed. A batch has no record to show, so it gives null. */
 export function entityTypeOf(event: { entity_type: string }): EntityType | null {
-  return Object.hasOwn(ENTITIES, event.entity_type) ? (event.entity_type as EntityType) : null;
+  const type = entityTypeFrom(event.entity_type);
+  return type === 'batch' ? null : type;
 }
 
 /** Entity type that holds `id` in the state, or null. */
 export function entityTypeIn(state: ProjectionState, id: string): EntityType | null {
-  const types = Object.keys(ENTITIES) as ShownType[];
-  return types.find((type) => getRecord(state, type, id) !== undefined) ?? null;
+  const shown = ENTITY_TYPES.filter((type) => type !== 'batch');
+  return shown.find((type) => getRecord(state, type, id) !== undefined) ?? null;
 }
+
+/*
+ * `type` names the entity type of `record` (the caller read both from one event or revision).
+ * The generic K ties the two, so the kind of `type` reads the data of `record`.
+ */
 
 /** Short name of an entity, for a sentence. Empty when the record has none. */
-export function entityLabel(type: EntityType, record: EntityRecord, ctx: LineContext): string {
-  return kindOf(type)?.label(dataOf(record), ctx) ?? '';
+export function entityLabel<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): string {
+  return ENTITIES[type].label(record.data, ctx);
 }
 
-export function amountOf(type: EntityType, record: EntityRecord, ctx: LineContext): string {
-  return kindOf(type)?.amount?.(dataOf(record), ctx) ?? '';
+export function amountOf<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): string {
+  return ENTITIES[type].amount?.(record.data, ctx) ?? '';
 }
 
 /** Rows of a new entity for the change card: its fields, or its key facts as plain lines. */
-export function createdRows(type: EntityType, record: EntityRecord, ctx: LineContext): PanelRow[] {
-  const rows = kindOf(type)?.rows;
+export function createdRows<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): PanelRow[] {
+  const rows = ENTITIES[type].rows;
   return rows === undefined
     ? createdLines(type, record, ctx).map(panelRowOf)
-    : rows(dataOf(record), ctx);
+    : rows(record.data, ctx);
 }
 
 /** Key facts of a new entity: what a "created" entry shows. */
-export function createdLines(type: EntityType, record: EntityRecord, ctx: LineContext): string[] {
-  const created = kindOf(type)?.created ?? genericFacts;
-  return created(dataOf(record), ctx);
+export function createdLines<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): string[] {
+  const created = ENTITIES[type].created;
+  return created === undefined ? genericFacts(dataOf(record), ctx) : created(record.data, ctx);
 }
 
 /** Full content of one version, for the deleted view and for a conflict version. */
-export function factLines(type: EntityType, record: EntityRecord, ctx: LineContext): string[] {
-  const facts = kindOf(type)?.facts;
-  return facts === undefined ? createdLines(type, record, ctx) : facts(dataOf(record), ctx);
+export function factLines<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): string[] {
+  const facts = ENTITIES[type].facts;
+  return facts === undefined ? createdLines(type, record, ctx) : facts(record.data, ctx);
 }
 
 /** Lines of a delete: what was removed. */
-export function removedLines(type: EntityType, record: EntityRecord, ctx: LineContext): string[] {
+export function removedLines<K extends EntityType>(
+  type: K,
+  record: RecordByType[K],
+  ctx: LineContext,
+): string[] {
   const head = a.facts.removed(entityLabel(type, record, ctx), amountOf(type, record, ctx)).trim();
   const rest = type === 'expense' ? createdLines(type, record, ctx).slice(1) : [];
   return [head, ...rest];
@@ -526,11 +567,9 @@ const STATE_WORDS = {
 };
 
 function stateOf(record: EntityRecord): string {
-  const flags = record as unknown as Data;
-  const flag = Object.keys(STATUS_FLAGS).find((key) => flags[key] === true);
-  return STATE_WORDS[
-    flag === undefined ? 'active' : STATUS_FLAGS[flag as keyof typeof STATUS_FLAGS]
-  ];
+  const flags: Data = { ...record };
+  const set = Object.entries(STATUS_FLAGS).find(([key]) => flags[key] === true);
+  return STATE_WORDS[set?.[1] ?? 'active'];
 }
 
 /**
@@ -538,29 +577,45 @@ function stateOf(record: EntityRecord): string {
  * row preview). `before` is the previous version from the entity history; undefined for a first
  * version. A change of state only (delete, restore, archive, pause) gives a status line.
  */
-export function diffChanges(
-  type: EntityType,
-  before: EntityRecord | undefined,
-  after: EntityRecord,
+export function diffChanges<K extends EntityType>(
+  type: K,
+  before: RecordByType[K] | undefined,
+  after: RecordByType[K],
   ctx: LineContext,
 ): DiffLine[] {
   if (before === undefined) return createdLines(type, after, ctx);
-  const parts = kindOf(type)?.diff;
+  const parts = ENTITIES[type].diff;
   const lines =
     parts === undefined
       ? flatDiff(dataOf(before), dataOf(after), ctx)
-      : diffFields(parts, dataOf(before), dataOf(after), ctx);
+      : diffFields(parts, before.data, after.data, ctx);
   const was = stateOf(before);
   const now = stateOf(after);
   return was === now ? lines : [...lines, d.deletedState(was, now)];
 }
 
 /** `diffChanges` as text lines. */
-export function diffLines(
-  type: EntityType,
-  before: EntityRecord | undefined,
-  after: EntityRecord,
+export function diffLines<K extends EntityType>(
+  type: K,
+  before: RecordByType[K] | undefined,
+  after: RecordByType[K],
   ctx: LineContext,
 ): string[] {
   return diffChanges(type, before, after, ctx).map(lineText);
+}
+
+/** A line of text with a key for a list: the text, and which time the same text comes. */
+export interface KeyedLine {
+  key: string;
+  text: string;
+}
+
+/** Keys for lines of text that may repeat (two shares of the same amount, two edited "Lunch"s). */
+export function keyedLines(texts: readonly string[]): KeyedLine[] {
+  const seen = new Map<string, number>();
+  return texts.map((text) => {
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return { key: `${n}:${text}`, text };
+  });
 }

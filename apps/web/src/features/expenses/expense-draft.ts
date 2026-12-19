@@ -328,19 +328,26 @@ export class ExpenseDraftError extends Error {}
 
 type BaseLine = { member_id: string; amount: number; base_amount: number };
 
+interface RateFields {
+  rate?: string;
+  rate_source?: string;
+  rate_date?: string;
+  base_amount?: number;
+}
+
 /**
- * Rate fields of the payload. Same currency: none (rate 1 and base amounts equal amounts, I12).
- * Foreign: the chosen rate, its source and date, and base values from `convertExpenseLines`,
- * which also replace the base amounts of `payers` and `shares` in place.
+ * Rate fields of the payload, and the payer and share lines with their base amounts. Same
+ * currency: no fields, and base amounts equal amounts (rate 1, I12). Foreign: the chosen rate,
+ * its source and date, and base values from `convertExpenseLines`.
  */
 function foreignRate(
   ctx: ExpenseContext,
   total: number,
-  payers: BaseLine[],
-  shares: BaseLine[],
-): { rate?: string; rate_source?: string; rate_date?: string; base_amount?: number } {
+  lines: { payers: BaseLine[]; shares: BaseLine[] },
+): { fields: RateFields; payers: BaseLine[]; shares: BaseLine[] } {
   const foreign = ctx.foreign;
-  if (foreign === undefined || foreign.baseCurrency === ctx.currency) return {};
+  if (foreign === undefined || foreign.baseCurrency === ctx.currency)
+    return { fields: {}, ...lines };
   let converted;
   try {
     converted = convertExpenseLines({
@@ -348,20 +355,21 @@ function foreignRate(
       currency: ctx.currency,
       baseCurrency: foreign.baseCurrency,
       rate: foreign.rate.rate,
-      payers,
-      shares,
+      ...lines,
     });
   } catch (error) {
     if (error instanceof FxError) throw new ExpenseDraftError(error.message);
     throw error;
   }
-  converted.payers.forEach((l, i) => ((payers[i] as BaseLine).base_amount = l.base_amount));
-  converted.shares.forEach((l, i) => ((shares[i] as BaseLine).base_amount = l.base_amount));
   return {
-    rate: foreign.rate.rate,
-    rate_source: foreign.rate.source,
-    ...(foreign.rate.rateDate === null ? {} : { rate_date: foreign.rate.rateDate }),
-    base_amount: converted.base_amount,
+    fields: {
+      rate: foreign.rate.rate,
+      rate_source: foreign.rate.source,
+      ...(foreign.rate.rateDate === null ? {} : { rate_date: foreign.rate.rateDate }),
+      base_amount: converted.base_amount,
+    },
+    payers: converted.payers,
+    shares: converted.shares,
   };
 }
 
@@ -385,11 +393,17 @@ export function buildExpensePayload(
     ? evaluation.payers.lines
     : [{ member_id: draft.payerId, amount: total }];
   if (payerLines === null) throw new ExpenseDraftError('The payers are not valid');
-  const payers = payerLines.map((p) => ({ ...p, base_amount: p.amount }));
   // An open receipt's shares are its payer lines until every line has a member (I21).
   const shareLines = split.open === true ? payerLines : split.shares;
-  const shares = shareLines.map((s) => ({ ...s, base_amount: s.amount }));
-  const rateFields = foreignRate(ctx, total, payers, shares);
+  const withBase = (l: { member_id: string; amount: number }) => ({ ...l, base_amount: l.amount });
+  const {
+    fields: rateFields,
+    payers,
+    shares,
+  } = foreignRate(ctx, total, {
+    payers: payerLines.map(withBase),
+    shares: shareLines.map(withBase),
+  });
   const candidate: Record<string, unknown> = {
     recurring_bill_id: null,
     occurrence_date: null,

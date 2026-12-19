@@ -1,3 +1,4 @@
+import { at } from '@balance/core';
 import { LINE_MATCH_MIN } from './similarity';
 
 /*
@@ -88,7 +89,7 @@ function endCost(
 ): { cost: number; kind: EndKind } {
   if (photoLines === 0) return { cost: 0, kind: 'none' };
   if (nodeLines === 0) return { cost: -EXTEND * photoLines, kind: 'extend' };
-  let best = { cost: Number.NEGATIVE_INFINITY, kind: 'none' as EndKind };
+  let best: { cost: number; kind: EndKind } = { cost: Number.NEGATIVE_INFINITY, kind: 'none' };
   if (photoLines <= EDGE_ROWS) best = { cost: -EDGE * photoLines, kind: 'dropPhoto' };
   if (nodeLines <= EDGE_ROWS && nodesSingle) {
     const cost = -EDGE * nodeLines - EXTEND * photoLines;
@@ -118,11 +119,11 @@ class Seams {
     this.below = new Int32Array(n + 1);
     this.shared = new Int32Array(n + 1);
     for (let i = 0; i <= n; i += 1) {
-      this.above[i] = i === 0 || open(i) ? i : (this.above[i - 1] as number);
-      this.shared[i] = i === 0 ? 0 : (this.shared[i - 1] as number) + (single(i - 1) ? 0 : 1);
+      this.above[i] = i === 0 || open(i) ? i : at(this.above, i - 1);
+      this.shared[i] = i === 0 ? 0 : at(this.shared, i - 1) + (single(i - 1) ? 0 : 1);
     }
     for (let i = n; i >= 0; i -= 1) {
-      this.below[i] = i === n || open(i) ? i : (this.below[i + 1] as number);
+      this.below[i] = i === n || open(i) ? i : at(this.below, i + 1);
     }
   }
 
@@ -133,13 +134,13 @@ class Seams {
 
   /** The cost of the photo lines above line `j` when the shared part starts at node `i`. */
   head(i: number, j: number): { cost: number; kind: EndKind } {
-    const from = this.above[i] as number;
+    const from = at(this.above, i);
     return endCost(j, i - from, this.allSingle(from, i));
   }
 
   /** The cost of the photo lines from line `j` on when the shared part ends at node `i`. */
   tail(i: number, j: number): { cost: number; kind: EndKind } {
-    const to = this.below[i] as number;
+    const to = at(this.below, i);
     return endCost(this.m - j, to - i, this.allSingle(i, to));
   }
 }
@@ -178,17 +179,17 @@ class AlignTable {
   }
 
   /** The score of a match at cell (i, j): after the alignment so far, or as its first match. */
-  private matchAt(i: number, j: number, at: number): number {
-    const s = this.sim[(i - 1) * this.m + (j - 1)] as number;
+  private matchAt(i: number, j: number, slot: number): number {
+    const s = at(this.sim, (i - 1) * this.m + (j - 1));
     if (s < LINE_MATCH_MIN) return NEG;
-    const cont = this.S[(i - 1) * this.w + (j - 1)] as number;
+    const cont = at(this.S, (i - 1) * this.w + (j - 1));
     const start = this.seams.head(i - 1, j - 1).cost;
     if (cont > NEG && cont >= start) {
-      this.mFrom[at] = 0;
+      this.mFrom[slot] = 0;
       return cont + s;
     }
     if (start > NEG) {
-      this.mFrom[at] = 1;
+      this.mFrom[slot] = 1;
       return start + s;
     }
     return NEG;
@@ -196,23 +197,23 @@ class AlignTable {
 
   private fill(i: number, j: number): void {
     const w = this.w;
-    const at = i * w + j;
-    const mv = this.matchAt(i, j, at);
-    this.M[at] = mv;
+    const slot = i * w + j;
+    const mv = this.matchAt(i, j, slot);
+    this.M[slot] = mv;
     let best = mv;
     let from = 0;
-    const up = (this.S[(i - 1) * w + j] as number) - GAP;
+    const up = at(this.S, (i - 1) * w + j) - GAP;
     if (up > best) {
       best = up;
       from = 1;
     }
-    const left = (this.S[i * w + j - 1] as number) - (this.open(i) ? EXTEND : GAP);
+    const left = at(this.S, i * w + j - 1) - (this.open(i) ? EXTEND : GAP);
     if (left > best) {
       best = left;
       from = 2;
     }
-    this.S[at] = best;
-    this.sFrom[at] = from;
+    this.S[slot] = best;
+    this.sFrom[slot] = from;
   }
 
   /** Match cells whose alignment with its ends scores at least `least`, best first. */
@@ -220,7 +221,7 @@ class AlignTable {
     const ends: { i: number; j: number; score: number }[] = [];
     for (let i = 1; i <= this.n; i += 1) {
       for (let j = 1; j <= this.m; j += 1) {
-        const mv = this.M[i * this.w + j] as number;
+        const mv = at(this.M, i * this.w + j);
         if (mv === NEG) continue;
         const score = mv + this.seams.tail(i, j).cost;
         if (score >= least) ends.push({ i, j, score });
@@ -298,8 +299,8 @@ export function placePhoto(
       matched: matches.length,
       first,
       last: [end.i, end.j],
-      headFrom: seams.above[first[0]] as number,
-      tailTo: seams.below[end.i] as number,
+      headFrom: at(seams.above, first[0]),
+      tailTo: at(seams.below, end.i),
       head: h.kind,
       tail: t.kind,
     });

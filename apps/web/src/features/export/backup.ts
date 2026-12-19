@@ -7,7 +7,7 @@ import {
   MAX_EXPORT_EVENTS,
   MAX_EXPORT_FILE_BYTES,
   maxAttachmentBytes,
-  type AttachmentMime,
+  AttachmentMime,
   type AttachmentAddedPayload,
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
@@ -46,7 +46,7 @@ const PHOTO_NAME = new RegExp(
 
 /** Type of each file extension in the zip. */
 const MIME_OF_EXTENSION = new Map<string, AttachmentMime>(
-  Object.entries(BACKUP_FILE_EXTENSIONS).map(([mime, ext]) => [ext, mime as AttachmentMime]),
+  AttachmentMime.options.map((mime) => [BACKUP_FILE_EXTENSIONS[mime], mime]),
 );
 
 /** Largest size of a photo or PDF file of the zip, by its name, or null for any other entry. */
@@ -77,7 +77,7 @@ export interface BackupDeps {
 
 /** A finished backup zip and what is in it. */
 export interface BackupResult {
-  readonly bytes: Uint8Array;
+  readonly bytes: Uint8Array<ArrayBuffer>;
   /** Photos whose file is in the zip. */
   readonly photos: number;
   /** Photos that are in the history but whose file could not be had (not here, server refused). */
@@ -142,7 +142,7 @@ export interface BackupContents {
   readonly jsonText: string;
   readonly jsonBytes: number;
   /** Photo files by attachment ID. Their bytes are not checked yet. */
-  readonly files: ReadonlyMap<string, Uint8Array>;
+  readonly files: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 
 /**
@@ -209,7 +209,7 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
   }
   if (!looksLikeZip(bytes)) return { ok: false, code: 'not-zip' };
   const { unzipSync, strFromU8 } = await import('fflate');
-  let entries: Record<string, Uint8Array>;
+  let entries: Record<string, Uint8Array<ArrayBuffer>>;
   try {
     checkUnpackedSize(unzipSync, bytes);
     entries = unzipSync(bytes, { filter: wanted });
@@ -218,7 +218,7 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
   }
   const json = entries[BACKUP_JSON_NAME];
   if (json === undefined) return { ok: false, code: 'not-export' };
-  const files = new Map<string, Uint8Array>();
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
   for (const [name, data] of Object.entries(entries)) {
     const id = PHOTO_NAME.exec(name)?.[1];
     if (id !== undefined) files.set(id, data);
@@ -232,14 +232,14 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
  */
 export async function matchBackupPhotos(
   photos: readonly LivePhoto[],
-  files: ReadonlyMap<string, Uint8Array>,
+  files: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ): Promise<{ readonly blobs: ReadonlyMap<string, Blob>; readonly missing: number }> {
   const blobs = new Map<string, Blob>();
   for (const photo of photos) {
     const bytes = files.get(photo.id);
     if (bytes === undefined || bytes.length !== photo.payload.bytes) continue;
     if ((await sha256Hex(bytes)) !== photo.payload.sha256) continue;
-    blobs.set(photo.id, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: photo.payload.mime }));
+    blobs.set(photo.id, new Blob([bytes], { type: photo.payload.mime }));
   }
   return { blobs, missing: photos.length - blobs.size };
 }

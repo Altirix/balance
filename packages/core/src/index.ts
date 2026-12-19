@@ -21,3 +21,4 @@ export * from './recurring-expense';
 export * from './bill-spread';
 export * from './bill-check';
 export * from './first-events';
+export * from './lookup';

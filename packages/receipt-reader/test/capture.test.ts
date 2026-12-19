@@ -94,7 +94,8 @@ describe('paper view', () => {
     const a = look(near);
     // Paper from side to side: either no edges, or edges at the sides.
     expect(a.paper === null || a.paper.touchesSides || a.paper.fill > config.fillMax).toBe(true);
-    if (a.paper !== null) expect(framingIssue(a, config)).toBe('back');
+    // With edges found, the advice is to move back.
+    expect(a.paper === null || framingIssue(a, config) === 'back').toBe(true);
   });
 });
 

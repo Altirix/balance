@@ -1,10 +1,9 @@
 import { Notice } from '../../components/Notice';
 import '../../styles/roster.css';
-import { useState } from 'react';
 import { Link } from '../../app/router';
-import { ApiError } from '../../api/client';
 import type { GroupRow } from '../../db/schema';
-import { runMemberAction } from '../../features/account/links';
+import { claimProblem, runMemberAction } from '../../features/account/links';
+import { useTask } from '../../features/layout/task';
 import { clearClaim, pendingClaim } from '../../features/account/pending';
 import { signedIn } from '../../features/account/session';
 import { t } from '../../i18n';
@@ -25,43 +24,30 @@ export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {
   const c = t.account.claim;
   const claim = pendingClaim.use();
   const isSignedIn = signedIn.use();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const claiming = useTask(claimProblem);
   if (claim === null || claim.groupId !== group.group_id) return null;
   const name = names[claim.memberId];
 
-  async function submit() {
-    if (claim === null) return;
-    setBusy(true);
-    setRefused(false);
-    setFailed(false);
-    try {
+  const submit = () =>
+    claiming.run(async () => {
       await runMemberAction(group, claim.memberId, 'link', { claim_code: claim.code });
       await clearClaim();
       onClaimed(claim.memberId);
-    } catch (error) {
-      if (error instanceof ApiError && error.kind === 'http' && error.status < 500) {
-        setRefused(true);
-      } else setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
 
   return (
     <section className="member-card" aria-labelledby="claim-title">
       <h2 id="claim-title">{name === undefined ? c.unknown : c.heading(name)}</h2>
       <p className="field__hint">{c.hint}</p>
       <Notice tone="error" role="alert">
-        {refused && c.refused}
+        {claiming.problem === 'refused' && c.refused}
       </Notice>
       <Notice tone="error" role="alert">
-        {failed && t.account.errors.failed}
+        {claiming.problem === 'failed' && t.account.errors.failed}
       </Notice>
       <div className="button-row">
         {isSignedIn ? (
-          <button type="button" className="button" disabled={busy} onClick={() => void submit()}>
+          <button type="button" className="button" disabled={claiming.busy} onClick={submit}>
             {c.submit}
           </button>
         ) : (
@@ -72,7 +58,9 @@ export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {
         <button
           type="button"
           className="button button--secondary"
-          onClick={() => void clearClaim()}
+          onClick={() => {
+            clearClaim().catch(reportError);
+          }}
         >
           {t.common.notNow}
         </button>

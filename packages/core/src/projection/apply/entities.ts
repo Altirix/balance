@@ -24,7 +24,6 @@ import {
   type AppliedEvent,
   type AppliedEventOf,
   type CategoryRecord,
-  type ExpenseRecord,
   type ProjectionState,
   type RecordByType,
   type RecordMeta,
@@ -73,6 +72,13 @@ interface EventRule<T extends EntityEventType> {
     event: AppliedEventOf<T>,
   ) => RecordOf<T>['data'];
   readonly flags?: (event: AppliedEventOf<T>) => Partial<Flags<EntityOf<T>>>;
+  /** Checks the new record against the one before it, before it is stored. */
+  readonly stored?: (
+    state: Draft,
+    next: RecordOf<T>,
+    prev: RecordOf<T> | undefined,
+    event: AppliedEventOf<T>,
+  ) => void;
   /** Runs after the record is stored, for state that other records read. */
   readonly after?: (state: Draft, event: AppliedEventOf<T>) => void;
 }
@@ -248,7 +254,9 @@ const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
     flags: (event) => ({ archived: true, archiveReason: event.payload.reason }),
   },
   'member.restored': { flags: () => ({ archived: false, archiveReason: null }) },
+  // Every change of an expense, deletes included, keeps the refund link rules (I29).
   'expense.created': {
+    stored: checkRefundLinks,
     check: (state, data, event) => {
       checkOccurrenceFree(state, event);
       checkExpense(state, data, event);
@@ -262,11 +270,11 @@ const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
     },
   },
   // An update of a deleted expense changes the fields and keeps it deleted (data model section 4).
-  'expense.updated': { check: checkExpense },
-  'expense.rate_confirmed': { data: confirmExpenseRate },
-  'expense.items_assigned': { data: assignItems },
-  'expense.deleted': { flags: () => ({ deleted: true }) },
-  'expense.restored': { flags: () => ({ deleted: false }) },
+  'expense.updated': { stored: checkRefundLinks, check: checkExpense },
+  'expense.rate_confirmed': { stored: checkRefundLinks, data: confirmExpenseRate },
+  'expense.items_assigned': { stored: checkRefundLinks, data: assignItems },
+  'expense.deleted': { stored: checkRefundLinks, flags: () => ({ deleted: true }) },
+  'expense.restored': { stored: checkRefundLinks, flags: () => ({ deleted: false }) },
   'settlement.created': { check: checkSettlement },
   'settlement.updated': { live: true, check: checkSettlement },
   'settlement.rate_confirmed': { data: confirmSettlementRate },
@@ -319,19 +327,17 @@ type AnyRecord = RecordByType[DataEntity];
 /**
  * A rule as the reducer below calls it. The table types each rule by its event type; TypeScript
  * cannot tie an event's type to its rule's parameters, so the reducer sees them all as this.
+ * Its functions are methods, whose parameters TypeScript checks both ways, so each rule fits.
  */
 interface AnyRule {
   readonly merge?: true;
   readonly live?: true;
   readonly revive?: true;
-  readonly check?: (state: ProjectionState, data: AnyRecord['data'], event: AppliedEvent) => void;
-  readonly data?: (
-    state: ProjectionState,
-    prev: AnyRecord,
-    event: AppliedEvent,
-  ) => AnyRecord['data'];
-  readonly flags?: (event: AppliedEvent) => object;
-  readonly after?: (state: Draft, event: AppliedEvent) => void;
+  check?(state: ProjectionState, data: AnyRecord['data'], event: AppliedEvent): void;
+  data?(state: ProjectionState, prev: AnyRecord, event: AppliedEvent): AnyRecord['data'];
+  flags?(event: AppliedEvent): object;
+  stored?(state: Draft, next: AnyRecord, prev: AnyRecord | undefined, event: AppliedEvent): void;
+  after?(state: Draft, event: AppliedEvent): void;
 }
 
 function nextRecord(
@@ -339,8 +345,8 @@ function nextRecord(
   prev: AnyRecord | undefined,
   event: AppliedEventOf<EntityEventType>,
 ): AnyRecord {
-  const rule = EVENT_RULES[event.type] as unknown as AnyRule;
-  const initial = INITIAL_FLAGS[event.entity_type as DataEntity];
+  const rule: AnyRule = EVENT_RULES[event.type];
+  const initial = INITIAL_FLAGS[event.entity_type];
   const payload = event.payload as AnyRecord['data'];
   if (prev === undefined) {
     rule.check?.(state, payload, event);
@@ -357,13 +363,11 @@ function nextRecord(
 
 /** Applies one event that changes a single record: checks, the new record, the history. */
 export function applyEntityEvent(state: Draft, event: AppliedEventOf<EntityEventType>): void {
-  const type = event.entity_type as DataEntity;
+  const type = event.entity_type;
   const prev = getRecord(state, type, event.entity_id);
   const record = nextRecord(state, prev, event);
-  // Every change of an expense, deletes included, keeps the refund link rules (I29).
-  if (type === 'expense') {
-    checkRefundLinks(state, record as ExpenseRecord, prev as ExpenseRecord | undefined, event);
-  }
+  const rule: AnyRule = EVENT_RULES[event.type];
+  rule.stored?.(state, record, prev, event);
   state.put(type, record, event.type);
-  (EVENT_RULES[event.type] as unknown as AnyRule).after?.(state, event);
+  rule.after?.(state, event);
 }

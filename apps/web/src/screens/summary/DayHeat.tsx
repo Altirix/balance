@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { DaySpend, SummaryRange } from '@balance/core';
 import { formatAmount } from '../../features/currency/format';
 import {
@@ -8,6 +8,8 @@ import {
   formatDayShort,
   HEAT_MAX_WEEKS,
   heatModel,
+  heatMove,
+  weekCells,
   type HeatDay,
   formatWhole,
 } from '../../features/summary';
@@ -31,8 +33,6 @@ interface DayHeatProps {
 }
 
 /** Moves of the arrow keys, in days. */
-const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-
 /**
  * Spending by day as a calendar heat grid (D45). Each day is a button whose name says the date,
  * the amount and the count. A tap picks a day and the line under the grid says what was spent on
@@ -41,9 +41,10 @@ const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
  */
 export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }: DayHeatProps) {
   const s = t.summary;
-  const model = useMemo(() => heatModel(byDay, range, today), [byDay, range, today]);
+  const model = heatModel(byDay, range, today);
   const [picked, setPicked] = useState<string | null>(null);
-  const grid = useRef<HTMLDivElement>(null);
+  // The day buttons by date, for the arrow keys to move the focus.
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
   const lastTap = useRef<{ date: string; at: number } | null>(null);
   const openDay = (day: HeatDay) => {
     setPicked(day.date);
@@ -70,27 +71,17 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
   }
 
   function move(e: KeyboardEvent<HTMLButtonElement>, from: HeatDay) {
-    const index = days.indexOf(from);
-    const step = MOVES[e.key];
-    const target =
-      step !== undefined
-        ? days[index + step]
-        : e.key === 'Home'
-          ? days[0]
-          : e.key === 'End'
-            ? days[days.length - 1]
-            : undefined;
-    if (step === undefined && e.key !== 'Home' && e.key !== 'End') return;
+    const target = heatMove(days, from, e.key);
+    if (target === null) return;
     e.preventDefault();
     if (target === undefined) return;
     setPicked(target.date);
-    grid.current?.querySelector<HTMLButtonElement>(`[data-date="${target.date}"]`)?.focus();
+    buttons.current.get(target.date)?.focus();
   }
 
   return (
     <div className="heat">
       <div
-        ref={grid}
         className={onOpenWeek === undefined ? 'heat__grid' : 'heat__grid heat__grid--weeks'}
         role="group"
         aria-label={s.dayGrid}
@@ -105,13 +96,19 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
             {s.weekColumn}
           </span>
         )}
-        {model.weeks.flatMap((week, w) => [
-          ...week.map((day, i) =>
+        {model.weeks.map(weekCells).flatMap((week) => [
+          ...week.map(({ date, day }) =>
             day === null ? (
-              <span key={`pad-${w}-${i}`} className="heat__pad" aria-hidden="true" />
+              <span key={`pad-${date}`} className="heat__pad" aria-hidden="true" />
             ) : (
               <button
                 key={day.date}
+                ref={(button) => {
+                  if (button !== null) buttons.current.set(day.date, button);
+                  return () => {
+                    buttons.current.delete(day.date);
+                  };
+                }}
                 type="button"
                 data-date={day.date}
                 className={`heat__day heat__day--${day.level}`}
@@ -131,7 +128,12 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
             ),
           ),
           onOpenWeek === undefined ? null : (
-            <WeekCell key={`week-${w}`} week={week} currency={currency} onOpen={onOpenWeek} />
+            <WeekCell
+              key={`week-${week[0]?.date ?? ''}`}
+              week={week.map((cell) => cell.day)}
+              currency={currency}
+              onOpen={onOpenWeek}
+            />
           ),
         ])}
       </div>

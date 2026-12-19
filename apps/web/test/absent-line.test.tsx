@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
-import { absentLine } from '../src/screens/expenses/absent';
+import { absentLine } from '../src/components/form/absent';
 
 describe('the red line under a member who is not in the group on the date', () => {
   it('shows "Left 5 Jun", and a screen reader hears why', () => {

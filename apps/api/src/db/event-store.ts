@@ -3,10 +3,12 @@ import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import {
   checkCommitBeforeWork,
   isBatchMemberEvent,
+  isRecord,
   ProjectionBuilder,
   ProjectionError,
   providerRateClaim,
   receiptAssigneeEntries,
+  repeatsRollback,
   stampEvent,
   type AppliedEvent,
   type ProjectionErrorCode,
@@ -147,7 +149,9 @@ export type AppendOptions = AppendBase &
         /**
          * Takes extra units of import commit work (M4 review, T1). The route takes `event_count` for
          * each commit before the transaction. Just before a commit applies, the store asks here for
-         * what its staged bytes cost on top (`commitWorkUnits`). Refused: `CommitWorkRefusedError`.
+         * what its staged bytes cost on top (`commitWorkUnits`), and before a rollback of a
+         * committed batch for its entities, which the rollback rewrites (`rollbackWorkUnits`).
+         * Refused: `CommitWorkRefusedError`.
          */
         commitWork?: (units: number) => TakeResult;
         /**
@@ -251,8 +255,8 @@ export class EventsRejectedError extends Error {
 
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
+  if (isRecord(value)) {
+    const entries = Object.entries(value)
       .filter(([, v]) => v !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
@@ -309,6 +313,9 @@ export const ABORTED_REASON = 'Not stored: another event in this push failed';
 const BATCH_OPEN_LIMIT_REASON =
   'This group has too many unfinished imports. Finish or roll back one first.';
 
+/** Fixed reason of a rollback that would only repeat an earlier rollback of the batch (S1). */
+const BATCH_ROLLED_BACK_REASON = 'This import is already rolled back.';
+
 /** Fixed reason of a batch event that would take its batch over `quota.maxBatchBytes`. */
 const BATCH_BYTES_LIMIT_REASON = 'This import is too large for one batch. Import a smaller file.';
 
@@ -316,7 +323,7 @@ const MS_PER_DAY = 86_400_000;
 
 /** `server_ts` of a staged event in milliseconds, or null when it has none (a pending event). */
 function stagedAt(event: AppliedEvent | undefined): number | null {
-  const ts = (event as { server_ts?: unknown } | undefined)?.server_ts;
+  const ts = event !== undefined && 'server_ts' in event ? event.server_ts : undefined;
   return typeof ts === 'string' ? Date.parse(ts) : null;
 }
 
@@ -392,6 +399,16 @@ export function receiptWorkUnits(state: ProjectionState, e: ClientEvent): number
   const split = state.expenses[e.entity_id]?.data.split;
   if (split?.method !== 'item') return 1;
   return Math.max(1, receiptAssigneeEntries(split.inputs));
+}
+
+/**
+ * Work units of one `batch.rolled_back` (Fable review S1): the entities of its committed batch
+ * in `state`, which the rollback writes again, each with a new version and history entry. A
+ * rollback of an open batch, and any other event, costs 0.
+ */
+function rollbackWorkUnits(state: ProjectionState, e: ClientEvent): number {
+  if (e.type !== 'batch.rolled_back') return 0;
+  return state.batches[e.entity_id]?.entities.length ?? 0;
 }
 
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
@@ -602,6 +619,9 @@ function cheapFailure(plan: PushPlan, e: ClientEvent): AppendResult | null {
     return refuse('BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON);
   }
   if (overBatchBytes(plan, e)) return refuse('BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON);
+  // A repeat would rewrite every entity of the batch again for nothing (Fable review S1). An API
+  // rule, not a fold rule: a stored log that holds a repeat still folds.
+  if (repeatsRollback(state, e)) return refuse('BATCH_INVALID', BATCH_ROLLED_BACK_REASON);
   return null;
 }
 
@@ -646,12 +666,23 @@ function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): App
   return null;
 }
 
-/** An assignment derives its whole receipt (M5 review, U1): its work is charged before it applies. */
-function chargeReceiptWork(plan: PushPlan, e: ClientEvent): void {
-  const receiptUnits = receiptWorkUnits(plan.builder.state, e);
-  if (receiptUnits > 0 && plan.options.receiptWork !== undefined) {
-    const paid = plan.options.receiptWork(receiptUnits);
+/**
+ * Charges the fold work of an event whose cost follows the state, not its own size, before it
+ * applies: an assignment derives its whole receipt (M5 review, U1), and a rollback of a committed
+ * batch rewrites every entity of the batch, like its commit wrote them (Fable review S1).
+ */
+function chargeStateWork(plan: PushPlan, e: ClientEvent): void {
+  const { state } = plan.builder;
+  const { options } = plan;
+  const receiptUnits = receiptWorkUnits(state, e);
+  if (receiptUnits > 0 && options.receiptWork !== undefined) {
+    const paid = options.receiptWork(receiptUnits);
     if (!paid.allowed) throw new ReceiptWorkRefusedError(paid.retryAfterSeconds);
+  }
+  const rollbackUnits = rollbackWorkUnits(state, e);
+  if (rollbackUnits > 0 && options.commitWork !== undefined) {
+    const paid = options.commitWork(rollbackUnits);
+    if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
   }
 }
 
@@ -720,7 +751,7 @@ async function planEvent(plan: PushPlan, e: ClientEvent): Promise<AppendResult> 
   const stored = stampEvent(plan.builder.state, e, { seq: plan.head + 1, serverTs: plan.serverTs });
   const commitRefused = commitFailure(plan, e, stored);
   if (commitRefused !== null) return commitRefused;
-  chargeReceiptWork(plan, e);
+  chargeStateWork(plan, e);
   return applyFailure(plan, e, stored) ?? recordPlanned(plan, e, hash, stored, occurrence);
 }
 
@@ -749,7 +780,7 @@ async function insertEventRow(
       clientTs: new Date(e.client_ts),
       conflict,
       schemaVersion: e.schema_version,
-      payload: e.payload as Record<string, unknown>,
+      payload: e.payload,
       payloadHash: hash,
     })
     .onConflictDoNothing({ target: events.id })

@@ -1,9 +1,10 @@
+import { defined, ownEntry } from '../lookup';
 import type { ClientEvent } from '@balance/schema';
 import { SAME_CURRENCY_RATE } from '../fx';
 import { normalizeRate } from '../fx';
 import type { PlannedRepeat, RepeatChoice } from './bills';
 import { splitwiseCategoryEntityId } from './categories';
-import { currencyCheck, hasOwn, normalName, planMembers, startPlan } from './common';
+import { currencyCheck, normalName, planMembers, startPlan } from './common';
 import { finishPlan, type PlanIssues } from './events';
 import {
   issue,
@@ -227,12 +228,13 @@ function splitwiseRates(
 ): Map<string, string> {
   const rates = new Map<string, string>([[options.baseCurrency, SAME_CURRENCY_RATE]]);
   for (const code of requiredRates(file, options.baseCurrency)) {
-    if (!hasOwn(options.rates, code)) {
+    const rate = ownEntry(options.rates, code);
+    if (rate === undefined) {
       out.blockers.push(issue('RATE_MISSING', `Rows in ${code} need a rate to the group currency`));
       continue;
     }
     try {
-      rates.set(code, normalizeRate(options.rates[code] as string));
+      rates.set(code, normalizeRate(rate));
     } catch {
       out.blockers.push(issue('RATE_INVALID', `The rate for ${code} is not a usable decimal rate`));
     }
@@ -347,7 +349,7 @@ export function planSplitwiseImport(
     built: rows.built,
     skipped: rows.skipped,
     currencies,
-    rateOf: (row) => rates.get(row.currency) as string,
+    rateOf: (row) => defined(rates.get(row.currency), `${row.currency} rate`),
     categoryOf: (row) => splitwiseCategoryEntityId(row.category),
   });
 }

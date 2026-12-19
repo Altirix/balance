@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
 import { type PresetLine, sortPresets } from '../../features/presets';
@@ -39,14 +39,12 @@ function presetLineText(line: PresetLine): string {
  */
 export default function PresetMenu(props: PresetMenuProps) {
   const p = t.presets.picker;
-  const sorted = useMemo(() => sortPresets(props.presets), [props.presets]);
   const [saving, setSaving] = useState(false);
   const [savedName, setSavedName] = useState<string | null>(null);
   if (props.onSave !== null && saving) {
     return (
       <div className="preset-menu__save">
         <SavePresetBox
-          canSave={props.canSave}
           onSave={props.onSave}
           onDone={(name) => {
             setSaving(false);
@@ -62,7 +60,7 @@ export default function PresetMenu(props: PresetMenuProps) {
         {t.common.presets}
       </p>
       <div role="group" aria-label={t.common.presets} className="preset-menu__list">
-        {sorted.map((preset) => {
+        {sortPresets(props.presets).map((preset) => {
           const chosen = preset.id === props.chosenId;
           const line = presetLineText(props.lineOf(preset));
           return (

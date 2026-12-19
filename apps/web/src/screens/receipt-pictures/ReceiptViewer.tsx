@@ -8,7 +8,7 @@ import {
   WHEEL_ZOOM_STEP,
   ZOOM_STEP,
   clampView,
-  joinedLayout,
+  joinedOf,
   type ViewerLine,
   type ViewerPhoto,
 } from '../../features/receipt-pictures/viewer';
@@ -113,17 +113,10 @@ export function ReceiptViewer({
   const originalUrl = useObjectUrl(mode === 'original' ? (current?.original ?? null) : null);
   const processedUrl = useObjectUrl(mode === 'processed' ? (ready?.picture.image ?? null) : null);
 
-  const strips = useMemo(
-    () =>
-      photos.map((p, page) => {
-        const done = processedOf(p);
-        return done === null || done === 'loading'
-          ? null
-          : { page, picture: done.picture, aspect: done.picture.height / done.picture.width };
-      }),
-    [photos, processedOf],
+  const joined = useMemo(
+    () => joinedOf(photos, processedOf, placements),
+    [photos, processedOf, placements],
   );
-  const joined = useMemo(() => joinedLayout(strips, placements), [strips, placements]);
   const content = useMemo(
     () => contentOf(mode, joined.height, ready, originalSize),
     [mode, joined.height, ready, originalSize],
@@ -141,8 +134,13 @@ export function ReceiptViewer({
       modal.onKeyDown(event);
       return;
     }
-    const target = event.target as Element;
-    if (target.tagName === 'BUTTON' || target.getAttribute('role') === 'button') return;
+    const { target } = event;
+    if (
+      target instanceof Element &&
+      (target.tagName === 'BUTTON' || target.getAttribute('role') === 'button')
+    ) {
+      return;
+    }
     const keys = viewKeys(panZoom, fitted && mode !== 'joined', (delta) => go(index + delta));
     const action = keys[event.key];
     if (action === undefined) return;

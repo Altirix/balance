@@ -1,3 +1,4 @@
+import { at } from './lookup';
 /**
  * SHA-256 (FIPS 180-4) of a UTF-8 string, synchronous and without dependencies.
  * Core runs in the browser and on the server (D17); Web Crypto is async and `node:crypto` is
@@ -41,26 +42,18 @@ export function sha256(text: string): Uint8Array {
   for (let block = 0; block < blocks; block += 1) {
     for (let t = 0; t < 16; t += 1) w[t] = view.getUint32(block * 64 + t * 4);
     for (let t = 16; t < 64; t += 1) {
-      const a = w[t - 15] as number;
-      const b = w[t - 2] as number;
+      const a = at(w, t - 15);
+      const b = at(w, t - 2);
       const s0 = rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3);
       const s1 = rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10);
-      w[t] = ((w[t - 16] as number) + s0 + (w[t - 7] as number) + s1) | 0;
+      w[t] = (at(w, t - 16) + s0 + at(w, t - 7) + s1) | 0;
     }
-    let [a, b, c, d, e, f, g, hh] = h as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
+    // h always holds 8 words; the defaults only satisfy the index type.
+    let [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, hh = 0] = h;
     for (let t = 0; t < 64; t += 1) {
       const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
-      const t1 = (hh + s1 + ch + (K[t] as number) + (w[t] as number)) | 0;
+      const t1 = (hh + s1 + ch + at(K, t) + at(w, t)) | 0;
       const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const t2 = (s0 + maj) | 0;
@@ -74,11 +67,11 @@ export function sha256(text: string): Uint8Array {
       a = (t1 + t2) | 0;
     }
     const next = [a, b, c, d, e, f, g, hh];
-    for (let i = 0; i < 8; i += 1) h[i] = ((h[i] as number) + (next[i] as number)) | 0;
+    for (let i = 0; i < 8; i += 1) h[i] = (at(h, i) + at(next, i)) | 0;
   }
   const out = new Uint8Array(32);
   const outView = new DataView(out.buffer);
-  for (let i = 0; i < 8; i += 1) outView.setUint32(i * 4, (h[i] as number) >>> 0);
+  for (let i = 0; i < 8; i += 1) outView.setUint32(i * 4, at(h, i) >>> 0);
   return out;
 }
 
@@ -95,9 +88,9 @@ export function derivedUuid(parts: readonly string[], ms: number): string {
     bytes[i] = time % 256;
     time = Math.floor(time / 256);
   }
-  bytes[6] = 0x70 | ((digest[0] as number) & 0x0f);
-  bytes[7] = digest[1] as number;
-  bytes[8] = 0x80 | ((digest[2] as number) & 0x3f);
+  bytes[6] = 0x70 | (at(digest, 0) & 0x0f);
+  bytes[7] = at(digest, 1);
+  bytes[8] = 0x80 | (at(digest, 2) & 0x3f);
   bytes.set(digest.subarray(3, 10), 9);
   const h = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;

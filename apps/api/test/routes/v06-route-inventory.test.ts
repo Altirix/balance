@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccountResponse, GroupResponse, newId } from '@balance/schema';
+import { accessOf, type AccessClass } from '../../src/auth/access';
 import { applySsoOnly } from '../../src/db/account-sso';
 import { newGroupToken } from '../../src/auth/token';
 import { CREATOR, openTestDb, type TestDb } from '../db/helpers';
@@ -19,26 +20,11 @@ import {
 
 /**
  * Route inventory (0.6 goal 1). Every route of the app, with every optional part on, must have a
- * row here. A new route that is not classified fails the first test. Each class then proves its
- * refusals through the real app.
+ * row here, and its gate must declare the same class (`auth/access.ts`). A new route that is not
+ * classified, or whose gate declares no class or another one, fails the first tests. Each class
+ * then proves its refusals through the real app.
  */
-type AuthClass =
-  /** No credentials. Each has its own IP budget or none. */
-  | 'public'
-  /** The public demo group link: no credentials, 404 while the switch is off. */
-  | 'demo'
-  /** Group create: the client sends its new token; refused when only the operator creates groups. */
-  | 'group-create'
-  /** Group token only, no PIN grant: the unlock route that hands out grants. */
-  | 'group-token'
-  /** Group token, and the PIN grant when the group has a PIN. */
-  | 'group-grant'
-  /** Group token and grant, and a full account session. */
-  | 'group-grant-session'
-  /** A full account session (not a link-only one). */
-  | 'account-session'
-  /** Any account session, a link-only one included (D57). */
-  | 'account-any-session';
+type AuthClass = AccessClass;
 
 const ROUTES: Record<string, AuthClass> = {
   'GET /v1/healthz': 'public',
@@ -103,10 +89,48 @@ const ROUTES: Record<string, AuthClass> = {
   'POST /v1/accounts/me/sso/move': 'account-session',
 };
 
-/** `METHOD /path` of every handler route of the app. Middleware (`ALL`) rows are left out. */
-function registeredRoutes(app: FullApp['app']): string[] {
-  const keys = app.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`);
+/**
+ * Every `ALL` row of the app (`use()` middleware, or a handler for every method), with how many
+ * there are. Each runs before the routes of its path. A new one must be listed here, so an
+ * `all()` handler cannot hide from the inventory (Fable review, B1).
+ */
+const ALL_ROWS: Record<string, number> = {
+  // Same origin only, the security headers, and the JSON body limit.
+  'ALL /*': 3,
+  // The group gate of the routes of one path.
+  'ALL /v1/groups/:id/events': 1,
+  'ALL /v1/groups/:id/stream': 1,
+  'ALL /v1/groups/:id/attachments/:attachmentId': 1,
+  // The scan: the drop mark, then the group gate.
+  'ALL /v1/groups/:id/scan': 2,
+  'ALL /v1/groups/:id/scan/:jobId': 2,
+};
+
+type AppRoutes = FullApp['app']['routes'];
+
+/** `METHOD /path` of every handler route of the app: the rows that are not `ALL`. */
+function registeredRoutes(routes: AppRoutes): string[] {
+  const keys = routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`);
   return [...new Set(keys)].sort();
+}
+
+/** The `ALL` rows of the app, with their counts. */
+function allRows(routes: AppRoutes): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const r of routes.filter((row) => row.method === 'ALL')) {
+    const key = `ALL ${r.path}`;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** The classes that the gates of a route declare: on its own rows, and on `ALL` rows of its path. */
+function declaredClasses(routes: AppRoutes, key: string): AccessClass[] {
+  const [method, path] = key.split(' ');
+  return routes
+    .filter((r) => r.path === path && (r.method === method || r.method === 'ALL'))
+    .map((r) => accessOf(r.handler))
+    .filter((c) => c !== undefined);
 }
 
 const routesOf = (cls: AuthClass) =>
@@ -144,7 +168,20 @@ afterEach(() => full.scan.close());
 
 describe('route inventory', () => {
   it('classifies every route of the app, and lists no route that is gone', () => {
-    expect(registeredRoutes(full.app)).toEqual(Object.keys(ROUTES).sort());
+    expect(registeredRoutes(full.app.routes)).toEqual(Object.keys(ROUTES).sort());
+  });
+
+  it('lists every ALL row of the app (Fable review, B1)', () => {
+    expect(allRows(full.app.routes)).toEqual(ALL_ROWS);
+  });
+
+  it('runs each route through exactly one gate, which declares its class (Fable review, B1)', () => {
+    for (const key of registeredRoutes(full.app.routes)) {
+      expect({ key, declared: declaredClasses(full.app.routes, key) }).toEqual({
+        key,
+        declared: [ROUTES[key]],
+      });
+    }
   });
 });
 

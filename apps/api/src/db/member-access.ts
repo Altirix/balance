@@ -26,7 +26,8 @@ import {
  * - The first member linked becomes admin. An admin hands out one-use claim links (7 days) for
  *   free members and can make another linked member admin; it cannot touch a linked member.
  * - A reset is the way back for an owner who lost every passkey and the recovery code. With two
- *   or more other linked members it needs a majority of their votes, then waits
+ *   or more other members linked before the day it started, it needs a majority of their votes
+ *   (only theirs count), then waits
  *   `MEMBER_RESET_VOTE_WAIT_HOURS`; with fewer it waits `MEMBER_RESET_TIMED_WAIT_DAYS`. The owner
  *   can cancel. When due, the member is unlinked and its payment details cleared: a person who
  *   abused a reset gets an empty member, never a working handle.
@@ -227,7 +228,7 @@ export async function readSecurityLog(db: Pick<Database, 'select'>, groupId: str
     .where(eq(groupSecurityLog.groupId, groupId))
     .orderBy(desc(groupSecurityLog.id))
     .limit(SECURITY_LOG_READ_LIMIT);
-  return rows.map((r) => ({ ...r, kind: r.kind as SecurityLogKind }));
+  return rows;
 }
 
 // --- Admins and claim links --------------------------------------------------------------------
@@ -397,13 +398,28 @@ async function addVote(tx: Transaction, input: ResetInput, voter: string, needed
     .where(and(resetRow(groupId, memberId), isNull(memberResets.dueAt)));
 }
 
+/**
+ * The members that may vote on a reset of `memberId` started on `startedOn`: the other members
+ * linked on an earlier day. A member linked once the reset started (or on its day) never counts,
+ * so new links cannot outvote the ones that were there (Fable review, A1).
+ */
+function resetVoters(
+  links: readonly { memberId: string; linkedOn: string }[],
+  memberId: string,
+  startedOn: string,
+): string[] {
+  return links
+    .filter((l) => l.memberId !== memberId && l.linkedOn < startedOn)
+    .map((l) => l.memberId);
+}
+
 /** Starts a reset of a linked member. A starter who may vote, votes. */
 export async function startReset(tx: Transaction, input: ResetInput): Promise<void> {
   const { groupId, memberId, acting, now } = input;
   const links = await linksOfGroup(tx, groupId);
   if (!links.some((l) => l.memberId === memberId)) refuse('not_linked');
   if ((await readReset(tx, groupId, memberId)) !== undefined) refuse('exists');
-  const others = links.map((l) => l.memberId).filter((id) => id !== memberId);
+  const others = resetVoters(links, memberId, input.date);
   const vote = others.length >= MIN_VOTERS;
   const needed = vote ? Math.floor(others.length / 2) + 1 : 0;
   const timedDue = new Date(now.getTime() + MEMBER_RESET_TIMED_WAIT_DAYS * 24 * HOUR_MS);
@@ -418,13 +434,13 @@ export async function startReset(tx: Transaction, input: ResetInput): Promise<vo
   if (vote && acting !== null && others.includes(acting)) await addVote(tx, input, acting, needed);
 }
 
-/** Records the vote of the acting member: another linked member. */
+/** Records the vote of the acting member: another member linked before the reset started. */
 export async function voteReset(tx: Transaction, input: ResetInput): Promise<void> {
   const { groupId, memberId, acting } = input;
   const reset = (await readReset(tx, groupId, memberId)) ?? refuse('none');
   if (reset.kind !== 'vote' || acting === null || acting === memberId) refuse('not_voter');
   const links = await linksOfGroup(tx, groupId);
-  if (!links.some((l) => l.memberId === acting)) refuse('not_voter');
+  if (!resetVoters(links, memberId, reset.startedOn).includes(acting)) refuse('not_voter');
   if (reset.dueAt === null) await addVote(tx, input, acting, reset.needed);
 }
 

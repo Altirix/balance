@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import {
   SCAN_MAX_PHOTOS,
   SCAN_SENT_TO_MAX_LENGTH,
@@ -12,7 +13,7 @@ import {
   jsonPostRuntime,
   readBaseUrl,
   readRequestSeconds,
-  stripSchema,
+  stripSchemaObject,
   type ScanHttpOptions,
 } from './http';
 import { SCAN_SYSTEM_PROMPT } from './prompt';
@@ -78,21 +79,21 @@ export interface OpenAiCompatibleRuntimeOptions extends ScanHttpOptions {
 function readChoice(
   body: unknown,
 ): { text: string; finishReason: unknown; refusal: boolean } | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const choices = (body as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) return null;
-  const choice = choices[0] as { message?: unknown; finish_reason?: unknown } | null;
-  if (typeof choice !== 'object' || choice === null) return null;
-  const message = choice.message as { content?: unknown; refusal?: unknown } | undefined;
-  if (typeof message !== 'object' || message === null) return null;
+  if (!isRecord(body) || !Array.isArray(body.choices)) return null;
+  const choices: readonly unknown[] = body.choices;
+  const choice = choices[0];
+  if (!isRecord(choice)) return null;
+  const message = choice.message;
+  if (!isRecord(message)) return null;
   let text = '';
   if (typeof message.content === 'string') {
     text = message.content;
   } else if (Array.isArray(message.content)) {
     // Some endpoints send the answer as parts: only the text parts are read.
-    for (const part of message.content as unknown[]) {
-      const p = part as { type?: unknown; text?: unknown } | null;
-      if (p !== null && p.type === 'text' && typeof p.text === 'string') text += p.text;
+    const parts: readonly unknown[] = message.content;
+    for (const part of parts) {
+      if (isRecord(part) && part.type === 'text' && typeof part.text === 'string')
+        text += part.text;
     }
   }
   const refusal = typeof message.refusal === 'string' && message.refusal !== '';
@@ -117,9 +118,7 @@ export function createOpenAiCompatibleRuntime(
   const { config } = options;
   const url = `${config.baseUrl}${CHAT_COMPLETIONS_PATH}`;
   const schema =
-    config.responseFormat === 'json_schema'
-      ? (stripSchema(scanModelJsonSchema()) as Record<string, unknown>)
-      : null;
+    config.responseFormat === 'json_schema' ? stripSchemaObject(scanModelJsonSchema()) : null;
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (config.apiKey !== null) headers.authorization = `Bearer ${config.apiKey}`;
 
@@ -252,9 +251,15 @@ function configure(
   };
 }
 
-// The config is the one `configure` above gave (the scan config keeps it whole).
-const runtime = (config: ScanConfig): ScanRuntime =>
-  createOpenAiCompatibleRuntime({ config: config as OpenAiCompatibleScanConfig });
+/** True for the config that `configure` above gave (the scan config keeps it whole). */
+function isOpenAiCompatibleConfig(config: ScanConfig): config is OpenAiCompatibleScanConfig {
+  return config.provider === 'openai-compatible' && 'apiKey' in config && 'maxTokens' in config;
+}
+
+const runtime = (config: ScanConfig): ScanRuntime => {
+  if (!isOpenAiCompatibleConfig(config)) throw new TypeError('Not an OpenAI-compatible config');
+  return createOpenAiCompatibleRuntime({ config });
+};
 
 export const openAiCompatibleProvider: ScanProvider = {
   id: 'openai-compatible',

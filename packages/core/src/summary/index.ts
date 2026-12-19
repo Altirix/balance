@@ -1,3 +1,4 @@
+import { at, keysOf } from '../lookup';
 import {
   categoryById,
   CATEGORY_PALETTE,
@@ -24,7 +25,7 @@ export interface CategoryInfo {
   readonly parent: CategoryInfo | null;
 }
 
-const COLOR_TOKENS = Object.keys(CATEGORY_PALETTE) as CategoryColor[];
+const COLOR_TOKENS = keysOf(CATEGORY_PALETTE);
 
 /** Colour of a custom category: FNV-1a (32 bit) of its id mod 16, so every device agrees. */
 export function customColor(id: string): CategoryColor {
@@ -32,7 +33,7 @@ export function customColor(id: string): CategoryColor {
   for (let i = 0; i < id.length; i += 1) {
     hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193) >>> 0;
   }
-  return COLOR_TOKENS[hash % COLOR_TOKENS.length] as CategoryColor;
+  return at(COLOR_TOKENS, hash % COLOR_TOKENS.length);
 }
 
 function customOf(state: Categories, id: string) {
@@ -171,7 +172,7 @@ function add(map: Map<string, number>, key: string, delta: number): void {
 }
 
 function nextMonth(month: string): string {
-  const [year, m] = month.split('-').map(Number) as [number, number];
+  const [year = 0, m = 0] = month.split('-').map(Number);
   const next = m === 12 ? [year + 1, 1] : [year, m + 1];
   return `${String(next[0]).padStart(4, '0')}-${String(next[1]).padStart(2, '0')}`;
 }

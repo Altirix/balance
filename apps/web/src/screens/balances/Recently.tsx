@@ -3,13 +3,13 @@ import { Card } from '../../components/Card';
 import { listExpenseRows } from '../../features/expenses/view';
 import { t } from '../../i18n';
 import { ExpenseListRow } from '../expenses/ExpenseListRow';
-import type { GroupView } from './shared';
+import type { GroupView } from '../../features/settlements/group-view';
 
 /** Latest expenses in the Recently card (boards Balances and Desktop). */
 const RECENT_SHOWN = 3;
 
 /** The latest expenses as rows of the Expenses list (boards Balances and Desktop, "Recently"). */
-export default function Recently({ g }: { g: GroupView }) {
+export function Recently({ g }: { g: GroupView }) {
   const rows = useMemo(
     () => listExpenseRows(g.state, g.who.memberId).slice(0, RECENT_SHOWN),
     [g.state, g.who.memberId],

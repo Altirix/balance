@@ -1,7 +1,8 @@
+import { isRecord, ownEntry } from '../../lookup';
 import { MAX_IMPORT_BATCH_EVENTS, type EntityType, type EventType } from '@balance/schema';
 import { IMPORT_ROLLBACK_REASON } from '../constants';
 import { ProjectionError } from '../errors';
-import { createdMeta, getRecord, isPrototypeKey, ownEntry, touchedMeta } from '../records';
+import { createdMeta, getRecord, isPrototypeKey, touchedMeta } from '../records';
 import type { Draft } from '../draft';
 import type {
   AppliedEvent,
@@ -188,14 +189,38 @@ const RETIRED_FLAGS = {
 } as const satisfies { readonly [K in EntityType]?: Partial<RecordByType[K]> };
 
 function retireEntity(state: Draft, ref: EntityRef, event: AppliedEvent): void {
-  if (!Object.hasOwn(RETIRED_FLAGS, ref.type)) {
+  const flags = ownEntry(RETIRED_FLAGS, ref.type);
+  if (flags === undefined) {
     throw new ProjectionError('BATCH_INVALID', `batch cannot hold a ${ref.type}`, event.id);
   }
   const record = getRecord(state, ref.type, ref.id);
   if (record === undefined) return;
-  const flags = RETIRED_FLAGS[ref.type as keyof typeof RETIRED_FLAGS];
   const meta = { version: record.version + 1, lastSeq: event.seq, lastEventId: event.id };
   state.put(ref.type, { ...record, ...flags, ...meta, conflict: false }, event.type, false);
+}
+
+/** True when the record of `ref` already carries every flag that a rollback would set. */
+function isRetired(state: ProjectionState, ref: EntityRef): boolean {
+  const flags = ownEntry(RETIRED_FLAGS, ref.type);
+  const record = getRecord(state, ref.type, ref.id);
+  if (flags === undefined || !isRecord(record)) return true;
+  return Object.entries(flags).every(([key, value]) => record[key] === value);
+}
+
+/**
+ * True for a `batch.rolled_back` of a committed batch that would change nothing but versions:
+ * the batch is rolled back already and every entity it created is still retired. Each repeat
+ * rewrites every entity of the batch, so the server refuses it (Fable review S1). The fold still
+ * applies one, so a stored log that holds a repeat folds as before.
+ */
+export function repeatsRollback(
+  state: ProjectionState,
+  event: { readonly type: EventType; readonly entity_id: string },
+): boolean {
+  if (event.type !== 'batch.rolled_back') return false;
+  const batch = ownEntry(state.batches, event.entity_id);
+  if (batch === undefined || !batch.rolledBack) return false;
+  return batch.entities.every((ref) => isRetired(state, ref));
 }
 
 /**

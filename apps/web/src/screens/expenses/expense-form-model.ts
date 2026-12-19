@@ -1,35 +1,23 @@
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
 import { MAX_PRESET_NAME_LENGTH } from '@balance/schema';
 import type { KeptRate } from '../../features/currency/use-rate';
-import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseDraft, ExpenseEvaluation } from '../../features/expenses/expense-draft';
 import { inactiveOnDate, memberName, type MemberOption } from '../../features/expenses/members';
 import type { presetNameProblem } from '../../features/presets';
+import { FIELD_IDS } from '../../components/form/field-ids';
 import { t } from '../../i18n';
-import { payersProblem, shownAmountMessage, splitProblem, titleMessage } from './messages';
+import {
+  payersProblem,
+  shownAmountMessage,
+  splitProblem,
+  titleMessage,
+} from '../../components/form/messages';
 
 /*
  * What the expense form (`ExpenseForm`) derives from its draft: messages, notes and the lists it
  * shows. Plain functions, so the form stays a layout.
  */
-
 const f = t.expenses.form;
-
-export const FIELD_IDS = {
-  amount: 'expense-amount',
-  title: 'expense-title',
-  date: 'expense-date',
-  payer: 'expense-payer',
-  split: 'expense-split-edit',
-  currency: 'expense-currency',
-  rate: 'expense-rate',
-} as const;
-
-/** The own rate of a saved expense opens in the field. */
-export function savedManualRate(expense: ExpenseRecord | undefined, baseCurrency: string): string {
-  if (expense?.data.rate_source !== 'manual') return '';
-  return expense.data.currency !== baseCurrency ? expense.data.rate : '';
-}
 
 /** A saved rate stays while the date and the currency stay the same. */
 export function keptRateOf(
@@ -141,21 +129,4 @@ export function firstProblemId(evaluation: ExpenseEvaluation): string {
     [evaluation.payerError, FIELD_IDS.payer],
   ];
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
-}
-
-/** The line above Save: the total, how many people share it, and each share when all are equal. */
-export function footerSummary(
-  total: number | null,
-  shares: readonly { amount: number }[] | null,
-  currency: string,
-): string {
-  const s = t.sheets.expense;
-  if (total === null || shares === null) return s.noAmount;
-  const parts = shares.filter((x) => x.amount !== 0);
-  const amount = formatAmount(total, currency);
-  if (parts.length === 0) return s.noAmount;
-  const first = parts[0]?.amount ?? 0;
-  return parts.every((x) => x.amount === first)
-    ? s.even(amount, parts.length, formatAmount(first, currency))
-    : s.uneven(amount, parts.length);
 }

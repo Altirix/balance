@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Link, useNavigate } from '../../app/router';
 import { groupNameConfirms, MAX_GROUP_NAME_LENGTH } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
@@ -7,8 +7,8 @@ import { FieldRow } from '../../components/FieldRow';
 import { TrashIcon } from '../../components/icons';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';
-import { deleteGroup, type DeleteOutcome } from '../../group/deleted';
-import { countWaiting } from '../../sync/waiting';
+import { deleteGroup, type DeleteOutcome } from '../../features/retention/deleted';
+import { useUnsentCount } from '../../features/security';
 import { t } from '../../i18n';
 
 const s = t.groupDelete;
@@ -28,19 +28,13 @@ export function DeleteGroupSheet({ groupId, returnRef, onClose }: DeleteGroupPro
   const navigate = useNavigate();
   const name = useGroupState(groupId)?.group?.data.name ?? '';
   const [typed, setTyped] = useState('');
-  const [unsynced, setUnsynced] = useState(0);
+  const unsynced = useUnsentCount(groupId) ?? 0;
   const [outcome, setOutcome] = useState<DeleteOutcome>('failed');
-
-  useEffect(() => {
-    void countWaiting(groupId)
-      .catch(() => 0)
-      .then(setUnsynced);
-  }, [groupId]);
 
   async function remove() {
     const result = await deleteGroup(groupId, typed).catch((): DeleteOutcome => 'failed');
     if (result === 'deleted') {
-      void navigate('/deleted', { replace: true });
+      await navigate('/deleted', { replace: true });
       return;
     }
     setOutcome(result);

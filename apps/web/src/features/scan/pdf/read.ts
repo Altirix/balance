@@ -75,7 +75,8 @@ export interface PdfDocument {
 }
 
 export interface PdfDeps {
-  open: (bytes: Uint8Array) => Promise<PdfDocument>;
+  /** Opens the bytes; an abort of `signal` stops the library's work at once. */
+  open: (bytes: Uint8Array, signal?: AbortSignal) => Promise<PdfDocument>;
   /** PNG of RGBA pixels: the strips of a slid picture. */
   encode: TallDeps['encode'];
   /** Height over width of a strip of a slid picture. Default `TALL_STRIP_ASPECT`; for the eval. */
@@ -149,7 +150,7 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (signal.aborted) return CANCELLED;
-    doc = await deps.open(bytes);
+    doc = await deps.open(bytes, signal);
     if (doc.pageCount > PDF_MAX_PAGES) return fail({ kind: 'pdf_too_many_pages' });
     if (doc.pageCount < 1) return fail({ kind: 'pdf_empty' });
     const pages: PdfPageData[] = [];
@@ -209,8 +210,10 @@ function cutPage(
     : page.rotate;
   const view = page.viewport(scale, rotation);
   const width = Math.round(view.width);
-  const height = Math.round(view.height);
   const most = stripHeight(width, PDF_STRIP_ASPECT);
+  // No more than `PDF_MAX_STRIPS` strips are ever drawn, so the page is planned no further down:
+  // a crafted page box millions of points tall must not make millions of strips (review IP-3).
+  const height = Math.min(Math.round(view.height), most * PDF_MAX_STRIPS);
   if (!text) {
     const strips = gapStrips(height, most, () => false);
     return { rotation, width, strips: strips.map((strip) => ({ strip, ocr: null })) };

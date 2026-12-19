@@ -197,19 +197,24 @@ describe(
         fc.property(scenario, tickDay, limitArb, (s, today, limit) => {
           const runs = worker(s, [{ today: dateAt(today), limit }]);
           const state = rosterState(s.members);
-          for (const { date, outcome } of runs) {
-            if (!outcome.ok) {
-              // Only "nobody to share with" is expected, and only when truly nobody is.
-              expect(outcome.code).toBe('NO_ACTIVE_MEMBERS');
-              if (s.bill.pro_rata) {
-                const p = occurrencePeriod(s.bill, date);
-                for (const m of s.members) expect(activeDaysIn(m.periods, p.start, p.end)).toBe(0);
-              } else {
-                expect(activeMemberIds(state, date)).toEqual([]);
-              }
-              continue;
-            }
-            const { payload } = outcome.built;
+          const proRata = s.bill.pro_rata;
+          const failed = runs.flatMap(({ date, outcome }) =>
+            outcome.ok ? [] : [{ date, code: outcome.code }],
+          );
+          // Only "nobody to share with" is expected, and only when truly nobody is.
+          for (const { code } of failed) expect(code).toBe('NO_ACTIVE_MEMBERS');
+          for (const { date } of proRata ? failed : []) {
+            const p = occurrencePeriod(s.bill, date);
+            for (const m of s.members) expect(activeDaysIn(m.periods, p.start, p.end)).toBe(0);
+          }
+          for (const { date } of proRata ? [] : failed) {
+            expect(activeMemberIds(state, date)).toEqual([]);
+          }
+          const built = runs.flatMap(({ date, outcome }) =>
+            outcome.ok ? [{ date, built: outcome.built }] : [],
+          );
+          for (const { date, built: occurrence } of built) {
+            const { payload } = occurrence;
             // Schema parse: the payload survives a JSON round trip through the event schema.
             expect(ExpenseCreatedPayload.parse(JSON.parse(JSON.stringify(payload)))).toEqual(
               payload,
@@ -221,18 +226,22 @@ describe(
             expect(payload.shares.reduce((a, l) => a + l.amount, 0)).toBe(s.bill.amount);
             expect(payload.shares.reduce((a, l) => a + l.base_amount, 0)).toBe(payload.base_amount);
             // No inactive member has a share (D15, section 6.4 for pro-rata bills).
+          }
+          for (const { date, built: occurrence } of proRata ? built : []) {
+            const p = occurrencePeriod(s.bill, date);
+            const idle = occurrence.payload.shares.filter((line) => {
+              const m = s.members.find((x) => x.id === line.member_id) as RosterMember;
+              return activeDaysIn(m.periods, p.start, p.end) === 0;
+            });
+            for (const line of idle) expect(line.amount).toBe(0);
+          }
+          for (const { date, built: occurrence } of proRata ? [] : built) {
             const active = new Set(activeMemberIds(state, date));
-            if (s.bill.pro_rata) {
-              const p = occurrencePeriod(s.bill, date);
-              for (const line of payload.shares) {
-                const m = s.members.find((x) => x.id === line.member_id) as RosterMember;
-                if (activeDaysIn(m.periods, p.start, p.end) === 0) expect(line.amount).toBe(0);
-              }
-            } else {
-              for (const line of payload.shares) expect(active.has(line.member_id)).toBe(true);
-              // A dropped member is one that was in the template and is not active.
-              for (const id of outcome.built.droppedMemberIds) expect(active.has(id)).toBe(false);
+            for (const line of occurrence.payload.shares) {
+              expect(active.has(line.member_id)).toBe(true);
             }
+            // A dropped member is one that was in the template and is not active.
+            for (const id of occurrence.droppedMemberIds) expect(active.has(id)).toBe(false);
           }
         }),
         fcParams(),
@@ -280,7 +289,7 @@ describe(
             expect(new Set(keys).size).toBe(keys.length);
             expect([...keys].sort()).toEqual(keys);
             for (const r of one) {
-              if (status.resumeFrom !== null) expect(r.date >= status.resumeFrom).toBe(true);
+              expect(status.resumeFrom === null || r.date >= status.resumeFrom).toBe(true);
               expect(r.date <= dateAt(t2)).toBe(true);
             }
           },

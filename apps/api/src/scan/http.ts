@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import { SCAN_MAX_PHOTOS, SCAN_MAX_RESPONSE_BYTES, type ScanOcrLines } from '@balance/schema';
 import { isPlainUrl, parseInteger, type Get } from '../env';
 import {
@@ -98,7 +99,7 @@ interface Outcome {
  *   is rethrown as it is.
  * - The answer is read up to a byte cap.
  */
-export async function postWithRetry(
+async function postWithRetry(
   post: ScanPost,
   signal: AbortSignal,
   options: ScanHttpOptions = {},
@@ -213,7 +214,14 @@ const UNSUPPORTED_SCHEMA_KEYS = new Set([
  * does not take. Those limits still hold: `parseModelOutput` checks the answer with the full Zod
  * schema, whatever the provider promised.
  */
-export function stripSchema(value: unknown): unknown {
+export function stripSchemaObject(
+  value: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out = stripSchema(value);
+  return isRecord(out) ? { ...out } : {};
+}
+
+function stripSchema(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripSchema);
   if (typeof value !== 'object' || value === null) return value;
   const out: Record<string, unknown> = {};

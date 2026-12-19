@@ -1,6 +1,6 @@
+import { ownEntry } from '../lookup';
 import type { StoredEvent } from '@balance/schema';
 import { project } from './project';
-import { ownEntry } from './records';
 import type { EntityRecord, EntityRef, ProjectionState, RecordMeta, Revision } from './state';
 
 /** Every version of one entity in a state, oldest first. */
@@ -25,21 +25,20 @@ export function entityAtVersion(
   return entityHistory(events, entityId).find((r) => r.record.version === version)?.record;
 }
 
-const META_KEYS: ReadonlySet<string> = new Set<keyof RecordMeta>([
+const META_KEYS = [
   'id',
   'version',
   'lastSeq',
   'lastEventId',
   'conflict',
   'batchId',
-]);
+] as const satisfies readonly (keyof RecordMeta)[];
 
 /** Record without the meta fields: what a rollback restores and what a diff compares. */
 export function recordContent(record: EntityRecord): Omit<EntityRecord, keyof RecordMeta> {
-  return Object.fromEntries(Object.entries(record).filter(([key]) => !META_KEYS.has(key))) as Omit<
-    EntityRecord,
-    keyof RecordMeta
-  >;
+  const content = { ...record };
+  for (const key of META_KEYS) Reflect.deleteProperty(content, key);
+  return content;
 }
 
 /** Entities of a batch that changed after the commit. The UI lists them before a rollback. */

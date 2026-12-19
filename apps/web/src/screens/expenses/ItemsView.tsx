@@ -7,16 +7,21 @@ import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon, PencilIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../features/expenses/format';
-import {
-  addFee,
-  addTaxGroup,
-  dropEmptyGroups,
-  extraAmount,
-  feeAmounts,
-  taxLines,
-} from '../../features/expenses/item-extras';
 import { itemNumbers } from '../../features/expenses/item-numbers';
-import { toggleAssignee } from '../../features/expenses/item-people';
+import {
+  itemsAtLimit,
+  linePrice,
+  patchedLine,
+  pickedExtra,
+  pricesSum,
+  rowMark,
+  rowToggles,
+  tidiedFor,
+  toggledItem,
+  type ExtraKey,
+  type ExtraKind,
+  type ItemsOpen,
+} from '../../features/expenses/items-view';
 import { itemsGap, type ItemsGap } from '../../features/expenses/items-card';
 import { useWide } from '../../features/layout/wide';
 import type { MemberOption } from '../../features/expenses/members';
@@ -30,29 +35,17 @@ import {
   type SplitEvaluation,
 } from '../../features/expenses/split-draft';
 import { loadLazyCopy, t } from '../../i18n';
-import {
-  ALL_TAX,
-  AddExtra,
-  ExtraRows,
-  feeKey,
-  taxKey,
-  type ExtraKey,
-  type ExtraKind,
-} from './ItemsExtras';
+import { AddExtra, ExtraRows } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
 import { DeskFrame, useDesk } from '../scan/ScanDesk';
 import { useFormDeskState, type FormDeskState } from '../scan/ScanFormDesk';
 import type { ScanDesk } from './scan-step';
 import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
-import { amountMessage, itemNameMessage } from './messages';
+import { amountMessage, itemNameMessage } from '../../components/form/messages';
 import '../../styles/items-view.css';
 
-/**
- * What is open: an item in its sheet, or a tax, tip, charge or discount row. A new item from
- * "Add item" is held here as `draft` and joins the list only once saved.
- */
-export type ItemsOpen = { line: string; draft?: ItemLineDraft } | { extra: ExtraKey } | null;
+export type { ItemsOpen };
 type Open = ItemsOpen;
 
 interface ItemsViewProps {
@@ -89,7 +82,7 @@ interface ItemsViewProps {
  * above Done says what the chosen person has and what is left to add to reach the amount.
  * The form keeps the items when Back or Done returns to it.
  */
-export default function ItemsView(props: ItemsViewProps) {
+export function ItemsView(props: ItemsViewProps) {
   const { items, members, evaluation, total, currency } = props;
   const c = t.sheets.items;
   const [chosenId, setChosenId] = useState(
@@ -99,7 +92,10 @@ export default function ItemsView(props: ItemsViewProps) {
   const { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save } =
     useOpenRow(items, currency, props.onChange, inline);
   const chosen = chosenId === props.meId ? undefined : members.find((m) => m.id === chosenId);
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? '?';
+  const personOf = (id: string) => ({
+    name: members.find((m) => m.id === id)?.name ?? '?',
+    tone: props.tones.get(id) ?? 0,
+  });
   const setLines = (lines: ItemLineDraft[]) => props.onChange({ ...items, lines });
   const openLine =
     editing === null
@@ -133,17 +129,16 @@ export default function ItemsView(props: ItemsViewProps) {
             evaluation={evaluation}
             chosenId={chosenId}
             currency={currency}
-            nameOf={nameOf}
-            tones={props.tones}
+            personOf={personOf}
             openId={openLine?.id ?? null}
             desk={desk.desk}
             onEdit={(id) => setOpen({ line: id })}
             onToggle={(id) => {
               setOpenState(null);
-              props.onChange(toggled(tidy(items), id, chosenId, members));
+              props.onChange(toggledItem(tidy(items), id, chosenId, members));
             }}
             people={rowPeople(desk.desk !== undefined, members, (id, memberId) =>
-              props.onChange(toggled(tidy(items), id, memberId, members)),
+              props.onChange(toggledItem(tidy(items), id, memberId, members)),
             )}
           />
           <li>
@@ -372,22 +367,18 @@ function useOpenRow(
   const editing = open !== null && 'line' in open ? open : null;
   const extra = open !== null && 'extra' in open ? open.extra : null;
   /** `next` is what opens now: a tax line about to open keeps its group. */
-  const tidy = (from: ItemsDraft, next: Open = null): ItemsDraft => {
-    const keep = next !== null && 'extra' in next ? next.extra : null;
-    return withoutEmptyExtras(from, currency, keep);
-  };
+  const tidy = (from: ItemsDraft, next: Open = null) => tidiedFor(from, currency, next);
   const setOpen = (next: Open, from: ItemsDraft = items) => {
     onChange(tidy(from, next));
     setOpenState(next);
   };
-  const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
+  const atLimit = itemsAtLimit(items);
   /** A change to the open item: held on a new one until it is saved, else on its line at once. */
   const patchOpen = (patch: Partial<ItemLineDraft>) => {
     if (editing === null) return;
     const draft = editing.draft;
     if (draft !== undefined) return setOpenState({ line: draft.id, draft: { ...draft, ...patch } });
-    const lines = items.lines.map((l) => (l.id === editing.line ? { ...l, ...patch } : l));
-    onChange({ ...items, lines });
+    onChange(patchedLine(items, editing.line, patch));
   };
   const save = saveOf(editing?.draft, currency, () => {
     if (editing?.draft === undefined) return;
@@ -401,14 +392,8 @@ function useOpenRow(
     setOpenState({ line: line.id, draft: line });
   };
   const pick = (kind: ExtraKind) => {
-    if (kind === 'service') {
-      const made = addFee(items, currency);
-      return setOpen({ extra: feeKey(made.id) }, made.items);
-    }
-    if (kind !== 'tax') return setOpen({ extra: kind });
-    if (taxLines(items, currency).length === 0) return setOpen({ extra: ALL_TAX });
-    const made = addTaxGroup(items);
-    setOpen({ extra: taxKey(made.code) }, made.items);
+    const picked = pickedExtra(items, kind, currency);
+    setOpen({ extra: picked.open }, picked.items);
   };
   return { editing, extra, tidy, setOpen, setOpenState, add, pick, atLimit, patchOpen, save };
 }
@@ -420,7 +405,7 @@ function useSums(
   chosenId: string,
   currency: string,
 ) {
-  const itemsSum = items.lines.reduce((sum, l) => sum + (priceOf(l, currency) ?? 0), 0);
+  const itemsSum = pricesSum(items, currency);
   // While an item is being typed the receipt cannot be worked out: the last one that could counts.
   const lastPreview = useRef(evaluation.preview);
   if (evaluation.preview !== null) lastPreview.current = evaluation.preview;
@@ -436,8 +421,8 @@ function ItemRows(props: {
   evaluation: SplitEvaluation;
   chosenId: string;
   currency: string;
-  nameOf: (id: string) => string;
-  tones: ReadonlyMap<string, number>;
+  /** A member's name and avatar tone. */
+  personOf: (id: string) => Person;
   /** On a wide window: the item open beside the list, and the one under the pointer. */
   openId: string | null;
   desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
@@ -451,13 +436,12 @@ function ItemRows(props: {
     <ItemLine
       key={line.id}
       line={line}
-      price={priceOf(line, currency)}
+      price={linePrice(line, currency)}
       errors={props.evaluation.itemErrors.lines[line.id]}
       on={line.assignees.includes(props.chosenId)}
       currency={currency}
-      nameOf={props.nameOf}
-      tones={props.tones}
-      mark={desk === undefined ? null : markOf(line.id, props.openId, desk.hoverId)}
+      personOf={props.personOf}
+      mark={desk === undefined ? null : rowMark(line.id, props.openId, desk.hoverId)}
       onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
@@ -470,19 +454,13 @@ function ItemRows(props: {
   ));
 }
 
-/**
- * Past this many members the row toggles, beside the tick and Edit, would squeeze the item's name
- * to a few letters: rows show avatars.
- */
-const ROW_PEOPLE = 4;
-
 /** The row toggles on a wide window, with few enough members to fit beside the name. */
 function rowPeople(
   wide: boolean,
   members: readonly MemberOption[],
   onToggle: RowPeople['onToggle'],
 ): RowPeople | undefined {
-  return wide && members.length <= ROW_PEOPLE ? { members, onToggle } : undefined;
+  return rowToggles(wide, members) ? { members, onToggle } : undefined;
 }
 
 interface RowPeople {
@@ -490,39 +468,16 @@ interface RowPeople {
   onToggle: (lineId: string, memberId: string) => void;
 }
 
-/** How a row shows on a wide window: open beside the list, or under the pointer. */
-function markOf(id: string, openId: string | null, hoverId: string | null) {
-  if (id === openId) return 'open';
-  return id === hoverId ? 'hover' : null;
+/** A member as a row shows them. */
+interface Person {
+  name: string;
+  tone: number;
 }
 
 const ITEM_CLASS = {
   open: 'items-view__item items-view__item--open',
   hover: 'items-view__item items-view__item--hover',
 } as const;
-
-function priceOf(line: ItemLineDraft, currency: string): number | null {
-  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
-  return parsed.ok ? parsed.amount : null;
-}
-
-/** Extras with no amount go, and so do tax lines with no tax. */
-function withoutEmptyExtras(
-  items: ItemsDraft,
-  currency: string,
-  keep: ExtraKey | null,
-): ItemsDraft {
-  const keepCode = keep?.startsWith('tax:') === true ? keep.slice('tax:'.length) : null;
-  let next = dropEmptyGroups(items, currency, keepCode);
-  for (const field of ['tip', 'discount'] as const) {
-    if (next[field] !== '' && extraAmount(next, field, currency) === 0) {
-      next = { ...next, [field]: '' };
-    }
-  }
-  const counted = new Set(feeAmounts(next, currency).map(({ fee }) => fee.id));
-  const fees = (next.fees ?? []).filter((fee) => counted.has(fee.id) || feeKey(fee.id) === keep);
-  return fees.length === (next.fees ?? []).length ? next : { ...next, fees };
-}
 
 /** The figure on the items' label: what the items add up to, and "of £30.00" to a typed amount. */
 function ItemsSum(props: { sum: number; gap: ItemsGap; total: number | null; currency: string }) {
@@ -597,8 +552,7 @@ function ItemLine(props: {
   errors: LineErrors | undefined;
   on: boolean;
   currency: string;
-  nameOf: (id: string) => string;
-  tones: ReadonlyMap<string, number>;
+  personOf: (id: string) => Person;
   mark: 'open' | 'hover' | null;
   onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
@@ -609,7 +563,9 @@ function ItemLine(props: {
   const c = t.sheets.items;
   const price = props.price === null ? line.price : formatAmount(props.price, props.currency);
   const who =
-    line.assignees.length === 0 ? c.nobody : c.shared(line.assignees.map(props.nameOf).join(', '));
+    line.assignees.length === 0
+      ? c.nobody
+      : c.shared(line.assignees.map((id) => props.personOf(id).name).join(', '));
   const { nameError, priceError } = lineErrors(line, props.errors, props.currency);
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
@@ -640,7 +596,11 @@ function ItemLine(props: {
         {props.people === undefined ? (
           <span className="items-view__avatars" aria-hidden="true">
             {line.assignees.map((id) => (
-              <MemberAvatar key={id} name={props.nameOf(id)} index={props.tones.get(id) ?? 0} />
+              <MemberAvatar
+                key={id}
+                name={props.personOf(id).name}
+                index={props.personOf(id).tone}
+              />
             ))}
           </span>
         ) : (
@@ -655,7 +615,7 @@ function ItemLine(props: {
                 title={m.name}
                 onClick={() => props.people?.onToggle(m.id)}
               >
-                <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
+                <MemberAvatar name={m.name} index={props.personOf(m.id).tone} />
               </button>
             ))}
           </span>
@@ -711,20 +671,4 @@ function lineErrors(line: ItemLineDraft, errs: LineErrors | undefined, currency:
   const priceError =
     Boolean(errs?.price) && !parsed.ok ? priceMessage(parsed.error, parsed.digits, currency) : null;
   return { nameError, priceError };
-}
-
-/** The items with this one given to the chosen person, or taken back from them. */
-function toggled(
-  items: ItemsDraft,
-  id: string,
-  chosenId: string,
-  members: readonly MemberOption[],
-): ItemsDraft {
-  const order = members.map((m) => m.id);
-  return {
-    ...items,
-    lines: items.lines.map((l) =>
-      l.id === id ? { ...l, ...toggleAssignee(l, chosenId, order) } : l,
-    ),
-  };
 }

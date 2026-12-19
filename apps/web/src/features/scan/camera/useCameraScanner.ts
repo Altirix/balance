@@ -171,7 +171,10 @@ function buzz(): void {
 
 /** Looks per second over the window, once there are enough looks to say. */
 function fpsOf(times: readonly number[], now: number): number | null {
-  return times.length >= 4 ? ((times.length - 1) * 1000) / (now - (times[0] as number)) : null;
+  const [first] = times;
+  return times.length >= 4 && first !== undefined
+    ? ((times.length - 1) * 1000) / (now - first)
+    : null;
 }
 
 const streamText = (s: StreamSettings): string => `${s.width}x${s.height}`;
@@ -199,13 +202,14 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [ring, setRing] = useState<number | null>(null);
-  const [flash, setFlash] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // A photo being taken (the buttons wait, the screen flashes), then the end of its flash.
+  const [shot, setShot] = useState<'idle' | 'taking' | 'flash'>('idle');
   const [event, setEvent] = useState<ScannerView['event']>(null);
   const [torchOn, setTorchOn] = useState(false);
   const [sweep, setSweep] = useState<SweepView>(emptySweep);
   const [details, setDetails] = useState<CameraDetails | null>(null);
-  const [lowResolution, setLowResolution] = useState(false);
+  // The short side of the stream in pixels, 0 while unknown.
+  const [streamSide, setStreamSide] = useState(0);
 
   // The latest options for the loop, which must not restart on every render.
   const latest = useRef(options);
@@ -303,8 +307,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       const s = session;
       if (s === null || working.current) return;
       working.current = true;
-      setBusy(true);
-      setFlash(true);
+      setShot('taking');
       const t = latest.current.target;
       const kept = best.current;
       const useBest = how.bestId != null && kept !== null && kept.id === how.bestId;
@@ -336,10 +339,13 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
       } finally {
         dropBest();
         working.current = false;
-        setBusy(false);
+        setShot('flash');
         analyzer.current.reset();
         if (flashTimer.current !== null) clearTimeout(flashTimer.current);
-        flashTimer.current = setTimeout(() => setFlash(false), SHUTTER_FLASH_MS);
+        flashTimer.current = setTimeout(
+          () => setShot((s) => (s === 'flash' ? 'idle' : s)),
+          SHUTTER_FLASH_MS,
+        );
       }
     },
     [session, dropBest],
@@ -485,7 +491,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         latest.current.onSlow();
         return;
       }
-      if (step.end !== null) void finish(step.end);
+      if (step.end !== null) finish(step.end).catch(reportError);
     },
     [encodeHeld, finish, dropSweep],
   );
@@ -510,7 +516,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     const settingsNow = cam.settings();
     // Narrower than core's `minStreamWidth`: print may come out soft.
     const shortSide = Math.min(settingsNow.width, settingsNow.height);
-    setLowResolution(shortSide > 0 && shortSide < CAPTURE_CONFIG.minStreamWidth);
+    setStreamSide(shortSide);
     stats.current = setStatsFacts(stats.current, {
       stream: streamText(settingsNow),
       focus: settingsNow.focus ?? 'not said',
@@ -614,10 +620,10 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
         travel: step.travel === null ? null : step.travel.shift / look.height,
       });
       if (step.capture) {
-        void capture(look, step.travel, {
+        capture(look, step.travel, {
           bestId: trig.frame === 'best' ? trig.bestId : null,
           placedByReading: trig.placedByReading,
-        });
+        }).catch(reportError);
       }
     };
     function tick() {
@@ -662,7 +668,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   }, [mode, dropSweep, dropBest]);
 
   const shutter = useCallback(() => {
-    void capture(lastLook.current, lastTravel.current);
+    capture(lastLook.current, lastTravel.current).catch(reportError);
   }, [capture]);
 
   const startSweep = useCallback(() => {
@@ -675,7 +681,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
   }, [session, dropSweep]);
 
   const finishSweep = useCallback(() => {
-    void finish('done');
+    finish('done').catch(reportError);
   }, [finish]);
 
   const setTorch = useCallback(
@@ -703,8 +709,8 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     size,
     progress,
     ring,
-    flash,
-    busy,
+    flash: shot !== 'idle',
+    busy: shot === 'taking',
     event,
     torch: { supported: session?.torch === true, on: torchOn },
     setTorch,
@@ -712,7 +718,7 @@ export function useCameraScanner(options: ScannerOptions): ScannerView {
     sweep,
     startSweep,
     finishSweep,
-    lowResolution: session !== null && lowResolution,
+    lowResolution: session !== null && streamSide > 0 && streamSide < CAPTURE_CONFIG.minStreamWidth,
     details,
     numbers,
     videoRef: setVideo,

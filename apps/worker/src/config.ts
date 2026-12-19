@@ -170,12 +170,22 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const rates = readRates(get, issues, development);
   const gcOn = readSwitch(get, issues, 'ATTACHMENT_GC_ENABLED', 'true');
   const retentionOn = readSwitch(get, issues, 'GROUP_RETENTION_ENABLED', 'true');
+  // A bad value is an issue, and any issue fails the config below: the fallback never reaches it.
+  const int = (key: keyof typeof INTS): number => {
+    const [fallback, min, max] = INTS[key];
+    return readInt(get, issues, key, fallback, min, max) ?? fallback;
+  };
+  const tickSeconds = int('WORKER_TICK_SECONDS');
+  const batchSize = int('WORKER_BATCH_SIZE');
+  const ratesBackfillDays = int('RATES_BACKFILL_DAYS');
   // The clean up's numbers are read only while it is on.
-  const ints = Object.fromEntries(
-    Object.entries(INTS)
-      .filter(([key]) => gcOn || !key.startsWith('ATTACHMENT_GC_'))
-      .map(([key, [fallback, min, max]]) => [key, readInt(get, issues, key, fallback, min, max)]),
-  ) as Record<keyof typeof INTS, number>;
+  const gc = gcOn
+    ? {
+        graceSeconds: int('ATTACHMENT_GC_GRACE_SECONDS'),
+        batchSize: int('ATTACHMENT_GC_BATCH_SIZE'),
+        maxBatches: int('ATTACHMENT_GC_MAX_BATCHES'),
+      }
+    : null;
   // The same keys and rules as the API, including the refusal of the placeholder secret. Read
   // once, for the clean up and for the purge of deleted groups.
   let objectStorage: ObjectStorageConfig | null = null;
@@ -188,14 +198,20 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   const retention = retentionOn && objectStorage !== null ? { objectStorage } : null;
   const { publishMatch } = rates;
   // Any problem, an unknown choice or a number out of range included, is in `issues`.
-  if (issues.length > 0 || logLevel === undefined || workerEnv === undefined || !publishMatch) {
+  if (
+    issues.length > 0 ||
+    databaseUrl === undefined ||
+    logLevel === undefined ||
+    workerEnv === undefined ||
+    !publishMatch
+  ) {
     throw new WorkerConfigError(issues);
   }
   return {
-    databaseUrl: databaseUrl as string,
+    databaseUrl,
     logLevel,
-    tickSeconds: ints.WORKER_TICK_SECONDS,
-    batchSize: ints.WORKER_BATCH_SIZE,
+    tickSeconds,
+    batchSize,
     limitsFile,
     healthFile,
     workerEnv,
@@ -203,17 +219,9 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     ratesProviderUrl: rates.ratesProviderUrl,
     ratesReferenceProvider: rates.ratesReferenceProvider,
     ratesFallback: rates.ratesFallback,
-    ratesBackfillDays: ints.RATES_BACKFILL_DAYS,
+    ratesBackfillDays,
     ratesPublishAt: { hour: Number(publishMatch[1]), minute: Number(publishMatch[2]) },
-    attachmentGc:
-      gcOn && objectStorage !== null
-        ? {
-            objectStorage,
-            graceSeconds: ints.ATTACHMENT_GC_GRACE_SECONDS,
-            batchSize: ints.ATTACHMENT_GC_BATCH_SIZE,
-            maxBatches: ints.ATTACHMENT_GC_MAX_BATCHES,
-          }
-        : null,
+    attachmentGc: gc !== null && objectStorage !== null ? { objectStorage, ...gc } : null,
     retention,
     demoGroup,
   };

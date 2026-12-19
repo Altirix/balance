@@ -3,12 +3,13 @@ import {
   Suspense,
   isValidElement,
   use,
-  useEffect,
-  useState,
   type ComponentType,
   type ReactNode,
 } from 'react';
+import { isRecord } from '../db/record';
 import { loadLazyCopy, t } from '../i18n';
+import { inBackground } from './background';
+import { useAfter } from './use-after';
 
 /** Wait before showing the loading text, so a fast chunk load does not flash it. */
 export const LOADING_DELAY_MS = 150;
@@ -20,11 +21,7 @@ class ChunkLoadError extends Error {
 
 /** Loading placeholder. The status region is always there; its text appears after a short delay. */
 function LoadingFallback() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const id = window.setTimeout(() => setVisible(true), LOADING_DELAY_MS);
-    return () => window.clearTimeout(id);
-  }, []);
+  const visible = useAfter(LOADING_DELAY_MS);
   return (
     <div role="status" className="lazy-status">
       {visible ? (
@@ -236,10 +233,10 @@ const PRELOAD_DELAY_MS = 1500;
 
 /** Start `preloadScreens` a little after the page has loaded, when the browser is idle. Skipped on Save-Data. */
 export function preloadScreensWhenIdle(): void {
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (connection?.saveData) return;
+  const connection = 'connection' in navigator ? navigator.connection : undefined;
+  if (isRecord(connection) && connection.saveData === true) return;
   const start = () => {
-    const run = () => void preloadScreens();
+    const run = () => inBackground(preloadScreens());
     const idle = () => {
       if (typeof window.requestIdleCallback === 'function') {
         window.requestIdleCallback(run, { timeout: 5000 });

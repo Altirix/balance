@@ -1,7 +1,6 @@
 import { inferTaxCodes, scanTaxWarnings } from '@balance/core';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
 import { parseAmountText } from '../expenses/money-input';
-import type { ItemLineDraft } from '../expenses/split-draft';
 import { partsOf } from './combine';
 import type { ScanHandOff } from './hand-off';
 import { LIVE_TAX_WARNINGS, type ReviewState } from './review';
@@ -94,7 +93,8 @@ export function formTaxChecks(form: ScanHandOff, review: ReviewState): TaxChecks
     if (code === null || code === undefined || code === item.tax_code) return;
     const moved = scan.items.map((it, k) => (k === i ? { ...it, tax_code: code } : it));
     if (live({ ...scan, items: moved }).some(groupProblem)) return;
-    const line = lines[i] as ItemLineDraft;
+    const line = lines[i];
+    if (line === undefined) return;
     causes[(partsOf(line)[0] ?? line).id] = code;
   });
   return { checks, causes };

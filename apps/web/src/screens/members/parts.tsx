@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { RosterError } from '@balance/core';
 import { Notice } from '../../components/Notice';
 import {
@@ -9,9 +10,8 @@ import {
   stripForbiddenChars,
 } from '@balance/schema';
 import { Field } from '../../components/Field';
-import { lookAlikeMember, type MemberStatus } from '../../features/roster';
+import { lookAlikeMember, memberNameProblem, type MemberStatus } from '../../features/roster';
 import { formatShortDate } from '../../group/format';
-import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
 
 /** The message of a `RosterError` code; any other error is a change that was not saved. */
@@ -43,7 +43,7 @@ export function checkMemberName(
   others: readonly string[],
 ): { error: string | null; lookAlike: string | null } {
   const a = t.members.add;
-  const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+  const problem = memberNameProblem(name);
   if (problem !== null) {
     const error = problem === 'chars' ? a.errorChars : a.errorName(MAX_MEMBER_NAME_LENGTH);
     return { error, lookAlike: null };
@@ -63,12 +63,13 @@ interface NameFieldProps {
   lookAlike: string | null;
   readOnly?: boolean;
   autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   onChange: (name: string) => void;
 }
 
 /** A member name, with its error and a warning for a name that looks like another member's. */
 export function NameField(props: NameFieldProps) {
-  const { id, name, hint, error, lookAlike, readOnly, autoFocus, onChange } = props;
+  const { id, name, hint, error, lookAlike, readOnly, autoFocus, inputRef, onChange } = props;
   const warning = `${id}-lookalike`;
   return (
     <>
@@ -81,6 +82,7 @@ export function NameField(props: NameFieldProps) {
       >
         {(aria) => (
           <input
+            ref={inputRef}
             id={id}
             className="input"
             value={name}
@@ -111,15 +113,17 @@ interface DateFieldProps {
   label: string;
   error: string | null;
   value: string;
+  inputRef?: Ref<HTMLInputElement>;
   onChange: (date: string) => void;
 }
 
 /** A calendar date of the group, within the years the schema allows. */
-export function DateField({ id, label, error, value, onChange }: DateFieldProps) {
+export function DateField({ id, label, error, value, inputRef, onChange }: DateFieldProps) {
   return (
     <Field id={id} label={label} error={error}>
       {(aria) => (
         <input
+          ref={inputRef}
           id={id}
           className="input"
           type="date"

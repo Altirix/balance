@@ -10,6 +10,7 @@ import type { ScanFlowState } from './scan-flow';
 import { marksOf, photosOffered } from './scan-flow';
 import { CompareEntry } from './CompareEntry';
 import { Notice } from '../../components/Notice';
+import { keyed } from './keyed';
 
 /** Every place of a receipt warning: the form's fields are not on this screen. */
 const PLACES = ['general', 'currency', 'tax', 'service', 'tip', 'discount', 'total'] as const;
@@ -57,8 +58,8 @@ export function ScanChecks(props: ScanChecksProps) {
       )}
       {checks.length === 0 ? null : (
         <ul className="scan-warnings" data-testid="scan-checks">
-          {checks.map((w, i) => (
-            <li key={`${w.code}-${i}`} className="scan-warning">
+          {keyed(checks, (w) => w.code).map(({ key, item: w }) => (
+            <li key={key} className="scan-warning">
               {warningText(w, state.currency)}
             </li>
           ))}

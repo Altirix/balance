@@ -275,7 +275,9 @@ describe('service split properties (I26)', () => {
           const parts = p.members.filter((m) => eaters.has(m.member_id)).map((m) => m.service);
           expect(parts.length).toBe(eaters.size);
           expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
-          for (const m of p.members) if (!eaters.has(m.member_id)) expect(m.service).toBe(0);
+          for (const m of p.members.filter((x) => !eaters.has(x.member_id))) {
+            expect(m.service).toBe(0);
+          }
         },
       ),
       fcParams(),
@@ -292,9 +294,9 @@ describe('service split properties (I26)', () => {
           for (const m of p.members) {
             expect(m.service).toBe(m.member_id === payer ? r.inputs.service : 0);
           }
-          if ((r.inputs.service ?? 0) > 0) {
-            expect(p.members.some((m) => m.member_id === payer)).toBe(true);
-          }
+          // A fee always has its payer in the preview.
+          const listed = p.members.some((m) => m.member_id === payer);
+          expect((r.inputs.service ?? 0) <= 0 || listed).toBe(true);
         },
       ),
       fcParams(),

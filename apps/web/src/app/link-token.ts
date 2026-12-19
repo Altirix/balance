@@ -1,3 +1,4 @@
+import { inBackground } from './background';
 import { isUuidV7 } from '@balance/schema';
 import { getDb, type BalanceDb } from '../db/schema';
 import { keepClaim, parseClaim } from '../features/account/pending';
@@ -150,9 +151,11 @@ export function watchLinkToken(
   db: BalanceDb = getDb(),
 ): () => void {
   const handler = () => {
-    void consumeLinkToken(env, db).then((stored) => {
-      if (stored) onStored?.();
-    });
+    inBackground(
+      consumeLinkToken(env, db).then((stored) => {
+        if (stored) onStored?.();
+      }),
+    );
   };
   env.addEventListener('hashchange', handler);
   return () => env.removeEventListener('hashchange', handler);

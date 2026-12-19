@@ -11,7 +11,8 @@ import {
   type SimplifyMethod,
   type Transfer,
 } from '@balance/core';
-import type { PaymentHandle } from '@balance/schema';
+import { PaymentHandle } from '@balance/schema';
+import { z } from 'zod/mini';
 import type { OutboxRow } from '../../db/schema';
 import { parseAmountText, cleanAmountText } from '../expenses/money-input';
 
@@ -58,6 +59,20 @@ export interface BalanceView {
   /** First join date of anyone in the group. */
   since: string | null;
   nameOf: (memberId: string) => string;
+}
+
+/**
+ * What Pay may open for the `from` and `to` of its address (UI-7). `owed`: a suggested transfer
+ * from this device's member. `not-owed`: from this device's member, but nothing is owed.
+ * `not-you`: another member's payment. `unknown`: not two members of the group.
+ */
+export type PayTarget = 'owed' | 'not-owed' | 'not-you' | 'unknown';
+
+export function payTarget(view: BalanceView, me: string, from: string, to: string): PayTarget {
+  const ids = view.rows.map((r) => r.memberId);
+  if (from === to || !ids.includes(from) || !ids.includes(to)) return 'unknown';
+  if (from !== me) return 'not-you';
+  return view.transfers.some((x) => x.from === from && x.to === to) ? 'owed' : 'not-owed';
 }
 
 /** Bigger date first; same date, bigger ID (UUIDv7, so newer) first. */
@@ -231,6 +246,10 @@ interface LogEvent {
   payload: unknown;
 }
 
+/** The parts of a payload that tell a change of payment details. */
+const HandlesPayload = z.object({ payment_handles: z.array(PaymentHandle) });
+const RollbackPayload = z.object({ target_event_id: z.string() });
+
 /** The same set of handles in another order is not a change. */
 const handleKey = (handles: readonly PaymentHandle[]) =>
   JSON.stringify(handles.map((h) => `${h.provider}:${h.value}`).sort());
@@ -247,23 +266,18 @@ export function lastHandleChange(
 ): HandleChange | null {
   const pending = outbox
     .filter((row) => row.state !== 'rejected' && row.state !== 'confirmed')
-    .map((row) => row.event as unknown as LogEvent);
+    .map((row): LogEvent => row.event);
   const after = new Map<string, string>();
   let current = handleKey([]);
   let last: LogEvent | null = null;
   for (const event of [...events, ...pending].filter((e) => e.entity_id === memberId)) {
-    const payload = event.payload as { payment_handles?: unknown; target_event_id?: unknown };
     const before = current;
-    if (
-      (event.type === 'member.added' || event.type === 'member.updated') &&
-      Array.isArray(payload?.payment_handles)
-    ) {
-      current = handleKey(payload.payment_handles as PaymentHandle[]);
-    } else if (
-      event.type === 'entity.rolled_back' &&
-      typeof payload?.target_event_id === 'string'
-    ) {
-      current = after.get(payload.target_event_id) ?? current;
+    const saved = HandlesPayload.safeParse(event.payload);
+    const rolledBack = RollbackPayload.safeParse(event.payload);
+    if ((event.type === 'member.added' || event.type === 'member.updated') && saved.success) {
+      current = handleKey(saved.data.payment_handles);
+    } else if (event.type === 'entity.rolled_back' && rolledBack.success) {
+      current = after.get(rolledBack.data.target_event_id) ?? current;
     }
     after.set(event.id, current);
     if (current !== before) last = event;

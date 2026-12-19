@@ -10,14 +10,14 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(43 now). Screens: [Board vs app](README.md).
+(39 now). Screens: [Board vs app](README.md).
 
-- [Card and section label](#part-card) · 7 follow-ups
+- [Card and section label](#part-card) · 4 follow-ups
 - [Text rows](#part-rows) · 2 follow-ups
 - [Icon rows](#part-nav-rows)
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
 - [Buttons](#part-buttons) · 6 follow-ups
-- [Chips](#part-chips) · 3 follow-ups
+- [Chips](#part-chips) · 2 follow-ups
 - [Member avatars and category tiles](#part-avatars) · 5 follow-ups
 - [Text field](#part-fields) · 2 follow-ups
 - [Amount field and amount hero](#part-amounts) · 2 follow-ups
@@ -50,7 +50,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 46 files: screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (10), screens/export (2), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 47 files: components (3), screens/account (5), screens/balances (5), screens/categories, screens/create-group, screens/expenses (8), screens/export (2), screens/import (5), screens/members (3), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -90,9 +90,6 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
 - [ ] `styles/expenses.css` `.expense-empty`: Own empty line: use .empty-line.
-- [ ] `styles/account.css` `.split-card`: Recovery code card changes the card padding.
-- [ ] `styles/categories.css` `.split-card`: Category editor card changes the card padding.
-- [ ] `styles/group-card.css` `.split-card`: Group card changes the card padding.
 - [ ] `styles/summary.css` `.split-card`: Summary cards change the card padding.
 - [ ] `styles/items-view.css` `.card-section`: Items view changes the gap between cards.
 - [ ] `styles/item-sheet.css` `.split-card`: Preset row in the item sheet drops the card look.
@@ -118,7 +115,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 40 files: screens/account (5), screens/balances, screens/categories (2), screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 41 files: components, screens/account (5), screens/balances, screens/categories (2), screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (5), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -127,7 +124,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: screens/account (4), screens/balances, screens/expenses (6), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: components, screens/account (4), screens/balances, screens/expenses (5), screens/export, screens/import (3), screens/members (2), screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -198,7 +195,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `SwitchRow`
 
-[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 3 files: screens/import, screens/recurring, screens/scan.
+[components/form/fields.tsx](../../apps/web/src/components/form/fields.tsx). 3 files: screens/import, screens/recurring, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -331,7 +328,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Tabs`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/expenses (2), screens/recurring (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: components, screens/expenses, screens/recurring (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -346,7 +343,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 4 files: components, screens/expenses, screens/receipt-pictures, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 5 files: components, screens/expenses (2), screens/receipt-pictures, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -428,7 +425,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 
 ### `MemberChip`
 
-[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 4 files: screens/expenses (3), screens/receipt-assign.
+[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 4 files: components, screens/expenses (2), screens/receipt-assign.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -440,7 +437,6 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 
 - [ ] `styles/scan-flags.css` `.flag-pills`: Scan flag pills are a fourth chip look: use the shared chip.
 - [ ] `styles/scan-flags.css` `.flag-pill`: Same.
-- [ ] `styles/split.css` `.chip-strip`: Old chip strip: check if still used, else use cat-chip row.
 
 ## Member avatars and category tiles
 
@@ -461,7 +457,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components, screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (7), screens/export, screens/members, screens/receipt-assign (3), screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/More.tsx, screens/activity, screens/balances (5), screens/expenses (5), screens/export, screens/members, screens/receipt-assign (3), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -505,7 +501,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 7 files: components, screens/categories, screens/members (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -517,7 +513,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldProblems`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 11 files: screens/categories (2), screens/create-group, screens/expenses (4), screens/members, screens/presets, screens/recurring (2).
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 11 files: components, screens/categories (2), screens/create-group, screens/expenses (3), screens/members, screens/presets, screens/recurring (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -558,7 +554,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `MoneyField`
 
-[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 6 files: screens/balances (2), screens/expenses (3), screens/recurring.
+[components/form/fields.tsx](../../apps/web/src/components/form/fields.tsx). 6 files: screens/balances (2), screens/expenses (3), screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -600,7 +596,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `FieldRow`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 6 files: screens/categories, screens/expenses, screens/members (2), screens/security, screens/settings.
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 7 files: components, screens/categories, screens/members (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -665,7 +661,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components, screens/account (5), screens/attachments, screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (5), screens/export, screens/import, screens/members (6), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 47 files: components (3), screens/account (5), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (6), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -677,7 +673,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `FieldError`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 12 files: features/retention, screens/balances, screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 13 files: features/retention, screens/balances (2), screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -759,7 +755,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 45 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 46 files: components, screens/More.tsx, screens/account, screens/activity (2), screens/balances (4), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (3), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -868,7 +864,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `BottomSheet`
 
-[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 17 files: components (3), screens/balances, screens/categories (2), screens/expenses (6), screens/import, screens/members, screens/pay, screens/security (2).
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 17 files: components (5), screens/balances, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -932,7 +928,7 @@ Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dr
 
 ### `Dropdown`
 
-[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 4 files: components, screens/balances, screens/expenses, screens/recurring.
+[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 4 files: components (2), screens/balances, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -64,3 +64,29 @@ export function leftBefore(
     .sort();
   return ends.at(-1) ?? null;
 }
+
+/** A person the add chips and the "Add to the split" sheet offer. */
+export interface PersonChip {
+  id: string;
+  name: string;
+  /** Avatar tone: their place in join order. */
+  tone: number;
+  /** How many expenses they share with you (the sheet's "Split with you N times"). */
+  count: number;
+}
+
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+/** The chips of `members`, in their order. */
+export function personChips(
+  members: readonly { id: string; name: string }[],
+  tones: ReadonlyMap<string, number>,
+  counts: ReadonlyMap<string, number> = NO_COUNTS,
+): PersonChip[] {
+  return members.map((m) => ({
+    id: m.id,
+    name: m.name,
+    tone: tones.get(m.id) ?? 0,
+    count: counts.get(m.id) ?? 0,
+  }));
+}

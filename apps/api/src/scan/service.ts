@@ -101,7 +101,7 @@ export interface ScanService {
   /**
    * Would a new scan of this group from this client IP key be refused now? No side effect. For an
    * early refusal before the image body is read. `submit` decides for real. `ipKey` is the scan
-   * key of the client (`scanIpKey`).
+   * key of the client (`clientIpKey`).
    */
   admission(groupId: string, ipKey: string): ScanRefusal | null;
   /**
@@ -358,7 +358,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     while (!closed && running < settings.concurrency) {
       const next = nextJob();
       if (next === undefined) return;
-      void run(next);
+      // `run` catches every error of its job and finishes the job with it.
+      run(next).catch(() => undefined);
     }
   }
 

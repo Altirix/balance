@@ -3,12 +3,33 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/schema';
 import { defaultSyncRound } from '../src/features/export';
-import { closeOpenBatch, foreignOpenBatches, loadForeignOpenBatches } from '../src/features/import';
+import {
+  clearJob,
+  closeOpenBatch,
+  foreignOpenBatches,
+  ImportProvider,
+  loadForeignOpenBatches,
+  useImportSession,
+} from '../src/features/import';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { OpenBatchNotice } from '../src/screens/import/OpenBatchNotice';
 import { resetAll } from './helpers';
+import type { ProjectionState } from '@balance/core';
+import type { ReactNode } from 'react';
 import { fixtureText, planOf, seedWorld } from './import-support';
+
+/** The import session of the screen around a notice, as the import screen gives it. */
+function WithImport(props: {
+  groupId: string;
+  memberId: string;
+  state: ProjectionState;
+  children: ReactNode;
+}) {
+  const { groupId, memberId, state } = props;
+  const value = useImportSession({ groupId, memberId, currency: 'GBP', state });
+  return <ImportProvider value={value}>{props.children}</ImportProvider>;
+}
 
 const s = en.splitwise.openBatch;
 
@@ -29,8 +50,9 @@ async function openBatchOnServer() {
   const { startImport } = await import('../src/features/import');
   await startImport(plan);
   w.server.rejectWhen = null;
-  // The refused commit leaves the outbox, as if it never came from this device's queue.
+  // The refused commit leaves the outbox, and the job this device, as if they never came from it.
   await getDb().outbox.clear();
+  await clearJob(w.groupId);
   return { w, plan };
 }
 
@@ -71,13 +93,9 @@ describe('open batches of other devices', () => {
     const state = await loadState(w.groupId);
     const user = userEvent.setup();
     render(
-      <OpenBatchNotice
-        groupId={w.groupId}
-        memberId={w.ben}
-        state={state}
-        deviceId="another-device"
-        timeZone="Europe/London"
-      />,
+      <WithImport groupId={w.groupId} memberId={w.ben} state={state}>
+        <OpenBatchNotice state={state} deviceId="another-device" timeZone="Europe/London" />
+      </WithImport>,
     );
     const notice = await screen.findByTestId('open-batch');
     expect(notice).toHaveTextContent('Ana started an import');
@@ -100,13 +118,13 @@ describe('open batches of other devices', () => {
   it('shows nothing when no batch is open', async () => {
     const w = await seedWorld();
     render(
-      <OpenBatchNotice
-        groupId={w.groupId}
-        memberId={w.ana}
-        state={await loadState(w.groupId)}
-        deviceId="another-device"
-        timeZone="Europe/London"
-      />,
+      <WithImport groupId={w.groupId} memberId={w.ana} state={await loadState(w.groupId)}>
+        <OpenBatchNotice
+          state={await loadState(w.groupId)}
+          deviceId="another-device"
+          timeZone="Europe/London"
+        />
+      </WithImport>,
     );
     expect(screen.queryByTestId('open-batch')).not.toBeInTheDocument();
   });

@@ -1,4 +1,5 @@
 import { announce, noteRead } from './live';
+import { isRecord } from './record';
 import { committed, request, Table, type Key, type Mode, type Scope } from './store';
 import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
 
@@ -141,8 +142,10 @@ function createStore(db: IDBDatabase, name: string, [key, ...indexes]: readonly 
   return store;
 }
 
-/** Calls `change` on every row of a store, during an upgrade. */
-async function modifyAll<T>(store: IDBObjectStore, change: (row: T) => boolean): Promise<void> {
+type Untyped = Record<string, unknown>;
+
+/** Calls `change` on every row of a store, during an upgrade: true writes the row back. */
+async function modifyAll(store: IDBObjectStore, change: (row: Untyped) => boolean): Promise<void> {
   const cursors = store.openCursor();
   await new Promise<void>((resolve, reject) => {
     cursors.onerror = () => reject(cursors.error ?? new Error('Upgrade cursor failed'));
@@ -152,8 +155,8 @@ async function modifyAll<T>(store: IDBObjectStore, change: (row: T) => boolean):
         resolve();
         return;
       }
-      const row = cursor.value as T;
-      if (change(row)) cursor.update(row);
+      const row: unknown = cursor.value;
+      if (isRecord(row) && change(row)) cursor.update(row);
       cursor.continue();
     };
   });
@@ -198,7 +201,7 @@ function matchStores(db: IDBDatabase, tx: IDBTransaction): void {
 async function upgradeFrom(version: number, db: IDBDatabase, tx: IDBTransaction): Promise<void> {
   const has = (name: string) => db.objectStoreNames.contains(name);
   if (version < 2 && has('outbox')) {
-    await modifyAll<OutboxRow>(tx.objectStore('outbox'), (row) => {
+    await modifyAll(tx.objectStore('outbox'), (row) => {
       if (row.state === 'error' || row.state === 'sending') row.state = 'pending';
       row.attempts ??= 0;
       row.error_code ??= null;
@@ -207,26 +210,27 @@ async function upgradeFrom(version: number, db: IDBDatabase, tx: IDBTransaction)
   }
   if (version < 3 && has('attachments') && has('expenses')) {
     const attachments = tx.objectStore('attachments');
-    const rows = (await request(attachments.getAll())) as Partial<AttachmentRow>[];
+    const rows = await request<unknown[]>(attachments.getAll());
     const expenses = tx.objectStore('expenses');
     const groupOf = new Map<string, string>();
-    for (const a of rows) {
+    for (const a of rows.filter(isRecord)) {
       if (typeof a.owner_id !== 'string' || typeof a.id !== 'string') continue;
-      const expense = (await request(expenses.get(a.owner_id))) as
-        { group_id?: string } | undefined;
-      if (typeof expense?.group_id === 'string') groupOf.set(a.id, expense.group_id);
+      const expense = await request<unknown>(expenses.get(a.owner_id));
+      if (isRecord(expense) && typeof expense.group_id === 'string') {
+        groupOf.set(a.id, expense.group_id);
+      }
     }
-    await modifyAll<AttachmentRow>(attachments, (a) => setGroup(a, groupOf.get(a.id)));
+    await modifyAll(attachments, (a) => setGroup(a, a.id, groupOf));
     if (has('blobs')) {
-      await modifyAll<BlobRow>(tx.objectStore('blobs'), (b) =>
-        setGroup(b, groupOf.get(b.attachment_id)),
-      );
+      await modifyAll(tx.objectStore('blobs'), (b) => setGroup(b, b.attachment_id, groupOf));
     }
   }
   matchStores(db, tx);
 }
 
-function setGroup(row: { group_id?: string }, group: string | undefined): boolean {
+/** Gives a row the group of its attachment, when that is known. */
+function setGroup(row: Untyped, attachmentId: unknown, groupOf: Map<string, string>): boolean {
+  const group = typeof attachmentId === 'string' ? groupOf.get(attachmentId) : undefined;
   if (group === undefined) return false;
   row.group_id = group;
   return true;
@@ -240,7 +244,8 @@ function openDatabase(name: string): Promise<IDBDatabase> {
     let upgrade: Promise<void> = Promise.resolve();
     req.onupgradeneeded = (event) => {
       const db = req.result;
-      const tx = req.transaction as IDBTransaction;
+      const tx = req.transaction;
+      if (tx === null) return; // Never: an upgrade always runs in a version change transaction.
       // A new database (version 0) has no stores, so only matchStores does anything.
       upgrade = upgradeFrom(event.oldVersion / 10, db, tx).catch((cause: unknown) => {
         tx.abort();
@@ -285,6 +290,7 @@ export class BalanceDb implements Tables {
   readonly fx_rates!: Table<FxRateRow, [string, string]>;
   readonly conflicts!: Table<ConflictRow, string>;
   private connection: Promise<IDBDatabase> | null = null;
+  private readonly byName = new Map<string, Table<object, Key>>();
 
   constructor(
     readonly name: string = DB_NAME,
@@ -294,17 +300,35 @@ export class BalanceDb implements Tables {
     this.connection = connection;
     const scope = shared === null ? this.ownScope() : sharedScope(shared);
     for (const [store, [key]] of Object.entries(STORES)) {
-      Object.assign(this, { [store]: new Table(store, key, scope) });
+      const table = new Table(store, key, scope);
+      this.byName.set(store, table);
+      Object.assign(this, { [store]: table });
     }
   }
 
-  /** The open connection. Another tab's upgrade closes it, and the next call opens it again. */
+  /**
+   * Called when a newer build of the app upgraded this database in another tab (WD-7): this tab's
+   * code can no longer open it, so only a reload with the new code works again.
+   */
+  onOutdated: (() => void) | null = null;
+
+  /**
+   * The open connection. Another tab's upgrade closes it, so that upgrade is never blocked; the
+   * next call opens it again, which fails with `VersionError` when the other tab's version is
+   * newer than this code's. Both tell `onOutdated`.
+   */
   private db(): Promise<IDBDatabase> {
     this.connection ??= openDatabase(this.name).then((db) => {
-      db.onversionchange = () => this.close();
+      db.onversionchange = (event) => {
+        this.close();
+        if (event.newVersion !== null && event.newVersion > db.version) this.onOutdated?.();
+      };
       return db;
     });
-    this.connection.catch(() => (this.connection = null));
+    this.connection.catch((error: unknown) => {
+      this.connection = null;
+      if (isRecord(error) && error.name === 'VersionError') this.onOutdated?.();
+    });
     return this.connection;
   }
 
@@ -328,12 +352,15 @@ export class BalanceDb implements Tables {
     };
   }
 
-  get tables(): Table<unknown, Key>[] {
-    return Object.keys(STORES).map((store) => this.table(store));
+  get tables(): Table<object, Key>[] {
+    return [...this.byName.values()];
   }
 
-  table(store: string): Table<unknown, Key> {
-    return (this as unknown as Record<string, Table<unknown, Key>>)[store] as Table<unknown, Key>;
+  /** The table of a store, by name. */
+  table(store: string): Table<object, Key> {
+    const table = this.byName.get(store);
+    if (table === undefined) throw new Error(`No store ${store}`);
+    return table;
   }
 
   /** True for the database a `transaction` hands its work: its calls join that transaction. */
@@ -349,7 +376,8 @@ export class BalanceDb implements Tables {
   }
 
   close(): void {
-    void this.connection?.then((db) => db.close());
+    // A connection that never opened has nothing to close.
+    this.connection?.then((db) => db.close()).catch(() => undefined);
     this.connection = null;
   }
 

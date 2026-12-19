@@ -1,11 +1,11 @@
 import { SectionLabel } from '../../components/Card';
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
 import { Rows } from '../../components/Card';
 import { CategoryTile } from '../../components/CategoryTile';
 import { ChevronRightIcon } from '../../components/icons';
-import { setBudget } from '../../features/budget';
+import { setBudget, type BudgetTarget } from '../../features/budget';
 import {
   archiveCategory,
   categoryIconValue,
@@ -14,8 +14,14 @@ import {
   liveSubcategories,
   parentChoices,
   updateCategory,
+  type Who,
 } from '../../features/categories';
-import { budgetRowMeta, spentThisMonth, type MonthBudgets } from '../../features/categories/pages';
+import {
+  budgetRowMeta,
+  budgetTargetOf,
+  spentThisMonth,
+  type MonthBudgets,
+} from '../../features/categories/pages';
 import {
   categoryVisual,
   draftVisual,
@@ -24,17 +30,19 @@ import {
 } from '../../features/categories/visual';
 import { categoryDisplay } from '../../features/expenses/view';
 import { formatAmount } from '../../features/currency/format';
-import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { BudgetSheet, storedBudget, type BudgetTarget } from './BudgetSheet';
+import { BudgetSheet } from './BudgetSheet';
 import { CategoryChooser } from './CategoryChooser';
 import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import { Notice } from '../../components/Notice';
+import { notSaved, useSubmit } from '../../features/layout/submit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
-import { TextRow } from '../expenses/DetailsCard';
+import { TextRow } from '../../components/form/DetailsCard';
 import '../../styles/details-card.css';
+
+const NAME_ID = 'category-name';
 
 /** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
 export type Editing =
@@ -78,12 +86,8 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
   // New categories get their IDs now, so the tiles show the tone they will have.
   const [ids] = useState(() => ({ top: own?.id ?? newId(), sub: own?.id ?? newId() }));
   const [draft, setDraft] = useState<Draft>(() => firstDraft(editing));
-  const [attempted, setAttempted] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<'budget' | 'category' | null>(null);
   const [pending, setPending] = useState<number | null>(null);
-  const [confirm, setConfirm] = useState(false);
   const pickRef = useRef<HTMLButtonElement>(null);
   const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -91,29 +95,30 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
   // A category with sub-categories stays at the top level: one level only (I27).
   const locked = own !== null && hasSubcategories(state, own.id);
   const problem = draftProblem(state, own, draft);
-  const nameError = !attempted && draft.name === '' ? null : problem.name;
   const visual = iconVisual(state, ids, ownTop, draft);
   const { target, meta: budgetMeta } = budgetOf(state, who, budgets, own, pending, setPending);
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setAttempted(true);
-    if (problem.choose) return pickRef.current?.focus();
-    if (problem.name !== null) return document.getElementById('category-name')?.focus();
-    setBusy(true);
-    setFailed(false);
-    try {
+  const saving = useSubmit(notSaved, () => {
+    if (problem.choose) return pickRef;
+    if (problem.name !== null) return NAME_ID;
+    return async () => {
       const done = await persist(who, own, ids, draft, pending);
       onDone(done.notice, false, done.id);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
+    };
+  });
+  const { attempted } = saving;
+  const nameError = !attempted && draft.name === '' ? null : problem.name;
+
+  function remove(category: CategoryRecord) {
+    saving.run(async () => {
+      await archiveCategory(who, category);
+      onDone(c.editor.deletedNotice(category.data.name), true);
+    });
   }
 
   return (
-    <form className="cat-editor" onSubmit={(ev) => void save(ev)} noValidate>
-      <div className="split-card cat-editor__card">
+    <form className="cat-editor" onSubmit={saving.onSubmit} noValidate>
+      <div className="split-card split-card--roomy-top cat-editor__card">
         <Rows>
           <PickLine
             pickRef={pickRef}
@@ -124,11 +129,20 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
             missing={attempted && problem.choose}
             onPick={() => setSheet('category')}
           />
-          <NameLine sub={!ownTop} {...{ draft, change, nameError }} />
+          <TextRow
+            id={NAME_ID}
+            label={ownTop ? t.common.name : c.editor.subName}
+            value={draft.name}
+            maxLength={MAX_CATEGORY_NAME_LENGTH}
+            placeholder={ownTop ? c.editor.namePlaceholder : c.editor.subPlaceholder}
+            ask={t.common.ask.name}
+            error={nameError}
+            onChange={(name) => change({ name })}
+          />
         </Rows>
       </div>
       <FieldProblems
-        problems={problemsOf([{ id: 'category-name', value: draft.name, error: nameError }])}
+        problems={problemsOf([{ id: NAME_ID, value: draft.name, error: nameError }])}
       />
 
       <p id="category-icon-label" className="cat-editor__label">
@@ -146,25 +160,15 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
       </RowCard>
 
       <Notice tone="error" role="alert" className="cat-editor__failed">
-        {failed && t.common.changeNotSaved}
+        {saving.problem && t.common.changeNotSaved}
       </Notice>
-      {own !== null && confirm ? (
-        <DeleteConfirm
-          state={state}
-          who={who}
-          category={own}
-          onDone={onDone}
-          onFailed={() => setFailed(true)}
-          onKeep={() => setConfirm(false)}
-        />
-      ) : (
-        <EditorActions
-          own={own}
-          create={createLabel(draft)}
-          busy={busy || problem.empty}
-          onDelete={() => setConfirm(true)}
-        />
-      )}
+      <EditorActions
+        own={own}
+        create={createLabel(draft)}
+        busy={saving.busy || problem.empty}
+        question={own === null ? '' : deleteQuestion(state, own)}
+        onDelete={remove}
+      />
 
       {sheet === 'budget' ? (
         <BudgetSheet
@@ -301,9 +305,10 @@ function budgetOf(
       meta: pending === null ? p.notSet : p.aMonth(formatAmount(pending, budgets.currency)),
     };
   }
-  const line = budgets.byCategory.get(own.id);
-  const record = line === undefined ? null : (state.budgets[line.budgetId] ?? null);
-  return { target: storedBudget(who, own.id, record), meta: budgetRowMeta(line, budgets.currency) };
+  return {
+    target: budgetTargetOf(who, state, budgets, own.id),
+    meta: budgetRowMeta(budgets.byCategory.get(own.id), budgets.currency),
+  };
 }
 
 /**
@@ -361,36 +366,36 @@ function PickLine(props: {
   );
 }
 
-/** A name typed in place: the sub-category, or the name of one of yours at the top level. */
-function NameLine(props: {
-  sub: boolean;
-  draft: Draft;
-  change: (patch: Partial<Draft>) => void;
-  nameError: string | null;
-}) {
-  const e = t.categories.editor;
-  return (
-    <TextRow
-      id="category-name"
-      label={props.sub ? e.subName : t.common.name}
-      value={props.draft.name}
-      maxLength={MAX_CATEGORY_NAME_LENGTH}
-      placeholder={props.sub ? e.subPlaceholder : e.namePlaceholder}
-      ask={t.common.ask.name}
-      error={props.nameError}
-      onChange={(name) => props.change({ name })}
-    />
-  );
-}
-
-/** Delete and Save for one of yours, Create … for a new one. */
+/**
+ * Delete and Save for one of yours, Create … for a new one. Delete is asked once: past expenses
+ * keep the category, and Deleted can restore it (gap 103).
+ */
 function EditorActions(props: {
   own: CategoryRecord | null;
   create: string;
   busy: boolean;
-  onDelete: () => void;
+  /** The delete question; empty for a new category. */
+  question: string;
+  onDelete: (category: CategoryRecord) => void;
 }) {
   const e = t.categories.editor;
+  const [confirm, setConfirm] = useState(false);
+  const own = props.own;
+  if (own !== null && confirm) {
+    return (
+      <div className="cat-editor__confirm" role="group" aria-label={props.question}>
+        <p>{props.question}</p>
+        <div className="cat-editor__actions">
+          <button type="button" className="budget-sheet__remove" onClick={() => setConfirm(false)}>
+            {t.common.keepIt}
+          </button>
+          <button type="button" className="cat-editor__delete" onClick={() => props.onDelete(own)}>
+            {e.confirmYes}
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="cat-editor__actions">
       {props.own === null ? null : (
@@ -398,7 +403,7 @@ function EditorActions(props: {
           type="button"
           className="budget-sheet__remove"
           aria-label={e.deleteLabel(props.own.data.name)}
-          onClick={props.onDelete}
+          onClick={() => setConfirm(true)}
         >
           {t.common.delete}
         </button>
@@ -410,42 +415,11 @@ function EditorActions(props: {
   );
 }
 
-/** Delete, asked once: past expenses keep the category, and Deleted can restore it (gap 103). */
-function DeleteConfirm(props: {
-  state: ProjectionState;
-  who: Who;
-  category: CategoryRecord;
-  onDone: (notice: string, deleted: boolean) => void;
-  onFailed: () => void;
-  onKeep: () => void;
-}) {
+/** The delete question: a parent says its sub-categories go with it. */
+function deleteQuestion(state: ProjectionState, category: CategoryRecord): string {
   const e = t.categories.editor;
-  const name = props.category.data.name;
-  const question =
-    liveSubcategories(props.state, props.category.id).length > 0
-      ? e.confirmDeleteParent(name)
-      : e.confirmDelete(name);
-
-  async function remove() {
-    try {
-      await archiveCategory(props.who, props.category);
-      props.onDone(e.deletedNotice(name), true);
-    } catch {
-      props.onFailed();
-    }
-  }
-
-  return (
-    <div className="cat-editor__confirm" role="group" aria-label={question}>
-      <p>{question}</p>
-      <div className="cat-editor__actions">
-        <button type="button" className="budget-sheet__remove" onClick={props.onKeep}>
-          {t.common.keepIt}
-        </button>
-        <button type="button" className="cat-editor__delete" onClick={() => void remove()}>
-          {e.confirmYes}
-        </button>
-      </div>
-    </div>
-  );
+  const name = category.data.name;
+  return liveSubcategories(state, category.id).length > 0
+    ? e.confirmDeleteParent(name)
+    : e.confirmDelete(name);
 }

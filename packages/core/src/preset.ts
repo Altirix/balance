@@ -1,3 +1,5 @@
+import { asMemberId } from './ids';
+import { at } from './lookup';
 import { MoneyError, type MoneyErrorCode } from './money/errors';
 import { SplitError, type SplitErrorCode } from './split/errors';
 import {
@@ -85,11 +87,11 @@ function validatePresetSplit(
   context: PresetValidationContext = {},
 ): PresetIssue[] {
   const issues: PresetIssue[] = [];
-  const method: unknown = (split as { method?: unknown }).method;
+  const method: string = split.method;
   if (method !== 'percent' && method !== 'weight') {
     issues.push({
       code: 'PRESET_METHOD_UNSUPPORTED',
-      message: `a preset cannot use the ${String(method)} method`,
+      message: `a preset cannot use the ${method} method`,
       memberId: null,
     });
     return issues;
@@ -211,7 +213,7 @@ function buildSplit(
         'no preset member with a share is active, so the split is equal among active members',
       memberId: null,
     });
-    const ids = [...active].sort(compareMemberIds) as MemberId[];
+    const ids = [...active].sort(compareMemberIds).map(asMemberId);
     return { method: 'equal', inputs: { participants: ids.map((member_id) => ({ member_id })) } };
   }
   if (split.method === 'weight') {
@@ -237,7 +239,7 @@ function buildSplit(
     inputs: {
       participants: kept.map((r, i) => ({
         member_id: r.member_id,
-        basis_points: scaled[i] as number,
+        basis_points: at(scaled, i),
       })),
     },
   };
