@@ -11,7 +11,7 @@ import { getDb, type BalanceDb } from '../../db/store';
 import { buildEnvelope } from '../../group/envelope';
 import { saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState, queueOutbox } from '../../group/local';
-import { refreshPendingCount } from '../../sync/waiting';
+import { refreshPendingCount } from '../../sync/outbox';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
 import { saveEvent } from '../expenses/save';
 import {

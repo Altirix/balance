@@ -9,7 +9,7 @@ import {
 import { getGroup, groupAuth } from '../../api/client';
 import { isRecord } from '../../db/record';
 import { getDb, type BalanceDb } from '../../db/store';
-import { countWaiting } from '../../sync/waiting';
+import { countWaiting } from '../../sync/outbox';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';
 
 /**

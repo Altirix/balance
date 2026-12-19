@@ -19,7 +19,7 @@ import { getDeviceId, setActiveGroupId } from '../db/identity';
 import { askPersistentStorage } from '../db/persist';
 import { getDb, groupRange, type BalanceDb, type GroupRow, type OutboxRow } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
-import { refreshPendingCount } from '../sync/waiting';
+import { refreshPendingCount } from '../sync/outbox';
 import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
 import { dateInZone, deviceTimeZone } from './events';
 
