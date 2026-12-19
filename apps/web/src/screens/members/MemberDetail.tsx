@@ -1,13 +1,36 @@
 import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { MemberRecord } from '@balance/core';
-import { normalizeLabel, stripForbiddenChars, type MemberLinksResponse } from '@balance/schema';
-import { ActionRow, Card, Row, Rows } from '../../components/Card';
+import {
+  normalizeLabel,
+  stripForbiddenChars,
+  type MemberLinksResponse,
+  type MemberResetInfo,
+} from '@balance/schema';
+import { ActionRow, Card, NavRow, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
-import { ArchiveIcon, RestoreIcon } from '../../components/icons';
+import {
+  ArchiveIcon,
+  CheckIcon,
+  CloseIcon,
+  KeyIcon,
+  LinkIcon,
+  LockIcon,
+  RestoreIcon,
+  UndoIcon,
+} from '../../components/icons';
+import { LinkPill } from '../../components/LinkPill';
 import { PageHeader } from '../../components/PageHeader';
 import type { GroupRow } from '../../db/store';
-import { lockedForMe } from '../../features/account/links';
+import {
+  lockedForMe,
+  makeClaimLink,
+  memberAccountView,
+  memberActionError,
+  runMemberAction,
+  type MemberAction,
+} from '../../features/account/links';
+import { signedIn } from '../../features/account/session';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';
@@ -15,12 +38,14 @@ import { useTask } from '../../features/layout/task';
 import { notSaved } from '../../features/layout/submit';
 import {
   archiveMember,
+  checkMemberName,
   lastDayOf,
   memberBalance,
-  memberStatus,
   planPeriods,
   renameMember,
   restoreMember,
+  rosterMessage,
+  statusText,
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
@@ -31,29 +56,29 @@ import { Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
 import '../../styles/details-card.css';
 import '../../styles/form-actions.css';
-import { AccountSection } from './AccountSection';
-import { checkMemberName, rosterMessage, statusText } from './parts';
+import '../../styles/account.css';
 import { PaymentHandles } from './PaymentHandles';
 
 interface MemberDetailProps {
   ctx: ExpenseScreenContext;
   member: MemberRecord;
-  /** The stored group, for account actions (D52). */
   group: GroupRow;
-  /** Linked members of the group (D52). */
   links: MemberLinksResponse;
   /** A date change picked earlier, kept when coming back from its review. */
   change?: PeriodChange;
   onBack: () => void;
-  /** Save with a date change: on to its review step, which saves it. */
+  /** Save with a date change goes on to its review step, which saves it. */
   onReview: (change: PeriodChange) => void;
   /** Archived or restored: back to the list with this message. */
   onDone: (message: string) => void;
 }
 
+const d = t.members.detail;
+const a = t.members.archive;
+
 /**
- * One member (board MemberDetail): a Details card (name typed in place, status, active periods,
- * last day), the account, payment details, then archive or restore.
+ * One member (board MemberDetail): a Details card (name typed in place, status, periods, last day),
+ * the account, payment details, then archive or restore.
  */
 export function MemberDetail(props: MemberDetailProps) {
   const { ctx, member, links, onDone } = props;
@@ -69,12 +94,7 @@ export function MemberDetail(props: MemberDetailProps) {
 
   return (
     <section aria-labelledby="screen-title" className="stack members">
-      <PageHeader
-        title={member.data.name}
-        onBack={props.onBack}
-        backWithin
-        backLabel={t.members.detail.back}
-      />
+      <PageHeader title={member.data.name} onBack={props.onBack} backWithin backLabel={d.back} />
       <DetailsCard {...props} locked={locked} named={named} picked={change} onPick={setChange} />
       {accounts && open ? (
         <AccountSection group={props.group} member={member} links={links} self={self} />
@@ -108,24 +128,15 @@ export function MemberDetail(props: MemberDetailProps) {
   );
 }
 
-/** The periods change a date row plans: move out, change or remove the last day, move back in. */
-type PeriodKind = PeriodChange['kind'];
-
-function DetailsCard({
-  ctx,
-  member,
-  locked,
-  named,
-  picked,
-  onPick,
-}: MemberDetailProps & {
+type DetailsProps = MemberDetailProps & {
   locked: boolean;
   named: NameDraft;
   /** The date change waiting for Save. */
   picked: PeriodChange | null;
   onPick: (change: PeriodChange) => void;
-}) {
-  const d = t.members.detail;
+};
+
+function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProps) {
   const today = dateInZone(ctx.timeZone);
   const { periods } = member.data;
   const lastDay = lastDayOf(periods);
@@ -134,33 +145,51 @@ function DetailsCard({
     periods.flatMap((p) => (p.leave_date === null ? [p.join_date] : [p.join_date, p.leave_date])),
     today,
   );
-  const [errors, setErrors] = useState<Partial<Record<PeriodKind | 'last', string>>>({});
+  const [errors, setErrors] = useState<{ last?: string; rejoin?: string }>({});
+  const pickedLeave = picked !== null && picked.kind !== 'rejoin';
 
-  function review(kind: PeriodKind, date: string | null) {
-    // Last day errors show on its row, whether it moves out or changes the day.
-    const row = kind === 'rejoin' ? 'rejoin' : 'last';
+  function review(kind: PeriodChange['kind'], date: string | null) {
     try {
       onPick(planPeriods(member, kind, date));
       setErrors({});
     } catch (caught) {
-      setErrors({ [row]: rosterMessage(caught) });
+      // Last day errors show on its row, whether it moves out or changes the day.
+      setErrors({ [kind === 'rejoin' ? 'rejoin' : 'last']: rosterMessage(caught) });
     }
   }
 
-  const dateRow = {
-    today,
-    state: ctx.state,
-    emptyText: d.notSet,
-    later: true,
-  };
+  const dateRow = { today, state: ctx.state, emptyText: d.notSet, later: true };
   return (
     <>
       <Card id="details-title" title={d.heading}>
         <Rows>
-          <NameRow member={member} locked={locked} draft={named} />
+          {locked ? (
+            <Row label={t.common.name} sub={t.account.member.other}>
+              <span className="details-card__value member-detail__value">{member.data.name}</span>
+            </Row>
+          ) : (
+            <>
+              <FieldRow
+                key={named.pointed}
+                id="rename-field"
+                label={t.common.name}
+                value={named.name}
+                autoComplete="off"
+                placeholder=""
+                error={named.error}
+                autoFocus={named.pointed > 0}
+                onChange={(e) => named.setName(stripForbiddenChars(e.target.value, false))}
+              />
+              {named.check.lookAlike === null ? null : (
+                <li role="status" className="details-card__notice notice notice--warning">
+                  {t.members.add.lookAlike(named.check.lookAlike)}
+                </li>
+              )}
+            </>
+          )}
           <Row label={t.common.status}>
             <span className="details-card__value member-detail__value">
-              {statusText(memberStatus(member, today), today)}
+              {statusText(member, today)}
             </span>
           </Row>
           <Row label={d.periodsHeading}>
@@ -181,13 +210,10 @@ function DetailsCard({
               id="leave-date"
               label={d.leaveLabel}
               sub={d.leaveSub}
-              date={
-                picked !== null && picked.kind !== 'rejoin' ? (picked.date ?? '') : (lastDay ?? '')
-              }
+              date={pickedLeave ? (picked.date ?? '') : (lastDay ?? '')}
               error={errors.last ?? null}
               none={
-                lastDay === null ||
-                (picked !== null && picked.kind !== 'rejoin' && picked.date === null)
+                lastDay === null || (pickedLeave && picked.date === null)
                   ? undefined
                   : { label: d.removeLeave, onUse: () => review('editLeave', null) }
               }
@@ -218,79 +244,32 @@ function DetailsCard({
   );
 }
 
-/** The typed name of a member and its check, shared by its row, the problem line and Save. */
+/** The typed name and its check, shared by its row, the problem line and Save. */
 function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
-  // What is typed, and how many times Save pointed at it: each time the field mounts again focused.
+  // How many times Save pointed at the name: each time the field mounts again, focused.
   const [draft, setDraft] = useState({ name: member.data.name, pointed: 0 });
-  const { name, pointed } = draft;
-  const setName = (next: string) => setDraft((d) => ({ ...d, name: next }));
   const others = Object.values(ctx.state.members)
     .filter((x) => x.id !== member.id)
     .map((x) => x.data.name);
-  const check = checkMemberName(name, others);
-  const changed = normalizeLabel(name) !== member.data.name;
-  const point = () => setDraft((d) => ({ ...d, pointed: d.pointed + 1 }));
-  return { name, setName, pointed, point, check, changed, error: changed ? check.error : null };
+  const check = checkMemberName(draft.name, others);
+  const changed = normalizeLabel(draft.name) !== member.data.name;
+  return {
+    ...draft,
+    setName: (name: string) => setDraft((x) => ({ ...x, name })),
+    point: () => setDraft((x) => ({ ...x, pointed: x.pointed + 1 })),
+    check,
+    changed,
+    error: changed ? check.error : null,
+  };
 }
 
 type NameDraft = ReturnType<typeof useNameDraft>;
 
 /**
- * The name, typed in place; Save is in the form footer once it changed. Someone else's linked
- * member shows the name only (D52).
+ * The sticky form footer, once the name or a date changed: Save stores the name, then a date
+ * change goes on to its review step. A failed save is the red line above it; a saved name a toast.
  */
-function NameRow({
-  member,
-  locked,
-  draft,
-}: {
-  member: MemberRecord;
-  locked: boolean;
-  draft: NameDraft;
-}) {
-  const { name, setName, pointed, check } = draft;
-  if (locked) {
-    return (
-      <Row label={t.common.name} sub={t.account.member.other}>
-        <span className="details-card__value member-detail__value">{member.data.name}</span>
-      </Row>
-    );
-  }
-  return (
-    <>
-      <FieldRow
-        key={pointed}
-        id="rename-field"
-        label={t.common.name}
-        value={name}
-        autoComplete="off"
-        placeholder=""
-        error={draft.error}
-        autoFocus={pointed > 0}
-        onChange={(e) => setName(stripForbiddenChars(e.target.value, false))}
-      />
-      {check.lookAlike === null ? null : (
-        <li role="status" className="details-card__notice notice notice--warning">
-          {t.members.add.lookAlike(check.lookAlike)}
-        </li>
-      )}
-    </>
-  );
-}
-
-/**
- * The form footer (Shared parts "Sticky form footer"), shown once the name or a date changed:
- * Save stores the name, then a date change goes on to its review step, which saves it. A failed
- * save is the red line above it; a saved name is a toast.
- */
-function SaveChanges({
-  ctx,
-  member,
-  draft,
-  change,
-  onReview,
-  onSaved,
-}: {
+function SaveChanges(props: {
   ctx: ExpenseScreenContext;
   member: MemberRecord;
   draft: NameDraft;
@@ -298,28 +277,24 @@ function SaveChanges({
   onReview: (change: PeriodChange) => void;
   onSaved: (message: string) => void;
 }) {
-  const d = t.members.detail;
-  const { name, setName, check, changed } = draft;
+  const { draft, change } = props;
   const saving = useTask(notSaved);
 
   function save() {
     saving.reset();
-    if (changed && check.error !== null) {
-      draft.point();
-      return;
-    }
+    if (draft.changed && draft.check.error !== null) return draft.point();
     saving.run(async () => {
-      if (changed) {
-        const clean = normalizeLabel(name);
-        await renameMember(ctx, member, clean);
-        setName(clean);
-        if (change === null) onSaved(d.renamed(clean));
+      if (draft.changed) {
+        const clean = normalizeLabel(draft.name);
+        await renameMember(props.ctx, props.member, clean);
+        draft.setName(clean);
+        if (change === null) props.onSaved(d.renamed(clean));
       }
-      if (change !== null) onReview(change);
+      if (change !== null) props.onReview(change);
     });
   }
 
-  if (!changed && change === null) return null;
+  if (!draft.changed && change === null) return null;
   return (
     <div className="form-actions">
       {saving.problem ? (
@@ -341,20 +316,17 @@ interface StepProps {
 }
 
 function RestoreCard({ ctx, member, onDone }: StepProps) {
-  const a = t.members.archive;
   const restoring = useTask(notSaved);
   // Once restored, the list shows with the message: the row stays off meanwhile.
   const busy = restoring.busy || restoring.state.kind === 'done';
-
   const restore = () =>
     restoring.run(async () => {
       await restoreMember(ctx, member);
       onDone(a.restored(member.data.name));
     });
-
   return (
     <>
-      <p className="notice notice--info">{t.members.detail.archivedNote}</p>
+      <p className="notice notice--info">{d.archivedNote}</p>
       <div className="split-card">
         <Rows>
           <li className="split-line">
@@ -378,11 +350,10 @@ function RestoreCard({ ctx, member, onDone }: StepProps) {
 }
 
 /**
- * Archive (D30): a member gone for good keeps their balance and history and is hidden from new
- * expenses. The confirm sheet says so, and warns when the balance is not 0.
+ * Archive (D30): the member keeps their balance and history and is hidden from new expenses. The
+ * confirm sheet says so, and warns when the balance is not 0.
  */
 function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }) {
-  const a = t.members.archive;
   const [asking, setAsking] = useState(false);
   const name = member.data.name;
   const balance = memberBalance(ctx.state, member.id);
@@ -428,5 +399,152 @@ function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }
         </ConfirmSheet>
       ) : null}
     </div>
+  );
+}
+
+const ac = t.account;
+const am = ac.member;
+const ar = ac.reset;
+
+/** Reset actions sit in the Reset part. */
+const ACTIONS: Record<
+  MemberAction,
+  { label: string; Icon: ComponentType<{ className?: string }>; confirm?: string }
+> = {
+  link: { label: am.link, Icon: LockIcon },
+  'claim-link': { label: am.claimLink, Icon: LinkIcon },
+  admin: { label: am.makeAdmin, Icon: KeyIcon },
+  'admin/leave': { label: am.leaveAdmin, Icon: KeyIcon },
+  unlink: { label: am.unlink, Icon: LockIcon, confirm: am.unlinkConfirm },
+  reset: { label: ar.start, Icon: UndoIcon, confirm: ar.startConfirm },
+  'reset/vote': { label: ar.vote, Icon: CheckIcon },
+  'reset/cancel': { label: ar.cancel, Icon: CloseIcon },
+};
+
+const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/cancel'];
+
+/** What a running reset says: the votes or the wait, and when it ends. */
+export function resetLines(reset: MemberResetInfo, me: string | null): string[] {
+  const due = reset.due_at === null ? null : new Date(reset.due_at);
+  // en-GB, not the browser's language: the rest of the card is English.
+  const dueText = due?.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const progress =
+    reset.kind === 'timed'
+      ? ar.timed
+      : `${ar.votes(reset.voters.length, reset.needed)} ${due === null ? ar.voteWait : ''}`.trim();
+  return [
+    progress,
+    ...(dueText === undefined ? [] : [ar.due(dueText)]),
+    ...(me !== null && reset.voters.some((id) => id === me) ? [ar.voted] : []),
+  ];
+}
+
+/**
+ * Account card of one member (D52): its link, admin actions, claim links, and the reset. The
+ * server checks every action; this card only offers the likely ones. `self`: this device's member.
+ */
+function AccountSection(props: {
+  group: GroupRow;
+  member: MemberRecord;
+  links: MemberLinksResponse;
+  self: boolean;
+}) {
+  const { group, member, links, self } = props;
+  const view = memberAccountView(links, member.id, self, signedIn.use());
+  const step = useTask<string>(memberActionError);
+  const { busy, problem: error } = step;
+  const [claimLink, setClaimLink] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<MemberAction | null>(null);
+
+  const work = (action: MemberAction) => async () => {
+    if (action === 'claim-link') setClaimLink(await makeClaimLink(group, member.id));
+    else await runMemberAction(group, member.id, action);
+  };
+
+  const rows = (actions: MemberAction[]) =>
+    actions.map((action) => (
+      <li key={action} className="split-line">
+        <ActionRow
+          Icon={ACTIONS[action].Icon}
+          label={ACTIONS[action].label}
+          disabled={busy}
+          onClick={() =>
+            ACTIONS[action].confirm === undefined ? step.run(work(action)) : setConfirming(action)
+          }
+        />
+      </li>
+    ));
+  const reset = view.link?.reset ?? null;
+  const resetActions = view.actions.filter((x) => RESET_ACTIONS.includes(x));
+  const [statusLabel, statusSub] = am.status[view.status];
+
+  return (
+    <>
+      <Card
+        id="account-title"
+        title={
+          <>
+            {am.heading}
+            {view.isAdmin ? <span className="member-badge">{am.admin}</span> : null}
+          </>
+        }
+      >
+        <Rows>
+          <li className="split-line account-status">
+            <LockIcon className="icon more__row-icon" />
+            <span className="split-line__who">
+              <span className="split-line__name">{statusLabel}</span>
+              <span className="split-line__sub">{statusSub}</span>
+            </span>
+          </li>
+          {view.signIn ? (
+            <li className="split-line">
+              <NavRow to="/account" Icon={KeyIcon} label={am.linkSignIn} />
+            </li>
+          ) : null}
+          {rows(view.actions.filter((x) => !RESET_ACTIONS.includes(x)))}
+        </Rows>
+        {error === null ? null : (
+          <Notice tone="error" role="alert">
+            {error}
+          </Notice>
+        )}
+        {claimLink === null ? null : (
+          <LinkPill
+            link={claimLink}
+            label={am.claimLink}
+            copyLabel={am.claimCopy}
+            copied={t.common.linkCopied}
+            copyFailed={ac.copyFailed}
+            hint={am.claimHint}
+          />
+        )}
+        {reset === null && resetActions.length === 0 ? null : (
+          <div className="stack" role={view.mine && reset !== null ? 'alert' : undefined}>
+            <h3>{ar.heading}</h3>
+            {reset === null ? <p className="field__hint">{ar.intro}</p> : null}
+            {view.mine && reset !== null ? <Notice tone="warning">{ar.mineWarning}</Notice> : null}
+            {reset === null
+              ? null
+              : resetLines(reset, links.acting_member_id).map((line) => <p key={line}>{line}</p>)}
+            <Rows>{rows(resetActions)}</Rows>
+          </div>
+        )}
+        {confirming === null ? null : (
+          <ConfirmSheet
+            title={ACTIONS[confirming].label}
+            closeLabel={t.common.keepIt}
+            name={member.data.name}
+            yes={ACTIONS[confirming].label}
+            failed={ac.errors.failed}
+            onYes={() => step.runAsync(work(confirming)).then(() => setConfirming(null))}
+            onClose={() => setConfirming(null)}
+          >
+            <p>{ACTIONS[confirming].confirm}</p>
+          </ConfirmSheet>
+        )}
+      </Card>
+      {view.needClaim ? <p className="field__hint">{am.needClaim}</p> : null}
+    </>
   );
 }

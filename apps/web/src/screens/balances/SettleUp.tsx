@@ -4,8 +4,13 @@ import { newId } from '@balance/schema';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { Dropdown } from '../../components/Dropdown';
+import { MoneyField } from '../../components/form/fields';
+import { usePaymentForm, type PaymentForm } from '../../components/form/payment-form';
+import { RateSection } from '../../components/form/RateSection';
 import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
 import { removePhoto } from '../../features/attachments/photos';
@@ -16,26 +21,50 @@ import {
   formatSigned,
 } from '../../features/currency/format';
 import { navigateUp } from '../../features/navigation/up';
-import { useGroupView, type GroupView } from '../../features/settlements/group-view';
-import type { BalanceView, Over, PaymentPreview } from '../../features/settlements/model';
-import { releasePaymentPhotos, usePaymentPhotos } from '../../features/settlements/photos';
+import {
+  releasePaymentPhotos,
+  useGroupView,
+  usePaymentPhotos,
+  type GroupView,
+} from '../../features/settlements/group-view';
+import type { BalanceView, PaymentPreview } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
-import { MoneyField } from '../../components/form/fields';
-import { RateSection } from '../../components/form/RateSection';
 import { ALL_PAYMENTS } from './shared';
-import { usePaymentForm, type PaymentForm } from '../../components/form/payment-form';
-import { SettlePick, startPick, type Pair, type PickState } from './SettlePick';
-import { FieldError, Notice } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
 
+const s = t.balances.settle;
+
+type Pair = Pick<Transfer, 'from' | 'to'>;
+
+/** What "Choose a payment" has picked: a suggested transfer by its place, or another pair. */
+interface PickState {
+  chosen: number | 'other';
+  other: Pair;
+}
+
+const samePair = (a: Pair, b: Pair) => a.from === b.from && a.to === b.to;
+const pairKey = (x: Pair) => `${x.from}:${x.to}`;
+
+/**
+ * Where "Choose a payment" starts: `pair` as its suggested transfer or as another pair; with no
+ * pair (or a suggested one), "another payment" is me paying the first other member.
+ */
+function startPick(view: BalanceView, ids: readonly string[], meId: string, pair: Pair | null) {
+  const i = pair === null ? -1 : view.transfers.findIndex((x) => samePair(x, pair));
+  const from = ids.includes(meId) ? meId : (ids[0] ?? '');
+  const first = { from, to: ids.find((id) => id !== from) ?? '' };
+  return { chosen: i >= 0 ? i : 'other', other: i >= 0 || pair === null ? first : pair } as const;
+}
+
 /** Settle up: who pays whom (partial is fine), the amount, then Mark as paid. */
 export function SettleUp() {
   const g = useGroupView();
+  const [params] = useSearchParams();
   if (g === null) {
     return (
       <section aria-labelledby="screen-title">
@@ -48,38 +77,32 @@ export function SettleUp() {
     return (
       <section aria-labelledby="screen-title" className="settle">
         <PageHeader title={t.common.settleUp} backTo="/group" backLabel={t.common.backToBalances} />
-        <Notice>{t.balances.settle.noOthers}</Notice>
+        <Notice>{s.noOthers}</Notice>
         <Link className="button button--secondary" to="/group">
           {t.common.backToBalances}
         </Link>
       </section>
     );
   }
-  return <SettleForm g={g} ids={ids} />;
+  // The pair of a transfer card in the query, when both are members and differ.
+  const query = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
+  const fixed = query.from !== query.to && ids.includes(query.from) && ids.includes(query.to);
+  return <SettleForm g={g} ids={ids} fixed={fixed ? query : null} />;
 }
 
-/** The pair of a transfer card in the query, when both are members and differ. */
-function pairOf(params: URLSearchParams, ids: readonly string[]): Pair | null {
-  const from = params.get('from') ?? '';
-  const to = params.get('to') ?? '';
-  return from !== to && ids.includes(from) && ids.includes(to) ? { from, to } : null;
-}
-
-function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
-  const s = t.balances.settle;
+function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pair | null }) {
   const { view } = g;
+  const meId = g.who.memberId;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const fixed = pairOf(params, ids);
-  // From the transfer card in the query, else the first suggested transfer, else me and another.
+  // The transfer card's pair, else the first suggested transfer, else me and another.
   const [pair, setPair] = useState<Pair>(
-    () => fixed ?? view.transfers[0] ?? startPick(view, ids, g.who.memberId, null).other,
+    () => fixed ?? view.transfers[0] ?? startPick(view, ids, meId, null).other,
   );
   // "Choose a payment" over the form, while open: what it has picked so far.
   const [picking, setPicking] = useState<PickState | null>(null);
   // A new payment has its ID from the start, so photos picked in the form can name their owner.
   const [paymentId] = useState(newId);
-  const suggested = view.transfers.find((x) => x.from === pair.from && x.to === pair.to);
+  const suggested = view.transfers.find((x) => samePair(x, pair));
   const form = usePaymentForm({
     g,
     from: pair.from,
@@ -93,8 +116,8 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
       navigateUp(navigate, '/group');
     },
   });
-
-  // Nothing left to pay and no pair from a transfer card: no form to fill in.
+  // Nothing left to pay and no pair from a transfer card: no form to fill in. Checked after the
+  // form's hooks, so a payment that settles everything does not drop the form mid-save.
   if (view.transfers.length === 0 && fixed === null) {
     return (
       <section aria-labelledby="screen-title" className="settle settle--screen">
@@ -103,7 +126,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
       </section>
     );
   }
-  const index = view.transfers.findIndex((x) => x.from === pair.from && x.to === pair.to);
+  const index = view.transfers.findIndex((x) => samePair(x, pair));
   const position = index < 0 ? t.common.change : s.position(index + 1, view.transfers.length);
   return (
     <>
@@ -122,7 +145,7 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
                 type="button"
                 className="settle__position"
                 aria-label={s.positionLabel(position)}
-                onClick={() => setPicking(startPick(view, ids, g.who.memberId, pair))}
+                onClick={() => setPicking(startPick(view, ids, meId, pair))}
               >
                 {position}
               </button>
@@ -146,28 +169,41 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
           {form.overConfirm === null ? null : (
             <OverSheet {...form.overConfirm} view={view} pair={pair} form={form} />
           )}
-          <SettleFoot form={form} />
+          <div className="form-actions">
+            {form.failed ? (
+              <p role="alert" className="form-actions__problem">
+                {s.saveFailed}
+              </p>
+            ) : null}
+            <button
+              type="submit"
+              className="button button--block"
+              disabled={form.busy || form.amount.minor === null}
+            >
+              <CheckIcon className="icon" />
+              {form.failed ? t.common.tryAgain : t.common.markAsPaid}
+            </button>
+          </div>
         </form>
       </section>
       {/* Kept mounted while Settle up shows, so photos picked there stay with the payment. */}
       <SettlePick
         picking={picking}
         view={view}
-        meId={g.who.memberId}
+        meId={meId}
         ids={ids}
         pair={pair}
         onPick={setPicking}
-        withPayment={
-          <WithPayment form={form}>
-            <PhotoSection
-              groupId={g.who.groupId}
-              memberId={g.who.memberId}
-              state={g.state}
-              ownerType="settlement"
-              ownerId={paymentId}
-              draft
-            />
-          </WithPayment>
+        form={form}
+        photos={
+          <PhotoSection
+            groupId={g.who.groupId}
+            memberId={meId}
+            state={g.state}
+            ownerType="settlement"
+            ownerId={paymentId}
+            draft
+          />
         }
         onBack={() => setPicking(null)}
         onUse={(next) => {
@@ -182,7 +218,6 @@ function SettleForm({ g, ids }: { g: GroupView; ids: string[] }) {
 
 /** "After this payment", or what it waits for (board SettleUpNoAmount). */
 function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; pair: Pair }) {
-  const s = t.balances.settle;
   const { preview, amount } = form;
   return (
     <section aria-labelledby="preview-title" className="settle-after">
@@ -193,6 +228,7 @@ function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; p
         {preview !== null && amount.minor !== null ? (
           <After view={view} preview={preview} pair={pair} />
         ) : amount.minor === null || form.rateBlocked ? (
+          // What it waits for (board SettleUpNoAmount).
           <p className="empty-line">
             {amount.minor === null ? s.previewNeedsAmount : s.previewNeedsRate}
           </p>
@@ -202,39 +238,15 @@ function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; p
   );
 }
 
-/** Why the save failed (board SettleUpFailed), when it did, and the button. */
-function SettleFoot({ form }: { form: PaymentForm }) {
-  const s = t.balances.settle;
-  return (
-    <div className="form-actions">
-      {form.failed ? (
-        <p role="alert" className="form-actions__problem">
-          {s.saveFailed}
-        </p>
-      ) : null}
-      <button
-        type="submit"
-        className="button button--block"
-        disabled={form.busy || form.amount.minor === null}
-      >
-        <CheckIcon className="icon" />
-        {form.failed ? t.common.tryAgain : t.common.markAsPaid}
-      </button>
-    </div>
-  );
-}
-
 /** Both avatars with a dashed arrow, and "Marta pays Ines" (board SettleUp). */
 function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
-  const s = t.balances.settle;
-  const { tones } = g;
   const name = g.view.nameOf;
   return (
     <div className="settle__pair-head">
       <div className="settle__avatars" aria-hidden="true">
-        <MemberAvatar name={name(pair.from)} index={tones.get(pair.from) ?? 0} />
+        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} />
         <span className="settle__arrow" />
-        <MemberAvatar name={name(pair.to)} index={tones.get(pair.to) ?? 0} />
+        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} />
       </div>
       <h2 className="settle__pays">
         {name(pair.from)} <span className="settle__pays-word">{s.paysWord}</span> {name(pair.to)}
@@ -246,17 +258,17 @@ function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
 /**
  * The amount, big, and the line under it: "Change it for a part payment.", for less than the
  * suggested transfer "Part payment of €188.01 · pay it all" (board SettleUpPartial), or for more
- * than owed the amber line (board SettleUpOver); then the currency pill.
+ * than owed "Ines is owed €188.01. This is €11.99 more." (board SettleUpOver); then the currency.
  */
 function AmountBlock(props: {
   form: PaymentForm;
   view: BalanceView;
   suggested: Transfer | undefined;
 }) {
-  const s = t.balances.settle;
   const { form, view, suggested } = props;
   const { minor } = form.amount;
   const over = form.preview?.over;
+  const money = (n: number) => formatAmount(n, view.currency);
   const partial =
     suggested && form.currency === view.currency && minor !== null && minor < suggested.amount;
   return (
@@ -277,10 +289,17 @@ function AmountBlock(props: {
         error={form.error}
       />
       {form.error !== null ? null : over ? (
-        <OverLine over={over} view={view} />
+        <p className="settle__over" role="status">
+          {s.overPill(
+            view.nameOf(over.id),
+            over.who === 'to',
+            over.owed > 0 ? money(over.owed) : null,
+            money(over.more),
+          )}
+        </p>
       ) : partial ? (
         <p className="settle__amount-hint">
-          {s.partOf} <strong>{formatAmount(suggested.amount, view.currency)}</strong> ·{' '}
+          {s.partOf} <strong>{money(suggested.amount)}</strong> ·{' '}
           <button
             type="button"
             className="settle__pay-all"
@@ -294,19 +313,6 @@ function AmountBlock(props: {
       )}
       <CurrencyPicker id="settle-currency" pill value={form.currency} onChange={form.setCurrency} />
     </div>
-  );
-}
-
-/** "Ines is owed €188.01. This is €11.99 more." */
-function OverLine({ over, view }: { over: Over; view: BalanceView }) {
-  const s = t.balances.settle;
-  const money = (n: number) => formatAmount(n, view.currency);
-  const owed = over.owed > 0 ? money(over.owed) : null;
-  const text = s.overPill(view.nameOf(over.id), over.who === 'to', owed, money(over.more));
-  return (
-    <p className="settle__over" role="status">
-      {text}
-    </p>
   );
 }
 
@@ -324,18 +330,15 @@ function After({
   preview: PaymentPreview;
   pair: Pair;
 }) {
-  const s = t.balances.settle;
   const money = (n: number) => formatSigned(n, view.currency);
-  const rest = (x: Transfer) => x.from === pair.from && x.to === pair.to;
+  const people = [
+    [pair.from, preview.fromAfter],
+    [pair.to, preview.toAfter],
+  ] as const;
   return (
     <>
       <ul className="settle-after__people">
-        {(
-          [
-            [pair.from, preview.fromAfter],
-            [pair.to, preview.toAfter],
-          ] as const
-        ).map(([id, after]) => (
+        {people.map(([id, after]) => (
           <li key={id} className="settle-after__person">
             <span className="settle-after__name">{view.nameOf(id)}</span>
             <del
@@ -355,16 +358,16 @@ function After({
         <ul className="settle-after__transfers">
           {preview.remaining.map((x) => (
             <li
-              key={`${x.from}:${x.to}`}
+              key={pairKey(x)}
               className={
-                rest(x)
+                samePair(x, pair)
                   ? 'settle-after__transfer settle-after__transfer--rest'
                   : 'settle-after__transfer'
               }
             >
               <span>
                 {s.arrow(view.nameOf(x.from), view.nameOf(x.to))}
-                {rest(x) ? ` · ${s.restOfThis}` : ''}
+                {samePair(x, pair) ? ` · ${s.restOfThis}` : ''}
               </span>
               <span>{formatAmount(x.amount, view.currency)}</span>
             </li>
@@ -376,19 +379,16 @@ function After({
 }
 
 /** "Pay more than owed?", asked once before an overpayment is saved (board SettleUpOverConfirm). */
-function OverSheet(props: {
-  over: Over;
-  view: BalanceView;
-  pair: Pair;
-  amount: string;
-  form: PaymentForm;
-}) {
-  const s = t.balances.settle;
-  const { over, view, form } = props;
+function OverSheet({
+  over,
+  view,
+  pair,
+  amount,
+  form,
+}: NonNullable<PaymentForm['overConfirm']> & { view: BalanceView; pair: Pair; form: PaymentForm }) {
   const uid = useId();
   const { rootRef, keepRef, onKeyDown } = useModal(form.cancelConfirm, form.busy);
   const money = (n: number) => formatAmount(n, view.currency);
-  const name = view.nameOf(over.id);
   return (
     <BottomSheet
       look="cat"
@@ -405,13 +405,13 @@ function OverSheet(props: {
     >
       <div className="delete-sheet__card">
         <span className="delete-sheet__text settle__sheet-pair">
-          {s.arrow(view.nameOf(props.pair.from), view.nameOf(props.pair.to))}
+          {s.arrow(view.nameOf(pair.from), view.nameOf(pair.to))}
         </span>
-        <span className="delete-sheet__amount">{props.amount}</span>
+        <span className="delete-sheet__amount">{amount}</span>
       </div>
       <p id={`${uid}-body`} className="delete-sheet__body">
         {(over.who === 'to' ? s.overSheetTo : s.overSheetFrom)(
-          name,
+          view.nameOf(over.id),
           money(over.owed),
           money(over.after),
         )}
@@ -423,7 +423,7 @@ function OverSheet(props: {
         onClick={form.save}
       >
         <CheckIcon className="icon" />
-        {s.overSheetYes(props.amount)}
+        {s.overSheetYes(amount)}
       </button>
     </BottomSheet>
   );
@@ -431,7 +431,6 @@ function OverSheet(props: {
 
 /** Everyone is settled (board SettleUpSettled): the check, the last payment, View payments. */
 function SettledState({ g }: { g: GroupView }) {
-  const s = t.balances.settle;
   const last = g.view.payments[0];
   return (
     <>
@@ -530,18 +529,89 @@ function PhotoRow({
   );
 }
 
-/** "With the payment": the currency it was paid in, then the photos (board SettleUpPick). */
-function WithPayment({ form, children }: { form: PaymentForm; children: ReactNode }) {
-  const s = t.balances.settle;
+/**
+ * Choose a payment (board SettleUpPick), opened from "1 of 3": the suggested transfers as radios,
+ * or any member paying any member; "With the payment", its currency and photos. "Use this payment"
+ * goes back with the pair; the amount is set there. Hidden while `picking` is null, but mounted,
+ * so the photos stay.
+ */
+function SettlePick(props: {
+  picking: PickState | null;
+  view: BalanceView;
+  meId: string;
+  ids: readonly string[];
+  pair: Pair;
+  onPick: (pick: PickState) => void;
+  form: PaymentForm;
+  photos: ReactNode;
+  onBack: () => void;
+  onUse: (pair: Pair) => void;
+}) {
+  const { view, meId, form } = props;
+  const open = props.picking !== null;
+  const pick = props.picking ?? startPick(view, props.ids, meId, props.pair);
+  const picked = pick.chosen === 'other' ? pick.other : (view.transfers[pick.chosen] ?? pick.other);
+  const role = (x: Pair) => (x.from === meId ? s.youPay : x.to === meId ? s.paysYou : null);
+  const text = (main: ReactNode, sub: ReactNode, id?: string) => (
+    <span className="settle-pick__text">
+      <span id={id}>{main}</span>
+      {sub === null ? null : <span className="settle-pick__sub">{sub}</span>}
+    </span>
+  );
   return (
-    <>
+    <section aria-labelledby="screen-title" className="settle settle-pick" hidden={!open}>
+      {open ? (
+        <PageHeader title={s.pickTitle} backLabel={t.common.backToBalances} onBack={props.onBack} />
+      ) : null}
+      {view.transfers.length > 0 ? (
+        <>
+          <h2 id="pick-suggested" className="settle-pick__head">
+            {s.pickSuggested}
+          </h2>
+          <div role="radiogroup" aria-labelledby="pick-suggested" className="settle-pick__card">
+            {view.transfers.map((x, i) => (
+              <label key={pairKey(x)} className="settle-pick__row">
+                <input
+                  type="radio"
+                  name="settle-pick"
+                  checked={pick.chosen === i}
+                  onChange={() => props.onPick({ ...pick, chosen: i })}
+                />
+                {text(s.arrow(view.nameOf(x.from), view.nameOf(x.to)), role(x))}
+                <span className="settle-pick__amount">{formatAmount(x.amount, view.currency)}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <h2 className="settle-pick__head">{s.pickOther}</h2>
+      <div className="settle-pick__pair">
+        {(['from', 'to'] as const).map((side) => (
+          <div key={side} className="field">
+            <label className="field__label" htmlFor={`settle-${side}`}>
+              {t.common[side]}
+            </label>
+            <span className="settle-pick__select">
+              <Dropdown
+                id={`settle-${side}`}
+                className="input dropdown-field"
+                value={picked[side]}
+                options={view.rows.map((r) => r.memberId)}
+                name={(id) => view.rows.find((r) => r.memberId === id)?.name ?? ''}
+                onChange={(id) =>
+                  props.onPick({ chosen: 'other', other: { ...picked, [side]: id } })
+                }
+              />
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="field__hint">{s.pickOtherHint}</p>
+      <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
       <h2 className="settle-pick__head">{s.pickWith}</h2>
       <div className="settle-pick__card">
         <div className="settle-pick__row">
-          <span className="settle-pick__text">
-            <span id="settle-pick-currency">{s.otherCurrency}</span>
-            <span className="settle-pick__sub">{s.otherCurrencyHint}</span>
-          </span>
+          {text(s.otherCurrency, s.otherCurrencyHint, 'settle-pick-currency')}
           <CurrencyPicker
             id="settle-pick-currency-button"
             pill
@@ -550,7 +620,17 @@ function WithPayment({ form, children }: { form: PaymentForm; children: ReactNod
           />
         </div>
       </div>
-      {children}
-    </>
+      {props.photos}
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button button--block"
+          disabled={picked.from === picked.to}
+          onClick={() => props.onUse(picked)}
+        >
+          {s.usePayment}
+        </button>
+      </div>
+    </section>
   );
 }

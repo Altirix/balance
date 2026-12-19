@@ -2,30 +2,22 @@ import { useReducer, type FormEvent, type RefObject } from 'react';
 import { useTask } from './task';
 
 /*
- * The Save of a form, shared by every form and confirm sheet: Save shows the problems and moves
- * focus to the first one, or runs the save once. While the save runs, and after it worked (the
- * screen leaves or the sheet closes), Save stays off; a failed save shows its problem and can be
- * tried again.
+ * The Save of every form and confirm sheet: it shows the problems and focuses the first, or runs
+ * the save once. Save stays off while it runs and after it worked (the screen leaves); a failed
+ * save shows its problem and can be tried again.
  */
 
-/** A field to focus: its id in the form, or a ref to it. */
+/** A field id in the form, or a ref. */
 type FocusTarget = string | RefObject<{ focus: () => void } | null>;
 
-/**
- * What one Save does, decided on each Save: the field with the first problem (null: a problem with
- * no field to focus), or the work that saves (and then leaves). The work may return a problem
- * that it found, instead of throwing.
- */
+/** The field of the first problem (null: none to focus), or the work, which may return a problem. */
 export type Attempt<P> = FocusTarget | null | (() => Promise<P | undefined | void>);
 
 export interface Submit<P> {
-  /** Save was pressed at least once: forms show their problems from then on. */
+  /** Save was pressed: forms show their problems from then on. */
   attempted: boolean;
-  /** The save runs, or it worked and the form is on its way out. */
   busy: boolean;
-  /** Why the last save failed, or null. */
   problem: P | null;
-  /** The form's onSubmit. */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   /** Save without a form event (a sheet's button); a field id has no form to look in. */
   submit: (form?: HTMLFormElement | null) => void;
@@ -48,10 +40,7 @@ function focus(target: FocusTarget | null, form: HTMLFormElement | null | undefi
   if (field instanceof HTMLElement) field.focus();
 }
 
-/**
- * The Save of a form. `classify` names the problem of a save that threw; `attempt` runs on each
- * Save, with the form as it is now.
- */
+/** `classify` names the problem of a save that threw; `attempt` runs on each Save. */
 export function useSubmit<P>(
   classify: (error: unknown) => P,
   attempt: () => Attempt<P>,

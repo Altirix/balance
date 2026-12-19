@@ -37,8 +37,8 @@ describe('parts that load their own stylesheet', () => {
   it.each([
     ['screens/presets/PresetNotes.tsx', 'preset-notes'],
     ['screens/presets/SavePresetBox.tsx', 'save-preset'],
-    ['screens/members/AccountSection.tsx', 'member-badge'],
-    ['screens/members/AccountSection.tsx', 'account-status'],
+    ['screens/members/MemberDetail.tsx', 'member-badge'],
+    ['screens/members/MemberDetail.tsx', 'account-status'],
     ['screens/expenses/PlaceSwipe.tsx', 'item-places'],
     ['screens/categories/CategoryChooser.tsx', 'cat-search'],
   ])('%s styles .%s', (file, cls) => {

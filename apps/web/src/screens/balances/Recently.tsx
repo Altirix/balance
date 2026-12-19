@@ -1,17 +1,14 @@
 import { useMemo } from 'react';
 import { Card } from '../../components/Card';
 import { listExpenseRows } from '../../features/expenses/view';
+import type { GroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
 import { ExpenseListRow } from '../expenses/ExpenseListRow';
-import type { GroupView } from '../../features/settlements/group-view';
 
-/** Latest expenses in the Recently card (boards Balances and Desktop). */
-const RECENT_SHOWN = 3;
-
-/** The latest expenses as rows of the Expenses list (boards Balances and Desktop, "Recently"). */
+/** The latest three expenses as rows of the Expenses list (boards Balances and Desktop). */
 export function Recently({ g }: { g: GroupView }) {
   const rows = useMemo(
-    () => listExpenseRows(g.state, g.who.memberId).slice(0, RECENT_SHOWN),
+    () => listExpenseRows(g.state, g.who.memberId).slice(0, 3),
     [g.state, g.who.memberId],
   );
   if (rows.length === 0) return null;

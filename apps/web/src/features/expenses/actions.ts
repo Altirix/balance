@@ -15,7 +15,6 @@ interface Who {
 
 type GroupState = Awaited<ReturnType<typeof loadState>>;
 
-/** The events of one change: `event` is the last one, the change itself. */
 interface Change {
   before?: readonly ClientEvent[];
   event: ClientEvent;
@@ -39,7 +38,6 @@ async function queueAll(
   return saveEvent(event, db);
 }
 
-/** Save a new expense as `expense.created`. */
 export function addExpense(
   who: Who,
   payload: ExpenseCreatedPayload,
@@ -60,7 +58,7 @@ export function addExpense(
   );
 }
 
-/** Save an edit as `expense.updated`. `baseVersion` is the version the form opened with. */
+/** `baseVersion` is the version the form opened with (D07). */
 export function updateExpense(
   who: Who,
   expenseId: string,

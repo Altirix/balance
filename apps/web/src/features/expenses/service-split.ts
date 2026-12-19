@@ -2,24 +2,15 @@ import { SPLIT_SERVICE_DEFAULT } from '@balance/core';
 import { ServiceSplit, ServiceSplitMode } from '@balance/schema';
 import { parseAmountText } from './money-input';
 
-/*
- * The choice of how a receipt's service charge (the fee) is split (04 Algorithms 3.16, I26), as the
- * forms keep it. The money of each rule is core's (`itemSplitPreview`, `computeShares`); this file
- * only keeps the choice and checks that a chosen member is in the group.
- */
+/* How a receipt's fee is split (04 Algorithms 3.16, I26); the money of each rule is core's. */
 
-/** The modes in the order the forms show them. */
 export const SERVICE_SPLIT_MODES: readonly ServiceSplitMode[] = ServiceSplitMode.options;
 
-/** The choice of a new receipt: in proportion to the items. */
 export function defaultServiceSplit(): ServiceSplit {
   return { ...SPLIT_SERVICE_DEFAULT };
 }
 
-/**
- * The choice after a tap on a mode. "One person" keeps the member already chosen, or takes
- * `fallbackMemberId` (the member using the app, or the first member).
- */
+/** "One person" keeps the member already chosen, or takes `fallbackMemberId`. */
 export function chooseServiceMode(
   current: ServiceSplit,
   mode: ServiceSplitMode,
@@ -29,7 +20,6 @@ export function chooseServiceMode(
   return chooseServiceMember(current.mode === 'member' ? current.member_id : fallbackMemberId);
 }
 
-/** The choice "One person" with `memberId`. */
 export function chooseServiceMember(memberId: string): ServiceSplit {
   return ServiceSplit.parse({ mode: 'member', member_id: memberId });
 }
@@ -43,13 +33,13 @@ export function serviceSplitProblem(
   return service > 0 && rule.mode === 'member' && !groupMemberIds.includes(rule.member_id);
 }
 
-/** A choice read back from a kept draft. Anything that is not a valid choice reads as the default. */
+/** From a kept draft: anything not valid reads as the default. */
 export function restoreServiceSplit(value: unknown): ServiceSplit {
   const parsed = ServiceSplit.safeParse(value);
   return parsed.success ? parsed.data : defaultServiceSplit();
 }
 
-/** True when the service charge field holds an amount above 0: the forms then show the choice. */
+/** An amount above 0: the forms then show the choice. */
 export function hasServiceCharge(text: string, currency: string): boolean {
   const parsed = parseAmountText(text, currency, { allowZero: true });
   return parsed.ok && parsed.amount > 0;

@@ -5,6 +5,8 @@ import { formatAmount } from '../../features/currency/format';
 import type { BalanceView } from '../../features/settlements/model';
 import { t } from '../../i18n';
 
+const b = t.balances;
+
 /** The Expenses search that lists every payment: "All payments" and "View payments" open it. */
 export const ALL_PAYMENTS = { to: '/expenses', state: { query: 'is:payment' } } as const;
 
@@ -22,21 +24,19 @@ export function MyTransfer(props: {
   to: string;
   state?: unknown;
 }) {
-  const b = t.balances;
   const { x, view } = props;
   const pays = x.from === props.meId;
   const amount = formatAmount(x.amount, view.currency);
+  const other = view.nameOf(pays ? x.to : x.from);
   return (
     <Link
       className="your-transfers__row"
       to={props.to}
       state={props.state}
-      aria-label={
-        pays ? b.payLabel(view.nameOf(x.to), amount) : b.receiveLabel(amount, view.nameOf(x.from))
-      }
+      aria-label={pays ? b.payLabel(other, amount) : b.receiveLabel(amount, other)}
     >
       <span className="your-transfers__route">
-        {pays ? b.routeFromYou(view.nameOf(x.to)) : b.routeToYou(view.nameOf(x.from))}
+        {pays ? b.routeFromYou(other) : b.routeToYou(other)}
       </span>
       <span className="your-transfers__amount">{amount}</span>
       <span className="round-go" data-kind={pays ? 'pay' : 'receive'} aria-hidden="true">

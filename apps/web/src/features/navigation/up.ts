@@ -7,33 +7,23 @@ import {
 } from '../../app/router';
 import { useAsyncEffect } from '../layout/task';
 
-/**
- * The back arrow is "up", one rule for the whole app:
- *
- * 1. Each screen has a fixed parent (the `backTo` of its header). A link that opens a child from
- *    a screen that is not its fixed parent (Add expense from the group home) passes the origin
- *    with `originState(location)`. Then the origin is the parent.
- * 2. Back goes to that parent. When the entry right below this one in the history is the parent
- *    (the usual case: the parent opened this screen), Back pops it (`navigate(-1)`), so the parent
- *    comes back as it was, with its own origin, and the history never grows A, B, A, B.
- * 3. Otherwise (the screen was opened by a link from elsewhere, or after a reload lost the
- *    trail), Back replaces this entry with the parent, and hands the parent the origin it had.
- *
- * So Back never leads to a screen deeper than the current one, and pressing it again keeps
- * going up. The trail of entries is kept here, because
- * the router does not say what the previous entry is. It lives in memory: after a reload Back
- * replaces (rule 3), which still goes up, and the origin survives in the history state.
+/*
+ * Back is "up", one rule for the whole app. Each screen has a fixed parent (its header's
+ * `backTo`); a link that opens a child from elsewhere passes its origin (`originState`), which then
+ * is the parent. When the history entry right below is that parent, Back pops it, so it comes back
+ * as it was and the history never grows A, B, A, B. Otherwise (a link from elsewhere, a reload)
+ * Back replaces this entry with the parent and hands it its origin. So Back never goes deeper.
+ * The router does not say what the previous entry is, so the trail is kept here, in memory: after
+ * a reload Back replaces, which still goes up.
  */
 
-/** What a link puts in the router state of the child: where it was opened from. */
 export interface Origin {
   /** Path and query of the screen that opened the child. */
   from: string;
-  /** The router state that screen had, given back to it when Back has to replace. */
+  /** Its router state, given back when Back has to replace. */
   fromState: unknown;
 }
 
-/** Router state for a link to a child screen: remembers this screen as the origin. */
 export function originState(location: Pick<Location, 'pathname' | 'search' | 'state'>): Origin {
   return { from: location.pathname + location.search, fromState: location.state ?? null };
 }
@@ -46,17 +36,11 @@ export function readOrigin(state: unknown): Origin | null {
   return { from, fromState: ('fromState' in state ? state.fromState : null) ?? null };
 }
 
-interface Entry {
-  key: string;
-  path: string;
-}
-
 const MAX_ENTRIES = 50;
 
-let trail: Entry[] = [];
+let trail: { key: string; path: string }[] = [];
 let cursor = -1;
 
-/** Records the current entry. Called by the app shell on every location change. */
 export function recordEntry(key: string, path: string, action: 'PUSH' | 'REPLACE' | 'POP'): void {
   const current = trail[cursor];
   if (current !== undefined && current.key === key && current.path === path) return;
@@ -67,10 +51,9 @@ export function recordEntry(key: string, path: string, action: 'PUSH' | 'REPLACE
   } else if (action === 'REPLACE' && cursor >= 0) {
     trail = [...trail.slice(0, cursor), entry, ...trail.slice(cursor + 1)];
   } else {
-    // A pop (Back or Forward of the browser, or a reload): find the entry, or start again.
-    const at = trail.findIndex((e) => e.key === key && e.path === path);
-    if (at >= 0) cursor = at;
-    else {
+    // Back or Forward of the browser, or a reload: find the entry, or start again.
+    cursor = trail.findIndex((e) => e.key === key && e.path === path);
+    if (cursor < 0) {
       trail = [entry];
       cursor = 0;
     }
@@ -82,13 +65,13 @@ export function previousPath(): string | null {
   return cursor > 0 ? (trail[cursor - 1]?.path ?? null) : null;
 }
 
-/** Forget the trail. For tests. */
+/** For tests. */
 export function resetTrail(): void {
   trail = [];
   cursor = -1;
 }
 
-/** Keeps the trail in step with the router. Rendered once by the app shell. */
+/** Rendered once by the app shell. */
 export function useRecordTrail(): void {
   const location = useLocation();
   const action = useNavigationType();
@@ -97,7 +80,7 @@ export function useRecordTrail(): void {
   }, [location.key, location.pathname, location.search, action]);
 }
 
-/** Where Back leads from this location: the origin a link passed, else the fixed parent. */
+/** Where Back leads: the origin a link passed, else the fixed parent. */
 export function upTarget(
   state: unknown,
   parent: string,
@@ -112,7 +95,6 @@ export function upTarget(
   };
 }
 
-/** A function that goes up from this screen to `parent` (or the origin), as the rule above says. */
 export function useGoUp(parent: string, parentState?: unknown): () => void {
   const location = useLocation();
   const navigate = useNavigate();
@@ -123,11 +105,7 @@ export function useGoUp(parent: string, parentState?: unknown): () => void {
   };
 }
 
-/**
- * Leaves a screen for its parent after an action (a save, a delete), by the same rule: a pop
- * when the parent is the entry below, else a replace. Never a push, so a finished form is not
- * left between the parent and the next screen.
- */
+/** Leaves for the parent after an action by the same rule; never a push, so no form is left behind. */
 export function navigateUp(navigate: NavigateFunction, to: string): void {
   const moved = previousPath() === to ? navigate(-1) : navigate(to, { replace: true });
   moved.catch(reportError);

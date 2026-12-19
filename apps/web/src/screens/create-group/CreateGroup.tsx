@@ -15,8 +15,11 @@ import {
 } from '../../features/instance';
 import {
   checkNewGroup,
+  currencyOptions,
+  defaultCurrency,
   newGroupDraft,
   sendNewGroup,
+  timeZoneOptions,
   type NewGroupDraft,
   type NewGroupErrors,
 } from '../../features/instance/new-group';
@@ -28,7 +31,6 @@ import { TextRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 import '../../styles/create-group.css';
-import { currencyOptions, defaultCurrency, timeZoneOptions } from './currencies';
 import { ShareStep } from './ShareStep';
 
 /** Most extra members on the create form. More can join later. */
@@ -47,7 +49,6 @@ export function CreateGroup() {
   const [yourName, setYourName] = useState('');
   const [others, setOthers] = useState<Other[]>([]);
   const [errors, setErrors] = useState<NewGroupErrors>({});
-  // A refusal because the server closed group creation shows the closed page, not an error.
   const sending = useTask<string>(() => t.screens.createGroup.errorFailed);
   const [shared, setShared] = useState<{ groupName: string; link: string } | null>(null);
   const draft = useRef<NewGroupDraft | null>(null);
@@ -86,7 +87,7 @@ export function CreateGroup() {
         const link = await sendNewGroup(group, draft.current);
         setShared({ groupName: group.name, link });
       } catch (err) {
-        // A stale answer: the server closed group creation after this page loaded its settings.
+        // The server closed group creation after this page loaded its settings: the closed page.
         if (!isGroupCreationClosed(err)) throw err;
         markGroupCreationClosed();
       }
@@ -157,7 +158,7 @@ export function CreateGroup() {
   );
 }
 
-/** A member row of the create form: an id for each row, as rows can be removed. */
+/** An id for each row, as rows can be removed. */
 interface Other {
   id: number;
   name: string;
@@ -247,7 +248,7 @@ function OtherMembers({
   );
 }
 
-/** The page in place of the form on a server where only the operator creates groups (D36). */
+/** In place of the form where only the operator creates groups (D36). */
 function CreationClosed() {
   const s = t.screens.createGroup;
   return (

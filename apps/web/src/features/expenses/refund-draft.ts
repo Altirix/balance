@@ -9,17 +9,12 @@ import { t } from '../../i18n';
 import { amountToInputText, formatAmount } from './format';
 import { memberName, selectableMembers, type MemberOption } from './members';
 import { parseAmountText } from './money-input';
-import { evaluatePayers, leadPayer, newPayersDraft, type PaidBy } from './payers-draft';
+import { evaluatePayers, paidByFromLines, type PaidBy } from './payers-draft';
 
-/*
- * The Refund step (D39) as data: what the person typed, and what the screen shows from it. Core
- * plans every amount (`planRefund`).
- */
+/* The Refund step (D39): what the person typed, and what shows from it. Core plans every amount. */
 
-type Evaluation = ReturnType<typeof evaluatePayers> | null;
 type Line = { member_id: string; amount: number };
 
-/** What the person typed on the Refund step. */
 export interface RefundDraft {
   amount: string;
   date: string;
@@ -41,18 +36,17 @@ export function newRefundDraft(remaining: number, currency: string, today: strin
   };
 }
 
-/** What the Refund step shows for a draft. */
 export interface RefundView {
   /** The amount typed, while it is valid and not more than is left. */
   value: number | null;
-  /** Signed total: refunds count as money paid back, so the payers' lines are negative. */
+  /** Signed total: the payers' lines of a refund are negative. */
   total: number | null;
   /** The check of hand-picked receivers, or null while there is one. */
-  evaluation: Evaluation;
-  /** Who can get the money back: the members, and any payer no longer in the group. */
+  evaluation: ReturnType<typeof evaluatePayers> | null;
+  /** The members, and any payer no longer in the group, so no line is lost. */
   members: MemberOption[];
   errors: { noteError: string | null; dateError: string | null; amountError: string | null };
-  /** The refund for core, or null while a field is not valid. */
+  /** Null while a field is not valid. */
   request: RefundRequest | null;
   /** The default receivers, as core will store them: empty while hand-picked or not valid. */
   preview: Line[];
@@ -70,51 +64,57 @@ export function refundView(
   const total = value === null ? null : -value;
   const { receivers, date } = draft;
   const evaluation =
-    receivers !== null && receivers.payers.several
+    receivers?.payers.several === true
       ? evaluatePayers(receivers.payers, {
           total,
           currency,
           groupMemberIds: Object.keys(state.members),
         })
       : null;
-  const noteText = draft.note.trim();
-  const errors = refundErrors({
-    amount: draft.amount,
-    value,
-    attempted: draft.attempted,
-    date,
-    noteText,
-    remainingText: formatAmount(remaining, currency),
-  });
-  const { noteError, dateError } = errors;
+  const note = draft.note.trim();
+  const e = t.refunds.step.errors;
+  // The amount shows its error once typed in or after a save attempt.
+  const errors = {
+    noteError: [...note].length > MAX_NOTE_LENGTH ? e.note(MAX_NOTE_LENGTH) : null,
+    dateError: IsoDate.safeParse(date).success ? null : e.date,
+    amountError:
+      value === null && (draft.attempted || draft.amount.trim() !== '')
+        ? e.amount(formatAmount(remaining, currency))
+        : null,
+  };
+  const fieldsOk = value !== null && errors.noteError === null && errors.dateError === null;
+  const who = chosenReceivers(receivers, value, evaluation);
+  const live = selectableMembers(state);
+  const gone = expense.data.payers
+    .map((p) => p.member_id)
+    .filter((id) => !live.some((m) => m.id === id));
   return {
     value,
     total,
     evaluation,
-    members: receiverOptions(state, expense),
+    members: [...live, ...gone.map((id) => ({ id, name: memberName(state, id) }))],
     errors,
-    request: refundRequest({ value, date, noteText, noteError, dateError, receivers, evaluation }),
-    preview: receivers === null ? defaultReceivers(state, expense.id, value, date, dateError) : [],
+    request:
+      !fieldsOk || who === null
+        ? null
+        : {
+            amount: value,
+            date,
+            note: note === '' ? null : note,
+            ...(who === undefined ? {} : { receivers: who }),
+          },
+    preview:
+      receivers === null && value !== null && errors.dateError === null
+        ? plannedReceivers(state, expense.id, value, date)
+        : [],
   };
 }
 
-/** The members, and any payer of the expense who is no longer one, so no line is lost. */
-function receiverOptions(state: ProjectionState, expense: ExpenseRecord): MemberOption[] {
-  const live = selectableMembers(state);
-  const extra = expense.data.payers
-    .map((p) => p.member_id)
-    .filter((id) => !live.some((m) => m.id === id));
-  return [...live, ...extra.map((id) => ({ id, name: memberName(state, id) }))];
-}
-
-/**
- * What the receivers give core: undefined for the payers in proportion, or null while the
- * hand-picked list does not add up.
- */
+/** Undefined for the payers in proportion; null while the hand-picked list does not add up. */
 function chosenReceivers(
   receivers: PaidBy | null,
   value: number | null,
-  evaluation: Evaluation,
+  evaluation: RefundView['evaluation'],
 ): RefundRequest['receivers'] | null {
   if (receivers === null || value === null) return undefined;
   if (!receivers.payers.several) return [{ member_id: receivers.payerId, amount: value }];
@@ -122,40 +122,14 @@ function chosenReceivers(
   return evaluation.lines.map((l) => ({ member_id: l.member_id, amount: -l.amount }));
 }
 
-interface RequestInput {
-  value: number | null;
-  date: string;
-  noteText: string;
-  noteError: string | null;
-  dateError: string | null;
-  receivers: PaidBy | null;
-  evaluation: Evaluation;
-}
-
-/** The refund for core, or null while a field is not valid. */
-function refundRequest(input: RequestInput): RefundRequest | null {
-  const who = chosenReceivers(input.receivers, input.value, input.evaluation);
-  if (input.value === null || who === null) return null;
-  if (input.noteError !== null || input.dateError !== null) return null;
-  return {
-    amount: input.value,
-    date: input.date,
-    note: input.noteText === '' ? null : input.noteText,
-    ...(who === undefined ? {} : { receivers: who }),
-  };
-}
-
-/** The default receivers, as core will store them; empty while the amount or date is not valid. */
-function defaultReceivers(
+function plannedReceivers(
   state: ProjectionState,
   expenseId: string,
-  value: number | null,
+  amount: number,
   date: string,
-  dateError: string | null,
 ): Line[] {
-  if (value === null || dateError !== null) return [];
   try {
-    return planRefund(state, expenseId, { amount: value, date, note: null }).payers;
+    return planRefund(state, expenseId, { amount, date, note: null }).payers;
   } catch {
     return [];
   }
@@ -163,32 +137,5 @@ function defaultReceivers(
 
 /** "Change who got it": start from the expense's payers. */
 export function receiversFromPayers(payers: readonly Line[]): PaidBy {
-  const lead = leadPayer(payers) ?? payers[0]?.member_id ?? '';
-  return {
-    payerId: lead,
-    payers:
-      payers.length > 1
-        ? { several: true, included: payers.map((p) => p.member_id), amounts: {} }
-        : newPayersDraft(),
-  };
-}
-
-interface ErrorsInput {
-  amount: string;
-  value: number | null;
-  attempted: boolean;
-  date: string;
-  noteText: string;
-  /** The amount left to refund, formatted, for the amount error. */
-  remainingText: string;
-}
-
-/** The field errors. The amount shows its error once typed in or after a save attempt. */
-function refundErrors(input: ErrorsInput) {
-  const e = t.refunds.step.errors;
-  const noteError = [...input.noteText].length > MAX_NOTE_LENGTH ? e.note(MAX_NOTE_LENGTH) : null;
-  const dateError = IsoDate.safeParse(input.date).success ? null : e.date;
-  const shown = input.attempted || input.amount.trim() !== '';
-  const amountError = input.value === null && shown ? e.amount(input.remainingText) : null;
-  return { noteError, dateError, amountError };
+  return paidByFromLines(payers);
 }

@@ -8,10 +8,18 @@ export type {
   SplitHandlerRegistry,
   SplitInputsOf,
 } from './types';
-export { equalShares, exactShares, percentShares, weightShares } from './methods';
-export { SPLIT_HANDLERS } from './methods';
-export { computeShares, itemShareOutcome, type ItemShareOutcome } from './compute';
-export { splitAmongPayers, validatePayerLines } from './payers';
+export {
+  computeShares,
+  equalShares,
+  exactShares,
+  itemShareOutcome,
+  percentShares,
+  SPLIT_HANDLERS,
+  splitAmongPayers,
+  validatePayerLines,
+  weightShares,
+  type ItemShareOutcome,
+} from './compute';
 export {
   allocateByPrice,
   assertReceiptSize,

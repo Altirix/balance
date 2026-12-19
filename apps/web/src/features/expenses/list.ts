@@ -1,5 +1,6 @@
 import type { ProjectionState } from '@balance/core';
-import { daysBetween } from '../../group/format';
+import { matchPath } from '../../app/router';
+import { PAYMENT_FROM_EXPENSES } from '../layout/panels';
 import {
   asksForPayments,
   parseSearch,
@@ -10,6 +11,7 @@ import {
   type QueryContext,
   type QueryDoc,
 } from './query';
+import { byDay, type Day } from './list-model';
 import { listExpenseRows, listPaymentRows, type ExpenseRow, type PaymentRow } from './view';
 
 /*
@@ -38,15 +40,14 @@ export function mergeEntries(
   );
 }
 
-/** The list of one member on one day, and the search over it. */
 export interface ExpenseList {
   rows: readonly ExpenseRow[];
   payments: readonly PaymentRow[];
   /** What the search reads names and dates with. */
   ctx: QueryContext;
   /**
-   * The rows a query shows. With no search, payments sit between the expenses (16 Dec pick B). A
-   * search looks at expenses only, unless it asks for `is:payment`: then payments join it.
+   * With no search, payments sit between the expenses (16 Dec pick B). A search looks at expenses
+   * only, unless it asks for `is:payment`.
    */
   rowsFor: (query: string) => readonly ListEntry[];
 }
@@ -54,7 +55,6 @@ export interface ExpenseList {
 /** Results kept for each list: the search and the counts of the filter sheets. */
 const KEPT_QUERIES = 200;
 
-/** Lists built for a state, by member and day. A new state builds them again. */
 const built = new WeakMap<ProjectionState, Map<string, ExpenseList>>();
 
 /** The list of `state` for `memberId` on `today`: the same object until the state changes. */
@@ -64,12 +64,6 @@ export function expenseList(state: ProjectionState, memberId: string, today: str
   const key = `${memberId} ${today}`;
   const known = lists.get(key);
   if (known !== undefined) return known;
-  const list = buildList(state, memberId, today);
-  lists.set(key, list);
-  return list;
-}
-
-function buildList(state: ProjectionState, memberId: string, today: string): ExpenseList {
   const rows = listExpenseRows(state, memberId);
   const payments = listPaymentRows(state, memberId);
   const ctx = queryContextOf(state, memberId, today);
@@ -80,8 +74,8 @@ function buildList(state: ProjectionState, memberId: string, today: string): Exp
   const rowsFor = (query: string): readonly ListEntry[] => {
     const parsed = parseSearch(query, ctx);
     if (parsed.terms.length === 0) return all;
-    const known = found.get(query);
-    if (known !== undefined) return known;
+    const cached = found.get(query);
+    if (cached !== undefined) return cached;
     if (docs === null) {
       docs = queryDocs(state, rows);
       for (const p of payments) docs.set(p.id, paymentDocOf(p));
@@ -91,48 +85,24 @@ function buildList(state: ProjectionState, memberId: string, today: string): Exp
     found.set(query, entries);
     return entries;
   };
-  return { rows, payments, ctx, rowsFor };
+  const list = { rows, payments, ctx, rowsFor };
+  lists.set(key, list);
+  return list;
 }
 
-export interface ListDay {
-  date: string;
-  rows: ListEntry[];
-  /** The day's expense total over every row of `all`, so a day cut by "Show more" keeps it. */
+export interface ListDay extends Day<ListEntry> {
+  /** The day's expense total over every row of the day. */
   total: number;
-  /** The day's entries in `all`, for the ≈ of a total with an estimate in it. */
-  all: ListEntry[];
-  /** True when the day has an expense in `all`: a day of payments only shows no total. */
+  /** A day of payments only shows no total. */
   hasExpense: boolean;
-  /** Days with no expenses lie between this day and the newer one above (the ··· marker). */
-  gapBefore: boolean;
 }
 
-/** `shown` (newest first) by day. No month heads: a day of another year says its year. */
 export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): ListDay[] {
-  const byDate = new Map<string, ListEntry[]>();
-  for (const r of all) {
-    const ofDay = byDate.get(r.date);
-    if (ofDay === undefined) byDate.set(r.date, [r]);
-    else ofDay.push(r);
-  }
-  const days: ListDay[] = [];
-  for (const row of shown) {
-    const last = days.at(-1);
-    if (last?.date === row.date) last.rows.push(row);
-    else {
-      const gapBefore = last !== undefined && daysBetween(row.date, last.date) > 1;
-      const ofDay = byDate.get(row.date) ?? [];
-      days.push({
-        date: row.date,
-        rows: [row],
-        total: sumOf(ofDay),
-        all: ofDay,
-        hasExpense: ofDay.some((r) => !isPayment(r)),
-        gapBefore,
-      });
-    }
-  }
-  return days;
+  return byDay(shown, all).map((day) => ({
+    ...day,
+    total: sumOf(day.all),
+    hasExpense: day.all.some((r) => !isPayment(r)),
+  }));
 }
 
 /**
@@ -145,4 +115,24 @@ export function listAsk(state: unknown): { restore: boolean; query: string | nul
     restore: 'restoreList' in state && state.restoreList === true,
     query: 'query' in state && typeof state.query === 'string' ? state.query : null,
   };
+}
+
+/** Panels beside the list that show one of its rows (features/layout/panels.ts). */
+const OPEN_ROW_PATHS: readonly { path: string; param: string }[] = [
+  { path: PAYMENT_FROM_EXPENSES, param: 'paymentId' },
+  { path: '/expenses/:expenseId', param: 'expenseId' },
+  { path: '/expenses/:expenseId/edit', param: 'expenseId' },
+];
+
+/**
+ * On a wide window an expense or payment opens in a panel beside the list, from the list or from
+ * another screen (Activity, Balances' Recently). Its row is marked: it comes into view and
+ * flashes once (styles/expenses.css). The mark follows the address.
+ */
+export function openRowId(pathname: string): string | null {
+  for (const { path, param } of OPEN_ROW_PATHS) {
+    const match = matchPath(path, pathname);
+    if (match !== null) return match.params[param] ?? null;
+  }
+  return null;
 }

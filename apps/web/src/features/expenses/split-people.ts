@@ -6,7 +6,7 @@ import type { ProjectionState } from '@balance/core';
  * AddExpenseExact).
  */
 
-/** How many expenses each member shares with `meId` (both have a share), not counting deleted ones. */
+/** How many live expenses each member shares with `meId`. */
 export function splitCounts(
   state: Pick<ProjectionState, 'expenses'>,
   meId: string,
@@ -21,7 +21,7 @@ export function splitCounts(
   return counts;
 }
 
-/** `ids` with the members most often split with first; a tie keeps the order of `ids`. */
+/** Most often split with first; a tie keeps the order of `ids`. */
 export function byOftenSplit(
   ids: readonly string[],
   counts: ReadonlyMap<string, number>,
@@ -69,15 +69,14 @@ export function leftBefore(
 export interface PersonChip {
   id: string;
   name: string;
-  /** Avatar tone: their place in join order. */
+  /** Their place in join order. */
   tone: number;
-  /** How many expenses they share with you (the sheet's "Split with you N times"). */
+  /** "Split with you N times". */
   count: number;
 }
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
-/** The chips of `members`, in their order. */
 export function personChips(
   members: readonly { id: string; name: string }[],
   tones: ReadonlyMap<string, number>,

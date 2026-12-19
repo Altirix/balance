@@ -7,7 +7,6 @@ import type { ItemsDraft } from './split-draft';
  * what the items still need to reach the amount.
  */
 
-/** How many lines each member is on. */
 export function itemCounts(items: ItemsDraft): Map<string, number> {
   const counts = new Map<string, number>();
   for (const line of items.lines) {
@@ -16,7 +15,6 @@ export function itemCounts(items: ItemsDraft): Map<string, number> {
   return counts;
 }
 
-/** Lines that nobody has yet. */
 export function unassignedCount(items: ItemsDraft): number {
   return items.lines.filter((l) => l.assignees.length === 0).length;
 }

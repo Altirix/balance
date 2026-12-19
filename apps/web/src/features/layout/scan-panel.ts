@@ -3,16 +3,14 @@ import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { useWide } from './wide';
 
 /*
- * On a wide window the scan starts in the New expense panel (board DesktopScanPanel): Read a
- * receipt, the camera and the reading. Once the receipt is read, its screens need the whole window
- * (the receipt, the list and the open item: boards ScanItemsDesk*), so the scan says so here and
- * the shell shows it as a page of its own.
+ * On a wide window the scan starts in the New expense panel (board DesktopScanPanel). Once the
+ * receipt is read its screens need the whole window (boards ScanItemsDesk*), so the scan says so
+ * here and the shell shows it as a page of its own.
  */
 
 let whole = false;
 const listeners = new Set<() => void>();
 
-/** Whether the scan's screen needs the whole window. Kept until it says otherwise. */
 export function setScanWhole(next: boolean): void {
   if (next === whole) return;
   whole = next;
@@ -24,7 +22,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** True while the scan shows a read receipt (Scanned receipt, Compare, its New expense). */
+/** True while the scan shows a read receipt. */
 export function useScanWhole(): boolean {
   return useSyncExternalStore(
     subscribe,
@@ -33,11 +31,7 @@ export function useScanWhole(): boolean {
   );
 }
 
-/**
- * The scan's screen says where it needs to be. On a wide window a move between the panel and the
- * whole window opens the screen again in its new place: `onMove` runs first, so that screen can
- * carry on with this one's session.
- */
+/** On a wide window a move between panel and whole window opens the screen again: `onMove` first. */
 export function useScanPlace(needsWhole: boolean, inPanel: boolean, onMove: () => void): void {
   const wide = useWide();
   useLayoutEffect(() => {

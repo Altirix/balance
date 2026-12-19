@@ -20,30 +20,26 @@ export interface ReadyRate {
 }
 
 /**
- * What the form shows for the rate of a foreign expense or settlement (D11, D12, D13):
- * - `ready`: a rate to save. `source` is `manual`, `provider` (final rate of the date from the
- *   cache), or `provisional` (the last cached rate; show the clock icon and "Provisional").
- * - `needs-manual`: the cache has no rate for the pair at all. The form must ask for a rate.
- * - `manual-invalid`: the typed rate is not a usable rate (`code` from core).
+ * The rate of a foreign expense or settlement (D11, D12, D13): one to save (`provisional` is the
+ * last cached rate), none in the cache for the pair so the form asks for one, or a typed rate
+ * core refuses.
  */
 export type RateChoice =
   ReadyRate | { status: 'needs-manual' } | { status: 'manual-invalid'; code: string };
 
-/** Inputs of `chooseDraftRate`. */
 export interface DraftRateInput {
   table: RateTable;
-  /** Expense or settlement date, `YYYY-MM-DD` in the group time zone. */
+  /** `YYYY-MM-DD` in the group time zone. */
   date: string;
   currency: string;
   baseCurrency: string;
-  /** Rate text the person typed, or null. It always wins (section 4.2). */
+  /** A typed rate always wins (section 4.2). */
   manual?: string | null;
 }
 
 /**
- * Picks the rate for a draft with core `chooseRate`: manual, else the provider lock from the
- * cache when it is final (`rateIsFinal`: offline or before today's rate exists it is not), else
- * a provisional rate (`nearestCachedRate`), else `needs-manual`. Same currency is rate 1.
+ * Manual, else the provider lock from the cache when it is final (offline or before today's rate
+ * exists it is not), else a provisional rate (`nearestCachedRate`), else `needs-manual`.
  */
 export function chooseDraftRate(input: DraftRateInput): RateChoice {
   const { table, date, currency, baseCurrency } = input;
@@ -78,7 +74,6 @@ function ready(lock: { rate: string; source: RateSource; rateDate: string | null
   return { status: 'ready', rate: lock.rate, source: lock.source, rateDate: lock.rateDate };
 }
 
-/** `chooseDraftRate` with the rate cache of this device. */
 export async function chooseCachedRate(
   db: BalanceDb,
   input: Omit<DraftRateInput, 'table'>,

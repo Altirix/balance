@@ -9,10 +9,10 @@ import { useAsyncEffect } from '../layout/task';
 import { buildClaimLink } from './pending';
 import { signedIn } from './session';
 
-/**
- * Who is linked to an account in each group, who this device's account acts as, and who the
- * admins are (D52). Kept in memory only: the server is the one source, asked again on each screen
- * that needs it. Unknown (offline, older server) reads as nobody linked.
+/*
+ * Who is linked to an account in each group, who this device's account acts as, and the admins
+ * (D52). In memory only: the server is the one source. Unknown (offline, older server) reads as
+ * nobody linked.
  */
 const links = createStore<Readonly<Record<string, MemberLinksResponse>>>({});
 
@@ -23,7 +23,7 @@ type GroupRef = Pick<GroupRow, 'group_id' | 'token' | 'grant'>;
 const keep = (groupId: string, next: MemberLinksResponse) =>
   links.set((all) => ({ ...all, [groupId]: next }));
 
-/** The links of a group. Asks the server on mount, when online, and after a sign-in or out. */
+/** Asks the server on mount, when online, and after a sign-in or out. */
 export function useMemberLinks(group: GroupRef | null): MemberLinksResponse {
   const online = syncInputs.use().online;
   const session = signedIn.use();
@@ -41,17 +41,14 @@ export function useMemberLinks(group: GroupRef | null): MemberLinksResponse {
   return groupId === null ? EMPTY : (all[groupId] ?? EMPTY);
 }
 
-/** The link of one member, or undefined when it is free. */
-export function linkOf(state: MemberLinksResponse, memberId: string): MemberLinkInfo | undefined {
-  return state.member_links.find((l) => l.member_id === memberId);
-}
+export const linkOf = (state: MemberLinksResponse, memberId: string): MemberLinkInfo | undefined =>
+  state.member_links.find((l) => l.member_id === memberId);
 
-/** True when the member is linked to an account that is not the one of this device. */
-export function lockedForMe(state: MemberLinksResponse, memberId: string): boolean {
-  return linkOf(state, memberId) !== undefined && state.acting_member_id !== memberId;
-}
+/** Linked to an account that is not the one of this device. */
+export const lockedForMe = (state: MemberLinksResponse, memberId: string): boolean =>
+  linkOf(state, memberId) !== undefined && state.acting_member_id !== memberId;
 
-/** The member actions of a group, as their route paths, in the order the card shows them. */
+/** Route paths, in the order the card shows them. */
 const MEMBER_ACTIONS = [
   'link',
   'claim-link',
@@ -79,17 +76,13 @@ export async function runMemberAction(
   return next;
 }
 
-/**
- * Makes a claim link for one free member (D52): a new claim code that the server keeps for the
- * member, in the group link.
- */
-export async function makeClaimLink(group: GroupRef & Pick<GroupRow, 'token'>, memberId: string) {
+/** A claim link for one free member: a new claim code that the server keeps for the member. */
+export async function makeClaimLink(group: GroupRef, memberId: string) {
   const code = newGroupToken();
   await runMemberAction(group, memberId, 'claim-link', { code });
   return buildClaimLink({ groupId: group.group_id, token: group.token, memberId, code });
 }
 
-/** The text of a refused member action. */
 export function memberActionError(error: unknown): string {
   const a = t.account;
   if (!(error instanceof ApiError)) return a.errors.failed;
@@ -107,16 +100,13 @@ export function memberActionError(error: unknown): string {
 }
 
 /** A claim from a link was refused (4xx), or failed another way. */
-export function claimProblem(error: unknown): 'refused' | 'failed' {
-  return error instanceof ApiError && error.kind === 'http' && error.status < 500
-    ? 'refused'
-    : 'failed';
-}
+export const claimProblem = (error: unknown): 'refused' | 'failed' =>
+  error instanceof ApiError && error.kind === 'http' && error.status < 500 ? 'refused' : 'failed';
 
-/** One entry of the security log, with its place in the log (1 for the oldest) as its id. */
+/** The id is the entry's place in the log, 1 for the oldest. */
 export type SecurityLogEntry = SecurityLogResponse['entries'][number] & { id: number };
 
-/** The security log of a group, newest first. */
+/** Newest first. */
 export async function readSecurityLog(group: GroupRef): Promise<SecurityLogEntry[]> {
   const parse = (json: unknown) => SecurityLogResponse.safeParse(json).data;
   const { entries } = await call(groupPath(group.group_id, 'security-log'), parse, {
@@ -125,27 +115,25 @@ export async function readSecurityLog(group: GroupRef): Promise<SecurityLogEntry
   return entries.map((entry, at) => ({ ...entry, id: entries.length - at }));
 }
 
-/** Forget every group. For tests. */
+/** For tests. */
 export function resetLinks(): void {
   links.set({});
 }
 
-/** What the account card of one member shows, and the actions it offers (D52). */
 export interface MemberAccountView {
   link: MemberLinkInfo | undefined;
-  /** This device's account is the owner of the member. */
+  /** This device's account owns the member. */
   mine: boolean;
   isAdmin: boolean;
   status: 'free' | 'freeSelf' | 'mine' | 'other';
   /** This device's member is free, but the group has an admin: it takes a claim link. */
   needClaim: boolean;
-  /** This device's member is free and the device is signed out: sign in first. */
+  /** This device's member is free and the device is signed out. */
   signIn: boolean;
-  /** In the order the card shows them. The server checks each one again. */
+  /** In card order. The server checks each one again. */
   actions: MemberAction[];
 }
 
-/** The account card of one member, from the links of the group. */
 export function memberAccountView(
   state: MemberLinksResponse,
   memberId: string,

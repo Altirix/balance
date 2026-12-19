@@ -19,60 +19,46 @@ import type {
 } from './types';
 import { assertMembers, assertMinorAmount, exactSum, resolveContext } from './validate';
 
-/** Service split of an item split whose `service_split` is absent: in proportion (section 3.16). */
+/** The service split of an item split whose `service_split` is absent (section 3.16). */
 export const SPLIT_SERVICE_DEFAULT: Readonly<ServiceSplit> = Object.freeze({
   mode: 'proportional',
 });
 
-/** Inputs of the item split, exactly the schema `ItemSplitInputs` type. */
 export type ItemSplitInputs = SplitInputsOf<'item'>;
 
-/** Amounts of one receipt part, in minor units. Discount is 0 or negative. */
+/** One receipt part in minor units. `discount` is 0 or negative; `tax` is 0 when included. */
 export interface ItemAmounts {
-  /** Sum of item portions. */
   readonly items: number;
-  /** Part of the receipt discount, 0 or negative. */
   readonly discount: number;
-  /** Part of the tax. Always 0 when the tax is included in the prices. */
   readonly tax: number;
-  /** Part of the service charge. 0 when the receipt has none. */
   readonly service: number;
-  /** Part of the tip. */
   readonly tip: number;
   /** items + discount + tax + service + tip. */
   readonly total: number;
 }
 
 /**
- * Why the assignment of an item split is not complete. An item split with one of
- * these is an open receipt: it is stored, but its shares equal its payer lines, so it does not
- * count in balances until every line has a member (I21).
- * - `ITEM_UNASSIGNED`: a line has no assignee.
- * - `ITEM_WEIGHT_SUM_ZERO`: the assignee weights of a line sum to 0.
- * - `ITEM_SUBTOTAL_NEGATIVE`: a member has only discount lines, so their item subtotal is below 0.
+ * Why an item split's assignment is not complete: a line with no assignee, assignee weights
+ * summing to 0, or a member with only discount lines. Such a split is an open receipt: stored,
+ * with shares equal to its payer lines, until every line has a member (I21).
  */
 export type ItemAssignmentIssue =
   'ITEM_UNASSIGNED' | 'ITEM_WEIGHT_SUM_ZERO' | 'ITEM_SUBTOTAL_NEGATIVE';
 
-/** What one member owes on an item split, part by part (section 3.3 table). */
 export interface ItemMemberBreakdown extends ItemAmounts {
   readonly member_id: MemberId;
 }
 
-/** Net, tax, and total of one part of a receipt (04 section 3.11). `net + tax == total`. */
+/**
+ * Net, tax and total of one receipt part (04 section 3.11), `net + tax == total`. `tax` is the
+ * tax on top, or the tax inside the prices when `tax_included` (it then never moves the total).
+ */
 export interface ItemTaxTotals {
-  /** The part without tax: `total - tax`. */
   readonly net: number;
-  /**
-   * Tax in this part: the tax added on top when the prices are before tax, or the tax inside the
-   * prices when `tax_included` is true. Never moves the total in the second case.
-   */
   readonly tax: number;
-  /** What this part pays, the same as `ItemAmounts.total`. */
   readonly total: number;
 }
 
-/** Net, tax, and total of one member. */
 export interface ItemMemberTax extends ItemTaxTotals {
   readonly member_id: MemberId;
 }
@@ -80,71 +66,45 @@ export interface ItemMemberTax extends ItemTaxTotals {
 /** Tax of one receipt line, for display (04 section 3.11). */
 export interface ItemLineTax {
   readonly item_id: ItemId;
-  /** Position of the line on the receipt, from 0. */
   readonly index: number;
   readonly tax_code: string | null;
-  /** Rate of the tax group of the line, a percent text, or null. */
   readonly rate: string | null;
-  /** The stored line price (after the coupon). */
+  /** The stored price, after the coupon: the list price is `price + coupon`. */
   readonly price: number;
-  /** Coupon taken off the line, 0 when none. The list price is `price + coupon`. */
   readonly coupon: number;
-  /** Line amount without tax. */
   readonly net: number;
-  /** Tax of the line, added or included. */
   readonly tax: number;
-  /** Line amount with tax. */
   readonly gross: number;
   /**
-   * True when the members of the line pay exactly `tax`: a line with a tax code, or a receipt
-   * with no untyped tax. False when `tax` holds a part of the untyped tax, which members pay in
-   * proportion to their subtotals, so the line value is only a guide.
+   * False when `tax` holds a part of the untyped tax, which members pay in proportion to their
+   * subtotals: the line value is then only a guide.
    */
   readonly tax_exact: boolean;
 }
 
-/** One tax group of a receipt, with the sums of its lines. */
 export interface ItemTaxGroupSummary extends ItemTaxTotals {
   readonly code: string;
   readonly rate: string | null;
-  /** Number of lines with this code. */
   readonly lines: number;
 }
 
 /** Live breakdown of an item split for the item assignment screen. */
 export interface ItemSplitPreview {
-  /**
-   * One row for each member named on a line, and for the member who pays the whole service
-   * charge (I26), in member ID order (G5).
-   */
+  /** Each member named on a line or paying a whole fee (I26), in member ID order (G5). */
   readonly members: ItemMemberBreakdown[];
-  /** Lines with no assignee or with assignee weights that sum to 0, in input order. */
   readonly unassignedItemIds: ItemId[];
-  /** Parts of the receipt that no member carries yet. All 0 when every line is assigned. */
+  /** The parts no member carries yet. */
   readonly unassigned: ItemAmounts;
-  /**
-   * The whole receipt: sum(prices), -discount, tax (0 if included), service, tip, and the total
-   * (I14).
-   */
   readonly receipt: ItemAmounts;
-  /** The first assignment issue in input order, or null when every line is assigned and valid. */
   readonly assignmentIssue: ItemAssignmentIssue | null;
-  /**
-   * The SplitError code that saving these inputs with amount `receipt.total` gives, or null.
-   * Save is possible only when this is null.
-   */
+  /** The SplitError code of saving these inputs with amount `receipt.total`, or null. */
   readonly saveError: SplitErrorCode | null;
-  /** Net, tax, and total of each member, in the order of `members`. */
   readonly memberTaxes: ItemMemberTax[];
-  /** Net, tax, and total of the part no member carries yet. */
   readonly unassignedTax: ItemTaxTotals;
-  /** Net, tax, and total of the whole receipt. `tax` is the tax input, added or included. */
   readonly receiptTax: ItemTaxTotals;
-  /** Tax of each line, in receipt order. */
   readonly lines: ItemLineTax[];
-  /** One row for each tax group, in input order. Empty for a receipt without tax groups. */
   readonly taxGroups: ItemTaxGroupSummary[];
-  /** The tax that no group holds: `tax - sum(group amounts)`. */
+  /** `tax - sum(group amounts)`. */
   readonly untypedTax: number;
 }
 
@@ -164,10 +124,7 @@ interface Breakdown {
   readonly negativeMember: MemberId | null;
 }
 
-/**
- * Allocation key for the unassigned part in the preview. It sorts after every member ID (G5),
- * so real members win ties. It is not a UUID, so it never equals a member ID.
- */
+/** Sorts after every member ID (G5), so real members win ties, and never equals one. */
 const UNASSIGNED_KEY = '\u{10FFFF}unassigned';
 
 function assertReceiptAmount(amount: number, what: string): void {
@@ -208,18 +165,14 @@ function assertSumInRange(sum: bigint, what: string): void {
   }
 }
 
-/** Assignee entries of an item split: the sum of `assignees.length` over all lines (M5 review, U1). */
+/** The sum of `assignees.length` over all lines (M5 review, U1). */
 export function receiptAssigneeEntries(inputs: Pick<ItemSplitInputs, 'items'>): number {
   let entries = 0;
   for (const item of inputs.items) entries += item.assignees.length;
   return entries;
 }
 
-/**
- * Throws RECEIPT_TOO_LARGE when an item split holds more than `MAX_RECEIPT_ASSIGNEE_ENTRIES`
- * assignee entries (M5 security review, U1). The cost of a breakdown follows this number, so
- * the check runs first, before any allocation.
- */
+/** A breakdown costs in proportion to the assignee entries, so this runs first (M5 review, U1). */
 export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void {
   const entries = receiptAssigneeEntries(inputs);
   if (entries > MAX_RECEIPT_ASSIGNEE_ENTRIES) {
@@ -230,15 +183,13 @@ export function assertReceiptSize(inputs: Pick<ItemSplitInputs, 'items'>): void 
   }
 }
 
-/** The service split of an item split, with the default for an absent field (I26). */
 export function serviceSplitOf(inputs: Pick<ItemSplitInputs, 'service_split'>): ServiceSplit {
   return inputs.service_split ?? SPLIT_SERVICE_DEFAULT;
 }
 
 /**
- * The `service_split` field to write for a receipt: none when the service is 0 or the rule is the
- * default, so a receipt that keeps the default gives the same inputs as before the field existed.
- * The one place that decides this, for core drafts and for the app forms.
+ * The `service_split` field to write: none when the service is 0 or the rule is the default, so a
+ * receipt that keeps the default gives the same inputs as before the field existed.
  */
 export function serviceSplitInput(
   service: number,
@@ -250,7 +201,6 @@ export function serviceSplitInput(
   return { service_split: rule.mode === 'member' ? { ...rule } : { mode: rule.mode } };
 }
 
-/** The rule of the tip or the receipt discount, with the default for an absent field (I26). */
 export function chargeSplitOf(
   inputs: Pick<ItemSplitInputs, 'tip_split' | 'discount_split'>,
   charge: 'tip' | 'discount',
@@ -258,10 +208,7 @@ export function chargeSplitOf(
   return (charge === 'tip' ? inputs.tip_split : inputs.discount_split) ?? SPLIT_SERVICE_DEFAULT;
 }
 
-/**
- * The `tip_split` or `discount_split` field to write: none when the amount is 0 or the rule is the
- * default, so a receipt that keeps the default gives the same inputs as before the fields existed.
- */
+/** The `tip_split` or `discount_split` field to write, as `serviceSplitInput` decides. */
 export function chargeSplitInput(
   charge: 'tip' | 'discount',
   amount: number,
@@ -272,10 +219,7 @@ export function chargeSplitInput(
   return charge === 'tip' ? { tip_split: split } : { discount_split: split };
 }
 
-/**
- * Member IDs that an item split names: every assignee, and each member who pays a whole fee or
- * the whole service charge (I26). Group membership of each is checked (I06).
- */
+/** Every assignee, and each member who pays a whole fee or charge (I26); all checked (I06). */
 export function itemSplitMemberIds(
   inputs: Pick<
     ItemSplitInputs,
@@ -289,23 +233,18 @@ export function itemSplitMemberIds(
   return ids;
 }
 
-/** A fee as the fold reads it: an amount (0 for an old receipt's absent service) and its rule. */
 interface FeeRule {
   readonly amount: number;
   readonly split: ServiceSplit;
 }
 
-/**
- * The fees of a receipt with their rules: the named `fees`, or the single service charge of a
- * receipt from before them (amount 0 when absent, so its rule is still checked as before).
- */
+/** The named `fees`, or an older receipt's service charge, 0 when absent so its rule is checked. */
 function feeRules(
   inputs: Pick<ItemSplitInputs, 'service' | 'service_split' | 'fees'>,
 ): readonly FeeRule[] {
   return inputs.fees ?? [{ amount: inputs.service ?? 0, split: serviceSplitOf(inputs) }];
 }
 
-/** The tip and the receipt discount as rules (the discount as its amount, 0 or more). */
 function chargeRules(
   inputs: Pick<ItemSplitInputs, 'tip_split' | 'discount_split'> & {
     tip?: number;
@@ -318,10 +257,7 @@ function chargeRules(
   ];
 }
 
-/**
- * The fees of a receipt as one list: its named `fees`, or the service charge of an older receipt
- * as one unnamed fee (none when it has no service). Views and drafts read this, not `service`.
- */
+/** The named `fees`, or an older receipt's service charge as one unnamed fee. Read this, not `service`. */
 export function receiptFees(
   inputs: Pick<ItemSplitInputs, 'service' | 'service_split' | 'fees'>,
 ): readonly ItemFee[] {
@@ -331,11 +267,8 @@ export function receiptFees(
 }
 
 /**
- * The service charge of each allocation key (I26). `keys` are the members in ID order, then the
- * unassigned key when some lines have no member. `proportional`: by the item subtotal weights.
- * `equal`: one equal part for each member with an item weight above 0 (`withItems`). `member`:
- * all of it to that member. With nobody to carry it, every part is 0 and the service stays
- * unassigned, as the proportional rule does when no line has value.
+ * A charge's part for each allocation key (I26): by item subtotal, equally among the members with
+ * items, or all to one member. With nobody to carry it, it stays unassigned (every part 0).
  */
 function serviceParts(
   service: number,
@@ -390,12 +323,10 @@ export function allocateByPrice(total: number, prices: readonly number[]): numbe
   return pos.map((v, i) => v - at(neg, i));
 }
 
-/** The tax groups of a receipt, checked, with the tax of each line that has a code. */
 interface TaxPlan {
   readonly groups: readonly { code: string; rate: string | null; amount: number }[];
   /** Tax of each line from its group, 0 for a line with no code. */
   readonly lineTax: number[];
-  /** `tax - sum(group amounts)`. */
   readonly untyped: number;
 }
 
@@ -678,12 +609,10 @@ function groupSummaries(inputs: ItemSplitInputs, plan: TaxPlan): ItemTaxGroupSum
   });
 }
 
-/** Net, tax, and total of a part from its total and its tax. */
 function totals(total: number, tax: number): ItemTaxTotals {
   return { net: total - tax, tax, total };
 }
 
-/** The assignment issue of a breakdown (see `ItemAssignmentIssue`), or null. */
 function assignmentIssueOf(b: Breakdown): ItemAssignmentIssue | null {
   const first = b.unassigned[0];
   if (first !== undefined) return first.reason;
@@ -722,7 +651,7 @@ function assertReceiptRules(total: number, inputs: ItemSplitInputs, b: Breakdown
   }
 }
 
-/** Applies the save rules of section 3 to a breakdown. Throws SplitError. */
+/** The save rules of section 3. */
 function assertSavable(total: number, inputs: ItemSplitInputs, b: Breakdown): void {
   const first = b.unassigned[0];
   if (first !== undefined) {
@@ -756,13 +685,9 @@ export const itemShares: SplitHandler<'item'> = (total, inputs, context) => {
 };
 
 /**
- * Live per-member breakdown for the item assignment screen ("Each member owes").
- * Lines without an assignee are reported in `unassignedItemIds`, not thrown, and their part of
- * the receipt is in `unassigned`. Always: sum(members.total) + unassigned.total == receipt.total.
- * When `saveError` is null, `members` equals what `computeShares(receipt.total, ...)` gives.
- * Throws SplitError only for malformed input: bad amounts or weights, duplicate members, members
- * outside the group when `context` is given, and more than `MAX_RECEIPT_ASSIGNEE_ENTRIES` assignee
- * entries (`RECEIPT_TOO_LARGE`).
+ * Live per-member breakdown ("Each member owes"). Unassigned lines are reported, not thrown:
+ * sum(members.total) + unassigned.total == receipt.total, and with no `saveError` `members` is
+ * what `computeShares(receipt.total, ...)` gives. Throws only for malformed input.
  */
 export function itemSplitPreview(
   inputs: ItemSplitInputs,
@@ -802,19 +727,12 @@ export function itemSplitPreview(
   };
 }
 
-/**
- * The assignment issue of an item split, or null when every line has a member and no member's
- * item subtotal is below 0. An item split with an issue is an open receipt (I21).
- * Throws SplitError only for malformed input (bad amounts, weights, or duplicate assignees).
- */
+/** An item split with an issue is an open receipt (I21). Throws only for malformed input. */
 export function itemAssignmentIssue(inputs: ItemSplitInputs): ItemAssignmentIssue | null {
   return assignmentIssueOf(breakdown(inputs, null));
 }
 
-/**
- * Checks the receipt rules of an open receipt (I21): the rules of section 3 that do not depend on
- * the assignment. Returns the SplitError code, or null when they hold.
- */
+/** The code of the broken receipt rule that does not depend on the assignment (I21), or null. */
 export function openReceiptError(total: number, inputs: ItemSplitInputs): SplitErrorCode | null {
   try {
     assertReceiptRules(total, inputs, breakdown(inputs, null));
@@ -826,13 +744,8 @@ export function openReceiptError(total: number, inputs: ItemSplitInputs): SplitE
 }
 
 /**
- * What the fold needs of one item split at one total, from one breakdown (M5 security review,
- * U1). Each field equals what the separate functions give for the same inputs and total:
- * - `issue`: `itemAssignmentIssue(inputs)`. Not null for an open receipt (I21).
- * - `receiptError`: the error of the receipt rules that do not depend on the assignment
- *   (`openReceiptError` gives its code), or null.
- * - `members`: when `issue` and `receiptError` are both null, what `itemShares(total, ...)` gives,
- *   in member ID order. Else null.
+ * One item split at one total, from one breakdown (M5 review, U1): `itemAssignmentIssue`,
+ * the error behind `openReceiptError`, and, with neither, what `itemShares` gives.
  */
 export interface ItemSplitFacts {
   readonly issue: ItemAssignmentIssue | null;
@@ -840,11 +753,7 @@ export interface ItemSplitFacts {
   readonly members: ShareLine[] | null;
 }
 
-/**
- * One breakdown of an item split at `total`, for the fold (M5 review, U1). The breakdown checks the
- * assignees against `context` like `computeShares` does, so a malformed split throws the same
- * SplitError as `computeShares(total, split, context)`.
- */
+/** A malformed split throws the same SplitError as `computeShares(total, split, context)`. */
 export function itemSplitFacts(
   total: number,
   inputs: ItemSplitInputs,

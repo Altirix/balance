@@ -21,18 +21,18 @@ import { t } from '../../i18n';
 import { amountToInputText } from './format';
 import {
   evaluatePayers,
-  leadPayer,
-  payersFromLines,
   newPayersDraft,
+  paidByFromLines,
   type PayersDraft,
   type PayersEvaluation,
 } from './payers-draft';
-import { parseAmountText, type AmountError } from './money-input';
+import { optionalMinor, parseAmountText, type AmountError } from './money-input';
 import type { ReadyRate } from './rate-draft';
 import {
   draftFromSplit,
   evaluateSplit,
   feeDraft,
+  linePrice,
   newSplitDraft,
   type ItemsDraft,
   type SplitDraft,
@@ -41,53 +41,40 @@ import {
 import { extraAmount, feeAmounts } from './item-extras';
 import { defaultServiceSplit } from './service-split';
 
-/** Category that a new expense starts with. */
 const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
 /** The add and edit form as the person sees it: text fields and choices. */
 export interface ExpenseDraft {
-  /**
-   * Amount text, always positive. `refund` makes it negative (D31): set from a saved refund
-   * entered on its own; new refunds come from Refund on a saved expense (D39).
-   */
+  /** Always positive; `refund` makes it negative (D31), for a saved refund entered on its own. */
   amount: string;
   refund: boolean;
   title: string;
   /** The one payer, while `payers.several` is false. */
   payerId: string;
-  /** The list of payers, while `payers.several` is true. */
   payers: PayersDraft;
   /** `YYYY-MM-DD` in the group time zone. */
   date: string;
   categoryId: string;
-  /**
-   * False while the category follows the description (D41). True once it is chosen by hand, and
-   * for a saved expense, whose category never changes on its own.
-   */
+  /** False while the category follows the description (D41); a saved expense's never does. */
   categoryTouched: boolean;
   split: SplitDraft;
-  /** False while the split is the default. A date change then recomputes the participants. */
+  /** False while the split is the default. */
   splitTouched: boolean;
-  /** The preset the split came from (F07), or null. Saved as `preset_id`. */
+  /** The preset the split came from (F07). */
   presetId: string | null;
-  /** True once the person changed the split by hand. The form then stops re-applying the preset. */
+  /** The split was changed by hand: the preset is no longer applied. */
   presetEdited: boolean;
 }
 
 export interface ExpenseContext {
-  /** Currency of the amount. The group base currency unless `foreign` is given. */
   currency: string;
   groupMemberIds: readonly string[];
-  /**
-   * Set when `currency` is not the group base currency (F04): the base currency and the rate
-   * from `chooseDraftRate` (rate-draft.ts). Base amounts then follow from the rate (section 4.3).
-   */
+  /** A currency other than the group's (F04): base amounts follow from the rate (section 4.3). */
   foreign?: { baseCurrency: string; rate: ReadyRate };
   /** A scanned receipt: lines nobody has yet save as an open receipt (I21). */
   openReceipt?: boolean;
 }
 
-/** A new expense: equal split among the given members, paid by `payerId`. */
 export function newExpenseDraft(input: {
   date: string;
   payerId: string;
@@ -109,22 +96,6 @@ export function newExpenseDraft(input: {
   };
 }
 
-/**
- * Payer part of the form for a saved expense. Several payers open as the list, all lines intact:
- * an equal share of the total opens unpinned, any other lines open with every amount pinned.
- */
-function payersFromExpense(
-  data: ExpenseCreatedPayload,
-  currency: string,
-): Pick<ExpenseDraft, 'payerId' | 'payers'> {
-  const several = data.payers.length > 1;
-  const lead = leadPayer(data.payers) ?? data.payers[0]?.member_id ?? '';
-  return {
-    payerId: lead,
-    payers: several ? payersFromLines(data.payers, data.amount, currency) : newPayersDraft(),
-  };
-}
-
 /** Form values of a saved expense, for the edit screen. */
 export function draftFromExpense(data: ExpenseCreatedPayload, currency: string): ExpenseDraft {
   const labels = Object.fromEntries(data.items.map((i) => [i.id, i.label]));
@@ -132,7 +103,7 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     amount: amountToInputText(data.amount, currency),
     refund: data.amount < 0,
     title: data.title,
-    ...payersFromExpense(data, currency),
+    ...paidByFromLines(data.payers, { total: data.amount, currency }),
     date: data.expense_date,
     categoryId: data.category_id,
     categoryTouched: true,
@@ -158,24 +129,15 @@ export interface ExpenseEvaluation {
   amountError: { error: AmountError; digits: number } | null;
   titleError: TitleError | null;
   dateError: boolean;
-  /** One payer: the chosen member is not in the group. */
+  /** One payer who is not in the group. */
   payerError: boolean;
-  /** Several payers: the lines, checked by core. Null while one payer is chosen. */
+  /** Null while one payer is chosen. */
   payers: PayersEvaluation | null;
   split: SplitEvaluation;
   valid: boolean;
 }
 
-/** Signed total from the amount text and the refund switch (D31). */
-function signedTotal(draft: ExpenseDraft, currency: string) {
-  const parsed = parseAmountText(draft.amount, currency);
-  if (!parsed.ok)
-    return { total: null, amountError: { error: parsed.error, digits: parsed.digits } };
-  const total = draft.refund ? negate(money(parsed.amount, currency)).amount : parsed.amount;
-  return { total, amountError: null };
-}
-
-/** The problem with a title (expense, recurring bill or scanned receipt), or null. */
+/** For an expense, a recurring bill or a scanned receipt. */
 export function titleErrorOf(text: string): TitleError | null {
   const title = text.trim();
   if (title === '') return 'title';
@@ -185,7 +147,13 @@ export function titleErrorOf(text: string): TitleError | null {
 
 /** Check every field of the form. The split is evaluated by core. */
 export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): ExpenseEvaluation {
-  const { total, amountError } = signedTotal(draft, ctx.currency);
+  const parsed = parseAmountText(draft.amount, ctx.currency);
+  const amountError = parsed.ok ? null : { error: parsed.error, digits: parsed.digits };
+  const total = !parsed.ok
+    ? null
+    : draft.refund
+      ? negate(money(parsed.amount, ctx.currency)).amount
+      : parsed.amount;
   const titleError = titleErrorOf(draft.title);
   const dateError = !IsoDate.safeParse(draft.date).success;
   const several = draft.payers.several;
@@ -222,17 +190,13 @@ export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): Expen
   };
 }
 
-/** A fee with an amount, as the item rows save it. */
-interface FeeRow {
-  name?: string | undefined;
-  amount: number;
-}
-
-/**
- * Tax, fee, and tip rows (and the discount of a non-item split), each when above 0. A fee row
- * is named after the fee, or "Service charge" when it has no name.
- */
-function extraRows(amounts: { discount?: number; tax: number; fees: FeeRow[]; tip: number }) {
+/** Discount, tax, fee and tip rows, each when above 0. An unnamed fee is "Service charge". */
+function extraRows(amounts: {
+  discount?: number;
+  tax: number;
+  fees: { name?: string | undefined; amount: number }[];
+  tip: number;
+}) {
   const row = (kind: Item['kind'], label: string, amount = 0): Item[] =>
     amount > 0 ? [{ id: ItemId.parse(newId()), kind, label, amount, assignee_ids: [] }] : [];
   return [
@@ -246,9 +210,9 @@ function extraRows(amounts: { discount?: number; tax: number; fees: FeeRow[]; ti
 }
 
 /**
- * Item rows of the expense. An item split saves its lines with who had each. Any other split
- * still saves the list the Items tab holds (a scanned receipt split equally), with no one on the
- * lines: each line with a name and a valid price, then the receipt's discount, tax, fees, tip.
+ * An item split saves its lines with who had each. Any other split still saves the Items tab's
+ * list (a scanned receipt split equally) with no one on the lines: each line with a name and a
+ * valid price, then the receipt's discount, tax, fees and tip.
  */
 function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: string): Item[] {
   if (draft.method === 'item') {
@@ -267,13 +231,9 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
     ];
   }
   const { items } = draft;
-  const amountOf = (text: string) => {
-    const parsed = parseAmountText(text, currency, { allowNegative: true });
-    return parsed.ok ? parsed.amount : null;
-  };
   const rows = items.lines.flatMap((line): Item[] => {
     const label = line.name.trim();
-    const amount = amountOf(line.price);
+    const amount = linePrice(line, currency);
     if (label === '' || amount === null) return [];
     return [{ id: ItemId.parse(line.id), kind: 'item', label, amount, assignee_ids: [] }];
   });
@@ -282,7 +242,7 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
     ...rows,
     ...extraRows({
       discount: extraAmount(items, 'discount', currency),
-      tax: amountOf(items.tax) ?? 0,
+      tax: optionalMinor(items.tax, currency) ?? 0,
       fees: feeAmounts(items, currency).map(({ fee, amount }) => ({
         ...(fee.name.trim() === '' ? {} : { name: fee.name.trim() }),
         amount,
@@ -292,10 +252,7 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
   ];
 }
 
-/**
- * The Items tab of a saved expense whose split is not an item split: the saved list, with no one
- * on the lines yet. Empty when the expense saved no item rows.
- */
+/** The Items tab of a saved expense not split by items: the saved list, no one on the lines. */
 function itemsFromRows(rows: readonly Item[], currency: string): ItemsDraft {
   const text = (kind: Item['kind']) => {
     const amount = rows.find((r) => r.kind === kind)?.amount ?? 0;
@@ -335,11 +292,7 @@ interface RateFields {
   base_amount?: number;
 }
 
-/**
- * Rate fields of the payload, and the payer and share lines with their base amounts. Same
- * currency: no fields, and base amounts equal amounts (rate 1, I12). Foreign: the chosen rate,
- * its source and date, and base values from `convertExpenseLines`.
- */
+/** The rate fields and base amounts: none and equal amounts in the group currency (I12). */
 function foreignRate(
   ctx: ExpenseContext,
   total: number,
@@ -374,10 +327,9 @@ function foreignRate(
 }
 
 /**
- * Build the full expense state for `expense.created` or `expense.updated`.
- * Same-currency expense: rate 1, base amounts equal amounts (I12). `base` is the saved expense
- * when editing, so fields this form does not edit (note, recurring link) stay.
- * Throws `ExpenseDraftError` when the draft is not valid or breaks an invariant.
+ * The full expense state for `expense.created` or `expense.updated`. `base` is the saved expense
+ * when editing, so fields this form does not edit (note, recurring link) stay. Throws
+ * `ExpenseDraftError` when the draft is not valid or breaks an invariant.
  */
 export function buildExpensePayload(
   draft: ExpenseDraft,

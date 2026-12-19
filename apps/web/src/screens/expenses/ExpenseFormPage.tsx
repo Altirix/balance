@@ -1,38 +1,66 @@
-import type { ReactNode } from 'react';
-import type { ExpenseRecord } from '@balance/core';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { refundStatus, type ExpenseRecord } from '@balance/core';
+import { preloaded } from '../../app/lazy';
+import { Link, useLocation } from '../../app/router';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import { Notice } from '../../components/Notice';
+import { ScanIcon } from '../../components/icons';
+import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
+import { absentOn } from '../../components/form/absent';
+import { DetailsCard } from '../../components/form/DetailsCard';
+import { FIELD_IDS } from '../../components/form/field-ids';
+import { MoneyField } from '../../components/form/fields';
+import { PayersCard } from '../../components/form/PayersCard';
+import { splitFooter, type SplitFooter } from '../../components/form/split-card-model';
 import { isSuggestedCategory } from '../../features/categories/history';
 import { currencySymbol } from '../../features/currency/format';
+import type { PresetSplit } from '@balance/schema';
+import { SplitPanel } from '../../components/form/SplitPanel';
 import type { ExpenseDraft } from '../../features/expenses/expense-draft';
-import type { ExpenseForm as Form } from '../../features/expenses/form-draft';
-import { memberTones } from '../../features/expenses/members';
+import { addableMembers, splitCounts } from '../../features/expenses/split-people';
+import {
+  createPreset,
+  presetIssueMessage,
+  PresetInvalidError,
+  presetLine,
+  presetNameProblem,
+  presetSplitOf,
+} from '../../features/presets';
+import { PresetNotes } from '../presets/PresetNotes';
+import {
+  parkForm,
+  type ExpenseForm as Form,
+  type SaveFailure,
+} from '../../features/expenses/form-draft';
+import { formatAmount } from '../../features/expenses/format';
+import { memberName, memberTones, membersForSplit } from '../../features/expenses/members';
 import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
 import type { SplitDraft } from '../../features/expenses/split-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
+import { originState } from '../../features/navigation/up';
+import { SCAN_ROUTE } from '../../features/scan/constants';
 import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { absentOn } from '../../components/form/absent';
 import { DeleteAction } from './DeleteAction';
-import { DetailsCard } from '../../components/form/DetailsCard';
 import {
   expenseErrors,
-  type ExpenseErrors,
-  inactiveNamesOf,
+  inactivePayerNames,
   payerOptionsOf,
-} from './expense-form-model';
-import { FIELD_IDS } from '../../components/form/field-ids';
-import { RefundedNote, SaveFooter } from './ExpenseFormParts';
-import { MoneyField } from '../../components/form/fields';
-import type { FormFacts } from './form-facts';
-import { PayersCard } from '../../components/form/PayersCard';
-import { RateCard } from './RateCard';
-import { ScanBackPill, ScanEntry } from './ScanEntry';
+  presetNameMessage,
+  type ExpenseErrors,
+  type FormFacts,
+} from './form-model';
 import type { ScanStep } from './scan-step';
-import { splitFooter } from '../../components/form/split-card-model';
-import { SplitSection } from './SplitSection';
+
+const tf = t.expenses.form;
+
+// The rate card shows only for another currency, so it loads then; it is preloaded for offline.
+const RateSection = lazy(
+  preloaded(() =>
+    import('../../components/form/RateSection').then((m) => ({ default: m.RateSection })),
+  ),
+);
 
 export interface FormPageProps {
   ctx: ExpenseScreenContext;
@@ -59,9 +87,8 @@ export function ExpenseFormPage(props: FormPageProps) {
   const { draft, currency } = form;
   const { evaluation, today } = facts;
   const errors = expenseErrors(draft, evaluation, form.attempted, currency);
-  const view = (kind: 'items') => props.onForm((f) => ({ ...f, view: { kind } }));
-  // The line above Save. Exact amounts that do not add up say so there and in the card, not again
-  // as an error under the card (board AddExpenseExact).
+  // Exact amounts that do not add up say so above Save and in the card, not again under the card
+  // (board AddExpenseExact).
   const footer = splitFooter(
     draft.split,
     evaluation.split,
@@ -69,76 +96,129 @@ export function ExpenseFormPage(props: FormPageProps) {
     currency,
     draft.amount.trim() === '',
   );
+  const page = (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.onSave(e.currentTarget).catch(reportError);
+      }}
+      noValidate
+    >
+      {expense === undefined ? null : (
+        <RefundedNote state={state} expense={expense} today={today} />
+      )}
+      <div className="amount-hero">
+        <MoneyField
+          id={FIELD_IDS.amount}
+          hero
+          label={t.common.amount}
+          unit=""
+          prefix={currencySymbol(currency)}
+          placeholder="0.00"
+          value={draft.amount}
+          onChange={(amount) => props.onPatch({ amount })}
+          error={errors.amount}
+        />
+        <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={props.onCurrency} />
+      </div>
+
+      <DetailsCard
+        title={draft.title}
+        date={draft.date}
+        categoryId={draft.categoryId}
+        errors={{ title: errors.title, date: errors.date }}
+        today={today}
+        state={state}
+        recent={facts.recentCategories}
+        suggested={isSuggestedCategory(draft)}
+        onTitle={(title) => props.onPatch({ title })}
+        onDate={props.onDate}
+        onCategory={(categoryId) => props.onPatch({ categoryId, categoryTouched: true })}
+        onCreate={(name) => props.onForm((f) => ({ ...f, view: { kind: 'category', name } }))}
+      />
+
+      <PaymentCards page={props} errors={errors} />
+
+      {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
+            changed here. New refunds start from Refund on a saved expense. */}
+      {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
+
+      <SplitSection page={props} error={footer.blocked ? null : errors.split} />
+
+      <PhotoSection
+        groupId={ctx.groupId}
+        memberId={ctx.memberId}
+        state={state}
+        ownerType="expense"
+        ownerId={form.photoOwnerId}
+        draft
+        discardOnLeave={false}
+        held={{
+          ids: new Set(form.held.map((p) => p.id)),
+          onHold: (photo) => props.onForm((f) => ({ ...f, held: [...f.held, photo] })),
+        }}
+        coming={scan?.kept}
+      />
+
+      <InactiveNotice names={inactivePayerNames(state, draft)} date={draft.date} today={today} />
+
+      <SaveFooter
+        attempted={form.attempted}
+        valid={evaluation.valid}
+        failed={form.save === 'idle' || form.save === 'saving' ? null : form.save}
+        rateBlocked={facts.rateBlocked}
+        busy={form.save === 'saving'}
+        errors={errors}
+        footer={footer}
+        editing={expense !== undefined}
+      />
+    </form>
+  );
+  // A tap on a read line of the receipt opens its item: the Items tab when the items are in
+  // place, else Assign items.
+  const onLine = () =>
+    facts.deskForm
+      ? props.onSplit({ ...draft.split, method: 'item' })
+      : props.onForm((f) => ({ ...f, view: { kind: 'items' } }));
   return (
     <section aria-labelledby="screen-title">
       <FormHeader page={props} />
-
-      <ScanFrame
-        frame={scan?.frame}
-        lines={draft.split.items.lines}
-        // A tap on a read line of the receipt opens its item: on a scan's form with the items in
-        // place, show the Items tab; otherwise open Assign items.
-        onLine={() =>
-          facts.deskForm ? props.onSplit({ ...draft.split, method: 'item' }) : view('items')
-        }
-      >
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            props.onSave(e.currentTarget).catch(reportError);
-          }}
-          noValidate
-        >
-          {expense === undefined ? null : (
-            <RefundedNote state={state} expense={expense} today={today} />
-          )}
-          <AmountHero page={props} error={errors.amount} />
-
-          <DetailsCard
-            title={draft.title}
-            date={draft.date}
-            categoryId={draft.categoryId}
-            errors={{ title: errors.title, date: errors.date }}
-            today={today}
-            state={state}
-            recent={facts.recentCategories}
-            suggested={isSuggestedCategory(draft)}
-            onTitle={(title) => props.onPatch({ title })}
-            onDate={props.onDate}
-            onCategory={(categoryId) => props.onPatch({ categoryId, categoryTouched: true })}
-            onCreate={(name) => props.onForm((f) => ({ ...f, view: { kind: 'category', name } }))}
-          />
-
-          <PaymentCards page={props} errors={errors} />
-
-          {/* A refund entered on its own before linked refunds (D39) keeps its sign: shown, not
-            changed here. New refunds start from Refund on a saved expense. */}
-          {draft.refund ? <p className="field__hint">{t.refunds.formNote}</p> : null}
-
-          <SplitSection page={props} error={footer.blocked ? null : errors.split} />
-
-          <FormPhotos page={props} />
-
-          <InactiveNotice
-            names={inactiveNamesOf(state, draft, [])}
-            date={draft.date}
-            today={today}
-          />
-
-          <SaveFooter
-            attempted={form.attempted}
-            valid={evaluation.valid}
-            failed={form.save === 'idle' || form.save === 'saving' ? null : form.save}
-            rateBlocked={facts.rateBlocked}
-            busy={form.save === 'saving'}
-            errors={errors}
-            footer={footer}
-            editing={expense !== undefined}
-          />
-        </form>
-      </ScanFrame>
+      {/* On a wide window a scan's form sits in its desk frame, beside the receipt. */}
+      {scan === undefined ? page : scan.frame(page, draft.split.items.lines, onLine)}
     </section>
+  );
+}
+
+/** Back, the title, and Scan or Delete. */
+function FormHeader({ page }: { page: FormPageProps }) {
+  const { ctx, expense, scan, form } = page;
+  return (
+    <PageHeader
+      title={expense ? t.common.editExpense : tf.titleAdd}
+      backLabel={t.common.back}
+      {...(scan === undefined
+        ? { backTo: expense ? `/expenses/${expense.id}` : '/expenses' }
+        : { onBack: scan.onBack })}
+      action={
+        scan !== undefined ? (
+          <button type="button" className="page-header__pill" onClick={scan.onBack}>
+            <ScanIcon className="icon" />
+            {t.expenses.scanEntry.pill}
+          </button>
+        ) : expense ? (
+          <DeleteAction
+            groupId={ctx.groupId}
+            memberId={ctx.memberId}
+            state={ctx.state}
+            record={expense}
+            today={page.facts.today}
+          />
+        ) : (
+          <ScanEntry groupId={ctx.groupId} form={form} />
+        )
+      }
+    />
   );
 }
 
@@ -149,26 +229,29 @@ function PaymentCards({ page, errors }: { page: FormPageProps; errors: ExpenseEr
   const { evaluation, today } = facts;
   return (
     <>
-      <RateCard
-        id={FIELD_IDS.rate}
-        currency={form.currency}
-        baseCurrency={ctx.currency}
-        rate={facts.rate}
-        total={evaluation.total}
-        manual={form.manual}
-        onManual={(manual) => page.onForm((f) => ({ ...f, manual }))}
-        manualOpen={form.manualOpen}
-        onManualOpen={(manualOpen) => page.onForm((f) => ({ ...f, manualOpen }))}
-        today={today}
-        date={draft.date}
-        attempted={form.attempted}
-      />
+      {facts.rate.status === 'same' ? null : (
+        <Suspense fallback={null}>
+          <RateSection
+            id={FIELD_IDS.rate}
+            currency={form.currency}
+            baseCurrency={ctx.currency}
+            rate={facts.rate}
+            total={evaluation.total}
+            manual={form.manual}
+            onManual={(manual) => page.onForm((f) => ({ ...f, manual }))}
+            manualOpen={form.manualOpen}
+            onManualOpen={(manualOpen) => page.onForm((f) => ({ ...f, manualOpen }))}
+            today={today}
+            date={draft.date}
+            attempted={form.attempted}
+          />
+        </Suspense>
+      )}
       <PayersCard
         value={{ payerId: draft.payerId, payers: draft.payers }}
         evaluation={evaluation.payers}
         total={evaluation.total}
         currency={form.currency}
-        // The list of payers also shows a payer who is no longer selectable, so no line is lost.
         members={payerOptionsOf(facts.payers, draft, ctx.state)}
         addable={facts.payers}
         pickerId={FIELD_IDS.payer}
@@ -181,84 +264,119 @@ function PaymentCards({ page, errors }: { page: FormPageProps; errors: ExpenseEr
   );
 }
 
-/**
- * Photos picked in the form wait as drafts until Save. Photos of the saved expense that the member
- * removes are held and go when it is saved.
- */
-function FormPhotos({ page }: { page: FormPageProps }) {
-  const { ctx, form } = page;
-  return (
-    <PhotoSection
-      groupId={ctx.groupId}
-      memberId={ctx.memberId}
-      state={ctx.state}
-      ownerType="expense"
-      ownerId={form.photoOwnerId}
-      draft
-      discardOnLeave={false}
-      held={{
-        ids: new Set(form.held.map((p) => p.id)),
-        onHold: (photo) => page.onForm((f) => ({ ...f, held: [...f.held, photo] })),
-      }}
-      coming={page.scan?.kept}
-    />
-  );
-}
+/** The Preset ▾ menu loads on first open, with its styles. */
+const PresetMenu = lazy(() => import('../presets/PresetMenu'));
 
-/** The header: Back, the title, and Scan or Delete. */
-function FormHeader({ page }: { page: FormPageProps }) {
-  const { ctx, expense, scan } = page;
+/** The Items tab loads when first chosen, with its styles. */
+const ItemsCard = lazy(() => import('./ItemsCard').then((m) => ({ default: m.ItemsCard })));
+
+/**
+ * The split card with what it needs from the group: who can be added, most often split with
+ * first; who is not in the group on the date; the preset menu and its notes; the Items tab.
+ */
+function SplitSection({ page, error }: { page: FormPageProps; error: string | null }) {
+  const { ctx, form, facts, expense, scan } = page;
+  const { state } = ctx;
+  const { draft, currency } = form;
+  const { evaluation, today, livePreset } = facts;
+  const split = draft.split;
+  const counts = splitCounts(state, ctx.memberId);
+  const members = membersForSplit(state, draft.date, split.included);
+  // Everyone on a line of the receipt, also those who left since.
+  const itemMembers = membersForSplit(state, draft.date, [
+    ...split.included,
+    ...split.items.lines.flatMap((l) => l.assignees),
+  ]);
+  const activeIds = membersForSplit(state, draft.date, []).map((m) => m.id);
+
+  const shares = presetSplitOf(evaluation.split.split);
+  const p = t.presets.picker;
   return (
-    <PageHeader
-      title={expense ? t.common.editExpense : t.expenses.form.titleAdd}
-      backLabel={t.common.back}
-      {...(scan === undefined
-        ? { backTo: expense ? `/expenses/${expense.id}` : '/expenses' }
-        : { onBack: scan.onBack })}
-      action={
-        scan !== undefined ? (
-          <ScanBackPill onBack={scan.onBack} />
-        ) : expense ? (
-          <DeleteAction
-            groupId={ctx.groupId}
-            memberId={ctx.memberId}
-            state={ctx.state}
-            record={expense}
-            today={page.facts.today}
+    <SplitPanel
+      split={split}
+      evaluation={evaluation.split}
+      total={evaluation.total}
+      currency={currency}
+      members={members}
+      addable={addableMembers(members, split.included, counts)}
+      counts={counts}
+      tones={memberTones(state)}
+      absent={absentOn(state, draft.date, split.included, today)}
+      presetLabel={p.trigger(livePreset?.data.name ?? p.none)}
+      presetMenu={(close) => (
+        <Suspense fallback={null}>
+          <PresetMenu
+            presets={facts.presets}
+            chosenId={livePreset?.id ?? null}
+            onChoose={(id) => {
+              page.onPreset(id);
+              close();
+            }}
+            lineOf={(preset) => presetLine(preset, (id) => memberName(state, id), activeIds)}
+            onSave={
+              split.method === 'exact'
+                ? null
+                : (name) =>
+                    shares === null
+                      ? Promise.resolve(t.presets.saveAs.unavailable)
+                      : savePreset(ctx, name, shares)
+            }
+            canSave={shares !== null && evaluation.split.valid}
           />
-        ) : (
-          <ScanEntry groupId={ctx.groupId} form={page.form} />
-        )
+        </Suspense>
+      )}
+      presetNotes={
+        <PresetNotes
+          chosen={livePreset}
+          edited={draft.presetEdited}
+          application={facts.application}
+          dateLabel={formatShortDate(draft.date, today)}
+          memberName={(id) => memberName(state, id)}
+        />
       }
+      items={
+        <Suspense fallback={null}>
+          {page.itemsInline ?? (
+            <ItemsCard
+              split={split}
+              evaluation={evaluation.split}
+              currency={currency}
+              members={itemMembers}
+              onOpen={() => page.onForm((f) => ({ ...f, view: { kind: 'items' } }))}
+              scan={
+                expense || scan !== undefined ? null : (
+                  <ScanEntry groupId={ctx.groupId} form={form} row />
+                )
+              }
+            />
+          )}
+        </Suspense>
+      }
+      error={error}
+      onChange={page.onSplit}
     />
   );
 }
 
-/** The amount leads, big and centred, with the currency as a pill under it (board AddExpense). */
-function AmountHero({ page, error }: { page: FormPageProps; error: string | null }) {
-  const { currency, draft } = page.form;
-  return (
-    <div className="amount-hero">
-      <MoneyField
-        id={FIELD_IDS.amount}
-        hero
-        label={t.common.amount}
-        unit=""
-        prefix={currencySymbol(currency)}
-        placeholder="0.00"
-        value={draft.amount}
-        onChange={(amount) => page.onPatch({ amount })}
-        error={error}
-      />
-      <CurrencyPicker id={FIELD_IDS.currency} pill value={currency} onChange={page.onCurrency} />
-    </div>
-  );
+/** "Save as preset" from the preset menu: null when saved, else why not. */
+async function savePreset(
+  ctx: ExpenseScreenContext,
+  name: string,
+  split: PresetSplit,
+): Promise<string | null> {
+  const problem = presetNameProblem(name, ctx.state, null);
+  if (problem !== null) return presetNameMessage(problem);
+  try {
+    await createPreset({ groupId: ctx.groupId, memberId: ctx.memberId }, { name, split });
+    return null;
+  } catch (error) {
+    return error instanceof PresetInvalidError
+      ? presetIssueMessage(error.issue)
+      : t.common.changeNotSaved;
+  }
 }
 
-/**
- * Members named by the expense who are not active on its date: allowed, with a soft warning.
- * Payers only: the split card marks the people in the split itself (board AddExpenseExact).
- */
+/** Payers only: the split card marks the people in the split itself (board AddExpenseExact). */
 function InactiveNotice(props: { names: readonly string[]; date: string; today: string }) {
   const { names } = props;
   if (names.length === 0) return null;
@@ -273,16 +391,120 @@ function InactiveNotice(props: { names: readonly string[]; date: string; today: 
   );
 }
 
-/** On a wide window a scan's form sits in its desk frame, beside the receipt. */
-function ScanFrame(props: {
-  frame: ScanStep['frame'] | undefined;
-  lines: ScanStepLines;
-  onLine: () => void;
-  children: ReactNode;
-}) {
-  return props.frame === undefined
-    ? props.children
-    : props.frame(props.children, props.lines, props.onLine);
+/**
+ * Scan from the form: the "Scan" pill in the header, or the "Scan the receipt" row on the Items
+ * tab (board AddExpenseItemsNew). Both park the form as typed, and the scan merges it back.
+ */
+function ScanEntry(props: { groupId: string; form: Form; row?: boolean }) {
+  const location = useLocation();
+  const state = { ...originState(location), parkedKey: location.key };
+  const park = () => parkForm(location.key, props.groupId, props.form);
+  if (props.row === true) {
+    return (
+      <Link className="add-row" to={SCAN_ROUTE} state={state} onClick={park}>
+        <ScanIcon className="icon" />
+        {t.sheets.items.scan}
+      </Link>
+    );
+  }
+  return (
+    <>
+      <Link
+        className="page-header__pill"
+        to={SCAN_ROUTE}
+        state={state}
+        aria-label={t.common.scanReceipt}
+        aria-describedby="scan-entry-hint"
+        onClick={park}
+      >
+        <ScanIcon className="icon" />
+        {t.expenses.scanEntry.pill}
+      </Link>
+      <span id="scan-entry-hint" className="sr-only">
+        {t.expenses.scanEntry.hint}
+      </span>
+    </>
+  );
 }
 
-type ScanStepLines = Parameters<ScanStep['frame']>[1];
+/** Why the save stopped, the summary line and Save. */
+function SaveFooter(props: {
+  attempted: boolean;
+  valid: boolean;
+  failed: SaveFailure | null;
+  rateBlocked: boolean;
+  busy: boolean;
+  errors: ExpenseErrors;
+  footer: SplitFooter;
+  editing: boolean;
+}) {
+  const { attempted, valid, failed, footer } = props;
+  const payersReason = props.errors.payers;
+  // A failed save or fields to fix replace the summary line (boards EditExpenseFixErrors,
+  // EditExpenseFailed).
+  const problem =
+    failed === 'storageFull'
+      ? tf.saveFailedStorageFull
+      : failed !== null
+        ? tf.saveFailed
+        : attempted && !valid
+          ? tf.fixErrors
+          : null;
+  return (
+    <>
+      <FieldError>
+        {attempted && props.rateBlocked && valid && t.currency.rate.saveBlocked}
+      </FieldError>
+      {payersReason ? (
+        <p id="save-blocked" className="field__error">
+          {tf.payers.saveBlocked(payersReason)}
+        </p>
+      ) : null}
+      <div className="form-actions">
+        {problem === null ? (
+          <p id="save-summary" className="form-actions__summary">
+            {footer.text}
+          </p>
+        ) : (
+          <p id="save-summary" role="alert" className="form-actions__problem">
+            {problem}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="button button--block"
+          disabled={props.busy || payersReason !== null || footer.blocked}
+          aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
+        >
+          {props.busy
+            ? t.common.saving
+            : failed !== null
+              ? t.common.tryAgain
+              : props.editing
+                ? tf.saveChanges
+                : tf.save}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** What linked refunds gave back (board EditExpenseRefunded): the amount cannot go below it (I29). */
+function RefundedNote(props: {
+  state: FormPageProps['ctx']['state'];
+  expense: ExpenseRecord;
+  today: string;
+}) {
+  const status = refundStatus(props.state, props.expense.id);
+  if (status === null || status.refunded <= 0) return null;
+  const last = status.refunds.at(-1)?.data.expense_date ?? props.expense.data.expense_date;
+  return (
+    <p role="status" className="form-note form-note--warning">
+      {t.refunds.formRefunded(
+        formatAmount(status.refunded, props.expense.data.currency),
+        status.refunds.length,
+        formatShortDate(last, props.today),
+      )}
+    </p>
+  );
+}

@@ -4,52 +4,45 @@ import { LinkPill } from '../../components/LinkPill';
 import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 
-interface ShareStepProps {
+const s = t.screens.createGroup;
+
+/**
+ * Step after create (and restore): the group link as a pill that copies on tap and, where the
+ * browser has it, the share sheet. `notice`: a status line above the link, such as restore photos
+ * that still wait.
+ */
+export function ShareStep(props: {
   groupName: string;
   link: string;
   onContinue: () => void;
-  /** A status line above the link, for example photos of a restore that still wait. */
   notice?: string | null;
-}
-
-/** Step after create: the group link as a pill that copies on tap and, where the browser has it, the share sheet. */
-export function ShareStep({ groupName, link, onContinue, notice = null }: ShareStepProps) {
-  const canShare = typeof navigator.share === 'function';
-
-  function shareLink() {
+}) {
+  const { groupName, link, onContinue, notice = null } = props;
+  const shareLink = () => {
     navigator
-      .share({
-        title: t.common.balance,
-        text: t.screens.createGroup.shareMessage(groupName),
-        url: link,
-      })
+      .share({ title: t.common.balance, text: s.shareMessage(groupName), url: link })
       // The member closed the share sheet. Nothing to do.
       .catch(() => undefined);
-  }
+  };
 
   return (
     <section aria-labelledby="share-title" className="stack">
       <div>
-        <PageHeader
-          title={t.screens.createGroup.shareTitle}
-          titleId="share-title"
-          titleRef={focusOnMount}
-        />
-        <p>{t.screens.createGroup.shareIntro}</p>
+        <PageHeader title={s.shareTitle} titleId="share-title" titleRef={focusOnMount} />
+        <p>{s.shareIntro}</p>
       </div>
-      {/* Only the photos of a restored backup that did not all go out. */}
       <Notice tone="warning" role="status">
         {notice}
       </Notice>
       <LinkPill
         link={link}
         label={t.common.groupLink}
-        copyLabel={t.screens.createGroup.shareCopy}
+        copyLabel={s.shareCopy}
         copied={t.common.linkCopied}
-        copyFailed={t.screens.createGroup.shareCopyFailed}
-        hint={t.screens.createGroup.shareWarning}
+        copyFailed={s.shareCopyFailed}
+        hint={s.shareWarning}
       />
-      {canShare ? (
+      {typeof navigator.share === 'function' ? (
         <div className="button-row">
           <button type="button" className="button button--secondary" onClick={shareLink}>
             {t.common.shareLink}
@@ -57,7 +50,7 @@ export function ShareStep({ groupName, link, onContinue, notice = null }: ShareS
         </div>
       ) : null}
       <button type="button" className="button button--block" onClick={onContinue}>
-        {t.screens.createGroup.shareContinue}
+        {s.shareContinue}
       </button>
     </section>
   );

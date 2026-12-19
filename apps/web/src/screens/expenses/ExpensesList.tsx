@@ -1,4 +1,3 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from '../../app/router';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
@@ -17,6 +16,7 @@ import {
   groupDays,
   isPayment,
   listAsk,
+  openRowId,
   sumOf,
   type ListDay,
   type ListEntry,
@@ -27,23 +27,15 @@ import {
   suggestFilter,
   type NoResults as NoResultsText,
 } from '../../features/expenses/query';
+import { bringIntoView, listOnScreen, useListModel } from '../../features/expenses/list-model';
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
-import { bringIntoView, openRowId, reachOpenRow } from './found-row';
 
 /** Rows drawn first, and added each time the list's end nears the screen (or "Show more"). */
 export const PAGE_SIZE = 50;
-/** Wait after the last key press before the search runs, in milliseconds. */
-const SEARCH_DELAY_MS = 150;
 
 /** Router state that a screen sets on its link back to the list, so the list restores its place. */
 export const RESTORE_LIST = { restoreList: true } as const;
-
-/** What the list keeps while another screen is open, so Back finds it as it was. */
-let memory: { groupId: string; y: number; limit: number; query: string } | null = null;
-
-/** How many lists are on screen. Opening a panel draws the list again while the old one is up. */
-let listsShown = 0;
 
 /** Expenses tab: newest first by day, with search and filters (board Expenses). */
 export function Expenses() {
@@ -63,49 +55,32 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   const s = t.expenses.list;
   const location = useLocation();
   const asked = listAsk(location.state);
-  // Beside or under a panel (an expense or payment opened from this list on a wide window) the
-  // list is drawn again: it is the same list, so it keeps its search. A panel opened from another
-  // screen (Balances' Recently) starts a fresh list: the old search was left behind with the list.
+  // Beside or under a panel opened from this list the list is drawn again and keeps its search. A
+  // panel opened from another screen (Balances' Recently) starts a fresh list.
   const behindPanel = location.pathname !== '/expenses';
-  const fromList = behindPanel && listsShown > 0;
-  const comingBack = useNavigationType() === 'POP' || asked.restore || fromList;
-  // Read once: Back returns to the same place; Summary's "See in Expenses" asks for a query.
-  const [start] = useState(() => (comingBack && memory?.groupId === ctx.groupId ? memory : null));
-  const [query, setQuery] = useState(() => start?.query ?? asked.query ?? '');
-  // What is in the search field now. The search runs on `query`, a moment later.
-  const [typed, setTyped] = useState(query);
-  const [limit, setLimit] = useState(start?.limit ?? PAGE_SIZE);
-  // The query the "Filter instead?" card was closed for: closed until the query changes.
-  const [dismissed, setDismissed] = useState<string | null>(null);
-
+  const popped = useNavigationType() === 'POP';
   const today = dateInZone(ctx.timeZone);
   const { rows, payments, ctx: queryCtx, rowsFor } = expenseList(ctx.state, ctx.memberId, today);
-  const filtered = rowsFor(query);
-  reachOpenRow(openRowId(location.pathname), filtered, { limit, setLimit, step: PAGE_SIZE });
+  const list = useListModel({
+    key: ctx.groupId,
+    rowsFor,
+    comingBack: popped || asked.restore || (behindPanel && listOnScreen()),
+    askedQuery: asked.query,
+    openId: openRowId(location.pathname),
+    pageSize: PAGE_SIZE,
+    shown: rows.length > 0 && !behindPanel,
+  });
+  const { query, filtered, limit, setSearch, dismissed } = list;
   const days = groupDays(filtered.slice(0, limit), filtered);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
   // More rows load while scrolling, before the button comes into view.
-  const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
-
-  useKeptPlace(ctx.groupId, start, limit, typed, rows.length > 0 && !behindPanel);
-  // The search runs a moment after the last key press.
-  useEffect(() => {
-    if (typed === query) return;
-    const timer = window.setTimeout(() => setSearch(typed), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [typed, query]);
-
-  function setSearch(next: string) {
-    setQuery(next);
-    setTyped(next);
-    setLimit(PAGE_SIZE);
-  }
+  const more = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
 
   if (rows.length === 0 && payments.length === 0) return <NoExpenses />;
   return (
     // Busy while the list still shows the search before the last key press.
-    <section aria-labelledby="screen-title" aria-busy={typed !== query}>
+    <section aria-labelledby="screen-title" aria-busy={list.busy}>
       <PageHeader
         title={t.common.expenses}
         tabBack
@@ -123,11 +98,11 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
         state={ctx.state}
         ctx={queryCtx}
         countOf={(q) => rowsFor(q).length}
-        value={typed}
-        onType={setTyped}
+        value={list.typed}
+        onType={list.setTyped}
         onSet={setSearch}
         dismissed={dismissed}
-        onDismiss={setDismissed}
+        onDismiss={list.setDismissed}
       />
       {filtered.length === 0 ? (
         <NoResults
@@ -187,45 +162,6 @@ function NoExpenses() {
       />
     </section>
   );
-}
-
-/**
- * Back finds the list where it was left: the scroll place, how many rows show, and the search.
- * The place is restored once, when the rows first show.
- */
-function useKeptPlace(
-  groupId: string,
-  start: typeof memory,
-  limit: number,
-  typed: string,
-  shown: boolean,
-) {
-  const scrollY = useRef(start?.y ?? 0);
-  const restored = useRef(false);
-  useEffect(() => {
-    const onScroll = () => {
-      scrollY.current = window.scrollY;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    listsShown += 1;
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      listsShown -= 1;
-    };
-  }, []);
-  // Keep what Back needs. Kept as it changes, not only when the list is left: opening a panel
-  // draws the list again before this one is gone, and the new one reads it straight away.
-  useEffect(() => {
-    memory = { groupId, y: scrollY.current, limit, query: typed };
-    return () => {
-      memory = { groupId, y: scrollY.current, limit, query: typed };
-    };
-  }, [groupId, limit, typed]);
-  useLayoutEffect(() => {
-    if (restored.current || !shown) return;
-    restored.current = true;
-    if (start !== null && start.y > 0) window.scrollTo(0, start.y);
-  }, [shown, start]);
 }
 
 /** A total, "≈ £341.91" when an estimate run is in it (16 Dec "Varies"). */

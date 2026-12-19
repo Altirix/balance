@@ -6,44 +6,40 @@ import {
   CameraIcon,
   CloseIcon,
   KeyIcon,
+  LinkIcon,
   PhoneIcon,
+  ShieldIcon,
   SignOutIcon,
   TrashIcon,
 } from '../../components/icons';
-import { LaptopIcon, QrCodeIcon } from './icons';
+import { Notice } from '../../components/Notice';
 import {
   addPasskey,
   deleteAccount,
+  moveToSsoOnly,
   readAccount,
   removePasskey,
   renewRecovery,
   signOut,
+  startSsoLink,
+  unlinkSso,
 } from '../../features/account/account';
 import { t } from '../../i18n';
-import { useSso } from '../../features/instance';
+import { useSso, type SsoInfo } from '../../features/instance';
 import { useAsyncEffect } from '../../features/layout/task';
-import { useStep, type AccountView } from './parts';
-import { LinkOnlyNotice, SsoSection } from './Sso';
-
-interface SignedInProps {
-  /** A new recovery code was made: show it once. */
-  onCode: (code: string) => void;
-  onView: (view: AccountView) => void;
-}
+import { LaptopIcon, QrCodeIcon, useStep, type AccountView } from './parts';
 
 type Step = 'show' | 'scan' | 'renew' | 'signOut' | 'delete';
 
-const a = t.account;
+/** Runs one change at a time, and shows its problem. */
+type Run = (step: () => Promise<unknown>) => void;
 
-/** Labels that name a phone or tablet; any other passkey is shown as a computer. */
+const a = t.account;
+const s = a.sso;
+
+/** Labels that name a phone or tablet; any other passkey shows as a computer. */
 const HANDHELD = /phone|android|pixel|galaxy|pad|tablet|mobile/i;
 
-/** The device mark of a passkey row, guessed from its label ("iPhone", "Laptop"). */
-function passkeyIcon(label: string) {
-  return HANDHELD.test(label) ? PhoneIcon : LaptopIcon;
-}
-
-/** The rows under the passkeys: what each says, and the step it runs. */
 const ROW_GROUPS = [
   {
     id: 'device-title',
@@ -64,8 +60,13 @@ const ROW_GROUPS = [
   },
 ] as const;
 
-/** The account screen of a signed-in device (sheet 12): passkeys, devices, this account. */
-export function SignedIn({ onCode, onView }: SignedInProps) {
+/** The account screen of a signed-in device (sheet 12): passkeys, SSO, devices, this account. */
+export function SignedIn(props: {
+  /** A new recovery code was made: show it once. */
+  onCode: (code: string) => void;
+  onView: (view: AccountView) => void;
+}) {
+  const { onCode, onView } = props;
   const sso = useSso();
   const [account, setAccount] = useState<AccountResponse | null>(null);
   const [asking, setAsking] = useState(false);
@@ -85,7 +86,6 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
   // SSO (D57): an SSO-only server hides what no longer signs in there. An account that moved to
   // SSO only shows no passkey card until it adds one again, and gets no new recovery code.
   const only = sso?.only === true;
-  const showPasskeys = account !== null && account.passkeys.length > 0;
   const groups = ROW_GROUPS.filter((g) => !only || g.id !== 'device-title').map((g) => ({
     ...g,
     rows: g.rows.filter(
@@ -94,7 +94,6 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
     ),
   }));
 
-  /** The row groups under the cards: add a device, this account. */
   const actionRows = (shown: typeof groups) =>
     shown.map((group) => (
       <RowGroup key={group.id} id={group.id} heading={group.heading}>
@@ -106,11 +105,22 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
       </RowGroup>
     ));
 
+  // An account with no SSO link on an SSO-only server opens this screen only, to link SSO; its
+  // members stay locked meanwhile.
   if (account?.link_only === true && sso !== null) {
     return (
       <>
         {alert}
-        <LinkOnlyNotice sso={sso} busy={busy} run={run} />
+        <Notice tone="warning">{s.linkOnly(sso.name)}</Notice>
+        <button
+          type="button"
+          className="button"
+          disabled={busy}
+          onClick={() => run(() => startSsoLink())}
+        >
+          <LinkIcon className="icon" />
+          {s.link(sso.name)}
+        </button>
         {actionRows(groups.filter((g) => g.id === 'this-account-title'))}
       </>
     );
@@ -119,13 +129,13 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
   return (
     <>
       {alert}
-      {!showPasskeys ? null : (
+      {account === null || account.passkeys.length === 0 ? null : (
         <Card id="passkeys-title" title={a.passkeys.heading} count={account.passkeys.length}>
           <Rows>
             {account.passkeys.map((key) => (
               <Row
                 key={key.id}
-                Icon={passkeyIcon(key.label)}
+                Icon={HANDHELD.test(key.label) ? PhoneIcon : LaptopIcon}
                 label={key.label}
                 sub={`${a.passkeys.added(key.created_on)} · ${a.passkeys.lastUsed(key.last_used_on)}`}
               >
@@ -169,6 +179,96 @@ export function SignedIn({ onCode, onView }: SignedInProps) {
         >
           <p>{a.remove.confirm}</p>
           <p>{a.remove.hint}</p>
+        </ConfirmSheet>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The SSO link (D57), or the row to make it, and the way to drop the app passkeys. The provider's
+ * name comes from the server, so every text takes it.
+ */
+function SsoSection(props: {
+  sso: SsoInfo;
+  account: AccountResponse;
+  busy: boolean;
+  run: Run;
+  onAccount: (account: AccountResponse) => void;
+  onAddPasskey: () => void;
+}) {
+  const { sso, account, busy, run, onAccount } = props;
+  const [asking, setAsking] = useState(false);
+  const linked = account.sso;
+  const passkeys = account.passkeys.length;
+  // Unlinking needs a passkey left, and is closed when SSO is the only way in.
+  const canUnlink = !sso.only && passkeys > 0;
+  return (
+    <>
+      <Card id="sso-title" title={s.section}>
+        {linked === null ? (
+          <AddRow
+            Icon={LinkIcon}
+            label={s.link(sso.name)}
+            disabled={busy}
+            onClick={() => run(() => startSsoLink())}
+          />
+        ) : (
+          <>
+            <Rows>
+              <Row
+                Icon={ShieldIcon}
+                label={sso.name}
+                sub={s.linked(linked.linked_on, linked.last_used_on)}
+              >
+                {canUnlink ? (
+                  <button
+                    type="button"
+                    className="split-line__remove"
+                    disabled={busy}
+                    aria-label={s.unlinkLabel(sso.name)}
+                    onClick={() => run(async () => onAccount(await unlinkSso()))}
+                  >
+                    <CloseIcon className="icon" />
+                  </button>
+                ) : null}
+              </Row>
+            </Rows>
+            {passkeys === 0 && !sso.only ? (
+              <AddRow label={s.addPasskeyToo} disabled={busy} onClick={props.onAddPasskey} />
+            ) : null}
+          </>
+        )}
+      </Card>
+      {linked !== null && (passkeys > 0 || account.recovery) ? (
+        <section className="member-card" aria-labelledby="sso-move-title">
+          <h2 id="sso-move-title">{s.move.heading(sso.name)}</h2>
+          <p className="field__hint">{s.move.hint(sso.name)}</p>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={() => setAsking(true)}
+          >
+            {s.move.submit(sso.name)}
+          </button>
+        </section>
+      ) : null}
+      {asking ? (
+        <ConfirmSheet
+          title={s.move.submit(sso.name)}
+          closeLabel={s.move.keep}
+          name={s.move.what(passkeys, account.recovery)}
+          yes={s.move.yes}
+          failed={a.errors.failed}
+          onYes={async () => {
+            onAccount(await moveToSsoOnly());
+            setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
+        >
+          <p>{s.move.next(sso.name)}</p>
+          <p>{s.move.back(sso.name)}</p>
         </ConfirmSheet>
       ) : null}
     </>

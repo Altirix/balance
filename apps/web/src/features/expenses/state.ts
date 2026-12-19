@@ -24,7 +24,7 @@ export interface ExpenseScreenContext {
   groupId: string;
   memberId: string;
   state: ProjectionState;
-  /** Group base currency. Null when the group record is not in the state yet. */
+  /** Group base currency. */
   currency: string;
   timeZone: string;
 }

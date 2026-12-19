@@ -7,14 +7,12 @@ import { t } from '../../i18n';
 const s = t.security.paste;
 
 /**
- * Held state recovery (02 Architecture 8.3): the link of this device stopped working, so the
- * member pastes the new link a member sent. The link must be for this group. It is stored as the
- * pending link and the join screen opens it; the outbox and the local data stay and sync after.
- * The pasted text is never logged and never shown back.
+ * Held state recovery (02 Architecture 8.3): this device's link stopped working, so the member
+ * pastes the new link of this group. It becomes the pending link and the join screen opens it;
+ * the outbox and local data stay and sync after. The pasted text is never logged or shown back.
  */
 export function NewLinkForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate();
-  // Read when the form is sent: the pasted text is never shown back.
   const input = useRef<HTMLInputElement>(null);
   // A link that could not be stored says nothing here: the form stays, and the error is reported.
   const save = useTask<string | null>((error) => {

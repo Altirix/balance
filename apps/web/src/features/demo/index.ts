@@ -1,3 +1,2 @@
 export { DemoRefusal } from './DemoNotice';
-export { openDemo } from './open';
-export { formatDemoReset, useIsDemoGroup } from './state';
+export { formatDemoReset, openDemo, useIsDemoGroup } from './state';

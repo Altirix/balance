@@ -5,23 +5,28 @@ import {
   leavePeriods,
   nameSkeleton,
   rejoinPeriods,
+  RosterError,
   setLeaveDate,
   sortPeriods,
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import { MAX_MEMBER_NAME_LENGTH, normalizeLabel, type MemberPeriod } from '@balance/schema';
+import {
+  MAX_MEMBER_NAME_LENGTH,
+  MAX_MEMBER_PERIODS,
+  normalizeLabel,
+  type MemberPeriod,
+} from '@balance/schema';
 import { setSelectedMember } from '../db/identity';
 import { useLiveQuery } from '../db/live';
 import { dateInZone, deviceTimeZone } from '../group/events';
-import { activeMembers, loadState, type MemberChoice } from '../group/local';
+import { formatShortDate } from '../group/format';
+import { activeMembers, loadState } from '../group/local';
 import { nameProblem } from '../group/name-check';
 import { saveMember, type Who } from '../group/queue';
+import { t } from '../i18n';
 
-/**
- * The roster on this device (F06, D30): what the list shows for each member, the period changes
- * the member screen plans with core before it asks to confirm them, and the changes it saves.
- */
+// The roster on this device (F06, D30): member status, period changes planned with core, and saves.
 
 export { activeMembers, addMeToGroup, memberTones, type MemberChoice } from '../group/local';
 export { nameKey } from '../group/name-check';
@@ -33,7 +38,7 @@ export type MemberStatus =
   | { kind: 'upcoming'; joins: string }
   | { kind: 'left'; lastDay: string };
 
-/** Status of a member on `today`. The last day is the last active day, inclusive. */
+/** The last day is the last active day, inclusive. */
 export function memberStatus(member: MemberRecord, today: string): MemberStatus {
   if (member.archived) return { kind: 'archived' };
   const periods = sortPeriods(member.data.periods);
@@ -47,16 +52,30 @@ export function memberStatus(member: MemberRecord, today: string): MemberStatus 
   return { kind: 'left', lastDay: left };
 }
 
-/** Members in canonical order (G5): the active ones and the archived ones. */
-export function rosterOf(state: ProjectionState): {
-  active: MemberRecord[];
-  archived: MemberRecord[];
-} {
+/** The status in words, with short dates. */
+export function statusText(member: MemberRecord, today: string): string {
+  const s = t.members.status;
+  const day = (date: string) => formatShortDate(date, today);
+  const status = memberStatus(member, today);
+  switch (status.kind) {
+    case 'archived':
+      return t.common.archived;
+    case 'active':
+      return status.lastDay === null ? t.common.active : s.activeUntil(day(status.lastDay));
+    case 'upcoming':
+      return s.upcoming(day(status.joins));
+    case 'left':
+      return s.left(day(status.lastDay));
+  }
+}
+
+/** Canonical order (G5). */
+export function rosterOf(state: ProjectionState) {
   const all = Object.values(state.members).sort((a, b) => compareMemberIds(a.id, b.id));
   return { active: all.filter((m) => !m.archived), archived: all.filter((m) => m.archived) };
 }
 
-/** Balance of a member in base minor units. Negative means the member owes. */
+/** Base minor units. Negative means the member owes. */
 export const memberBalance = (state: ProjectionState, memberId: string): number =>
   computeBalances(state).get(memberId) ?? 0;
 
@@ -65,10 +84,8 @@ export const lastDayOf = (periods: readonly MemberPeriod[]): string | null =>
   sortPeriods(periods).at(-1)?.leave_date ?? null;
 
 /**
- * A planned change of the active periods:
- * - `leave`: the open period ends on `date`;
- * - `editLeave`: the latest period gets a new last day, or none (`date` null);
- * - `rejoin`: a new open period starts on `date`.
+ * `leave`: the open period ends on `date`; `editLeave`: the latest period gets a new last day, or
+ * none; `rejoin`: a new open period starts on `date`.
  */
 export interface PeriodChange {
   kind: 'leave' | 'editLeave' | 'rejoin';
@@ -76,7 +93,7 @@ export interface PeriodChange {
   periods: MemberPeriod[];
 }
 
-/** Plans a change with core. Throws `RosterError` with a code the screen can name. */
+/** Throws `RosterError` with a code the screen can name. */
 export function planPeriods(
   member: MemberRecord,
   kind: PeriodChange['kind'],
@@ -86,17 +103,22 @@ export function planPeriods(
   const next =
     kind === 'editLeave'
       ? setLeaveDate(periods, date, member.id)
-      : kind === 'leave'
-        ? leavePeriods(periods, date ?? '', member.id)
-        : rejoinPeriods(periods, date ?? '', member.id);
+      : (kind === 'leave' ? leavePeriods : rejoinPeriods)(periods, date ?? '', member.id);
   return { kind, date, periods: next };
+}
+
+/** A `RosterError`'s text; any other error is a change that was not saved. */
+export function rosterMessage(error: unknown): string {
+  const e = t.members.errors;
+  if (!(error instanceof RosterError)) return t.common.changeNotSaved;
+  return error.code === 'TOO_MANY_PERIODS' ? e.TOO_MANY_PERIODS(MAX_MEMBER_PERIODS) : e[error.code];
 }
 
 const keyOf = (name: string): string => normalizeLabel(name).toLocaleLowerCase();
 
 /**
- * The name of another member that `name` looks like, or null. An exact duplicate is not a
- * look-alike: the form refuses it with its own error. A warning only (T17).
+ * Another member's name that `name` looks like (T17, a warning only). An exact duplicate is not a
+ * look-alike: the form refuses it.
  */
 export function lookAlikeMember(name: string, others: readonly string[]): string | null {
   const key = keyOf(name);
@@ -105,38 +127,48 @@ export function lookAlikeMember(name: string, others: readonly string[]): string
   return others.find((o) => keyOf(o) !== key && nameSkeleton(o) === skeleton) ?? null;
 }
 
-/** A name filter shows above a member list when a group has more than this many members. */
+/** Why a member name cannot be saved (or null), and a member whose name looks the same. */
+export function checkMemberName(
+  name: string,
+  others: readonly string[],
+): { error: string | null; lookAlike: string | null } {
+  const a = t.members.add;
+  const problem = nameProblem(name, MAX_MEMBER_NAME_LENGTH);
+  if (problem !== null) {
+    const error = problem === 'chars' ? a.errorChars : a.errorName(MAX_MEMBER_NAME_LENGTH);
+    return { error, lookAlike: null };
+  }
+  if (others.some((x) => x.toLocaleLowerCase() === keyOf(name))) {
+    return { error: a.errorDuplicate, lookAlike: null };
+  }
+  return { error: null, lookAlike: lookAlikeMember(name, others) };
+}
+
+/** A name filter shows above a member list longer than this. */
 export const FILTER_FROM = 12;
 
-/** Items whose name contains the text, ignoring case and spaces around it. */
-export function filterByName<T>(
-  items: readonly T[],
-  query: string,
-  nameOf: (item: T) => string,
-): T[] {
+/** Items whose name contains the text, ignoring case and outer spaces. */
+export function filterByName<T>(items: readonly T[], query: string, nameOf: (item: T) => string) {
   const wanted = query.trim().toLocaleLowerCase();
   return items.filter((item) => nameOf(item).toLocaleLowerCase().includes(wanted));
 }
 
-/** Why a typed member name cannot be used, or null. */
 export const memberNameProblem = (name: string) => nameProblem(name, MAX_MEMBER_NAME_LENGTH);
 
-/** Renames a member; the payment details stay. */
+/** The payment details stay. */
 export const renameMember = (who: Who, member: MemberRecord, name: string) =>
   saveMember(who, member, {
     type: 'member.updated',
     payload: { name, payment_handles: member.data.payment_handles },
   });
 
-/** Saves the active periods of a member after its review step. */
 export const changePeriods = (who: Who, member: MemberRecord, periods: MemberPeriod[]) =>
   saveMember(who, member, { type: 'member.period_changed', payload: { periods } });
 
-/** Archives a member gone for good (D30). */
+/** A member gone for good (D30). */
 export const archiveMember = (who: Who, member: MemberRecord) =>
   saveMember(who, member, { type: 'member.archived', payload: { reason: 'manual' } });
 
-/** Brings an archived member back. */
 export const restoreMember = (who: Who, member: MemberRecord) =>
   saveMember(who, member, { type: 'member.restored', payload: {} });
 
@@ -144,19 +176,11 @@ export const restoreMember = (who: Who, member: MemberRecord) =>
 export const chooseMember = (groupId: string, memberId: string) =>
   setSelectedMember(groupId, memberId);
 
-/** The members "Who are you" offers, with today in the group's time zone. */
-export interface MemberChoices {
-  today: string;
-  members: MemberChoice[];
-}
-
-async function readChoices(groupId: string): Promise<MemberChoices> {
-  const state = await loadState(groupId);
-  const today = dateInZone(state.group?.data.time_zone ?? deviceTimeZone());
-  return { today, members: activeMembers(state, today) };
-}
-
-/** The members of a group that this device can be, live. Undefined while they load. */
-export function useMemberChoices(groupId: string): MemberChoices | undefined {
-  return useLiveQuery(() => readChoices(groupId), [groupId]);
+/** The members "Who are you" offers, live, with today in the group's zone. */
+export function useMemberChoices(groupId: string) {
+  return useLiveQuery(async () => {
+    const state = await loadState(groupId);
+    const today = dateInZone(state.group?.data.time_zone ?? deviceTimeZone());
+    return { today, members: activeMembers(state, today) };
+  }, [groupId]);
 }

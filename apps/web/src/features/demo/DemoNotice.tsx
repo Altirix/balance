@@ -2,16 +2,11 @@ import { t } from '../../i18n';
 import { InfoIcon } from '../../components/icons';
 import { formatDemoReset, useDemoInfo } from './state';
 
-const s = t.demo.notice;
-
-/**
- * Permanent notice of the public demo group (D36): anyone can see and change it, and it resets
- * every N hours, with the time of the next reset. It sits in the page flow above the content,
- * like the other banners, on every group screen.
- */
+/** On every group screen: anyone can see and change the group, and when it resets next. */
 export function DemoNotice() {
   const demo = useDemoInfo();
   if (demo === null) return null;
+  const s = t.demo.notice;
   return (
     <div
       className="notice notice--info notice--icon"
@@ -25,7 +20,7 @@ export function DemoNotice() {
   );
 }
 
-/** One short line that says why the demo group does not offer an action. */
+/** Why the demo group does not offer an action. */
 export function DemoRefusal({ reason }: { reason: string }) {
   return (
     <p className="notice notice--info" data-testid="demo-refusal">

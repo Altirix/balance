@@ -7,24 +7,25 @@ import { FieldRow } from '../../components/FieldRow';
 import { TrashIcon } from '../../components/icons';
 import { useGroupState } from '../../features/expenses/state';
 import { EXPORT_PATH } from '../../features/export/constants';
-import { deleteGroup, type DeleteOutcome } from '../../features/retention/deleted';
+import { deleteGroup, type DeleteOutcome } from '../../features/retention/planned-date';
 import { useUnsentCount } from '../../features/security';
 import { t } from '../../i18n';
 
 const s = t.groupDelete;
 
-interface DeleteGroupProps {
+/**
+ * "Delete group" (D27, board SettingsDelete): the member types the group name, which the server
+ * checks again. It offers the export first and says how many changes are not sent yet.
+ */
+export function DeleteGroupSheet({
+  groupId,
+  returnRef,
+  onClose,
+}: {
   groupId: string;
   returnRef: RefObject<HTMLElement | null>;
   onClose: () => void;
-}
-
-/**
- * "Delete group" (D27, board SettingsDelete): the confirm sheet. The member types the group name;
- * the server checks it again. It offers the export first and says how many changes of this
- * device are not sent yet. After the delete the group and its data leave this device.
- */
-export function DeleteGroupSheet({ groupId, returnRef, onClose }: DeleteGroupProps) {
+}) {
   const navigate = useNavigate();
   const name = useGroupState(groupId)?.group?.data.name ?? '';
   const [typed, setTyped] = useState('');
@@ -38,7 +39,6 @@ export function DeleteGroupSheet({ groupId, returnRef, onClose }: DeleteGroupPro
       return;
     }
     setOutcome(result);
-    // The sheet stays open and shows why.
     throw new Error(result);
   }
 

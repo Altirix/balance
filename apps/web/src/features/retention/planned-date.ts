@@ -1,50 +1,67 @@
-import { ApiError, getGroup, groupAuth, postToGroup } from '../../api/client';
+import { ApiError, getGroup, groupAuth, postToGroup, type GroupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/store';
 import { forgetDeletedGroup } from '../../group/deleted';
 import { createStore } from '../../state/store';
 import { useAsyncEffect } from '../layout/task';
 
-/**
- * The planned deletion date of an inactive group (O3), read from `GET /v1/groups/{id}`. The API
- * sends a date only in the warning period. The app reads it once each time a group opens: the
- * warning period is weeks long, so that is often enough. Offline, or on any error, there is no
- * banner.
- */
-async function readPlannedDeletion(
+// A deleted group on this device (D27, O3, T7), for the Settings screens.
+export {
+  deleteGroup,
+  dismissDeletedNotice,
+  useDeletedNotice,
+  useHeldGroup,
+  wipeDeletedGroup,
+  type DeleteOutcome,
+} from '../../group/deleted';
+
+/** Runs a call of a stored group; a 410 cleans up as a sync that hears it. */
+async function withGroup<T>(
   groupId: string,
-  db: BalanceDb = getDb(),
-): Promise<string | null> {
-  // Offline there is nothing to read: no request, no banner. The next open reads again.
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+  db: BalanceDb,
+  work: (auth: GroupAuth) => Promise<T>,
+  failed: T,
+): Promise<T> {
   const group = await db.groups.get(groupId);
-  if (group === undefined) return null;
+  if (group === undefined) return failed;
   try {
-    const info = await getGroup(groupId, groupAuth(group));
-    return info.deletion_planned_on;
+    return await work(groupAuth(group));
   } catch (err) {
-    // The group is gone: the same clean up as a sync that hears 410.
     if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);
-    return null;
+    return failed;
   }
 }
 
-/** "Keep group": returns true when the server kept the group. */
-export async function keepGroup(groupId: string, db: BalanceDb = getDb()): Promise<boolean> {
-  const group = await db.groups.get(groupId);
-  if (group === undefined) return false;
-  try {
-    await postToGroup('keep', groupId, groupAuth(group));
-    return true;
-  } catch (err) {
-    if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);
-    return false;
-  }
+/**
+ * The planned deletion date of an inactive group (O3). The API sends one only in the warning
+ * period, which is weeks long, so the app reads it once each time a group opens. Offline, or on
+ * any error, there is no banner.
+ */
+async function readPlannedDeletion(groupId: string, db: BalanceDb): Promise<string | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+  return withGroup(
+    groupId,
+    db,
+    async (auth) => (await getGroup(groupId, auth)).deletion_planned_on,
+    null,
+  );
 }
+
+/** "Keep group": true when the server kept the group. */
+export const keepGroup = (groupId: string, db: BalanceDb = getDb()): Promise<boolean> =>
+  withGroup(
+    groupId,
+    db,
+    async (auth) => {
+      await postToGroup('keep', groupId, auth);
+      return true;
+    },
+    false,
+  );
 
 /** The planned date read last, with its group. One banner shows at a time. */
 const planned = createStore<{ groupId: string; date: string } | null>(null);
 
-/** The planned date of a group, or null. Read once for each group ID. */
+/** Read once for each group ID. */
 export function usePlannedDeletion(groupId: string | null): {
   date: string | null;
   clear: () => void;
@@ -53,7 +70,7 @@ export function usePlannedDeletion(groupId: string | null): {
     async (signal) => {
       planned.set(null);
       if (groupId === null) return;
-      const date = await readPlannedDeletion(groupId);
+      const date = await readPlannedDeletion(groupId, getDb());
       if (!signal.aborted && date !== null) planned.set({ groupId, date });
     },
     [groupId],
@@ -65,7 +82,7 @@ export function usePlannedDeletion(groupId: string | null): {
   };
 }
 
-/** A UTC date `YYYY-MM-DD` as a long date in the language of the app, for example "5 January 2027". */
+/** A UTC `YYYY-MM-DD` as a long date, for example "5 January 2027". */
 export function formatPlannedDate(isoDate: string, locale?: string): string {
   const at = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return isoDate;

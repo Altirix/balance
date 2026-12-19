@@ -15,19 +15,16 @@ import { t } from '../../i18n';
 import { problemText, useCopy } from './parts';
 import { Notice } from '../../components/Notice';
 
-interface ShowCodeProps {
-  /** Offers a new code: a pairing code (signed in) or a device code (signed out). */
-  make: () => Promise<OfferedCode>;
-  title: string;
-  /** Under the card: where to scan or type it. */
-  hint: string;
-  switchLabel: string;
-  onSwitch: () => void;
-}
-
 /** The digits both devices show once a device code is approved (Fable review, A3). */
-function DeviceCheckCard(props: { title: string; check: string; children: ReactNode }) {
-  const { title, check, children } = props;
+function DeviceCheckCard({
+  title,
+  check,
+  children,
+}: {
+  title: string;
+  check: string;
+  children: ReactNode;
+}) {
   return (
     <>
       <Card id="check-title" title={title} className="account-code split-card--roomy-top">
@@ -40,31 +37,9 @@ function DeviceCheckCard(props: { title: string; check: string; children: ReactN
   );
 }
 
-interface ConfirmCheckProps {
-  check: string;
-  busy: boolean;
-  onSame: () => void;
-  onDiffer: () => void;
-}
-
-/** The new device asks whether its check matches the approving device's (Fable review, A3). */
-function ConfirmCheck({ check, busy, onSame, onDiffer }: ConfirmCheckProps) {
-  const c = t.account.check;
-  return (
-    <DeviceCheckCard title={c.heading} check={check}>
-      <button type="button" className="button" disabled={busy} onClick={onSame}>
-        {c.same}
-      </button>
-      <button type="button" className="button button--secondary" disabled={busy} onClick={onDiffer}>
-        {c.differ}
-      </button>
-    </DeviceCheckCard>
-  );
-}
-
 /**
- * The code that "Show a code" offers: a new one on open and on each `newCode`. A device code then
- * waits for its approval, and its claim waits for the person's answer on the check.
+ * A new code on open and on each `newCode`. A device code then waits for its approval, and its
+ * claim for the person's answer on the check.
  */
 function useOfferedCode(make: () => Promise<OfferedCode>) {
   const [offered, setOffered] = useState<OfferedCode | null>(null);
@@ -103,13 +78,22 @@ function useOfferedCode(make: () => Promise<OfferedCode>) {
 }
 
 /**
- * "Show a code" (D52): a one-use 8-character code as a QR code and as text to type, with the time
- * left. A device code waits until a signed-in device approves it; then the person checks that
- * both screens show the same digits. Only then is this device signed in, and the account screen
- * turns to the signed-in view. If they differ, the session ends and a new code shows.
+ * "Show a code" (D52): a one-use code as a QR code and as text, with the time left. `make` offers
+ * a pairing code (signed in) or a device code (signed out). A device code waits for approval; the
+ * person then checks that both screens show the same digits, and only then is this device signed
+ * in. If they differ, the session ends and a new code shows.
  */
-export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeProps) {
+export function ShowCode(props: {
+  make: () => Promise<OfferedCode>;
+  title: string;
+  /** Under the card: where to scan or type it. */
+  hint: string;
+  switchLabel: string;
+  onSwitch: () => void;
+}) {
+  const { make, title, hint, switchLabel, onSwitch } = props;
   const d = t.account.device;
+  const c = t.account.check;
   const { offered, claim, note, offering, newCode, answer } = useOfferedCode(make);
   const { busy, problem } = offering;
 
@@ -123,12 +107,19 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
         <Notice tone="error" role="alert">
           {problem}
         </Notice>
-        <ConfirmCheck
-          check={claim.check}
-          busy={busy}
-          onSame={() => answer(true)}
-          onDiffer={() => answer(false)}
-        />
+        <DeviceCheckCard title={c.heading} check={claim.check}>
+          <button type="button" className="button" disabled={busy} onClick={() => answer(true)}>
+            {c.same}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={() => answer(false)}
+          >
+            {c.differ}
+          </button>
+        </DeviceCheckCard>
       </>
     );
   }
@@ -187,7 +178,7 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
   );
 }
 
-/** A tick each second while a screen listens: the time left is read again on each. */
+/** A tick each second while a screen listens. */
 let ticks = 0;
 
 function everySecond(listener: () => void): () => void {
@@ -198,7 +189,7 @@ function everySecond(listener: () => void): () => void {
   return () => clearInterval(timer);
 }
 
-/** Seconds left until `until` (ms since epoch), updated each second. 0 once it has passed. */
+/** Seconds left until `until` (ms since epoch); 0 once it has passed. */
 function useSecondsLeft(until: number | null): number {
   useSyncExternalStore(everySecond, () => ticks);
   return until === null ? 0 : Math.max(0, Math.ceil((until - Date.now()) / 1000));
@@ -218,9 +209,8 @@ function qrPicture(value: string): { size: number; path: string } {
 }
 
 /**
- * A QR code as one SVG path, with the standard 4-module quiet zone. Made on this device: the link
- * never goes to a QR service. Dark modules on a light square, whatever the theme, so every camera
- * can read it.
+ * One SVG path with the standard 4-module quiet zone, made on this device: the link never goes to
+ * a QR service. Dark on light whatever the theme, so every camera can read it.
  */
 function QrCode({ value, label }: { value: string; label: string }) {
   const { size, path } = qrPicture(value);
@@ -238,14 +228,12 @@ function QrCode({ value, label }: { value: string; label: string }) {
   );
 }
 
-interface ScanCodeProps {
-  /** Reads a scanned link or a typed code. Returns false when it is not a code for this screen. */
-  onLink: (text: string) => boolean;
-  onShowInstead: () => void;
-}
-
-/** "Scan a code" (D52): the camera where the browser can read QR codes, or the code typed. */
-export function ScanCode({ onLink, onShowInstead }: ScanCodeProps) {
+/**
+ * "Scan a code" (D52): the camera where the browser can read QR codes, or the code typed. `onLink`
+ * is false when the text is not a code for this screen.
+ */
+export function ScanCode(props: { onLink: (text: string) => boolean; onShowInstead: () => void }) {
+  const { onLink, onShowInstead } = props;
   const s = t.account.scan;
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState(false);
@@ -307,10 +295,8 @@ type DetectorClass = new (options: { formats: string[] }) => {
   detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
 };
 
-/** Milliseconds between two looks at the camera picture. */
 const SCAN_EVERY_MS = 400;
 
-/** True for a class: the browser's BarcodeDetector, where it has one. */
 function isDetectorClass(value: unknown): value is DetectorClass {
   return typeof value === 'function';
 }
@@ -323,9 +309,8 @@ function detectorClass(): DetectorClass | null {
 }
 
 /**
- * Reads a QR code with the camera, where the browser offers BarcodeDetector. The picture stays on
- * this device. Elsewhere it says so, and the person uses the camera app or pastes. The camera
- * starts once, when the scanner shows, and stops when it goes.
+ * Reads a QR code with the camera where the browser offers BarcodeDetector; the picture stays on
+ * this device. Elsewhere it says so. The camera starts once, when the scanner shows.
  */
 function CameraScanner({ onFound }: { onFound: (text: string) => void }) {
   const s = t.account.scan;
@@ -382,20 +367,14 @@ function approveError(err: unknown): string {
   return problem === 'code' ? t.account.approve.gone : problemText(problem);
 }
 
-interface ApproveDeviceProps {
-  code: string;
-  /** Approved, refused, or gone: back to the account. `message` says what happened. */
-  onDone: (message: string | null) => void;
-}
-
 /**
- * A signed-in device approves a new device (D52). It shows the code and the name the new
- * device gave itself (unchecked), so the person checks it is the device in their hand. Once
- * approved, it shows the check digits that the new device must show too (Fable review, A3).
+ * A signed-in device approves a new device (D52): the code and the name the new device gave itself
+ * (unchecked), so the person checks it is the device in their hand. Once approved, the check
+ * digits that the new device must show too (A3). `onDone` says what happened.
  */
-export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
+export function ApproveDevice(props: { code: string; onDone: (message: string | null) => void }) {
+  const { code, onDone } = props;
   const a = t.account.approve;
-  // The name the new device gave, or why it cannot be read.
   const [peek, setPeek] = useState<{ label: string | null; error: string | null }>({
     label: null,
     error: null,

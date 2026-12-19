@@ -1,61 +1,61 @@
 import { useId, useState, type ReactNode } from 'react';
-import { t } from '../../i18n';
-import { keyedLines } from '../../features/activity/lines';
+import { useModal } from '../../components/useModal';
 import type { Undoer } from '../../features/activity';
+import { keyedLines } from '../../features/activity/lines';
 import {
   submitRollback,
   type PreparedRemoval,
   type PreparedRollback,
 } from '../../features/activity/rollback';
+import { t } from '../../i18n';
 import '../../styles/activity.css';
-import { useModal } from '../../components/useModal';
 
-interface ShellProps {
-  title: string;
-  body: string;
-  /**
-   * The changes or counts, with the column heads: `head` names the row, `cells` the other
-   * columns in order.
-   */
-  table: {
-    caption: string;
-    head: readonly [string, ...string[]];
-    rows: readonly { head: string; cells: readonly (string | number)[] }[];
-  };
-  /** What shows instead of an empty table. */
-  emptyTable?: string;
-  /** Sections between the table and the balances. */
-  children?: ReactNode;
-  effects: PreparedRollback['effects'];
-  notes: string[];
-  failedText: string;
-  confirmLabel: string;
-  cancelLabel: string;
+const u = t.activity.undo;
+
+/** What every confirm step gets from its caller. */
+export interface DialogProps {
   submit: () => Promise<unknown>;
-  /** Called after the event is in the outbox. */
+  /** After the event is in the outbox. */
   onDone: () => void;
-  /** Called when the member keeps things as they are. */
+  /** The member keeps things as they are. */
   onCancel: () => void;
 }
 
 /**
- * Confirm step of an undo (05 User flows j, k): what changes, what happens to balances, and the
- * confirm button, which queues the undo event so it works offline. Modal: focus moves in, Tab
+ * Confirm step of an undo (05 User flows j, k): what changes (`table`: `head` names each row's
+ * first cell, `cells` the other columns), sections from `children`, what happens to balances, and
+ * the confirm button, which queues the undo event so it works offline. Modal: focus moves in, Tab
  * stays inside, Escape keeps things as they are, focus goes back.
  */
-export function UndoShell(p: ShellProps) {
+export function UndoShell(
+  p: DialogProps & {
+    title: string;
+    body: string;
+    table: {
+      caption: string;
+      head: readonly [string, ...string[]];
+      rows: readonly { head: string; cells: readonly (string | number)[] }[];
+    };
+    /** What shows instead of an empty table. */
+    emptyTable?: string;
+    children?: ReactNode;
+    effects: PreparedRollback['effects'];
+    notes: string[];
+    failedText: string;
+    confirmLabel: string;
+    cancelLabel: string;
+  },
+) {
   const titleId = useId();
   const bodyId = useId();
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
   const busy = status === 'busy';
   const { rootRef, keepRef, onKeyDown } = useModal(p.onCancel, busy);
   const [, ...columns] = p.table.head;
-
-  function confirm() {
+  const confirm = () => {
     setStatus('busy');
     p.submit().then(p.onDone, () => setStatus('failed'));
-  }
-
+  };
   return (
     <div className="rollback-backdrop">
       <div
@@ -160,20 +160,29 @@ export function ListSection(props: {
   );
 }
 
-interface RollbackProps {
+const changes = (rows: { head: string; cells: string[] }[]) => ({
+  caption: u.changesLabel,
+  head: [t.common.what, t.common.now, u.colAfter] as const,
+  rows,
+});
+
+/**
+ * Confirm step of an undo: the changes as a before and after table, and the new balances. The log
+ * says "Undo this change", a conflict "Restore other version" (`confirmLabel`); `warning` is an
+ * extra line, such as that later changes are dropped.
+ */
+export function RollbackDialog({
+  prepared,
+  who,
+  confirmLabel,
+  warning,
+  ...rest
+}: Omit<DialogProps, 'submit'> & {
   prepared: PreparedRollback;
   who: Undoer;
-  /** The log says "Undo this change", a conflict "Restore other version". */
   confirmLabel: string;
-  /** Extra line, for example that later changes are dropped. */
   warning?: string | undefined;
-  onDone: () => void;
-  onCancel: () => void;
-}
-
-/** Confirm step of an undo: the changes as a before and after table, and the new balances. */
-export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }: RollbackProps) {
-  const u = t.activity.undo;
+}) {
   return (
     <UndoShell
       {...rest}
@@ -183,11 +192,9 @@ export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }
           ? u.dialogBodyNoDate(prepared.name)
           : u.dialogBody(prepared.name, prepared.versionDate)
       }
-      table={{
-        caption: u.changesLabel,
-        head: [t.common.what, t.common.now, u.colAfter],
-        rows: prepared.rows.map((row) => ({ head: row.label, cells: [row.now, row.after] })),
-      }}
+      table={changes(
+        prepared.rows.map((row) => ({ head: row.label, cells: [row.now, row.after] })),
+      )}
       emptyTable={u.noChanges}
       effects={prepared.effects}
       notes={warning === undefined ? [u.historyNote] : [warning, u.historyNote]}
@@ -199,20 +206,11 @@ export function RollbackDialog({ prepared, who, confirmLabel, warning, ...rest }
   );
 }
 
-interface RemovalProps {
-  prepared: PreparedRemoval;
-  /** Queues the deletes. */
-  submit: () => Promise<unknown>;
-  onDone: () => void;
-  onCancel: () => void;
-}
-
 /**
  * Confirm step of undoing a new expense, payment or recurring bill: the item goes from active to
  * deleted, with the balances after. The delete shows in the log with its own undo.
  */
-export function RemovalDialog({ prepared, ...rest }: RemovalProps) {
-  const u = t.activity.undo;
+export function RemovalDialog({ prepared, ...rest }: DialogProps & { prepared: PreparedRemoval }) {
   const r = u.remove;
   const notes = [
     ...(prepared.refunds > 0 ? [r.refunds(prepared.refunds)] : []),
@@ -224,11 +222,7 @@ export function RemovalDialog({ prepared, ...rest }: RemovalProps) {
       {...rest}
       title={r.title[prepared.entityType]}
       body={r.body(prepared.name)}
-      table={{
-        caption: u.changesLabel,
-        head: [t.common.what, t.common.now, u.colAfter],
-        rows: [{ head: t.common.status, cells: [t.common.active, t.common.deleted] }],
-      }}
+      table={changes([{ head: t.common.status, cells: [t.common.active, t.common.deleted] }])}
       effects={prepared.effects}
       notes={notes}
       failedText={u.failed}

@@ -1,69 +1,195 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from '../../app/router';
+import { useRef, useState, type ComponentType } from 'react';
+import type { ProjectionState } from '@balance/core';
+import { useLocation, useNavigate } from '../../app/router';
 import { ActionRow, InfoRow, NavRow, RowGroup } from '../../components/Card';
 import {
+  ArchiveIcon,
+  BanknoteIcon,
+  BookmarkIcon,
   KeyIcon,
   LinkIcon,
   LockIcon,
   PhoneIcon,
+  RepeatIcon,
   SignOutIcon,
+  TagIcon,
   TrashIcon,
+  UsersIcon,
 } from '../../components/icons';
+import { MemberAvatar } from '../../components/MemberAvatar';
+import { PageHeader } from '../../components/PageHeader';
+import { SheetAsPage } from '../../components/SheetAsPage';
 import { useIsDemoGroup } from '../../features/demo';
-import type { ProjectionState } from '@balance/core';
-import { t } from '../../i18n';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { EXPORT_PATH } from '../../features/export/constants';
+import { useAccountsAvailable } from '../../features/instance';
 import { useWide } from '../../features/layout/wide';
+import { billSchedule, liveBills } from '../../features/recurring';
+import { activeMembers } from '../../features/roster';
 import { usePinSet } from '../../features/security';
+import { dateInZone } from '../../group/events';
+import { t } from '../../i18n';
+import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet } from '../security';
 import type { WhoAreYouState } from '../who-are-you';
-import { MORE_SHEETS, type MoreSheet } from './more-sheets';
+import { DeleteGroupSheet } from './DeleteGroup';
 
+const m = t.screens.more;
+const s = t.screens.settings;
+const MORE_PATH = '/more';
 const CHANGE_STATE: WhoAreYouState = { change: true };
 
-/** "You are X · Change" beside the More list on a wide window (app/routes.tsx). */
-const WHO_PAGE = '/more/who';
+/** More's steps that open a sheet on a phone, and a page beside the More list on a wide window. */
+const MORE_SHEETS = {
+  pin: { Sheet: GroupPinSheet, path: '/more/pin' },
+  link: { Sheet: GroupLinkSheet, path: '/more/link' },
+  leave: { Sheet: LeaveGroupSheet, path: '/more/leave' },
+  delete: { Sheet: DeleteGroupSheet, path: '/more/delete' },
+} as const;
 
-/** What a row of a step shows: the same on a phone (a button) and a wide window (a link). */
-type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boolean };
+type MoreSheet = keyof typeof MORE_SHEETS;
 
-interface GroupSettingsProps {
-  groupId: string;
-  memberId: string;
-  state: ProjectionState;
-  /** Whether the server offers accounts (D52): "Your account" then ends Access. */
-  accounts: boolean;
+/** How many avatars the group card stacks (board More draws four). */
+const CARD_AVATARS = 4;
+
+/** "2 active", "2 active · 1 paused" or "None yet" (gap answer 40): ended bills do not count. */
+function recurringLine(state: ProjectionState, today: string): string {
+  let active = 0;
+  let paused = 0;
+  for (const bill of liveBills(state)) {
+    const status = billSchedule(state, bill, today).status;
+    if (status === 'active') active += 1;
+    else if (status === 'paused') paused += 1;
+  }
+  if (active === 0 && paused === 0) return m.recurringNone;
+  return paused === 0 ? m.recurringActive(active) : m.recurringPaused(active, paused);
+}
+
+interface Row {
+  to: string;
+  label: string;
+  sub?: string;
+  Icon: ComponentType<{ className?: string }>;
 }
 
 /**
- * The group's settings on the More tab (card-reuse sheet 02): Access (who this device is, PIN,
- * link, account) and Leave or delete. PIN and link open their sheets; Leave and Delete are red
- * rows that open their confirm sheets. On a wide window each opens as a page beside the More
- * list instead, like More's other rows (screens/settings/SheetPage.tsx). The public demo group (D36) has no PIN, link or delete:
- * those rows say why instead, and open nothing.
+ * The More tab (board More): a card with the group's people, then grouped rows: Group (with the
+ * currency), Data, Access and Leave or delete. The whole row is the link.
  */
-export function GroupSettings({ groupId, memberId, state, accounts }: GroupSettingsProps) {
+export function More() {
+  const ctx = useExpenseScreenContext();
+  const today = ctx ? dateInZone(ctx.timeZone) : null;
+  const accounts = useAccountsAvailable();
+  const rows: Row[] = [
+    { to: '/more/members', label: t.common.members, Icon: UsersIcon },
+    { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
+    { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
+    {
+      to: '/more/recurring',
+      label: t.recurring.title,
+      sub: ctx && today ? recurringLine(ctx.state, today) : undefined,
+      Icon: RepeatIcon,
+    },
+  ];
+
+  return (
+    <section aria-labelledby="screen-title" className="more">
+      <PageHeader title={t.common.moreText} tabBack />
+      {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
+      <RowGroup id="more-group" heading={t.common.group}>
+        {rows.map((row) => (
+          <li key={row.to}>
+            <NavRow {...row} />
+          </li>
+        ))}
+        {ctx ? (
+          <li>
+            <InfoRow label={t.common.groupCurrency} value={ctx.currency} Icon={BanknoteIcon} />
+          </li>
+        ) : null}
+      </RowGroup>
+      <RowGroup id="more-data" heading={m.dataHeading}>
+        <li>
+          <NavRow
+            to={EXPORT_PATH}
+            label={t.common.yourData}
+            sub={m.yourDataSub}
+            Icon={ArchiveIcon}
+          />
+        </li>
+      </RowGroup>
+      {ctx ? <GroupSettings ctx={ctx} accounts={accounts} /> : null}
+    </section>
+  );
+}
+
+/** The first four avatars and "+N" (board MoreAvatarsPlusN), the name, and "4 members · EUR · you are Marta". */
+function GroupCard({
+  state,
+  memberId,
+  today,
+}: {
+  state: ProjectionState;
+  memberId: string;
+  today: string;
+}) {
+  const members = activeMembers(state, today);
+  const me = state.members[memberId]?.data.name ?? '';
+  return (
+    <div className="more-group">
+      <div className="more-group__avatars" aria-hidden="true">
+        {members.slice(0, CARD_AVATARS).map((member) => (
+          <span key={member.id} className="more-group__ring">
+            <MemberAvatar name={member.name} index={member.tone} className="more-group__avatar" />
+          </span>
+        ))}
+        {members.length > CARD_AVATARS ? (
+          <span className="more-group__ring more-group__ring--more">
+            <span className="more-group__more">{m.moreMembers(members.length - CARD_AVATARS)}</span>
+          </span>
+        ) : null}
+      </div>
+      <div className="more-group__text">
+        <p className="more-group__name">{state.group?.data.name}</p>
+        <p className="more-group__line">
+          {m.groupLine(members.length, state.group?.data.base_currency ?? '', me)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** What a step row shows: the same on a phone (a button) and a wide window (a link). */
+type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boolean };
+
+/**
+ * Access (who this device is, PIN, link, account) and Leave or delete (card-reuse sheet 02). PIN,
+ * link, Leave and Delete open their sheets, or on a wide window their page beside the More list.
+ * "Your account" ends Access when the server offers accounts (D52, gap answer 39). The public demo
+ * group (D36) has no PIN, link or delete: those rows say why, and open nothing.
+ */
+function GroupSettings({ ctx, accounts }: { ctx: ExpenseScreenContext; accounts: boolean }) {
+  const { groupId } = ctx;
   const navigate = useNavigate();
   const pinSet = usePinSet(groupId);
   const demo = useIsDemoGroup();
   const wide = useWide();
   const [sheet, setSheet] = useState<MoreSheet | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-
-  const s = t.screens.settings;
   const refused = t.demo.refused;
-  const me = state.members[memberId]?.data.name;
-  const open = (next: MoreSheet) => () => {
-    const active = document.activeElement;
-    opener.current = active instanceof HTMLElement ? active : null;
-    setSheet(next);
-  };
-  /** A row that opens a sheet on a phone, and its page beside the list on a wide window. */
+  const me = ctx.state.members[ctx.memberId]?.data.name;
   const step = (next: MoreSheet, row: StepRow) =>
     wide ? (
       <NavRow to={MORE_SHEETS[next].path} {...row} />
     ) : (
-      <ActionRow {...row} onClick={open(next)} />
+      <ActionRow
+        {...row}
+        onClick={() => {
+          const active = document.activeElement;
+          opener.current = active instanceof HTMLElement ? active : null;
+          setSheet(next);
+        }}
+      />
     );
-  const pinValue = pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff;
   const Open = sheet === null ? null : MORE_SHEETS[sheet].Sheet;
   const who: StepRow = {
     label: me === undefined ? s.unknownMember : s.youAre(me),
@@ -73,10 +199,11 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
   };
   return (
     <>
-      <RowGroup id="more-access" heading={t.screens.more.accessHeading}>
+      <RowGroup id="more-access" heading={m.accessHeading}>
         <li>
           {wide ? (
-            <NavRow to={WHO_PAGE} {...who} />
+            // Beside the More list on a wide window (app/routes.tsx).
+            <NavRow to="/more/who" {...who} />
           ) : (
             <ActionRow
               {...who}
@@ -93,7 +220,7 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
             step('pin', {
               label: t.common.groupPin,
               sub: s.pinSub,
-              value: pinValue,
+              value: pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff,
               Icon: LockIcon,
             })
           )}
@@ -142,5 +269,29 @@ export function GroupSettings({ groupId, memberId, state, accounts }: GroupSetti
         <Open groupId={groupId} returnRef={opener} onClose={() => setSheet(null)} />
       )}
     </>
+  );
+}
+
+/**
+ * Group PIN, link, Leave and Delete as pages (`/more/pin`...): on a wide window they open beside
+ * the More list (features/layout/panels.ts). The same sheet drawn as a page; closing goes to More.
+ */
+export function SheetPage() {
+  const ctx = useExpenseScreenContext();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const back = useRef<HTMLElement | null>(null);
+  const Open = Object.values(MORE_SHEETS).find((sheet) => sheet.path === pathname)?.Sheet;
+  if (ctx === null || Open === undefined) return null;
+  return (
+    <SheetAsPage.Provider value>
+      <Open
+        groupId={ctx.groupId}
+        returnRef={back}
+        onClose={() => {
+          navigate(MORE_PATH, { replace: true }).catch(reportError);
+        }}
+      />
+    </SheetAsPage.Provider>
   );
 }

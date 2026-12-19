@@ -7,14 +7,13 @@ import { LinkPill } from '../../components/LinkPill';
 import { useTask } from '../../features/layout/task';
 import { groupLink, rotateLink, useGroupAccess } from '../../features/security';
 import { t } from '../../i18n';
-import { outcomeMessage } from './PinField';
+import { outcomeMessage } from './PinEntry';
 
 const s = t.security.link;
 
 /**
- * The "Get a new link?" sheet of Settings (D26, board SettingsLink). The new token is made on this device.
- * The old link stops working at once for every device. The new link is shown once here; the
- * member copies it and sends it to the other members.
+ * The "Get a new link?" sheet of Settings (D26, board SettingsLink). The new token is made on this
+ * device; the old link stops working at once for every device. The new link shows once here.
  */
 export function GroupLinkSheet(props: {
   groupId: string;

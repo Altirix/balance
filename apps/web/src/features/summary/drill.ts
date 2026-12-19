@@ -15,12 +15,10 @@ import {
   type RangeKey,
 } from './dates';
 
-/**
- * What the Summary shows (gaps 86, 95): a period from the control, a custom range, or a month,
- * week or day opened from it. Opened views stack, so Back returns to the one before.
- */
+// What the Summary shows (gaps 86, 95): a period from the control, a custom range, or a month,
+// week or day opened from it. Opened views stack, so Back returns to the one before.
 const PRESET_KEYS = ['thisMonth', 'thisYear', 'all'] as const satisfies readonly RangeKey[];
-export type PresetKey = (typeof PRESET_KEYS)[number];
+type PresetKey = (typeof PRESET_KEYS)[number];
 
 export const isPresetKey = (key: RangeKey): key is PresetKey =>
   PRESET_KEYS.some((preset) => preset === key);
@@ -43,11 +41,7 @@ export function askedView(routerState: unknown): SummaryView | undefined {
   return asked.success ? asked.data.open : undefined;
 }
 
-/**
- * The layout of a view: `days` is the day grid (a month, or a custom range up to two months),
- * `months` the month bars (a year, all time, a longer custom range), `week` seven day bars, `day`
- * the day's expenses.
- */
+/** `days`: the day grid; `months`: month bars; `week`: seven day bars; `day`: its expenses. */
 export type ViewShape = 'days' | 'months' | 'week' | 'day';
 
 /** A custom range up to this many days shows the day grid; a longer one shows months. */
@@ -86,51 +80,44 @@ export function formatSpan(from: string, to: string): string {
   return `${dayOfMonth(from)} – ${formatDate(to)}`;
 }
 
-/** A span without its year: "1 – 7 Jun", "29 Jun – 5 Jul". */
-function spanShort(from: string, to: string): string {
-  const start = from.slice(0, 7) === to.slice(0, 7) ? dayOfMonth(from) : formatDayMonth(from);
-  return `${start} – ${formatDayMonth(to)}`;
-}
+/** How a view names itself: long in the header pill, short in the breadcrumb (gap 98, C2). */
+const NAMES = {
+  header: {
+    month: formatMonth,
+    day: (date: string) => `${formatWeekday(date)} ${formatDate(date)}`,
+    span: formatSpan,
+  },
+  crumb: {
+    month: formatMonthShort,
+    day: (date: string) => `${formatWeekday(date)} ${dayOfMonth(date)}`,
+    span: (from: string, to: string) =>
+      `${from.slice(0, 7) === to.slice(0, 7) ? dayOfMonth(from) : formatDayMonth(from)} – ${formatDayMonth(to)}`,
+  },
+};
 
-/** A preset's name: "All time", "2026", or its month through `month`. */
-function presetName(key: PresetKey, today: string, month: (m: string) => string): string {
-  if (key === 'all') return t.summary.ranges.allTime;
-  return key === 'thisYear' ? today.slice(0, 4) : month(today.slice(0, 7));
-}
-
-/** The view in the header pill: "Jun 2026", "2026", "All time", "1 – 7 Jun 2026", "Mon 8 Jun 2026". */
-export function headerOf(view: SummaryView, today: string): string {
+function nameOf(names: (typeof NAMES)['header'], view: SummaryView, today: string): string {
   switch (view.kind) {
     case 'preset':
-      return presetName(view.key, today, formatMonth);
+      if (view.key === 'all') return t.summary.ranges.allTime;
+      return view.key === 'thisYear' ? today.slice(0, 4) : names.month(today.slice(0, 7));
     case 'month':
-      return formatMonth(view.month);
+      return names.month(view.month);
     case 'day':
-      return `${formatWeekday(view.date)} ${formatDate(view.date)}`;
+      return names.day(view.date);
     default:
-      return formatSpan(view.from, view.to);
+      return names.span(view.from, view.to);
   }
 }
 
-/** A step of the breadcrumb on an opened view (gap 98, C2): "2026", "Jun", "8 – 14 Jun", "Mon 8". */
-export function crumbOf(view: SummaryView, today: string): string {
-  switch (view.kind) {
-    case 'preset':
-      return presetName(view.key, today, formatMonthShort);
-    case 'month':
-      return formatMonthShort(view.month);
-    case 'day':
-      return `${formatWeekday(view.date)} ${dayOfMonth(view.date)}`;
-    default:
-      return spanShort(view.from, view.to);
-  }
-}
+/** The header pill: "Jun 2026", "2026", "All time", "1 – 7 Jun 2026", "Mon 8 Jun 2026". */
+export const headerOf = (view: SummaryView, today: string) => nameOf(NAMES.header, view, today);
+/** A breadcrumb step: "2026", "Jun", "8 – 14 Jun", "Mon 8". */
+export const crumbOf = (view: SummaryView, today: string) => nameOf(NAMES.crumb, view, today);
 
 /**
  * The budgets that apply to a view (budgets are monthly, user 13 Dec): `months` times the monthly
- * budget, and the words that end the note. A month or a range inside one month: that month
- * ("this month", "in May"). This year: 12 months ("a year"). All time, a week, a day, or a range
- * over several months: none.
+ * budget, and the words that end the note. A month or a range inside one: that month. This year:
+ * 12 months. All time, a week, a day, or a range over several months: none.
  */
 export interface BudgetScope {
   period: string;
@@ -148,7 +135,7 @@ export function budgetScopeOf(view: SummaryView, today: string): BudgetScope | n
   return { period, months: 1 };
 }
 
-/** The custom range a tap on Custom starts with: the 1st of this month to today. */
+/** What a tap on Custom starts with: the 1st of this month to today. */
 export function defaultCustom(today: string): SummaryView {
   return { kind: 'custom', from: `${today.slice(0, 7)}-01`, to: today };
 }

@@ -2,6 +2,7 @@ import {
   budgetProgress,
   budgetReport,
   currencyExponent,
+  summarize,
   type BudgetLine,
   type CategorySpend,
   type MonthSpend,
@@ -17,17 +18,27 @@ import type { BudgetScope, ViewShape } from './drill';
 
 /** Categories the By category card shows before "All N categories" (gap 69). */
 export const TOP_CATEGORIES = 5;
-
 /** A budget is "near" from this share of it on (gap 85: amber bar). */
 const BUDGET_NEAR_PERCENT = 90;
-
 /** By month shows this many months up to the last one, then "Show Jan – Jun" (gap 94). */
 const RECENT_MONTHS = 6;
 
 type Money = (amount: number, currency: string) => string;
 type State = Pick<ProjectionState, 'categories' | 'budgets'>;
 
-/** "€72", "€1,180": an amount rounded to whole units, for averages and bar labels. */
+// A state is replaced, never changed: each summary is worked out once per state and range.
+const summaries = new WeakMap<ProjectionState, Map<string, Summary>>();
+
+export function summaryOf(state: ProjectionState, range: SummaryRange): Summary {
+  const key = `${range.from ?? ''}/${range.to ?? ''}`;
+  const byRange = summaries.get(state) ?? new Map<string, Summary>();
+  summaries.set(state, byRange);
+  const summary = byRange.get(key) ?? summarize(state, range);
+  byRange.set(key, summary);
+  return summary;
+}
+
+/** "€72", "€1,180": rounded to whole units, for averages and bar labels. */
 export const formatWhole: Money = (amount, currency) => {
   const unit = 10 ** currencyExponent(currency);
   return formatAmount(Math.round(amount / unit) * unit, currency).replace(/\.\d+$/, '');
@@ -43,11 +54,12 @@ export function formatWholePercent(hundredths: number): string {
 const barOf = (total: number, scale: number) =>
   scale > 0 ? Math.min(100, (Math.max(0, total) / scale) * 100) : 0;
 
+const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+
 /**
- * The line under the total (boards Summaries, SummaryWeekOpened, SummaryCustom, SummaryDayOpened):
- * "23 expenses over 9 days, €72 a day" for a month (first to last day with spending), "16 expenses
- * over 7 days, €63 a day" for a week or a custom range with `whole` (all its days), "168 expenses
- * over 6 months" for months, "4 expenses" for a day.
+ * The line under the total: "23 expenses over 9 days, €72 a day" for a month (first to last day
+ * with spending), a week or custom range with `whole` counts all its days, "168 expenses over 6
+ * months" for months, "4 expenses" for a day.
  */
 export function spanLine(
   result: Summary,
@@ -63,7 +75,7 @@ export function spanLine(
     return { text: count, perDay: null };
   }
   if (shape === 'months') {
-    return { text: s.overMonths(count, monthsIn(first, last)), perDay: null };
+    return { text: s.overMonths(count, monthIndex(last) - monthIndex(first) + 1), perDay: null };
   }
   const days =
     whole && range.from !== null && range.to !== null
@@ -75,14 +87,6 @@ export function spanLine(
   };
 }
 
-function monthsIn(from: string, to: string): number {
-  const index = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
-  return index(to) - index(from) + 1;
-}
-
-/** Where a budgeted category stands: under, near (90% or more) or over its budget (gap 85). */
-type BudgetLevel = 'under' | 'near' | 'over';
-
 export interface CategoryRow {
   id: string;
   name: string;
@@ -93,16 +97,15 @@ export interface CategoryRow {
   share: string | null;
   /** Bar length in percent: of the largest category, or of the budget. */
   bar: number;
-  budget: { level: BudgetLevel; note: string } | null;
+  budget: { level: 'under' | 'near' | 'over'; note: string } | null;
   subcategories: readonly CategoryRow[];
 }
 
-/** A budget over the view's months: its level, the note, "of €300" and the total. */
+/** A budget over the view's months: its level and note, "of €300", and the budget total. */
 function budgetOf(line: BudgetLine, currency: string, scope: BudgetScope) {
   const b = t.summary.budget;
   const progress = budgetProgress(line.amount * scope.months, line.spent);
   const near = progress.percent >= BUDGET_NEAR_PERCENT * 100;
-  const level: BudgetLevel = progress.over ? 'over' : near ? 'near' : 'under';
   const of = formatWhole(progress.amount, currency);
   // Over a year the amounts are whole, as everywhere on the year view (board SummaryYear).
   const money = scope.months > 1 ? formatWhole : formatAmount;
@@ -113,13 +116,11 @@ function budgetOf(line: BudgetLine, currency: string, scope: BudgetScope) {
     scope.months > 1
       ? b.yearNote(formatWhole(line.amount, currency), scope.months, rest)
       : b.note(of, scope.period, rest);
-  return { budget: { level, note }, of, total: progress.amount };
+  const level = progress.over ? 'over' : near ? 'near' : 'under';
+  return { budget: { level, note } satisfies CategoryRow['budget'], of, total: progress.amount };
 }
 
-/**
- * The "Whole group" row at the top of By category (gap 83, board SummaryBudgets): the group budget
- * of the month, or null when there is none or the period has no budget scope.
- */
+/** The "Whole group" row at the top of By category (gap 83): null without a group budget. */
 export function groupBudgetRow(
   state: State,
   result: Summary,
@@ -142,10 +143,9 @@ export function groupBudgetRow(
 }
 
 /**
- * The rows of the By category card. `scope` says which budgets apply (a month, or a year at 12 ×
- * monthly), null for none. A budgeted category shows "€279.20 of €300", a bar measured against
- * the budget and a note; the others are measured against the largest category (a sub-category
- * against its parent). A year or all time shows whole amounts (board SummaryYear).
+ * The rows of By category. A budgeted category (per `scope`) shows "€279.20 of €300" and a bar
+ * against its budget; the others are measured against the largest category, a sub-category
+ * against its parent. `whole` shows whole amounts (year and all time, board SummaryYear).
  */
 export function categoryRows(
   state: State,
@@ -183,7 +183,7 @@ export function categoryRows(
   }));
 }
 
-export interface MonthRow {
+interface MonthRow {
   month: string;
   label: string;
   /** Whole amount. */
@@ -192,17 +192,15 @@ export interface MonthRow {
   bar: number;
 }
 
-/** The By month card: the recent rows, and the older ones behind "Show Jan – Jun". */
+/** By month: the recent rows, and the older ones behind "Show Jan – Jun". */
 export interface MonthBarsModel {
   recent: MonthRow[];
   older: MonthRow[];
 }
 
 /**
- * The rows of the By month card (boards SummaryYearCompact, SummaryYearExpanded): each month with
- * spending from the start of the range (or the first month with spending) to the month of
- * `today`, or the end of the range if earlier. The last `RECENT_MONTHS` months of that span show
- * first; months before them wait behind a button.
+ * Each month with spending from the start of the range (or the first such month) to the end of
+ * the range or this month, whichever is earlier. The last `RECENT_MONTHS` show first.
  */
 export function monthBars(
   byMonth: readonly MonthSpend[],

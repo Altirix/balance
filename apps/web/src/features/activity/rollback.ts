@@ -41,7 +41,6 @@ import {
 } from './lines';
 
 const u = t.activity.undo;
-const MemberPeriods = z.array(MemberPeriod);
 const none = t.common.none;
 
 /** One row of the before and after table. */
@@ -51,23 +50,21 @@ export interface ChangeRow {
   after: string;
 }
 
-/** One line of "Balances after undo". */
+/** One line of "Balances after undo": "Ana: +£10.00". */
 interface EffectRow {
   memberId: string;
   name: string;
-  /** Signed money, "+£10.00". */
   amount: string;
   text: string;
 }
 
-/** A rollback that the member can confirm: the plan plus the words for the confirm step. */
+/** A rollback the member can confirm: the plan and the words of the confirm step. */
 export interface PreparedRollback {
-  /** ID of the event that Confirm sends. The preview was made with it. */
+  /** ID of the event that Confirm sends; the preview was made with it. */
   eventId: string;
   plan: RollbackPlan;
-  /** Name of the entity, for the sentence. */
   name: string;
-  /** Date of the version that comes back, in the group time zone, "3 May". */
+  /** Date of the version that comes back, in the group time zone, "3 May"; '' when unknown. */
   versionDate: string;
   rows: ChangeRow[];
   effects: EffectRow[];
@@ -84,13 +81,14 @@ interface FieldEnv {
   side: 'now' | 'after';
 }
 
-/** How the before and after table names and words one field. */
+/** How the before and after table names and words one field; defaults are the diff lines'. */
 interface RollbackField {
-  /** Default: the field label of the diff lines. */
   label?: string;
-  /** Default: the plain value rules, or "current details" for a structure. */
   text?: (value: unknown, env: FieldEnv) => string;
 }
+
+const isMoneyLine = (x: unknown): x is { member_id: string; amount: number } =>
+  isData(x) && typeof x.member_id === 'string' && typeof x.amount === 'number';
 
 /** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
 function moneyList(value: unknown, env: FieldEnv): string {
@@ -101,13 +99,9 @@ function moneyList(value: unknown, env: FieldEnv): string {
     .join(', ');
 }
 
-/** A line of a shares or payers list. */
-const isMoneyLine = (x: unknown): x is { member_id: string; amount: number } =>
-  isData(x) && typeof x.member_id === 'string' && typeof x.amount === 'number';
-
 const METHODS: Readonly<Record<string, string>> = t.expenses.methods;
 
-/** The split method of a `split` value, or undefined when it has none this version knows. */
+/** The split method of a `split` value this version knows. */
 function methodOf(split: unknown): string | undefined {
   const method = isData(split) ? split.method : undefined;
   return typeof method === 'string' && Object.hasOwn(METHODS, method) ? method : undefined;
@@ -122,13 +116,12 @@ function splitText(value: unknown, env: FieldEnv): string {
   return env.side === 'now' ? u.sameMethodNow(name) : u.sameMethodAfter(name);
 }
 
-const count =
-  (words: (n: number) => string) =>
-  (value: unknown): string =>
-    Array.isArray(value) ? words(value.length) : none;
-
+const count = (words: (n: number) => string) => (value: unknown) =>
+  Array.isArray(value) ? words(value.length) : none;
 const category = (value: unknown, env: FieldEnv) =>
   typeof value === 'string' ? categoryName(env.ctx, value) : none;
+const money = (pick: (env: FieldEnv) => string) => (value: unknown, env: FieldEnv) =>
+  typeof value === 'number' ? formatAmount(value, pick(env)) : none;
 
 const STATUS_WORDS = {
   deleted: t.common.deleted,
@@ -136,24 +129,20 @@ const STATUS_WORDS = {
   paused: t.common.paused,
 };
 
-/** A status flag: its state when set, active when not. */
-const statusFields = Object.fromEntries(
-  Object.entries(STATUS_FLAGS).map(([flag, state]) => [
-    flag,
-    {
-      label: t.common.status,
-      text: (v: unknown) => (v === true ? STATUS_WORDS[state] : t.common.active),
-    },
-  ]),
-);
-
 /** Fields that need more than a plain label and value. */
 const ROLLBACK_FIELDS: Record<string, RollbackField> = {
-  ...statusFields,
-  amount: { text: (v, env) => (typeof v === 'number' ? formatAmount(v, env.currency) : none) },
-  base_amount: {
-    text: (v, env) => (typeof v === 'number' ? formatAmount(v, env.baseCurrency) : none),
-  },
+  // A status flag: its state when set, active when not.
+  ...Object.fromEntries(
+    Object.entries(STATUS_FLAGS).map(([flag, state]) => [
+      flag,
+      {
+        label: t.common.status,
+        text: (v: unknown) => (v === true ? STATUS_WORDS[state] : t.common.active),
+      },
+    ]),
+  ),
+  amount: { text: money((env) => env.currency) },
+  base_amount: { text: money((env) => env.baseCurrency) },
   payers: { label: t.common.paidBy, text: moneyList },
   shares: { label: t.common.shares, text: moneyList },
   split: { label: t.common.split, text: splitText },
@@ -162,7 +151,7 @@ const ROLLBACK_FIELDS: Record<string, RollbackField> = {
   periods: {
     label: t.activity.diff.labels.periods,
     text: (v, env) => {
-      const periods = MemberPeriods.safeParse(v);
+      const periods = z.array(MemberPeriod).safeParse(v);
       return periods.success ? periodsText(env.ctx, periods.data) : none;
     },
   },
@@ -179,7 +168,7 @@ const ROLLBACK_FIELDS: Record<string, RollbackField> = {
 const fieldOf = (field: string): RollbackField =>
   (Object.hasOwn(ROLLBACK_FIELDS, field) ? ROLLBACK_FIELDS[field] : undefined) ?? {};
 
-/** Words for one changed field. `side` picks the record whose context (currency) applies. */
+/** Words for one changed field, in the context (currency) of `record`. */
 function fieldText(
   change: FieldChange,
   record: EntityRecord,
@@ -197,14 +186,14 @@ function fieldText(
     const baseCurrency = groupCurrency ?? currency;
     return text(value, { ctx, currency, baseCurrency, otherData: dataOf(other), side });
   }
-  const plain = showValue(change.field, value, data, ctx);
-  if (plain !== null) return plain;
-  return side === 'now' ? u.detailsNow : u.detailsAfter;
+  return (
+    showValue(change.field, value, data, ctx) ?? (side === 'now' ? u.detailsNow : u.detailsAfter)
+  );
 }
 
 /**
- * Rows for changed fields of one entity: `now` from `before`, `after` from `after`. Also used by
- * the conflict notice, which shows the value now and the value of the other version (D07).
+ * Rows for the changed fields of one entity: `now` from `before`, `after` from `after`. The
+ * conflict notice shows the value now and of the other version with it too (D07).
  */
 export function fieldRows(
   before: EntityRecord,
@@ -228,7 +217,7 @@ export function fieldRows(
     }));
 }
 
-/** "Ana: +£10.00" for each member whose balance changes. */
+/** "Ana: +£10.00" for each member whose balance changes, in base minor units. */
 function effectRows(state: ProjectionState, changes: Iterable<[string, number]>): EffectRow[] {
   const base = state.group?.data.base_currency ?? 'GBP';
   return [...changes]
@@ -240,18 +229,19 @@ function effectRows(state: ProjectionState, changes: Iterable<[string, number]>)
     });
 }
 
-/** How each member's balance moves from `before` to `after`, in base minor units. */
-function balanceChanges(before: ProjectionState, after: ProjectionState): [string, number][] {
+/** The effect rows of moving from `state` to `after`. */
+function effectsOf(state: ProjectionState, after: ProjectionState): EffectRow[] {
   const next = computeBalances(after);
-  return [...computeBalances(before)].map(([memberId, was]) => [
+  const changes = [...computeBalances(state)].map(([memberId, was]): [string, number] => [
     memberId,
     (next.get(memberId) ?? 0) - was,
   ]);
+  return effectRows(state, changes);
 }
 
 /**
  * Plans the rollback to `target` on the optimistic state (confirmed plus pending) and words it
- * for the confirm step. Null when the core refuses it (the state changed since the feed was built).
+ * for the confirm step. Null when core refuses it (the state changed since the feed was built).
  */
 export function prepareRollback(
   state: ProjectionState,
@@ -283,7 +273,7 @@ export function prepareRollback(
   };
 }
 
-/** Prepares "Restore other version" for a conflict: the one-step undo of the entity. */
+/** "Restore other version" of a conflict: the one-step undo of the entity. */
 export function prepareRestoreOther(
   state: ProjectionState,
   entityId: string,
@@ -303,54 +293,77 @@ interface UndoBody {
   payload: unknown;
 }
 
-/** An undo event by `author`, or by a stand-in member for a preview. */
-function undoEvent(author: EventAuthor, body: UndoBody): ClientEvent {
-  const envelope = buildEnvelope(author, body.entity_id, body.base_version);
-  return ClientEvent.parse({ ...envelope, ...body });
-}
+const undoEvent = (author: EventAuthor, body: UndoBody): ClientEvent =>
+  ClientEvent.parse({ ...buildEnvelope(author, body.entity_id, body.base_version), ...body });
 
-/** Puts an undo in the outbox. Works offline; the event must fit the current state first. */
-function sendUndo(who: Who, body: UndoBody, db: BalanceDb): Promise<ClientEvent> {
-  return queueEvent(
+/** A stand-in author for previews. */
+const previewAuthor = (groupId: string): EventAuthor => ({
+  groupId,
+  deviceId: 'preview-device',
+  authorMemberId: newId(),
+});
+
+/**
+ * Queues undo events in order. Works offline: the first must fit the current state, the rest
+ * follow from the same device.
+ */
+async function sendUndos(
+  who: Who,
+  bodies: readonly UndoBody[],
+  db: BalanceDb,
+): Promise<ClientEvent> {
+  const [first, ...rest] = bodies;
+  if (first === undefined) throw new Error('Nothing to undo');
+  const sent = await queueEvent(
     who,
-    (deviceId) => undoEvent({ groupId: who.groupId, deviceId, authorMemberId: who.memberId }, body),
+    (deviceId) =>
+      undoEvent({ groupId: who.groupId, deviceId, authorMemberId: who.memberId }, first),
     db,
   );
+  if (rest.length > 0) {
+    const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
+    await appendToOutbox(
+      db,
+      who.groupId,
+      rest.map((body) => undoEvent(author, body)),
+    );
+    await refreshPendingCount(db);
+  }
+  return sent;
 }
 
-/** Puts the planned `entity.rolled_back` in the outbox. */
 export function submitRollback(
   who: Who,
   prepared: PreparedRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return sendUndo(who, { ...prepared.plan.event, id: prepared.eventId }, db);
+  return sendUndos(who, [{ ...prepared.plan.event, id: prepared.eventId }], db);
 }
 
 /** What "Undo import" shows before it asks: counts, edited items, and the new balances. */
 export interface PreparedBatchRollback {
-  /** ID of the event that Confirm sends. The preview was made with it. */
+  /** ID of the event that Confirm sends; the preview was made with it. */
   eventId: string;
   batchId: string;
   /** Version of the batch record: the `base_version` of the event. */
   version: number;
-  /** True for a backup restore: the undo also brings back what the restore replaced. */
+  /** A backup restore: the undo also brings back what the restore replaced. */
   restore: boolean;
   expenses: number;
   payments: number;
-  /** Members that the import added. They are archived, never deleted (D14). */
+  /** Members the import added. They are archived, never deleted (D14). */
   members: number;
   /** Expenses and payments of the group that the undo brings back (a backup restore). */
   backExpenses: number;
   backPayments: number;
   /** The rollbacks after `batch.rolled_back`, in the order they are sent. */
   steps: UndoBody[];
-  /** Names of items that were edited after the import. They are removed too. */
+  /** Items edited after the import. They are removed too. */
   edited: string[];
   effects: EffectRow[];
 }
 
-const batchUndoBody = (eventId: string, batchId: string, version: number): UndoBody => ({
+const batchUndoBody = ({ eventId, batchId, version }: PreparedBatchRollback): UndoBody => ({
   id: eventId,
   entity_id: batchId,
   base_version: version,
@@ -363,7 +376,7 @@ const batchUndoBody = (eventId: string, batchId: string, version: number): UndoB
 interface Touched {
   entityId: string;
   entityType: EntityType;
-  /** Version that the restore's first event on this entity replaced, or null when it made it. */
+  /** The version the restore's first event on it replaced, or null when the restore made it. */
   earlier: Revision | null;
   /** Position of that first event in the commit's list: undo goes in reverse. */
   order: number;
@@ -371,64 +384,52 @@ interface Touched {
 
 /**
  * The group's own entities that a backup restore changed outside its batch (`replaced` of the
- * commit), with the version each had before. Entities the batch created are left out: the
- * `batch.rolled_back` retires them.
+ * commit), last first. Entities the batch created are left out: `batch.rolled_back` retires them.
  */
 function touchedByRestore(state: ProjectionState, batch: BatchRecord): Touched[] {
-  const replaced = batch.data?.replaced ?? [];
-  const order = new Map<string, number>(replaced.map((id, i) => [id, i]));
+  const order = new Map<string, number>((batch.data?.replaced ?? []).map((id, i) => [id, i]));
   const own = new Set(batch.entities.map((ref) => ref.id));
-  const touched: Touched[] = [];
-  for (const [entityId, revisions] of Object.entries(state.history)) {
-    if (own.has(entityId)) continue;
-    const first = revisions.findIndex((r) => order.has(r.record.lastEventId));
-    const at = revisions[first];
-    const entityType = entityTypeFrom(at?.eventType.split('.')[0] ?? '');
-    if (at === undefined || entityType === null) continue;
-    const earlier = revisions.slice(0, first).findLast((r) => r.direct) ?? null;
-    touched.push({
-      entityId,
-      entityType,
-      earlier,
-      order: order.get(at.record.lastEventId) ?? first,
-    });
-  }
-  return touched.sort((a, b) => b.order - a.order);
+  return Object.entries(state.history)
+    .flatMap(([entityId, revisions]) => {
+      const first = revisions.findIndex((r) => order.has(r.record.lastEventId));
+      const at = revisions[first];
+      const entityType = entityTypeFrom(at?.eventType.split('.')[0] ?? '');
+      if (own.has(entityId) || at === undefined || entityType === null) return [];
+      const earlier = revisions.slice(0, first).findLast((r) => r.direct) ?? null;
+      return [{ entityId, entityType, earlier, order: order.get(at.record.lastEventId) ?? first }];
+    })
+    .sort((a, b) => b.order - a.order);
 }
 
 /** The undo of one touched entity on `state`: a rollback, a cleared budget, or nothing. */
-function undoTouched(state: ProjectionState, t: Touched): UndoBody | null {
+function undoTouched(state: ProjectionState, touched: Touched): UndoBody | null {
   const id = newId();
-  if (t.earlier !== null) {
-    const target: RollbackTarget = {
-      id: t.earlier.record.lastEventId,
-      entity_type: t.entityType,
-      entity_id: t.entityId,
-    };
+  const { entityId, entityType, earlier } = touched;
+  if (earlier !== null) {
+    const target = { id: earlier.record.lastEventId, entity_type: entityType, entity_id: entityId };
     try {
       return { ...planRollback(state, target, { eventId: id }).event, id };
     } catch {
       return null; // Already back as it was, or changed so that it can no longer go back.
     }
   }
-  const budget = t.entityType === 'budget' ? state.budgets[t.entityId] : undefined;
+  const budget = entityType === 'budget' ? state.budgets[entityId] : undefined;
   if (budget === undefined || budget.cleared) return null;
+  const type = 'budget.cleared';
   return {
     id,
-    entity_id: t.entityId,
+    entity_id: entityId,
     base_version: budget.version,
-    type: 'budget.cleared',
+    type,
     entity_type: 'budget',
     payload: {},
   };
 }
 
 /**
- * Plans `batch.rolled_back` for one import on the optimistic state (confirmed plus pending), and
- * words it for the confirm step. For a backup restore, the rollbacks that bring back the group's
- * own data follow, each planned on the state the earlier ones leave. Null when the batch is
- * unknown or already rolled back. The balance effect is the difference of the balances before
- * and after every planned event.
+ * Plans `batch.rolled_back` for one import on the optimistic state, and words it. For a backup
+ * restore, the rollbacks that bring back the group's own data follow, each planned on the state
+ * the earlier ones leave. Null when the batch is unknown or already rolled back.
  */
 export function prepareBatchRollback(
   state: ProjectionState,
@@ -437,43 +438,43 @@ export function prepareBatchRollback(
 ): PreparedBatchRollback | null {
   const batch = state.batches[batchId];
   if (batch === undefined || batch.rolledBack || state.groupId === null) return null;
-  const eventId = newId();
-  const author = { groupId: state.groupId, deviceId: 'preview-device', authorMemberId: newId() };
-  let view = applyPending(state, [
-    undoEvent(author, batchUndoBody(eventId, batchId, batch.version)),
-  ]);
-  if (view.failed.length > 0) return null;
-  const steps: UndoBody[] = [];
-  for (const touched of touchedByRestore(state, batch)) {
-    const body = undoTouched(view.state, touched);
-    if (body === null) continue;
-    const next = applyPending(view.state, [undoEvent(author, body)]);
-    if (next.failed.length > 0) continue;
-    steps.push(body);
-    view = next;
-  }
-  const ctx: LineContext = { state, today: dateInZone(timeZone) };
-  const edited = entitiesEditedAfterBatch(state, batchId).map((ref) => {
-    const record = getRecord(state, ref.type, ref.id);
-    const label = record === undefined ? '' : entityLabel(ref.type, record, ctx);
-    return label || t.common.anItem;
-  });
-  const changes = balanceChanges(state, view.state);
+  const author = previewAuthor(state.groupId);
   const countOf = (type: string) => batch.entities.filter((ref) => ref.type === type).length;
-  const backOf = (type: string) => steps.filter((step) => step.entity_type === type).length;
-  return {
-    eventId,
+  const prepared: PreparedBatchRollback = {
+    eventId: newId(),
     batchId,
     version: batch.version,
     restore: batch.data?.source === 'backup',
     expenses: countOf('expense'),
     payments: countOf('settlement'),
     members: countOf('member'),
+    backExpenses: 0,
+    backPayments: 0,
+    steps: [],
+    edited: [],
+    effects: [],
+  };
+  let view = applyPending(state, [undoEvent(author, batchUndoBody(prepared))]);
+  if (view.failed.length > 0) return null;
+  for (const touched of touchedByRestore(state, batch)) {
+    const body = undoTouched(view.state, touched);
+    const next = body && applyPending(view.state, [undoEvent(author, body)]);
+    if (body === null || next === null || next.failed.length > 0) continue;
+    prepared.steps.push(body);
+    view = next;
+  }
+  const ctx: LineContext = { state, today: dateInZone(timeZone) };
+  const backOf = (type: string) =>
+    prepared.steps.filter((step) => step.entity_type === type).length;
+  return {
+    ...prepared,
     backExpenses: backOf('expense'),
     backPayments: backOf('settlement'),
-    steps,
-    edited,
-    effects: effectRows(state, changes),
+    edited: entitiesEditedAfterBatch(state, batchId).map((ref) => {
+      const record = getRecord(state, ref.type, ref.id);
+      return (record && entityLabel(ref.type, record, ctx)) || t.common.anItem;
+    }),
+    effects: effectsOf(state, view.state),
   };
 }
 
@@ -482,51 +483,27 @@ export function batchRollbackEvents(
   author: EventAuthor,
   prepared: PreparedBatchRollback,
 ): ClientEvent[] {
-  return [
-    batchUndoBody(prepared.eventId, prepared.batchId, prepared.version),
-    ...prepared.steps,
-  ].map((body) => undoEvent(author, body));
+  return [batchUndoBody(prepared), ...prepared.steps].map((body) => undoEvent(author, body));
 }
 
-/** Puts `batch.rolled_back` in the outbox, then the rollbacks of a backup restore. */
-export async function submitBatchRollback(
+export function submitBatchRollback(
   who: Who,
   prepared: PreparedBatchRollback,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  const sent = await sendUndo(
-    who,
-    batchUndoBody(prepared.eventId, prepared.batchId, prepared.version),
-    db,
-  );
-  if (prepared.steps.length > 0) {
-    const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
-    await appendToOutbox(db, who.groupId, batchRollbackEvents(author, prepared).slice(1));
-    await refreshPendingCount(db);
-  }
-  return sent;
+  return sendUndos(who, [batchUndoBody(prepared), ...prepared.steps], db);
 }
 
 /** The undo of a change that made an item: it deletes the item (an expense with its refunds). */
 export interface PreparedRemoval {
   entityType: RemovableType;
-  /** Name of the item, for the sentence. */
   name: string;
   /** Live refunds of an expense that go with it. */
   refunds: number;
-  /** The deletes, in the order they are sent: refunds first (I29). */
+  /** The deletes in the order they are sent: refunds first (I29). */
   steps: UndoBody[];
   effects: EffectRow[];
 }
-
-const deleteBody = (type: RemovableType, record: EntityRecord): UndoBody => ({
-  id: newId(),
-  entity_id: record.id,
-  base_version: record.version,
-  type: `${type}.deleted`,
-  entity_type: type,
-  payload: {},
-});
 
 /**
  * Plans the delete of a new expense, payment or recurring bill on the optimistic state, with the
@@ -541,8 +518,16 @@ export function prepareRemoval(
   const record = getRecord(state, entityType, entityId);
   if (record === undefined || record.deleted || state.groupId === null) return null;
   const refunds = entityType === 'expense' ? liveRefunds(state, entityId) : [];
-  const steps = [...refunds, record].map((r) => deleteBody(entityType, r));
-  const author = { groupId: state.groupId, deviceId: 'preview-device', authorMemberId: newId() };
+  const deleteOf = (r: EntityRecord): UndoBody => ({
+    id: newId(),
+    entity_id: r.id,
+    base_version: r.version,
+    type: `${entityType}.deleted`,
+    entity_type: entityType,
+    payload: {},
+  });
+  const steps = [...refunds, record].map(deleteOf);
+  const author = previewAuthor(state.groupId);
   const view = applyPending(
     state,
     steps.map((body) => undoEvent(author, body)),
@@ -554,27 +539,14 @@ export function prepareRemoval(
     name: entityLabel(entityType, record, ctx) || t.common.anItem,
     refunds: refunds.length,
     steps,
-    effects: effectRows(state, balanceChanges(state, view.state)),
+    effects: effectsOf(state, view.state),
   };
 }
 
-/** Puts the planned deletes in the outbox. Works offline. */
-export async function submitRemoval(
+export function submitRemoval(
   who: Who,
   prepared: PreparedRemoval,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  const [first, ...rest] = prepared.steps;
-  if (first === undefined) throw new Error('Nothing to delete');
-  const sent = await sendUndo(who, first, db);
-  if (rest.length > 0) {
-    const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
-    await appendToOutbox(
-      db,
-      who.groupId,
-      rest.map((body) => undoEvent(author, body)),
-    );
-    await refreshPendingCount(db);
-  }
-  return sent;
+  return sendUndos(who, prepared.steps, db);
 }

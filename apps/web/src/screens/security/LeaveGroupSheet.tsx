@@ -7,10 +7,7 @@ import { t } from '../../i18n';
 
 const s = t.security.leave;
 
-/**
- * "Leave group on this device" (security review F11, board SettingsLeave): the confirm sheet says how many changes
- * would be lost because the server does not have them yet.
- */
+/** "Leave group on this device" (F11, board SettingsLeave), with the changes it would lose. */
 export function LeaveGroupSheet(props: {
   groupId: string;
   returnRef: RefObject<HTMLElement | null>;

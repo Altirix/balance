@@ -234,6 +234,11 @@
       "count": 1
     }
   },
+  "apps/web/src/features/expenses/list-model.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
   "apps/web/src/features/export/json.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 2
@@ -340,11 +345,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/account/Sso.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/activity/Activity.tsx": {
     "no-restricted-imports": {
       "count": 3
@@ -355,7 +355,7 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/activity/DeletedItem.tsx": {
+  "apps/web/src/screens/activity/DeletedView.tsx": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -448,11 +448,6 @@
       "count": 2
     }
   },
-  "apps/web/src/screens/expenses/ChargeSheet.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/expenses/DeleteAction.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -471,11 +466,6 @@
   "apps/web/src/screens/expenses/ExpenseRefund.tsx": {
     "no-restricted-imports": {
       "count": 1
-    }
-  },
-  "apps/web/src/screens/expenses/ExpensesList.tsx": {
-    "no-restricted-imports": {
-      "count": 3
     }
   },
   "apps/web/src/screens/expenses/FilterSheets.tsx": {
@@ -516,11 +506,6 @@
       "count": 2
     }
   },
-  "apps/web/src/screens/members/AccountSection.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/members/MemberDetail.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -536,29 +521,9 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/members/SecurityLog.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/members/UkBankFields.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/members/UseForRows.tsx": {
-    "react-risk/no-prop-drilling": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/pay/Pay.tsx": {
     "no-restricted-imports": {
       "count": 2
-    }
-  },
-  "apps/web/src/screens/pay/PayWays.tsx": {
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "apps/web/src/screens/presets/PresetActions.tsx": {
@@ -747,17 +712,12 @@
       "count": 1
     }
   },
+  "apps/web/src/screens/summary/Cards.tsx": {
+    "no-restricted-imports": {
+      "count": 2
+    }
+  },
   "apps/web/src/screens/summary/CategoryBars.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/summary/CustomRange.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/summary/DayExpenses.tsx": {
     "no-restricted-imports": {
       "count": 1
     }
@@ -767,19 +727,9 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/summary/MonthBars.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/summary/Summary.tsx": {
     "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/screens/summary/SummaryCrumbs.tsx": {
-    "no-restricted-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/web/src/screens/who-are-you/WhoAreYou.tsx": {

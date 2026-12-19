@@ -2,17 +2,14 @@ import { type GroupRow, getDb } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
 import { forgetLastCurrency } from '../currency/last';
 import { joinFromPendingLink } from '../../group/join';
-import { buildGroupLink, shareGroupLink, type ShareResult } from '../../group/link';
+import { shareGroupLink } from '../../group/link';
 import { leaveGroupOnDevice } from '../../group/security';
 import { readSession } from '../../group/session';
 
-/*
- * Who may open a group on this device (D01, D03, D26): the group link, its PIN, joining from a
- * link, and leaving. The screens of Settings, the join screen and the PIN screens read and write
- * through here.
- */
+// Who may open a group on this device (D01, D03, D26): its link, its PIN, joining, and leaving.
 
 export { unlockPendingLink } from '../../group/join';
+export { buildGroupLink as groupLink } from '../../group/link';
 export {
   refreshPinState,
   removePin,
@@ -23,35 +20,21 @@ export {
 } from '../../group/security';
 export { useUnsentCount } from '../../group/deleted';
 
-/** The link and PIN of a stored group, or undefined while it loads or once it is gone. */
-export interface GroupAccess {
-  token: string;
-  pinSet: boolean;
+/** The stored row's token and PIN state, live; undefined while it loads or once it is gone. */
+export function useGroupAccess(groupId: string): { token: string; pinSet: boolean } | undefined {
+  return useLiveQuery(async () => {
+    const row = await getDb().groups.get(groupId);
+    return row && { token: row.token, pinSet: row.pin_set === true };
+  }, [groupId]);
 }
 
-async function readAccess(groupId: string): Promise<GroupAccess | undefined> {
-  const row = await getDb().groups.get(groupId);
-  return row === undefined ? undefined : { token: row.token, pinSet: row.pin_set === true };
-}
+/** Undefined while it loads, and for a row from before the PIN state was kept. */
+export const usePinSet = (groupId: string): boolean | undefined =>
+  useLiveQuery(async () => (await getDb().groups.get(groupId))?.pin_set, [groupId]);
 
-/** The link token and PIN state of a group, live. */
-export function useGroupAccess(groupId: string): GroupAccess | undefined {
-  return useLiveQuery(() => readAccess(groupId), [groupId]);
-}
-
-/** The PIN of the group, true or false, or undefined while it loads. */
-export function usePinSet(groupId: string): boolean | undefined {
-  return useLiveQuery(async () => (await getDb().groups.get(groupId))?.pin_set, [groupId]);
-}
-
-/** The link to send to the other members. */
-export const groupLink = (groupId: string, token: string): string => buildGroupLink(groupId, token);
-
-/** Shares the group link with the share sheet, or copies it. */
-export const shareGroup = (
-  group: Pick<GroupRow, 'group_id' | 'token' | 'name'>,
-  message: string,
-): Promise<ShareResult> => shareGroupLink(group.group_id, group.token, group.name, message);
+/** The share sheet, or a copy. */
+export const shareGroup = (group: GroupRow, message: string) =>
+  shareGroupLink(group.group_id, group.token, group.name, message);
 
 /** "Leave group on this device" (F11): the group and its data leave; the server keeps it. */
 export async function leaveGroup(groupId: string): Promise<void> {
@@ -59,14 +42,10 @@ export async function leaveGroup(groupId: string): Promise<void> {
   forgetLastCurrency(groupId);
 }
 
-/** Where the join screen goes next, or why it stays. */
 export type JoinStep =
   { kind: 'go'; to: '/who' | '/group' | '/deleted' } | { kind: 'invalid' | 'unreachable' | 'pin' };
 
-/**
- * Opens the group of the link this device holds (`/g`). With no link, the stored group opens, if
- * there is one.
- */
+/** Opens the group of the link this device holds (`/g`); with no link, the stored group. */
 export async function joinStep(): Promise<JoinStep> {
   const result = await joinFromPendingLink();
   switch (result.kind) {
@@ -75,10 +54,9 @@ export async function joinStep(): Promise<JoinStep> {
     case 'deleted':
       return { kind: 'go', to: '/deleted' };
     case 'no-link': {
-      const session = await readSession();
-      if (session.status === 'ready') return { kind: 'go', to: '/group' };
-      if (session.status === 'no-member') return { kind: 'go', to: '/who' };
-      return { kind: 'invalid' };
+      const { status } = await readSession();
+      if (status === 'ready') return { kind: 'go', to: '/group' };
+      return status === 'no-member' ? { kind: 'go', to: '/who' } : { kind: 'invalid' };
     }
     default:
       return { kind: result.kind };

@@ -11,18 +11,6 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import '../../styles/category-sheet.css';
 
-interface DeleteExpenseSheetProps {
-  groupId: string;
-  memberId: string;
-  state: ProjectionState;
-  record: ExpenseRecord;
-  /** Live refunds that go with the expense. */
-  refundCount: number;
-  today: string;
-  returnRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
-}
-
 /** "Marta, Tiago and Ines" (board EditExpenseDelete). */
 function andList(names: readonly string[]): string {
   return names.length < 2
@@ -35,7 +23,17 @@ function andList(names: readonly string[]): string {
  * the delete moves, its refunds, that Activity can undo it, and one red "Yes, delete it". The ×
  * keeps the expense. A delete takes the live refunds with it, then goes to Expenses.
  */
-export function DeleteExpenseSheet(props: DeleteExpenseSheetProps) {
+export function DeleteExpenseSheet(props: {
+  groupId: string;
+  memberId: string;
+  state: ProjectionState;
+  record: ExpenseRecord;
+  /** Live refunds that go with the expense. */
+  refundCount: number;
+  today: string;
+  returnRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
   const d = t.expenses.detail;
   const navigate = useNavigate();
   const { data } = props.record;

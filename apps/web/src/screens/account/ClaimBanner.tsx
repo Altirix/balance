@@ -8,19 +8,16 @@ import { clearClaim, pendingClaim } from '../../features/account/pending';
 import { signedIn } from '../../features/account/session';
 import { t } from '../../i18n';
 
-interface ClaimBannerProps {
-  group: GroupRow;
-  /** Member names of the group, by ID. */
-  names: Readonly<Record<string, string>>;
-  /** The member is now linked to this device's account. */
-  onClaimed: (memberId: string) => void;
-}
-
 /**
  * A claim link that this device opened for this group (D52): sign in, then claim the member.
- * Renders nothing when there is no claim for this group.
+ * `onClaimed`: the member is now linked to this device's account.
  */
-export function ClaimBanner({ group, names, onClaimed }: ClaimBannerProps) {
+export function ClaimBanner(props: {
+  group: GroupRow;
+  names: Readonly<Record<string, string>>;
+  onClaimed: (memberId: string) => void;
+}) {
+  const { group, names, onClaimed } = props;
   const c = t.account.claim;
   const claim = pendingClaim.use();
   const isSignedIn = signedIn.use();
