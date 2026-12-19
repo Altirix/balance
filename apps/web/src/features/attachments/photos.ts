@@ -326,8 +326,8 @@ export async function retryPhoto(db: BalanceDb, id: string): Promise<void> {
 
 /**
  * Remove a photo. One whose `attachment.added` is not queued yet leaves no trace: its rows go
- * and nothing is sent. Otherwise `attachment.removed` is queued (the file stays on the server,
- * so a rollback can bring it back) and the local copy goes.
+ * and nothing is sent. Otherwise `attachment.removed` is queued (the server stops serving the
+ * file and keeps it 30 days, so a rollback in that time can bring it back) and the local copy goes.
  */
 export async function removePhoto(
   who: { groupId: string; memberId: string },

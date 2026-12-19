@@ -74,7 +74,7 @@ export function parseObjectStorageConfig(
   else if (!development && secretKey.toLowerCase().startsWith(PLACEHOLDER_PREFIX)) {
     issues.push(
       'OBJECT_STORAGE_SECRET_KEY still holds a placeholder password from the example file. ' +
-        'Set the real one (the MinIO root or service account password), or set API_ENV=development for local work',
+        'Set the real one (the password of the bucket user of the store), or set API_ENV=development for local work',
     );
   }
   const bucket = get('OBJECT_STORAGE_BUCKET') ?? DEFAULT_STORAGE_BUCKET;
@@ -99,7 +99,7 @@ export function parseObjectStorageConfig(
 
 /**
  * Builds the storage of a config. For S3 it also makes the bucket when it is missing, so a fresh
- * MinIO needs no manual step. Throws `StorageError` when the store cannot be reached.
+ * store needs no manual step. Throws `StorageError` when the store cannot be reached.
  */
 export async function createObjectStorage(config: ObjectStorageConfig): Promise<ObjectStorage> {
   switch (config.driver) {

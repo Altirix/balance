@@ -23,6 +23,7 @@ export type {
   EntityRef,
   ExpenseRecord,
   GroupRecord,
+  IndexedState,
   MemberRecord,
   PresetRecord,
   ProjectionState,

@@ -39,10 +39,10 @@ export interface AttachmentGc {
 }
 
 /**
- * Orphan attachment clean up (02 Architecture section 9). Each run calls
- * `collectOrphanAttachments`, and calls it again while the last call deleted a full batch, up to
- * `maxBatches` calls. Safe beside other workers and repeats: the function locks the group row for
- * each file and checks again that no event names it. A failure of the database or of opening the
+ * Attachment clean up (02 Architecture section 9): orphan files, and files removed 30 days ago
+ * or more. Each run calls `collectOrphanAttachments`, and calls it again while the last call
+ * deleted a full batch, up to `maxBatches` calls. Safe beside other workers and repeats: the
+ * function locks the group row for each file and checks its rule again. A failure of the database or of opening the
  * store is logged as a code and ends the run; it never reaches the bill tick or the rate job.
  */
 export function createAttachmentGc(options: AttachmentGcOptions): AttachmentGc {

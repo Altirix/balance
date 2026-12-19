@@ -71,10 +71,13 @@ describe('loadWorkerConfig', () => {
     const c = loadWorkerConfig({
       ...env,
       DATABASE_URL: (env.DATABASE_URL ?? '').replace('change-me', 'real-secret'),
-      OBJECT_STORAGE_SECRET_KEY: 'real-secret-key',
     });
     expect(c.tickSeconds).toBe(900);
-    expect(c.attachmentGc?.objectStorage.driver).toBe('s3');
+    // The same folder as the API: the compose volume "files" (Fable review DC-7).
+    expect(c.attachmentGc?.objectStorage).toEqual({
+      driver: 'filesystem',
+      path: '/var/lib/balance/files',
+    });
     expect(c.healthFile).not.toBeNull();
   });
 });

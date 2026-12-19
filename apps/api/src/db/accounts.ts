@@ -450,19 +450,22 @@ export async function peekDeviceCode(db: Database, codeHash: Uint8Array, now: Da
   return row?.label ?? null;
 }
 
-/** Approves a waiting code for an account. False when no such code waits. */
+/**
+ * Approves a waiting code for an account. Returns the hash of the code's secret, for the check
+ * both devices show, or null when no such code waits.
+ */
 export async function approveDeviceCode(
   db: Database,
   codeHash: Uint8Array,
   accountId: string,
   now: Date,
-): Promise<boolean> {
-  const rows = await db
+): Promise<{ secretHash: Uint8Array } | null> {
+  const [row] = await db
     .update(accountDeviceCodes)
     .set({ accountId })
     .where(waitingCode(codeHash, now))
-    .returning();
-  return rows.length > 0;
+    .returning({ secretHash: accountDeviceCodes.secretHash });
+  return row ?? null;
 }
 
 /**
@@ -478,7 +481,7 @@ export async function claimDeviceCode(
     date: string;
     now: Date;
   },
-): Promise<{ accountId: string } | 'waiting' | 'wrong' | 'gone'> {
+): Promise<{ accountId: string; secretHash: Uint8Array } | 'waiting' | 'wrong' | 'gone'> {
   return db.transaction(async (tx) => {
     const byCode = eq(accountDeviceCodes.codeHash, input.codeHash);
     const [row] = await tx.select().from(accountDeviceCodes).where(byCode).for('update');
@@ -487,6 +490,6 @@ export async function claimDeviceCode(
     if (row.accountId === null) return 'waiting';
     await tx.delete(accountDeviceCodes).where(byCode);
     await putSession(tx, row.accountId, input.sessionHash, input.date);
-    return { accountId: row.accountId };
+    return { accountId: row.accountId, secretHash: row.secretHash };
   });
 }

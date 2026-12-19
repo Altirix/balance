@@ -7,7 +7,7 @@
 set -euo pipefail
 
 compose=(docker compose -f deploy/compose.yaml)
-envs=(postgres minio api migrate worker web)
+envs=(postgres api migrate worker web)
 
 cleanup() {
   local status=$?
@@ -44,14 +44,9 @@ check 'preflight refuses the placeholder passwords'
 # 2. Real passwords, the same in every file that names them. Hex, so they fit in a URL as is.
 owner=$(openssl rand -hex 24)
 app=$(openssl rand -hex 24)
-minio_root=$(openssl rand -hex 24)
-minio_app=$(openssl rand -hex 24)
 for name in "${envs[@]}"; do
   sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$owner/" \
     -e "s/^APP_DB_PASSWORD=.*/APP_DB_PASSWORD=$app/" \
-    -e "s/^MINIO_ROOT_PASSWORD=.*/MINIO_ROOT_PASSWORD=$minio_root/" \
-    -e "s/^MINIO_APP_PASSWORD=.*/MINIO_APP_PASSWORD=$minio_app/" \
-    -e "s/^OBJECT_STORAGE_SECRET_KEY=.*/OBJECT_STORAGE_SECRET_KEY=$minio_app/" \
     -e "s#^DATABASE_URL=postgres://balance:[^@]*@#DATABASE_URL=postgres://balance:$owner@#" \
     -e "s#^DATABASE_URL=postgres://balance_app:[^@]*@#DATABASE_URL=postgres://balance_app:$app@#" \
     -e 's/^RATES_ENABLED=.*/RATES_ENABLED=false/' \
@@ -71,7 +66,7 @@ check 'caddy validate'
 # 4. The stack starts: long running services healthy, one-shot services exited 0.
 "${compose[@]}" up -d
 deadline=$((SECONDS + 300))
-for service in postgres minio api worker web; do
+for service in postgres api worker web; do
   while :; do
     id=$("${compose[@]}" ps -q "$service")
     state=$(docker inspect --format '{{.State.Health.Status}}' "$id" 2> /dev/null || echo missing)
@@ -81,7 +76,7 @@ for service in postgres minio api worker web; do
   done
   check "$service healthy"
 done
-for service in preflight migrate db-roles minio-init; do
+for service in preflight migrate db-roles; do
   code=$(docker inspect --format '{{.State.ExitCode}}' "$("${compose[@]}" ps -aq "$service")")
   [ "$code" = 0 ] || fail "$service exited with $code"
   check "$service exited 0"
@@ -124,9 +119,33 @@ check 'api and worker connect as balance_app only'
 check 'balance_app is no superuser'
 
 # 7. The operator tool works in the container, as the quick start runs it.
-"${compose[@]}" exec -T api node --import tsx src/admin/cli.ts groups create --name Smoke \
-  --currency EUR --member Ana --member Ben --base-url https://localhost | grep -q 'Created group' ||
-  fail 'groups create'
+created=$("${compose[@]}" exec -T api node --import tsx src/admin/cli.ts groups create --name Smoke \
+  --currency EUR --member Ana --member Ben --base-url https://localhost)
+grep -q 'Created group' <<< "$created" || fail 'groups create'
 check 'groups create'
+
+# 8. An attachment goes into the volume "files" and comes back (DC-7). The file is a plain WebP
+# of 50 bytes: a VP8 frame header of 800 x 600 and filler, no metadata.
+group=$(sed -n 's|^https://localhost/g#.*g=\([0-9a-f-]*\).*|\1|p' <<< "$created")
+token=$(sed -n 's|^https://localhost/g#t=\([^&]*\)&.*|\1|p' <<< "$created")
+[ -n "$group" ] && [ -n "$token" ] || fail 'no join link in the output of groups create'
+file=$(mktemp)
+printf 'RIFF\x2a\0\0\0WEBPVP8 \x1e\0\0\0\x10\x02\0\x9d\x01\x2a\x20\x03\x58\x02' > "$file"
+head -c 20 /dev/zero | tr '\0' '\7' >> "$file"
+sha=$(sha256sum "$file" | cut -d' ' -f1)
+attachment=0193e5a0-0000-7000-8000-00000000d0c7
+url="https://localhost/v1/groups/$group/attachments/$attachment"
+code=$(curl "${site[@]}" --output /dev/null --write-out '%{http_code}' --request PUT \
+  --header "authorization: Bearer $token" --header 'content-type: image/webp' \
+  --header "x-attachment-sha256: $sha" --data-binary "@$file" "$url")
+[ "$code" = 201 ] || fail "the attachment upload got $code, not 201"
+check 'attachment upload'
+back=$(curl "${site[@]}" --fail --header "authorization: Bearer $token" "$url" | sha256sum | cut -d' ' -f1)
+rm -f "$file"
+[ "$back" = "$sha" ] || fail 'the attachment read back differs from the upload'
+check 'attachment read back'
+"${compose[@]}" exec -T worker test -s "/var/lib/balance/files/$group/$attachment" ||
+  fail 'the worker does not see the attachment file'
+check 'the worker sees the attachment file'
 
 echo 'Deploy smoke: every check passed.'

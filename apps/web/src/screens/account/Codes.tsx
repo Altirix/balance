@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { encode } from 'uqr';
 import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
@@ -7,6 +7,7 @@ import {
   accountProblem,
   approveDeviceCode,
   peekDeviceCode,
+  type DeviceClaim,
   type OfferedCode,
 } from '../../features/account/account';
 import { useAsyncEffect, useTask } from '../../features/layout/task';
@@ -24,40 +25,120 @@ interface ShowCodeProps {
   onSwitch: () => void;
 }
 
+/** The digits both devices show once a device code is approved (Fable review, A3). */
+function DeviceCheckCard(props: { title: string; check: string; children: ReactNode }) {
+  const { title, check, children } = props;
+  return (
+    <>
+      <Card id="check-title" title={title} className="account-code split-card--roomy-top">
+        <p className="account-code__code" translate="no">
+          {check}
+        </p>
+      </Card>
+      <div className="account__foot">{children}</div>
+    </>
+  );
+}
+
+interface ConfirmCheckProps {
+  check: string;
+  busy: boolean;
+  onSame: () => void;
+  onDiffer: () => void;
+}
+
+/** The new device asks whether its check matches the approving device's (Fable review, A3). */
+function ConfirmCheck({ check, busy, onSame, onDiffer }: ConfirmCheckProps) {
+  const c = t.account.check;
+  return (
+    <DeviceCheckCard title={c.heading} check={check}>
+      <button type="button" className="button" disabled={busy} onClick={onSame}>
+        {c.same}
+      </button>
+      <button type="button" className="button button--secondary" disabled={busy} onClick={onDiffer}>
+        {c.differ}
+      </button>
+    </DeviceCheckCard>
+  );
+}
+
 /**
- * "Show a code" (D52): a one-use 8-character code as a QR code and as text to type, with the time
- * left. A device code waits until a signed-in device approves it; then this device is signed in
- * and the account screen turns to the signed-in view.
+ * The code that "Show a code" offers: a new one on open and on each `newCode`. A device code then
+ * waits for its approval, and its claim waits for the person's answer on the check.
  */
-export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeProps) {
-  const d = t.account.device;
+function useOfferedCode(make: () => Promise<OfferedCode>) {
   const [offered, setOffered] = useState<OfferedCode | null>(null);
+  const [claim, setClaim] = useState<DeviceClaim | null>(null);
+  // Said once the person answered that the checks differ.
+  const [note, setNote] = useState<string | null>(null);
   const [round, setRound] = useState(0);
   const offering = useTask((error) => problemText(accountProblem(error)));
-  const { busy, problem } = offering;
+  const failed = (error: unknown) => offering.fail(problemText(accountProblem(error)));
 
-  // A new code on open and on each "New code"; a device code then waits for its approval.
   useAsyncEffect(
     (signal) =>
       offering.run(async () => {
         const next = await make();
         if (signal.aborted) return;
         setOffered(next);
-        next.wait?.(signal).catch((error: unknown) => {
-          if (!signal.aborted) offering.fail(problemText(accountProblem(error)));
-        });
+        next
+          .wait?.(signal)
+          .then((approved) => signal.aborted || setClaim(approved))
+          .catch((error: unknown) => signal.aborted || failed(error));
       }),
     [make, round],
   );
 
+  const newCode = () => setRound((r) => r + 1);
+  const answer = (same: boolean) =>
+    offering.run(async () => {
+      if (claim === null) return;
+      if (same) return claim.confirm();
+      await claim.decline();
+      setClaim(null);
+      setNote(t.account.check.declined);
+      newCode();
+    });
+  return { offered, claim, note, offering, newCode, answer };
+}
+
+/**
+ * "Show a code" (D52): a one-use 8-character code as a QR code and as text to type, with the time
+ * left. A device code waits until a signed-in device approves it; then the person checks that
+ * both screens show the same digits. Only then is this device signed in, and the account screen
+ * turns to the signed-in view. If they differ, the session ends and a new code shows.
+ */
+export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeProps) {
+  const d = t.account.device;
+  const { offered, claim, note, offering, newCode, answer } = useOfferedCode(make);
+  const { busy, problem } = offering;
+
   const left = useSecondsLeft(offered?.until ?? null);
   const { state, copy } = useCopy();
   const waiting = offered?.wait !== undefined && left > 0;
+
+  if (claim !== null) {
+    return (
+      <>
+        <Notice tone="error" role="alert">
+          {problem}
+        </Notice>
+        <ConfirmCheck
+          check={claim.check}
+          busy={busy}
+          onSame={() => answer(true)}
+          onDiffer={() => answer(false)}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <Notice tone="error" role="alert">
         {problem}
       </Notice>
+      <Notice tone="info">{note}</Notice>
       {offered === null ? null : (
         <Card id="code-title" title={title} className="account-code split-card--roomy-top">
           {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
@@ -89,7 +170,7 @@ export function ShowCode({ make, title, hint, switchLabel, onSwitch }: ShowCodeP
                   label={d.newCode}
                   End={null}
                   disabled={busy}
-                  onClick={() => setRound((r) => r + 1)}
+                  onClick={newCode}
                 />
               </li>
             )}
@@ -309,7 +390,8 @@ interface ApproveDeviceProps {
 
 /**
  * A signed-in device approves a new device (D52). It shows the code and the name the new
- * device gave, so the person checks it is the device in their hand.
+ * device gave itself (unchecked), so the person checks it is the device in their hand. Once
+ * approved, it shows the check digits that the new device must show too (Fable review, A3).
  */
 export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
   const a = t.account.approve;
@@ -318,6 +400,7 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
     label: null,
     error: null,
   });
+  const [check, setCheck] = useState<string | null>(null);
   const approving = useTask(approveError);
   const { label } = peek;
   const error = approving.problem ?? peek.error;
@@ -335,9 +418,18 @@ export function ApproveDevice({ code, onDone }: ApproveDeviceProps) {
 
   const approve = () =>
     approving.run(async () => {
-      await approveDeviceCode(code);
-      onDone(a.done(label ?? ''));
+      setCheck(await approveDeviceCode(code));
     });
+
+  if (check !== null) {
+    return (
+      <DeviceCheckCard title={t.account.check.approved} check={check}>
+        <button type="button" className="button" onClick={() => onDone(a.done(label ?? ''))}>
+          {t.common.done}
+        </button>
+      </DeviceCheckCard>
+    );
+  }
 
   return (
     <>

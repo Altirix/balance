@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { MAX_ATTACHMENTS_PER_OWNER, type ClientEvent } from '@balance/schema';
 import { revisionsOf, type ProjectionState } from '@balance/core';
 import { tokenHashesEqual } from '../auth/token';
@@ -107,4 +107,40 @@ export async function missingAttachmentEvents(
     if (!same) missing.add(eventId);
   }
   return missing;
+}
+
+/**
+ * Keeps `removed_at` of the ledger in step with the attachments that the inserted events touched
+ * (fable review S6): set when the attachment is removed in `state` (an `attachment.removed`, or a
+ * rollback to a removed version), cleared when it is not (a rollback that brings it back). A row
+ * that is already marked keeps its time, so a later event of a removed attachment does not extend
+ * the retention. A file the clean up already took has no row and stays gone. Run it inside the
+ * append transaction, under the group row lock, with the state after the push.
+ */
+export async function markRemovedAttachments(
+  tx: Transaction,
+  groupId: string,
+  inserted: readonly Pick<ClientEvent, 'entity_type' | 'entity_id'>[],
+  state: ProjectionState,
+): Promise<void> {
+  const removed: string[] = [];
+  const live: string[] = [];
+  for (const id of new Set(
+    inserted.flatMap((e) => (e.entity_type === 'attachment' ? [e.entity_id] : [])),
+  )) {
+    const record = state.attachments[id];
+    if (record === undefined) continue;
+    (record.removed ? removed : live).push(id);
+  }
+  const ofGroup = (ids: string[]) =>
+    and(eq(attachmentObjects.groupId, groupId), inArray(attachmentObjects.attachmentId, ids));
+  if (removed.length > 0) {
+    await tx
+      .update(attachmentObjects)
+      .set({ removedAt: sql`now()` })
+      .where(and(ofGroup(removed), isNull(attachmentObjects.removedAt)));
+  }
+  if (live.length > 0) {
+    await tx.update(attachmentObjects).set({ removedAt: null }).where(ofGroup(live));
+  }
 }

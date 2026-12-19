@@ -152,7 +152,7 @@ function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: strin
 /**
  * Attachment routes under the API prefix, behind `groupAuth` (D19, F09):
  * `PUT /groups/:id/attachments/:attachmentId` uploads one file as the raw body;
- * `GET` of the same path streams it back.
+ * `GET` of the same path streams it back, unless the attachment is removed (404, S6).
  *
  * Upload rules, in order: group (auth, PIN grant, path ID), attachment ID, `Content-Type`
  * (`image/webp`, `image/jpeg` or `application/pdf`), `X-Attachment-Sha256` header, a body slot of the process and
@@ -348,7 +348,8 @@ export function attachmentRoutes(
       return reject(c, 'not_found', 'Attachment not found.', 404);
     }
     // The lookup uses the group of the token, never a group from the URL. A file of another
-    // group has another key and another row, so it cannot be reached by guessing.
+    // group has another key and another row, so it cannot be reached by guessing. A removed
+    // attachment answers like an unknown one (S6).
     const meta = await findAttachment(db, group.id, attachmentId);
     const format = meta === null ? null : formatOf(meta.mime);
     if (meta === null || format === null)

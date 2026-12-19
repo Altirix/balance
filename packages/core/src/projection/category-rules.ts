@@ -11,7 +11,10 @@ import type { ProjectionState } from './state';
  */
 export type CategoryParentProblem = 'self' | 'unknown' | 'parent-is-sub' | 'has-children';
 
-/** True when a custom category of the group, archived or not, names `id` as its parent. */
+/**
+ * True when a custom category of the group, archived or not, names `id` as its parent. Scans every
+ * category: a fold reads the count that its working state keeps instead (`IndexedState`).
+ */
 export function hasSubcategories(state: Pick<ProjectionState, 'categories'>, id: string): boolean {
   return Object.values(state.categories).some((c) => c.data.parent_id === id);
 }
@@ -21,11 +24,13 @@ export function hasSubcategories(state: Pick<ProjectionState, 'categories'>, id:
  * top-level category) or allowed. An archived parent is allowed: two devices may archive a parent
  * and add a sub-category to it offline, and the log must still fold. The screens offer only live
  * parents. The checks run in the order of the type above, so both folds give the same reason.
+ * `hasChildren` answers the last check; a fold passes the O(1) lookup of its working state.
  */
 export function categoryParentProblem(
   state: Pick<ProjectionState, 'categories'>,
   id: string,
   parentId: string | undefined,
+  hasChildren: (id: string) => boolean = (c) => hasSubcategories(state, c),
 ): CategoryParentProblem | null {
   if (parentId === undefined) return null;
   if (parentId === id) return 'self';
@@ -36,5 +41,5 @@ export function categoryParentProblem(
     if (parent === undefined) return 'unknown';
     if (parent.data.parent_id !== undefined) return 'parent-is-sub';
   }
-  return hasSubcategories(state, id) ? 'has-children' : null;
+  return hasChildren(id) ? 'has-children' : null;
 }

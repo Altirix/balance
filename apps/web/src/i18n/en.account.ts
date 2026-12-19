@@ -89,15 +89,23 @@ export const account = {
     placeholder: 'e.g. 4F7K-9TQ2',
     wrongCode: 'That is not a sign-in code. It has 8 letters and numbers.',
   },
+  /** The digits both devices show once a device code is approved (Fable review, A3). */
+  check: {
+    heading: 'Same on both screens?',
+    approved: 'The new device must show',
+    same: 'Yes, the same',
+    differ: 'No, they differ',
+    declined: 'This device did not sign in.',
+  },
   approve: {
     heading: 'Sign in a new device?',
     code: 'Code on that screen',
-    device: 'Device',
+    device: 'Says it is',
     check:
       'Check the code matches the new device. Only approve one you are holding: it gets your account and can change your locked members.',
     yes: 'Sign it in',
     no: 'No, it’s not mine',
-    done: (label: string) => `${label} is signed in.`,
+    done: (label: string) => `${label} is approved.`,
     gone: 'This code ran out or was used. Ask the new device for a new one.',
   },
   /** SSO sign-in (D57). `name` is the provider's name from the server (SSO_NAME). */

@@ -21,6 +21,10 @@ import { groups } from './groups';
  * to these rows; the objects go by prefix. The limits below match `MAX_ATTACHMENT_BYTES`,
  * `MAX_PDF_ATTACHMENT_BYTES`, the picture limits of `attachmentSizeFits`, and `AttachmentMime` in packages/schema. A
  * PDF has no picture size: its `width` and `height` are null, and a photo always has both.
+ *
+ * `removed_at` is set while the attachment is removed (`attachment.removed`, or a rollback to a
+ * removed version) and cleared when a rollback brings it back. A removed file is never served,
+ * and `collectOrphanAttachments` deletes it once `REMOVED_ATTACHMENT_RETENTION_SECONDS` passed.
  */
 export const attachmentObjects = pgTable(
   'attachment_objects',
@@ -35,10 +39,14 @@ export const attachmentObjects = pgTable(
     width: integer('width'),
     height: integer('height'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ name: 'attachment_objects_pkey', columns: [t.groupId, t.attachmentId] }),
     index('attachment_objects_created_at_idx').on(t.createdAt),
+    index('attachment_objects_removed_at_idx')
+      .on(t.removedAt)
+      .where(sql`${t.removedAt} is not null`),
     check('attachment_objects_bytes_range', sql`${t.bytes} between 1 and 5242880`),
     check(
       'attachment_objects_photo_bytes',

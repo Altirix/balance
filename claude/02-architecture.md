@@ -43,7 +43,7 @@ flowchart LR
   api["API process<br/>Hono on Node"]
   worker["Worker process<br/>tick loop"]
   pg[("PostgreSQL")]
-  obj[("Object storage<br/>S3, MinIO, folder")]
+  obj[("Object storage<br/>folder or S3")]
   rates["Rate provider<br/>Frankfurter"]
   claude["Claude API<br/>hosted scan, optional"]
   pay["Payment apps"]
@@ -332,7 +332,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `recurring_bills` | Next due date per bill, for the worker query | 0003 |
 | `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
 | `fx_rates` | Public rates filled by the worker | 0005 |
-| `attachment_objects` | Ledger of stored files. Quotas count here. | 0006 |
+| `attachment_objects` | Ledger of stored files. Quotas count here. 0015 adds `removed_at`. | 0006, 0015 |
 | `deleted_groups` | Tombstone: two hashes of a deleted group | 0007 |
 | `demo_group` | One row: the current public demo group, its token in clear, and its next reset (section 5.9) | 0009 |
 
@@ -938,7 +938,7 @@ The device uploads the file first. Only then does it push `attachment.added`. It
 | File missing on push | The push gets `invalid` `ATTACHMENT_MISSING` (422, others `aborted`). The queue removes that outbox row, uploads the file again, and adds the same event again. |
 | No file on the device | The photo fails as `missing_file`. |
 | Local cache | `blobs` keeps at most 32 MiB of uploaded files. Least recently viewed files go first. Unsent files are never removed. |
-| Removal | `attachment.removed` keeps the object. A rollback can restore it. The object goes only with the group. A removed file still counts in the quota. |
+| Removal | `attachment.removed` sets `removed_at` on the ledger row. From then on `GET` answers 404, like an unknown id. The object is kept for 30 days (`REMOVED_ATTACHMENT_RETENTION_SECONDS`), so a rollback in that time brings the photo back and `GET` serves it again. After 30 days the worker deletes the row and the object, which frees the quota. A later rollback brings the attachment back without its file: the app shows "Not available". |
 
 **Upload checks, in order.** Each refusal stores nothing.
 
@@ -987,8 +987,8 @@ stateDiagram-v2
   Uploaded --> Orphan : no event after 24 hours
   Orphan --> Purged : worker deletes object
   Linked --> Removed : attachment.removed
-  Removed --> Linked : rollback
-  Removed --> Purged : group deleted
+  Removed --> Linked : rollback within 30 days
+  Removed --> Purged : 30 days after removal, or group deleted
   Failed --> [*]
   Purged --> [*]
 ```
@@ -1702,11 +1702,9 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 |---|---|---|
 | `preflight` | `postgres` | Stops the stack when an env file holds a placeholder password |
 | `postgres` | `postgres:19-alpine` by digest | Database. Volume `postgres`, mounted at `/var/lib/postgresql`. |
-| `minio` | MinIO release tag, no digest | Object storage. Volume `miniodata`. |
 | `migrate` | `api` | One-shot. Reads `config/migrate.env`. |
-| `minio-init` | MinIO | One-shot. Makes the bucket, a policy for it, and the user of `api` and `worker`. |
-| `api` | `api` | HTTP API. No published port. |
-| `worker` | `worker` | Jobs of section 6. No port. |
+| `api` | `api` | HTTP API. No published port. Attachment files in volume `files` (filesystem driver). |
+| `worker` | `worker` | Jobs of section 6. No port. Mounts the same volume `files` as `api`. |
 | `web` | `web` (Caddy by digest) | The only published ports: host 80, 443, 443/udp to Caddy 8080 and 8443. Volumes `caddydata`, `caddyconfig`. |
 
 | File | Content |
@@ -1715,7 +1713,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Node and Caddy base images pinned by digest. |
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush, 3 MB body cap, no access log, admin API off |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff |
-| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `minio.env.example`, `migrate.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
+| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `migrate.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
 | `config/limits.json` | Limits of section 12, read by API and worker |
 | `.github/dependabot.yml` | Weekly update pull requests: `github-actions`, `npm`, `docker`, `docker-compose` |
 

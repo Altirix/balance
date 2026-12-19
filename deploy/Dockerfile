@@ -77,6 +77,11 @@ COPY tsconfig.base.json /app/
 COPY packages/schema /app/packages/schema
 COPY packages/core /app/packages/core
 COPY apps/api /app/apps/api
+# The folder of the filesystem driver (OBJECT_STORAGE_PATH), owned by the app user. A new named
+# volume mounted here starts with this owner and mode (deploy/compose.yaml, volume "files").
+RUN mkdir -p /var/lib/balance/files \
+ && chown node:node /var/lib/balance/files \
+ && chmod 700 /var/lib/balance/files
 # Code is owned by root and cannot be changed by the app. The app runs as the "node" user.
 USER node
 WORKDIR /app/apps/api
@@ -98,6 +103,10 @@ COPY packages/schema /app/packages/schema
 COPY packages/core /app/packages/core
 COPY apps/api /app/apps/api
 COPY apps/worker /app/apps/worker
+# The same attachment folder as the api image, with the same owner (the "node" user, uid 1000).
+RUN mkdir -p /var/lib/balance/files \
+ && chown node:node /var/lib/balance/files \
+ && chmod 700 /var/lib/balance/files
 USER node
 WORKDIR /app/apps/worker
 CMD ["node", "--import", "tsx", "src/main.ts"]

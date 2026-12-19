@@ -16,6 +16,7 @@
   ],
   "projection-draft": [
     "projection/draft",
+    "projection/indexes",
     "projection/rollback",
     "projection/confirm-rates",
     "projection/pending",

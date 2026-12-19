@@ -23,7 +23,8 @@ import './styles/motion.css';
 startTheme();
 // Strip the group token and any pairing code from the address bar before anything renders.
 inBackground(consumeLinkToken());
-inBackground(consumePairCode().finally(() => loadPending()));
+consumePairCode();
+inBackground(loadPending());
 registerServiceWorker();
 // Another tab that runs a newer build may upgrade the database: then this tab offers the reload.
 watchDatabaseVersion();

@@ -219,9 +219,9 @@ describe('security env keys', () => {
     const c = loadConfig({
       ...env,
       DATABASE_URL: 'postgres://balance:s3cret-x@postgres:5432/balance',
-      OBJECT_STORAGE_SECRET_KEY: 's3cret-y',
     });
-    expect(c.objectStorage.driver).toBe('s3');
+    // The compose stack keeps files on the volume "files" (Fable review DC-7).
+    expect(c.objectStorage).toEqual({ driver: 'filesystem', path: '/var/lib/balance/files' });
     expect(c.trustedProxyHops).toBe(1);
     expect(c.host).toBe('0.0.0.0');
     expect(env.CORS_ALLOWED_ORIGINS).toBeUndefined();
@@ -236,8 +236,6 @@ describe('security env keys', () => {
     expect(issues({ DATABASE_URL: placeholder, API_ENV: 'production' })).toHaveLength(1);
     expect(issues({ DATABASE_URL: placeholder, API_ENV: 'development' })).toEqual([]);
     expect(issues({ POSTGRES_PASSWORD: 'change-me' })).toHaveLength(1);
-    expect(issues({ MINIO_ROOT_PASSWORD: 'Change-Me-min-8-chars' })).toHaveLength(1);
-    expect(issues({ MINIO_ROOT_PASSWORD: 'a-real-secret-1' })).toEqual([]);
     expect(issues({ API_ENV: 'staging' })).toHaveLength(1);
   });
 

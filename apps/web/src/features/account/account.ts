@@ -6,9 +6,12 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import {
+  ACCOUNT_SESSION_HEADER,
   AccountResponse,
   CODE_INCORRECT_CODE,
   DEVICE_CODE_WAITING,
+  DeviceCodeApproved,
+  DeviceCodeClaimed,
   DeviceCodeInfo,
   LAST_PASSKEY_CODE,
   LAST_WAY_IN_CODE,
@@ -31,7 +34,7 @@ import {
   type SignInRequest,
   type StartDeviceCodeRequest,
 } from '@balance/schema';
-import { ApiError, call, classifyError, type ErrorTable } from '../../api/client';
+import { ApiError, apiFetch, call, classifyError, type ErrorTable } from '../../api/client';
 import { PUBLIC_ORIGIN } from '../../config';
 import { newGroupToken } from '../../group/token';
 import { forgetSession, keepSession } from './session';
@@ -254,13 +257,37 @@ export function codeInLink(kind: CodeKind, text: string): string | null {
   return raw === null ? null : normalizeSignInCode(raw);
 }
 
+/**
+ * An approved device code's session, not kept yet (Fable review, A3). The person compares `check`
+ * with the approving device's screen: `confirm` keeps the session, `decline` ends it on the server
+ * and this device never keeps it.
+ */
+export interface DeviceClaim {
+  check: string;
+  confirm: () => Promise<void>;
+  decline: () => Promise<void>;
+}
+
 /** A code this device offers, its QR link, and when it runs out (ms since epoch). */
 export interface OfferedCode {
   code: string;
   link: string;
   until: number;
-  /** A device code's wait until a signed-in device approves it. */
-  wait?: (signal: AbortSignal) => Promise<void>;
+  /** A device code's wait until a signed-in device approves it. Null when it ran out first. */
+  wait?: (signal: AbortSignal) => Promise<DeviceClaim | null>;
+}
+
+/** Ends a session that this device collected but does not keep. Not the stored one. */
+async function endUnkeptSession(session: string): Promise<void> {
+  const response = await apiFetch('/accounts/me/sign-out', {
+    method: 'POST',
+    auth: null,
+    headers: { 'Content-Type': 'application/json', [ACCOUNT_SESSION_HEADER]: session },
+    body: '{}',
+  });
+  // A session the server no longer knows is as good as ended.
+  if (!response.ok && response.status !== 401)
+    throw new ApiError('http', response.status, 'unknown');
 }
 
 /** A signed-in device offers a pairing code for 5 minutes. */
@@ -272,8 +299,9 @@ export async function offerPairCode(): Promise<OfferedCode> {
 
 /**
  * A new device offers a device code for 5 minutes and waits for a signed-in device to approve it.
- * The secret never leaves this device before the claim, so a code seen over a shoulder signs
- * nobody in.
+ * The secret never leaves this device before the claim, so no other device can collect the
+ * session. Any signed-in account could approve the code, so the session is kept only once the
+ * person confirms the check (`DeviceClaim`).
  */
 export async function offerDeviceCode(
   sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)),
@@ -284,16 +312,24 @@ export async function offerDeviceCode(
   await post('/accounts/device-code', anyObject, start);
   const until = Date.now() + PAIR_CODE_TTL_SECONDS * 1000;
   const waiting = (json: unknown) =>
-    hasKey(json, 'status') && json.status === DEVICE_CODE_WAITING ? 'waiting' : account(json);
-  async function wait(signal: AbortSignal): Promise<void> {
+    hasKey(json, 'status') && json.status === DEVICE_CODE_WAITING
+      ? 'waiting'
+      : DeviceCodeClaimed.safeParse(json).data;
+  async function wait(signal: AbortSignal): Promise<DeviceClaim | null> {
     while (!signal.aborted && Date.now() < until) {
       const session = newGroupToken();
       const claim: ClaimDeviceCodeRequest = { code, secret, session };
-      if ((await post('/accounts/device-code/claim', waiting, claim)) !== 'waiting') {
-        return keepSession(session);
+      const answer = await post('/accounts/device-code/claim', waiting, claim);
+      if (answer !== 'waiting') {
+        return {
+          check: answer.check,
+          confirm: () => keepSession(session),
+          decline: () => endUnkeptSession(session),
+        };
       }
       await sleep(DEVICE_CODE_POLL_SECONDS * 1000);
     }
+    return null;
   }
   return { code, link: codeLink('approve', code), until, wait };
 }
@@ -302,9 +338,15 @@ export async function offerDeviceCode(
 export const peekDeviceCode = (code: string) =>
   post('/accounts/me/device-code/peek', (json) => DeviceCodeInfo.safeParse(json).data, { code });
 
-/** Signs the device of a device code in to this account. */
-export const approveDeviceCode = (code: string) =>
-  post('/accounts/me/device-code/approve', anyObject, { code });
+/** Signs the device of a device code in to this account. Returns the check both screens show. */
+export const approveDeviceCode = async (code: string): Promise<string> => {
+  const approved = await post(
+    '/accounts/me/device-code/approve',
+    (json) => DeviceCodeApproved.safeParse(json).data,
+    { code },
+  );
+  return approved.check;
+};
 
 const BROWSERS: [RegExp, string][] = [
   [/Edg\//, 'Edge'],

@@ -1,4 +1,5 @@
-# Balance self-host stack: database, object storage, API, recurring bill worker, and the web edge.
+# Balance self-host stack: database, API, recurring bill worker, and the web edge. Attachment files
+# live in the named volume "files", shared by the API and the worker (OBJECT_STORAGE_DRIVER=filesystem).
 # All settings come from the env files in ../config. No secrets here.
 #
 # The Deploy smoke workflow (.github/workflows/deploy-smoke.yml) builds the images and starts this
@@ -7,9 +8,8 @@
 #
 # Networks: "edge" holds Caddy and the API, and is their way out (ACME, the optional scan and SSO
 # providers). "backend" holds everything but Caddy and is internal: it has no route out, so
-# Postgres, MinIO and the one-shot jobs cannot reach the internet. "egress" is the worker's way
-# out (the rate provider, an outside S3 store). Only Caddy publishes ports. Postgres, MinIO, and
-# the API have none.
+# Postgres and the one-shot jobs cannot reach the internet. "egress" is the worker's way out (the
+# rate provider, an outside S3 store). Only Caddy publishes ports. Postgres and the API have none.
 
 name: balance
 
@@ -38,9 +38,7 @@ services:
   # For local work only, run with BALANCE_ENV=development to skip the check.
   preflight:
     image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
-    env_file:
-      - ../config/postgres.env
-      - ../config/minio.env
+    env_file: ../config/postgres.env
     environment:
       BALANCE_ENV: ${BALANCE_ENV:-production}
     network_mode: none
@@ -54,7 +52,7 @@ services:
     command:
       - |
         [ "$$BALANCE_ENV" = development ] && exit 0
-        case "$$POSTGRES_PASSWORD$${APP_DB_PASSWORD:-}$$MINIO_ROOT_PASSWORD$$MINIO_APP_PASSWORD" in
+        case "$$POSTGRES_PASSWORD$${APP_DB_PASSWORD:-}" in
           *[Cc]hange-[Mm]e*) echo 'An env file still has a placeholder password. Set real ones.' >&2; exit 1 ;;
         esac
 
@@ -90,30 +88,6 @@ services:
       - postgres:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # This tag has no digest yet (F9). See "Update the pinned images" in deploy/README.md.
-  minio:
-    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-    logging: *logging
-    command: server /data --console-address ":9001"
-    env_file: ../config/minio.env
-    restart: unless-stopped
-    # Runs as root in the image, on a volume it owns, and listens above port 1024: no capability.
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    networks: [backend]
-    depends_on:
-      preflight:
-        condition: service_completed_successfully
-    volumes:
-      - miniodata:/data
-    healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -187,62 +161,9 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Runs once and exits (M3 security review, S13). With the MinIO root login it makes the
-  # attachment bucket, a policy that allows only that bucket, and the user MINIO_APP_USER with the
-  # policy. The API and the worker use that user, never the root user. It is safe to run again:
-  # the bucket is kept, the policy is replaced, and the user gets the password of the file.
-  # It uses the MinIO image, which holds the `mc` client (the health check of minio needs it too).
-  # NEVER RUN: no Docker daemon and no MinIO were available when it was written. Check the `mc` commands
-  # against the image you use (`mc admin policy create` and `attach` are the names of 2023 and later).
-  minio-init:
-    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-    env_file: ../config/minio.env
-    environment:
-      MC_CONFIG_DIR: /tmp/mc
-    entrypoint: ['sh', '-c']
-    command:
-      - |
-        set -eu
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
-        mc mb --ignore-existing "local/$$MINIO_BUCKET"
-        cat > /tmp/balance-bucket-policy.json <<EOF
-        {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-              "Resource": ["arn:aws:s3:::$$MINIO_BUCKET/*"]
-            },
-            {
-              "Effect": "Allow",
-              "Action": ["s3:ListBucket", "s3:GetBucketLocation", "s3:CreateBucket"],
-              "Resource": ["arn:aws:s3:::$$MINIO_BUCKET"]
-            }
-          ]
-        }
-        EOF
-        mc admin policy create local balance-bucket /tmp/balance-bucket-policy.json
-        mc admin user add local "$$MINIO_APP_USER" "$$MINIO_APP_PASSWORD"
-        # The policy may be attached from an earlier run. That is not an error.
-        mc admin policy attach local balance-bucket --user "$$MINIO_APP_USER" || true
-    restart: 'no'
-    init: true
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    networks: [backend]
-    depends_on:
-      minio:
-        condition: service_healthy
-
   # The HTTP API. No published port: Caddy reaches it as api:8787 (config/api.env, API_PORT).
-  # The bucket and the bucket user come from minio-init. The API still asks for the bucket at
-  # start: the policy allows that one request, and an existing bucket answers 409.
+  # Attachment files go to the volume "files" at OBJECT_STORAGE_PATH (config/api.env). The image
+  # makes that folder owned by the "node" user, so a new volume starts with that owner.
   api:
     <<: *hardened
     image: balance-api:${BALANCE_VERSION:-local}
@@ -271,12 +192,9 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
     volumes:
       - ../config/limits.json:/etc/balance/limits.json:ro
+      - files:/var/lib/balance/files
     healthcheck:
       test:
         - CMD
@@ -289,8 +207,9 @@ services:
       start_period: 30s
 
   # Recurring bill worker (D18). Posts due bills as author "system" through the API append path.
-  # It also fetches exchange rates (D12) and deletes orphan attachment files in object storage,
-  # with the OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env).
+  # It also fetches exchange rates (D12) and deletes orphan attachment files, with the
+  # OBJECT_STORAGE_* settings of config/worker.env (copy them from api.env). It mounts the same
+  # volume "files" at the same path as the API.
   # No port. Health: the file it writes after each tick must be younger than two ticks.
   worker:
     <<: *hardened
@@ -313,14 +232,9 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
-      # Start order only. A store that is down never stops the bills: the clean up logs a code
-      # and tries again at the next tick.
-      minio:
-        condition: service_started
-      minio-init:
-        condition: service_completed_successfully
     volumes:
       - ../config/limits.json:/etc/balance/limits.json:ro
+      - files:/var/lib/balance/files
     healthcheck:
       test: ['CMD-SHELL', 'test -n "$$(find /tmp/balance-worker-alive -mmin -35 2>/dev/null)"']
       interval: 60s
@@ -378,6 +292,7 @@ volumes:
   # balance_pgdata held Postgres 17 at /var/lib/postgresql/data. It is no longer mounted. Remove it
   # once the upgrade to 19 is checked (deploy/README.md, "Postgres major upgrades").
   postgres:
-  miniodata:
+  # Attachment files of the filesystem driver (api and worker). Back it up with the database.
+  files:
   caddydata:
   caddyconfig:

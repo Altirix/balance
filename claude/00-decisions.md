@@ -177,7 +177,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | `apps/worker` | Recurring bills, rate fetch, clean up, retention |
 | Server reader | The Claude API. Optional. Other providers plug in through one interface (D35). |
 | Database | PostgreSQL |
-| Files | S3-compatible object storage (MinIO in the compose stack), or a folder |
+| Files | A folder (a volume in the compose stack), or S3-compatible object storage |
 | Deploy | Docker Compose, each config in its own file. NixOS packaging lives in [Altirix/nix-packages](https://github.com/Altirix/nix-packages). |
 | Test | Vitest, fast-check (property tests for money), Playwright |
 

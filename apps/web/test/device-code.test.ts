@@ -6,6 +6,7 @@ import {
   offerDeviceCode,
 } from '../src/features/account/account';
 import { signedIn } from '../src/features/account/session';
+import { getDb } from '../src/db/schema';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
 
@@ -57,23 +58,46 @@ describe('device codes (D52)', () => {
     expect(deviceLabel('curl/8')).toBe('A browser');
   });
 
-  it('waits until the code is approved, then keeps the session', async () => {
+  /** Offers a device code that the fake server approves on the first wait. */
+  async function approvedClaim() {
     const sleep = vi.fn(async () => {
       if (server.deviceCode !== null) server.deviceCode.approved = true;
     });
     const offered = await offerDeviceCode(sleep);
     expect(offered.link).toContain(`#approve=${server.deviceCode?.code ?? ''}`);
     expect(offered.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
-    await offered.wait?.(new AbortController().signal);
+    const claim = await offered.wait?.(new AbortController().signal);
     expect(sleep).toHaveBeenCalledTimes(1);
+    if (claim === undefined || claim === null) throw new Error('Expected an approved claim');
+    return claim;
+  }
+
+  it('waits until the code is approved, and keeps the session only once the check is confirmed', async () => {
+    const claim = await approvedClaim();
+    expect(claim.check).toBe(server.deviceCheck);
+    // Approved and collected, but not kept until the person says both screens match.
+    expect(signedIn.get()).toBe(false);
+    expect(await getDb().meta.get('account_session')).toBeUndefined();
+    await claim.confirm();
     expect(signedIn.get()).toBe(true);
+    expect((await getDb().meta.get('account_session'))?.value).toEqual(expect.any(String));
+  });
+
+  it('ends the collected session on the server and keeps nothing when the checks differ', async () => {
+    const claim = await approvedClaim();
+    expect(server.sessions.size).toBe(1);
+    await claim.decline();
+    expect(server.sessions.size).toBe(0);
+    expect(server.calls).toContain('/accounts/me/sign-out');
+    expect(signedIn.get()).toBe(false);
+    expect(await getDb().meta.get('account_session')).toBeUndefined();
   });
 
   it('stops when the code runs out', async () => {
     let now = Date.now();
     vi.spyOn(Date, 'now').mockImplementation(() => now);
     const offered = await offerDeviceCode(async (ms) => void (now += ms));
-    await offered.wait?.(new AbortController().signal);
+    expect(await offered.wait?.(new AbortController().signal)).toBeNull();
     vi.restoreAllMocks();
     expect(signedIn.get()).toBe(false);
     expect(server.calls.filter((c) => c.endsWith('/device-code/claim'))).toHaveLength(100);
