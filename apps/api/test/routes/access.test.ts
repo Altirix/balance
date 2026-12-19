@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccountResponse, GroupResponse, newId } from '@balance/schema';
-import { accessOf, type AccessClass } from '../../src/auth/access';
+import type { AccessClass, Route } from '../../src/http/route';
+import { ROUTES } from '../../src/routes/table';
 import { applySsoOnly } from '../../src/db/account-sso';
 import { newGroupToken } from '../../src/auth/token';
 import { CREATOR, openTestDb, type TestDb } from '../db/helpers';
@@ -19,92 +20,30 @@ import {
 } from './v06-app-fixture';
 
 /**
- * Route inventory (0.6 goal 1). Every route of the app, with every optional part on, must have a
- * row here, and its gate must declare the same class (`auth/access.ts`). A new route that is not
- * classified, or whose gate declares no class or another one, fails the first tests. Each class
- * then proves its refusals through the real app.
+ * The access test, generated from the route table (`src/routes/table.ts`): every route of the app
+ * is a row of the table, and every row proves its access class through the real app, with every
+ * optional part on. No credentials are refused, another group's credentials are refused, and the
+ * right credentials get past the gate.
  */
-type AuthClass = AccessClass;
 
-const ROUTES: Record<string, AuthClass> = {
-  'GET /v1/healthz': 'public',
-  'GET /v1/instance': 'public',
-  'GET /v1/rates': 'public',
-  'GET /v1/scan/status': 'public',
-  'GET /v1/demo': 'demo',
-  'POST /v1/groups': 'group-create',
+/** `METHOD /v1/path` of a row of the table. */
+const keyOf = (r: Route) => `${r.method} /v1${r.path}`;
 
-  'POST /v1/groups/:id/unlock': 'group-token',
+const routesOf = (...classes: AccessClass[]) =>
+  ROUTES.filter((r) => classes.includes(r.access)).map(keyOf);
 
-  'GET /v1/groups/:id': 'group-grant',
-  'POST /v1/groups/:id/events': 'group-grant',
-  'GET /v1/groups/:id/events': 'group-grant',
-  'GET /v1/groups/:id/stream': 'group-grant',
-  'GET /v1/groups/:id/security-log': 'group-grant',
-  'POST /v1/groups/:id/pin': 'group-grant',
-  'POST /v1/groups/:id/pin/remove': 'group-grant',
-  'POST /v1/groups/:id/link': 'group-grant',
-  'POST /v1/groups/:id/delete': 'group-grant',
-  'POST /v1/groups/:id/keep': 'group-grant',
-  'POST /v1/groups/:id/scan': 'group-grant',
-  'GET /v1/groups/:id/scan/:jobId': 'group-grant',
-  'PUT /v1/groups/:id/attachments/:attachmentId': 'group-grant',
-  'GET /v1/groups/:id/attachments/:attachmentId': 'group-grant',
-  // A reset may be started by any holder of the link (D52): the account is optional.
-  'POST /v1/groups/:id/members/:memberId/reset': 'group-grant',
+/** The error codes of a refusal by a gate: what a right credential never gets. */
+const GATE_CODES = ['unauthorized', 'pin_required', 'group_deleted', 'session_invalid', 'sso_only'];
 
-  'POST /v1/groups/:id/members/:memberId/link': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/unlink': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/claim-link': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/admin': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/admin/leave': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/reset/vote': 'group-grant-session',
-  'POST /v1/groups/:id/members/:memberId/reset/cancel': 'group-grant-session',
-
-  // Sign-in routes of a device with no session yet: each has the account IP budget.
-  'POST /v1/accounts/options/create': 'public',
-  'POST /v1/accounts': 'public',
-  'POST /v1/accounts/options/sign-in': 'public',
-  'POST /v1/accounts/sign-in': 'public',
-  'POST /v1/accounts/recover': 'public',
-  'POST /v1/accounts/pair': 'public',
-  'POST /v1/accounts/device-code': 'public',
-  'POST /v1/accounts/device-code/claim': 'public',
-  'POST /v1/accounts/sso/start': 'public',
-  'GET /v1/accounts/sso/callback': 'public',
-
-  'GET /v1/accounts/me': 'account-any-session',
-  'POST /v1/accounts/me/sign-out': 'account-any-session',
-  'POST /v1/accounts/me/delete': 'account-any-session',
-  'POST /v1/accounts/me/sso/start': 'account-any-session',
-
-  'POST /v1/accounts/me/options/passkey': 'account-session',
-  'POST /v1/accounts/me/passkeys': 'account-session',
-  'POST /v1/accounts/me/passkeys/:passkeyId/remove': 'account-session',
-  'POST /v1/accounts/me/recovery': 'account-session',
-  'POST /v1/accounts/me/pair': 'account-session',
-  'POST /v1/accounts/me/device-code/peek': 'account-session',
-  'POST /v1/accounts/me/device-code/approve': 'account-session',
-  'POST /v1/accounts/me/sso/unlink': 'account-session',
-  'POST /v1/accounts/me/sso/move': 'account-session',
-};
-
-/**
- * Every `ALL` row of the app (`use()` middleware, or a handler for every method), with how many
- * there are. Each runs before the routes of its path. A new one must be listed here, so an
- * `all()` handler cannot hide from the inventory (Fable review, B1).
- */
-const ALL_ROWS: Record<string, number> = {
-  // Same origin only, the security headers, and the JSON body limit.
-  'ALL /*': 3,
-  // The group gate of the routes of one path.
-  'ALL /v1/groups/:id/events': 1,
-  'ALL /v1/groups/:id/stream': 1,
-  'ALL /v1/groups/:id/attachments/:attachmentId': 1,
-  // The scan: the drop mark, then the group gate.
-  'ALL /v1/groups/:id/scan': 2,
-  'ALL /v1/groups/:id/scan/:jobId': 2,
-};
+/** The error code of an answer, or null. A live stream is closed unread. */
+async function codeOf(res: Response): Promise<string | null> {
+  if (res.headers.get('content-type')?.startsWith('text/event-stream') === true) {
+    await res.body?.cancel();
+    return null;
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+  return body.error?.code ?? null;
+}
 
 type AppRoutes = FullApp['app']['routes'];
 
@@ -113,30 +52,6 @@ function registeredRoutes(routes: AppRoutes): string[] {
   const keys = routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`);
   return [...new Set(keys)].sort();
 }
-
-/** The `ALL` rows of the app, with their counts. */
-function allRows(routes: AppRoutes): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const r of routes.filter((row) => row.method === 'ALL')) {
-    const key = `ALL ${r.path}`;
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return counts;
-}
-
-/** The classes that the gates of a route declare: on its own rows, and on `ALL` rows of its path. */
-function declaredClasses(routes: AppRoutes, key: string): AccessClass[] {
-  const [method, path] = key.split(' ');
-  return routes
-    .filter((r) => r.path === path && (r.method === method || r.method === 'ALL'))
-    .map((r) => accessOf(r.handler))
-    .filter((c) => c !== undefined);
-}
-
-const routesOf = (cls: AuthClass) =>
-  Object.entries(ROUTES)
-    .filter(([, c]) => c === cls)
-    .map(([key]) => key);
 
 /** The method and the concrete path of a route row, for a group ID. */
 function concrete(key: string, groupId: string): [string, string] {
@@ -149,7 +64,6 @@ function concrete(key: string, groupId: string): [string, string] {
     .replace(':passkeyId', '1');
   return [method, path];
 }
-
 /** Sends a request to a route row with these headers, and a JSON body for a POST or PUT. */
 function hit(full: FullApp, key: string, groupId: string, headers: Record<string, string>) {
   const [method, path] = concrete(key, groupId);
@@ -166,22 +80,17 @@ beforeEach(async () => {
 
 afterEach(() => full.scan.close());
 
-describe('route inventory', () => {
-  it('classifies every route of the app, and lists no route that is gone', () => {
-    expect(registeredRoutes(full.app.routes)).toEqual(Object.keys(ROUTES).sort());
+describe('route table', () => {
+  it('holds every route of the app once, and no route that is gone', () => {
+    const keys = ROUTES.map(keyOf);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(registeredRoutes(full.app.routes)).toEqual([...keys].sort());
   });
 
-  it('lists every ALL row of the app (Fable review, B1)', () => {
-    expect(allRows(full.app.routes)).toEqual(ALL_ROWS);
-  });
-
-  it('runs each route through exactly one gate, which declares its class (Fable review, B1)', () => {
-    for (const key of registeredRoutes(full.app.routes)) {
-      expect({ key, declared: declaredClasses(full.app.routes, key) }).toEqual({
-        key,
-        declared: [ROUTES[key]],
-      });
-    }
+  it('leaves no ALL row but the three of every request, so no handler hides from it (Fable review, B1)', () => {
+    // Same origin only, the security headers, and the JSON body limit.
+    const all = full.app.routes.filter((r) => r.method === 'ALL').map((r) => r.path);
+    expect(all).toEqual(['/*', '/*', '/*']);
   });
 });
 
@@ -233,6 +142,16 @@ describe('group routes', () => {
   let g: Group;
   beforeEach(async () => {
     g = await createGroup(full.app);
+  });
+
+  it('let the right token, grant, and session past the gate', async () => {
+    const grant = await setFirstPin(full.app, g);
+    const a = await createAccount(full.app);
+    const headers = { ...bearer(g.token), 'x-pin-grant': grant, 'x-account-session': a.session };
+    for (const key of GROUP_ROUTES) {
+      const code = await codeOf(await hit(full, key, g.id, headers));
+      expect({ key, passed: !GATE_CODES.includes(code ?? '') }).toEqual({ key, passed: true });
+    }
   });
 
   it('refuse a request with no token, another scheme, or a malformed token with the uniform 401', async () => {
@@ -346,6 +265,15 @@ describe('group routes', () => {
 describe('account routes', () => {
   const ACCOUNT_ROUTES = [...routesOf('account-session'), ...routesOf('account-any-session')];
 
+  it('let a signed-in session past the gate', async () => {
+    for (const key of ACCOUNT_ROUTES) {
+      // A new account each time: sign-out and delete end the session.
+      const a = await createAccount(full.app);
+      const code = await codeOf(await hit(full, key, '', { 'x-account-session': a.session }));
+      expect({ key, passed: !GATE_CODES.includes(code ?? '') }).toEqual({ key, passed: true });
+    }
+  });
+
   it('refuse a missing, unknown, or malformed session', async () => {
     for (const key of ACCOUNT_ROUTES) {
       for (const session of [undefined, newGroupToken(), 'x', '']) {
@@ -437,9 +365,12 @@ describe('body caps', () => {
     try {
       const g = await createGroup(small.app);
       const body = JSON.stringify({ pad: 'x'.repeat(2_048) });
-      const withBody = Object.keys(ROUTES).filter(
-        (key) => !key.startsWith('GET ') && !RAW_BODY.includes(key),
-      );
+      const withBody = ROUTES.filter((r) => r.method !== 'GET' && r.body !== 'raw').map(keyOf);
+      expect(
+        ROUTES.filter((r) => r.body === 'raw')
+          .map(keyOf)
+          .sort(),
+      ).toEqual(RAW_BODY.sort());
       expect(withBody.length).toBeGreaterThan(30);
       for (const key of withBody) {
         const [method, path] = concrete(key, g.id);

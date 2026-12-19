@@ -2,7 +2,7 @@ import { isRecord } from '@balance/core';
 import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { GroupAuthEnv } from '../auth/group-auth';
+import type { ApiEnv } from '../http/route';
 import type { LimitsConfig, RateBudget } from '../config';
 import { errorBody } from '../http/errors';
 import { createWorkGate } from './work-gate';
@@ -320,26 +320,26 @@ export interface RateLimits {
   /** Refills the PIN budgets of a group. Called after a link rotation cut out the old link. */
   resetPinAttempts(groupId: string): void;
   /** Push budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
-  push: MiddlewareHandler<GroupAuthEnv>;
+  push: MiddlewareHandler<ApiEnv>;
   /** Pull budgets for the IP, then the authenticated group. Mount after `groupAuth`. */
-  pull: MiddlewareHandler<GroupAuthEnv>;
+  pull: MiddlewareHandler<ApiEnv>;
   /**
    * Push budgets for the unlock route: the IP bucket of push, and a group bucket of its own. The
    * group part must not be the push bucket of the group: a stranger with only the link could then
    * spend it and stop the sync of members who hold a grant (F3).
    */
-  unlock: MiddlewareHandler<GroupAuthEnv>;
+  unlock: MiddlewareHandler<ApiEnv>;
   /**
    * Upload budgets for attachment files: buckets of their own (`uploadPerIp`, `uploadPerGroup`),
    * never the push buckets, so a burst of photos cannot lock out sync (F3). Mount after
    * `groupAuth`, before the body is read.
    */
-  upload: MiddlewareHandler<GroupAuthEnv>;
+  upload: MiddlewareHandler<ApiEnv>;
   /**
    * Download budgets for attachment files: the pull budget of the IP, and a group bucket of its
    * own with the pull size, so showing many photos cannot use the pull bucket of the sync.
    */
-  download: MiddlewareHandler<GroupAuthEnv>;
+  download: MiddlewareHandler<ApiEnv>;
   /** Budget of the public rate table (`GET /v1/rates`), for each client IP. No group, no auth. */
   rates: MiddlewareHandler;
   /** Account requests with no session yet (D52): `accountPerIp`. */
@@ -363,7 +363,7 @@ export interface RateLimits {
    * Group delete budgets: buckets of their own (`groupDeletePerIp`,
    * `groupDeletePerGroup`), never the push buckets. Mount after `groupAuth`.
    */
-  groupDelete: MiddlewareHandler<GroupAuthEnv>;
+  groupDelete: MiddlewareHandler<ApiEnv>;
 }
 
 /** Key prefix of the unlock buckets in the push group limiter. Group IDs are UUIDs. */
@@ -413,7 +413,7 @@ export function createRateLimits(options: RateLimitsOptions): RateLimits {
     });
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
-    createMiddleware<GroupAuthEnv>(async (c, next) => {
+    createMiddleware<ApiEnv>(async (c, next) => {
       // The IP is first. A request that its IP budget refuses must not use the group budget,
       // which the whole group shares. One atomic step, so a burst cannot pass a stale check.
       const r = takeAll([
