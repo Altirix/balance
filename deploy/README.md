@@ -4,16 +4,16 @@ This is the operator guide: how to run Balance for your own groups. It starts wi
 
 This guide uses Docker Compose, on any system with Docker and Compose v2. On NixOS, use the packages and the NixOS module in [Altirix/nix-packages](https://github.com/Altirix/nix-packages) instead. Its `balance/README.md` explains them. The [quick start on NixOS](#quick-start-on-nixos) below repeats the few commands you need first.
 
-The stack has one public service, Caddy, which serves the web app and sends `/v1` to the API. The API, the worker, PostgreSQL, and MinIO have no published port.
+The stack has one public service, Caddy, which serves the web app and sends `/v1` to the API. The API, the worker, and PostgreSQL have no published port. Attachment files live in the volume `files`, which the API and the worker share.
 
 ```mermaid
 flowchart LR
   user["Phones and browsers"] -->|"HTTPS 443"| web["web: Caddy"]
   web -->|"/v1"| api["api"]
   api --> pg[("postgres")]
-  api --> minio[("minio")]
+  api --> files[("volume files")]
   worker["worker"] --> pg
-  worker --> minio
+  worker --> files
   worker -->|"HTTPS, daily rates"| rates["Frankfurter"]
 ```
 
@@ -24,7 +24,7 @@ flowchart LR
 | The stack | [Stack reference](#stack-reference): services, ports, files, local runs |
 | Settings | [Passwords](#passwords), [The client IP and the proxy](#the-client-ip-and-the-proxy), [Same origin only](#same-origin-only) |
 | Receipt readers | [On-device reader files](#on-device-reader-files) (the default), [Receipt scan with the Claude API](#receipt-scan-with-the-claude-api-optional-hosted), [Receipt scan with an OpenAI-compatible endpoint](#receipt-scan-with-an-openai-compatible-endpoint-optional) |
-| Parts of the stack | [Images](#images), [Migrations](#migrations), [The attachment bucket and its user](#the-attachment-bucket-and-its-user), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Live updates](#live-updates-server-sent-events) |
+| Parts of the stack | [Images](#images), [Migrations](#migrations), [Update the pinned images](#update-the-pinned-images), [Recurring bill worker](#recurring-bill-worker), [Attachment storage](#attachment-storage), [Moving from the old MinIO service](#moving-from-the-old-minio-service), [Live updates](#live-updates-server-sent-events) |
 | Limits and retention | [Limits](#limits), [Group delete and retention](#group-delete-and-retention) |
 | Troubleshooting | [Errors that a client can see](#errors-that-a-client-can-see-on-a-full-server), [Reasons that a scan fails](#reasons-that-a-scan-fails), [Failure details of the hosted provider](#failure-details-of-the-hosted-provider), [exit codes of the operator tool](#list-inspect-and-delete-groups) |
 
@@ -43,7 +43,6 @@ cd balance
 
 ```bash
 cp config/postgres.env.example config/postgres.env
-cp config/minio.env.example config/minio.env
 cp config/api.env.example config/api.env
 cp config/migrate.env.example config/migrate.env
 cp config/worker.env.example config/worker.env
@@ -57,8 +56,6 @@ cp config/web.env.example config/web.env
 | Your domain | `SITE_ADDRESS` in `web.env` |
 | Database owner password | `POSTGRES_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `migrate.env` |
 | Database app password | `APP_DB_PASSWORD` in `postgres.env`, and the same password inside `DATABASE_URL` of `api.env` and `worker.env`. See [Database roles](#database-roles). |
-| MinIO root password | `MINIO_ROOT_PASSWORD` in `minio.env` |
-| Bucket user | `MINIO_APP_USER` and `MINIO_APP_PASSWORD` in `minio.env`, and the same two values as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY` in `api.env` and `worker.env`. Never put the MinIO root user there. |
 | Who may create groups | `GROUP_CREATION` in `api.env`: `open` (the default) or `operator`. See [Only the operator creates groups](#only-the-operator-creates-groups). |
 
 **4. Build the images and start the stack.**
@@ -268,13 +265,13 @@ The Deploy smoke workflow (`.github/workflows/deploy-smoke.yml`) builds the imag
 | Part | State |
 |---|---|
 | Images (`deploy/Dockerfile`) | Not built yet. Every `COPY` path was checked against the file layout. |
-| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check, MinIO init, or backup has run. |
+| Stack (`deploy/compose.yaml`) | Not started yet. `docker compose config` parses it. No health check or backup has run. |
 | Caddy config | Loaded by the Caddy of `deploy/caddy` (built from its `go.mod`) outside a container on 2026-12-19: `caddy validate` passes, and the cache headers, the 3 MB body limit and the CSP answer as written. |
 | Database roles | `deploy/postgres/app-role.sql` and the `db-roles` service were run against Postgres 19 with the real migrations on 2026-12-19. The API, the operator tool and the worker ran as the app role. |
 | Operator tool | Tested against an in-memory database. Not run in a Compose container. The NixOS smoke checks of Altirix/nix-packages run `groups create` against a real Postgres. |
 | Public demo group | Tested against an in-memory database and in the browser suite. Not run against a real Postgres or in a Compose container. |
 | Hosted receipt scan | Not called against the live Claude API yet. Its tests use a fake `fetch`. |
-| What may break | A pnpm install error, a missing file in an image, a health check, the MinIO health command, Caddy file rights. Expect to fix small things on the first build. |
+| What may break | A pnpm install error, a missing file in an image, a health check, Caddy file rights. Expect to fix small things on the first build. |
 
 ## Stack reference
 
@@ -291,12 +288,11 @@ For a local run with no domain, leave `SITE_ADDRESS=localhost`: Caddy makes a te
 | Order | Service | Waits for |
 |---|---|---|
 | 1 | `preflight` | Nothing. Fails when an env file has a placeholder password. |
-| 2 | `postgres`, `minio` | `preflight` finished |
+| 2 | `postgres` | `preflight` finished |
 | 3 | `migrate` | `postgres` healthy. Runs once, then exits. |
-| 3 | `minio-init` | `minio` healthy. Runs once, then exits. |
 | 4 | `db-roles` | `migrate` finished. Runs once, then exits. See [Database roles](#database-roles). |
-| 5 | `api` | `migrate`, `db-roles` and `minio-init` finished, `postgres` and `minio` healthy |
-| 5 | `worker` | `migrate`, `db-roles` and `minio-init` finished, `postgres` healthy, `minio` started |
+| 5 | `api` | `migrate` and `db-roles` finished, `postgres` healthy |
+| 5 | `worker` | `migrate` and `db-roles` finished, `postgres` healthy |
 | 6 | `web` | `api` healthy |
 
 | Port | Service | Published |
@@ -304,7 +300,6 @@ For a local run with no domain, leave `SITE_ADDRESS=localhost`: Caddy makes a te
 | 80, 443 (host) | `web` (Caddy) | Yes, on all addresses. Inside the container Caddy listens on 8080 and 8443. HTTP/1.1 and HTTP/2, no HTTP/3. |
 | 8787 | `api` | No. Only Caddy reaches it. |
 | 5432 | `postgres` | No |
-| 9000, 9001 | `minio` | No |
 
 To open a database shell:
 
@@ -325,7 +320,6 @@ docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_US
 | `config/security-headers.caddy` | Strict CSP and other security headers. Imported by the Caddyfile. |
 | `config/limits.json` | Rate limits, group quota, and instance caps. Read by the API and the worker at start. |
 | `config/postgres.env.example` | Database name, the owner role and the app role, and their passwords. |
-| `config/minio.env.example` | Object storage root login, bucket, and bucket user. |
 | `config/api.env.example` | API settings, including the proxy hop count, group creation, and the hosted scan. |
 | `config/migrate.env.example` | The migration job: only `DATABASE_URL`. |
 | `config/worker.env.example` | Worker: tick, health file, exchange rates, clean up, retention. |
@@ -345,7 +339,7 @@ Do these steps in order. Stop at the first step that fails, and fix it before yo
 | 4 | Check the Caddy config | `Valid configuration` |
 | 5 | Bring up the stack | Long running services `healthy`, one-shot services `Exited (0)` |
 | 6 | Migrate | `migrations applied` in the log, and the tables exist |
-| 7 | MinIO init | `minio-init` exited 0, and the API logs `object storage ready (s3)` |
+| 7 | Attachment storage | The API logs `object storage ready (filesystem)`, and the folder of the volume `files` belongs to the app user |
 | 8 | Health checks through Caddy | `ok`, a JSON `status` of `ok`, and a CSP header |
 | 9 | Rate provider fetch | `rates backfilled` in the worker log, and rows in `fx_rates` |
 | 10 | Backup and restore drill | The restored scratch database has the same event count |
@@ -353,7 +347,7 @@ Do these steps in order. Stop at the first step that fails, and fix it before yo
 **Step 1: copy the env files and set real passwords.** Copy and edit them as in the [quick start](#quick-start). Then search for placeholders:
 
 ```bash
-grep -l 'change-me' config/postgres.env config/minio.env config/api.env config/migrate.env config/worker.env
+grep -l 'change-me' config/postgres.env config/api.env config/migrate.env config/worker.env
 ```
 
 The search must print nothing. The `preflight` service also stops the stack when it finds a placeholder.
@@ -390,7 +384,7 @@ docker compose -f deploy/compose.yaml up -d
 docker compose -f deploy/compose.yaml ps -a
 ```
 
-`postgres`, `minio`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, `db-roles`, and `minio-init` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
+`postgres`, `api`, `worker`, and `web` must read `healthy`. `preflight`, `migrate`, and `db-roles` must read `Exited (0)`. Wait up to two minutes: `worker` has a 120 second start period.
 
 **Step 6: migrate.** The log shows one line from the one-shot `migrate` service. The table list shows `events`, `groups`, `fx_rates`, and the other tables.
 
@@ -402,10 +396,14 @@ docker compose -f deploy/compose.yaml logs --no-log-pipe migrate
 docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
 ```
 
-**Step 7: MinIO init.** The app user must be able to use the bucket. The API proves this at its start.
+**Step 7: attachment storage.** The API opens the folder at its start. The folder must belong to `node` (uid 1000), the user of the `api` and `worker` images: the images make it with that owner, and a new volume takes it over. The second command must print `node node`.
 
 ```bash
-docker compose -f deploy/compose.yaml logs --no-log-pipe minio-init api
+docker compose -f deploy/compose.yaml logs --no-log-pipe api | grep 'object storage ready'
+```
+
+```bash
+docker compose -f deploy/compose.yaml exec api stat -c '%U %G' /var/lib/balance/files
 ```
 
 **Step 8: health checks through Caddy.** Use your domain. The first call is the plain HTTP health route. The second is the API through Caddy. The third shows the CSP header.
@@ -432,7 +430,7 @@ docker compose -f deploy/compose.yaml logs --no-log-pipe worker
 docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*), max(date) from fx_rates"'
 ```
 
-**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the MinIO volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository. The dump holds every group's data: `umask 077` makes the files readable by you only.
+**Step 10: backup and restore drill.** The drill dumps the database, restores it into a scratch database, and compares the event count. It also archives the attachment files volume. Run it on a stack with some data, such as a test group. Keep the files out of the repository. The dump holds every group's data: `umask 077` makes the files readable by you only.
 
 ```bash
 umask 077
@@ -459,14 +457,14 @@ Remove the scratch database:
 docker compose -f deploy/compose.yaml exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" balance_drill'
 ```
 
-Archive the attachment files. The listing must show the bucket folder `balance-attachments` (the value of `MINIO_BUCKET`):
+Archive the attachment files. With a test group that has a photo, the listing shows a folder for each group ID, with one file for each attachment and a `.type` file beside it:
 
 ```bash
-docker run --rm -v balance_miniodata:/data:ro -v "$HOME":/backup "$(docker compose -f deploy/compose.yaml config --images | grep '^postgres:')" tar czf /backup/balance-drill-minio.tgz -C /data .
+docker run --rm -v balance_files:/data:ro -v "$HOME":/backup "$(docker compose -f deploy/compose.yaml config --images | grep -m1 '^postgres:')" tar czf /backup/balance-drill-files.tgz -C /data .
 ```
 
 ```bash
-tar tzf "$HOME/balance-drill-minio.tgz" | head
+tar tzf "$HOME/balance-drill-files.tgz" | head
 ```
 
 The volume `balance_caddydata` holds the certificates. Back it up the same way when you want to keep them. A real restore of the files needs a stopped stack and a fresh volume. This drill does not cover it.
@@ -480,7 +478,7 @@ Back up the database and the attachment files together. A database row without i
 | What | In the Compose stack | How |
 |---|---|---|
 | Database | Volume `balance_postgres`, service `postgres` | `pg_dump` in the `postgres` container. Step 10 of the [checklist](#first-deploy-checklist) has the command. Run it with `umask 077`: the dump holds every group's data. |
-| Attachment files | Volume `balance_miniodata` | Archive the volume, as in step 10. With the `filesystem` driver, back up the folder `OBJECT_STORAGE_PATH`. |
+| Attachment files | Volume `balance_files` | Archive the volume, as in step 10. With an external S3 store, back up its bucket the way that store offers. |
 | Certificates | Volume `balance_caddydata` | Optional. Caddy gets new certificates on its own. |
 | Settings | `config/*.env`, `config/limits.json` | Keep a private copy. The env files hold passwords. |
 
@@ -577,8 +575,8 @@ openssl rand -base64 24
 
 Two checks stop a start with a placeholder:
 
-- The API and the worker refuse to start when `DATABASE_URL` or `OBJECT_STORAGE_SECRET_KEY` still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
-- Compose runs a small `preflight` service first. If `postgres.env` or `minio.env` still holds a placeholder (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MINIO_ROOT_PASSWORD`, `MINIO_APP_PASSWORD`), it fails and Postgres and MinIO do not start.
+- The API and the worker refuse to start when `DATABASE_URL`, or `OBJECT_STORAGE_SECRET_KEY` of an external S3 store, still holds one. `migrate` reads only `DATABASE_URL`, and checks that one. The error names the setting, never the value.
+- Compose runs a small `preflight` service first. If `postgres.env` still holds a placeholder (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`), it fails and Postgres does not start.
 
 For local work only, the development settings of the [stack reference](#stack-reference) accept the placeholders. Never use them on a server.
 
@@ -786,8 +784,8 @@ The shared keys (`SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`
 
 | Service | Image | What it holds | Runs as |
 |---|---|---|---|
-| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory |
-| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory |
+| `api` and `migrate` | `balance-api` (target `api`) | Node 22 and the TypeScript source. Started with `node --import tsx`. | user `node`, read-only root, `/tmp` in memory, volume `files` at `/var/lib/balance/files` (`api` only) |
+| `worker` | `balance-worker` (target `worker`) | Same, plus the API source (it imports `@balance/api/store`). | user `node`, read-only root, `/tmp` in memory, volume `files` at `/var/lib/balance/files` |
 | `web` | `balance-web` (target `web`) | Caddy, the built app in `/srv/web`, `config/Caddyfile`. | user `balance` (10001), read-only root, volumes for `/data` and `/config` |
 
 | Topic | Detail |
@@ -797,8 +795,8 @@ The shared keys (`SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`
 | Node | `node:22-alpine`, pinned by digest. Same major version as `.nvmrc`. |
 | Source is part of the image | A code change needs `docker compose build`. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
-| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate, minio-init, preflight, web), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. `postgres` has a read-only root too (socket folder and `/tmp` in memory), `no-new-privileges`, and only the five capabilities its entry point needs to set up the data folder and drop to the `postgres` user (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`). `minio` has `no-new-privileges` and no capability. |
-| Networks | `backend` (everything but Caddy) is internal: it has no route out, so Postgres, MinIO and the one-shot jobs cannot reach the internet. `edge` (Caddy and the API) is the way out for ACME and the optional scan and SSO providers. `egress` (the worker only) is the way out for the rate provider and an outside S3 store. |
+| Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate, db-roles, preflight, web), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. `postgres` has a read-only root too (socket folder and `/tmp` in memory), `no-new-privileges`, and only the five capabilities its entry point needs to set up the data folder and drop to the `postgres` user (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`). The only writable places of `api` and `worker` are `/tmp` (in memory) and the attachment volume `files`. |
+| Networks | `backend` (everything but Caddy) is internal: it has no route out, so Postgres and the one-shot jobs cannot reach the internet. `edge` (Caddy and the API) is the way out for ACME and the optional scan and SSO providers. `egress` (the worker only) is the way out for the rate provider and an outside S3 store. |
 | Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`, as the owner role), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
 | Database role | `api` and `worker` connect as the app role of [Database roles](#database-roles): rows only, no superuser. |
 | Logs | Each long running service keeps at most three log files of 10 MB (`logging` in `deploy/compose.yaml`). |
@@ -894,25 +892,6 @@ Until the API and the worker stop running the migration at their start, the app 
 
 This section is for the Compose stack. The NixOS module of Altirix/nix-packages does not read `postgres.env` or `deploy/postgres/app-role.sql`.
 
-## The attachment bucket and its user
-
-The API and the worker must not hold the MinIO root login. The one-shot `minio-init` service makes a user for them.
-
-| Step | What `minio-init` does, with the root login of `config/minio.env` |
-|---|---|
-| 1 | Makes the bucket `MINIO_BUCKET`, when it is missing. MinIO buckets are private until a policy is set, and nothing here sets a public one. |
-| 2 | Makes the policy `balance-bucket`. It allows get, put, and delete of objects in that bucket, and list, location, and create for that bucket. Nothing else. |
-| 3 | Makes the user `MINIO_APP_USER` with the password `MINIO_APP_PASSWORD`, and attaches the policy. |
-
-| Who | Login |
-|---|---|
-| `minio`, `minio-init` | Root user and password (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`). |
-| `api`, `worker` | `MINIO_APP_USER` and `MINIO_APP_PASSWORD`, as `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`. |
-
-The API still asks for the bucket at its start. The policy allows that request, and an existing bucket answers with a conflict, which the API accepts. To change the app password, edit `minio.env`, `api.env`, and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d minio-init api worker`. The init service sets the new password.
-
-**Not run yet.** `minio-init` has not been started by the project. If your MinIO image is older than 2023, `mc admin policy create` and `mc admin policy attach` are called `mc admin policy add` and `mc admin policy set`. If you prefer commands by hand, run the same `mc` lines of the service from any shell that holds `mc` and the root login.
-
 ## Update the pinned images
 
 Images are pinned by digest. This is the state:
@@ -925,7 +904,6 @@ Images are pinned by digest. This is the state:
 | Caddy and its Go modules | `deploy/caddy/go.mod` and `go.sum` | module version and checksum | Caddy `v2.11.9`, read on 2026-12-19 |
 | `postgres:19-alpine` | `deploy/compose.yaml` (`preflight`, `postgres`, `db-roles`), `.github/workflows/database.yml` | tag and digest | `sha256:cac45fb4...` read on 2026-12-13 |
 | `postgres:17-alpine` | `.github/workflows/database.yml` (the old server of the upgrade test) | tag and digest | `sha256:f9cf3e1f...`, the digest of the 17 to 19 upgrade command below |
-| `quay.io/minio/minio` | `deploy/compose.yaml` (`minio`, `minio-init`) | exact release tag only | Open. Could not be read: `quay.io` was not reachable from the review machine on 2026-12-19 either. |
 | GitHub Actions | `.github/workflows/*.yml`, `.github/actions/*` | full commit SHA, version in a comment | Dependabot keeps them current. |
 
 Notes:
@@ -934,7 +912,6 @@ Notes:
 - The images of `.github/workflows/database.yml` are the digests of this table, so the migration and upgrade tests run on the server images you run. Dependabot does not update an image in a workflow: move them with the compose ones.
 - The digests are the multi-architecture index digests. They were read from a public mirror of Docker Hub, not from your registry.
 - The tags `22-alpine`, `2-alpine`, `19-alpine` move to new minor versions. The digest does not. Docker uses the digest.
-- The MinIO tag and the registry `quay.io` have not been checked against the registry. Check that the tag exists. MinIO may have stopped publishing images, so you may need to build or choose another S3 store. The health check `mc ready local` also assumes `mc` is in the image.
 - Dependabot is set up (`.github/dependabot.yml`): each week it proposes updates for GitHub Actions, npm, Docker, and the compose images. It keeps a digest or a SHA current once one is there.
 - To pin an action, read the commit of its tag, for example `gh api repos/actions/checkout/git/ref/tags/v7`, and write `uses: actions/checkout@<full commit SHA> # v7`. If the tag is an annotated tag, read the commit behind it.
 
@@ -942,10 +919,6 @@ To read a digest and pin it:
 
 ```bash
 docker buildx imagetools inspect node:22-alpine
-```
-
-```bash
-docker buildx imagetools inspect quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
 ```
 
 Copy the line `Digest:` into the `image:` or `ARG` line after `@`.
@@ -995,11 +968,13 @@ Attachment files (receipt photos, at most 2 MiB each) live in object storage. Th
 
 | Driver | Use it for | Settings |
 |---|---|---|
-| `s3` (default) | The compose stack with MinIO, or any S3 compatible store. | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` |
-| `filesystem` | One box with no MinIO. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
+| `filesystem` | The compose stack (the example files set it), or any single box. Files go in a folder. Back up this folder with the database. | `OBJECT_STORAGE_PATH` |
+| `s3` (the default when the setting is unset) | An external S3 compatible store. | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` |
 | `memory` | Development only. Every file is lost at restart. The API refuses it unless `API_ENV=development`. | none |
 
-For `s3`: set the access key and secret to the bucket user of `config/minio.env` (`MINIO_APP_USER`, `MINIO_APP_PASSWORD`, made by `minio-init`), never to the MinIO root user. With another S3 store, make a user that may use only this bucket. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
+In the compose stack the named volume `files` (on the host `balance_files`) is mounted at `/var/lib/balance/files` in `api` and `worker`, the `OBJECT_STORAGE_PATH` of both example files. The images make that folder owned by `node` (uid 1000), the user they run as, and a new volume takes over that owner. The root of both containers stays read-only. Each attachment is the file `<groupId>/<attachmentId>`, with its content type in `<groupId>/<attachmentId>.type` beside it.
+
+For `s3`: set `OBJECT_STORAGE_DRIVER=s3`, remove `OBJECT_STORAGE_PATH`, and set the lines that `config/api.env.example` and `config/worker.env.example` hold as comments, in both files. Make a user on the store that may use only this bucket, never the admin login of the store. The `api` service reaches the store through the `edge` network and the `worker` through `egress`. You can then remove the `files` lines from `deploy/compose.yaml`. The API makes the bucket at start when it is missing. The secret is read from the environment, signed into requests with SigV4, and never logged or put in an error. The API has no library for this: the signing code is in `apps/api/src/storage/sigv4.ts` and a test checks it against the published AWS examples.
 
 Rules the API applies on every upload: type WebP or JPEG by magic bytes, at most 2 MiB counted while the body streams, SHA-256 equal to the client's, no EXIF, XMP, or ICC data, at most 1600 px on a side, group and instance quota.
 
@@ -1017,6 +992,98 @@ The worker needs the same `OBJECT_STORAGE_*` settings as the API in `config/work
 An object store that is down is logged as a code (`attachment clean up failed: StorageError`) and never delays the bills, the rates, or the health file. The clean up opens the store at its first run, so the worker starts even when the store is not up yet. If the store fails while a file is deleted, the ledger row is already gone and the object stays until the group is deleted. The log counts those (`objects not deleted`).
 
 Back up the object store together with the database. A database row without its file shows as "not found" in the app. A file without its row is never served.
+
+## Moving from the old MinIO service
+
+Up to 0.5 the compose stack kept attachment files in a MinIO service (`minio`, `minio-init`, volume `balance_miniodata`). Its image, `quay.io/minio/minio`, can no longer be pulled without a login and gets no updates, so the stack now uses the `filesystem` driver on the volume `balance_files`. If you never started the old stack, there is nothing to move. Skip this section.
+
+A plain copy of the old volume does not work. MinIO keeps each object as a folder `<bucket>/<key>/` with an `xl.meta` file, and keeps small objects inside that file. The `filesystem` driver needs one plain file for each attachment, `<groupId>/<attachmentId>`, and its content type in `<groupId>/<attachmentId>.type`. So the files go out through the old MinIO with `mc mirror`, and a second step writes the `.type` files.
+
+You need the old MinIO image, which Docker keeps from your earlier runs. Check that it is there before you change anything. Keep `config/minio.env` from your old checkout: the steps read its root login and `MINIO_BUCKET`.
+
+```bash
+docker image ls quay.io/minio/minio
+```
+
+If the list is empty, stop here and keep the volume `balance_miniodata`: only a MinIO server can read it, so you need a MinIO build of your own (from source) for step 4.
+
+**1. Stop the old stack.** The volumes stay.
+
+```bash
+docker compose -f deploy/compose.yaml down
+```
+
+**2. Update the code and the settings.** Get the new version (`git pull`). In `config/api.env` and `config/worker.env`, set the two lines below and remove the lines `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_BUCKET`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY` and `OBJECT_STORAGE_SECRET_KEY`.
+
+```bash
+OBJECT_STORAGE_DRIVER=filesystem
+OBJECT_STORAGE_PATH=/var/lib/balance/files
+```
+
+**3. Build the images and make the new volume.** `create` makes the containers and the volume `balance_files` and starts nothing.
+
+```bash
+docker compose -f deploy/compose.yaml build
+docker compose -f deploy/compose.yaml create
+```
+
+**4. Copy the objects out of the old MinIO into the new volume.** This starts the old image once, with no network, on both volumes. Use the tag of your old `deploy/compose.yaml`.
+
+```bash
+docker run -d --name balance-minio-move --network none --env-file config/minio.env \
+  -v balance_miniodata:/data -v balance_files:/files \
+  quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+```
+
+```bash
+docker exec balance-minio-move sh -c 'until mc alias set old http://127.0.0.1:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" > /dev/null 2>&1; do sleep 2; done; mc mirror "old/$MINIO_BUCKET" /files'
+```
+
+Compare the counts. The first is the number of objects in the bucket, the second the number of files copied. They must be equal:
+
+```bash
+docker exec balance-minio-move sh -c 'mc ls --recursive "old/$MINIO_BUCKET" | wc -l; find /files -type f | wc -l'
+```
+
+```bash
+docker rm -f balance-minio-move
+```
+
+**5. Write the `.type` files and give the folder to the app user.** The type comes from the first bytes of each file: the API accepted only WebP, JPEG and PDF, and checked those bytes at upload. `node` is uid 1000 in the `api` and `worker` images. This uses the `postgres` image of the stack, which you already have.
+
+```bash
+docker run --rm --network none -v balance_files:/files "$(docker compose -f deploy/compose.yaml config --images | grep -m1 '^postgres:')" sh -c '
+  cd /files
+  find . -type f ! -name "*.type" | while read -r f; do
+    case "$(head -c 4 "$f" | od -An -tx1 | tr -d " \n")" in
+      ffd8ff*) type=image/jpeg ;;
+      52494646) type=image/webp ;;
+      25504446) type=application/pdf ;;
+      *) echo "unknown type, not moved: $f" >&2; continue ;;
+    esac
+    printf %s "$type" > "$f.type"
+  done
+  chown -R 1000:1000 /files
+  chmod 700 /files'
+```
+
+**6. Start the stack and open a group with a photo in the app.** `--remove-orphans` removes the old `minio` and `minio-init` containers if they are still there.
+
+```bash
+docker compose -f deploy/compose.yaml up -d --remove-orphans
+```
+
+**7. Clean up, once the photos open.** Keep a backup of the old volume until you are sure. Then remove it, the old settings file, and the old image:
+
+```bash
+docker volume rm balance_miniodata
+rm config/minio.env
+docker image rm quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+```
+
+**Way back.** The old volume is never changed by these steps. Check out the old version, put the `OBJECT_STORAGE_*` lines of the old `api.env` and `worker.env` back, and start it. Photos added after the move are only in `balance_files`.
+
+To keep an S3 store instead (MinIO you run elsewhere, or another service), skip the steps above and set the `s3` lines of [Attachment storage](#attachment-storage).
 
 ## Live updates (Server-Sent Events)
 
