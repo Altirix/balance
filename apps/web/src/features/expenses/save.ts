@@ -1,8 +1,7 @@
 import { ClientEvent } from '@balance/schema';
 import { groupAuth, pushEvents } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
-import { refreshPendingCount } from '../../sync/waiting';
-import { setStorageFull, syncInputs } from '../../state/sync-status';
+import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
 import { isStorageFull, StorageFullError } from '../../sync/storage-full';
 
 const MAX_ORDER = Number.MAX_SAFE_INTEGER;
@@ -42,7 +41,7 @@ export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Pr
     return valid;
   }
   setStorageFull(false);
-  await refreshPendingCount(db);
+  setPendingCount(await db.outbox.count());
   return valid;
 }
 
