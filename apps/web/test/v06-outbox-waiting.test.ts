@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 // Dexie made the databases of earlier app versions; the old-version test builds one with it.
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BalanceDb, DB_VERSION, type OutboxRow } from '../src/db/schema';
+import { BalanceDb, DB_VERSION, type OutboxRow } from '../src/db/store';
 import { countWaiting } from '../src/sync/waiting';
 
 /*

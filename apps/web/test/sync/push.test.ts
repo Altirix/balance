@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BalanceDb, type OutboxRow } from '../../src/db/schema';
+import { BalanceDb, type OutboxRow } from '../../src/db/store';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
 import {

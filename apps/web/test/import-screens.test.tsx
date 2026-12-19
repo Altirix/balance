@@ -5,7 +5,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
 import { openEntry } from './activity-support';

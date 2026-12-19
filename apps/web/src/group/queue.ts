@@ -7,7 +7,7 @@ import {
 import { buildEnvelope } from './envelope';
 import { ClientEvent, newId, type MemberPeriod, type MemberUpdatedPayload } from '@balance/schema';
 import { getDeviceId } from '../db/identity';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import { loadState } from './local';
 

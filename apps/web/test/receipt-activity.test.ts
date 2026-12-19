@@ -1,7 +1,7 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, isolateRtl, type LooseEvent } from '../src/features/activity/build';
-import type { OutboxRow } from '../src/db/schema';
+import type { OutboxRow } from '../src/db/store';
 import { LogBuilder } from './activity-seed';
 import { DINNER_SCAN, receiptPayload } from './receipt-support';
 import type { ReceiptScanInput } from '@balance/core';

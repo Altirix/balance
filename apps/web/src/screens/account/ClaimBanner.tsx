@@ -1,7 +1,7 @@
 import { Notice } from '../../components/Notice';
 import '../../styles/roster.css';
 import { Link } from '../../app/router';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { claimProblem, runMemberAction } from '../../features/account/links';
 import { useTask } from '../../features/layout/task';
 import { clearClaim, pendingClaim } from '../../features/account/pending';

@@ -1,5 +1,5 @@
 import type { ProjectionState } from '@balance/core';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { todayOf } from '../../group/events';
 import { memberTones } from '../../group/local';
 import { useGroupSession } from '../../group/session';

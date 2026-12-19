@@ -1,5 +1,5 @@
 import { ApiError, classifyError, type ErrorTable } from '../api/client';
-import type { BalanceDb } from '../db/schema';
+import type { BalanceDb } from '../db/store';
 import type { Store } from '../state/create-store';
 import { setSyncing } from '../state/sync-status';
 import { backoffDelay } from './backoff';
@@ -9,7 +9,7 @@ import type { GroupLock } from './lock';
 import { pushOutbox, type PushFn, type PushSummary } from './outbox';
 import { pullToHead, type PullFn } from './pull';
 import type { AfterPullHook } from './rates';
-import { isStorageFull } from './storage-full';
+import { isStorageFull } from '../db/store';
 import { countWaiting } from './waiting';
 
 /*

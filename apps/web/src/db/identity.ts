@@ -1,5 +1,5 @@
 import { newId } from '@balance/schema';
-import { getDb, type BalanceDb } from './schema';
+import { getDb, type BalanceDb } from './store';
 
 const DEVICE_ID_KEY = 'device_id';
 

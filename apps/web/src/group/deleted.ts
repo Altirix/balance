@@ -1,6 +1,6 @@
 import { useLiveQuery } from '../db/live';
 import { ApiError, classifyError, type ErrorTable, deleteGroupOnServer } from '../api/client';
-import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow } from '../db/store';
 import { countWaiting } from '../sync/waiting';
 import { forgetLastCurrency } from '../features/currency/last';
 import { leaveGroupOnDevice } from './security';
@@ -73,10 +73,7 @@ export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb(
 /** The group on this device that the server deleted and that still holds unsent changes. */
 export function useHeldGroup(): GroupRow | null | undefined {
   return useLiveQuery(
-    async () =>
-      (await getDb()
-        .groups.filter((g) => g.deleted_held === true)
-        .first()) ?? null,
+    async () => (await getDb().groups.toArray()).find((g) => g.deleted_held === true) ?? null,
     [],
     undefined,
   );

@@ -1,6 +1,6 @@
 import { ApiError, groupAuth } from '../api/client';
 import type { StreamMessage } from '../api/stream';
-import type { BalanceDb } from '../db/schema';
+import type { BalanceDb } from '../db/store';
 import {
   STREAM_CONNECT_TIMEOUT_MS,
   STREAM_IDLE_GRACE_MS,

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { buildGroupLink } from '../src/group/link';
 import { en } from '../src/i18n/en';
 import { GroupLinkSheet } from '../src/screens/security/GroupLinkSheet';

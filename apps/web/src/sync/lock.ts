@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { isRecord } from '../db/record';
-import type { BalanceDb } from '../db/schema';
+import type { BalanceDb } from '../db/store';
 import { LOCK_LEASE_MS, LOCK_NAME_PREFIX, SyncStop } from './constants';
 
 /** Work done under the lock. Call `renew` before each slow step (network call). */

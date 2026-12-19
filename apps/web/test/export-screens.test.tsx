@@ -7,7 +7,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
@@ -344,9 +344,7 @@ describe('restore screen', () => {
     const row = await getDb().groups.get(remote?.groupId as string);
     expect(row?.name).toBe('Rich flat');
     expect(link).toContain(row?.token as string);
-    const stored = await getDb()
-      .events.filter((e) => e.group_id === remote?.groupId)
-      .toArray();
+    const stored = (await getDb().events.toArray()).filter((e) => e.group_id === remote?.groupId);
     expect(stored.every((e) => StoredEvent.safeParse(e).success)).toBe(true);
     expect(await getDb().outbox.count()).toBe(0);
   });

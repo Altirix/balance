@@ -6,7 +6,7 @@ import {
   type StartSsoRequest,
 } from '@balance/schema';
 import { call } from '../../api/client';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { newGroupToken } from '../../group/token';
 import { keepSession } from './session';
 

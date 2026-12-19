@@ -1,4 +1,4 @@
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb } from '../db/store';
 import { pwaState, setApplyUpdate } from '../state/pwa';
 
 /** Most often a long-open app asks the server for a new version when it is shown again. */

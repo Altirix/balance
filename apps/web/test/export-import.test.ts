@@ -11,7 +11,7 @@ import {
   newId,
 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { memberTones } from '../src/group/local';
 import {
   ImportError,

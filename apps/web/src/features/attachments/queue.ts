@@ -7,8 +7,8 @@ import {
 import { uploadAttachment, type UploadFn } from '../../api/attachments';
 import { ApiError, groupAuth, type GroupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb } from '../../db/schema';
-import { groupRange, loadState } from '../../group/local';
+import { getDb, type BalanceDb, groupRange } from '../../db/store';
+import { loadState } from '../../group/local';
 import { backoffDelay } from '../../sync/engine';
 import type { AfterPullHook } from '../../sync/rates';
 import { saveEvent } from '../expenses/save';
@@ -187,16 +187,12 @@ function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<boolea
  */
 function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<void> {
   return db.transaction('rw', ['outbox', 'attachments', 'blobs'], async (tx) => {
-    const refused = await tx.outbox
-      .where('[group_id+local_order]')
-      .between(...groupRange(groupId))
-      .filter(
-        (r) =>
-          r.state === 'rejected' &&
-          r.error_code === ATTACHMENT_MISSING_CODE &&
-          r.event.type === 'attachment.added',
-      )
-      .toArray();
+    const refused = (await tx.outbox.select('[group_id+local_order]', groupRange(groupId))).filter(
+      (r) =>
+        r.state === 'rejected' &&
+        r.error_code === ATTACHMENT_MISSING_CODE &&
+        r.event.type === 'attachment.added',
+    );
     for (const row of refused) {
       await tx.outbox.delete(row.id);
       const photo = asPhotoRow(await tx.attachments.get(row.event.entity_id));
@@ -295,7 +291,7 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
   await requeueMissingFiles(db, groupId);
   // Nothing else holds the lock now, so a photo in `uploading` is a leftover of a closed tab. A
   // photo that an older app version failed for a full group waits again, like a new refusal.
-  const rows = (await db.attachments.where('group_id').equals(groupId).toArray()).flatMap((r) => {
+  const rows = (await db.attachments.select('group_id', groupId)).flatMap((r) => {
     const row = asPhotoRow(r);
     if (row?.state === 'failed' && row.data.failure === 'quota') {
       const data = { ...row.data, failure: null, notice: 'group_full' as const };

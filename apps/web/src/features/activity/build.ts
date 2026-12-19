@@ -22,7 +22,7 @@ import {
 } from '@balance/schema';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
-import type { OutboxRow } from '../../db/schema';
+import type { OutboxRow } from '../../db/store';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import {

@@ -1,4 +1,4 @@
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { buildGroupLink } from '../../group/link';
 import { shareGroupLink, type ShareResult } from '../../group/share';
 

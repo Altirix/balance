@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import type { UploadFn, UploadInput } from '../src/api/attachments';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import {
   asPhotoRow,
   enforceCacheBound,

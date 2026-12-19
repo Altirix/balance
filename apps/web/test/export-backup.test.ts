@@ -10,7 +10,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UploadInput } from '../src/api/attachments';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { asPhotoRow } from '../src/features/attachments/photos';
 import { sha256Hex } from '../src/features/attachments/image';
 import {

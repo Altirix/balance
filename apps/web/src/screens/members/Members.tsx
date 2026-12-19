@@ -7,7 +7,7 @@ import { Field } from '../../components/Field';
 import { UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { linkOf, useMemberLinks } from '../../features/account/links';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import { useAccountsAvailable } from '../../features/instance';

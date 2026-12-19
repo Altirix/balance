@@ -1,7 +1,7 @@
 import { applyPending, itemsAssignedBodies } from '@balance/core';
 import { ClientEvent, type ItemAssignmentChange } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { buildEnvelope } from '../../group/envelope';
 import { loadState } from '../../group/local';
 import { saveEvent } from '../expenses/save';

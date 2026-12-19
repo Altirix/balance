@@ -1,7 +1,6 @@
 import { setActiveGroupId } from '../../db/identity';
-import { MIN_KEY, MAX_KEY } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, groupRange, type BalanceDb } from '../../db/store';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../settlements/model';
 
@@ -20,11 +19,8 @@ export interface DeviceGroup {
 
 async function lastActivity(groupId: string, db: BalanceDb): Promise<string | null> {
   const [confirmed, local] = await Promise.all([
-    db.events.where('[group_id+seq]').between([groupId, MIN_KEY], [groupId, MAX_KEY]).last(),
-    db.outbox
-      .where('[group_id+local_order]')
-      .between([groupId, MIN_KEY], [groupId, MAX_KEY])
-      .last(),
+    db.events.last('[group_id+seq]', groupRange(groupId)),
+    db.outbox.last('[group_id+local_order]', groupRange(groupId)),
   ]);
   const times = [confirmed?.client_ts, local?.event.client_ts].filter(
     (ts): ts is string => typeof ts === 'string',

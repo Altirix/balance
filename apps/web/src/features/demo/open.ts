@@ -1,6 +1,6 @@
 import { getDemo } from '../../api/client';
 import { storePendingLink } from '../../app/link-token';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 
 /**
  * "Try the demo" (D36): asks the server for the link of the current demo group and stores it as

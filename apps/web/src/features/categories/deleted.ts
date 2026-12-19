@@ -1,6 +1,6 @@
 import type { ProjectionState } from '@balance/core';
 import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
+import { getDb } from '../../db/store';
 import { dateInZone } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
 import type { Who } from '../../group/queue';

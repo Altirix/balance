@@ -16,7 +16,7 @@ import {
 } from '@balance/core';
 import { ClientEvent, MemberPeriod, newId, type EntityType } from '@balance/schema';
 import { z } from 'zod/mini';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { dateInZone } from '../../group/events';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
 import { queueOutbox } from '../../group/local';

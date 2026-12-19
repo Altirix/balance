@@ -1,10 +1,8 @@
 import { ClientEvent } from '@balance/schema';
 import { groupAuth, pushEvents } from '../../api/client';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, groupRange, type BalanceDb } from '../../db/store';
 import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
-import { isStorageFull, StorageFullError } from '../../sync/storage-full';
-
-const MAX_ORDER = Number.MAX_SAFE_INTEGER;
+import { isStorageFull, StorageFullError } from '../../db/store';
 
 /**
  * Write one client event to the outbox (state `pending`) and update the sync pill count.
@@ -20,10 +18,7 @@ export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Pr
   const valid = ClientEvent.parse(event);
   try {
     await db.transaction('rw', ['outbox'], async (tx) => {
-      const last = await tx.outbox
-        .where('[group_id+local_order]')
-        .between([valid.group_id, 0], [valid.group_id, MAX_ORDER], true, true)
-        .last();
+      const last = await tx.outbox.last('[group_id+local_order]', groupRange(valid.group_id));
       await tx.outbox.add({
         id: valid.id,
         group_id: valid.group_id,

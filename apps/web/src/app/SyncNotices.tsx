@@ -4,7 +4,7 @@ import { Link, useInRouterContext, useLocation } from './router';
 import { inBackground } from './background';
 import { preloaded } from './lazy';
 import { AlertCircleIcon, InfoIcon, WarningIcon } from '../components/icons';
-import { getDb } from '../db/schema';
+import { getDb } from '../db/store';
 import { prepareRollback, type PreparedRollback } from '../features/activity/rollback';
 import { loadState } from '../group/local';
 import { useGroupSession } from '../group/session';

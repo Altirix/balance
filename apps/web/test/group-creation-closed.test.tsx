@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getInstance } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { json, resetAll } from './helpers';
 

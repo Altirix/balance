@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { deviceTimeZone } from '../src/group/events';
 import { loadEvents } from '../src/group/local';
 import { en } from '../src/i18n/en';

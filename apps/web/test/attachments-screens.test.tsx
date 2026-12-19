@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { MAX_ATTACHMENTS_PER_OWNER, PDF_MIME } from '@balance/schema';
 import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments/image';
 import { addPhoto } from '../src/features/attachments/photos';

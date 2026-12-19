@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { readSecurityLog, type SecurityLogEntry } from '../../features/account/links';
 import { useTask } from '../../features/layout/task';
 import { notSaved } from '../../features/layout/submit';

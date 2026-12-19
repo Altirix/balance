@@ -6,7 +6,7 @@ import { ActionRow, Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { ArchiveIcon, RestoreIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { lockedForMe } from '../../features/account/links';
 import { formatAmount } from '../../features/expenses/format';
 import type { ExpenseScreenContext } from '../../features/expenses/state';

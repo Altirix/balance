@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
-import { getDb, type BalanceDb } from '../src/db/schema';
+import { getDb, type BalanceDb } from '../src/db/store';
 import { saveLastCurrency, loadLastCurrency } from '../src/features/currency/last';
 import { formatPlannedDate } from '../src/features/retention/planned-date';
 import { DELETED_NOTICE_KEY, deleteGroup, forgetDeletedGroup } from '../src/group/deleted';
@@ -67,11 +67,12 @@ async function fill(db: BalanceDb, groupId: string): Promise<void> {
 /** Expects that nothing of the group is left on the device, and the notice waits. */
 async function expectGone(db: BalanceDb, groupId: string): Promise<void> {
   expect(await db.groups.get(groupId)).toBeUndefined();
-  expect(await db.events.filter((row) => row.group_id === groupId).count()).toBe(0);
-  expect(await db.outbox.filter((row) => row.group_id === groupId).count()).toBe(0);
-  expect(await db.attachments.where('group_id').equals(groupId).count()).toBe(0);
-  expect(await db.blobs.where('group_id').equals(groupId).count()).toBe(0);
-  expect(await db.conflicts.where('group_id').equals(groupId).count()).toBe(0);
+  const ofGroup = (rows: { group_id: string }[]) => rows.filter((r) => r.group_id === groupId);
+  expect(ofGroup(await db.events.toArray())).toHaveLength(0);
+  expect(ofGroup(await db.outbox.toArray())).toHaveLength(0);
+  expect(await db.attachments.count('group_id', groupId)).toBe(0);
+  expect(await db.blobs.count('group_id', groupId)).toBe(0);
+  expect(await db.conflicts.count('group_id', groupId)).toBe(0);
   expect(await db.meta.get(`${LOCK_NAME_PREFIX}${groupId}`)).toBeUndefined();
   expect(loadLastCurrency(groupId)).toBeNull();
   expect((await db.meta.get(DELETED_NOTICE_KEY))?.value).toBe(true);
@@ -176,8 +177,8 @@ describe('a deleted group with unsent changes (T7)', () => {
   it('keeps the data, shows the count, and stops sync for the group', async () => {
     const db = await held(2);
     expect(await db.groups.get(w.groupId)).toMatchObject({ deleted_held: true });
-    expect(await db.outbox.filter((row) => row.group_id === w.groupId).count()).toBe(2);
-    expect(await db.attachments.where('group_id').equals(w.groupId).count()).toBe(1);
+    expect((await db.outbox.toArray()).filter((r) => r.group_id === w.groupId)).toHaveLength(2);
+    expect(await db.attachments.count('group_id', w.groupId)).toBe(1);
     const requests = w.server.requests.length;
     const stop = startSync(db, { stream: null, target: null });
     await new Promise((r) => setTimeout(r, 50));

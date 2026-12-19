@@ -7,7 +7,7 @@ import { getDemo } from '../src/api/client';
 import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { formatDemoReset } from '../src/features/demo';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';

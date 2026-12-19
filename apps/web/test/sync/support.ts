@@ -1,6 +1,6 @@
 import { ClientEvent, newId, type StoredEvent } from '@balance/schema';
 import { vi } from 'vitest';
-import { BalanceDb, type OutboxRow } from '../../src/db/schema';
+import { BalanceDb, groupRange, type OutboxRow } from '../../src/db/store';
 import { buildCreateGroupEvents } from '../../src/group/events';
 import { saveGroup, toStoredEvent } from '../../src/group/local';
 import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from '../../src/sync/engine';
@@ -19,8 +19,6 @@ export interface World {
   seed: StoredEvent[];
   server: FakeServer;
 }
-
-const MAX_ORDER = Number.MAX_SAFE_INTEGER;
 
 /** One category ID for every test expense. */
 const CATEGORY = newId();
@@ -216,10 +214,7 @@ export async function makeDevice(
 /** Writes an outbox row the way the command layer does: `pending`, next local order. */
 export async function queue(db: BalanceDb, event: ClientEvent): Promise<void> {
   await db.transaction('rw', ['outbox'], async (tx) => {
-    const last = await tx.outbox
-      .where('[group_id+local_order]')
-      .between([event.group_id, 0], [event.group_id, MAX_ORDER], true, true)
-      .last();
+    const last = await tx.outbox.last('[group_id+local_order]', groupRange(event.group_id));
     await tx.outbox.add({
       id: event.id,
       group_id: event.group_id,
@@ -233,15 +228,12 @@ export async function queue(db: BalanceDb, event: ClientEvent): Promise<void> {
 
 /** Outbox rows of a database in local order. */
 export async function outbox(db: BalanceDb): Promise<OutboxRow[]> {
-  return db.outbox.orderBy('[group_id+local_order]').toArray();
+  return db.outbox.select('[group_id+local_order]');
 }
 
 /** Confirmed log of a database in seq order. */
 export async function log(db: BalanceDb, groupId: string): Promise<StoredEvent[]> {
-  return db.events
-    .where('[group_id+seq]')
-    .between([groupId, 0], [groupId, MAX_ORDER], true, true)
-    .toArray();
+  return db.events.select('[group_id+seq]', groupRange(groupId));
 }
 
 /** An engine for tests: no DOM triggers, IndexedDB lease lock, fixed jitter. */

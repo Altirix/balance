@@ -1,6 +1,6 @@
 import { GroupToken, isUuidV7, normalizeSignInCode } from '@balance/schema';
 import { buildGroupLink } from '../../group/link';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { createStore } from '../../state/create-store';
 
 /**

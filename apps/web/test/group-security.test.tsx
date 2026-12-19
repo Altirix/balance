@@ -8,7 +8,7 @@ import { App } from '../src/app/App';
 import { consumeLinkToken, PENDING_GRANT_KEY } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
 import { getActiveGroupId, setActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
 import { SCAN_DRAFT_STORAGE_PREFIX } from '../src/features/scan/constants';
 import { buildGroupLink } from '../src/group/link';
@@ -411,8 +411,8 @@ describe('Settings', () => {
       { key: `${LOCK_NAME_PREFIX}${other}`, value: { owner: 'tab', expires: 1 } },
     ]);
     await leaveGroupOnDevice(w.groupId, db);
-    expect(await db.attachments.toCollection().primaryKeys()).toEqual(['a2']);
-    expect(await db.blobs.toCollection().primaryKeys()).toEqual(['a2']);
+    expect(await db.attachments.keys('id')).toEqual(['a2']);
+    expect(await db.blobs.keys('attachment_id')).toEqual(['a2']);
     expect(await db.meta.get(lock)).toBeUndefined();
     expect(await db.meta.get(`${LOCK_NAME_PREFIX}${other}`)).toBeDefined();
   });

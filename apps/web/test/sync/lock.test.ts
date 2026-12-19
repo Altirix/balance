@@ -1,6 +1,6 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BalanceDb } from '../../src/db/schema';
+import { BalanceDb } from '../../src/db/store';
 import { LOCK_LEASE_MS } from '../../src/sync/constants';
 import { createGroupLock } from '../../src/sync/lock';
 import {

@@ -1,7 +1,7 @@
 import { ClientEvent, MAX_RATES_RANGE_DAYS, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FetchRates, RatesRange } from '../../src/api/rates';
-import { BalanceDb } from '../../src/db/schema';
+import { BalanceDb } from '../../src/db/store';
 import {
   buildExpensePayload,
   newExpenseDraft,

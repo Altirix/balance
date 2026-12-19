@@ -2,9 +2,8 @@ import { liveQuery, type Subscription } from '../db/live';
 import { askPersistentStorage } from '../db/persist';
 import { pullEvents, pushEvents } from '../api/client';
 import { openGroupStream } from '../api/stream';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb, groupRange } from '../db/store';
 import { forgetDeletedGroup } from '../group/deleted';
-import { groupRange } from '../group/local';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/create-store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
@@ -116,10 +115,7 @@ function watchOutbox(
 ): Subscription {
   let seen = new Set<string>();
   const outboxNow = async () => {
-    const ids = await db.outbox
-      .where('[group_id+local_order]')
-      .between(...groupRange(groupId))
-      .primaryKeys();
+    const ids = await db.outbox.keys('[group_id+local_order]', groupRange(groupId));
     const fresh = ids.filter((id) => !seen.has(id));
     seen = new Set(ids);
     const added = fresh.length === 0 ? [] : await db.outbox.bulkGet(fresh);

@@ -5,7 +5,7 @@ import {
   type RollbackTarget,
 } from '@balance/core';
 import { ClientEvent, type EntityType, type StoredEvent } from '@balance/schema';
-import type { BalanceDb, ConflictRow } from '../db/schema';
+import type { BalanceDb, ConflictRow } from '../db/store';
 import { getDeviceId } from '../db/identity';
 import { isRecord } from '../db/record';
 import { fieldRows, type ChangeRow } from '../features/activity/rollback';
@@ -91,10 +91,10 @@ async function analyzeRow(
 ): Promise<{ event: StoredEvent; analysis: ConflictAnalysis } | null> {
   const event = await db.events.get(row.event_id);
   if (event === undefined) return null;
-  const history = await db.events
-    .where('[group_id+entity_id]')
-    .equals([groupId, event.entity_id])
-    .sortBy('seq');
+  const entity = IDBKeyRange.only([groupId, event.entity_id]);
+  const history = (await db.events.select('[group_id+entity_id]', entity)).sort(
+    (a, b) => a.seq - b.seq,
+  );
   const analysis = analyzeConflict(state, history, event, deviceId);
   if (analysis === null) return null;
   // The other version is back already (a restore, or the same values again): nothing to show.
@@ -109,7 +109,7 @@ function seqOf(row: ConflictRow): number {
 
 /** Conflict rows of a group, newest first. */
 async function conflictRows(db: BalanceDb, groupId: string): Promise<ConflictRow[]> {
-  const rows = await db.conflicts.where('group_id').equals(groupId).toArray();
+  const rows = await db.conflicts.select('group_id', groupId);
   return rows.sort((a, b) => seqOf(b) - seqOf(a));
 }
 

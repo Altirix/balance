@@ -1,3 +1,4 @@
+import { groupRange } from '../db/store';
 import {
   BATCH_TOO_LARGE_CODE,
   ClientEvent,
@@ -9,9 +10,8 @@ import {
 } from '@balance/schema';
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
 import { isRecord } from '../db/record';
-import type { BalanceDb, OutboxRow } from '../db/schema';
+import type { BalanceDb, OutboxRow } from '../db/store';
 import { rateCacheSignature } from '../fx/cache';
-import { groupRange } from '../group/local';
 import { isWaiting } from './waiting';
 import {
   DATA_REJECTED_REJECT_CODE,
@@ -343,11 +343,9 @@ async function afterFailedPush(
  * comes from. One request, so a long outbox is never read whole for one push.
  */
 function outboxWindow(db: BalanceDb, groupId: string, after: number, count: number) {
-  return db.outbox
-    .where('[group_id+local_order]')
-    .between(...groupRange(groupId, after + 1))
-    .limit(count)
-    .toArray();
+  return db.outbox.select('[group_id+local_order]', groupRange(groupId, after + 1), {
+    limit: count,
+  });
 }
 
 /** The waiting rows that may go to the server. A row that is not a valid event is rejected. */

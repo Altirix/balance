@@ -5,7 +5,7 @@ import { addExpense } from '../src/features/expenses/actions';
 import { buildExpenseCreated } from '../src/features/expenses/events';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { buildAttachmentAdded } from '../src/features/attachments/photos';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { toStoredEvent } from '../src/group/local';
 import { outboxEvents, seedWithDan } from './expenses-support';
 

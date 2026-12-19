@@ -1,6 +1,6 @@
 import { getDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { loadEvents, loadOutbox } from '../../group/local';
 import { readSession } from '../../group/session';
 import { buildActivity } from './build';

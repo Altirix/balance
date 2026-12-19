@@ -1,5 +1,5 @@
-import type { GroupRow } from '../../db/schema';
-import { getDb } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
+import { getDb } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
 import { forgetLastCurrency } from '../currency/last';
 import { joinFromPendingLink } from '../../group/join';

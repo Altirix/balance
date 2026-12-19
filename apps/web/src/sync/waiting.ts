@@ -1,4 +1,4 @@
-import { getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/schema';
+import { getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/store';
 import { setPendingCount } from '../state/sync-status';
 
 /**
@@ -17,13 +17,16 @@ export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
  * the `[group_id+state]` index, so no row is read: a whole import can wait in the outbox.
  */
 export function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
-  return db.outbox
-    .where('[group_id+state]')
-    .anyOf(WAITING_STATES.map((state) => [groupId, state]))
-    .count();
+  const ranges = WAITING_STATES.map((state) => IDBKeyRange.only([groupId, state]));
+  return db.outbox.count('[group_id+state]', ranges);
 }
 
 /** Count the outbox and show it in the sync pill. */
 export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
-  setPendingCount(await db.outbox.where('state').anyOf(WAITING_STATES).count());
+  setPendingCount(
+    await db.outbox.count(
+      'state',
+      WAITING_STATES.map((s) => IDBKeyRange.only(s)),
+    ),
+  );
 }

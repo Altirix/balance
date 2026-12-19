@@ -8,7 +8,7 @@ import {
 } from '../api/client';
 import { PENDING_GRANT_KEY, PENDING_GROUP_KEY, PENDING_TOKEN_KEY } from '../app/link-token';
 import { ACTIVE_GROUP_KEY, getDeviceId } from '../db/identity';
-import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow, groupRange } from '../db/store';
 import { IMPORT_JOB_KEY_PREFIX } from '../features/import/constants';
 import { clearReviewDraft } from '../features/scan/draft-slot';
 import {
@@ -17,7 +17,6 @@ import {
   RATE_REFUSED_KEY_PREFIX,
 } from '../sync/constants';
 import { NEXT_CALL_WINDOW_MS } from './constants';
-import { groupRange } from './local';
 import { newGroupToken } from './token';
 
 /**
@@ -348,17 +347,11 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
     'conflicts',
   ] as const;
   await db.transaction('rw', stores, async (tx) => {
-    await tx.blobs.where('group_id').equals(groupId).delete();
-    await tx.attachments.where('group_id').equals(groupId).delete();
-    await tx.events
-      .where('[group_id+seq]')
-      .between(...groupRange(groupId))
-      .delete();
-    await tx.outbox
-      .where('[group_id+local_order]')
-      .between(...groupRange(groupId))
-      .delete();
-    await tx.conflicts.where('group_id').equals(groupId).delete();
+    await tx.blobs.deleteWhere('group_id', groupId);
+    await tx.attachments.deleteWhere('group_id', groupId);
+    await tx.events.deleteWhere('[group_id+seq]', groupRange(groupId));
+    await tx.outbox.deleteWhere('[group_id+local_order]', groupRange(groupId));
+    await tx.conflicts.deleteWhere('group_id', groupId);
     await tx.groups.delete(groupId);
     await tx.meta.bulkDelete(GROUP_META_PREFIXES.map((prefix) => `${prefix}${groupId}`));
     if ((await tx.meta.get(ACTIVE_GROUP_KEY))?.value === groupId) {

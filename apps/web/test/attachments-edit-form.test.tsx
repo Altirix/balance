@@ -5,7 +5,7 @@ import { PDF_MIME } from '@balance/schema';
 import { App } from '../src/app/App';
 import { createMemoryRouter } from '../src/app/router';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments/image';
 import { preparePdf } from '../src/features/attachments/pdf-file';
 import { cancelUploadRetry } from '../src/features/attachments/queue';

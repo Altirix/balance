@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { buildEnvelope } from '../src/group/envelope';
 import { loadState } from '../src/group/local';
 import { saveAssignments } from '../src/features/receipt-assign/actions';

@@ -7,7 +7,7 @@ import {
 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, pushEvents, type PushOutcome } from '../../src/api/client';
-import type { OutboxRow } from '../../src/db/schema';
+import type { OutboxRow } from '../../src/db/store';
 import {
   applyPushResults,
   discardRejected,

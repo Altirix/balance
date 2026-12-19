@@ -1,6 +1,6 @@
 import { MemberLinksResponse, SecurityLogResponse, type MemberLinkInfo } from '@balance/schema';
 import { ApiError, call, getGroup, groupAuth, groupPath } from '../../api/client';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import { newGroupToken } from '../../group/token';
 import { t } from '../../i18n';
 import { createStore } from '../../state/create-store';
