@@ -80,13 +80,10 @@ export { rowToStoredEvent, toStoredEventJson } from './stored-event';
 /** Largest page that `readEvents` returns: the pull limit of packages/schema. */
 export const MAX_READ_LIMIT = MAX_PULL_LIMIT;
 
-/** Store status for one pushed event; the push statuses that the store decides. */
-type AppendStatus = 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
-
 /** Result for one pushed event, in push order. `event` is the stored row for `inserted` and `duplicate`. */
 export interface AppendResult {
   id: string;
-  status: AppendStatus;
+  status: 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
   seq: number | null;
   conflict: boolean;
   code: PushErrorCode | null;
@@ -95,22 +92,16 @@ export interface AppendResult {
 }
 
 /**
- * Who asks for an append (PIN review, R2). Required, so no caller skips the credential check by leaving
- * something out.
- *
- * | Kind | Used by | Under the group row lock |
- * |---|---|---|
- * | `client` | a push or a group create | the token hash and, when the group has a PIN, the grant are checked again |
- * | `server` | the recurring worker, store tests | no client credential to check |
+ * Who asks for an append (PIN review, R2). Required, so no caller skips the credential check.
+ * A `client` (a push or a group create) has its token hash and, when the group has a PIN, its
+ * grant checked again under the group row lock; the account session is for the member locks
+ * (D52). The `server` (the recurring worker) has no client credential to check.
  */
-type AppendCaller =
-  | {
-      kind: 'client';
-      credentials: RequestCredentials;
-      /** SHA-256 of the account session of the request (D52), for the member lock checks. */
-      accountSessionHash?: Uint8Array | null;
-    }
-  | { kind: 'server' };
+type ClientCaller = {
+  kind: 'client';
+  credentials: RequestCredentials;
+  accountSessionHash?: Uint8Array | null;
+};
 
 /** The caller of server work: the recurring worker (D18). */
 export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
@@ -119,15 +110,11 @@ export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
 interface AppendBase {
   /** Source of the current group state for semantic validation. */
   loader: GroupStateLoader;
-  /**
-   * Group quota (D25), enforced after the group row lock, so it cannot be raced. Throws
-   * `QuotaExceededError` and the transaction rolls back. Left out, nothing is limited.
-   */
+  /** Group quota (D25), checked under the group row lock. Left out, nothing is limited. */
   quota?: GroupQuota;
   /**
-   * Instance-wide caps (F5): total groups and total stored bytes. Throws `InstanceFullError` and
-   * the transaction rolls back. A push that only repeats stored events is never refused. Left
-   * out, the instance is not limited.
+   * Instance-wide caps (F5). A push that only repeats stored events is never refused. Left out,
+   * the instance is not limited.
    */
   instance?: InstanceGuard;
   /** Refused import commits of this process (M4 review, T1). Left out, nothing is remembered. */
@@ -139,39 +126,29 @@ interface AppendBase {
 }
 
 /**
- * Dependencies and switches of an append. A client caller can never allow system authors: only
- * the server caller may set `allowSystemAuthor` (D18, D29).
+ * Dependencies and switches of an append. Only the server caller may allow system authors
+ * (D18, D29). The work budgets of a client push are taken just before an event applies:
+ * `commitWork` for what the staged bytes of an import commit cost on top of the units the route
+ * took (`commitWorkUnits`, M4 review, T1) and for the entities a rollback of a committed batch
+ * rewrites (`rollbackWorkUnits`, Fable review S1); `receiptWork` for the receipt that an
+ * `expense.items_assigned` derives (`receiptWorkUnits`, M5 security review, U1). Refused:
+ * `WorkRefusedError`.
  */
 export type AppendOptions = AppendBase &
   (
     | {
-        caller: Extract<AppendCaller, { kind: 'client' }>;
+        caller: ClientCaller;
         allowSystemAuthor?: false;
-        /**
-         * Takes extra units of import commit work (M4 review, T1). The route takes `event_count` for
-         * each commit before the transaction. Just before a commit applies, the store asks here for
-         * what its staged bytes cost on top (`commitWorkUnits`), and before a rollback of a
-         * committed batch for its entities, which the rollback rewrites (`rollbackWorkUnits`).
-         * Refused: `CommitWorkRefusedError`.
-         */
         commitWork?: (units: number) => TakeResult;
-        /**
-         * Takes units of receipt work (M5 security review, U1): just before an
-         * `expense.items_assigned` applies, the assignee entries of its target receipt in the
-         * working state, at least 1 (`receiptWorkUnits`). Refused: `ReceiptWorkRefusedError`.
-         */
         receiptWork?: (units: number) => TakeResult;
       }
     | {
-        caller: Extract<AppendCaller, { kind: 'server' }>;
+        caller: typeof SERVER_CALLER;
         allowSystemAuthor?: boolean;
         commitWork?: undefined;
         receiptWork?: undefined;
       }
   );
-
-/** Options of a group create: the caller is the client whose token makes the group. */
-export type CreateGroupOptions = AppendBase;
 
 /** Outcome of an append that stored every new event. */
 export interface AppendOutcome {
@@ -183,20 +160,6 @@ export interface AppendOutcome {
   newBytes: number;
 }
 
-/** Outcome of `appendEvents`: accepted (all new events stored) or rejected (none stored). */
-export type PushOutcome =
-  | { accepted: true; results: AppendResult[]; headSeq: number }
-  | { accepted: false; results: AppendResult[]; headSeq: number };
-
-/** One page of the log for a pull. `next` is the cursor for the following call. */
-export interface ReadEventsPage {
-  events: EventRow[];
-  next: number;
-  hasMore: boolean;
-  /** Group head seq when the page was read. The page holds no event above it. */
-  headSeq: number;
-}
-
 export class GroupNotFoundError extends Error {
   constructor() {
     super('Group not found');
@@ -205,37 +168,13 @@ export class GroupNotFoundError extends Error {
 }
 
 /**
- * Thrown inside the append transaction when the batch commit budgets cannot pay for the staged
- * bytes of a commit (M4 review, T1). Nothing was applied; the route answers 429 with `Retry-After`.
+ * A work budget of the push (import commits or receipts) cannot pay for an event. Thrown inside
+ * the append transaction, so nothing was applied; the route answers 429 with `Retry-After`.
  */
-export class CommitWorkRefusedError extends Error {
-  readonly retryAfterSeconds: number;
-  constructor(retryAfterSeconds: number) {
-    super('Import commit budget is spent');
-    this.name = 'CommitWorkRefusedError';
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
-/**
- * Thrown inside the append transaction when the receipt work budgets cannot pay for an
- * `expense.items_assigned` (M5 security review, U1). Nothing was applied; the route answers
- * 429 with `Retry-After`.
- */
-export class ReceiptWorkRefusedError extends Error {
-  readonly retryAfterSeconds: number;
-  constructor(retryAfterSeconds: number) {
-    super('Receipt work budget is spent');
-    this.name = 'ReceiptWorkRefusedError';
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
-/** Thrown when an append gets more events than one push allows. */
-class PushTooLargeError extends Error {
-  constructor() {
-    super(`A push holds at most ${MAX_PUSH_EVENTS} events`);
-    this.name = 'PushTooLargeError';
+export class WorkRefusedError extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super('Push work budget is spent');
+    this.name = 'WorkRefusedError';
   }
 }
 
@@ -244,13 +183,12 @@ class PushTooLargeError extends Error {
  * nothing new is stored. `results` has a result for every event; `headSeq` is the unchanged head.
  */
 export class EventsRejectedError extends Error {
-  readonly results: AppendResult[];
-  readonly headSeq: number;
-  constructor(results: AppendResult[], headSeq: number) {
+  constructor(
+    readonly results: AppendResult[],
+    readonly headSeq: number,
+  ) {
     super('Events were rejected; nothing was stored');
     this.name = 'EventsRejectedError';
-    this.results = results;
-    this.headSeq = headSeq;
   }
 }
 
@@ -282,6 +220,16 @@ function projectionCode(code: ProjectionErrorCode): PushErrorCode {
   return code;
 }
 
+/** The result of an event that the log holds, or will hold once the push commits. */
+function storedResult(
+  id: string,
+  status: 'inserted' | 'duplicate',
+  at: { seq: number; conflict: boolean },
+  event: EventRow | null,
+): AppendResult {
+  return { id, status, seq: at.seq, conflict: at.conflict, code: null, reason: null, event };
+}
+
 function failure(
   id: string,
   status: 'id_reuse' | 'invalid' | 'aborted',
@@ -293,6 +241,9 @@ function failure(
   return { id, status, seq: null, conflict: false, code, reason: text, event: null };
 }
 
+const invalid = (id: string, code: PushErrorCode, reason: string) =>
+  failure(id, 'invalid', code, reason);
+
 /**
  * One reason text for every `id_reuse`. The event ID namespace is global, so an ID that another
  * group stored is refused like a changed event in this group, in the same words. A holder can
@@ -301,14 +252,16 @@ function failure(
  * probe costs a push request from the budget. Scoping IDs to the group would need a new primary
  * key on the immutable log for no practical gain.
  */
-const ID_REUSE_REASON = 'Event ID already used for a different event';
+const idReuse = (id: string) =>
+  failure(id, 'id_reuse', 'ID_REUSE', 'Event ID already used for a different event');
+
 /** The per-event result of an event that the database cannot hold. Never a 500 (F6). */
-function unstorable(id: string): AppendResult {
-  return failure(id, 'invalid', 'INVARIANT_VIOLATION', UNSTORABLE_REASON);
-}
+const unstorable = (id: string) => invalid(id, 'INVARIANT_VIOLATION', UNSTORABLE_REASON);
 
 /** The reason of an event that is fine alone but was not stored because another one is not. */
 export const ABORTED_REASON = 'Not stored: another event in this push failed';
+
+const aborted = (id: string) => failure(id, 'aborted', 'ABORTED', ABORTED_REASON);
 
 /** Fixed reason of a batch event that would open one import batch too many. */
 const BATCH_OPEN_LIMIT_REASON =
@@ -413,18 +366,8 @@ function rollbackWorkUnits(state: ProjectionState, e: ClientEvent): number {
 }
 
 function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
-  if (row.groupId === groupId && sameBytes(row.payloadHash, hash)) {
-    return {
-      id: row.id,
-      status: 'duplicate',
-      seq: row.seq,
-      conflict: row.conflict,
-      code: null,
-      reason: null,
-      event: row,
-    };
-  }
-  return failure(row.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON);
+  if (row.groupId !== groupId || !sameBytes(row.payloadHash, hash)) return idReuse(row.id);
+  return storedResult(row.id, 'duplicate', row, row);
 }
 
 /**
@@ -439,36 +382,31 @@ function envelopeProblem(
   allowSystemAuthor: boolean,
 ): AppendResult | null {
   if (e.group_id !== groupId) {
-    return failure(
-      e.id,
-      'invalid',
-      'WRONG_GROUP',
-      'group_id does not match the group of the token',
-    );
+    return invalid(e.id, 'WRONG_GROUP', 'group_id does not match the group of the token');
   }
   if (e.author_kind === 'system') {
     return allowSystemAuthor
       ? null
-      : failure(e.id, 'invalid', 'SYSTEM_AUTHOR', 'Only the server writes system events');
+      : invalid(e.id, 'SYSTEM_AUTHOR', 'Only the server writes system events');
   }
   const author = e.author_member_id;
   if (author !== null && state.members[author] !== undefined) return null;
   if (e.type === 'member.added' && String(e.entity_id) === author) return null;
   if (e.type === 'group.created' && state.group === null) return null;
-  return failure(e.id, 'invalid', 'AUTHOR_NOT_MEMBER', 'Author is not a member of the group');
+  return invalid(e.id, 'AUTHOR_NOT_MEMBER', 'Author is not a member of the group');
 }
 
 function projectionFailure(e: ClientEvent, err: ProjectionError): AppendResult {
   const prefix = `${err.code}: `;
   const reason = err.message.startsWith(prefix) ? err.message.slice(prefix.length) : err.message;
-  return failure(e.id, 'invalid', projectionCode(err.code), reason);
+  return invalid(e.id, projectionCode(err.code), reason);
 }
 
 /** Marks every planned insert and in-push duplicate of one as aborted. */
 function abortPlanned(results: AppendResult[], plannedIds: ReadonlySet<string>): AppendResult[] {
   return results.map((r) =>
     (r.status === 'inserted' || r.status === 'duplicate') && plannedIds.has(r.id)
-      ? failure(r.id, 'aborted', 'ABORTED', ABORTED_REASON)
+      ? aborted(r.id)
       : r,
   );
 }
@@ -582,16 +520,7 @@ function repeatResult(plan: PushPlan, e: ClientEvent, hash: Uint8Array): AppendR
   if (prior !== undefined) return fromStored(prior, plan.groupId, hash);
   const twin = plan.planned.get(e.id);
   if (twin === undefined) return null;
-  if (!sameBytes(twin.hash, hash)) return failure(e.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON);
-  return {
-    id: e.id,
-    status: 'duplicate',
-    seq: twin.seq,
-    conflict: twin.conflict,
-    code: null,
-    reason: null,
-    event: null,
-  };
+  return sameBytes(twin.hash, hash) ? storedResult(e.id, 'duplicate', twin, null) : idReuse(e.id);
 }
 
 function overBatchBytes(plan: PushPlan, e: ClientEvent): boolean {
@@ -610,8 +539,8 @@ function cheapFailure(plan: PushPlan, e: ClientEvent): AppendResult | null {
   // Writing as a locked member needs its account: the whole push waits for a sign-in, and
   // nothing is rejected (D52).
   if (lock === 'account') throw new AccountRequiredError();
-  if (lock === 'member') return failure(e.id, 'invalid', 'MEMBER_LOCKED', MEMBER_LOCKED_REASON);
-  const refuse = (code: PushErrorCode, reason: string) => failure(e.id, 'invalid', code, reason);
+  const refuse = (code: PushErrorCode, reason: string) => invalid(e.id, code, reason);
+  if (lock === 'member') return refuse('MEMBER_LOCKED', MEMBER_LOCKED_REASON);
   if (plan.missingFiles.has(e.id)) return refuse('ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON);
   if (attachmentInBatch(e)) return refuse('BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON);
   if (ownerPhotoLimitReached(state, e)) return refuse('ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON);
@@ -636,12 +565,12 @@ async function rateFailure(plan: PushPlan, e: ClientEvent): Promise<AppendResult
   const verdict = await plan.rateCheck.verdict(claim);
   if (verdict === 'ok') return null;
   const reason = verdict === 'RATE_MISMATCH' ? RATE_MISMATCH_REASON : RATE_UNAVAILABLE_REASON;
-  return failure(e.id, 'invalid', verdict, reason);
+  return invalid(e.id, verdict, reason);
 }
 
 /**
  * Checks an import commit before its work is charged: a failure, or null when it may apply.
- * Throws `CommitWorkRefusedError` when the work budget refuses it.
+ * Throws `WorkRefusedError` when the work budget refuses it.
  */
 function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): AppendResult | null {
   if (stored.type !== 'import.committed') return null;
@@ -649,9 +578,7 @@ function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): App
   // this head is answered from memory; the cheap checks run before the work is charged.
   const { groupId, group, options } = plan;
   const known = options.refusedCommits?.get(groupId, stored.entity_id, group.headSeq);
-  if (known !== undefined && known !== null) {
-    return failure(e.id, 'invalid', known.code, known.reason);
-  }
+  if (known !== undefined && known !== null) return invalid(e.id, known.code, known.reason);
   try {
     checkCommitBeforeWork(plan.builder.state, stored);
   } catch (err) {
@@ -659,12 +586,15 @@ function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): App
     return projectionFailure(e, err);
   }
   const units = commitWorkUnits(stored.payload.event_count, bytesOfBatch(plan, stored.entity_id));
-  const extra = units - commitEventUnits(e);
-  if (extra > 0 && options.commitWork !== undefined) {
-    const paid = options.commitWork(extra);
-    if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
-  }
+  pay(options.commitWork, units - commitEventUnits(e));
   return null;
+}
+
+/** Takes `units` of a work budget of the push, when it has one. */
+function pay(budget: ((units: number) => TakeResult) | undefined, units: number): void {
+  if (units <= 0 || budget === undefined) return;
+  const paid = budget(units);
+  if (!paid.allowed) throw new WorkRefusedError(paid.retryAfterSeconds);
 }
 
 /**
@@ -674,17 +604,8 @@ function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): App
  */
 function chargeStateWork(plan: PushPlan, e: ClientEvent): void {
   const { state } = plan.builder;
-  const { options } = plan;
-  const receiptUnits = receiptWorkUnits(state, e);
-  if (receiptUnits > 0 && options.receiptWork !== undefined) {
-    const paid = options.receiptWork(receiptUnits);
-    if (!paid.allowed) throw new ReceiptWorkRefusedError(paid.retryAfterSeconds);
-  }
-  const rollbackUnits = rollbackWorkUnits(state, e);
-  if (rollbackUnits > 0 && options.commitWork !== undefined) {
-    const paid = options.commitWork(rollbackUnits);
-    if (!paid.allowed) throw new CommitWorkRefusedError(paid.retryAfterSeconds);
-  }
+  pay(plan.options.receiptWork, receiptWorkUnits(state, e));
+  pay(plan.options.commitWork, rollbackWorkUnits(state, e));
 }
 
 /** Applies the event to the working state: null when it applied, else its failure. */
@@ -721,15 +642,7 @@ function recordPlanned(
   if (occurrence !== null) plan.claims.set(occurrence.key, occurrence.claim);
   plan.planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
   plan.toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
-  return {
-    id: e.id,
-    status: 'inserted',
-    seq: stored.seq,
-    conflict: stored.conflict,
-    code: null,
-    reason: null,
-    event: null,
-  };
+  return storedResult(e.id, 'inserted', stored, null);
 }
 
 /** The recurring run date the event claims, with its key. */
@@ -747,7 +660,7 @@ async function planEvent(plan: PushPlan, e: ClientEvent): Promise<AppendResult> 
   if (refused !== null) return refused;
   const occurrence = occurrenceOf(e);
   if (occurrence !== null && (plan.taken.has(occurrence.key) || plan.claims.has(occurrence.key))) {
-    return failure(e.id, 'invalid', 'INVARIANT_VIOLATION', OCCURRENCE_EXISTS_REASON);
+    return invalid(e.id, 'INVARIANT_VIOLATION', OCCURRENCE_EXISTS_REASON);
   }
   const stored = stampEvent(plan.builder.state, e, { seq: plan.head + 1, serverTs: plan.serverTs });
   const commitRefused = commitFailure(plan, e, stored);
@@ -823,7 +736,7 @@ async function insertPlanned(
     }
     // Another group's transaction stored this ID after the lookup above (I03).
     if (row === undefined) {
-      return reject(failure(item.event.id, 'id_reuse', 'ID_REUSE', ID_REUSE_REASON));
+      return reject(idReuse(item.event.id));
     }
     rows.set(row.id, row);
   }
@@ -871,7 +784,9 @@ export async function appendInTransaction(
   clientEvents: readonly ClientEvent[],
   options: AppendOptions,
 ): Promise<AppendOutcome> {
-  if (clientEvents.length > MAX_PUSH_EVENTS) throw new PushTooLargeError();
+  if (clientEvents.length > MAX_PUSH_EVENTS) {
+    throw new Error(`A push holds at most ${MAX_PUSH_EVENTS} events`);
+  }
   if (options.quota !== undefined) {
     checkBatchBytes(
       options.quota,
@@ -967,7 +882,7 @@ export async function appendEvents(
   groupId: string,
   clientEvents: readonly ClientEvent[],
   options: AppendOptions,
-): Promise<PushOutcome> {
+): Promise<{ accepted: boolean; results: AppendResult[]; headSeq: number }> {
   try {
     const out = await db.transaction((tx) =>
       appendInTransaction(tx, groupId, clientEvents, options),
@@ -1024,7 +939,7 @@ export class GroupExistsError extends Error {
 export async function createGroupWithEvents(
   db: Database,
   input: CreateGroupInput,
-  options: CreateGroupOptions,
+  options: AppendBase,
 ): Promise<AppendResult[]> {
   const out = await db.transaction((tx) => createGroupInTransaction(tx, input, options));
   rememberCreated(input, out, options);
@@ -1038,7 +953,7 @@ export async function createGroupWithEvents(
 export function rememberCreated(
   input: CreateGroupInput,
   out: AppendOutcome,
-  options: CreateGroupOptions,
+  options: AppendBase,
 ): void {
   options.loader.remember(input.event.group_id, out.loaded);
   options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
@@ -1053,7 +968,7 @@ export function rememberCreated(
 export async function createGroupInTransaction(
   tx: Transaction,
   input: CreateGroupInput,
-  options: CreateGroupOptions,
+  options: AppendBase,
 ): Promise<AppendOutcome> {
   const { event, tokenHash, followUp = [], device } = input;
   if (event.type !== 'group.created')
@@ -1062,9 +977,7 @@ export async function createGroupInTransaction(
   const all = [event, ...followUp];
   if (!all.every(isStorable)) {
     throw new EventsRejectedError(
-      all.map((e) =>
-        isStorable(e) ? failure(e.id, 'aborted', 'ABORTED', ABORTED_REASON) : unstorable(e.id),
-      ),
+      all.map((e) => (isStorable(e) ? aborted(e.id) : unstorable(e.id))),
       0,
     );
   }
@@ -1143,15 +1056,7 @@ export async function findCreateReplay(
     const row = byId.get(e.id);
     if (row === undefined || row.seq !== i + 1) return null;
     if (!sameBytes(row.payloadHash, hashClientEvent(e))) return null;
-    results.push({
-      id: row.id,
-      status: 'inserted',
-      seq: row.seq,
-      conflict: row.conflict,
-      code: null,
-      reason: null,
-      event: row,
-    });
+    results.push(storedResult(row.id, 'inserted', row, row));
   }
   return results;
 }
@@ -1167,7 +1072,7 @@ export async function readEvents(
   groupId: string,
   afterSeq: number,
   limit: number,
-): Promise<ReadEventsPage> {
+): Promise<{ events: EventRow[]; next: number; hasMore: boolean; headSeq: number }> {
   const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_READ_LIMIT);
   const [group] = await db
     .select({ headSeq: groups.headSeq })
