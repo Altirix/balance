@@ -13,7 +13,7 @@ import { saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState } from '../../group/local';
 import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
-import { saveEvent } from '../expenses/data';
+import { saveEvent } from '../expenses/save';
 import {
   checkImportCapacity,
   clearJob,

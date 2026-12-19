@@ -22,7 +22,7 @@ import {
   type GroupRow,
   type OutboxRow,
 } from '../db/store';
-import { saveEvent } from '../features/expenses/data';
+import { saveEvent } from '../features/expenses/save';
 import { refreshPendingCount } from '../sync/outbox';
 import { dateInZone, deviceTimeZone } from './events';
 

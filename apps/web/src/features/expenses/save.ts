@@ -1,0 +1,45 @@
+import { ClientEvent } from '@balance/schema';
+import { groupAuth, pushEvents } from '../../api/client';
+import { getDb, isStorageFull, StorageFullError, type BalanceDb } from '../../db/store';
+import { appendToOutbox } from '../../sync/outbox';
+import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
+
+/**
+ * Write one client event to the outbox (state `pending`) and update the sync pill count.
+ * The event must pass the `@balance/schema` client event schema. The push to the server is a
+ * later unit; this only writes to the device. Returns the stored event.
+ *
+ * When the device storage is full, an online device sends the event straight to the server
+ * instead, and an offline one throws `StorageFullError` (the pill then says "storage full").
+ * Inside another transaction it throws `StorageFullError` at once: a network call there would
+ * end that transaction.
+ */
+export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Promise<ClientEvent> {
+  const valid = ClientEvent.parse(event);
+  try {
+    await appendToOutbox(db, valid.group_id, [valid]);
+  } catch (error) {
+    if (!isStorageFull(error)) throw error;
+    setStorageFull(true);
+    if (db.inTransaction) throw new StorageFullError();
+    await sendWithoutStoring(valid, db);
+    return valid;
+  }
+  setStorageFull(false);
+  setPendingCount(await db.outbox.count());
+  return valid;
+}
+
+/** Sends one event to the server when the device has no room to queue it. */
+async function sendWithoutStoring(event: ClientEvent, db: BalanceDb): Promise<void> {
+  if (!syncInputs.get().online) throw new StorageFullError();
+  const group = await db.groups.get(event.group_id);
+  if (group === undefined) throw new StorageFullError();
+  try {
+    const outcome = await pushEvents(event.group_id, groupAuth(group), [event]);
+    if (outcome.kind !== 'accepted') throw new StorageFullError();
+  } catch (error) {
+    if (error instanceof StorageFullError) throw error;
+    throw new StorageFullError();
+  }
+}
