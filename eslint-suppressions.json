@@ -4,21 +4,6 @@
       "count": 2
     }
   },
-  "apps/api/src/routes/attachments.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/api/src/routes/group-security.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/api/src/routes/scan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/api/src/scan/service.ts": {
     "max-lines-per-function": {
       "count": 1

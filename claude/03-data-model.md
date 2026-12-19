@@ -447,7 +447,7 @@ flowchart TB
 
 ## 6. Client IndexedDB stores
 
-The device keeps the log and folds it in memory, like the server. Schema version 5 (`apps/web/src/db/schema.ts`), stored as IndexedDB version 50: earlier app versions used Dexie, which multiplies by ten, and the same databases open unchanged.
+The device keeps the log and folds it in memory, like the server. Schema version 6 (`apps/web/src/db/store.ts`), stored as IndexedDB version 50: earlier app versions used Dexie, which multiplies by ten, and the same databases open unchanged.
 
 | Store | Key | Indexes | Content |
 |---|---|---|---|

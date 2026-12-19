@@ -241,15 +241,15 @@ Algorithms with worked examples are in [04 Algorithms](04-algorithms.md).
 | Layer | Folder | Role |
 |---|---|---|
 | Entry | `main.ts`, `app.ts` | Load config, migrate, build storage, stream hub, and scan service, then serve |
-| Routes | `routes` | `groups`, `events`, `stream`, `group-security`, `group-delete`, `rates`, `attachments`, `scan` |
-| Auth | `auth` | Token hash, PIN scrypt, `groupAuth` middleware |
+| Routes | `routes` | `table.ts` declares every `/v1` route in one table: method, path, access class, budget, demo refusal, body or query schema, and handler. The other files hold handlers only: `groups`, `events`, `group-security`, `member-links`, `accounts`, `account-sso`, `rates`, `attachments`, `scan` |
+| Auth | `auth` | Token hash, PIN scrypt, `groupAuth` and the account session gate |
 | Security | `security` | CORS, rate limits, quotas, instance caps, upload slots, work gate, safe errors |
 | Sync | `sync` | State loader with cache, stream hub, head listener, rate check, refused commit memo, wire format |
 | Database | `db` | Drizzle schema, client, event store, group security, delete, retention, recurring, head notify, migrate |
 | Attachments | `attachments` | Image checks, ledger store, presence check |
 | Scan | `scan` | Provider interface and registry, Claude API adapter, job table and fair queue, photo budgets, IP key, image checks, prompt, draft builder |
 | Storage | `storage` | Port with S3 (SigV4), filesystem, and memory drivers |
-| HTTP | `http` | JSON error body, capped body reader, safe JSON parse |
+| HTTP | `http` | Route row type and `route()` helper (`route.ts`), JSON error body, capped body reader, safe JSON parse |
 | Config | `config.ts`, `constants.ts` | Env and `limits.json` parsing, fixed constants |
 
 ### 5.2 One request
@@ -273,7 +273,8 @@ flowchart TB
 | PIN | `groupAuth` | When the group has a PIN, every group route needs a valid grant. Else 403 `pin_required`. Only `unlock` skips the grant. |
 | Uniform 401 | `groupAuth` | One body for every auth failure. It never says whether a group exists. |
 | Public routes | `routes` | `/healthz` has no auth and no budget. `/rates` and `/scan/status` have a per IP budget only. |
-| Raw bodies | `app.ts` | The attachment upload and the scan image skip the JSON body limit. Their routes read the body in chunks with their own caps. |
+| Route table | `app.ts` | Wires each row of `routes/table.ts` in one order: `when` (else 404), access gate, demo refusal, budget, session check, body or query parse, handler. `test/routes/access.test.ts` is generated from the same table. |
+| Raw bodies | `app.ts` | The rows marked `raw` (attachment upload, scan image) skip the JSON body limit. Their routes read the body in chunks with their own caps. |
 
 ### 5.3 Append transaction
 
@@ -637,11 +638,11 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | `screens` | One folder per screen group, wired in `screens/index.tsx` |
 | `features` | Logic per area: activity, attachments, budget, categories, currency, expenses, export, import, pay, presets, receipt-assign, recurring, retention, roster, scan, settlements, summary |
 | `components` | Shared parts: shell, bottom nav, sync pill, update banner |
-| `sync` | Engine, push, pull, outbox, lock, backoff, notices, conflict analysis, rate hook |
+| `sync` | Engine (one state machine per group, with lock, backoff and live stream), push, pull, outbox, notices, conflict analysis, rate hook |
 | `group` | Group on this device: session, local store access, security, join, delete |
-| `api` | HTTP client, stream client, attachment upload, rates, scan, group delete |
+| `api` | HTTP client with route tables for group posts and public reads, rates, stream client, attachment upload, scan |
 | `fx` | Local rate cache over the `fx_rates` store |
-| `db`, `state` | IndexedDB schema, table layer (`store.ts`), live queries (`live.ts`) and device id. Small external stores. |
+| `db`, `state` | One typed IndexedDB store with its version steps (`store.ts`), live queries (`live.ts`) and device id. Small external stores (`state/store.ts`). |
 | `i18n` | `en.ts` plus one `en.<area>.ts` per area. English only. |
 | `styles` | `fonts.css`, `tokens.css`, `base.css`, `components.css`, `forms.css`, `theme.css`, one CSS file per area |
 
@@ -674,7 +675,7 @@ flowchart TB
 | Fold | Folds the confirmed log by `seq`, then the outbox in local order. `loadConfirmedState` keeps up to 4 groups in memory and folds only newer events. |
 | Sync engine | Pushes the outbox in order. Pulls after the cursor. Listens to the stream. Kicks uploads. |
 
-### 7.3 Local store (IndexedDB, schema version 5)
+### 7.3 Local store (IndexedDB, schema version 6)
 
 | Store | Role |
 |---|---|
@@ -686,12 +687,13 @@ flowchart TB
 | `fx_rates` | Cached provider rates, shared by all groups |
 | `conflicts` | Conflict notices, with a `seen` flag for this device |
 
-There are no projection stores. Version 5 dropped the six stores that version 1 declared. See [03 Data model](03-data-model.md) section 6.
+Stores, indexes and version steps are declared as data in `db/store.ts`. There are no projection stores. Version 5 dropped the six stores that version 1 declared. See [03 Data model](03-data-model.md) section 6.
 
 ### 7.4 Sync engine
 
 | Part | Rule |
 |---|---|
+| State | One `GroupSync` per group (`sync/engine.ts`). Its phase is `idle`, `running`, `retrying`, `held` (link or PIN) or `deleted`; only `enter()` changes it, and every run ends in one `settle` step. The pill's status is derived from the phase. |
 | Lock | One engine per group across tabs. Web Locks, or an IndexedDB lease. |
 | Pull | One transaction stores a gapless page and the cursor. |
 | Stream | `fetch` reader of SSE. Falls back to a 60 s pull timer. |
