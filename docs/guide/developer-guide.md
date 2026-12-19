@@ -447,7 +447,7 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
-A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. It runs in three parallel parts (`changed-mutants <base> <part>/3`), and the `mutation-changed` job passes when all three pass. The reports are the `mutation-changed-1` to `-3` artifacts. Run the same on your machine:
 
 ```bash
 STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation

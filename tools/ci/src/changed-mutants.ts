@@ -2,7 +2,8 @@
  * The lines of the money logic that a pull request changes, as Stryker mutate ranges
  * (`packages/core/src/x.ts:10-14`), one a line. CI passes them to `pnpm mutation` in
  * STRYKER_MUTATE (docs/guide/developer-guide.md, 10.4). Prints nothing when no such line changed.
- * Usage: tsx src/changed-mutants.ts <base commit>
+ * Usage: tsx src/changed-mutants.ts <base commit> [<part>/<parts>]
+ * With a part, prints only that share of the lines, so CI can run the mutants in parallel jobs.
  */
 import path from 'node:path';
 import process from 'node:process';
@@ -50,15 +51,41 @@ export function mutateRanges(changed: Map<string, Set<number>>, modules: Set<str
   return out;
 }
 
+/**
+ * Part `part` (from 1) of `parts` of the ranges: the lines in order, cut into runs of near-equal
+ * length. A range on a cut is split there. A rewrite changes whole files, and one job could not
+ * mutate them all within its time limit.
+ */
+export function rangesPart(all: string[], part: number, parts: number): string[] {
+  const runs = all.map((r) => {
+    const [file = '', span = ''] = r.split(/:(?=[^:]*$)/);
+    const [from = 0, to = 0] = span.split('-').map(Number);
+    return { file, from, to };
+  });
+  const total = runs.reduce((sum, r) => sum + r.to - r.from + 1, 0);
+  const start = Math.floor((total * (part - 1)) / parts);
+  const end = Math.floor((total * part) / parts);
+  const out: string[] = [];
+  let seen = 0;
+  for (const r of runs) {
+    const first = Math.max(r.from, r.from + start - seen);
+    const last = Math.min(r.to, r.from + end - seen - 1);
+    if (first <= last) out.push(`${r.file}:${first}-${last}`);
+    seen += r.to - r.from + 1;
+  }
+  return out;
+}
+
 function main(): void {
-  const [base] = process.argv.slice(2);
-  if (base === undefined) {
-    console.error('usage: tsx src/changed-mutants.ts <base commit>');
+  const [base, share] = process.argv.slice(2);
+  const [part, parts] = (share ?? '1/1').split('/').map(Number);
+  if (base === undefined || !Number.isInteger(part) || !Number.isInteger(parts)) {
+    console.error('usage: tsx src/changed-mutants.ts <base commit> [<part>/<parts>]');
     process.exit(2);
   }
   const { root, changed } = changedSince(base, CORE_SRC);
   const shards = readJson<Record<string, unknown>>(path.join(root, 'stryker.shards.json'));
-  const mutate = mutateRanges(changed, shardModules(shards));
+  const mutate = rangesPart(mutateRanges(changed, shardModules(shards)), part ?? 1, parts ?? 1);
   if (mutate.length > 0) process.stdout.write(`${mutate.join('\n')}\n`);
 }
 
