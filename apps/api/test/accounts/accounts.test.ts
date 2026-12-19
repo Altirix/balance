@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import {
   AccountResponse,
   ClientEvent,
+  DeviceCodeApproved,
+  DeviceCodeClaimed,
   GroupResponse,
   InstanceResponse,
   newId,
@@ -314,10 +316,79 @@ describe('accounts with passkeys (D52)', () => {
     ).toBe(403);
     const done = await post('/accounts/device-code/claim', { code, secret, session });
     expect(done.status).toBe(200);
-    expect(AccountResponse.parse(await done.json()).account_id).toBe(a.accountId);
+    expect(DeviceCodeClaimed.parse(await done.json()).account_id).toBe(a.accountId);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
     // One use only.
     expect((await post('/accounts/device-code/claim', { code, secret, session })).status).toBe(403);
+  });
+
+  /** Offers a device code, approves it as `approver`, and claims it: both answers. */
+  async function approveAndClaim(approver: Signed) {
+    const code = signInCode();
+    const secret = newGroupToken();
+    const session = newGroupToken();
+    await post('/accounts/device-code', { code, secret, label: 'Firefox on Linux' });
+    const approve = await post(
+      '/accounts/me/device-code/approve',
+      { code },
+      sessionHeader(approver.session),
+    );
+    expect(approve.status).toBe(200);
+    const claim = await post('/accounts/device-code/claim', { code, secret, session });
+    expect(claim.status).toBe(200);
+    return {
+      session,
+      approved: DeviceCodeApproved.parse(await approve.json()),
+      claimed: DeviceCodeClaimed.parse(await claim.json()),
+    };
+  }
+
+  it('gives both devices the same check, made from the approving account (Fable review, A3)', async () => {
+    const ana = await createAccount();
+    const eve = await createAccount();
+    const first = await approveAndClaim(ana);
+    expect(first.claimed.check).toMatch(/^\d{4}$/);
+    expect(first.claimed.check).toBe(first.approved.check);
+    expect(first.claimed.account_id).toBe(ana.accountId);
+    // The same code and secret approved by another account: other digits on both screens. Four
+    // digits of two accounts agree by chance one time in 10,000, so three secrets are tried.
+    const differs: boolean[] = [];
+    for (let round = 0; round < 3; round += 1) {
+      const code = signInCode();
+      const secret = newGroupToken();
+      const checks: string[] = [];
+      for (const approver of [ana, eve]) {
+        await post('/accounts/device-code', { code, secret, label: 'Phone' });
+        const res = await post(
+          '/accounts/me/device-code/approve',
+          { code },
+          sessionHeader(approver.session),
+        );
+        const claim = await post('/accounts/device-code/claim', {
+          code,
+          secret,
+          session: newGroupToken(),
+        });
+        const { check } = DeviceCodeClaimed.parse(await claim.json());
+        expect(DeviceCodeApproved.parse(await res.json()).check).toBe(check);
+        checks.push(check);
+      }
+      differs.push(checks[0] !== checks[1]);
+    }
+    expect(differs).toContain(true);
+  });
+
+  it('ends the claimed session when the new device says the checks differ', async () => {
+    const ana = await createAccount();
+    const { session } = await approveAndClaim(ana);
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
+    expect((await post('/accounts/me/sign-out', {}, sessionHeader(session))).status).toBe(200);
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(401);
+    // The approving device stays signed in.
+    const me = AccountResponse.parse(
+      await (await get('/accounts/me', sessionHeader(ana.session))).json(),
+    );
+    expect(me.sessions).toBe(1);
   });
 
   it('runs a device code out after 5 minutes', async () => {

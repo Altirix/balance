@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod/mini';
 import {
@@ -15,6 +15,7 @@ import {
   ClaimPairRequest,
   CODE_INCORRECT_CODE,
   CreateAccountRequest,
+  DEVICE_CHECK_LENGTH,
   DEVICE_CODE_WAITING,
   LAST_PASSKEY_CODE,
   LAST_WAY_IN_CODE,
@@ -33,6 +34,7 @@ import {
   StartPairRequest,
   TOKEN_IN_USE_CODE,
   type AccountResponse,
+  type DeviceCodeApproved,
   type PasskeyOptionsResponse,
 } from '@balance/schema';
 import type { SsoSetup } from '../accounts/sso/setup';
@@ -104,7 +106,7 @@ type Refusal = keyof typeof REFUSALS;
  * that is spent the answer is 429; a code that ran out (`gone`) does not use it.
  */
 type Reply =
-  | { account: string }
+  | { account: string; check?: string }
   | { refuse: Refusal | 'gone' }
   | { body: Record<string, unknown>; status?: 202 }
   | { limited: number };
@@ -148,6 +150,18 @@ const hashRecovery = (code: string) =>
 
 /** SHA-256 hex of a pairing code, as `account_challenges.secret` stores it. */
 const hashPairCode = (code: string) => createHash('sha256').update(code, 'utf8').digest('hex');
+
+/**
+ * The check of an approved device code (Fable review, A3): `DEVICE_CHECK_LENGTH` digits from an
+ * HMAC of the approving account, keyed with the hash of the code's secret. The approving device
+ * and the new device both get it; another account approving the code gets other digits, and no
+ * one without the secret can work them out ahead.
+ */
+function deviceCheck(accountId: string, secretHash: Uint8Array): string {
+  const mac = createHmac('sha256', secretHash).update(`device-check:${accountId}`, 'utf8').digest();
+  const digits = mac.readUInt32BE(0) % 10 ** DEVICE_CHECK_LENGTH;
+  return String(digits).padStart(DEVICE_CHECK_LENGTH, '0');
+}
 
 /** The 16 bytes of a UUID, as the WebAuthn user ID of an account. */
 const uuidBytes = (id: string) => new Uint8Array(Buffer.from(id.replace(/-/g, ''), 'hex'));
@@ -237,7 +251,8 @@ function accountKit(db: Database, limits: AccountLimits, options: AccountRoutesO
       return c.json(errorBody(code, message), status);
     }
     const body = await accountBody(db, reply.account, ssoOnly);
-    return body === null ? send(c, { refuse: 'no_account' }) : c.json(body);
+    if (body === null) return send(c, { refuse: 'no_account' });
+    return c.json(reply.check === undefined ? body : { ...body, check: reply.check });
   }
 
   /** Adds one route: the gate, then the body (a fixed 400: bodies hold sessions and codes). */
@@ -556,7 +571,9 @@ function deviceCodeRoutes(kit: Kit): void {
   const { db, on, now, today, later, guessing } = kit;
   const open = kit.closedWhenSsoOnly;
   // Device codes: the new device offers a code and its secret's hash, a signed-in device approves
-  // the code, and the new device collects a session with the secret it never sent before.
+  // the code, and the new device collects a session with the secret it never sent before. Both
+  // get the same check, and the new device keeps the session only if the person says it matches;
+  // else it signs that session out (Fable review, A3).
   on(
     '/accounts/device-code',
     'ip',
@@ -582,7 +599,8 @@ function deviceCodeRoutes(kit: Kit): void {
       });
       if (found === 'waiting') return { body: { status: DEVICE_CODE_WAITING }, status: 202 };
       if (found === 'wrong') return { refuse: 'code' };
-      return found === 'gone' ? { refuse: 'gone' } : { account: found.accountId };
+      if (found === 'gone') return { refuse: 'gone' };
+      return { account: found.accountId, check: deviceCheck(found.accountId, found.secretHash) };
     }),
   );
 
@@ -605,7 +623,9 @@ function deviceCodeRoutes(kit: Kit): void {
     open(
       guessing(async ({ body, accountId }) => {
         const approved = await approveDeviceCode(db, hash(body.code), accountId, now());
-        return approved ? { body: {} } : { refuse: 'code' };
+        if (approved === null) return { refuse: 'code' };
+        const answer: DeviceCodeApproved = { check: deviceCheck(accountId, approved.secretHash) };
+        return { body: answer };
       }),
     ),
   );

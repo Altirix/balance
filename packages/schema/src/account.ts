@@ -234,7 +234,12 @@ export type StartPairRequest = z.infer<typeof StartPairRequest>;
  * Device code (D52), the other way to add a device: the new device shows it as a QR code and as
  * text, and a signed-in device scans or types it, then approves. A sign-in code, one use,
  * `PAIR_CODE_TTL_SECONDS`. The new device also keeps a `DeviceSecret` that never leaves it until
- * it collects its session, so a code seen over a shoulder signs nobody in.
+ * it collects its session, so only the device that showed the code can collect that session.
+ *
+ * A code seen over a shoulder can still be approved by the wrong account: the new device would
+ * then sign in to the observer's account. So the approval is checked both ways (Fable review,
+ * A3): both devices get the same `DeviceCheck`, made from the approving account and the code's
+ * secret, and the new device keeps its session only once the person says both screens match.
  */
 export const DeviceCode = SignInCode;
 /** The secret of a device code, made on the new device. Stored as its SHA-256. */
@@ -244,7 +249,10 @@ export const DeviceSecret = GroupToken;
 export const StartDeviceCodeRequest = z.strictObject({
   code: DeviceCode,
   secret: DeviceSecret,
-  /** What the approving device shows, such as "Firefox on Linux". Made from the user agent. */
+  /**
+   * What the approving device shows, such as "Firefox on Linux". Made from the user agent, and
+   * only what the new device says about itself: nothing checks it.
+   */
   label: PasskeyLabel,
 });
 export type StartDeviceCodeRequest = z.infer<typeof StartDeviceCodeRequest>;
@@ -264,6 +272,23 @@ export type ApproveDeviceCodeRequest = z.infer<typeof ApproveDeviceCodeRequest>;
 /** Answer of `POST /v1/accounts/me/device-code/peek`: what the code's device calls itself. */
 export const DeviceCodeInfo = z.strictObject({ label: PasskeyLabel });
 export type DeviceCodeInfo = z.infer<typeof DeviceCodeInfo>;
+
+/** Digits of a `DeviceCheck`. */
+export const DEVICE_CHECK_LENGTH = 4;
+
+/**
+ * The check of an approved device code: digits that both devices show, so the person can see that
+ * the new device is signed in to their own account. The server makes it from the approving
+ * account and the code's secret; another account approving the same code gets other digits.
+ */
+export const DeviceCheck = z
+  .string()
+  .check(z.length(DEVICE_CHECK_LENGTH), z.regex(/^[0-9]+$/, 'Expected a device check'));
+export type DeviceCheck = z.infer<typeof DeviceCheck>;
+
+/** Answer of `POST /v1/accounts/me/device-code/approve`: the check to show on this device. */
+export const DeviceCodeApproved = z.strictObject({ check: DeviceCheck });
+export type DeviceCodeApproved = z.infer<typeof DeviceCodeApproved>;
 
 /** Answer of a claim while no device has approved the code yet (202). */
 export const DEVICE_CODE_WAITING = 'waiting';
@@ -299,6 +324,14 @@ export const AccountResponse = z.strictObject({
   link_only: z.boolean(),
 });
 export type AccountResponse = z.infer<typeof AccountResponse>;
+
+/**
+ * Answer of an approved `POST /v1/accounts/device-code/claim`: the account, and the check the new
+ * device shows before it keeps the session. If the person says the screens differ, the device
+ * signs that session out (`/accounts/me/sign-out`) and forgets it.
+ */
+export const DeviceCodeClaimed = z.extend(AccountResponse, { check: DeviceCheck });
+export type DeviceCodeClaimed = z.infer<typeof DeviceCodeClaimed>;
 
 /**
  * Response body of the member link routes: the linked members of the group, and the member that

@@ -12,7 +12,7 @@ import {
   passkeysSupported,
 } from '../../features/account/account';
 import { signedIn } from '../../features/account/session';
-import { pendingApprove, pendingClaim } from '../../features/account/pending';
+import { pendingClaim, takePendingApprove } from '../../features/account/pending';
 import { useAccountsAvailable, useSso } from '../../features/instance';
 import { useAsyncEffect } from '../../features/layout/task';
 import { useGroupSession } from '../../group/session';
@@ -52,7 +52,6 @@ export function Account() {
   const sso = useSso();
   const isSignedIn = signedIn.use();
   const claim = pendingClaim.use();
-  const approve = pendingApprove.use();
   const session = useGroupSession();
   const [code, setCode] = useState<string | null>(null);
   // A view belongs to the side it was opened on: signing in or out goes back home.
@@ -73,16 +72,13 @@ export function Account() {
     }
   }, []);
 
-  // A scanned approve link opened this page: approve it once signed in.
-  const shown: AccountView =
-    view.kind === 'home' && isSignedIn && approve !== null
-      ? { kind: 'approve', code: approve }
-      : view;
-
+  // An approve link opens nothing by itself (Fable review, A3): its code waits until the person
+  // picks Add a device › Scan a code, and then stands for the scan.
   function go(next: AccountView) {
     toast.clear();
-    if (shown.kind === 'approve') pendingApprove.set(null);
-    setOpened({ view: next, signedIn: isSignedIn });
+    const linked = next.kind === 'scan' && isSignedIn ? takePendingApprove() : null;
+    const opens: AccountView = linked === null ? next : { kind: 'approve', code: linked };
+    setOpened({ view: opens, signedIn: isSignedIn });
   }
 
   /** Signed out, a pairing code signs in; signed in, a device code asks first. */
@@ -102,10 +98,10 @@ export function Account() {
     const d = a.device;
     if (code !== null) return <RecoveryCodeView code={code} onDone={() => setCode(null)} />;
     if (!available) return <p className="notice notice--info">{a.unavailable}</p>;
-    if (!isSignedIn && sso === null && !passkeysSupported() && shown.kind === 'home') {
+    if (!isSignedIn && sso === null && !passkeysSupported() && view.kind === 'home') {
       return <Notice tone="warning">{a.unsupported}</Notice>;
     }
-    switch (shown.kind) {
+    switch (view.kind) {
       case 'scan':
         return <ScanCode onLink={scanned} onShowInstead={() => go({ kind: 'show' })} />;
       case 'show':
@@ -123,7 +119,7 @@ export function Account() {
           go(HOME);
           if (message !== null) toast.show(message);
         };
-        return <ApproveDevice code={shown.code} onDone={done} />;
+        return <ApproveDevice code={view.code} onDone={done} />;
       }
       case 'recover':
         return <RecoverForm onCode={setCode} />;
@@ -136,11 +132,11 @@ export function Account() {
     }
   }
 
-  const back = shown.kind === 'home' || code !== null;
+  const back = view.kind === 'home' || code !== null;
   return (
     <section aria-labelledby="screen-title" className="stack account">
       <PageHeader
-        title={titleOf(shown, isSignedIn)}
+        title={titleOf(view, isSignedIn)}
         onBack={() => {
           if (back) navigate(-1).catch(reportError);
           else go(HOME);

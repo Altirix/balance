@@ -32,6 +32,8 @@ export class AccountServer {
   deviceCode: { code: string; secret: string; label: string; approved: boolean } | null = null;
   /** Approve a device code as soon as it is offered, as if a signed-in device scanned it. */
   approveOnOffer = false;
+  /** The check digits both devices get for an approved device code. */
+  deviceCheck = '4719';
   accounts = true;
   /** SSO of the server (D57), or null for none. */
   sso: { name: string; only: boolean } | null = null;
@@ -234,7 +236,7 @@ export class AccountServer {
     }
     if (path.endsWith('/peek')) return this.reply({ label: device.label });
     device.approved = true;
-    return this.reply({});
+    return this.reply({ check: this.deviceCheck });
   }
 
   private claimDevice(body: Record<string, unknown>): Response {
@@ -244,7 +246,8 @@ export class AccountServer {
     }
     if (!device.approved) return this.reply({ status: 'waiting' }, 202);
     this.deviceCode = null;
-    return this.signIn(body.session);
+    this.sessions.add(String(body.session));
+    return this.reply({ ...this.account(), check: this.deviceCheck });
   }
 
   private memberRoute(
