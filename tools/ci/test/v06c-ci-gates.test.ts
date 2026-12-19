@@ -90,14 +90,16 @@ describe('DC-3: the checks that main requires', () => {
     expect(job(database, 'changes')).toContain('git diff --quiet HEAD^1 --');
   });
 
-  it('names the required checks in claude/reviews/required-checks.md as the workflows name them', async () => {
+  it('names the required checks in the ruleset file of claude/reviews/required-checks.md as the workflows name them', async () => {
     const doc = await text('claude/reviews/required-checks.md');
+    const rules = await text('claude/reviews/rulesets/main-required-checks.json');
     const ci = await text('.github/workflows/ci.yml');
     expect(job(ci, 'ci-ok')).toContain('name: CI result');
+    expect(doc).toContain('--input claude/reviews/rulesets/main-required-checks.json');
     for (const context of ['CI result', 'postgres', 'mutation-changed', 'analyze']) {
-      expect(doc).toContain(`{ "context": "${context}", "integration_id": 15368 }`);
+      expect(rules).toContain(`{ "context": "${context}", "integration_id": 15368 }`);
     }
-    expect(doc).toContain('"strict_required_status_checks_policy": false');
+    expect(rules).toContain('"strict_required_status_checks_policy": false');
     expect(jobIds(await text('.github/workflows/database.yml'))).toContain('postgres');
     expect(jobIds(await text('.github/workflows/mutation-changed.yml'))).toContain(
       'mutation-changed',
