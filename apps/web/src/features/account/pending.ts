@@ -7,7 +7,8 @@ import { createStore } from '../../state/create-store';
  * Codes that arrive in a link (D52), kept until used. Both sit in the URL fragment, so no server
  * log or Referer sees them, and both leave the address bar before anything renders.
  *
- * - Pairing link `/account#pair=<code>`: a signed-in device offers it for 5 minutes.
+ * - Pairing link `/account#pair=<code>`: a signed-in device offers it for 5 minutes. Opening one
+ *   keeps nothing for now (see consumePairCode).
  * - Approve link `/account#approve=<code>`: a new device shows it; a signed-in device opens it.
  *   It opens nothing by itself: the person picks Add a device › Scan a code, which then holds it.
  * - Claim link: the group link plus `c=<code>&m=<member id>`. An admin makes it for one free member.
@@ -67,29 +68,26 @@ export function parseClaim(hash: string): PendingClaim | null {
 }
 
 /** The sign-in code under `key` in a link fragment, in canonical form, or null. */
-function signInCodeIn(hash: string, key: 'approve' | 'pair'): string | null {
+function signInCodeIn(hash: string, key: 'approve'): string | null {
   const raw = params(hash).get(key);
   return raw === null ? null : normalizeSignInCode(raw);
 }
 
 /**
- * Reads a sign-in code from `#pair=` or `#approve=` and keeps it. Removes the fragment first. The
- * group link reader (`consumeLinkToken`) keeps the claim of a claim link; it calls `keepClaim`.
+ * Reads a sign-in code from `#approve=` and keeps it in memory, and drops one from `#pair=`.
+ * Removes the fragment first. The group link reader (`consumeLinkToken`) keeps the claim of a claim link; it calls `keepClaim`.
  */
-export async function consumePairCode(env: Env = window, db: BalanceDb = getDb()): Promise<void> {
+export function consumePairCode(env: Env = window): void {
   const { hash, pathname, search } = env.location;
   const approve = /(^#|&)approve=/.test(hash);
   if (!approve && !/(^#|&)pair=/.test(hash)) return;
   env.history.replaceState(env.history.state, '', pathname + search);
-  if (approve) {
-    const device = signInCodeIn(hash, 'approve');
-    if (device !== null) pendingApprove.set(device);
-    return;
-  }
-  const code = signInCodeIn(hash, 'pair');
-  if (code === null) return;
-  await db.meta.put({ key: PENDING_PAIR_KEY, value: code });
-  pendingPair.set(code);
+  // Pairing links stay off: a link someone else sent would sign this device in to their account
+  // with one tap, and the two-way check of device codes (Fable review, A3) does not cover pairing
+  // yet. The fragment is removed and nothing is kept: pair with the in-app scanner or a typed code.
+  if (!approve) return;
+  const device = signInCodeIn(hash, 'approve');
+  if (device !== null) pendingApprove.set(device);
 }
 
 /** Keeps a claim from a link. */

@@ -77,35 +77,33 @@ describe('claim and pairing links (D52)', () => {
     expect(parseClaim(`#t=${CODE}&g=${GROUP}&c=short&m=${ANA}`)).toBeNull();
   });
 
-  it('keeps a pairing code and strips it from the address bar', async () => {
+  it('keeps nothing from a pairing link, and strips it from the address bar (Fable review, A3)', async () => {
     const link = codeLink('pair', SIGN_IN, 'https://balance.test');
     window.history.replaceState(null, '', `/account${new URL(link).hash}`);
-    await consumePairCode();
+    consumePairCode();
     expect(window.location.hash).toBe('');
-    expect(pendingPair.get()).toBe(SIGN_IN);
-    expect((await getDb().meta.get(PENDING_PAIR_KEY))?.value).toBe(SIGN_IN);
-    await getDb().meta.delete(PENDING_PAIR_KEY);
-    pendingPair.set(null);
+    expect(pendingPair.get()).toBeNull();
+    expect(await getDb().meta.get(PENDING_PAIR_KEY)).toBeUndefined();
   });
 
   it('keeps the device code of an approve link, as typed forms read too (Fable review, A3)', async () => {
     window.history.replaceState(null, '', `/account#approve=4f7k-9tq2`);
-    await consumePairCode();
+    consumePairCode();
     expect(window.location.hash).toBe('');
     expect(pendingApprove.get()).toBe(SIGN_IN);
     pendingApprove.set(null);
     const link = codeLink('approve', SIGN_IN, 'https://balance.test');
     window.history.replaceState(null, '', `/account${new URL(link).hash}`);
-    await consumePairCode();
+    consumePairCode();
     expect(pendingApprove.get()).toBe(SIGN_IN);
     pendingApprove.set(null);
   });
 
   it('keeps no code from a link that holds none', async () => {
     window.history.replaceState(null, '', `/account#approve=${CODE}`);
-    await consumePairCode();
+    consumePairCode();
     window.history.replaceState(null, '', `/account#pair=hello`);
-    await consumePairCode();
+    consumePairCode();
     expect(window.location.hash).toBe('');
     expect(pendingApprove.get()).toBeNull();
     expect(pendingPair.get()).toBeNull();
