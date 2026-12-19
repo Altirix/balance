@@ -11,16 +11,9 @@ Commands for the repository owner (Fable review, area 6: DC-3 and DC-2). Agents 
 
 No check is required. A red pull request merges like a green one.
 
-## 2. When to run the commands
+## 2. How to run the commands
 
-Run section 3 after the branch with these changes (`v06c/F6`) is on main. Before that:
-
-| Name | Why it has to be on main first |
-|---|---|
-| `CI result` | The job is new in `.github/workflows/ci.yml`. A pull request run uses the workflow of its merge commit, so it gets this check once main has it. |
-| `postgres`, `mutation-changed` | Until then, these workflows have a `paths:` filter. A pull request that changes none of the paths never starts them, and a required check that never starts blocks the merge forever. They now start on every pull request and skip their work, which counts as passed. |
-
-An open pull request gets the new checks with its next push, or by closing and reopening it.
+The changes these checks need are on main (pull request 295). Run each command from a checkout of main, at the repository root: the rule lists are JSON files in `claude/reviews/rulesets/`, so every command is one line and works the same in Windows cmd, PowerShell and bash. A `PUT` replaces the whole rule list of the ruleset, so each file repeats the rules the ruleset already has.
 
 ## 3. Required status checks on main
 
@@ -35,126 +28,29 @@ The four checks, by the name GitHub shows on a pull request. `integration_id` 15
 
 "Require branches to be up to date before merging" stays off (`strict_required_status_checks_policy: false`): a pull request is not re-run each time main moves.
 
-**Step 1: add the required checks.** The `PUT` replaces the whole rule list, so it repeats the four rules the ruleset has now.
+**Step 1: add the required checks.**
 
 ```bash
-gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input - <<'EOF'
-{
-  "name": "no push to main",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-  "bypass_actors": [],
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": false,
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": false,
-        "required_reviewers": [],
-        "require_extra_approval_for_unattributed_changes": true,
-        "allowed_merge_methods": ["squash", "rebase"]
-      }
-    },
-    {
-      "type": "required_status_checks",
-      "parameters": {
-        "strict_required_status_checks_policy": false,
-        "do_not_enforce_on_create": false,
-        "required_status_checks": [
-          { "context": "CI result", "integration_id": 15368 },
-          { "context": "postgres", "integration_id": 15368 },
-          { "context": "mutation-changed", "integration_id": 15368 },
-          { "context": "analyze", "integration_id": 15368 }
-        ]
-      }
-    }
-  ]
-}
-EOF
+gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input claude/reviews/rulesets/main-required-checks.json
 ```
 
-**Step 2 (optional, after step 1 works): CodeQL findings block a merge.** The same list plus a `code_scanning` rule: a pull request with a new CodeQL error, or a new security alert of high or critical severity, cannot merge. Run it as step 1, with this rule added after the `required_status_checks` rule:
+**Step 2 (optional, after step 1 works): CodeQL findings block a merge.** The same list plus a `code_scanning` rule: a pull request with a new CodeQL error, or a new security alert of high or critical severity, cannot merge.
 
-```json
-{
-  "type": "code_scanning",
-  "parameters": {
-    "code_scanning_tools": [
-      { "tool": "CodeQL", "alerts_threshold": "errors", "security_alerts_threshold": "high_or_higher" }
-    ]
-  }
-}
+```bash
+gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input claude/reviews/rulesets/main-required-checks-codeql.json
 ```
 
 **Check it.** The answer lists the six rules:
 
 ```bash
-gh api repos/Altirix/balance/rulesets/29716697 --jq '.rules[].type'
+gh api repos/Altirix/balance/rulesets/29716697 --jq ".rules[].type"
 ```
 
 **Rollback.** This puts the ruleset back as it was on 2026-12-19: no required check, no code scanning rule.
 
 ```bash
-gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input - <<'EOF'
-{
-  "name": "no push to main",
-  "target": "branch",
-  "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-  "bypass_actors": [],
-  "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" },
-    {
-      "type": "pull_request",
-      "parameters": {
-        "required_approving_review_count": 0,
-        "dismiss_stale_reviews_on_push": false,
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
-        "required_review_thread_resolution": false,
-        "required_reviewers": [],
-        "require_extra_approval_for_unattributed_changes": true,
-        "allowed_merge_methods": ["squash", "rebase"]
-      }
-    }
-  ]
-}
-EOF
+gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input claude/reviews/rulesets/main-rollback.json
 ```
-
-**Before this branch is on main**, a gate with today's job names works too. Use step 1 with this list in place of the four checks, and replace it with the four once this branch is on main. Matrix names are listed one by one, so a new `unit` or `e2e` part would need a ruleset change.
-
-```json
-[
-  { "context": "check", "integration_id": 15368 },
-  { "context": "boards", "integration_id": 15368 },
-  { "context": "audit", "integration_id": 15368 },
-  { "context": "unit (1)", "integration_id": 15368 },
-  { "context": "unit (2)", "integration_id": 15368 },
-  { "context": "unit (3)", "integration_id": 15368 },
-  { "context": "unit (4)", "integration_id": 15368 },
-  { "context": "unit (5)", "integration_id": 15368 },
-  { "context": "coverage", "integration_id": 15368 },
-  { "context": "e2e (design-1)", "integration_id": 15368 },
-  { "context": "e2e (design-2)", "integration_id": 15368 },
-  { "context": "e2e (scan-1)", "integration_id": 15368 },
-  { "context": "e2e (scan-2)", "integration_id": 15368 },
-  { "context": "e2e (main-1)", "integration_id": 15368 },
-  { "context": "e2e (main-2)", "integration_id": 15368 },
-  { "context": "analyze", "integration_id": 15368 }
-]
-```
-
-These names were read from the check runs of pull request 294 (`gh api repos/Altirix/balance/commits/7abf676c2f94647d74cb70d75f294638eb76d5b9/check-runs`).
 
 ### What changes for pull requests
 
@@ -171,26 +67,13 @@ A tag `v*` pushed by hand starts the Release workflow. Its `version` job now sto
 **Add the tag ruleset.**
 
 ```bash
-gh api -X POST repos/Altirix/balance/rulesets --input - <<'EOF'
-{
-  "name": "release tags never move",
-  "target": "tag",
-  "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["refs/tags/v*"], "exclude": [] } },
-  "bypass_actors": [],
-  "rules": [
-    { "type": "deletion" },
-    { "type": "update" },
-    { "type": "non_fast_forward" }
-  ]
-}
-EOF
+gh api -X POST repos/Altirix/balance/rulesets --input claude/reviews/rulesets/tag-ruleset.json
 ```
 
 **Check it.** The answer shows one tag ruleset:
 
 ```bash
-gh api "repos/Altirix/balance/rulesets?targets=tag" --jq '.[] | [.id, .name, .enforcement] | @tsv'
+gh api "repos/Altirix/balance/rulesets?targets=tag" --jq ".[] | [.id, .name, .enforcement] | @tsv"
 ```
 
 **Rollback.** Delete it by the id that the check printed:
@@ -204,11 +87,10 @@ gh api -X DELETE repos/Altirix/balance/rulesets/<id>
 `--repo` alone accepts a file signed by any workflow of the repository, on any branch. These two flags accept only the Release workflow, run on main (a release made by hand, the documented way):
 
 ```bash
-gh attestation verify "balance-api-$VERSION.docker.tar.gz" --repo Altirix/balance \
-  --signer-workflow Altirix/balance/.github/workflows/release.yml --source-ref refs/heads/main
+gh attestation verify balance-api-<version>.docker.tar.gz --repo Altirix/balance --signer-workflow Altirix/balance/.github/workflows/release.yml --source-ref refs/heads/main
 ```
 
-A release from a pushed tag was built on the tag: use `--source-ref "refs/tags/v$VERSION"` for it.
+A release from a pushed tag was built on the tag: use `--source-ref refs/tags/v<version>` for it. Put the release version, such as `0.6.0`, in place of `<version>`.
 
 ## 6. Pull requests from forks (DC-1)
 
