@@ -88,7 +88,6 @@ export const ROUTES: readonly Route[] = [
     access: 'group-token',
     rate: 'unlock',
     body: UnlockRequest,
-    secret: true,
     run: unlock,
   }),
   route({
@@ -104,6 +103,7 @@ export const ROUTES: readonly Route[] = [
     access: 'group-grant',
     rate: 'push',
     body: PushEnvelope,
+    issues: true,
     run: push,
   }),
   route({
@@ -129,7 +129,6 @@ export const ROUTES: readonly Route[] = [
     demoRefused: true,
     rate: 'push',
     body: SetPinRequest,
-    secret: true,
     run: setPin,
   }),
   route({
@@ -139,7 +138,6 @@ export const ROUTES: readonly Route[] = [
     demoRefused: true,
     rate: 'push',
     body: RemovePinRequest,
-    secret: true,
     run: removeGroupPin,
   }),
   route({
@@ -149,7 +147,6 @@ export const ROUTES: readonly Route[] = [
     demoRefused: true,
     rate: 'push',
     body: RotateLinkRequest,
-    secret: true,
     run: rotateLink,
   }),
   route({
@@ -159,6 +156,7 @@ export const ROUTES: readonly Route[] = [
     demoRefused: true,
     rate: 'groupDelete',
     body: DeleteGroupRequest,
+    issues: true,
     run: deleteGroup,
   }),
   route({
@@ -214,7 +212,7 @@ export const ROUTES: readonly Route[] = [
   member('reset/vote', 'group-grant-session'),
   member('reset/cancel', 'group-grant-session'),
 
-  // Accounts (D52, D57), when `PASSKEY_ORIGIN` is set. Every body holds a session or a code.
+  // Accounts (D52, D57), when `PASSKEY_ORIGIN` is set.
   ...[
     route({
       method: 'POST',
@@ -344,7 +342,7 @@ export const ROUTES: readonly Route[] = [
       body: ApproveDeviceCodeRequest,
       run: account.approveDevice,
     }),
-  ].map((row) => ({ ...row, when: accounts, secret: true as const })),
+  ].map((row) => ({ ...row, when: accounts })),
   ...[
     route({
       method: 'POST',
@@ -382,5 +380,5 @@ export const ROUTES: readonly Route[] = [
       body: empty,
       run: sso.ssoMove,
     }),
-  ].map((row) => ({ ...row, when: ssoOn, secret: true as const })),
+  ].map((row) => ({ ...row, when: ssoOn })),
 ];

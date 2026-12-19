@@ -164,7 +164,7 @@ function mount(v1: Hono<ApiEnv>, api: Api, gates: ReturnType<typeof accessGates>
   v1.on(row.method, [row.path], ...steps, async (c) => {
     const { body, query } = row;
     if (body !== undefined && body !== 'raw') {
-      const parsed = await parseJsonBody(c, body, { secret: row.secret === true });
+      const parsed = await parseJsonBody(c, body, { secret: row.issues !== true });
       return parsed.ok ? row.run(c, api, parsed.data) : parsed.response;
     }
     if (query !== undefined) {

@@ -193,6 +193,22 @@ function grantMark() {
   >`(select max(g.id)::text from pin_grants g where g.group_id = "groups"."id")`;
 }
 
+/** The columns of a group row that a check or the poll reads. */
+const streamColumns = () => ({
+  headSeq: groups.headSeq,
+  tokenHash: groups.tokenHash,
+  pinHash: groups.pinHash,
+  deletedAt: groups.deletedAt,
+  grantMark: grantMark(),
+});
+
+/** Adds `delta` to the count of `key`, and forgets a key whose count reaches 0. */
+function count(map: Map<string, number>, key: string, delta: 1 | -1): void {
+  const n = (map.get(key) ?? (delta < 0 ? 1 : 0)) + delta;
+  if (n <= 0) map.delete(key);
+  else map.set(key, n);
+}
+
 export function createStreamHub(options: StreamHubOptions): StreamHub {
   const { db, settings } = options;
   const now = options.now ?? (() => Date.now());
@@ -219,14 +235,10 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
     const entry = byGroup.get(sub.groupId);
     if (entry !== undefined) {
       entry.subs.delete(sub);
-      const inGroup = (entry.byIp.get(sub.ipKey) ?? 1) - 1;
-      if (inGroup <= 0) entry.byIp.delete(sub.ipKey);
-      else entry.byIp.set(sub.ipKey, inGroup);
+      count(entry.byIp, sub.ipKey, -1);
       if (entry.subs.size === 0) byGroup.delete(sub.groupId);
     }
-    const n = (byIp.get(sub.ipKey) ?? 1) - 1;
-    if (n <= 0) byIp.delete(sub.ipKey);
-    else byIp.set(sub.ipKey, n);
+    count(byIp, sub.ipKey, -1);
     total -= 1;
     try {
       sub.controller?.close();
@@ -255,13 +267,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
   /** The live group row for its streams, or undefined when the group is gone or deleted. */
   async function readStreamGroup(groupId: string): Promise<StreamGroupRow | undefined> {
     const [found] = await db
-      .select({
-        headSeq: groups.headSeq,
-        tokenHash: groups.tokenHash,
-        pinHash: groups.pinHash,
-        deletedAt: groups.deletedAt,
-        grantMark: grantMark(),
-      })
+      .select(streamColumns())
       .from(groups)
       .where(eq(groups.id, groupId))
       .limit(1);
@@ -341,14 +347,7 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
       for (let i = 0; i < ids.length; i += STREAM_POLL_CHUNK) {
         const chunk = ids.slice(i, i + STREAM_POLL_CHUNK);
         const rows = await db
-          .select({
-            id: groups.id,
-            headSeq: groups.headSeq,
-            tokenHash: groups.tokenHash,
-            pinHash: groups.pinHash,
-            deletedAt: groups.deletedAt,
-            grantMark: grantMark(),
-          })
+          .select({ id: groups.id, ...streamColumns() })
           .from(groups)
           .where(inArray(groups.id, chunk));
         const byId = new Map(rows.map((r) => [r.id, r]));
@@ -486,10 +485,10 @@ export function createStreamHub(options: StreamHubOptions): StreamHub {
         again: false,
       };
       entry.subs.add(sub);
-      entry.byIp.set(input.ipKey, (entry.byIp.get(input.ipKey) ?? 0) + 1);
+      count(entry.byIp, input.ipKey, 1);
       entry.head = Math.max(entry.head, input.headSeq);
       byGroup.set(input.groupId, entry);
-      byIp.set(input.ipKey, (byIp.get(input.ipKey) ?? 0) + 1);
+      count(byIp, input.ipKey, 1);
       total += 1;
 
       const signal = input.signal;

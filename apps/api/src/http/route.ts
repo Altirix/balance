@@ -121,8 +121,11 @@ interface RouteRow<I> {
    * reads the body in chunks under its own cap, so the JSON body limit does not apply.
    */
   body?: Schema | 'raw';
-  /** The body holds a PIN, token, grant, session or code: every body problem is one fixed 400. */
-  secret?: true;
+  /**
+   * A bad body gets the Zod issues in its 400. Only for bodies with no secret in them: by default
+   * every body problem is one fixed 400, as bodies hold PINs, tokens, grants, sessions and codes.
+   */
+  issues?: true;
   /** The query schema; a bad query gets 400. */
   query?: Schema;
   /** The route exists only while this is true: else 404, before any credential is read. */
