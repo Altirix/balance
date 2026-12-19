@@ -1,4 +1,4 @@
-import { groupRange } from '../db/store';
+import { groupRange, getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/store';
 import {
   BATCH_TOO_LARGE_CODE,
   ClientEvent,
@@ -10,7 +10,6 @@ import {
 } from '@balance/schema';
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
 import { isRecord } from '../db/record';
-import { getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/store';
 import { setPendingCount } from '../state/sync-status';
 import { rateCacheSignature } from '../fx/cache';
 import {

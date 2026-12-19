@@ -9,9 +9,14 @@ import {
 } from '../api/client';
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { liveQuery, type Subscription } from '../db/live';
-import { askPersistentStorage } from '../db/persist';
+import {
+  askPersistentStorage,
+  getDb,
+  groupRange,
+  isStorageFull,
+  type BalanceDb,
+} from '../db/store';
 import { isRecord } from '../db/record';
-import { getDb, groupRange, isStorageFull, type BalanceDb } from '../db/store';
 import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/store';

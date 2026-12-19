@@ -1,7 +1,6 @@
-import { groupRange } from '../db/store';
+import { groupRange, type BalanceDb } from '../db/store';
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { invalidResponse, type PullPage } from '../api/client';
-import type { BalanceDb } from '../db/store';
 import { foldablePrefix } from '../group/local';
 import { canonicalJson, MERGING_EVENT_TYPES } from './conflict-analysis';
 import { PULL_MAX_PAGES, SyncStop } from './constants';

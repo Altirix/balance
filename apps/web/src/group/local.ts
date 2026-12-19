@@ -16,8 +16,14 @@ import {
   type DemoInfo,
 } from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
-import { askPersistentStorage } from '../db/persist';
-import { getDb, groupRange, type BalanceDb, type GroupRow, type OutboxRow } from '../db/store';
+import {
+  askPersistentStorage,
+  getDb,
+  groupRange,
+  type BalanceDb,
+  type GroupRow,
+  type OutboxRow,
+} from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import { refreshPendingCount } from '../sync/outbox';
 import { dateInZone, deviceTimeZone } from './events';
