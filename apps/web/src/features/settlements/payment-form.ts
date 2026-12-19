@@ -1,13 +1,13 @@
-import { useState, type Ref } from 'react';
+import { useState } from 'react';
 import { currencyExponent } from '@balance/core';
-import { currencySymbol, formatWithBase } from '../money';
-import { baseTotalOf } from '../../features/currency/rate-text';
-import { useDraftRate } from '../../features/currency/use-rate';
-import { saveSettlement } from '../../features/settlements/actions';
-import type { GroupView } from '../../features/settlements/group-view';
-import { previewPayment, readAmount, type AmountProblem } from '../../features/settlements/model';
+import { formatWithBase } from '../../components/money';
+import { baseTotalOf } from '../../components/rate-text';
+import { useDraftRate } from '../currency/use-rate';
+import { saveSettlement } from './actions';
+import type { GroupView } from './group-view';
+import { previewPayment, readAmount, type AmountProblem } from './model';
 import { t } from '../../i18n';
-import { focusField } from './fields';
+import { focusField } from '../../components/form/fields';
 
 /*
  * The payment form of Settle up and Pay: the amount field, its message, and the state of
@@ -20,59 +20,6 @@ export function amountError(problem: AmountProblem | null, currency: string): st
   if (problem === null) return null;
   if (problem === 'precision') return s.amountErrorPrecision(currencyExponent(currency));
   return problem === 'range' ? s.amountErrorTooLarge : t.common.amountErrorEmpty;
-}
-
-interface AmountFieldProps {
-  id: string;
-  label: string;
-  value: string;
-  currency: string;
-  onChange: (value: string) => void;
-  error?: string | null;
-  hint?: string;
-  inputRef?: Ref<HTMLInputElement>;
-}
-
-/** Money input of Pay and a payment: currency symbol before the value, "edit" after it. */
-export function AmountField({ id, error, hint, ...props }: AmountFieldProps) {
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {props.label}
-      </label>
-      <div className="amount-field">
-        <span className="amount-field__symbol" aria-hidden="true">
-          {currencySymbol(props.currency)}
-        </span>
-        <input
-          id={id}
-          ref={props.inputRef}
-          className="input amount-field__input"
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          value={props.value}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
-          onChange={(e) => props.onChange(e.target.value)}
-        />
-        <span className="amount-field__edit" aria-hidden="true">
-          {t.balances.settle.amountEdit}
-        </span>
-      </div>
-      {hint ? (
-        <p id={`${id}-hint`} className="field__hint">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} className="field__error">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 interface PaymentFormInput {

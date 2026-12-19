@@ -26,7 +26,7 @@ import {
   invertedRateText,
   shortRate,
   rateTextForCore,
-} from '../src/features/currency/rate-text';
+} from '../src/components/rate-text';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { chooseDraftRate, type ReadyRate } from '../src/features/expenses/rate-draft';
 import { settlementEvent } from '../src/features/settlements/actions';

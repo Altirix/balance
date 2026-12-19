@@ -2,7 +2,7 @@ import { useLiveQuery } from '../../db/live';
 import { IsoDate } from '@balance/schema';
 import { getDb } from '../../db/store';
 import { chooseCachedRate, type RateChoice, type ReadyRate } from '../expenses/rate-draft';
-import { rateTextForCore } from './rate-text';
+import { rateTextForCore } from '../../components/rate-text';
 
 export type DraftRate = { status: 'same' } | { status: 'loading' } | RateChoice;
 

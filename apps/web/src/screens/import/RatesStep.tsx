@@ -1,5 +1,5 @@
 import { checkRate, rowsByCurrency, type ImportFile, type SourceId } from '../../features/import';
-import { rateErrorMessage } from '../../features/currency/rate-text';
+import { rateErrorMessage } from '../../components/rate-text';
 import { t } from '../../i18n';
 import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';

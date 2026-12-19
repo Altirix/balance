@@ -572,7 +572,7 @@ The six rules of 0.6 are listed in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-s
 | Lint ratchet | Per rule: `eslint-suppressions.json` entries plus inline `eslint-disable` comments, now and on the base | Any rule rises. The error names the files where it rose. |
 | Duplication ratchet | jscpd clones and duplicated lines, now and on the base, both with today's `.jscpd.json` | Either rises. The error names the new copies. |
 | One-offs ratchet | The `oneOffs` list of `docs/design/parts.json`, now and on the base | The list grows. |
-| Screen boundary | `screens-no-data-layer` and `features-never-import-screens` in `.dependency-cruiser.mjs` | A screen or component loads the data layer at run time, outside the known list. |
+| Screen boundary | `screens-no-data-layer`, `features-never-import-screens` and `components-no-features` in `.dependency-cruiser.mjs` | A screen or component loads the data layer at run time, outside the known list; a shared component loads a feature module at run time (it takes plain values and callbacks). |
 | Boundary ratchet | `tools/ci/depcruise-known-violations.json`, now and on the base | The list gains an entry. |
 | Area map | Each file of `apps/*/src`, `packages/*/src` and `tools/*/src` against `areas.json` | A file has no area, or two. |
 

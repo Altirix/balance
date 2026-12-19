@@ -6,10 +6,10 @@ import {
   MoneyError,
   parseRate,
 } from '@balance/core';
-import { t } from '../../i18n';
-import { formatShortDate } from '../../group/format';
-import { cleanAmountText } from '../../components/money';
-import type { ReadyRate } from '../expenses/rate-draft';
+import { t } from '../i18n';
+import { formatShortDate } from '../group/format';
+import { cleanAmountText } from './money';
+import type { ReadyRate } from '../features/expenses/rate-draft';
 import type { RateDirection } from './rate-direction';
 
 const r = t.currency.rate;

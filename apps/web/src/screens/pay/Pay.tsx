@@ -5,12 +5,8 @@ import { useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { ActionRow, OpenRow, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
-import {
-  AmountField,
-  amountError,
-  usePaymentForm,
-  type PaymentForm,
-} from '../../components/form/payment-form';
+import { AmountField } from '../../components/form/AmountField';
+import { amountError, usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { HandleLabel } from '../../components/HandleLabel';
 import { CopyIcon, Icon, type IconProps } from '../../components/icons';

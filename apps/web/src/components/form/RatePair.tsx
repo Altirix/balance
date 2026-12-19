@@ -1,5 +1,5 @@
 import { SwapIcon } from '../icons';
-import { flipRateDirection } from '../../features/currency/rate-direction';
+import { flipRateDirection } from '../rate-direction';
 import { t } from '../../i18n';
 import '../../styles/rate-pair.css';
 

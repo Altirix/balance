@@ -5,7 +5,7 @@ import { Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { DateRow } from '../../components/form/DetailsCard';
 import { MoneyField } from '../../components/form/fields';
-import { amountError } from '../../components/form/payment-form';
+import { amountError } from '../../features/settlements/payment-form';
 import { ChevronRightIcon, TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';

@@ -6,7 +6,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Dropdown } from '../../components/Dropdown';
 import { MoneyField } from '../../components/form/fields';
-import { usePaymentForm, type PaymentForm } from '../../components/form/payment-form';
+import { usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';

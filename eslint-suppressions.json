@@ -177,11 +177,6 @@
       "count": 2
     }
   },
-  "apps/web/src/components/form/payment-form.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/useArrivalNotice.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -288,6 +283,11 @@
   "apps/web/src/features/scan/status.ts": {
     "no-restricted-imports": {
       "count": 2
+    }
+  },
+  "apps/web/src/features/settlements/payment-form.ts": {
+    "no-restricted-imports": {
+      "count": 1
     }
   },
   "apps/web/src/i18n/en.currency.ts": {

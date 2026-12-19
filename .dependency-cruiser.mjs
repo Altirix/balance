@@ -92,6 +92,16 @@ export default {
       },
     },
     {
+      name: 'components-no-features',
+      comment:
+        'Shared components take plain values and callbacks: a component that loads a feature ' +
+        'module at run time pins its paths. Pass the value or a callback in from the screen, or ' +
+        'move a shared display helper into components/. `import type` stays allowed.',
+      severity: 'error',
+      from: { path: '^apps/web/src/components/' },
+      to: { path: '^apps/web/src/features/', dependencyTypesNot: ['type-only'] },
+    },
+    {
       name: 'features-never-import-screens',
       comment:
         'Features sit under screens: a screen imports a feature, never the other way round. Move ' +

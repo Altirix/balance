@@ -8,7 +8,7 @@ import {
   titleMessage,
 } from '../../components/form/messages';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
-import { rateBlocks } from '../../features/currency/rate-text';
+import { rateBlocks } from '../../components/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import {
   evaluateExpense,
