@@ -1,8 +1,7 @@
 import { GROUP_CREATION_CLOSED_CODE, newId } from '@balance/schema';
 import { inBackground } from '../../app/background';
-import { buildGroupLink } from '../../group/link';
-import { newGroupToken } from '../../group/token';
-import { ViewStore } from '../../state/view-store';
+import { buildGroupLink, newGroupToken } from '../../group/link';
+import { ViewStore } from '../../state/store';
 import { markGroupCreationClosed } from '../instance';
 import { checkBackupFile, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
 import { planImport, type ImportPlan } from './plan';

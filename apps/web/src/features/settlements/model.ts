@@ -13,7 +13,7 @@ import {
 } from '@balance/core';
 import { PaymentHandle } from '@balance/schema';
 import { z } from 'zod/mini';
-import type { OutboxRow } from '../../db/schema';
+import type { OutboxRow } from '../../db/store';
 import { parseAmountText, cleanAmountText } from '../expenses/money-input';
 
 /*

@@ -2,7 +2,7 @@ import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveEvent } from '../../src/features/expenses/save';
 import { getSyncStatus, resetSyncStatus, setOnline } from '../../src/state/sync-status';
-import { isStorageFull, StorageFullError } from '../../src/sync/storage-full';
+import { isStorageFull, StorageFullError } from '../../src/db/store';
 import {
   expenseEvent,
   makeDevice,

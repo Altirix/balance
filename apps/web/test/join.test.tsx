@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { PENDING_TOKEN_KEY, consumeLinkToken } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { formatShortDate } from '../src/group/format';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';

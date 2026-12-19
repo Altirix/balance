@@ -1,6 +1,6 @@
 import { liveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
-import { getDb, type BalanceDb } from '../db/schema';
+import { getDb, type BalanceDb } from '../db/store';
 import { activeEngine, setRetryHandler } from '../state/sync-status';
 import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
 import { kickUploads, withUploads } from '../features/attachments/queue';

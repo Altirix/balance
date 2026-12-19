@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExpenseCreatedPayload } from '@balance/schema';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import type { KeepSummary } from '../src/features/scan/save';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';

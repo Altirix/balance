@@ -6,7 +6,7 @@ import { ClientEvent, newId } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { activityRows, entriesOf, entryOf } from './activity-support';

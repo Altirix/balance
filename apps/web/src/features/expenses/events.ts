@@ -1,5 +1,5 @@
 import { ClientEvent, newId, type ExpenseCreatedPayload } from '@balance/schema';
-import { buildEnvelope, type EventAuthor } from '../../group/envelope';
+import { buildEnvelope, type EventAuthor } from '../../group/events';
 
 /** `expense.created`: a new expense with a new entity ID. Base version is 0. */
 export function buildExpenseCreated(

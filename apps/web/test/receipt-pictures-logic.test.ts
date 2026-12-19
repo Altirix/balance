@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemPosition } from '@balance/receipt-reader';
 import { MAX_ATTACHMENTS_PER_OWNER, MAX_RECEIPT_PICTURES } from '@balance/schema';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
 import {
   keptCount,

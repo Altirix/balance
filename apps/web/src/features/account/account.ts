@@ -36,7 +36,7 @@ import {
 } from '@balance/schema';
 import { ApiError, apiFetch, call, classifyError, type ErrorTable } from '../../api/client';
 import { PUBLIC_ORIGIN } from '../../config';
-import { newGroupToken } from '../../group/token';
+import { newGroupToken } from '../../group/link';
 import { forgetSession, keepSession } from './session';
 
 /**

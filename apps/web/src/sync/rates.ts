@@ -1,3 +1,4 @@
+import { groupRange, type BalanceDb } from '../db/store';
 import {
   applyPending,
   countProvisionalRates,
@@ -12,11 +13,9 @@ import {
   RATES_MAX_AGE_SECONDS,
   type StoredEvent,
 } from '@balance/schema';
-import type { GroupAuth } from '../api/client';
-import { fetchRates as defaultFetchRates, type FetchRates } from '../api/rates';
+import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
-import type { BalanceDb } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
 import {
   addDays,
@@ -28,8 +27,8 @@ import {
   utcDate,
   type DateRange,
 } from '../fx/cache';
-import { buildEnvelope } from '../group/envelope';
-import { groupRange, loadConfirmedState, loadState } from '../group/local';
+import { buildEnvelope } from '../group/events';
+import { loadConfirmedState, loadState } from '../group/local';
 import { RATE_NOTICE_KEY_PREFIX, RATE_REFUSED_BACKOFF_MS } from './constants';
 import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';
 
@@ -260,10 +259,7 @@ async function noteRateChanges(db: BalanceDb, groupId: string, confirmed: Projec
   let changed = row?.changed ?? 0;
   if (row !== null) {
     const range = groupRange(groupId, row.cursor + 1, head);
-    for (const e of await db.events
-      .where('[group_id+seq]')
-      .between(...range)
-      .toArray()) {
+    for (const e of await db.events.select('[group_id+seq]', range)) {
       if (isRateConfirmation(e) && changedBalances(confirmed, e)) changed += 1;
     }
   }

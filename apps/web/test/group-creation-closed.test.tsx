@@ -5,8 +5,8 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getInstance } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getPublic } from '../src/api/client';
+import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { json, resetAll } from './helpers';
 
@@ -55,11 +55,11 @@ async function fillAndSubmit() {
 describe('group creation closed', () => {
   it('reads GET /v1/instance and checks its shape', async () => {
     stub(() => json({ group_creation: 'operator' }));
-    await expect(getInstance()).resolves.toEqual({ group_creation: 'operator' });
+    await expect(getPublic('instance')).resolves.toEqual({ group_creation: 'operator' });
     stub(() => json({ group_creation: 'everyone' }));
-    await expect(getInstance()).rejects.toMatchObject({ code: 'invalid_response' });
+    await expect(getPublic('instance')).rejects.toMatchObject({ code: 'invalid_response' });
     stub(() => json({ error: { code: 'not_found' } }, 404));
-    await expect(getInstance()).rejects.toMatchObject({ status: 404 });
+    await expect(getPublic('instance')).rejects.toMatchObject({ status: 404 });
   });
 
   it('landing keeps "Create group" on an open server', async () => {

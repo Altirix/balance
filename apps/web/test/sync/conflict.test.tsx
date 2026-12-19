@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from '../../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setActiveGroupId } from '../../src/db/identity';
-import { BalanceDb, getDb } from '../../src/db/schema';
+import { BalanceDb, getDb } from '../../src/db/store';
 import { loadState } from '../../src/group/local';
 import { en } from '../../src/i18n/en';
 import { CONFLICT_NOTICES_VISIBLE } from '../../src/sync/constants';

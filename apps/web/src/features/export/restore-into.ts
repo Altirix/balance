@@ -1,7 +1,7 @@
 import type { ProjectionState } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { getDeviceId } from '../../db/identity';
-import { ViewStore } from '../../state/view-store';
+import { ViewStore } from '../../state/store';
 import {
   checkBackupFile,
   fileSha256,

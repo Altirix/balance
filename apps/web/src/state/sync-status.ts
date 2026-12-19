@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { EngineStatus, SyncEngine } from '../sync/engine';
-import { createStore } from './create-store';
+import { createStore } from './store';
 
 /** What the pill shows. "Conflict" and "Provisional" are separate UI later. */
 export type SyncStatus =

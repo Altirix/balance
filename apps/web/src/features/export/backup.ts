@@ -12,7 +12,7 @@ import {
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
 import { groupAuth } from '../../api/client';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { sha256Hex } from '../attachments/image';
 import { buildExportResult, loadExportInput } from './json';
 import type { ImportRefusal, LivePhoto } from './restore';

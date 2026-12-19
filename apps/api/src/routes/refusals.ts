@@ -2,11 +2,7 @@ import type { Context } from 'hono';
 import { MEMBER_LINKED_CODE, PIN_CHANGED_CODE, TOKEN_IN_USE_CODE } from '@balance/schema';
 import { accountRequired } from '../auth/account-auth';
 import { groupDeleted, pinRequired, unauthorized } from '../auth/group-auth';
-import {
-  CommitWorkRefusedError,
-  GroupNotFoundError,
-  ReceiptWorkRefusedError,
-} from '../db/event-store';
+import { GroupNotFoundError, WorkRefusedError } from '../db/event-store';
 import {
   CredentialsChangedError,
   GrantRevokedError,
@@ -64,8 +60,7 @@ const REFUSALS: readonly Refusal[] = [
   ),
   refusal(QuotaExceededError, quotaResponse),
   refusal(InstanceFullError, instanceFullResponse),
-  refusal(CommitWorkRefusedError, (c, err) => tooManyRequests(c, err.retryAfterSeconds)),
-  refusal(ReceiptWorkRefusedError, (c, err) => tooManyRequests(c, err.retryAfterSeconds)),
+  refusal(WorkRefusedError, (c, err) => tooManyRequests(c, err.retryAfterSeconds)),
   // The push writes as a member linked to an account, without its session (D52).
   refusal(AccountRequiredError, accountRequired),
   refusal(AccessRefusal, (c, err) => {

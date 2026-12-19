@@ -1,7 +1,6 @@
 import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/schema';
-import { getInstance } from '../../api/client';
-import { ApiError } from '../../api/client';
-import { createStore } from '../../state/create-store';
+import { getPublic, ApiError } from '../../api/client';
+import { createStore } from '../../state/store';
 import { syncInputs } from '../../state/sync-status';
 import { useAsyncEffect } from '../layout/task';
 
@@ -37,7 +36,7 @@ function loadGroupCreation(
     demo?: boolean;
     accounts?: boolean;
     sso?: SsoInfo;
-  }> = getInstance,
+  }> = () => getPublic('instance'),
 ): Promise<void> {
   if (loading !== null) return loading;
   const pending = fetcher()

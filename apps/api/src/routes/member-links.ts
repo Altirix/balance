@@ -1,9 +1,6 @@
-import { Hono } from 'hono';
 import { z } from 'zod/mini';
 import { GroupToken } from '@balance/schema';
-import { readSessionHash, sessionInvalid } from '../auth/account-auth';
-import { declareAccess } from '../auth/access';
-import { groupAuth, type GroupAuthEnv } from '../auth/group-auth';
+import { sessionAccountId } from '../auth/account-auth';
 import { findSession } from '../db/accounts';
 import type { Database, Transaction } from '../db/client';
 import {
@@ -29,15 +26,12 @@ import {
   voteReset,
   type SecurityLogKind,
 } from '../db/member-access';
-import { assertCredentials, GroupDeletedError } from '../db/group-security';
+import { assertCredentials, GroupDeletedError, lockGroupRow } from '../db/group-security';
 import { notifyGroupChanged } from '../db/head-notify';
-import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { refuseNonJson } from '../http/request';
+import type { Api, ApiContext } from '../http/route';
 import { utcDate } from '../local-date';
-import type { RateLimits } from '../security/rate-limit';
-import type { GroupStateLoader } from '../sync/state-loader';
-import { lockGroupRow } from '../db/group-security';
 
 /** The link fields of `GET /groups/:id` and of every link route (D52). */
 export async function linkFields(
@@ -86,10 +80,7 @@ interface ActionInput {
  * account unless `anyone`, does its work, and goes in the security log as `log` with the member
  * `run` returns as actor. The first member linked in a group becomes its admin.
  */
-const ACTIONS: Record<
-  string,
-  { log: SecurityLogKind; anyone?: true; run: (a: ActionInput) => Promise<string | null> }
-> = {
+const ACTIONS = {
   // Links a free member. Once the group has an admin, only with a claim code.
   link: {
     log: 'linked',
@@ -153,65 +144,50 @@ const ACTIONS: Record<
   },
   'reset/vote': { log: 'reset_voted', run: (a) => voteReset(a.tx, a).then(() => a.acting) },
   'reset/cancel': { log: 'reset_cancelled', run: (a) => cancelReset(a.tx, a).then(() => a.acting) },
-};
+} satisfies Record<
+  string,
+  { log: SecurityLogKind; anyone?: true; run: (a: ActionInput) => Promise<string | null> }
+>;
 
 /**
- * Member link, claim, admin, and reset routes (D52), behind `groupAuth`, plus
- * `GET /groups/:id/security-log` (newest entries first) for every link holder. The demo group
- * refuses every action (D36).
+ * `POST /groups/:id/members/:memberId/<action>` (D52). Each action but `reset` needs a signed-in
+ * account (the gate of `group-grant-session` checks it). Under the group row lock the action does
+ * its work, goes in the security log, and settles the admins; open streams look again. Answers the
+ * links of the group.
  */
-export function memberLinkRoutes(
-  db: Database,
-  loader: GroupStateLoader,
-  limits: Pick<RateLimits, 'chargeAuthFailure' | 'push' | 'pull'>,
-  options: { now?: () => Date } = {},
-): Hono<GroupAuthEnv> {
-  const routes = new Hono<GroupAuthEnv>();
-  const auth = groupAuth(db, limits);
-
-  for (const [path, action] of Object.entries(ACTIONS)) {
-    const route = `/groups/:id/members/:memberId/${path}`;
-    // A reset may be started by any link holder; every other action needs the account too.
-    const gate = declareAccess(
-      action.anyone === true ? 'group-grant' : 'group-grant-session',
-      auth,
-    );
-    routes.post(route, gate, refuseInDemo(), limits.push, async (c) => {
-      const group = c.get('group');
-      const memberId = c.req.param('memberId') ?? '';
-      if (!UUID.test(memberId)) return c.json(errorBody('not_found', 'No such member.'), 404);
-      const sessionHash = readSessionHash(c);
-      const accountId = sessionHash === null ? null : await findSession(db, sessionHash);
-      if (action.anyone !== true && accountId === null) return sessionInvalid(c);
-      const notJson = refuseNonJson(c);
-      if (notJson !== null) return notJson;
-      const body: unknown = await c.req.json().catch(() => ({}));
-      const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
-      const now = options.now?.() ?? new Date();
-      const date = utcDate(now);
-      await db.transaction(async (tx) => {
-        const row = await lockGroupRow(tx, group.id);
-        if (row === undefined) throw new GroupDeletedError();
-        // The PIN or link may have changed since the auth check (PIN review, R2).
-        await assertCredentials(tx, group.id, row, { tokenHash, grantHash });
-        const { state } = await loader.load(tx, group.id, row.headSeq);
-        const members = new Set(Object.keys(state.members));
-        const acting = actingMember(await linksOfGroup(tx, group.id), accountId);
-        const input = { tx, groupId: group.id, memberId, members, accountId, acting };
-        const actor = await action.run({ ...input, now, date, body });
-        await logSecurity(tx, { groupId: group.id, memberId, date, kind: action.log }, actor);
-        await settleAdmins(tx, group.id, date);
-        // Open streams ask their devices to look again.
-        await notifyGroupChanged(tx, group.id);
-      });
-      return c.json(await linkFields(db, group.id, accountSessionHash));
-    });
-  }
-
-  routes.get('/groups/:id/security-log', auth, limits.pull, async (c) => {
+export const memberAction =
+  (name: keyof typeof ACTIONS) =>
+  async (c: ApiContext, api: Api): Promise<Response> => {
+    const action = ACTIONS[name];
     const group = c.get('group');
-    return c.json({ entries: await readSecurityLog(db, group.id) });
-  });
+    const memberId = c.req.param('memberId') ?? '';
+    if (!UUID.test(memberId)) return c.json(errorBody('not_found', 'No such member.'), 404);
+    // A reset may be started by any link holder, signed in or not.
+    const accountId = 'anyone' in action ? await sessionAccountId(api.db, c) : c.get('accountId');
+    const notJson = refuseNonJson(c);
+    if (notJson !== null) return notJson;
+    const body: unknown = await c.req.json().catch(() => ({}));
+    const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
+    const now = api.now();
+    const date = utcDate(now);
+    await api.db.transaction(async (tx) => {
+      const row = await lockGroupRow(tx, group.id);
+      if (row === undefined) throw new GroupDeletedError();
+      // The PIN or link may have changed since the auth check (PIN review, R2).
+      await assertCredentials(tx, group.id, row, { tokenHash, grantHash });
+      const { state } = await api.loader.load(tx, group.id, row.headSeq);
+      const members = new Set(Object.keys(state.members));
+      const acting = actingMember(await linksOfGroup(tx, group.id), accountId);
+      const input = { tx, groupId: group.id, memberId, members, accountId, acting };
+      const actor = await action.run({ ...input, now, date, body });
+      await logSecurity(tx, { groupId: group.id, memberId, date, kind: action.log }, actor);
+      await settleAdmins(tx, group.id, date);
+      await notifyGroupChanged(tx, group.id);
+    });
+    return c.json(await linkFields(api.db, group.id, accountSessionHash));
+  };
 
-  return routes;
+/** `GET /groups/:id/security-log`: the newest entries, for every link holder. */
+export async function securityLog(c: ApiContext, api: Api): Promise<Response> {
+  return c.json({ entries: await readSecurityLog(api.db, c.get('group').id) });
 }

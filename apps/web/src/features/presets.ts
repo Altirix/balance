@@ -7,7 +7,7 @@ import {
   type PresetSplit,
   type Split,
 } from '@balance/schema';
-import { buildEnvelope, type EventAuthor } from '../group/envelope';
+import { buildEnvelope, type EventAuthor } from '../group/events';
 import {
   activeMemberIds,
   applyPreset,

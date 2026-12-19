@@ -1,7 +1,7 @@
 import { useLiveQuery } from '../db/live';
-import { ApiError, classifyError, type ErrorTable, deleteGroupOnServer } from '../api/client';
-import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
-import { countWaiting } from '../sync/waiting';
+import { ApiError, classifyError, type ErrorTable, postToGroup } from '../api/client';
+import { getDb, type BalanceDb, type GroupRow } from '../db/store';
+import { countWaiting } from '../sync/outbox';
 import { forgetLastCurrency } from '../features/currency/last';
 import { leaveGroupOnDevice } from './security';
 
@@ -73,10 +73,7 @@ export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb(
 /** The group on this device that the server deleted and that still holds unsent changes. */
 export function useHeldGroup(): GroupRow | null | undefined {
   return useLiveQuery(
-    async () =>
-      (await getDb()
-        .groups.filter((g) => g.deleted_held === true)
-        .first()) ?? null,
+    async () => (await getDb().groups.toArray()).find((g) => g.deleted_held === true) ?? null,
     [],
     undefined,
   );
@@ -138,7 +135,8 @@ export async function deleteGroup(
 ): Promise<DeleteOutcome> {
   const group = await db.groups.get(groupId);
   if (group === undefined) return 'failed';
-  const outcome = await deleteGroupOnServer(groupId, group, confirmName).then(
+  const body = { confirm_name: confirmName };
+  const outcome = await postToGroup('delete', groupId, group, body).then(
     (): DeleteOutcome => 'deleted',
     (err: unknown) => {
       if (!(err instanceof ApiError)) return 'failed';

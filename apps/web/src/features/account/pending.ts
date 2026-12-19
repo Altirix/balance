@@ -1,7 +1,7 @@
 import { GroupToken, isUuidV7, normalizeSignInCode } from '@balance/schema';
 import { buildGroupLink } from '../../group/link';
-import { getDb, type BalanceDb } from '../../db/schema';
-import { createStore } from '../../state/create-store';
+import { getDb, type BalanceDb } from '../../db/store';
+import { createStore } from '../../state/store';
 
 /**
  * Codes that arrive in a link (D52), kept until used. Both sit in the URL fragment, so no server

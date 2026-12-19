@@ -1,9 +1,9 @@
 import type { ClientEvent } from '@balance/schema';
 import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
-import { getDb, type BalanceDb, type OutboxRow } from '../../db/schema';
+import { getDb, type BalanceDb, type OutboxRow } from '../../db/store';
 import { inBackground } from '../../app/background';
 import { loadOutbox, queueOutbox, saveGroup, toStoredEvent } from '../../group/local';
-import { countWaiting, refreshPendingCount } from '../../sync/waiting';
+import { countWaiting, refreshPendingCount } from '../../sync/outbox';
 import { createSyncEngine, type RunResult } from '../../sync/engine';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import type { UploadFn } from '../../api/attachments';

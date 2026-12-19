@@ -13,7 +13,7 @@ import {
   UndoIcon,
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
-import type { GroupRow } from '../../db/schema';
+import type { GroupRow } from '../../db/store';
 import {
   makeClaimLink,
   memberAccountView,

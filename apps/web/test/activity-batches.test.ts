@@ -1,7 +1,7 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
-import type { OutboxRow } from '../src/db/schema';
+import type { OutboxRow } from '../src/db/store';
 import { LogBuilder } from './activity-seed';
 
 /** A group, and a batch with one member and one expense. The commit is not added. */

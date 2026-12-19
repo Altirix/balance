@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { SCAN_POLL_INTERVAL_MS } from '../src/features/scan/constants';
 import { SCAN_FAILURE_KINDS, type ScanFailure } from '../src/features/scan/failure';

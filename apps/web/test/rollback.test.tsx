@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeBalances, undoTarget, type ProjectionState } from '@balance/core';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { buildActivity, type LooseEvent } from '../src/features/activity';
 import { prepareRollback, prepareRestoreOther } from '../src/features/activity/rollback';
 import { loadState } from '../src/group/local';

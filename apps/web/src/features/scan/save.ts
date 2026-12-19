@@ -1,6 +1,6 @@
 import { type PagePoint, type ItemPosition, type StripPlacement } from '@balance/receipt-reader';
 import { ExpenseCreatedPayload, newId } from '@balance/schema';
-import { getDb, type BalanceDb } from '../../db/schema';
+import { getDb, type BalanceDb } from '../../db/store';
 import { prepareImage, type PreparedImage } from '../attachments/image';
 import { addPhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';

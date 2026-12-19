@@ -1,5 +1,3 @@
-import { Hono, type Context } from 'hono';
-import { createMiddleware } from 'hono/factory';
 import {
   SCAN_BUSY_CODE,
   SCAN_MULTIPART_OVERHEAD_BYTES,
@@ -20,37 +18,15 @@ import {
   type ScanJobCreatedResponse,
   type ScanStatusResponse,
 } from '@balance/schema';
-import { declareAccess } from '../auth/access';
-import { groupAuth, unauthorized, type GroupAuthEnv } from '../auth/group-auth';
+import { unauthorized } from '../auth/group-auth';
 import type { LimitsConfig } from '../config';
-import type { Database } from '../db/client';
 import { announcedLength, readCapped } from '../http/capped-body';
-import { refuseInDemo } from '../demo/refuse';
 import { errorBody, routeNotFound } from '../http/errors';
+import { feature, type Api, type ApiContext } from '../http/route';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import type { ScanImage } from '../scan/provider';
-import type { ScanJobView, ScanRefusal, ScanService } from '../scan/service';
-import {
-  clientIpKey,
-  createRateLimiter,
-  tooManyRequests,
-  type RateLimits,
-} from '../security/rate-limit';
-import { createUploadSlots } from '../security/upload-slots';
-
-export const SCAN_PATH = '/groups/:id/scan';
-
-const SCAN_JOB_PATH = '/groups/:id/scan/:jobId';
-
-const SCAN_STATUS_PATH = '/scan/status';
-
-export interface ScanRoutesOptions {
-  trustedProxyHops: number;
-  limits: LimitsConfig['scan'];
-  /** Cap of keys in the per IP limiter (`rate.maxTrackedKeys`). */
-  maxTrackedKeys: number;
-  now?: () => number;
-}
+import type { ScanJobView, ScanRefusal } from '../scan/service';
+import { clientIpKey, tooManyRequests } from '../security/rate-limit';
 
 /** Safe wire shape of a job view. Holds the job ID, the status, and the draft or reason. */
 function wire(jobId: string, view: ScanJobView): Record<string, unknown> {
@@ -220,8 +196,8 @@ async function uploadOfBody(
   return isProblem(photo) ? photo : { photos: [photo], ocr: null };
 }
 
-/**
- * Receipt scan routes under the API prefix (D20):
+/*
+ * Receipt scan routes (D20):
  * - `GET /scan/status`: no auth. Says whether this server scans, so the app can hide the button.
  * - `POST /groups/:id/scan`: one photo as the raw body, or a multipart form of 1 to `maxPhotos()`
  *   photos of one receipt in order (parts named `photo`), then optionally the app's OCR lines (a
@@ -246,178 +222,149 @@ async function uploadOfBody(
  * Every scan budget of a client (requests, body slots, active jobs, GPU seconds) uses the scan IP
  * key: IPv4 as is, IPv6 by its `/56` (`clientIpKey`, M5 review, U2).
  */
-export function scanRoutes(
-  db: Database,
-  service: ScanService | undefined,
-  rate: Pick<RateLimits, 'chargeAuthFailure' | 'checkAuthFailure' | 'pull' | 'rates'>,
-  options: ScanRoutesOptions,
-): Hono<GroupAuthEnv> {
-  const routes = new Hono<GroupAuthEnv>();
-  const { limits } = options;
 
-  routes.get(SCAN_STATUS_PATH, declareAccess('public', rate.rates), (c) => {
-    let body: ScanStatusResponse = { enabled: false };
-    if (service?.enabled() === true) {
-      const photos = service.maxPhotos();
-      const sentTo = service.sentTo();
-      body = {
-        enabled: true,
-        max_image_bytes: limits.maxImageBytes,
-        max_image_side: limits.maxImageSide,
-        scans_per_group_per_day: limits.perGroupPerDay,
-        provider: service.provider(),
-        ...(sentTo === null ? {} : { sent_to: sentTo }),
-        max_photos: photos,
-        max_total_image_bytes: totalImageBytes(limits, photos),
-        reads_ocr: true,
-      };
-    }
-    return c.json(body);
-  });
+const reject = (c: ApiContext, code: string, text: string, status: 408 | 413 | 415 | 422) =>
+  c.json(errorBody(code, text), status);
 
-  if (service === undefined) return routes;
-  const scan = service;
-
-  const slots = createUploadSlots(limits);
-  const byIp = createRateLimiter({
-    budget: limits.perIp,
-    maxKeys: options.maxTrackedKeys,
-    now: options.now,
-  });
-
-  /**
-   * The drop mark of each upload, taken before its auth reads the group (scan drop race, M5 review,
-   * U12). Keyed by the request object, so it goes with the request.
-   */
-  const marks = new WeakMap<Request, number>();
-
-  // Scan off: a plain 404 before any auth, so the route does not exist for a stranger.
-  const guard = createMiddleware(async (c, next) => {
-    if (!scan.enabled()) return routeNotFound(c);
-    if (c.req.method === 'POST') marks.set(c.req.raw, scan.dropMark());
-    await next();
-  });
-  routes.use(SCAN_PATH, guard);
-  routes.use(SCAN_JOB_PATH, guard);
-  routes.use(SCAN_PATH, groupAuth(db, rate));
-  routes.use(SCAN_JOB_PATH, groupAuth(db, rate));
-
-  const reject = (
-    c: Context,
-    code: string,
-    text: string,
-    status: 408 | 413 | 415 | 422,
-  ): Response => c.json(errorBody(code, text), status);
-
-  function refuse(c: Context, r: ScanRefusal): Response {
-    // The group was deleted or its link rotated during the upload: the same answer as a token
-    // that no longer opens the group.
-    if (r.reason === 'dropped') return unauthorized(c);
-    if (r.reason === 'rate') return tooManyRequests(c, r.retryAfterSeconds);
-    c.header('Retry-After', String(Math.max(1, Math.ceil(r.retryAfterSeconds))));
-    return r.reason === 'quota'
-      ? c.json(
-          errorBody(SCAN_QUOTA_CODE, 'This group used its scans for now. Try again later.'),
-          429,
-        )
-      : c.json(errorBody(SCAN_BUSY_CODE, 'The scan is busy. Try again later.'), 503);
+/** `GET /scan/status`: whether this server scans, so the app can hide the button. */
+export function scanStatus(c: ApiContext, api: Api): Response {
+  const { scan } = api;
+  const limits = api.limits.scan;
+  let body: ScanStatusResponse = { enabled: false };
+  if (scan?.enabled() === true) {
+    const photos = scan.maxPhotos();
+    const sentTo = scan.sentTo();
+    body = {
+      enabled: true,
+      max_image_bytes: limits.maxImageBytes,
+      max_image_side: limits.maxImageSide,
+      scans_per_group_per_day: limits.perGroupPerDay,
+      provider: scan.provider(),
+      ...(sentTo === null ? {} : { sent_to: sentTo }),
+      max_photos: photos,
+      max_total_image_bytes: totalImageBytes(limits, photos),
+      reads_ocr: true,
+    };
   }
+  return c.json(body);
+}
 
-  /**
-   * Reads the body while it holds a slot. A slot is taken before any body byte is read. With no
-   * slot the body stays unread, so a burst of stalled uploads cannot fill the memory of the process.
-   */
-  async function readScanBody(
-    c: Context,
-    ip: string,
-    cap: number,
-    announced: number | null,
-  ): Promise<Uint8Array<ArrayBuffer> | Response> {
-    const leave = slots.enter(ip);
-    if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
-    try {
-      const read = await readCapped(
-        c.req.raw.body,
-        cap,
-        { firstByteMs: limits.firstByteSeconds * 1000, totalMs: limits.bodyDeadlineSeconds * 1000 },
-        announced,
-      );
-      if (read.kind === 'too_large') {
-        return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
-      }
-      if (read.kind === 'timeout') {
-        return reject(c, SCAN_IMAGE_TIMEOUT_CODE, 'The image did not arrive in time.', 408);
-      }
-      return read.bytes;
-    } finally {
-      leave();
-    }
-  }
+/**
+ * True while the scan is on: else the job routes answer 404 before any auth, so they do not exist
+ * for a stranger. An upload takes its drop mark here, before its auth reads the group (scan drop
+ * race, M5 review, U12). Keyed by the request object, so it goes with the request.
+ */
+export function scanOn(api: Api, c: ApiContext): boolean {
+  if (api.scan?.enabled() !== true) return false;
+  if (c.req.method === 'POST') api.scanMarks.set(c.req.raw, api.scan.dropMark());
+  return true;
+}
 
-  // The public demo group never reaches the provider (D36), whatever SCAN_PROVIDER is: refused
-  // before any budget, body byte, or job.
-  routes.post(SCAN_PATH, refuseInDemo(), async (c) => {
-    const group = c.get('group');
+/** The scan service of a route that `scanOn` lets through. */
+const serviceOf = (api: Api) => feature(api.scan);
 
-    // The IP budget is first and is used even when the request fails a later check, so a client
-    // cannot probe the checks for free.
-    const ip = clientIpKey(c, options.trustedProxyHops);
-    const budget = byIp.take(ip);
-    if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+function refuse(c: ApiContext, r: ScanRefusal): Response {
+  // The group was deleted or its link rotated during the upload: the same answer as a token
+  // that no longer opens the group.
+  if (r.reason === 'dropped') return unauthorized(c);
+  if (r.reason === 'rate') return tooManyRequests(c, r.retryAfterSeconds);
+  c.header('Retry-After', String(Math.max(1, Math.ceil(r.retryAfterSeconds))));
+  return r.reason === 'quota'
+    ? c.json(errorBody(SCAN_QUOTA_CODE, 'This group used its scans for now. Try again later.'), 429)
+    : c.json(errorBody(SCAN_BUSY_CODE, 'The scan is busy. Try again later.'), 503);
+}
 
-    // The type from the header: one image type for a single raw photo, or a multipart form of
-    // photos. Each photo type is checked again against its magic bytes below.
-    const contentType = c.req.header('content-type');
-    const multipart = isMultipart(contentType);
-    const declared = multipart ? null : scanMimeOfHeader(contentType);
-    if (!multipart && declared === null) {
-      return reject(
-        c,
-        UNSUPPORTED_MEDIA_TYPE_CODE,
-        'Only image/jpeg, image/png, image/webp, or a multipart form of photos is accepted.',
-        415,
-      );
-    }
-    const maxPhotos = scan.maxPhotos();
-    const cap = multipart
-      ? totalImageBytes(limits, maxPhotos) + SCAN_MULTIPART_OVERHEAD_BYTES + SCAN_OCR_MAX_BYTES
-      : limits.maxImageBytes;
-
-    // A cheap early refusal. It is not the control: the stream below enforces the size.
-    const announced = announcedLength(c.req.header('content-length'));
-    if (announced !== null && announced > cap) {
+/**
+ * Reads the body while it holds a slot. A slot is taken before any body byte is read. With no
+ * slot the body stays unread, so a burst of stalled uploads cannot fill the memory of the process.
+ */
+async function readScanBody(
+  c: ApiContext,
+  api: Api,
+  ip: string,
+  cap: number,
+  announced: number | null,
+): Promise<Uint8Array<ArrayBuffer> | Response> {
+  const limits = api.limits.scan;
+  const leave = api.scanSlots.enter(ip);
+  if (leave === null) return tooManyRequests(c, limits.busyRetrySeconds);
+  try {
+    const read = await readCapped(
+      c.req.raw.body,
+      cap,
+      { firstByteMs: limits.firstByteSeconds * 1000, totalMs: limits.bodyDeadlineSeconds * 1000 },
+      announced,
+    );
+    if (read.kind === 'too_large') {
       return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
     }
+    if (read.kind === 'timeout') {
+      return reject(c, SCAN_IMAGE_TIMEOUT_CODE, 'The image did not arrive in time.', 408);
+    }
+    return read.bytes;
+  } finally {
+    leave();
+  }
+}
 
-    // Too many jobs of the client or the group, spent GPU seconds or photo tokens, a full queue,
-    // or a spent quota refuses before any body byte is read.
-    const early = scan.admission(group.id, ip);
-    if (early !== null) return refuse(c, early);
+/** `POST /groups/:id/scan`: one photo, or a multipart form of photos and OCR lines. 202. */
+export async function startScan(c: ApiContext, api: Api): Promise<Response> {
+  const group = c.get('group');
+  const scan = serviceOf(api);
+  const limits = api.limits.scan;
+  // The IP budget is first and is used even when the request fails a later check, so a client
+  // cannot probe the checks for free.
+  const ip = clientIpKey(c, api.trustedProxyHops);
+  const budget = api.scanPerIp.take(ip);
+  if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
 
-    const bytes = await readScanBody(c, ip, cap, announced);
-    if (bytes instanceof Response) return bytes;
-    const upload = await uploadOfBody(bytes, declared, contentType ?? '', maxPhotos, limits);
-    if (!('photos' in upload)) return reject(c, upload.code, upload.text, upload.status);
+  // The type from the header: one image type for a single raw photo, or a multipart form of
+  // photos. Each photo type is checked again against its magic bytes below.
+  const contentType = c.req.header('content-type');
+  const multipart = isMultipart(contentType);
+  const declared = multipart ? null : scanMimeOfHeader(contentType);
+  if (!multipart && declared === null) {
+    const text =
+      'Only image/jpeg, image/png, image/webp, or a multipart form of photos is accepted.';
+    return reject(c, UNSUPPORTED_MEDIA_TYPE_CODE, text, 415);
+  }
+  const maxPhotos = scan.maxPhotos();
+  const cap = multipart
+    ? totalImageBytes(limits, maxPhotos) + SCAN_MULTIPART_OVERHEAD_BYTES + SCAN_OCR_MAX_BYTES
+    : limits.maxImageBytes;
 
-    // No mark means the guard did not run: treat the request as older than every drop.
-    const since = marks.get(c.req.raw) ?? -1;
-    const queued = scan.submit(group.id, ip, group.baseCurrency, upload.photos, since, upload.ocr);
-    if (!queued.ok) return refuse(c, queued);
-    const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
-      job_id: queued.jobId,
-      status: 'queued',
-    };
-    return c.json(body, 202);
-  });
+  // A cheap early refusal. It is not the control: the stream below enforces the size.
+  const announced = announcedLength(c.req.header('content-length'));
+  if (announced !== null && announced > cap) {
+    return reject(c, SCAN_IMAGE_TOO_LARGE_CODE, 'The image is too large.', 413);
+  }
 
-  routes.get(SCAN_JOB_PATH, rate.pull, (c) => {
-    const group = c.get('group');
-    const jobId = c.req.param('jobId');
-    if (jobId.length !== SCAN_JOB_ID_LENGTH) return routeNotFound(c);
-    const view = scan.read(group.id, jobId);
-    if (view === null) return routeNotFound(c);
-    return c.json(wire(jobId, view));
-  });
+  // Too many jobs of the client or the group, spent GPU seconds or photo tokens, a full queue,
+  // or a spent quota refuses before any body byte is read.
+  const early = scan.admission(group.id, ip);
+  if (early !== null) return refuse(c, early);
 
-  return routes;
+  const bytes = await readScanBody(c, api, ip, cap, announced);
+  if (bytes instanceof Response) return bytes;
+  const upload = await uploadOfBody(bytes, declared, contentType ?? '', maxPhotos, limits);
+  if (!('photos' in upload)) return reject(c, upload.code, upload.text, upload.status);
+
+  // No mark means the guard did not run: treat the request as older than every drop.
+  const since = api.scanMarks.get(c.req.raw) ?? -1;
+  const queued = scan.submit(group.id, ip, group.baseCurrency, upload.photos, since, upload.ocr);
+  if (!queued.ok) return refuse(c, queued);
+  const body: Omit<ScanJobCreatedResponse, 'job_id'> & { job_id: string } = {
+    job_id: queued.jobId,
+    status: 'queued',
+  };
+  return c.json(body, 202);
+}
+
+/** `GET /groups/:id/scan/:jobId`: the job state. A finished job answers once. */
+export function readScan(c: ApiContext, api: Api): Response {
+  const jobId = c.req.param('jobId') ?? '';
+  if (jobId.length !== SCAN_JOB_ID_LENGTH) return routeNotFound(c);
+  const view = serviceOf(api).read(c.get('group').id, jobId);
+  if (view === null) return routeNotFound(c);
+  return c.json(wire(jobId, view));
 }

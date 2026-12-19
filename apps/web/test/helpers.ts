@@ -3,7 +3,7 @@ import { screen, waitFor, within, type ByRoleOptions } from '@testing-library/re
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';

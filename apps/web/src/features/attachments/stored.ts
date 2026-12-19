@@ -1,5 +1,5 @@
 import { useLiveQuery } from '../../db/live';
-import { getDb } from '../../db/schema';
+import { getDb } from '../../db/store';
 import { downloadBlob, fileNamePart } from '../export/download';
 import {
   PHOTO_STORE,

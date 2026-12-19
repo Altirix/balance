@@ -1,6 +1,6 @@
 import type { RateTable } from '@balance/core';
-import type { RatesRange } from '../api/rates';
-import type { BalanceDb, FxRateRow } from '../db/schema';
+import type { RatesRange } from '../api/client';
+import type { BalanceDb, FxRateRow } from '../db/store';
 import { MAX_RATES_RANGE_DAYS } from '@balance/schema';
 
 const DAY_MS = 86_400_000;
@@ -68,9 +68,10 @@ export async function storeRates(db: BalanceDb, range: RatesRange): Promise<void
     }
   }
   await db.transaction('rw', ['fx_rates'], async (tx) => {
-    await tx.fx_rates.filter((r) => r.base !== range.base).delete();
-    const dates = Object.keys(range.days);
-    if (dates.length > 0) await tx.fx_rates.where('date').anyOf(dates).delete();
+    const otherBase = (await tx.fx_rates.toArray()).filter((r) => r.base !== range.base);
+    await tx.fx_rates.bulkDelete(otherBase.map((r): [string, string] => [r.date, r.quote]));
+    const dates = Object.keys(range.days).map((date) => IDBKeyRange.only(date));
+    await tx.fx_rates.deleteWhere('date', dates);
     await tx.fx_rates.bulkPut(rows);
   });
 }
@@ -80,7 +81,8 @@ export async function storeRates(db: BalanceDb, range: RatesRange): Promise<void
  * rates request.
  */
 export async function pruneRates(db: BalanceDb, today: string): Promise<void> {
-  await db.fx_rates.where('date').below(addDays(today, -MAX_RATES_RANGE_DAYS)).delete();
+  const old = IDBKeyRange.upperBound(addDays(today, -MAX_RATES_RANGE_DAYS), true);
+  await db.fx_rates.deleteWhere('date', old);
 }
 
 /**
@@ -89,7 +91,7 @@ export async function pruneRates(db: BalanceDb, today: string): Promise<void> {
  * empty table with pivot EUR, which locks nothing but the same currency.
  */
 export async function loadRateTable(db: BalanceDb): Promise<RateTable> {
-  const rows = await db.fx_rates.orderBy('date').toArray();
+  const rows = await db.fx_rates.select('date');
   const pivot = rows[rows.length - 1]?.base ?? DEFAULT_PIVOT;
   const days: Record<string, Record<string, string>> = {};
   for (const row of rows) {
@@ -104,7 +106,7 @@ export async function loadRateTable(db: BalanceDb): Promise<RateTable> {
  * rate). Used to see if a refresh brought new data. It is not a security hash.
  */
 export async function rateCacheSignature(db: BalanceDb): Promise<string> {
-  const rows = await db.fx_rates.orderBy('[date+quote]').toArray();
+  const rows = await db.fx_rates.toArray();
   let hash = 0x811c9dc5;
   for (const row of rows) {
     const text = `${row.date}|${row.quote}|${row.base}|${row.rate};`;

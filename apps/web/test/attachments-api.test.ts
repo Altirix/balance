@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTACHMENT_SHA256_HEADER, PIN_GRANT_HEADER } from '@balance/schema';
 import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { ApiError } from '../src/api/client';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { fetchPhoto } from '../src/features/attachments/photos';
 import { fakePrepared, storedExpenseWithPhoto, type World } from './attachments-support';
 import { seedWithDan } from './expenses-support';

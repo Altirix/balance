@@ -1,4 +1,4 @@
-import { createStore } from './create-store';
+import { createStore } from './store';
 
 interface PwaState {
   /** A new version is installed and waiting. Applying it reloads the page. */

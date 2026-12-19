@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BalanceDb } from '../src/db/schema';
+import { BalanceDb } from '../src/db/store';
 import { saveGroup } from '../src/group/local';
 import { TOKEN } from './helpers';
 

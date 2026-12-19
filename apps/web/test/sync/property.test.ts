@@ -1,10 +1,10 @@
 import { project } from '@balance/core';
 import { newId, type ClientEvent } from '@balance/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BalanceDb } from '../../src/db/schema';
+import { BalanceDb } from '../../src/db/store';
 import { loadState } from '../../src/group/local';
 import type { SyncEngine } from '../../src/sync/engine';
-import { isWaiting } from '../../src/sync/waiting';
+import { isWaiting } from '../../src/sync/outbox';
 import type { NetAction } from './fake-server';
 import {
   engineFor,

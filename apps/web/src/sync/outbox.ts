@@ -1,3 +1,4 @@
+import { groupRange, getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/store';
 import {
   BATCH_TOO_LARGE_CODE,
   ClientEvent,
@@ -9,10 +10,8 @@ import {
 } from '@balance/schema';
 import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
 import { isRecord } from '../db/record';
-import type { BalanceDb, OutboxRow } from '../db/schema';
+import { setPendingCount } from '../state/sync-status';
 import { rateCacheSignature } from '../fx/cache';
-import { groupRange } from '../group/local';
-import { isWaiting } from './waiting';
 import {
   DATA_REJECTED_REJECT_CODE,
   EVENT_TOO_LARGE_CODE,
@@ -31,6 +30,36 @@ import {
  * them on: `pending` → `sending` → `confirmed` (stored on the server; the pull moves it into
  * `events`) or `rejected` (kept for the member to see until discarded), or back to `pending`.
  */
+
+/**
+ * Outbox states that wait for a push. `sending` after a reload means the reply was never read;
+ * `error` is the version 1 name of `pending`.
+ */
+const WAITING_STATES = ['pending', 'sending', 'error'] as const satisfies readonly OutboxState[];
+
+/** True when the outbox row still needs a push. */
+export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
+  return WAITING_STATES.some((state) => state === row.state);
+}
+
+/**
+ * Changes of a group that the server does not have yet: the "n waiting" of the pill. Counted on
+ * the `[group_id+state]` index, so no row is read: a whole import can wait in the outbox.
+ */
+export function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
+  const ranges = WAITING_STATES.map((state) => IDBKeyRange.only([groupId, state]));
+  return db.outbox.count('[group_id+state]', ranges);
+}
+
+/** Count the outbox and show it in the sync pill. */
+export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
+  setPendingCount(
+    await db.outbox.count(
+      'state',
+      WAITING_STATES.map((s) => IDBKeyRange.only(s)),
+    ),
+  );
+}
 
 /** Push call the engine uses; the API client's `pushEvents` fits. */
 export type PushFn = (
@@ -343,11 +372,9 @@ async function afterFailedPush(
  * comes from. One request, so a long outbox is never read whole for one push.
  */
 function outboxWindow(db: BalanceDb, groupId: string, after: number, count: number) {
-  return db.outbox
-    .where('[group_id+local_order]')
-    .between(...groupRange(groupId, after + 1))
-    .limit(count)
-    .toArray();
+  return db.outbox.select('[group_id+local_order]', groupRange(groupId, after + 1), {
+    limit: count,
+  });
 }
 
 /** The waiting rows that may go to the server. A row that is not a valid event is rejected. */

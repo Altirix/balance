@@ -21,7 +21,7 @@ import {
 import { ProgressBar } from '../../components/ProgressBar';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
-import { useOwned, useView } from '../../state/view-store';
+import { useOwned, useView } from '../../state/store';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
 

@@ -10,7 +10,7 @@ import {
 } from '@balance/core';
 import { newId } from '@balance/schema';
 import { setActiveGroupId } from '../src/db/identity';
-import { getDb } from '../src/db/schema';
+import { getDb } from '../src/db/store';
 import { existingMembersOf, planInputFor } from '../src/features/import';
 import { loadState } from '../src/group/local';
 import { makeDevice, makeWorld, type World } from './sync/support';

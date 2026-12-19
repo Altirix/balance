@@ -4,8 +4,7 @@ import { Dexie } from 'dexie';
 import { isUuidV7 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getDeviceId, setSelectedMember } from '../src/db/identity';
-import { BalanceDb, DB_VERSION } from '../src/db/schema';
-import { groupRange } from '../src/group/local';
+import { BalanceDb, DB_VERSION, groupRange } from '../src/db/store';
 
 let name: string;
 let n = 0;
@@ -97,7 +96,7 @@ describe('schema', () => {
       { id: 'e1', group_id: GROUP, seq: 1, entity_id: 'x' },
       { id: 'e2', group_id: GROUP, seq: 2, entity_id: 'y' },
     ] as never);
-    const found = await db.events.where('[group_id+seq]').between([GROUP, 2], [GROUP, 9]).toArray();
+    const found = await db.events.select('[group_id+seq]', groupRange(GROUP, 2, 9));
     expect(found.map((e) => e.id)).toEqual(['e2']);
   });
 });
@@ -160,11 +159,11 @@ describe('schema version 3 (review R6)', () => {
 
     await db.open();
     expect(db.verno).toBe(DB_VERSION);
-    expect(await db.attachments.where('group_id').equals(GROUP).primaryKeys()).toEqual(['a1']);
-    expect(await db.attachments.where('group_id').equals(OTHER).primaryKeys()).toEqual(['a2']);
+    expect(await db.attachments.keys('group_id', GROUP)).toEqual(['a1']);
+    expect(await db.attachments.keys('group_id', OTHER)).toEqual(['a2']);
     expect((await db.attachments.get('a3'))?.group_id).toBeUndefined();
-    expect(await db.blobs.where('group_id').equals(GROUP).primaryKeys()).toEqual(['a1']);
-    expect(await db.blobs.where('group_id').equals(OTHER).primaryKeys()).toEqual(['a2']);
+    expect(await db.blobs.keys('group_id', GROUP)).toEqual(['a1']);
+    expect(await db.blobs.keys('group_id', OTHER)).toEqual(['a2']);
   });
 });
 
@@ -249,12 +248,7 @@ describe('schema version 5 (projection stores dropped)', () => {
     }
     expect((await db.groups.get(GROUP))?.cursor_seq).toBe(7);
     expect((await db.meta.get('k'))?.value).toBe('v');
-    expect(
-      await db.events
-        .where('[group_id+seq]')
-        .between(...groupRange(GROUP))
-        .primaryKeys(),
-    ).toEqual(['e1', 'e2']);
+    expect(await db.events.keys('[group_id+seq]', groupRange(GROUP))).toEqual(['e1', 'e2']);
     expect(await db.outbox.get('o1')).toMatchObject({ state: 'pending' });
     expect((await db.attachments.get('a1'))?.owner_id).toBe('x1');
     expect(await db.blobs.get('a1')).toMatchObject({ state: 'queued' });
