@@ -31,7 +31,7 @@ import {
  * list where it was left: its scroll place, how many rows show, and the search.
  */
 
-export interface Day<R> {
+interface Day<R> {
   date: string;
   rows: R[];
   /** Every row of the day, so a day cut by "Show more" keeps its total. */
@@ -41,7 +41,7 @@ export interface Day<R> {
 }
 
 /** `shown` (newest first) by day. No month heads: a day of another year says its year. */
-export function byDay<R extends { date: string }>(
+function byDay<R extends { date: string }>(
   shown: readonly R[],
   all: readonly R[],
 ): Day<R>[] {
@@ -366,7 +366,7 @@ export interface PaymentRow {
 }
 
 /** Payments that are not deleted, newest date first. Same date: the later entry first. */
-export function listPaymentRows(state: ProjectionState, memberId: string): PaymentRow[] {
+function listPaymentRows(state: ProjectionState, memberId: string): PaymentRow[] {
   const baseCurrency = state.group?.data.base_currency ?? 'GBP';
   return Object.values(state.settlements)
     .filter((s) => !s.deleted)

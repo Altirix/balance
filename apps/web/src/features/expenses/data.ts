@@ -34,7 +34,7 @@ export function buildExpenseCreated(
 }
 
 /** `expense.updated`: full new state. `baseVersion` is the version the edit started from (D07). */
-export function buildExpenseUpdated(
+function buildExpenseUpdated(
   author: EventAuthor,
   expenseId: string,
   baseVersion: number,
@@ -49,7 +49,7 @@ export function buildExpenseUpdated(
 }
 
 /** `expense.deleted`: the tombstone. Rollback can restore it (D05). */
-export function buildExpenseDeleted(
+function buildExpenseDeleted(
   author: EventAuthor,
   expenseId: string,
   baseVersion: number,

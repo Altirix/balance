@@ -151,7 +151,7 @@ export function categoryOptions(state: State, chosenId: string | null = null): C
  * Sub-category choices under the top-level `parentId` (D37): its default sub-categories, then its
  * live custom ones. A hidden `chosenId` under this parent stays as the last choice, as archived.
  */
-export function subcategoryOptions(
+function subcategoryOptions(
   state: State,
   parentId: string,
   chosenId: string | null = null,

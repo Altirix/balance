@@ -295,7 +295,7 @@ export interface PaidBy {
  * Who paid, from saved lines: the lead payer, and the list when there are several. With `pin`,
  * lines that are not core's equal share of the total open pinned; equal ones always share again.
  */
-export function paidByFromLines(
+function paidByFromLines(
   lines: readonly { member_id: string; amount: number }[],
   pin?: { total: number; currency: string },
 ): PaidBy {
