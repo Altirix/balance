@@ -370,9 +370,6 @@ export const scan = {
   } as Record<string, string>,
   warningPrefix: 'From the scan:',
   warningPrefixDevice: 'From the reader:',
-  rowLabels: {
-    unnamedItem: 'Item',
-  },
   /** The screen after a scan (boards ScanItemsList, ScanItemsKept, ScanItemsClear). */
   scanned: {
     title: 'Scanned receipt',

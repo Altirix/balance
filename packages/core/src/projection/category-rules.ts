@@ -1,4 +1,5 @@
 import { categoryById, isSeedCategory } from '@balance/schema';
+import { ownEntry } from './records';
 import type { ProjectionState } from './state';
 
 /**
@@ -31,9 +32,7 @@ export function categoryParentProblem(
   if (isSeedCategory(parentId)) {
     if (categoryById(parentId).parent !== undefined) return 'parent-is-sub';
   } else {
-    const parent = Object.hasOwn(state.categories, parentId)
-      ? state.categories[parentId]
-      : undefined;
+    const parent = ownEntry(state.categories, parentId);
     if (parent === undefined) return 'unknown';
     if (parent.data.parent_id !== undefined) return 'parent-is-sub';
   }

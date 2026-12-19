@@ -1,5 +1,12 @@
-import { SCAN_MAX_RESPONSE_BYTES } from '@balance/schema';
-import { readText, ScanRuntimeError, type ScanFailureDetail } from './provider';
+import { SCAN_MAX_PHOTOS, SCAN_MAX_RESPONSE_BYTES, type ScanOcrLines } from '@balance/schema';
+import { isPlainUrl, parseInteger, type Get } from '../env';
+import {
+  readText,
+  ScanRuntimeError,
+  type ScanFailureDetail,
+  type ScanImage,
+  type ScanRuntime,
+} from './provider';
 
 /*
  * The HTTP call that every hosted scan provider makes: one POST of a JSON body to a fixed address,
@@ -157,6 +164,35 @@ export async function postWithRetry(
   return outcome.text;
 }
 
+/**
+ * The runtime of a hosted provider: one JSON POST for each job (`postWithRetry`), with the body
+ * that `body` builds from the photos, and the answer text that `answer` reads from the parsed
+ * 2xx body. A body that is not JSON is `bad_output`.
+ */
+export function jsonPostRuntime(
+  post: Omit<ScanPost, 'body'>,
+  body: (images: readonly ScanImage[], ocr: ScanOcrLines | null) => string,
+  answer: (parsed: unknown) => string,
+  options: ScanHttpOptions,
+): ScanRuntime {
+  return {
+    maxPhotos: SCAN_MAX_PHOTOS,
+    async infer(images, signal, ocr = null) {
+      if (images.length < 1 || images.length > SCAN_MAX_PHOTOS) {
+        throw new ScanRuntimeError('internal', 'photo_count');
+      }
+      const text = await postWithRetry({ ...post, body: body(images, ocr) }, signal, options);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new ScanRuntimeError('bad_output', 'empty');
+      }
+      return answer(parsed);
+    },
+  };
+}
+
 /** Keywords of the JSON Schema that the structured output of hosted providers does not take. */
 const UNSUPPORTED_SCHEMA_KEYS = new Set([
   '$schema',
@@ -214,4 +250,27 @@ export function checkModel(name: string, model: string, issues: string[]): void 
   if (model.length > MAX_MODEL_LENGTH || hasControlChar(model) || /\s/.test(model)) {
     issues.push(`${name} must be a plain name of at most ${MAX_MODEL_LENGTH} characters`);
   }
+}
+
+/** A provider base URL without its closing slashes, or null with a problem that names `name`. */
+export function readBaseUrl(name: string, raw: string, issues: string[]): string | null {
+  if (isPlainUrl(raw, true)) return raw.replace(/\/+$/, '');
+  issues.push(`${name} must be an http or https URL with no user, password, query, or fragment`);
+  return null;
+}
+
+/** Seconds of one provider request: 1 to the job limit, by default `fallback` or that limit. */
+export function readRequestSeconds(
+  get: Get,
+  name: string,
+  fallback: number,
+  jobTimeoutMs: number,
+  issues: string[],
+): number | undefined {
+  const jobSeconds = jobTimeoutMs / 1000;
+  const seconds = parseInteger(get(name) ?? String(Math.min(fallback, jobSeconds)), 1, jobSeconds);
+  if (seconds === undefined) {
+    issues.push(`${name} must be an integer from 1 to SCAN_TIMEOUT_SECONDS (${jobSeconds})`);
+  }
+  return seconds;
 }

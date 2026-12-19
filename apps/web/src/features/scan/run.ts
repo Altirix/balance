@@ -94,7 +94,6 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-/** Most photos of one scan that this server takes. A server that does not say takes one. */
 /** What an older server that reads with the Claude API sends no `sent_to` for. */
 const ANTHROPIC_SENT_TO = "Anthropic's Claude API";
 
@@ -107,6 +106,7 @@ export function sentToOf(limits: ScanLimits): string | null {
   return limits.provider === 'anthropic' ? ANTHROPIC_SENT_TO : null;
 }
 
+/** Most photos of one scan that this server takes. A server that does not say takes one. */
 export function scanMaxPhotos(limits: ScanLimits): number {
   return Math.min(SCAN_MAX_PHOTOS, limits.max_photos ?? 1);
 }

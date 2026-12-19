@@ -1,10 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import {
-  ACCOUNT_SESSION_HEADER,
-  GROUP_DELETED_CODE,
-  PIN_GRANT_HEADER,
-  PIN_REQUIRED_CODE,
-} from '@balance/schema';
+import { GROUP_DELETED_CODE, PIN_GRANT_HEADER, PIN_REQUIRED_CODE } from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { AUTH_CHALLENGE_HEADER, AUTH_HEADER, AUTH_SCHEME } from '../constants';
@@ -13,7 +8,8 @@ import { isDeletedGroupToken } from '../db/group-delete';
 import { groups, pinGrants } from '../db/schema/index';
 import { errorBody } from '../http/errors';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
-import { hashGroupToken, isGroupTokenFormat, readBearerToken, tokenHashesEqual } from './token';
+import { readSessionHash } from './account-auth';
+import { hashGroupToken, hashHeaderSecret, readBearerToken, tokenHashesEqual } from './token';
 
 /** Group that the request token opened. The token hash and PIN hash are not exposed. */
 interface AuthenticatedGroup {
@@ -167,9 +163,7 @@ export function groupAuth(
       pinSet: row.pinHash !== null,
       demo: row.demo,
     });
-    const session = c.req.header(ACCOUNT_SESSION_HEADER)?.trim();
-    const accountSessionHash =
-      session !== undefined && isGroupTokenFormat(session) ? hashGroupToken(session) : null;
+    const accountSessionHash = readSessionHash(c);
     c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash, accountSessionHash });
     await next();
   });
@@ -185,9 +179,8 @@ async function findGrant(
   groupId: string,
   header: string | undefined,
 ): Promise<Uint8Array | null> {
-  const grant = header?.trim();
-  if (grant === undefined || !isGroupTokenFormat(grant)) return null;
-  const hash = hashGroupToken(grant);
+  const hash = hashHeaderSecret(header);
+  if (hash === null) return null;
   const [row] = await db
     .select({ grantHash: pinGrants.grantHash })
     .from(pinGrants)

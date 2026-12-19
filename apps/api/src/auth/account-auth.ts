@@ -10,7 +10,7 @@ import { findAccountSession } from '../db/accounts';
 import type { Database } from '../db/client';
 import { errorBody } from '../http/errors';
 import { tooManyRequests, type RateLimits } from '../security/rate-limit';
-import { hashGroupToken, isGroupTokenFormat } from './token';
+import { hashHeaderSecret } from './token';
 
 /** Hono environment of routes behind `accountAuth`. Hashes only: never the session itself. */
 export interface AccountAuthEnv {
@@ -37,8 +37,7 @@ export function sessionInvalid(c: Context): Response {
 
 /** SHA-256 of the account session header, or null when it is missing or malformed. */
 export function readSessionHash(c: Context): Uint8Array | null {
-  const raw = c.req.header(ACCOUNT_SESSION_HEADER)?.trim();
-  return raw !== undefined && isGroupTokenFormat(raw) ? hashGroupToken(raw) : null;
+  return hashHeaderSecret(c.req.header(ACCOUNT_SESSION_HEADER));
 }
 
 /**

@@ -323,9 +323,9 @@ jobs:
     if: ${{ needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: write # creates the tag and the release with its files
+      id-token: write # signs the build provenance attestation (Sigstore)
+      attestations: write # stores the attestation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -389,8 +389,8 @@ jobs:
     needs: [version, release]
     if: ${{ needs.version.outputs.release == 'true' }}
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # pushes the pictures branch
+      pull-requests: write # opens the pictures pull request
     uses: ./.github/workflows/design-pictures.yml
     with:
       label: ${{ needs.version.outputs.tag }}

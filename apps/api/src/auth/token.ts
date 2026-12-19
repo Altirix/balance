@@ -1,6 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { isGroupTokenFormat as isCanonicalGroupToken } from '@balance/schema';
+import { isGroupTokenFormat } from '@balance/schema';
 import { AUTH_SCHEME, GROUP_TOKEN_BYTES } from '../constants';
+
+/**
+ * True when the value is a canonical encoded group token: right length, base64url, no padding,
+ * zero unused bits. The one definition is `GroupToken` in packages/schema.
+ */
+export { isGroupTokenFormat };
 
 /**
  * Makes a group token: 128 random bits from the OS CSPRNG, base64url without padding (D01).
@@ -22,14 +28,6 @@ export function hashGroupToken(token: string): Uint8Array {
 }
 
 /**
- * True when the value is a canonical encoded group token: right length, base64url, no padding,
- * zero unused bits. The one definition is `GroupToken` in packages/schema.
- */
-export function isGroupTokenFormat(value: string): boolean {
-  return isCanonicalGroupToken(value);
-}
-
-/**
  * Reads the token from an `Authorization: Bearer <token>` header value. Returns null when the
  * header is absent, uses another scheme, or the token is not in group token format. Never throws.
  */
@@ -40,6 +38,15 @@ export function readBearerToken(header: string | undefined): string | null {
   if (header.slice(0, space).toLowerCase() !== AUTH_SCHEME.toLowerCase()) return null;
   const token = header.slice(space + 1).trim();
   return isGroupTokenFormat(token) ? token : null;
+}
+
+/**
+ * SHA-256 of a secret header that holds a 128-bit value in group token format (`X-Pin-Grant`,
+ * `X-Account-Session`), or null when the header is missing or malformed. Never throws.
+ */
+export function hashHeaderSecret(header: string | undefined): Uint8Array | null {
+  const value = header?.trim();
+  return value !== undefined && isGroupTokenFormat(value) ? hashGroupToken(value) : null;
 }
 
 /** Compares two token hashes in constant time. False when the lengths differ. */

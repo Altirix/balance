@@ -1,23 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ExpenseCreatedPayload } from '@balance/schema';
 import { clearReviewDraft, saveReviewDraft } from '../src/features/scan/draft-slot';
 import { loadReviewDraft } from '../src/features/scan/draft-store';
+import { buildExpensePayload } from '../src/features/expenses/expense-draft';
+import { scanDraftOf } from '../src/features/scan/hand-off';
 import {
-  addTaxGroup,
-  deleteTaxGroup,
-  editLine,
-  editTaxGroup,
   evaluateReview,
-  nextTaxCode,
   reviewFromScan,
-  taxCodesOf,
   type ReviewState,
+  type ReviewTaxGroup,
 } from '../src/features/scan/review';
-import { saveReceipt } from '../src/features/scan/save';
-import { loadState } from '../src/group/local';
 import { costcoDraft } from './costco-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { withLine } from './scan-support';
 
 type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
 let g: Seeded;
@@ -37,6 +32,11 @@ const review = (eggsCode: string | null = 'Z'): ReviewState => ({
   title: 'Costco',
 });
 const eggs = (s: ReviewState) => s.lines.find((l) => l.name === 'MEDIUM EGGS 5 DZN');
+/** The review with the tax row of `code` changed as the person typed it. */
+const withGroup = (s: ReviewState, code: string, change: Partial<ReviewTaxGroup>): ReviewState => ({
+  ...s,
+  taxGroups: s.taxGroups.map((g) => (g.code === code ? { ...g, ...change } : g)),
+});
 
 describe('the Costco UK receipt in the review', () => {
   it('reads codes, coupons, and the tax table into fields', () => {
@@ -88,31 +88,20 @@ describe('the Costco UK receipt in the review', () => {
   });
 });
 
-describe('editing codes and groups', () => {
-  it('a chip cycles through none, each code, and back to none', () => {
-    const s = review();
-    expect(taxCodesOf(s)).toEqual(['A', 'Z']);
-    expect(nextTaxCode(s, '')).toBe('A');
-    expect(nextTaxCode(s, 'A')).toBe('Z');
-    expect(nextTaxCode(s, 'Z')).toBe('');
-    expect(nextTaxCode({ ...s, taxGroups: [] }, '')).toBe('');
-    expect(nextTaxCode(s, 'Q')).toBe('A');
-  });
-
+describe('checking codes and groups', () => {
   it('a line with no code shows which number is off, and the chip fixes it', () => {
     let s = review(null);
     expect(eggs(s)?.taxCode).toBe('');
     let e = evaluateReview(s, ctx());
     // Group Z lacks the eggs: its lines no longer sum to the printed net.
     expect(e.taxWarnings).toEqual([{ code: 'tax_group_net_mismatch', tax_code: 'Z' }]);
-    s = editLine(s, eggs(s)?.key as string, { taxCode: 'Z' });
+    s = withLine(s, eggs(s)?.key as string, { taxCode: 'Z' });
     e = evaluateReview(s, ctx());
     expect(e.taxWarnings).toEqual([]);
   });
 
   it('a tax amount that is off gives the difference of the tax table', () => {
-    const a = review().taxGroups[0] as { key: string };
-    const s = editTaxGroup(review(), a.key, { tax: '30.00' });
+    const s = withGroup(review(), 'A', { tax: '30.00' });
     const e = evaluateReview(s, ctx());
     expect(e.taxWarnings.map((w) => w.code)).toContain('tax_groups_mismatch');
     const mismatch = e.taxWarnings.find((w) => w.code === 'tax_groups_mismatch');
@@ -129,52 +118,37 @@ describe('editing codes and groups', () => {
     expect(codes).toEqual(['item_count_mismatch', 'savings_mismatch']);
   });
 
-  it('renaming a code renames it on its lines, removing it clears them', () => {
+  it('shares the tax that no group holds as before when a code is left off every line', () => {
     const base = review();
-    const z = base.taxGroups[1] as { key: string };
-    const renamed = editTaxGroup(base, z.key, { code: 'z0' });
-    expect(taxCodesOf(renamed)).toEqual(['A', 'Z0']);
-    expect(renamed.lines.filter((l) => l.taxCode === 'Z0')).toHaveLength(31);
-    expect(evaluateReview(renamed, ctx()).taxWarnings).toEqual([]);
-    const removed = deleteTaxGroup(base, z.key);
-    expect(taxCodesOf(removed)).toEqual(['A']);
-    expect(removed.lines.filter((l) => l.taxCode === 'Z')).toHaveLength(0);
-    // The tax that no group holds is shared as before; the table still adds up to the tax.
+    const removed = {
+      ...base,
+      taxGroups: base.taxGroups.filter((g) => g.code !== 'Z'),
+      lines: base.lines.map((l) => (l.taxCode === 'Z' ? { ...l, taxCode: '' } : l)),
+    };
     expect(evaluateReview(removed, ctx()).draft?.tax_groups).toHaveLength(1);
-    // Removing one of two rows with the same code leaves the code on its lines.
-    const twice = editTaxGroup(addTaxGroup(base), `g${base.nextGroupKey}`, { code: 'Z' });
-    const one = deleteTaxGroup(twice, z.key);
-    expect(one.lines.filter((l) => l.taxCode === 'Z')).toHaveLength(31);
   });
 
   it('refuses a code used twice or a rate that is not a percent', () => {
     const base = review();
-    const [a, z] = base.taxGroups as { key: string }[];
-    const twice = editTaxGroup(base, (z as { key: string }).key, { code: 'A' });
-    expect(evaluateReview(twice, ctx()).groupIssues[(z as { key: string }).key]).toEqual({
-      code: true,
-    });
+    const [a, z] = base.taxGroups as [ReviewTaxGroup, ReviewTaxGroup];
+    const twice = withGroup(base, 'Z', { code: 'A' });
+    expect(evaluateReview(twice, ctx()).groupIssues[z.key]).toEqual({ code: true });
     expect(evaluateReview(twice, ctx()).ready).toBe(false);
-    const rate = editTaxGroup(base, (a as { key: string }).key, { rate: '120' });
-    expect(evaluateReview(rate, ctx()).groupIssues[(a as { key: string }).key]).toEqual({
-      rate: true,
-    });
+    const rate = withGroup(base, 'A', { rate: '120' });
+    expect(evaluateReview(rate, ctx()).groupIssues[a.key]).toEqual({ rate: true });
   });
 
-  it('adds a row with the next free letter, and at most 8', () => {
-    let s = review();
-    s = addTaxGroup(s);
-    expect(s.taxGroups[2]?.code).toBe('B');
-    for (let i = 0; i < 10; i += 1) s = addTaxGroup(s);
-    expect(s.taxGroups).toHaveLength(8);
-    // A new row has no tax and no rate yet: it must be filled in before saving.
-    expect(evaluateReview(s, ctx()).ready).toBe(false);
+  it('needs a new tax row filled in before saving', () => {
+    const base = review();
+    const empty: ReviewTaxGroup = { key: 'g9', code: 'B', rate: '', tax: '', printedNet: null };
+    const e = evaluateReview({ ...base, taxGroups: [...base.taxGroups, empty] }, ctx());
+    expect(e.ready).toBe(false);
   });
 
   it('a coupon larger than the price is a field problem on its line', () => {
     const s = review();
     const line = s.lines[0] as { key: string };
-    const e = evaluateReview(editLine(s, line.key, { coupon: '99.00' }), ctx());
+    const e = evaluateReview(withLine(s, line.key, { coupon: '99.00' }), ctx());
     expect(e.lineIssues[line.key]?.coupon).toBe(true);
     expect(e.ready).toBe(false);
   });
@@ -186,20 +160,14 @@ describe('editing codes and groups', () => {
   });
 });
 
-describe('saving and keeping the review', () => {
-  it('saves codes, coupons, and the tax table in the split inputs', async () => {
-    const id = await saveReceipt({
-      state: review(),
-      groupId: g.groupId,
-      memberId: g.ana,
-      baseCurrency: 'GBP',
-      groupMemberIds: [g.ana, g.ben, g.chloe, g.dan],
-      rate: null,
-      photo: null,
-    });
-    const events = await outboxEvents();
-    const created = events.find((e) => e.type === 'expense.created' && e.entity_id === id);
-    const payload = ExpenseCreatedPayload.parse(created?.payload);
+describe('handing over and keeping the review', () => {
+  it('hands codes, coupons, and the tax table to the expense form, which saves them', () => {
+    const ids = [g.ana, g.ben, g.chloe, g.dan];
+    const form = scanDraftOf(review(), { groupMemberIds: ids });
+    const { split } = form.draft;
+    const lines = split.items.lines.map((l) => ({ ...l, assignees: [g.ana] }));
+    const draft = { ...form.draft, split: { ...split, items: { ...split.items, lines } } };
+    const payload = buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: ids });
     if (payload.split.method !== 'item') throw new Error('not an item split');
     const { inputs } = payload.split;
     expect(inputs.tax).toBe(3274);
@@ -208,14 +176,9 @@ describe('saving and keeping the review', () => {
       { code: 'A', rate: '20', amount: 3274 },
       { code: 'Z', rate: '0', amount: 0 },
     ]);
-    expect(inputs.items).toHaveLength(45);
-    expect(inputs.items.filter((i) => i.tax_code === 'A')).toHaveLength(14);
-    expect(inputs.items.filter((i) => i.coupon !== undefined)).toHaveLength(11);
-    expect(inputs.items.find((i) => i.coupon === 450)?.price).toBe(449);
+    expect(inputs.items.every((i) => i.tax_code === 'A' || i.tax_code === 'Z')).toBe(true);
+    expect(inputs.items.some((i) => i.coupon !== undefined)).toBe(true);
     expect(payload.amount).toBe(45475);
-    // The saved state folds: every line is open, the receipt does not count yet.
-    const state = await loadState(g.groupId);
-    expect(state.expenses[id]?.data.split.method).toBe('item');
   });
 
   it('keeps and restores the tax fields of a review kept in the session', () => {

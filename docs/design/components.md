@@ -558,7 +558,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `MoneyField`
 
-[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 7 files: screens/balances (2), screens/expenses (4), screens/recurring.
+[screens/expenses/fields.tsx](../../apps/web/src/screens/expenses/fields.tsx). 6 files: screens/balances (2), screens/expenses (3), screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -567,7 +567,6 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `onChange` | `(value: string) => void` |  |
 | `unit` | `string` | Unit shown beside the number: a currency code or "%". Empty for none. |
 | `hint?` | `string` |  |
-| `hintWhen?` | `'always' \| 'focus'` | `focus`: the hint shows only while the field has focus (it stays readable by screen readers). |
 | `error?` | `string \| null` | Error text. When set, the field is marked invalid and the text is linked to the input. |
 | `id?` | `string` | Id for the input, so a screen can move focus to it. |
 | `large?` | `boolean` | Large number style for the main amount. |
@@ -666,12 +665,12 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 36 files: components, screens/account (5), screens/attachments, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/export, screens/members (4), screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (9).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components, screens/account (5), screens/attachments, screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (5), screens/export, screens/import, screens/members (6), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
 | `children?` | `ReactNode` |  |
-| `tone?` | `'info' \| 'warning' \| 'error'` |  |
+| `tone?` | `'info' \| 'success' \| 'warning' \| 'error'` |  |
 | `role?` | `'alert' \| 'status'` |  |
 | `id?` | `string` |  |
 | `className?` | `string` |  |
@@ -933,7 +932,7 @@ Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dr
 
 ### `Dropdown`
 
-[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 5 files: components, screens/balances, screens/expenses (2), screens/recurring.
+[components/Dropdown.tsx](../../apps/web/src/components/Dropdown.tsx). 4 files: components, screens/balances, screens/expenses, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |

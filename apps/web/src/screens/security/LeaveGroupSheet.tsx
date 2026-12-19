@@ -3,7 +3,7 @@ import { useNavigate } from '../../app/router';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { SignOutIcon } from '../../components/icons';
 import { forgetLastCurrency } from '../../features/currency/last';
-import { countWaiting } from '../../group/local';
+import { countWaiting } from '../../sync/waiting';
 import { leaveGroupOnDevice } from '../../group/security';
 import { t } from '../../i18n';
 

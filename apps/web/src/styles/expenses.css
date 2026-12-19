@@ -257,22 +257,6 @@ select.input {
   height: 14px;
 }
 
-/* Totals bar: a notice (info, success or error) with a mark at the start. */
-.totals-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-  font-weight: 700;
-}
-
-.totals-bar__icon {
-  flex: none;
-  width: 1.5em;
-  color: var(--notice-color, currentColor);
-  text-align: center;
-}
-
 .owes {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
@@ -867,48 +851,6 @@ a.expense-row:hover {
 /* Chips take their press and colour change from styles/motion.css. */
 .switch__track {
   transition: background-color var(--motion-quick) var(--ease-out);
-}
-
-/* "Paid by": one member dropdown per payer, then an empty greyed dropdown that adds a payer. */
-.paid-by {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.payer-rows {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.payer-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: start;
-  gap: var(--space-2);
-}
-
-.payer-row > .input {
-  grid-column: 1;
-}
-
-.payer-row__amount {
-  width: 8.5rem;
-}
-
-.payer-row .payer-remove {
-  grid-column: 3;
-}
-
-/* The empty field is not a payer yet: muted border and text until a person is picked. */
-.input.paid-by__add {
-  border-style: dashed;
-  border-color: var(--color-border);
-  background-color: var(--color-bg);
-  color: var(--color-text-muted);
 }
 
 /* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */

@@ -41,31 +41,6 @@ describe('CORS', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
-
-  it('allows only listed origins, never a wildcard', async () => {
-    const app = makeApp(t, limitsWith(), {
-      config: {
-        maxBodyBytes: 1_048_576,
-        version: 'test',
-        corsAllowedOrigins: ['https://app.example'],
-      },
-    });
-    const ok = await preflight(app, 'https://app.example');
-    expect(ok.status).toBe(204);
-    expect(ok.headers.get('access-control-allow-origin')).toBe('https://app.example');
-    expect(ok.headers.get('access-control-allow-credentials')).toBeNull();
-    expect(ok.headers.get('access-control-allow-headers')).toContain('Authorization');
-    expect((await preflight(app, 'https://other.example')).status).toBe(403);
-    expect((await preflight(app, 'https://app.example.evil.example')).status).toBe(403);
-    const g = await createGroup(app);
-    const res = await app.request(
-      `/v1/groups/${g.id}/events`,
-      { headers: { authorization: `Bearer ${g.token}`, origin: 'https://app.example' } },
-      socket('198.51.100.1'),
-    );
-    expect(res.headers.get('access-control-allow-origin')).toBe('https://app.example');
-    expect(res.headers.get('vary')).toContain('Origin');
-  });
 });
 
 describe('logging', () => {

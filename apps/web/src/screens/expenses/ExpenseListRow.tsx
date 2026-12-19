@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
 import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
@@ -92,7 +93,15 @@ interface RowProps {
   open?: boolean;
 }
 
-export function ExpenseListRow({ row, today, open }: RowProps & { row: ExpenseRow }) {
+/**
+ * Memoized, as is `PaymentListRow`: a row object stays the same while its entry does, so a key
+ * press in the search or a page of "Show more" does not draw the rows already shown again.
+ */
+export const ExpenseListRow = memo(function ExpenseListRow({
+  row,
+  today,
+  open,
+}: RowProps & { row: ExpenseRow }) {
   return (
     <Link
       className="expense-row"
@@ -114,7 +123,7 @@ export function ExpenseListRow({ row, today, open }: RowProps & { row: ExpenseRo
       <RowMoney row={row} />
     </Link>
   );
-}
+});
 
 /** The amount as entered; under it the group amount (≈ when provisional) or the refund state. */
 function RowMoney({
@@ -156,7 +165,11 @@ function RowMoney({
  * back-arrow tile on the right. It opens the payment on Balances, whose Back returns here, or on a
  * wide window in the side panel beside the list.
  */
-export function PaymentListRow({ row, today, open }: RowProps & { row: PaymentRow }) {
+export const PaymentListRow = memo(function PaymentListRow({
+  row,
+  today,
+  open,
+}: RowProps & { row: PaymentRow }) {
   const s = t.expenses.list;
   // A wide window opens it in the side panel beside the list, like an expense.
   const wide = useWide();
@@ -181,7 +194,7 @@ export function PaymentListRow({ row, today, open }: RowProps & { row: PaymentRo
       <RowMoney row={row} />
     </ChildLink>
   );
-}
+});
 
 function paymentPath(id: string): string {
   return PAYMENT_FROM_EXPENSES.replace(':paymentId', encodeURIComponent(id));

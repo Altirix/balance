@@ -3,6 +3,7 @@ import { InPanel } from '../../components/HeaderSlot';
 import { useScanPlace } from '../../features/layout/scan-panel';
 import { useGoUp } from '../../features/navigation/up';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { groupAuth } from '../../api/client';
 import { useGroupSession } from '../../group/session';
 import { useReaderState } from '../../features/scan/ocr/device';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
@@ -27,7 +28,7 @@ export function ScanReceipt() {
   const ctx = useExpenseScreenContext();
   const session = useGroupSession();
   if (ctx === null || session.status !== 'ready') return null;
-  const auth = { token: session.group.token, grant: session.group.grant ?? null };
+  const auth = groupAuth(session.group);
   return <ScanFlow ctx={ctx} auth={auth} />;
 }
 

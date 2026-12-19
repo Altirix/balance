@@ -1,10 +1,11 @@
 import type { StoredEvent } from '@balance/schema';
 import { project } from './project';
+import { ownEntry } from './records';
 import type { EntityRecord, EntityRef, ProjectionState, RecordMeta, Revision } from './state';
 
 /** Every version of one entity in a state, oldest first. */
 export function revisionsOf(state: ProjectionState, entityId: string): readonly Revision[] {
-  return state.history[entityId] ?? [];
+  return ownEntry(state.history, entityId) ?? [];
 }
 
 /** Rebuilds every version of one entity from the log, oldest first (F08 activity log). */
@@ -43,7 +44,7 @@ export function recordContent(record: EntityRecord): Omit<EntityRecord, keyof Re
 
 /** Entities of a batch that changed after the commit. The UI lists them before a rollback. */
 export function entitiesEditedAfterBatch(state: ProjectionState, batchId: string): EntityRef[] {
-  const batch = state.batches[batchId];
+  const batch = ownEntry(state.batches, batchId);
   if (batch === undefined) return [];
   const committed = batch.committedSeq;
   return batch.entities.filter((ref) =>

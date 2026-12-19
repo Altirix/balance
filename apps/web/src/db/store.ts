@@ -103,22 +103,33 @@ export class Collection<T, K extends Key> {
   }
 
   /**
-   * Reads every range with one request each (`getAll`, `count`, `getAllKeys`) when no filter,
-   * limit or reverse order needs a cursor: a cursor costs one round trip for each row.
+   * Reads every range with one request each (`getAll`, `count`, `getAllKeys`) when no filter or
+   * reverse order needs a cursor: a cursor costs one round trip for each row. A limit needs a
+   * cursor too, except on one range for a read that takes a count (`canLimit`). A count of 0
+   * means "all" to IndexedDB, so a limit of 0 keeps the cursor.
    */
   private bulk<R>(
-    read: (source: IDBObjectStore | IDBIndex, range: IDBKeyRange | null) => IDBRequest<R>,
+    read: (
+      source: IDBObjectStore | IDBIndex,
+      range: IDBKeyRange | null,
+      count: number | undefined,
+    ) => IDBRequest<R>,
+    canLimit = false,
   ) {
     const { index, ranges, filters, reverse, limit } = this.query;
-    if (filters.length > 0 || reverse || limit !== null) return null;
+    if (filters.length > 0 || reverse) return null;
+    if (limit !== null && !(canLimit && ranges.length === 1 && limit > 0)) return null;
     return this.table.scope.run(this.table.name, 'r', (os) => {
       const source = index === null ? os : os.index(index);
-      return Promise.all(ranges.map((range) => request(read(source, range))));
+      return Promise.all(ranges.map((range) => request(read(source, range, limit ?? undefined))));
     });
   }
 
   async toArray(): Promise<T[]> {
-    const all = this.bulk((source, range) => source.getAll(range) as IDBRequest<T[]>);
+    const all = this.bulk(
+      (source, range, count) => source.getAll(range, count) as IDBRequest<T[]>,
+      true,
+    );
     if (all !== null) return (await all).flat();
     const rows: T[] = [];
     await this.walk('r', (row) => rows.push(row));
@@ -143,7 +154,8 @@ export class Collection<T, K extends Key> {
 
   async primaryKeys(): Promise<K[]> {
     const all = this.bulk(
-      (source, range) => source.getAllKeys(range) as unknown as IDBRequest<K[]>,
+      (source, range, count) => source.getAllKeys(range, count) as unknown as IDBRequest<K[]>,
+      true,
     );
     if (all !== null) return (await all).flat();
     const keys: K[] = [];

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ApiError, getGroup } from '../../api/client';
-import { keepGroupOnServer } from '../../api/client';
+import { ApiError, getGroup, groupAuth, keepGroupOnServer } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { forgetDeletedGroup } from '../../group/deleted';
 
@@ -19,7 +18,7 @@ async function readPlannedDeletion(
   const group = await db.groups.get(groupId);
   if (group === undefined) return null;
   try {
-    const info = await getGroup(groupId, { token: group.token, grant: group.grant ?? null });
+    const info = await getGroup(groupId, groupAuth(group));
     return info.deletion_planned_on;
   } catch (err) {
     // The group is gone: the same clean up as a sync that hears 410.
@@ -33,7 +32,7 @@ export async function keepGroup(groupId: string, db: BalanceDb = getDb()): Promi
   const group = await db.groups.get(groupId);
   if (group === undefined) return false;
   try {
-    await keepGroupOnServer(groupId, { token: group.token, grant: group.grant ?? null });
+    await keepGroupOnServer(groupId, groupAuth(group));
     return true;
   } catch (err) {
     if (err instanceof ApiError && err.isGroupDeleted) await forgetDeletedGroup(groupId, db);

@@ -4,12 +4,14 @@ import {
   BACKUP_FILES_DIR,
   BACKUP_JSON_NAME,
   MAX_BACKUP_FILE_BYTES,
+  MAX_EXPORT_EVENTS,
   MAX_EXPORT_FILE_BYTES,
   maxAttachmentBytes,
   type AttachmentMime,
   type AttachmentAddedPayload,
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
+import { groupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/schema';
 import { sha256Hex } from '../attachments/image';
 import { buildExportResult, loadExportInput } from './json';
@@ -94,8 +96,7 @@ async function photoBytes(
   if (blob === null) {
     const group = await deps.db.groups.get(groupId);
     if (group === undefined) return null;
-    const auth = { token: group.token, grant: group.grant ?? null };
-    blob = await deps.download(groupId, id, auth).catch(() => null);
+    blob = await deps.download(groupId, id, groupAuth(group)).catch(() => null);
   }
   if (blob === null || blob.size !== payload.bytes) return null;
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -145,9 +146,62 @@ export interface BackupContents {
 }
 
 /**
+ * Most bytes that unpacking a backup zip may hold in memory: a full zip of stored photos and the
+ * largest JSON, which deflates well. Sizes are those the zip declares; fflate never writes more.
+ */
+const MAX_BACKUP_UNPACKED_BYTES = MAX_BACKUP_FILE_BYTES + MAX_EXPORT_FILE_BYTES;
+
+/** Most entries of a backup zip: `balance.json` and one photo for each event at most. */
+const MAX_BACKUP_ENTRIES = 1 + MAX_EXPORT_EVENTS;
+
+/** What fflate tells about one entry before it unpacks it. */
+interface ZipEntryInfo {
+  readonly name: string;
+  /** Bytes in the zip. A stored entry is copied at this length, whatever it declares. */
+  readonly size: number;
+  /** Bytes once unpacked, as declared. A deflated entry is never unpacked past it. */
+  readonly originalSize: number;
+}
+
+/** Bytes an entry takes in memory once read. */
+const entryBytes = (entry: ZipEntryInfo) => Math.max(entry.size, entry.originalSize);
+
+/** Largest size of an entry that is read: `balance.json` or a photo file. -1 for any other. */
+function entryLimit(name: string): number {
+  return name === BACKUP_JSON_NAME ? MAX_EXPORT_FILE_BYTES : (fileLimit(name) ?? -1);
+}
+
+/** True when an entry is read: a known name, within its own limit. */
+const wanted = (entry: ZipEntryInfo) => entryBytes(entry) <= entryLimit(entry.name);
+
+/**
+ * Throws when the entries that would be read do not fit in memory together, or the zip has too
+ * many entries. Reads only the central directory: no entry is unpacked, so a zip bomb (many
+ * entries, or entries that share their data) is refused before any memory is used for it.
+ */
+function checkUnpackedSize(
+  unzipSync: (data: Uint8Array, opts: { filter: (entry: ZipEntryInfo) => boolean }) => unknown,
+  bytes: Uint8Array,
+): void {
+  let entries = 0;
+  let total = 0;
+  unzipSync(bytes, {
+    filter: (entry) => {
+      entries += 1;
+      if (wanted(entry)) total += entryBytes(entry);
+      if (entries > MAX_BACKUP_ENTRIES || total > MAX_BACKUP_UNPACKED_BYTES) {
+        throw new Error('The zip unpacks too large');
+      }
+      return false;
+    },
+  });
+}
+
+/**
  * Unpacks a backup zip. Only `balance.json` and the photo files are read, and each only when the
  * size it declares is within its limit, so a crafted zip cannot fill the memory. Every other
- * entry is skipped. Refuses a file that is not a zip, or holds no `balance.json`.
+ * entry is skipped, and a zip whose entries add up to more than the memory bound is refused
+ * before anything is unpacked. Refuses a file that is not a zip, or holds no `balance.json`.
  */
 export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents | ImportRefusal> {
   if (bytes.length > MAX_BACKUP_FILE_BYTES) {
@@ -157,12 +211,8 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
   const { unzipSync, strFromU8 } = await import('fflate');
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes, {
-      filter: ({ name, originalSize }) =>
-        name === BACKUP_JSON_NAME
-          ? originalSize <= MAX_EXPORT_FILE_BYTES
-          : originalSize <= (fileLimit(name) ?? -1),
-    });
+    checkUnpackedSize(unzipSync, bytes);
+    entries = unzipSync(bytes, { filter: wanted });
   } catch {
     return { ok: false, code: 'not-zip' };
   }

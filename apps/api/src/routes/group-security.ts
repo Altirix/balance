@@ -1,5 +1,4 @@
 import { Hono, type Context } from 'hono';
-import type { z } from 'zod/mini';
 import {
   PIN_INCORRECT_CODE,
   RemovePinRequest,
@@ -16,6 +15,7 @@ import { removePin, rotateToken, storePin, storeUnlock } from '../db/group-secur
 import { utcDate } from '../local-date';
 import { refuseInDemo } from '../demo/refuse';
 import { errorBody } from '../http/errors';
+import { parseJsonBody } from '../http/request';
 import type { ScanService } from '../scan/service';
 import type { PinWorkKind, RateLimits } from '../security/rate-limit';
 import type { GroupQuota } from '../security/quota';
@@ -26,30 +26,6 @@ const PIN_REMOVE_PATH = '/groups/:id/pin/remove';
 const LINK_PATH = '/groups/:id/link';
 
 type Env = GroupAuthEnv;
-
-/**
- * Reads a JSON body with a fixed 400 on any problem. Unlike `parseJsonBody` it returns no issue
- * list: these bodies hold a PIN, a token, or a grant, and nothing of them may come back.
- */
-async function readSecretBody<S extends z.ZodMiniType>(
-  c: Context,
-  schema: S,
-): Promise<{ ok: true; data: z.infer<S> } | { ok: false; response: Response }> {
-  let raw: unknown;
-  try {
-    raw = await c.req.json();
-  } catch {
-    raw = undefined;
-  }
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      response: c.json(errorBody('invalid_request', 'Request body is invalid.'), 400),
-    };
-  }
-  return { ok: true, data: parsed.data };
-}
 
 function pinIncorrect(c: Context): Response {
   return c.json(errorBody(PIN_INCORRECT_CODE, 'The PIN is not right.'), 403);
@@ -68,7 +44,7 @@ export interface GroupSecurityRoutesOptions {
 
 /**
  * Group PIN (D03) and link rotation (D26) routes under the API prefix. All are POST with a JSON
- * body, so no secret is ever in a URL. No response, error, or log line holds a token, a grant, a
+ * body, so no secret is ever in a URL. A bad body gets a fixed 400 with no issue list. No response, error, or log line holds a token, a grant, a
  * PIN, or a hash of one.
  *
  * | Route | Auth | Effect |
@@ -120,7 +96,7 @@ export function groupSecurityRoutes(
 
   routes.post(UNLOCK_PATH, tokenOnly, limits.unlock, async (c) => {
     const group = c.get('group');
-    const body = await readSecretBody(c, UnlockRequest);
+    const body = await parseJsonBody(c, UnlockRequest, { secret: true });
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
     // No PIN: nothing to unlock, nothing stored. The client goes on without a grant.
@@ -147,7 +123,7 @@ export function groupSecurityRoutes(
   // the others, and the start page must not hand out a dead link.
   routes.post(PIN_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    const body = await readSecretBody(c, SetPinRequest);
+    const body = await parseJsonBody(c, SetPinRequest, { secret: true });
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
     // Changing a PIN needs the current one, also from a device that holds a grant.
@@ -184,7 +160,7 @@ export function groupSecurityRoutes(
 
   routes.post(PIN_REMOVE_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    const body = await readSecretBody(c, RemovePinRequest);
+    const body = await parseJsonBody(c, RemovePinRequest, { secret: true });
     if (!body.ok) return body.response;
     const { pinHash, tokenHash } = c.get('credentials');
     if (pinHash === null) return c.json(securityBody(false));
@@ -198,7 +174,7 @@ export function groupSecurityRoutes(
 
   routes.post(LINK_PATH, withGrant, refuseInDemo(), limits.push, async (c) => {
     const group = c.get('group');
-    const body = await readSecretBody(c, RotateLinkRequest);
+    const body = await parseJsonBody(c, RotateLinkRequest, { secret: true });
     if (!body.ok) return body.response;
     const { tokenHash, grantHash } = c.get('credentials');
     const newTokenHash = hashGroupToken(body.data.token);

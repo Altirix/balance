@@ -9,12 +9,20 @@ function dayOf(iso: string, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
 }
 
+/** One clock formatter for each time zone: making an `Intl.DateTimeFormat` costs far more than using one. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
 /** Clock time "10:42" of an event in the group time zone. Empty for an invalid timestamp. */
 export function clockOf(iso: string, timeZone: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
-  const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
-  return new Intl.DateTimeFormat('en-GB', options).format(at);
+  let clock = clocks.get(timeZone);
+  if (clock === undefined) {
+    const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
+    clock = new Intl.DateTimeFormat('en-GB', options);
+    clocks.set(timeZone, clock);
+  }
+  return clock.format(at);
 }
 
 /** "Today", "Yesterday", or null for any other day. */

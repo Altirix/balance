@@ -5,7 +5,7 @@ import {
   type AttachmentAddedPayload,
 } from '@balance/schema';
 import { downloadAttachment, type DownloadFn } from '../../api/attachments';
-import { ApiError } from '../../api/client';
+import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/schema';
 import { buildEnvelope, type EventAuthor } from '../../group/envelope';
@@ -153,7 +153,7 @@ export interface PhotoOwner {
 export type PreparedFile = PreparedImage | PreparedPdf;
 
 /** A PDF (a bill) is checked and kept as it came; anything else is prepared as a photo. */
-export async function prepareFile(file: Blob): Promise<PreparedFile> {
+async function prepareFile(file: Blob): Promise<PreparedFile> {
   return (await looksLikePdf(file)) ? preparePdf(file) : prepareImage(file);
 }
 
@@ -404,7 +404,7 @@ async function download(photo: RemotePhoto, db: BalanceDb, get: DownloadFn) {
   const group = await db.groups.get(photo.groupId);
   if (group === undefined) return 'error';
   try {
-    return await get(photo.groupId, photo.id, { token: group.token, grant: group.grant ?? null });
+    return await get(photo.groupId, photo.id, groupAuth(group));
   } catch (error) {
     const missing = error instanceof ApiError && error.kind === 'http' && error.status === 404;
     return missing ? 'missing' : 'error';

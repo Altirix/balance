@@ -1,9 +1,17 @@
 import { liveQuery, type Subscription } from '../db/live';
-import { ApiError, classifyError, type ErrorTable, pullEvents, pushEvents } from '../api/client';
+import {
+  ApiError,
+  classifyError,
+  groupAuth,
+  type ErrorTable,
+  pullEvents,
+  pushEvents,
+} from '../api/client';
 import { openGroupStream, type StreamMessage } from '../api/stream';
 import { getDb, type BalanceDb } from '../db/schema';
 import { forgetDeletedGroup } from '../group/deleted';
-import { isWaiting, loadOutbox } from '../group/local';
+import { groupRange } from '../group/local';
+import { countWaiting, isWaiting } from './waiting';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/create-store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
@@ -256,7 +264,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const reconnectTimer = timerSlot();
   let periodicTimer: ReturnType<typeof setInterval> | undefined;
   let outboxSub: Subscription | undefined;
-  const seenWaiting = new Set<string>();
   const cleanups: (() => void)[] = [];
 
   const schedule = (delay: number) => {
@@ -265,8 +272,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     patch({ nextRetryAt: now() + delay });
     retryTimer.set(delay, () => requestSync('backoff'));
   };
-
-  const countWaiting = async () => (await loadOutbox(groupId, db)).filter(isWaiting).length;
 
   /** Counts a failed run and plans the next try with backoff. */
   function fail(problem: SyncProblem): RunResult {
@@ -383,7 +388,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (group === undefined) return 'stopped';
     grant = group.grant ?? null;
     token = group.token;
-    const waiting = await countWaiting();
+    const waiting = await countWaiting(groupId, db);
     patch({ running: true, waiting, nextRetryAt: null });
     if (report && waiting > 0) setSyncing(true);
     try {
@@ -398,7 +403,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     } finally {
       patch({ running: false });
       if (report) setSyncing(false);
-      if (!stopped) patch({ waiting: await countWaiting() });
+      if (!stopped) patch({ waiting: await countWaiting(groupId, db) });
     }
   }
 
@@ -531,9 +536,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     };
     try {
       const group = await db.groups.get(groupId);
-      const auth = { token: group?.token ?? '', grant: group?.grant ?? null };
       const messages =
-        group === undefined || me.closed ? [] : await open(groupId, auth, me.abort.signal);
+        group === undefined || me.closed
+          ? []
+          : await open(groupId, groupAuth(group), me.abort.signal);
       for await (const m of messages) {
         if (me.closed) break;
         onMessage(m);
@@ -590,13 +596,26 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   function start(): void {
     if (started || stopped) return;
     started = true;
-    outboxSub = liveQuery(() => loadOutbox(groupId, db)).subscribe({
-      next: (rows) => {
-        const waiting = rows.filter(isWaiting);
-        patch({ waiting: waiting.length });
-        const added = waiting.filter((row) => !seenWaiting.has(row.id));
-        added.forEach((row) => seenWaiting.add(row.id));
-        if (added.length > 0 && !locked()) requestSync('outbox');
+    // Only the keys of the outbox are read, and the rows that are new since the last look: a
+    // whole import can sit in the outbox while it is pushed, and this runs on every change.
+    let seen = new Set<string>();
+    const outboxNow = async () => {
+      const range = groupRange(groupId);
+      const ids = await db.outbox
+        .where('[group_id+local_order]')
+        .between(...range)
+        .primaryKeys();
+      const fresh = ids.filter((id) => !seen.has(id));
+      seen = new Set(ids);
+      const added = fresh.length === 0 ? [] : await db.outbox.bulkGet(fresh);
+      return { waiting: await countWaiting(groupId, db), added };
+    };
+    outboxSub = liveQuery(outboxNow).subscribe({
+      next: ({ waiting, added }) => {
+        patch({ waiting });
+        if (added.some((row) => row !== undefined && isWaiting(row)) && !locked()) {
+          requestSync('outbox');
+        }
       },
       // The live query ends; runs from other triggers still work.
       error: () => undefined,

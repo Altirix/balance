@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type RefObject } from 'react';
+import { Notice } from '../../components/Notice';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
 import { isGroupPinFormat } from '@balance/schema';
@@ -141,9 +142,9 @@ export function GroupPinSheet({ groupId, returnRef, onClose }: SheetProps) {
     >
       <p className="field__hint">{pinSet === undefined ? s.about : MODES[mode].about}</p>
       {done === null ? null : (
-        <p role="status" className="notice notice--success">
+        <Notice tone="success" role="status">
           {done}
-        </p>
+        </Notice>
       )}
       {pinSet === undefined ? (
         <p>{s.stateUnknown}</p>

@@ -6,6 +6,7 @@ import {
   MAX_PUSH_EVENTS,
   PullQuery,
   PushRequest,
+  type PushErrorCode,
 } from '@balance/schema';
 import { groupAuth, groupDeleted, type GroupAuthEnv } from '../auth/group-auth';
 import type { Database } from '../db/client';
@@ -17,7 +18,6 @@ import {
   readEvents,
   toStoredEventJson,
 } from '../db/event-store';
-import {} from '../db/group-security';
 import { DEMO_REFUSED_REASON, demoRefusesEvent } from '../demo/refuse';
 import { errorBody } from '../http/errors';
 import { parseJsonBody, toIssues } from '../http/request';
@@ -66,6 +66,32 @@ type EventCheck =
   | { kind: 'unusable' };
 
 /**
+ * Results of a push that stores nothing: `invalid` with `code` and `reason` for each refused
+ * event, `aborted` for the rest (a push is atomic).
+ */
+function refusedResults(
+  ids: readonly string[],
+  refused: readonly boolean[],
+  code: PushErrorCode,
+  reason: string,
+): PushResultJson[] {
+  return ids.map((id, i): PushResultJson => {
+    const bad = refused[i] === true;
+    return {
+      id,
+      status: bad ? 'invalid' : 'aborted',
+      seq: null,
+      conflict: false,
+      code: bad ? code : 'ABORTED',
+      reason: bad ? reason : ABORTED_REASON,
+      entity_version: null,
+      server_ts: null,
+      clock_ahead: false,
+    };
+  });
+}
+
+/**
  * Checks each event of a push alone, once, when the envelope is well formed. When some event
  * does not match the schema, returns a result for every event: `invalid` for the bad ones and
  * `aborted` for the rest (a push is atomic). Answering per event needs a usable `id` on every
@@ -74,29 +100,17 @@ type EventCheck =
 function checkEvents(rawEvents: Record<string, unknown>[]): EventCheck {
   const parsed: ClientEvent[] = [];
   const ids: string[] = [];
-  const bad = new Set<number>();
-  for (const [i, raw] of rawEvents.entries()) {
-    const id = raw.id;
+  const bad: boolean[] = [];
+  for (const raw of rawEvents) {
     const result = ClientEvent.safeParse(raw);
     if (result.success) parsed.push(result.data);
-    else bad.add(i);
-    if (typeof id !== 'string' || !UUID.test(id)) {
-      if (!result.success) return { kind: 'unusable' };
-      ids.push(result.data.id);
-    } else ids.push(id);
+    bad.push(!result.success);
+    if (typeof raw.id === 'string' && UUID.test(raw.id)) ids.push(raw.id);
+    else if (result.success) ids.push(result.data.id);
+    else return { kind: 'unusable' };
   }
-  if (bad.size === 0) return { kind: 'ok', events: parsed };
-  const results = ids.map((id, i) => ({
-    id,
-    status: bad.has(i) ? 'invalid' : 'aborted',
-    seq: null,
-    conflict: false,
-    code: bad.has(i) ? 'INVARIANT_VIOLATION' : 'ABORTED',
-    reason: bad.has(i) ? SCHEMA_INVALID_REASON : ABORTED_REASON,
-    entity_version: null,
-    server_ts: null,
-    clock_ahead: false,
-  })) as PushResultJson[];
+  if (!bad.includes(true)) return { kind: 'ok', events: parsed };
+  const results = refusedResults(ids, bad, 'INVARIANT_VIOLATION', SCHEMA_INVALID_REASON);
   return { kind: 'per_event', results };
 }
 
@@ -107,20 +121,8 @@ function checkEvents(rawEvents: Record<string, unknown>[]): EventCheck {
  */
 function demoRefusals(events: readonly ClientEvent[]): PushResultJson[] | null {
   if (!events.some(demoRefusesEvent)) return null;
-  return events.map((e) => {
-    const refused = demoRefusesEvent(e);
-    return {
-      id: e.id,
-      status: refused ? 'invalid' : 'aborted',
-      seq: null,
-      conflict: false,
-      code: refused ? 'DEMO_REFUSED' : 'ABORTED',
-      reason: refused ? DEMO_REFUSED_REASON : ABORTED_REASON,
-      entity_version: null,
-      server_ts: null,
-      clock_ahead: false,
-    };
-  }) as PushResultJson[];
+  const ids = events.map((e) => e.id);
+  return refusedResults(ids, events.map(demoRefusesEvent), 'DEMO_REFUSED', DEMO_REFUSED_REASON);
 }
 
 /** The 422 answer of a push that stored nothing, with a result for every event. */

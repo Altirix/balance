@@ -25,7 +25,7 @@ import {
   type GroupView,
   type PaymentForm,
 } from '../balances/shared';
-import { FieldError } from '../../components/Notice';
+import { FieldError, Notice } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 
@@ -164,7 +164,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
         {handles.length > 0 ? (
           <ChangeNotice g={g} payeeId={to} history={history} />
         ) : (
-          <p className="notice">{s.noHandles(view.nameOf(to))}</p>
+          <Notice>{s.noHandles(view.nameOf(to))}</Notice>
         )}
         {options ? (
           <PayWays

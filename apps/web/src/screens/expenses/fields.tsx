@@ -1,36 +1,7 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId } from 'react';
 import { Row } from '../../components/Card';
 import { cleanAmountText } from '../../features/expenses/money-input';
 import '../../styles/money-hero.css';
-
-/**
- * Helper text that shows while its field has focus. Out of focus it stays in the page for screen
- * readers (hidden visually), so `aria-describedby` always points at real text.
- */
-function useFocusHint() {
-  const [focused, setFocused] = useState(false);
-  return {
-    focused,
-    onFocus: () => setFocused(true),
-    onBlur: () => setFocused(false),
-  };
-}
-
-function HintText({
-  id,
-  visible,
-  children,
-}: {
-  id: string;
-  visible: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <p id={id} className={visible ? 'field__hint' : 'sr-only'}>
-      {children}
-    </p>
-  );
-}
 
 interface MoneyFieldProps {
   label: string;
@@ -39,8 +10,6 @@ interface MoneyFieldProps {
   /** Unit shown beside the number: a currency code or "%". Empty for none. */
   unit: string;
   hint?: string;
-  /** `focus`: the hint shows only while the field has focus (it stays readable by screen readers). */
-  hintWhen?: 'always' | 'focus';
   /** Error text. When set, the field is marked invalid and the text is linked to the input. */
   error?: string | null;
   /** Id for the input, so a screen can move focus to it. */
@@ -67,7 +36,6 @@ export function MoneyField(props: MoneyFieldProps) {
   const auto = useId();
   const id = props.id ?? auto;
   const hintId = `${id}-hint`;
-  const focus = useFocusHint();
   const errorId = `${id}-error`;
   const describedBy =
     [props.hint ? hintId : null, props.error ? errorId : null].filter(Boolean).join(' ') ||
@@ -94,14 +62,8 @@ export function MoneyField(props: MoneyFieldProps) {
           value={props.value}
           disabled={props.disabled}
           onChange={(e) => props.onChange(cleanAmountText(e.target.value))}
-          onFocus={(e) => {
-            if (props.hintWhen === 'focus') focus.onFocus();
-            props.onFocus?.(e.currentTarget);
-          }}
-          onBlur={() => {
-            focus.onBlur();
-            props.onBlur?.();
-          }}
+          onFocus={(e) => props.onFocus?.(e.currentTarget)}
+          onBlur={() => props.onBlur?.()}
           aria-invalid={props.error ? true : undefined}
           aria-describedby={describedBy}
         />
@@ -113,13 +75,11 @@ export function MoneyField(props: MoneyFieldProps) {
       </div>
       {props.hint ? (
         // The big amount (board AddExpense) keeps its hint for screen readers only: shown on focus
-        // it would move the form when the field is left, under the finger that is tapping.
-        <HintText
-          id={hintId}
-          visible={props.hero !== true && (props.hintWhen !== 'focus' || focus.focused)}
-        >
+        // it would move the form when the field is left, under the finger that is tapping. Hidden
+        // visually, it stays in the page, so `aria-describedby` always points at real text.
+        <p id={hintId} className={props.hero === true ? 'sr-only' : 'field__hint'}>
           {props.hint}
-        </HintText>
+        </p>
       ) : null}
       {props.error ? (
         <p id={errorId} className="field__error">

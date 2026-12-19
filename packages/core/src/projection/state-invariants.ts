@@ -6,11 +6,12 @@ import {
   validateExpenseInvariants,
   validateMemberPeriods,
 } from './invariants';
+import { ownEntry } from './records';
 import type { ProjectionState } from './state';
 import { stateRefundViolations } from '../refund/rules';
 
 function missingMembers(state: ProjectionState, ids: readonly string[]): string[] {
-  return ids.filter((id) => state.members[id] === undefined);
+  return ids.filter((id) => ownEntry(state.members, id) === undefined);
 }
 
 /** Running balance of each member in base minor units. */

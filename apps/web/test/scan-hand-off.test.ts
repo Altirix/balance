@@ -7,8 +7,8 @@ import {
   itemsSumAsAmount,
   type ScanHandOff,
 } from '../src/features/scan/hand-off';
-import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
-import { gbpDraft } from './scan-support';
+import { reviewFromScan, type ReviewState } from '../src/features/scan/review';
+import { gbpDraft, withLine } from './scan-support';
 
 const ana = MemberId.parse(newId());
 const ctx = { groupMemberIds: [ana] };
@@ -37,7 +37,7 @@ describe('a reading handed to the expense form', () => {
   it('keeps the text of a line that does not read, for the person to fix in the form', () => {
     const review = reading();
     const cake = review.lines[1]?.key as string;
-    const out = scanDraftOf(editLine(review, cake, { price: '2,0x' }), ctx);
+    const out = scanDraftOf(withLine(review, cake, { price: '2,0x' }), ctx);
     expect(out.draft.amount).toBe('');
     expect(out.printedTotal).toBeNull();
     expect(out.draft.split.items.lines.map((l) => [l.name, l.price])).toEqual([
@@ -59,7 +59,7 @@ describe('a reading handed to the expense form', () => {
   it('keeps a discount line as a line below 0 when the review does not read', () => {
     const review = reading(gbpDraft({ discount_minor: 100, total_minor: 740 }));
     const tea = review.lines[0]?.key as string;
-    const out = scanDraftOf(editLine(review, tea, { price: '' }), ctx);
+    const out = scanDraftOf(withLine(review, tea, { price: '' }), ctx);
     expect(out.draft.split.items.lines.map((l) => l.price)).toEqual(['', '2.00', '-1.00']);
     expect(Object.values(out.lineKeys)).toEqual(review.lines.map((l) => l.key));
   });

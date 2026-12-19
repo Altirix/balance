@@ -51,6 +51,16 @@ export interface BillReading {
   readonly check: 'adds-up' | 'differs' | 'none';
 }
 
+/**
+ * Caps on what one bill reads: far above a real bill (12 pages of some 100 rows), so a crafted
+ * file can not make the reader run for minutes. Lines past the cap are not read; a longer line
+ * is cut.
+ */
+const BILL_MAX_LINES = 5_000;
+const BILL_MAX_LINE_LENGTH = 1_000;
+/** Cells of one page that `billRows` reads (rows are joined by comparing cells pairwise). */
+const BILL_PAGE_MAX_CELLS = 2_000;
+
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const NAMED = String.raw`(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?[\s-]+(\d{4}))?`;
 const NUMERIC = String.raw`(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})`;
@@ -59,6 +69,9 @@ const RANGE_GAP = /^\s*(?:-|–|—|to|until)\s*$/i;
 /** Gaps around the sign and £ are bounded, so a long run of spaces can not make it slow. */
 const AMOUNT =
   /(?:([-−+]) {0,3})?£ ?(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)(?: {0,3}(cr\b|credit\b|debit\b))?/gi;
+
+/** `credit` and up to 3 spaces right before an amount: 10 characters hold it and one before. */
+const CREDIT_BEFORE = /\bcredit {0,3}$/i;
 
 const BALANCE =
   /\b(previous balance|new balance|balance from|balance brought forward|account balance|current balance|balance (was|is))\b|^\s*balance(?=\s{2,}|:|$)/i;
@@ -186,8 +199,9 @@ function amountsIn(text: string): Amount[] {
     const whole = Number((m[2] ?? '0').replace(/,/g, ''));
     const minor = whole * 100 + Number(m[3]);
     const suffix = (m[4] ?? '').toLowerCase();
-    // `Balance   Credit £24.88`: the word before the amount says so too.
-    const creditBefore = /\bcredit {0,3}$/i.test(text.slice(0, m.index));
+    // `Balance   Credit £24.88`: the word before the amount says so too. Only the few
+    // characters before the amount are tested, so many amounts on a line stay linear.
+    const creditBefore = CREDIT_BEFORE.test(text.slice(Math.max(0, m.index - 10), m.index));
     out.push({
       minor,
       negative:
@@ -213,8 +227,8 @@ function labelOf(text: string): string {
   return text
     .replace(DATE, ' ')
     .replace(AMOUNT, ' ')
-    .replace(/\s+(?:-|–|—|to|until)\s+/gi, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/ (?:-|–|—|to|until) /gi, ' ')
     .trim();
 }
 
@@ -223,12 +237,15 @@ function labelOf(text: string): string {
  * dates (its date, its period) come before the far ones it mentions (an offer's end).
  */
 function billAnchor(texts: readonly string[]): number | null {
-  const days: number[] = [];
+  let earliest: number | null = null;
   for (const text of texts) {
-    for (const d of datesIn(text)) if (d.year !== null) days.push(dayOf(d.year, d.month, d.day));
+    for (const d of datesIn(text)) {
+      if (d.year === null) continue;
+      const day = dayOf(d.year, d.month, d.day);
+      if (earliest === null || day < earliest) earliest = day;
+    }
   }
-  if (days.length === 0) return null;
-  return Math.min(...days);
+  return earliest;
 }
 
 /** The year of a one day date with no year: the year that puts it nearest the anchor. */
@@ -273,6 +290,9 @@ interface Anchor {
   readonly amount: number;
 }
 
+/** A payment by where it stands among the candidate lines. */
+type PaidAt = { readonly at: number; readonly amount: number };
+
 type Candidate = BillReadingLine & { list: number | null };
 
 type Range = { from: string; to: string };
@@ -285,7 +305,7 @@ interface ReadState {
   readonly anchors: Anchor[];
   readonly payments: BillPayment[];
   /** Payments by where they stand among the candidate lines, for the balance check. */
-  readonly paidAt: { at: number; amount: number }[];
+  readonly paidAt: PaidAt[];
   section: Section['kind'];
   /** A range on a line with no amount, for the line below. */
   pending: Range | null;
@@ -304,7 +324,8 @@ function billPeriod(texts: readonly string[], anchor: number | null): Range | nu
 }
 
 /** Reads the lines of one bill (see the rules above). */
-export function readBill(texts: readonly string[]): BillReading {
+export function readBill(all: readonly string[]): BillReading {
+  const texts = all.slice(0, BILL_MAX_LINES).map((t) => t.slice(0, BILL_MAX_LINE_LENGTH));
   const anchor = billAnchor(texts);
   const state: ReadState = {
     anchor,
@@ -450,9 +471,10 @@ function dayOfBill(anchor: number | null): { from: string; to: string } | null {
 function checkedGroup(
   lines: readonly Candidate[],
   anchors: readonly Anchor[],
-  paidAt: readonly { at: number; amount: number }[],
+  paidAt: readonly PaidAt[],
 ): { lines: Candidate[]; total: number | null } | null {
-  const starts = [0, ...anchors.map((a) => a.at)];
+  // Where a group can start: the top, or an anchor; nearest to the end first.
+  const starts = [...new Set([0, ...anchors.map((a) => a.at)])].sort((a, b) => b - a);
   // Balance moves first: a bill's summary runs from one balance to the next, while totals can
   // close a part of it (the charges before the credits) or its detail pages.
   const ordered = [
@@ -471,11 +493,93 @@ function checkedGroup(
 
 type Found = { lines: Candidate[]; total: number | null } | null;
 
-function sums(group: readonly Candidate[]): { charges: number; net: number } {
-  const kept = dropShownDiscounts(group.map((l) => ({ ...l })));
-  const charges = kept.reduce((sum, l) => sum + (l.kind === 'charge' ? l.amount : 0), 0);
-  const credits = kept.reduce((sum, l) => sum + (l.kind === 'credit' ? l.amount : 0), 0);
-  return { charges, net: charges - credits };
+/** A positive amount counts; a line of nothing (or less) is left out of the sums. */
+function counted(amount: number): number {
+  return amount > 0 ? amount : 0;
+}
+
+/**
+ * The sums of the group `lines[start, end)` as `start` moves up one line at a time, so trying
+ * every start before an anchor costs one pass, not one pass for each start. The sums are those
+ * of the group after `dropShownDiscounts`: a line with a list price drops the credits right
+ * after it (inside the group) that add up to its gap, so they stop counting when it joins.
+ */
+class GroupSums {
+  charges = 0;
+  credits = 0;
+  hasCharge = false;
+  hasCredit = false;
+  /** The first line of the group so far: the group is `lines[start, end)`. */
+  private start: number;
+
+  constructor(
+    private readonly lines: readonly Candidate[],
+    private readonly end: number,
+  ) {
+    this.start = end;
+  }
+
+  get net(): number {
+    return this.charges - this.credits;
+  }
+
+  /** Grows the group up to `lines[start]`. */
+  growTo(start: number): void {
+    while (this.start > start) {
+      this.start -= 1;
+      const line = this.lines[this.start];
+      if (line !== undefined) this.add(line);
+    }
+  }
+
+  private add(line: Candidate): void {
+    if (line.kind === 'credit') {
+      this.hasCredit = true;
+      this.credits += counted(line.amount);
+      return;
+    }
+    this.hasCharge = true;
+    this.charges += counted(line.amount);
+    if (line.list === null) return;
+    const gap = line.list - line.amount;
+    let sum = 0;
+    let dropped = 0;
+    for (let j = this.start + 1; j < this.end; j += 1) {
+      const next = this.lines[j];
+      if (next?.kind !== 'credit') break;
+      sum += next.amount;
+      dropped += counted(next.amount);
+      if (sum >= gap) break;
+    }
+    if (sum === gap && gap > 0) this.credits -= dropped;
+  }
+}
+
+/** Items of a list in line order (by `at`), taken from its end as a start moves up. */
+class TakenFromEnd<T extends { readonly at: number }> {
+  private next: number;
+
+  constructor(private readonly list: readonly T[]) {
+    this.next = list.length - 1;
+  }
+
+  /** The items not taken yet that stand at or after line `start`, last first. */
+  take(start: number): T[] {
+    const out: T[] = [];
+    for (let item = this.list[this.next]; item !== undefined && item.at >= start;) {
+      out.push(item);
+      this.next -= 1;
+      item = this.list[this.next];
+    }
+    return out;
+  }
+}
+
+/** The highest anchor position before `end`, or 0. */
+function floorOf(anchors: readonly Anchor[], end: Anchor): number {
+  let floor = 0;
+  for (const a of anchors) if (a.at < end.at && a.at > floor) floor = a.at;
+  return floor;
 }
 
 /**
@@ -484,11 +588,13 @@ function sums(group: readonly Candidate[]): { charges: number; net: number } {
  * header that repeats an amount, last bill's figures.
  */
 function totalGroup(lines: readonly Candidate[], end: Anchor, anchors: readonly Anchor[]): Found {
-  const floor = Math.max(0, ...anchors.filter((a) => a.at < end.at).map((a) => a.at));
+  const floor = floorOf(anchors, end);
+  const sums = new GroupSums(lines, end.at);
   for (let start = end.at - 1; start >= floor; start -= 1) {
-    const group = lines.slice(start, end.at);
-    const { charges, net } = sums(group);
-    if (end.amount === charges || end.amount === net) return { lines: group, total: end.amount };
+    sums.growTo(start);
+    if (end.amount === sums.charges || end.amount === sums.net) {
+      return { lines: lines.slice(start, end.at), total: end.amount };
+    }
   }
   return null;
 }
@@ -499,40 +605,42 @@ function totalGroup(lines: readonly Candidate[], end: Anchor, anchors: readonly 
  * Some bills print the balance brought forward after their charges, so the balance it starts
  * from can stand anywhere in the group. Lines that cancel out still count when they hold both a
  * charge and a credit (a bill paid off by a credit).
+ *
+ * The starts are tried from the nearest up, and the sums, the payments and the balances the
+ * group can start from grow with each start (anchors and payments come in line order), so one
+ * balance costs one pass over the lines, the anchors and the payments.
  */
 function balanceGroup(
   lines: readonly Candidate[],
   end: Anchor,
   anchors: readonly Anchor[],
   starts: readonly number[],
-  paidAt: readonly { at: number; amount: number }[],
+  paidAt: readonly PaidAt[],
 ): Found {
-  for (const start of [...new Set(starts)].filter((s) => s < end.at).sort((a, b) => b - a)) {
-    const group = lines.slice(start, end.at);
-    if (group.length === 0) continue;
-    const { net } = sums(group);
-    const both = group.some((l) => l.kind === 'charge') && group.some((l) => l.kind === 'credit');
-    if (net === 0 && !both) continue;
-    const paid = paidAt
-      .filter((p) => p.at >= start && p.at <= end.at)
-      .reduce((sum, p) => sum + p.amount, 0);
-    for (const before of balancesBefore(anchors, end, start)) {
-      const moved = Math.abs(end.amount - before);
-      if (moved === Math.abs(net - paid) || moved === Math.abs(net + paid)) {
-        return { lines: group, total: net };
+  const sums = new GroupSums(lines, end.at);
+  const payments = new TakenFromEnd(paidAt);
+  payments.take(end.at + 1);
+  const balances = new TakenFromEnd(anchors);
+  /** How far each balance printed in the group is from `end`. */
+  const moves = new Set<number>();
+  const openingAtZero = anchors.some((x) => x.kind === 'balance' && x.at === 0);
+  let paid = 0;
+  for (const start of starts.filter((s) => s < end.at)) {
+    sums.growTo(start);
+    for (const p of payments.take(start)) paid += p.amount;
+    for (const before of balances.take(start)) {
+      if (before !== end && before.kind === 'balance' && before.at < end.at) {
+        moves.add(Math.abs(end.amount - before.amount));
       }
+    }
+    if (start === 0 && !openingAtZero) moves.add(Math.abs(end.amount));
+    const { net } = sums;
+    if (net === 0 && !(sums.hasCharge && sums.hasCredit)) continue;
+    if (moves.has(Math.abs(net - paid)) || moves.has(Math.abs(net + paid))) {
+      return { lines: lines.slice(start, end.at), total: net };
     }
   }
   return null;
-}
-
-/** Balances a group from `start` up to `end` can start from: printed in it, or nothing at all. */
-function balancesBefore(anchors: readonly Anchor[], end: Anchor, start: number): number[] {
-  const printed = anchors
-    .filter((a) => a !== end && a.kind === 'balance' && a.at >= start && a.at < end.at)
-    .map((a) => a.amount);
-  const opening = start === 0 && !anchors.some((a) => a.kind === 'balance' && a.at === 0);
-  return opening ? [...printed, 0] : printed;
 }
 
 /**
@@ -601,11 +709,12 @@ function partOfBill(cell: OcrLine, cells: readonly OcrLine[]): boolean {
  * column, and are left out, unless they name a period or label an amount on their row. The other cells are put into rows by their height on the page, left to right.
  */
 export function billRows(page: OcrPage): string[] {
-  const cells = page.lines.filter(
+  const lines = page.lines.slice(0, BILL_PAGE_MAX_CELLS);
+  const cells = lines.filter(
     (l) => l.bbox !== null && l.bbox !== undefined && l.text.trim() !== '',
   );
-  if (cells.length !== page.lines.length || page.width === undefined || page.width <= 0) {
-    return page.lines.map((l) => l.text);
+  if (cells.length !== lines.length || page.width === undefined || page.width <= 0) {
+    return lines.map((l) => l.text);
   }
   const width = page.width;
   const step = Math.max(1, width * COLUMN_TOLERANCE);

@@ -15,15 +15,9 @@ import {
   type DemoInfo,
 } from '@balance/schema';
 import { getDeviceId, setActiveGroupId } from '../db/identity';
-import {
-  getDb,
-  type BalanceDb,
-  type GroupRow,
-  type OutboxRow,
-  type OutboxState,
-} from '../db/schema';
+import { getDb, type BalanceDb, type GroupRow, type OutboxRow } from '../db/schema';
 import { saveEvent } from '../features/expenses/save';
-import { setPendingCount } from '../state/sync-status';
+import { refreshPendingCount } from '../sync/waiting';
 import { CONFIRMED_STATE_CACHE_MAX_GROUPS } from './constants';
 import { dateInZone, deviceTimeZone } from './events';
 
@@ -113,22 +107,6 @@ export function loadOutbox(groupId: string, db: BalanceDb = getDb()): Promise<Ou
     .where('[group_id+local_order]')
     .between(...groupRange(groupId))
     .toArray();
-}
-
-/**
- * Outbox states that wait for a push. `sending` after a reload means the reply was never read;
- * `error` is the version 1 name of `pending`.
- */
-const WAITING_STATES = ['pending', 'sending', 'error'] as const satisfies readonly OutboxState[];
-
-/** True when the outbox row still needs a push. */
-export function isWaiting(row: Pick<OutboxRow, 'state'>): boolean {
-  return (WAITING_STATES as readonly OutboxState[]).includes(row.state);
-}
-
-/** Changes of a group that the server does not have yet: the "n waiting" of the pill. */
-export async function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<number> {
-  return (await loadOutbox(groupId, db)).filter(isWaiting).length;
 }
 
 /** Confirmed state of a group and the ID of the event at its `lastSeq` (null at seq 0). */
@@ -248,11 +226,6 @@ export function memberTones(state: Pick<ProjectionState, 'members'>): Map<string
 export function cleanMemberName(raw: string): string | null {
   const parsed = MemberAddedPayload.shape.name.safeParse(raw);
   return parsed.success ? parsed.data : null;
-}
-
-/** Count the outbox and show it in the sync pill. */
-export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
-  setPendingCount(await db.outbox.where('state').anyOf(WAITING_STATES).count());
 }
 
 /**

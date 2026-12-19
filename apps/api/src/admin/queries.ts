@@ -78,15 +78,35 @@ async function rows<T>(db: Execute, query: SQL): Promise<T[]> {
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS"Z"'`;
 const isoUtc = (column: SQL): SQL => sql`to_char(${column} at time zone 'UTC', ${sql.raw(ISO)})`;
 
-const ORDER: Record<SortKey, SQL> = {
+/** The sort column of each key and its direction. Ties go by `groups.id`, ascending. */
+const SORT_COLUMNS: Record<SortKey, { column: SQL; type: SQL; desc: boolean }> = {
   // Newest first.
-  created: sql`${groups.createdAt} desc, ${groups.id}`,
+  created: { column: sql`groups.created_at`, type: sql`timestamptz`, desc: true },
   // Longest idle first: the question of an operator is which groups nobody uses.
-  activity: sql`${groups.lastActivityAt} asc, ${groups.id}`,
+  activity: { column: sql`groups.last_activity_at`, type: sql`timestamptz`, desc: false },
   // Largest first. Event bytes only: file bytes would need a join over every group.
-  size: sql`${groups.storageBytes} desc, ${groups.id}`,
-  events: sql`${groups.headSeq} desc, ${groups.id}`,
+  size: { column: sql`groups.storage_bytes`, type: sql`bigint`, desc: true },
+  events: { column: sql`groups.head_seq`, type: sql`bigint`, desc: true },
 };
+
+function orderOf(sort: SortKey): SQL {
+  const { column, desc } = SORT_COLUMNS[sort];
+  return sql`${column} ${desc ? sql`desc` : sql`asc`}, groups.id`;
+}
+
+/** Where a page starts: after the last row of the previous page (keyset, not offset). */
+interface PageCursor {
+  key: string;
+  id: string;
+}
+
+/** Rows after `cursor` in the order of `sort`. Each page costs the same, however deep it is. */
+function afterCursor(sort: SortKey, cursor: PageCursor): SQL {
+  const { column, type, desc } = SORT_COLUMNS[sort];
+  const key = sql`cast(${cursor.key} as ${type})`;
+  const beyond = desc ? sql`${column} < ${key}` : sql`${column} > ${key}`;
+  return sql`(${beyond} or (${column} = ${key} and groups.id > ${cursor.id}::uuid))`;
+}
 
 interface SummaryRow {
   id: string;
@@ -101,15 +121,16 @@ interface SummaryRow {
   pin_set: boolean;
   deleting: boolean;
   deletion_planned_on: string | null;
+  /** The sort column as text, for the cursor of the next page. */
+  sort_key: string;
 }
 
 /** The page query. `where` and `order` use `groups` columns, which are unaliased here. */
 async function summaryRows(
   db: Execute,
   where: SQL,
-  order: SQL,
+  sort: SortKey,
   limit: number,
-  offset: number,
   retention: RetentionSettings,
 ): Promise<SummaryRow[]> {
   const planned = retention.enabled
@@ -138,11 +159,12 @@ async function summaryRows(
           where a.group_id = groups.id) as file_bytes,
         (groups.pin_hash is not null) as pin_set,
         (groups.deleted_at is not null) as deleting,
-        ${planned} as deletion_planned_on
+        ${planned} as deletion_planned_on,
+        ${SORT_COLUMNS[sort].column}::text as sort_key
       from groups
       where ${where}
-      order by ${order}
-      limit ${limit} offset ${offset}`,
+      order by ${orderOf(sort)}
+      limit ${limit}`,
   );
 }
 
@@ -233,22 +255,27 @@ async function toSummaries(db: Execute, page: readonly SummaryRow[]): Promise<Gr
 }
 
 /**
- * Streams groups in pages of `PAGE_SIZE`, so memory holds one page. A group that changes while
- * the listing runs can be missed or seen twice: it is a view for a person, not a snapshot.
+ * Streams groups in pages of `PAGE_SIZE`, so memory holds one page. Each page starts after the
+ * sort key and ID of the last row (keyset): a full listing of n groups reads n rows, where an
+ * offset read n²/(2 × PAGE_SIZE). A group that changes while the listing runs can be missed or
+ * seen twice: it is a view for a person, not a snapshot.
  */
 export async function* listGroups(db: Execute, options: ListOptions): AsyncGenerator<GroupSummary> {
-  const where =
+  const filter =
     options.inactiveDays === null
       ? sql`true`
       : sql`${groups.lastActivityAt} < now() - make_interval(days => ${options.inactiveDays}::int)`;
-  let offset = 0;
+  let cursor: PageCursor | null = null;
   let left = options.limit ?? Number.POSITIVE_INFINITY;
   while (left > 0) {
     const size = Math.min(PAGE_SIZE, left);
-    const page = await summaryRows(db, where, ORDER[options.sort], size, offset, options.retention);
+    const where =
+      cursor === null ? filter : sql`${filter} and ${afterCursor(options.sort, cursor)}`;
+    const page = await summaryRows(db, where, options.sort, size, options.retention);
     for (const summary of await toSummaries(db, page)) yield summary;
-    if (page.length < size) return;
-    offset += page.length;
+    const last = page.at(-1);
+    if (last === undefined || page.length < size) return;
+    cursor = { key: last.sort_key, id: last.id };
     left -= page.length;
   }
 }
@@ -282,14 +309,7 @@ export async function showGroup(
   id: string,
   retention: RetentionSettings,
 ): Promise<GroupDetail | DeletedGroup | null> {
-  const [row] = await summaryRows(
-    db,
-    sql`${groups.id} = ${id}::uuid`,
-    sql`${groups.id}`,
-    1,
-    0,
-    retention,
-  );
+  const [row] = await summaryRows(db, sql`${groups.id} = ${id}::uuid`, 'created', 1, retention);
   if (row === undefined) {
     const [tomb] = await rows<{ one: number }>(
       db,

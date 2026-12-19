@@ -57,11 +57,6 @@ export function memberName(state: ProjectionState, id: string): string {
   return state.members[id]?.data.name ?? '?';
 }
 
-/** First letter of a name, upper case, for the round avatar. */
-export function initialOf(name: string): string {
-  return [...name.trim()][0]?.toUpperCase() ?? '?';
-}
-
 /**
  * Members the split editor lists: active on `date` (D15), plus anyone already in the split
  * (for example a member who left after the expense date).

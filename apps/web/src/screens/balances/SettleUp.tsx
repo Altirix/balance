@@ -36,7 +36,7 @@ import {
   type GroupView,
   type PaymentForm,
 } from './shared';
-import { FieldError } from '../../components/Notice';
+import { FieldError, Notice } from '../../components/Notice';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
@@ -58,7 +58,7 @@ export function SettleUp() {
     return (
       <section aria-labelledby="screen-title" className="settle">
         <PageHeader title={t.common.settleUp} backTo="/group" backLabel={t.common.backToBalances} />
-        <p className="notice">{t.balances.settle.noOthers}</p>
+        <Notice>{t.balances.settle.noOthers}</Notice>
         <Link className="button button--secondary" to="/group">
           {t.common.backToBalances}
         </Link>

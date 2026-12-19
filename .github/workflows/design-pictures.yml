@@ -24,13 +24,15 @@ jobs:
   pictures:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # pushes the pictures branch
+      pull-requests: write # opens the pictures pull request
     steps:
-      # The token stays in the checkout: the last step pushes the pictures branch with it.
+      # No token in the checkout: the install and the picture steps run dependency code. Only the
+      # last step gets the token, to push the pictures branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.label && 'main' || github.ref }} # zizmor: ignore[artipacked]
+          ref: ${{ inputs.label && 'main' || github.ref }}
+          persist-credentials: false
 
       - uses: ./.github/actions/setup
 
@@ -79,6 +81,8 @@ jobs:
           if [ "$FAILED" = true ]; then
             note=" The app pictures step failed (see the run's log), so this is a draft for review only."
           fi
+          # gh hands GH_TOKEN to git for the push as a credential helper; the token is never stored.
+          gh auth setup-git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"

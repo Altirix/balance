@@ -1,7 +1,7 @@
 import { useLiveQuery } from '../db/live';
 import { ApiError, classifyError, type ErrorTable, deleteGroupOnServer } from '../api/client';
 import { getDb, type BalanceDb, type GroupRow } from '../db/schema';
-import { countWaiting } from './local';
+import { countWaiting } from '../sync/waiting';
 import { forgetLastCurrency } from '../features/currency/last';
 import { leaveGroupOnDevice } from './security';
 

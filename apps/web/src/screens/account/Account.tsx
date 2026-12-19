@@ -98,7 +98,7 @@ export function Account() {
     if (code !== null) return <RecoveryCodeView code={code} onDone={() => setCode(null)} />;
     if (!available) return <p className="notice notice--info">{a.unavailable}</p>;
     if (!isSignedIn && sso === null && !passkeysSupported() && shown.kind === 'home') {
-      return <p className="notice notice--warning">{a.unsupported}</p>;
+      return <Notice tone="warning">{a.unsupported}</Notice>;
     }
     switch (shown.kind) {
       case 'scan':

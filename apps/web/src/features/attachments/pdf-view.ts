@@ -33,7 +33,7 @@ export const PDF_SHEET_SIZE: PdfDrawSize = {
 export const PDF_ZOOM_SIZE: PdfDrawSize = { width: 1800, maxPixels: 6_000_000 };
 
 /** Drawn pages kept in memory, the oldest let go first. */
-export const PDF_VIEW_KEPT_PAGES = 24;
+const PDF_VIEW_KEPT_PAGES = 24;
 
 /** One drawn page of a PDF, its size in pixels, its printed lines and the page count of the file. */
 export interface PdfPagePicture {

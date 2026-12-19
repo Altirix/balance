@@ -449,10 +449,6 @@ a.shared-row:hover {
 .confirm p {
   margin: 0;
 }
-.confirm__title {
-  font-family: var(--font-mono);
-  font-weight: 500;
-}
 
 /* Member screen (D46): one member's balance, transfers, and the expenses we share. */
 .member-balance__head {

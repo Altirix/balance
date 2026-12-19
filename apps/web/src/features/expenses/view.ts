@@ -64,20 +64,27 @@ function itemCounts(split: ExpenseRecord['data']['split'], memberId: string): Ex
   };
 }
 
+/** Payer lines, the largest amount first. Same amount: the order of the saved lines. */
+function payersByAmount(payers: ExpenseRecord['data']['payers']): ExpenseRecord['data']['payers'] {
+  return payers
+    .map((p, index) => ({ p, index }))
+    .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
+    .map(({ p }) => p);
+}
+
 /** Payer names, the largest amount first. Same amount: the order of the saved lines. */
 export function payerNamesOf(
   state: ProjectionState,
   payers: ExpenseRecord['data']['payers'],
 ): string[] {
-  return payers
-    .map((p, index) => ({ p, index }))
-    .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
-    .map(({ p }) => memberName(state, p.member_id));
+  return payersByAmount(payers).map((p) => memberName(state, p.member_id));
 }
 
 function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string): ExpenseRow {
   const { data } = record;
   const mine = data.shares.find((s) => s.member_id === memberId);
+  const baseCurrency = state.group?.data.base_currency ?? data.currency;
+  const payers = payersByAmount(data.payers);
   return {
     id: record.id,
     title: data.title,
@@ -85,16 +92,11 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     amount: data.amount,
     currency: data.currency,
     baseAmount: data.base_amount,
-    baseCurrency: state.group?.data.base_currency ?? data.currency,
-    provisional:
-      data.currency !== (state.group?.data.base_currency ?? data.currency) &&
-      data.rate_source === 'provisional',
+    baseCurrency,
+    provisional: data.currency !== baseCurrency && data.rate_source === 'provisional',
     refund: data.amount < 0,
-    payerNames: payerNamesOf(state, data.payers),
-    payerIds: data.payers
-      .map((p, index) => ({ p, index }))
-      .sort((a, b) => Math.abs(b.p.amount) - Math.abs(a.p.amount) || a.index - b.index)
-      .map(({ p }) => p.member_id),
+    payerNames: payers.map((p) => memberName(state, p.member_id)),
+    payerIds: payers.map((p) => p.member_id),
     categoryId: data.category_id,
     categoryParentId: categoryParentId(state, data.category_id),
     category: categoryDisplay(state, data.category_id),
@@ -115,19 +117,18 @@ function refundedKind(state: ProjectionState, id: string): 'full' | 'partial' | 
   return kind === 'full' || kind === 'partial' ? kind : null;
 }
 
+/** Newest date first. Same date: the later entry (the larger ID) first. */
+export function newestFirst(a: ExpenseRecord, b: ExpenseRecord): number {
+  const sameDay = a.data.expense_date === b.data.expense_date;
+  const bFirst = sameDay ? a.id < b.id : a.data.expense_date < b.data.expense_date;
+  return bFirst ? 1 : -1;
+}
+
 /** Expenses that are not deleted, newest date first. Same date: the later entry first. */
 export function listExpenseRows(state: ProjectionState, memberId: string): ExpenseRow[] {
   return Object.values(state.expenses)
     .filter((e) => !e.deleted)
-    .sort((a, b) =>
-      a.data.expense_date === b.data.expense_date
-        ? a.id < b.id
-          ? 1
-          : -1
-        : a.data.expense_date < b.data.expense_date
-          ? 1
-          : -1,
-    )
+    .sort(newestFirst)
     .map((e) => toRow(state, e, memberId));
 }
 

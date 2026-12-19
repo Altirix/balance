@@ -2,8 +2,15 @@ import { useEffect, useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
 import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
-import { CloseIcon, KeyIcon, PhoneIcon, SignOutIcon, TrashIcon } from '../../components/icons';
-import { CameraIcon, LaptopIcon, QrCodeIcon } from './icons';
+import {
+  CameraIcon,
+  CloseIcon,
+  KeyIcon,
+  PhoneIcon,
+  SignOutIcon,
+  TrashIcon,
+} from '../../components/icons';
+import { LaptopIcon, QrCodeIcon } from './icons';
 import {
   addPasskey,
   deleteAccount,
@@ -31,7 +38,7 @@ const a = t.account;
 const HANDHELD = /phone|android|pixel|galaxy|pad|tablet|mobile/i;
 
 /** The device mark of a passkey row, guessed from its label ("iPhone", "Laptop"). */
-export function passkeyIcon(label: string) {
+function passkeyIcon(label: string) {
   return HANDHELD.test(label) ? PhoneIcon : LaptopIcon;
 }
 

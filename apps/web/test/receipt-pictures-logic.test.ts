@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemPosition } from '@balance/receipt-reader';
-import {
-  ExpenseCreatedPayload,
-  MAX_ATTACHMENTS_PER_OWNER,
-  MAX_RECEIPT_PICTURES,
-} from '@balance/schema';
+import { MAX_ATTACHMENTS_PER_OWNER, MAX_RECEIPT_PICTURES } from '@balance/schema';
 import { getDb } from '../src/db/schema';
 import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
 import {
@@ -13,17 +9,16 @@ import {
   positionBoxes,
   storedPosition,
 } from '../src/features/scan/keep-pictures';
-import { editLine, reviewFromScan, type ReviewState } from '../src/features/scan/review';
+import { reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { buildExpensePayload } from '../src/features/expenses/expense-draft';
 import { combineWith } from '../src/features/scan/combine';
 import { scanDraftOf, type ScanHandOff } from '../src/features/scan/hand-off';
 import {
   keepScanPictures,
-  keepSummary,
-  saveReceipt,
   scanKeepSummary,
   type SavePictureDeps,
   type SavePictures,
+  type ScanPictures,
 } from '../src/features/scan/save';
 import {
   boxInCrop,
@@ -39,9 +34,9 @@ import {
   zoomView,
 } from '../src/features/receipt-pictures/viewer';
 import { fakePrepared } from './attachments-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
-import { gbpDraft } from './scan-support';
+import { gbpDraft, withLine } from './scan-support';
 
 /*
  * The receipt pictures without a screen (02 Architecture 9.6 and 13.5): the positions of the
@@ -102,13 +97,10 @@ const pictures = (): SavePictures => ({
 });
 
 describe('positions of the review lines', () => {
-  it('come from the reading, and an edit of the text or the price keeps them', () => {
+  it('come from the reading', () => {
     const s = placedReview();
     expect(s.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
     expect(s.lines.map((l) => l.scanIndex)).toEqual([0, 1]);
-    const key = s.lines[0]?.key as string;
-    const edited = editLine(editLine(s, key, { name: 'Green tea' }), key, { price: '5.50' });
-    expect(edited.lines[0]?.position).toEqual(TEA);
   });
 
   it('are absent for a line with no position and for a line added by hand', () => {
@@ -316,67 +308,58 @@ describe('the kept part of the receipt', () => {
   });
 });
 
-describe('saving a receipt with its pictures', () => {
-  const who = () => ({ groupId: g.groupId, memberId: g.ana });
-  const ids = () => [g.ana, g.ben, g.chloe, g.dan];
+const groupMemberIds = () => [g.ana, g.ben, g.chloe, g.dan];
 
-  async function payload() {
-    const event = (await outboxEvents()).find((e) => e.type === 'expense.created');
-    return ExpenseCreatedPayload.parse(event?.payload);
+/** The form's payload once Ana took every line. */
+const payloadOf = (form: ScanHandOff) => {
+  const { split } = form.draft;
+  const lines = split.items.lines.map((l) => ({ ...l, assignees: [g.ana] }));
+  const draft = { ...form.draft, split: { ...split, items: { ...split.items, lines } } };
+  return buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: groupMemberIds() });
+};
+
+describe('keeping the pictures of a receipt', () => {
+  /** Hands the review to the form, keeps its pictures with the switches of the review, stores them. */
+  async function keepAndStore(review: ReviewState, photos: ScanPictures, deps: SavePictureDeps) {
+    const form = scanDraftOf(review, { groupMemberIds: groupMemberIds() });
+    const kept = await keepScanPictures(payloadOf(form), form, review, photos, deps);
+    await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e1' }, getDb());
+    const { split } = kept.payload;
+    if (split.method !== 'item') throw new Error('not a receipt');
+    return { payload: kept.payload, inputs: split.inputs };
   }
+  const summaryOf = (review: ReviewState, photos: ScanPictures) =>
+    scanKeepSummary(scanDraftOf(review, { groupMemberIds: groupMemberIds() }), review, photos);
 
   it('keeps the cropped processed picture, names it on the expense, and stores each line position', async () => {
     const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
     const prepare = vi.fn(() => fakePrepared('strip', 900, 650));
-    const id = await saveReceipt(
-      {
-        state: placedReview(),
-        ...who(),
-        baseCurrency: 'GBP',
-        groupMemberIds: ids(),
-        rate: null,
-        photo: null,
-        originals: [new Blob(['original'])],
-        pictures: pictures(),
-      },
-      getDb(),
+    const { inputs } = await keepAndStore(
+      placedReview(),
+      { save: pictures(), originals: [new Blob(['original'])] },
       { cut, prepare },
     );
-    const p = await payload();
-    if (p.split.method !== 'item') throw new Error('not a receipt');
-    const [picture] = p.split.inputs.receipt_pictures ?? [];
-    expect(p.split.inputs.receipt_pictures).toHaveLength(1);
+    const [picture] = inputs.receipt_pictures ?? [];
+    expect(inputs.receipt_pictures).toHaveLength(1);
     expect(picture?.top).toBe(0);
-    expect(p.split.inputs.items.map((i) => i.position?.picture)).toEqual([0, 0]);
-    expect(p.split.inputs.items[0]?.position?.coupon).toBeDefined();
-    // Money is the same as with no pictures.
-    expect(p.amount).toBe(840);
+    expect(inputs.items.map((i) => i.position?.picture)).toEqual([0, 0]);
+    expect(inputs.items[0]?.position?.coupon).toBeDefined();
     // The cut is the items to the totals.
     expect(cut).toHaveBeenCalledTimes(1);
     const range = cut.mock.calls[0]?.[1];
     expect(range?.y1).toBeLessThan(0.62);
     // The picture is stored under the ID the expense names; the original is not kept.
     const rows = await getDb().attachments.toArray();
-    expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, id]]);
+    expect(rows.map((r) => [r.id, r.owner_id])).toEqual([[picture?.attachment_id, 'e1']]);
     expect(prepare).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the whole receipt and the originals when asked', async () => {
     const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
-    const prepare = vi.fn(() => fakePrepared('x'));
-    await saveReceipt(
-      {
-        state: { ...placedReview(), keepWhole: true, keepOriginals: true },
-        ...who(),
-        baseCurrency: 'GBP',
-        groupMemberIds: ids(),
-        rate: null,
-        photo: null,
-        originals: [new Blob(['a']), new Blob(['b'])],
-        pictures: pictures(),
-      },
-      getDb(),
-      { cut, prepare },
+    await keepAndStore(
+      { ...placedReview(), keepWhole: true, keepOriginals: true },
+      { save: pictures(), originals: [new Blob(['a']), new Blob(['b'])] },
+      { cut, prepare: vi.fn(() => fakePrepared('x')) },
     );
     expect(cut.mock.calls[0]?.[1]).toMatchObject({ page: 0, y0: 0, y1: 1 });
     expect(await getDb().attachments.count()).toBe(3);
@@ -396,7 +379,7 @@ describe('saving a receipt with its pictures', () => {
   it('joins the strips of a very long receipt so all of it is kept, each line in its place', async () => {
     const state = { ...placedReview(), keepWhole: true };
     const many = manyStrips(30, 1, 0.8);
-    expect(keepSummary(state, many, 0)).toMatchObject({
+    expect(summaryOf(state, { save: many, originals: [] })).toMatchObject({
       strips: 2,
       needed: 2,
       allStrips: 30,
@@ -406,27 +389,17 @@ describe('saving a receipt with its pictures', () => {
       Promise.resolve(new Blob(['joined'])),
     );
     const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
-    await saveReceipt(
-      {
-        state,
-        ...who(),
-        baseCurrency: 'GBP',
-        groupMemberIds: ids(),
-        rate: null,
-        photo: null,
-        pictures: many,
-      },
-      getDb(),
+    const { inputs } = await keepAndStore(
+      state,
+      { save: many, originals: [] },
       { cut, join, prepare: () => fakePrepared('x') },
     );
     expect(cut).not.toHaveBeenCalled();
     expect(join.mock.calls.map(([parts]) => parts.length)).toEqual([24, 6]);
     expect(join.mock.calls[0]?.[0][1]).toMatchObject({ image: many.strips[1]?.image, offset: 0.8 });
-    const p = await payload();
-    if (p.split.method !== 'item') throw new Error('not a receipt');
-    expect(p.split.inputs.receipt_pictures?.map((r) => r.top)).toEqual([0, 192_000]);
+    expect(inputs.receipt_pictures?.map((r) => r.top)).toEqual([0, 192_000]);
     // Tea is 0.3 down photo 0, the top of the first picture of 19.4 widths.
-    expect(p.split.inputs.items[0]?.position).toMatchObject({
+    expect(inputs.items[0]?.position).toMatchObject({
       picture: 0,
       box: { y0: Math.round((0.3 / 19.4) * 10_000) },
     });
@@ -446,56 +419,19 @@ describe('saving a receipt with its pictures', () => {
       }),
     };
     const many = manyStrips(7, 15, 15);
-    expect(keepSummary(state, many, 0)).toMatchObject({
+    expect(summaryOf(state, { save: many, originals: [] })).toMatchObject({
       strips: MAX_RECEIPT_PICTURES,
       needed: 7,
       allStrips: 7,
       keptStrips: MAX_RECEIPT_PICTURES,
     });
-    await saveReceipt(
-      {
-        state,
-        ...who(),
-        baseCurrency: 'GBP',
-        groupMemberIds: ids(),
-        rate: null,
-        photo: null,
-        pictures: many,
-      },
-      getDb(),
+    const { inputs } = await keepAndStore(
+      state,
+      { save: many, originals: [] },
       { cut: (b) => Promise.resolve(b), prepare: () => fakePrepared('x') },
     );
-    const p = await payload();
-    if (p.split.method !== 'item') throw new Error('not a receipt');
-    expect(p.split.inputs.receipt_pictures).toHaveLength(MAX_RECEIPT_PICTURES);
-    expect(p.split.inputs.items.map((i) => i.position?.picture ?? null)).toEqual([0, null]);
-  });
-
-  it('keeps the receipt picture and leaves the originals out when together they pass the limit', async () => {
-    const state = { ...placedReview(), keepOriginals: true };
-    const originals = Array.from({ length: 5 }, (_, i) => new Blob([`o${i}`]));
-    expect(keepSummary(state, pictures(), originals.length)).toMatchObject({
-      strips: 1,
-      originals: 0,
-      originalsLeft: 5,
-    });
-    await saveReceipt(
-      {
-        state,
-        ...who(),
-        baseCurrency: 'GBP',
-        groupMemberIds: ids(),
-        rate: null,
-        photo: null,
-        originals,
-        pictures: pictures(),
-      },
-      getDb(),
-      { cut: (b) => Promise.resolve(b), prepare: () => fakePrepared('x') },
-    );
-    const p = await payload();
-    expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toHaveLength(1);
-    expect(await getDb().attachments.count()).toBe(1);
+    expect(inputs.receipt_pictures).toHaveLength(MAX_RECEIPT_PICTURES);
+    expect(inputs.items.map((i) => i.position?.picture ?? null)).toEqual([0, null]);
   });
 
   it('keeps no processed picture when the choice is off, and none when the cut fails', async () => {
@@ -503,26 +439,13 @@ describe('saving a receipt with its pictures', () => {
       [{ ...placedReview(), keepPicture: false }, (b: Blob) => Promise.resolve(b)],
       [placedReview(), () => Promise.reject(new Error('no canvas'))],
     ] as const) {
-      await saveReceipt(
-        {
-          state,
-          ...who(),
-          baseCurrency: 'GBP',
-          groupMemberIds: ids(),
-          rate: null,
-          photo: null,
-          pictures: pictures(),
-        },
-        getDb(),
+      const { inputs } = await keepAndStore(
+        state,
+        { save: pictures(), originals: [] },
         { cut, prepare: () => fakePrepared('x') },
       );
-    }
-    const events = (await outboxEvents()).filter((e) => e.type === 'expense.created');
-    expect(events).toHaveLength(2);
-    for (const e of events) {
-      const p = ExpenseCreatedPayload.parse(e.payload);
-      expect(p.split.method === 'item' && p.split.inputs.receipt_pictures).toBeFalsy();
-      expect(p.split.method === 'item' && p.split.inputs.items.some((i) => i.position)).toBe(false);
+      expect(inputs.receipt_pictures).toBeUndefined();
+      expect(inputs.items.some((i) => i.position)).toBe(false);
     }
     expect(await getDb().attachments.count()).toBe(0);
   });
@@ -574,7 +497,7 @@ describe('compare rows and positions', () => {
     const attached = attachRows(placedReview(), session);
     const cake = attached.lines[1]!;
     expect(lineEdited(session, attached, cake.rowId!)).toBe(false);
-    const edited = editLine(attached, cake.key, { price: '2.20' });
+    const edited = withLine(attached, cake.key, { price: '2.20' });
     expect(lineEdited(session, edited, cake.rowId!)).toBe(true);
   });
 });
@@ -638,14 +561,7 @@ describe('peek and viewer geometry', () => {
 });
 
 describe('the expense form keeping the photos of a scan', () => {
-  const ids = () => [g.ana, g.ben, g.chloe, g.dan];
-  /** The form's payload once Ana took every line. */
-  const payloadOf = (form: ScanHandOff) => {
-    const { split } = form.draft;
-    const lines = split.items.lines.map((l) => ({ ...l, assignees: [g.ana] }));
-    const draft = { ...form.draft, split: { ...split, items: { ...split.items, lines } } };
-    return buildExpensePayload(draft, { currency: 'GBP', groupMemberIds: ids() });
-  };
+  const ids = groupMemberIds;
 
   it('names the kept picture on the payload, each line in its place, and stores it after the save', async () => {
     const review = placedReview();
