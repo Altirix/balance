@@ -9,6 +9,7 @@ import { amountToInputText } from '../../components/money';
 import { parseAmountText } from '../../features/expenses/money-input';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../../components/form/DetailsCard';
+import { SheetActions } from '../../components/SheetActions';
 
 const KINDS = ['charge', 'credit'] as const;
 type Kind = (typeof KINDS)[number];
@@ -132,20 +133,12 @@ export function BillLineSheet(props: BillLineSheetProps) {
             { id: ids.to, error: attempted ? dateError : null },
           ])}
         />
-        <div className="button-row">
-          <button type="submit" className="button">
-            {s.done}
-          </button>
-          {props.line === null ? null : (
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => props.onDone(null)}
-            >
-              {s.remove}
-            </button>
-          )}
-        </div>
+        <SheetActions
+          primary={{ label: s.done }}
+          secondary={
+            props.line === null ? undefined : { label: s.remove, onClick: () => props.onDone(null) }
+          }
+        />
       </form>
     </BottomSheet>
   );

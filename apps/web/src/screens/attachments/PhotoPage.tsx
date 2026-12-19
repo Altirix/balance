@@ -4,6 +4,7 @@ import { MagnifiedPicture } from './MagnifiedPicture';
 import { PdfTag } from './PhotoCard';
 import { usePdfPage } from './usePdfPage';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
+import { SheetActions } from '../../components/SheetActions';
 
 const a = t.attachments;
 
@@ -33,19 +34,14 @@ export function RemoveConfirm(props: {
       <Notice tone="error" role="alert">
         {props.failed && a.confirm.failed}
       </Notice>
-      <div className="button-row">
-        <button
-          type="button"
-          className="button button--danger"
-          disabled={props.busy}
-          onClick={props.onYes}
-        >
-          {a.confirm.yes}
-        </button>
-        <button type="button" className="button button--secondary" autoFocus onClick={props.onNo}>
-          {props.pdf ? a.pdf.keep : a.confirm.no}
-        </button>
-      </div>
+      <SheetActions
+        primary={{ label: a.confirm.yes, danger: true, disabled: props.busy, onClick: props.onYes }}
+        secondary={{
+          label: props.pdf ? a.pdf.keep : a.confirm.no,
+          autoFocus: true,
+          onClick: props.onNo,
+        }}
+      />
     </div>
   );
 }

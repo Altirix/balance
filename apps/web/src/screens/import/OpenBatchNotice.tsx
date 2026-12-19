@@ -5,6 +5,7 @@ import { memberName } from '../../features/expenses/members';
 import { useForeignOpenBatches, useImport } from '../../features/import';
 import { t } from '../../i18n';
 import { FieldError } from '../../components/Notice';
+import { SheetActions } from '../../components/SheetActions';
 
 const s = t.splitwise.openBatch;
 
@@ -50,24 +51,18 @@ export function OpenBatchNotice({ state, deviceId, timeZone }: Props) {
                 <p role="alertdialog" aria-label={s.confirmTitle}>
                   <strong>{s.confirmTitle}</strong> {s.confirmBody}
                 </p>
-                <div className="button-row">
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() => inBackground(session.closeBatch(batch.batchId))}
-                  >
-                    {busy ? s.closing : s.confirm}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    disabled={busy}
-                    onClick={() => session.askClose(null)}
-                  >
-                    {t.common.keepIt}
-                  </button>
-                </div>
+                <SheetActions
+                  primary={{
+                    label: busy ? s.closing : s.confirm,
+                    disabled: busy,
+                    onClick: () => inBackground(session.closeBatch(batch.batchId)),
+                  }}
+                  secondary={{
+                    label: t.common.keepIt,
+                    disabled: busy,
+                    onClick: () => session.askClose(null),
+                  }}
+                />
               </>
             ) : (
               <div className="button-row">

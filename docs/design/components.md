@@ -10,16 +10,17 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(39 now). Screens: [Board vs app](README.md).
+(38 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 4 follow-ups
-- [Text rows](#part-rows) · 2 follow-ups
+- [Text rows](#part-rows) · 1 follow-up
 - [Icon rows](#part-nav-rows)
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
 - [Buttons](#part-buttons) · 6 follow-ups
 - [Chips](#part-chips) · 2 follow-ups
 - [Member avatars and category tiles](#part-avatars) · 5 follow-ups
-- [Text field](#part-fields) · 2 follow-ups
+- [Text field](#part-fields) · 1 follow-up
+- [Field with hint and error](#part-field-block) · 1 follow-up
 - [Amount field and amount hero](#part-amounts) · 2 follow-ups
 - [Copy pill](#part-pills)
 - [Notices and errors](#part-notices) · 4 follow-ups
@@ -28,8 +29,10 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Day head and day gap](#part-day-list) · 1 follow-up
 - [Sticky form footer](#part-footer) · 3 follow-ups
 - [Bottom sheet](#part-sheet) · 4 follow-ups
+- [Sheet button row](#part-sheet-actions)
 - [Dropdown](#part-dropdown)
 - [Progress bar](#part-progress)
+- [Code card](#part-code-card)
 
 ## Card and section label
 
@@ -50,7 +53,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 44 files: components (3), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (2), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 45 files: components (4), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (2), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -221,7 +224,6 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
-- [ ] `styles/category-picker.css` `.cat-field`: Category row drawn by hand: use OpenRow with a CategoryTile.
 - [ ] `styles/item-sheet.css` `.split-line`: Item sheet rows restyle the row label.
 
 ## Icon rows
@@ -365,7 +367,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 | `value` | `RangeKey \| null` | The chosen period; null when none is (a month opened from By month). |
 | `label` | `string` |  |
 | `onChange` | `(key: RangeKey) => void` |  |
-| `keys?` | `readonly RangeKey[]` | The periods offered, in order. Default: all five, with Custom. |
+| `keys` | `readonly RangeKey[]` | The periods offered, in order. |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -378,7 +380,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.
 
-Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.button-row`, `.card-button`.
+Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.card-button`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/buttons.light.webp" width="300" alt="Buttons, light"></td><td><img src="parts/buttons.dark.webp" width="300" alt="Buttons, dark"></td></tr></table>
@@ -487,9 +489,9 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 <a id="part-fields"></a>
 
-Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. Any other field you type a value into (amount heroes, Pay amount, split amounts, shares, rates, budget, item name) has one line under it, never a box or ring: a typed .input gets it, others add `typed-line` (18 Dec). An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card ("Tip: enter an amount like 12.50."), while the footer says "Fix the fields marked in red." The pill Field (label above a box) is being retired: screens move onto FieldRow.
+Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. Any other field you type a value into (amount heroes, Pay amount, split amounts, shares, rates, budget, item name) has one line under it, never a box or ring: a typed .input gets it, others add `typed-line` (18 Dec). An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card ("Tip: enter an amount like 12.50."), while the footer says "Fix the fields marked in red." The field with its label above a box is FieldBlock (its own part); new forms use FieldRow.
 
-Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.field`, `.input`, `.typed-line`, `.fieldset`.
+Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.input`, `.typed-line`, `.fieldset`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/fields.light.webp" width="300" alt="Text field, light"></td><td><img src="parts/fields.dark.webp" width="300" alt="Text field, dark"></td></tr></table>
@@ -519,9 +521,24 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | --- | --- | --- |
 | `problems` | `readonly FieldProblem[]` |  |
 
-### `Field`
+**Follow-ups:** screens that copy or restyle this part instead of using it.
 
-[components/Field.tsx](../../apps/web/src/components/Field.tsx). 1 files: screens/members.
+- [ ] `styles/settle-up.css` `.input`: Settle pick restyles the select input.
+
+## Field with hint and error
+
+<a id="part-field-block"></a>
+
+A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name.
+
+Canvas board: **PartFieldBlock** (page "Shared parts"). Classes: `.field`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/field-block.light.webp" width="300" alt="Field with hint and error, light"></td><td><img src="parts/field-block.dark.webp" width="300" alt="Field with hint and error, dark"></td></tr></table>
+
+### `FieldBlock`
+
+[components/FieldBlock.tsx](../../apps/web/src/components/FieldBlock.tsx). 3 files: screens/account, screens/balances, screens/members.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -530,12 +547,12 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `hint?` | `string \| null` |  |
 | `error?` | `string \| null` |  |
 | `ask?` | `{ value: string; text: string }` | The control's text and the short ask it shows in red as its placeholder when it is empty with an error ("Enter a name"); the error itself is then for screen readers only, as in FieldRow. |
+| `notice?` | `{ id: string; text: ReactNode } \| null` | A warning under the field that the control points to, such as a name that looks like another. |
 | `children` | `(aria: { 'aria-invalid': true \| undefined; 'aria-describedby': string \| undefined; placeholder?: string; }) => ReactNode` | The control, given its `aria-invalid` and `aria-describedby`, and the ask as its placeholder. |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
 - [ ] `styles/settle-up.css` `.field`: Settle pick restyles field label and hint.
-- [ ] `styles/settle-up.css` `.input`: Settle pick restyles the select input.
 
 ## Amount field and amount hero
 
@@ -661,7 +678,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (3), screens/account (5), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 44 files: components (4), screens/account (5), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (9), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -782,7 +799,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `SyncPill`
 
-[components/SyncPill.tsx](../../apps/web/src/components/SyncPill.tsx). 1 files: components.
+[components/SyncPill.tsx](../../apps/web/src/components/SyncPill.tsx). 1 files: app.
 
 **Variants** (part of the design):
 
@@ -910,6 +927,26 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 - [ ] `styles/photos-sheet.css` `.sheet`: Photos sheet restyles the sheet head.
 - [ ] `styles/versions-sheet.css` `.sheet`: Versions sheet restyles the sheet head.
 
+## Sheet button row
+
+<a id="part-sheet-actions"></a>
+
+The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button.
+
+Canvas board: **PartSheetActions** (page "Shared parts"). Classes: `.button-row`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/sheet-actions.light.webp" width="300" alt="Sheet button row, light"></td><td><img src="parts/sheet-actions.dark.webp" width="300" alt="Sheet button row, dark"></td></tr></table>
+
+### `SheetActions`
+
+[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 9 files: screens/account, screens/attachments, screens/expenses, screens/export, screens/import, screens/members, screens/presets, screens/receipt-assign, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `primary` | `Action & { danger?: boolean }` |  |
+| `secondary?` | `Action & { autoFocus?: boolean }` | Cancel, Back or Not now, after the main action. |
+
 ## Dropdown
 
 <a id="part-dropdown"></a>
@@ -994,3 +1031,26 @@ Canvas board: **PartProgress** (page "Shared parts"). Classes: `.progress-bar`, 
 | `status?` | `string` | The count in words under the bar ("Sending the photos: 121 of 131."), read out as it moves. |
 | `size?` | `'thin'` | `thin`: a slim line beside text (the reader download). |
 | `className?` | `string` |  |
+
+## Code card
+
+<a id="part-code-card"></a>
+
+A code to read out or type on another device (a sign-in code, the check digits of a device code) in large mono type in a card, never translated: its QR code above it, and its rows (time left, Copy, New code) under it.
+
+Canvas board: **PartCodeCard** (page "Shared parts"). Classes: `.account-code`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/code-card.light.webp" width="300" alt="Code card, light"></td><td><img src="parts/code-card.dark.webp" width="300" alt="Code card, dark"></td></tr></table>
+
+### `CodeCard`
+
+[components/CodeCard.tsx](../../apps/web/src/components/CodeCard.tsx). 1 files: screens/account.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` |  |
+| `title` | `string` |  |
+| `code` | `string` | The code or the check digits, in large mono type; never translated. |
+| `before?` | `ReactNode` | Shown above the code, such as its QR code. |
+| `children?` | `ReactNode` | Shown under the code: how long it lasts, its rows. |

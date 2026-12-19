@@ -21,7 +21,10 @@ import { Segments } from '../../components/Segments';
 import { CategoryTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
+import { CodeCard } from '../../components/CodeCard';
+import { FieldBlock } from '../../components/FieldBlock';
 import { FieldProblems, FieldRow } from '../../components/FieldRow';
+import { SheetActions } from '../../components/SheetActions';
 import {
   AlertCircleIcon,
   CalendarIcon,
@@ -772,6 +775,76 @@ function DropdownPart() {
 }
 
 /** Every part by its id in docs/design/parts.json, in that order. */
+function FieldBlockPart() {
+  return (
+    <Part id="field-block" title="Field with hint and error: FieldBlock">
+      <State name="Hint, and a warning the input points to (a name like a member's)">
+        <FieldBlock
+          id="parts-block-name"
+          label="Name"
+          hint="As the others know them."
+          notice={{ id: 'parts-block-alike', text: 'Looks like Ana, who is already in the group.' }}
+        >
+          {(aria) => (
+            <input id="parts-block-name" className="input" defaultValue="Anna" {...aria} />
+          )}
+        </FieldBlock>
+      </State>
+      <State name="Error under the hint">
+        <FieldBlock
+          id="parts-block-date"
+          label="Move-in date"
+          error="Pick a day from 2000 to 2099."
+        >
+          {(aria) => (
+            <input id="parts-block-date" className="input" defaultValue="1999-12-31" {...aria} />
+          )}
+        </FieldBlock>
+      </State>
+    </Part>
+  );
+}
+
+function SheetActionsPart() {
+  return (
+    <Part id="sheet-actions" title="Sheet button row: SheetActions">
+      <State name="Main action, then the way out">
+        <SheetActions
+          primary={{ label: 'Add member', onClick: noop }}
+          secondary={{ label: 'Cancel', onClick: noop }}
+        />
+      </State>
+      <State name="A delete, and a busy main action">
+        <SheetActions
+          primary={{ label: 'Delete photo', danger: true, onClick: noop }}
+          secondary={{ label: 'Keep it', onClick: noop }}
+        />
+        <SheetActions
+          primary={{ label: 'Saving…', disabled: true, onClick: noop }}
+          secondary={{ label: 'Go back', disabled: true, onClick: noop }}
+        />
+      </State>
+    </Part>
+  );
+}
+
+function CodeCardPart() {
+  return (
+    <Part id="code-card" title="Code card: CodeCard">
+      <State name="A sign-in code with its time left">
+        <CodeCard id="parts-code" title="Sign-in code" code="K7P-4QX">
+          <p role="status" className="field__hint">
+            Works for 9:42
+          </p>
+        </CodeCard>
+      </State>
+      <State name="The check digits of a device code">
+        <CodeCard id="parts-check" title="Check" code="482 913" />
+      </State>
+    </Part>
+  );
+}
+
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
   rows: RowsPart,
@@ -781,6 +854,7 @@ const PARTS: Record<string, () => ReactNode> = {
   chips: ChipsPart,
   avatars: AvatarsPart,
   fields: FieldsPart,
+  'field-block': FieldBlockPart,
   amounts: AmountsPart,
   pills: PillsPart,
   notices: NoticesPart,
@@ -789,8 +863,10 @@ const PARTS: Record<string, () => ReactNode> = {
   'day-list': ListPart,
   footer: FooterPart,
   sheet: SheetPart,
+  'sheet-actions': SheetActionsPart,
   dropdown: DropdownPart,
   progress: ProgressPart,
+  'code-card': CodeCardPart,
 };
 
 function ProgressPart() {

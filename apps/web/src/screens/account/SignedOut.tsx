@@ -14,6 +14,8 @@ import { clearPair, pendingPair } from '../../features/account/pending';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
 import { QrCodeIcon, useStep, type AccountView } from './parts';
+import { SheetActions } from '../../components/SheetActions';
+import { FieldBlock } from '../../components/FieldBlock';
 
 /** Signs in with a pairing code, which works once: used or refused, it is gone. */
 export async function redeemPairCode(code: string): Promise<void> {
@@ -51,25 +53,19 @@ export function SignedOut(props: {
       {pair === null ? null : (
         <Card id="pair-title" title={a.pair.heading}>
           <p className="split-card__note">{a.pair.hint}</p>
-          <div className="button-row">
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => run(() => redeemPairCode(pair))}
-            >
-              {a.pair.submit}
-            </button>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => {
+          <SheetActions
+            primary={{
+              label: a.pair.submit,
+              disabled: busy,
+              onClick: () => run(() => redeemPairCode(pair)),
+            }}
+            secondary={{
+              label: a.pair.dismiss,
+              onClick: () => {
                 clearPair().catch(reportError);
-              }}
-            >
-              {a.pair.dismiss}
-            </button>
-          </div>
+              },
+            }}
+          />
         </Card>
       )}
 
@@ -96,19 +92,18 @@ export function SignedOut(props: {
             {sso === null ? a.create.heading : a.sso.createHeading(sso.name)}
           </h2>
           <p className="field__hint">{a.intro}</p>
-          <div className="field">
-            <label className="field__label" htmlFor="passkey-label">
-              {a.create.label}
-            </label>
-            <input
-              id="passkey-label"
-              className="input"
-              ref={label}
-              defaultValue={t.common.thisDevice}
-              maxLength={MAX_PASSKEY_LABEL_LENGTH}
-              autoComplete="off"
-            />
-          </div>
+          <FieldBlock id="passkey-label" label={a.create.label}>
+            {() => (
+              <input
+                id="passkey-label"
+                className="input"
+                ref={label}
+                defaultValue={t.common.thisDevice}
+                maxLength={MAX_PASSKEY_LABEL_LENGTH}
+                autoComplete="off"
+              />
+            )}
+          </FieldBlock>
           <button
             type="submit"
             className={sso === null ? 'button' : 'button button--secondary'}

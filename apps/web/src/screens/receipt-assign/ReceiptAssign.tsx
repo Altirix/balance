@@ -29,6 +29,7 @@ import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
 import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
+import { SheetActions } from '../../components/SheetActions';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
@@ -450,19 +451,14 @@ function SplitPicker(props: {
         </label>
       ))}
       {props.picked.size === 0 ? <p className="field__error">{s.splitRestMemberNeeded}</p> : null}
-      <div className="button-row">
-        <button
-          type="button"
-          className="button"
-          disabled={props.picked.size === 0}
-          onClick={props.onApply}
-        >
-          {t.common.splitTheRest}
-        </button>
-        <button type="button" className="button button--secondary" onClick={props.onCancel}>
-          {t.common.cancel}
-        </button>
-      </div>
+      <SheetActions
+        primary={{
+          label: t.common.splitTheRest,
+          disabled: props.picked.size === 0,
+          onClick: props.onApply,
+        }}
+        secondary={{ label: t.common.cancel, onClick: props.onCancel }}
+      />
     </div>
   );
 }

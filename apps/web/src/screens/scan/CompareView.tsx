@@ -15,6 +15,7 @@ import { t } from '../../i18n';
 import { ReadingText, TotalsTable } from './CompareParts';
 import { Notice } from '../../components/Notice';
 import { focusTitle } from './scan-screen';
+import { SheetActions } from '../../components/SheetActions';
 
 interface CompareViewProps {
   session: CompareSession;
@@ -346,14 +347,10 @@ export function CompareView({ session, notes, onUse, onBack }: CompareViewProps)
             </>
           )}
         </p>
-        <div className="button-row">
-          <button type="button" className="button" disabled={merged === null} onClick={use}>
-            {v.use}
-          </button>
-          <button type="button" className="button button--secondary" onClick={onBack}>
-            {t.common.back}
-          </button>
-        </div>
+        <SheetActions
+          primary={{ label: v.use, disabled: merged === null, onClick: use }}
+          secondary={{ label: t.common.back, onClick: onBack }}
+        />
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { t } from '../../i18n';
 import '../../styles/preset-menu.css';
+import { SheetActions } from '../../components/SheetActions';
 
 interface SavePresetBoxProps {
   /** Save the split under a name. Returns an error message, or null when it was saved. */
@@ -62,14 +63,10 @@ export function SavePresetBox({ onSave, onDone }: SavePresetBoxProps) {
           </p>
         ) : null}
       </div>
-      <div className="button-row">
-        <button type="button" className="button" disabled={busy} onClick={submit}>
-          {t.common.savePreset}
-        </button>
-        <button type="button" className="button button--secondary" onClick={() => onDone(null)}>
-          {t.common.cancel}
-        </button>
-      </div>
+      <SheetActions
+        primary={{ label: t.common.savePreset, disabled: busy, onClick: submit }}
+        secondary={{ label: t.common.cancel, onClick: () => onDone(null) }}
+      />
     </div>
   );
 }
