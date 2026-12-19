@@ -37,13 +37,13 @@ export interface GroupRow {
 }
 
 /** `meta`: key-value rows, for example the device ID and app settings. */
-export interface MetaRow {
+interface MetaRow {
   key: string;
   value: unknown;
 }
 
 /** `events`: the confirmed log. Indexed by [group_id+seq] and [group_id+entity_id]. */
-export type EventRow = StoredEvent;
+type EventRow = StoredEvent;
 
 /**
  * `outbox`: local events with their push state (02 Architecture 8.3, see sync/outbox.ts).
@@ -84,7 +84,7 @@ export interface AttachmentRow {
 }
 
 /** `blobs`: local WebP files and the upload queue. `group_id` since version 3, as above. */
-export interface BlobRow {
+interface BlobRow {
   attachment_id: string;
   group_id: string;
   state: string;
