@@ -43,7 +43,7 @@ flowchart LR
   api["API process<br/>Hono on Node"]
   worker["Worker process<br/>tick loop"]
   pg[("PostgreSQL")]
-  obj[("Object storage<br/>S3, MinIO, folder")]
+  obj[("Object storage<br/>folder or S3")]
   rates["Rate provider<br/>Frankfurter"]
   claude["Claude API<br/>hosted scan, optional"]
   pay["Payment apps"]
@@ -1702,11 +1702,9 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 |---|---|---|
 | `preflight` | `postgres` | Stops the stack when an env file holds a placeholder password |
 | `postgres` | `postgres:19-alpine` by digest | Database. Volume `postgres`, mounted at `/var/lib/postgresql`. |
-| `minio` | MinIO release tag, no digest | Object storage. Volume `miniodata`. |
 | `migrate` | `api` | One-shot. Reads `config/migrate.env`. |
-| `minio-init` | MinIO | One-shot. Makes the bucket, a policy for it, and the user of `api` and `worker`. |
-| `api` | `api` | HTTP API. No published port. |
-| `worker` | `worker` | Jobs of section 6. No port. |
+| `api` | `api` | HTTP API. No published port. Attachment files in volume `files` (filesystem driver). |
+| `worker` | `worker` | Jobs of section 6. No port. Mounts the same volume `files` as `api`. |
 | `web` | `web` (Caddy by digest) | The only published ports: host 80, 443, 443/udp to Caddy 8080 and 8443. Volumes `caddydata`, `caddyconfig`. |
 
 | File | Content |
@@ -1715,7 +1713,7 @@ The operator guide is [deploy/README.md](../deploy/README.md). This section only
 | `deploy/Dockerfile` | Targets `api`, `worker`, `web`. Node and Caddy base images pinned by digest. |
 | `config/Caddyfile` | Site, TLS, static files, `/v1` proxy, SSE flush, 3 MB body cap, no access log, admin API off |
 | `config/security-headers.caddy` | CSP, Referrer-Policy, HSTS, nosniff |
-| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `minio.env.example`, `migrate.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
+| `config/api.env.example`, `worker.env.example`, `web.env.example`, `postgres.env.example`, `migrate.env.example` | Templates. Copy each to `config/<name>.env`. Real env files are ignored by git. |
 | `config/limits.json` | Limits of section 12, read by API and worker |
 | `.github/dependabot.yml` | Weekly update pull requests: `github-actions`, `npm`, `docker`, `docker-compose` |
 
