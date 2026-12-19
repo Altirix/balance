@@ -640,3 +640,35 @@ function itemsFromSplit(
     },
   };
 }
+
+/** A change asked for on the split card. */
+export type SplitEdit =
+  | { kind: 'method'; method: SplitMethod }
+  | { kind: 'toggle'; ids: readonly string[] }
+  | { kind: 'value'; field: 'exact' | 'weight'; id: string; text: string };
+
+/** The props of the split card that read and change the split: its edits come back as a draft. */
+export function splitPanel(
+  split: SplitDraft,
+  members: readonly { id: string }[],
+  ctx: Pick<SplitContext, 'total' | 'currency'>,
+  onChange: (split: SplitDraft) => void,
+) {
+  const order = members.map((m) => m.id);
+  const apply = (edit: SplitEdit): SplitDraft => {
+    switch (edit.kind) {
+      case 'method':
+        return selectMethod(split, edit.method, ctx);
+      case 'toggle':
+        return edit.ids.reduce((d, id) => toggleIncluded(d, id, order), split);
+      case 'value':
+        return { ...split, [edit.field]: { ...split[edit.field], [edit.id]: edit.text } };
+    }
+  };
+  return {
+    split,
+    total: ctx.total,
+    currency: ctx.currency,
+    onEdit: (e: SplitEdit) => onChange(apply(e)),
+  };
+}

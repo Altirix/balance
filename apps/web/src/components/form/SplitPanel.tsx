@@ -2,17 +2,15 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { DropdownPanel } from '../Dropdown';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon } from '../icons';
-import { currencySymbol, MONEY_GAP } from '../money';
-import { amountToInputText, formatAmount } from '../money';
-import type { MemberOption } from '../../features/expenses/members';
-import { cleanAmountText } from '../money';
 import {
-  EDITOR_METHODS,
-  selectMethod,
-  toggleIncluded,
-  type SplitDraft,
-  type SplitEvaluation,
-} from '../../features/expenses/split-draft';
+  amountToInputText,
+  cleanAmountText,
+  currencySymbol,
+  formatAmount,
+  MONEY_GAP,
+} from '../money';
+import type { MemberOption } from '../../features/expenses/members';
+import type { SplitDraft, SplitEdit, SplitEvaluation } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
 import { AddChips, personChips } from './AddChips';
@@ -51,7 +49,7 @@ interface SplitPanelProps {
   /** The tabs offered; a recurring bill has no Items. */
   methods?: readonly SplitMethod[];
   error: string | null;
-  onChange: (split: SplitDraft) => void;
+  onEdit: (edit: SplitEdit) => void;
 }
 
 /**
@@ -65,19 +63,12 @@ export function SplitPanel(props: SplitPanelProps) {
   const { split, evaluation, total, currency } = props;
   const c = t.sheets.split;
   const methods = props.methods ?? PANEL_METHODS;
-  const order = props.members.map((m) => m.id);
   const rows = props.members.filter((m) => split.included.includes(m.id));
   const [menu, setMenu] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
   const pillRef = useRef<HTMLButtonElement>(null);
-  const choose = (method: SplitMethod) =>
-    props.onChange(selectMethod(split, method, { total, currency }));
   const shareOf = (id: string) =>
     evaluation.shares?.find((s) => s.member_id === id)?.amount ?? null;
-  const setValue = (kind: 'exact' | 'weight', id: string, value: string) =>
-    props.onChange({ ...split, [kind]: { ...split[kind], [id]: value } });
-  const add = (ids: readonly string[]) =>
-    props.onChange(ids.reduce((d, id) => toggleIncluded(d, id, order), split));
   const isItem = split.method === 'item';
   const absentOnes = isItem ? [] : rows.filter((m) => props.absent.has(m.id));
 
@@ -112,7 +103,11 @@ export function SplitPanel(props: SplitPanelProps) {
           </DropdownPanel>
         ) : null}
         {props.presetNotes}
-        <MethodTabs methods={methods} method={split.method} onChoose={choose} />
+        <MethodTabs
+          methods={methods}
+          method={split.method}
+          onChoose={(method) => props.onEdit({ kind: 'method', method })}
+        />
         <div
           id="split-card-rows"
           role="tabpanel"
@@ -137,14 +132,16 @@ export function SplitPanel(props: SplitPanelProps) {
                     member={m}
                     share={shareOf(m.id)}
                     currency={currency}
-                    onValue={(kind, value) => setValue(kind, m.id, value)}
+                    onValue={(field, text) =>
+                      props.onEdit({ kind: 'value', field, id: m.id, text })
+                    }
                   />
                   {rows.length > 1 ? (
                     <button
                       type="button"
                       className="split-line__remove"
                       aria-label={c.remove(m.name)}
-                      onClick={() => props.onChange(toggleIncluded(split, m.id, order))}
+                      onClick={() => props.onEdit({ kind: 'toggle', ids: [m.id] })}
                     >
                       <CloseIcon className="icon" />
                     </button>
@@ -164,7 +161,7 @@ export function SplitPanel(props: SplitPanelProps) {
           everyone={props.members.length}
           counts={props.counts}
           tones={props.tones}
-          onAdd={add}
+          onAdd={(ids) => props.onEdit({ kind: 'toggle', ids })}
         />
       </Card>
       {/* Why the split cannot be saved, in a warning card under the split card. */}
@@ -199,7 +196,7 @@ function tabIdOf(
 }
 
 /** The split card's tabs: the editor's methods, then Items (G108, board AddExpenseItemsNew). */
-const PANEL_METHODS: readonly SplitMethod[] = [...EDITOR_METHODS, 'item'];
+const PANEL_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact', 'item'];
 
 /** Equal / Shares / Exact / Items; arrow keys move and choose. */
 function MethodTabs(props: {

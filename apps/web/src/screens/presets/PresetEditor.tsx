@@ -18,6 +18,7 @@ import {
   evaluateSplit,
   newSplitDraft,
   selectMethod,
+  splitPanel,
   type SplitDraft,
 } from '../../features/expenses/split-draft';
 import { addableMembers } from '../../features/expenses/split-people';
@@ -158,10 +159,8 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
         <FieldProblems problems={problemsOf([{ id: NAME_ID, value: name, error: nameError }])} />
 
         <SplitPanel
-          split={split}
+          {...splitPanel(split, members, { total: null, currency }, setSplit)}
           evaluation={evaluation}
-          total={null}
-          currency={currency}
           members={members}
           addable={addable}
           counts={counts}
@@ -169,7 +168,6 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           absent={NO_ABSENT}
           methods={PRESET_METHODS}
           error={splitMessage}
-          onChange={setSplit}
         />
 
         <SaveRow

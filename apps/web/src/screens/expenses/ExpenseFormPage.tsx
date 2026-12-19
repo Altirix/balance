@@ -11,7 +11,7 @@ import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
 import { PayersCard } from '../../components/form/PayersCard';
-import { splitFooter, type SplitFooter } from '../../components/form/split-card-model';
+import { splitFooter, type SplitFooter } from '../../features/expenses/items-card';
 import { useCategoryGroups } from '../../features/categories';
 import { isSuggestedCategory } from '../../features/categories/history';
 import { currencySymbol } from '../../components/money';
@@ -36,7 +36,7 @@ import {
 import { formatAmount } from '../../components/money';
 import { memberName, memberTones, membersForSplit } from '../../features/expenses/members';
 import { payerIdsOf, payersCard } from '../../features/expenses/payers-draft';
-import type { SplitDraft } from '../../features/expenses/split-draft';
+import { splitPanel, type SplitDraft } from '../../features/expenses/split-draft';
 import type { ExpenseScreenContext } from '../../features/expenses/state';
 import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
@@ -305,10 +305,8 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
   const p = t.presets.picker;
   return (
     <SplitPanel
-      split={split}
+      {...splitPanel(split, members, { total: evaluation.total, currency }, page.onSplit)}
       evaluation={evaluation.split}
-      total={evaluation.total}
-      currency={currency}
       members={members}
       addable={addableMembers(members, split.included, counts)}
       counts={counts}
@@ -365,7 +363,6 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
         </Suspense>
       }
       error={error}
-      onChange={page.onSplit}
     />
   );
 }
