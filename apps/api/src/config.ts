@@ -265,7 +265,6 @@ export function loadConfig(env: Env = process.env): ApiConfig {
       [
         ['DATABASE_URL', databaseUrl === undefined ? null : urlPassword(databaseUrl)],
         ['POSTGRES_PASSWORD', get('POSTGRES_PASSWORD')],
-        ['MINIO_ROOT_PASSWORD', get('MINIO_ROOT_PASSWORD')],
       ],
       'API_ENV',
     );
