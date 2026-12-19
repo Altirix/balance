@@ -6,14 +6,11 @@ import { INSTANCE_FULL_CODE } from '@balance/schema';
 import { errorBody } from '../http/errors';
 import type { GroupQuota } from './quota';
 
-// Error code (413) of a create or push that a full instance refuses. Shared with the web client.
-/** Which instance cap a refused request hit. */
 export type InstanceFullKind = 'groups' | 'storage_bytes' | 'attachment_bytes';
 
-/** One fixed text for both caps, so a client and an observer learn only that the server is full. */
+/** One text for every cap: a client learns only that the server is full. */
 const INSTANCE_FULL_MESSAGE = 'This server is full and accepts no new data right now.';
 
-/** Thrown inside the append transaction, so the transaction rolls back and nothing is stored. */
 export class InstanceFullError extends Error {
   readonly kind: InstanceFullKind;
   constructor(kind: InstanceFullKind) {
@@ -23,21 +20,17 @@ export class InstanceFullError extends Error {
   }
 }
 
-/** The 413 response for a request the full instance refuses. Reads are never refused this way. */
+/** Reads are never refused this way. */
 export function instanceFullResponse(c: Context): Response {
   return c.json(errorBody(INSTANCE_FULL_CODE, INSTANCE_FULL_MESSAGE), 413);
 }
 
-/** Seconds that a read of the instance totals stays valid. Bounds the cost of the storage check. */
+/** Bounds the cost of the storage check. */
 export const INSTANCE_USAGE_TTL_SECONDS = 30;
 
-/**
- * Key of the Postgres advisory lock that serialises group creation, so the group count cap is
- * exact. The value is arbitrary and only has to be the same in every API process.
- */
+/** Serialises group creation so the group cap is exact; the same in every API process. */
 const GROUP_CREATE_LOCK_KEY = 7_340_011;
 
-/** Totals of the instance. `storageBytes` counts events, `attachmentBytes` counts files. */
 interface InstanceUsage {
   groups: number;
   storageBytes: number;
@@ -45,47 +38,19 @@ interface InstanceUsage {
 }
 
 /**
- * Instance-wide caps (F5). Reads are never checked: a full instance keeps serving what it holds.
- *
- * Exactness, by design:
- * - Group count is EXACT. Creating a group takes a Postgres advisory lock for the whole
- *   transaction and counts the groups under it, so two creates cannot both take the last place.
- *   Demo groups (D36) are not counted, and the demo reset does not call this guard.
- *   Creation is rare and has its own instance-wide budget, so the lock costs nothing in practice.
- * - Stored bytes are APPROXIMATE, with one cap for event bytes and one for attachment file bytes.
- *   An exact cap needs one shared counter that every push locks,
- *   which would make all groups wait for each other. Instead the total is read from the groups
- *   table at most every `INSTANCE_USAGE_TTL_SECONDS` seconds and this process adds its own
- *   commits to it. The overshoot is what other API processes store inside one interval, plus what
- *   one process commits while a read is in flight. With one API process it is a few requests.
- *   The cap is a safety net against filling the disk, not a billing limit, so that is enough.
+ * Instance caps (F5). The group count is exact (advisory lock; demo groups not counted). Stored
+ * bytes are approximate: totals are read every `INSTANCE_USAGE_TTL_SECONDS` plus this process's
+ * commits, a disk safety net, not a billing limit.
  */
 export interface InstanceGuard {
-  /**
-   * Inside the create transaction, before the group row is inserted: takes the creation lock and
-   * throws `InstanceFullError('groups')` when the group cap is reached.
-   */
   assertCanCreateGroup(tx: Transaction): Promise<void>;
-  /**
-   * Inside the transaction, before rows are written: throws `InstanceFullError('storage_bytes')`
-   * when `newBytes` would pass the storage cap. A call with 0 bytes never throws, so a retry of a
-   * stored push still succeeds on a full instance.
-   */
+  /** 0 bytes never throws, so a retried push still succeeds on a full instance. */
   assertCanStore(tx: Transaction, newBytes: number): Promise<void>;
-  /**
-   * Inside the upload reservation: throws `InstanceFullError('attachment_bytes')` when `newBytes`
-   * of file would pass `quota.maxInstanceAttachmentBytes`. Event bytes are not part of this cap
-   * (M3 security review, S2), so a full file store refuses uploads only, never a push.
-   */
+  /** File bytes only (S2): a full file store refuses uploads, never a push. */
   assertCanStoreAttachment(tx: Transaction, newBytes: number): Promise<void>;
-  /**
-   * After a commit: adds the new groups, event bytes, and attachment file bytes to the cached
-   * totals. `attachmentBytes` may be left out.
-   */
   recordCommitted(delta: { groups: number; bytes: number; attachmentBytes?: number }): void;
 }
 
-/** Settings of `createInstanceGuard`. `now` is for tests and returns milliseconds. */
 export interface InstanceGuardOptions {
   quota: Pick<
     GroupQuota,
@@ -94,7 +59,7 @@ export interface InstanceGuardOptions {
   now?: () => number;
 }
 
-/** Builds the guard. One for each app, so the cached totals are per process. */
+/** One per app: the cached totals are per process. */
 export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuard {
   const { quota } = options;
   const now = options.now ?? (() => Date.now());
@@ -109,7 +74,6 @@ export function createInstanceGuard(options: InstanceGuardOptions): InstanceGuar
         bytes: sql<string>`coalesce(sum(${groups.storageBytes}), 0)::text`,
       })
       .from(groups);
-    // Attachment files have a cap of their own (S2): their bytes are in their own table.
     const [files] = await tx
       .select({ bytes: sql<string>`coalesce(sum(${attachmentObjects.bytes}), 0)::text` })
       .from(attachmentObjects);

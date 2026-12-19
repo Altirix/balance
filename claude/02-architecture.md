@@ -241,7 +241,7 @@ Algorithms with worked examples are in [04 Algorithms](04-algorithms.md).
 | Layer | Folder | Role |
 |---|---|---|
 | Entry | `main.ts`, `app.ts` | Load config, migrate, build storage, stream hub, and scan service, then serve |
-| Routes | `routes` | `table.ts` declares every `/v1` route in one table: method, path, access class, budget, demo refusal, body or query schema, and handler. The other files hold handlers only: `groups`, `events`, `group-security`, `member-links`, `accounts`, `account-sso`, `rates`, `attachments`, `scan` |
+| Routes | `routes` | `table.ts` declares every `/v1` route in one table, one `route()` call per row: method and path, access class, handler, and options (budget, demo refusal, body or query schema). The other files hold handlers only: `groups`, `events`, `group-security`, `accounts` (passkeys, device codes, SSO), `rates`, `attachments`, `scan`. Refusals are one `REFUSALS` table in `http/errors.ts`; `app.onError` answers them. |
 | Auth | `auth` | Token hash, PIN scrypt, `groupAuth` and the account session gate |
 | Security | `security` | CORS, rate limits, quotas, instance caps, upload slots, work gate, safe errors |
 | Sync | `sync` | State loader with cache, stream hub, head listener, rate check, refused commit memo, wire format |

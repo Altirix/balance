@@ -26,18 +26,16 @@ import {
   type DemoMember,
 } from './seed-data';
 
-/** Device ID of the demo seed events. A fixed label, like the operator tool's. */
 const DEMO_SEED_DEVICE_ID = 'demo-seed';
 
 const DAY_MS = 86_400_000;
 
-/** The first events of a new demo group: `group.created` and the rest, in log order. */
 export interface DemoSeedEvents {
   groupCreated: ClientEvent;
   followUp: ClientEvent[];
 }
 
-/** Thrown when the seed data breaks a rule. A test runs the seed, so this never reaches a user. */
+/** A test runs the seed, so this never reaches a user. */
 class DemoSeedError extends Error {
   constructor(message: string) {
     super(message);
@@ -45,11 +43,7 @@ class DemoSeedError extends Error {
   }
 }
 
-/**
- * Builds the events of a fresh demo group from `DEMO_SEED`, dated relative to `now`, with new IDs.
- * Each payload is checked with the event schema and the expense invariants of core here, and the
- * server checks the whole log again when it stores it.
- */
+/** Payloads are checked here with the schema and core invariants, and again by the store. */
 export function buildDemoSeed(now: Date): DemoSeedEvents {
   const { group } = DEMO_SEED;
   const groupId = newId();
@@ -61,7 +55,8 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
   const daysAgo = (days: number): Date => new Date(now.getTime() - days * DAY_MS);
   const dateOf = (days: number): string => localDate(group.timeZone, daysAgo(days));
   const event = (
-    body: { type: string; entity_type: string; payload: unknown },
+    type: `${'category' | 'expense' | 'settlement'}.created`,
+    payload: unknown,
     entityId: string,
     author: MemberId,
     days: number,
@@ -77,7 +72,9 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
       batch_id: null,
       client_ts: daysAgo(days).toISOString(),
       schema_version: EVENT_SCHEMA_VERSION,
-      ...body,
+      type,
+      entity_type: type.split('.')[0],
+      payload,
     });
 
   const customCategories = new Map<string, CategoryId>(
@@ -104,11 +101,8 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
   for (const c of DEMO_SEED.categories) {
     followUp.push(
       event(
-        {
-          type: 'category.created',
-          entity_type: 'category',
-          payload: { name: c.name, icon: c.icon },
-        },
+        'category.created',
+        { name: c.name, icon: c.icon },
         categoryOf(c.key),
         creator,
         DEMO_SEED.joinedDaysAgo,
@@ -122,32 +116,22 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
       e.kind === 'equal'
         ? equalExpense(e, member, categoryOf(e.category), dateOf(e.daysAgo), context)
         : itemExpense(e, member, categoryOf(e.category), dateOf(e.daysAgo));
-    followUp.push(
-      event(
-        { type: 'expense.created', entity_type: 'expense', payload },
-        newId(),
-        member(e.paidBy),
-        e.daysAgo,
-      ),
-    );
+    followUp.push(event('expense.created', payload, newId(), member(e.paidBy), e.daysAgo));
   }
   for (const s of DEMO_SEED.settlements) {
     followUp.push(
       event(
+        'settlement.created',
         {
-          type: 'settlement.created',
-          entity_type: 'settlement',
-          payload: {
-            from_member_id: member(s.from),
-            to_member_id: member(s.to),
-            amount: s.amount,
-            currency: group.currency,
-            rate: '1',
-            base_amount: s.amount,
-            settled_date: dateOf(s.daysAgo),
-            method: 'manual',
-            note: null,
-          },
+          from_member_id: member(s.from),
+          to_member_id: member(s.to),
+          amount: s.amount,
+          currency: group.currency,
+          rate: '1',
+          base_amount: s.amount,
+          settled_date: dateOf(s.daysAgo),
+          method: 'manual',
+          note: null,
         },
         newId(),
         member(s.from),
@@ -158,7 +142,6 @@ export function buildDemoSeed(now: Date): DemoSeedEvents {
   return { groupCreated, followUp };
 }
 
-/** Checks a built expense with the schema and the invariants of core, as the app does. */
 function checked(candidate: unknown): ExpenseCreatedPayload {
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) throw new DemoSeedError(parsed.error.message);
@@ -170,7 +153,6 @@ function checked(candidate: unknown): ExpenseCreatedPayload {
   return parsed.data;
 }
 
-/** An equal split, in the group currency or with a manual rate, like the expense form saves. */
 function equalExpense(
   e: DemoEqualExpense,
   member: (name: DemoMember) => MemberId,
@@ -215,7 +197,6 @@ function equalExpense(
   });
 }
 
-/** An item split with a service charge, built by the receipt builder of core like a scan save. */
 function itemExpense(
   e: DemoItemExpense,
   member: (name: DemoMember) => MemberId,

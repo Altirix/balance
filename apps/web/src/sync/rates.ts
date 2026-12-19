@@ -29,51 +29,36 @@ import {
 } from '../fx/cache';
 import { buildEnvelope } from '../group/events';
 import { loadConfirmedState, loadState } from '../group/local';
-import { RATE_NOTICE_KEY_PREFIX, RATE_REFUSED_BACKOFF_MS } from './constants';
+import { RATE_NOTICE_KEY_PREFIX } from './constants';
 import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';
 
 /** Days of rates a routine refresh asks for, ending today: what an offline device can use (D13). */
 const RATE_CACHE_DAYS = 31;
-/** Wait between two routine refreshes of the rate cache. */
 const RATE_REFRESH_MS = 6 * 60 * 60_000;
-/**
- * Wait between refreshes while a provisional rate waits for its final rate. Equal to the server's
- * `Cache-Control: max-age` on rates, so no refresh reads a stale reply.
- */
+/** While a provisional rate waits: the server's `max-age` on rates, so no reply is stale. */
 export const RATE_PENDING_REFRESH_MS = RATES_MAX_AGE_SECONDS * 1000;
-/** Most rates requests in one refresh: the routine window plus older provisional dates. */
 const RATE_MAX_REQUESTS_PER_REFRESH = 3;
-/** Key in `meta` of the time (ms since epoch) of the last rate refresh attempt. */
 const RATE_REFRESHED_AT_KEY = 'fx_rates_refreshed_at';
-
 /**
- * What the engine gives the hook after a pull, inside the group's sync lock. `auth` is for hooks
- * that call group routes; the rates route is public and gets no credentials.
+ * Wait before planning again after a `RATE_MISMATCH` or `RATE_UNAVAILABLE` refusal while the
+ * rate cache is unchanged; else every pull would plan and be refused again.
  */
-export interface AfterPullContext {
+export const RATE_REFUSED_BACKOFF_MS = 60 * 60_000;
+
+/** Runs after every pull, inside the sync lock. It must not throw. */
+export type AfterPullHook = (ctx: {
   db: BalanceDb;
   groupId: string;
   auth: GroupAuth;
-}
+}) => Promise<void>;
+type AfterPullContext = Parameters<AfterPullHook>[0];
 
-/** Runs after every pull of a sync run. It must not throw. */
-export type AfterPullHook = (ctx: AfterPullContext) => Promise<void>;
-
-/** Seams of the rate hook. Every field has a production default. */
-export interface RateHookDeps {
+interface RateHookDeps {
   fetchRates?: FetchRates;
   now?: () => number;
 }
 
-/** What one run of the rate hook did, for tests. */
-export interface RateHookResult {
-  /** Rates requests that succeeded. */
-  fetched: number;
-  /** Confirmation events queued in the outbox. */
-  queued: number;
-}
-
-/** Dates of provisional expenses and settlements, the ones that wait for a final rate. */
+/** Dates of provisional expenses and settlements: they wait for a final rate. */
 function provisionalDates(state: ProjectionState): string[] {
   const records = [
     ...Object.values(state.expenses).map((r) => ({ ...r, date: r.data.expense_date })),
@@ -84,9 +69,8 @@ function provisionalDates(state: ProjectionState): string[] {
 }
 
 /**
- * Requests for one refresh: the routine window ending today, then each provisional date with
- * its look-back days and the days after it up to today (a final rate needs a later published
- * day, `rateIsFinal`). At most `RATE_MAX_REQUESTS_PER_REFRESH`, newest first.
+ * The routine window ending today, then each provisional date with its look-back days and the
+ * days after it up to today (a final rate needs a later published day). Newest first.
  */
 export function refreshRanges(today: string, dates: readonly string[]): DateRange[] {
   const windowStart = addDays(today, -(RATE_CACHE_DAYS - 1));
@@ -101,11 +85,7 @@ export function refreshRanges(today: string, dates: readonly string[]): DateRang
     .slice(0, RATE_MAX_REQUESTS_PER_REFRESH);
 }
 
-/**
- * Refreshes the rate cache when it is due: every `RATE_REFRESH_MS`, or every
- * `RATE_PENDING_REFRESH_MS` while a provisional rate waits. The attempt time is saved first, so a
- * failing server is not asked again at once. Returns the number of good requests.
- */
+/** Refreshes the rate cache when due. The attempt time is saved first: a failing server waits. */
 async function refreshCache(
   db: BalanceDb,
   state: ProjectionState,
@@ -125,7 +105,6 @@ async function refreshCache(
       await storeRates(db, await fetchRates(range));
       fetched += 1;
     } catch {
-      // Offline, server error, or a bad reply: keep the cache as it is and try at the next due time.
       break;
     }
   }
@@ -133,7 +112,6 @@ async function refreshCache(
   return fetched;
 }
 
-/** The client event for one planned confirmation, authored by this device's member. */
 function confirmationEvent(
   plan: RateConfirmationBody,
   groupId: string,
@@ -154,10 +132,8 @@ function confirmationEvent(
 }
 
 /**
- * Queues the rate confirmations of the group (D13, 04 Algorithms section 4.5). Plans on the state
- * with the outbox on top, so a confirmation that waits in the outbox is not planned again. A
- * device without a selected member writes nothing: events need a member author (D02); another
- * device confirms. Returns the number of queued events.
+ * Queues the rate confirmations of the group (D13, 04 Algorithms 4.5), planned on the state with
+ * the outbox on top. A device without a selected member writes nothing (D02).
  */
 async function queueConfirmations(
   db: BalanceDb,
@@ -166,7 +142,6 @@ async function queueConfirmations(
   now: number,
 ): Promise<number> {
   if (countProvisionalRates(state) === 0) return 0;
-  // After a refusal by `RATE_MISMATCH` or `RATE_UNAVAILABLE`, wait for new rates or the back-off.
   const refused = await loadRateRefused(db, groupId);
   if (refused !== null) {
     // A note from the future (the clock went back) does not block for ever.
@@ -182,7 +157,6 @@ async function queueConfirmations(
   if (memberId === null || state.members[memberId] === undefined) return 0;
   const deviceId = await getDeviceId(db);
   const events = plan.map((p) => confirmationEvent(p, groupId, deviceId, memberId, now));
-  // Same check as a saved expense: queue only what applies on the current view.
   const view = applyPending(state, events);
   const ok = new Set(view.applied);
   let queued = 0;
@@ -194,34 +168,25 @@ async function queueConfirmations(
   return queued;
 }
 
-/**
- * One run of the rate hook: refresh the cache when due, queue the confirmations of
- * provisional rates, and note confirmed rates that changed balances for the notice. Never
- * throws: rates are a background task and must not fail the sync run.
- */
-export async function runRateHook(
-  ctx: AfterPullContext,
-  deps: RateHookDeps = {},
-): Promise<RateHookResult> {
+/** Refreshes the cache, queues confirmations, notes changed balances. Never throws. */
+export async function runRateHook(ctx: AfterPullContext, deps: RateHookDeps = {}) {
   const { db, groupId } = ctx;
   const now = (deps.now ?? Date.now)();
-  const result: RateHookResult = { fetched: 0, queued: 0 };
+  const result = { fetched: 0, queued: 0 };
   try {
     const state = await loadState(groupId, db);
     result.fetched = await refreshCache(db, state, deps.fetchRates ?? defaultFetchRates, now);
     result.queued = await queueConfirmations(db, groupId, state, now);
     await noteRateChanges(db, groupId, await loadConfirmedState(groupId, db));
   } catch {
-    // A storage or schema problem: skip this run. The next sync run tries again.
+    // Skip this run; the next sync run tries again.
   }
   return result;
 }
 
-/** The rate notice of one group, kept in `meta` under `RATE_NOTICE_KEY_PREFIX`. */
+/** `cursor`: highest seq checked. `changed`: entries a confirmed rate changed since the last OK. */
 interface RateNoticeRow {
-  /** Highest seq already checked for rate confirmations. */
   cursor: number;
-  /** Entries whose base amount a confirmed rate changed since the last OK. */
   changed: number;
 }
 
@@ -240,7 +205,7 @@ function baseAmountOf(revision: Revision | undefined): unknown {
   return isRecord(data) ? data.base_amount : undefined;
 }
 
-/** True when the confirmation `event` changed the base amount of its entity (balances moved). */
+/** The confirmation changed the base amount of its entity: balances moved. */
 function changedBalances(state: ProjectionState, event: StoredEvent): boolean {
   const revisions = state.history[event.entity_id] ?? [];
   const i = revisions.findIndex((r) => r.record.lastEventId === event.id);
@@ -248,9 +213,8 @@ function changedBalances(state: ProjectionState, event: StoredEvent): boolean {
 }
 
 /**
- * Counts stored rate confirmations after the notice cursor that changed balances (D13: "after
- * sync the server rate replaces the provisional rate"), from this or any other device. The first
- * call for a group only sets the cursor, so the history of a group never makes a notice.
+ * Counts stored rate confirmations after the notice cursor that changed balances (D13), from any
+ * device. The first call only sets the cursor: the history of a group never makes a notice.
  */
 async function noteRateChanges(db: BalanceDb, groupId: string, confirmed: ProjectionState) {
   const { key, row } = await readRateNotice(db, groupId);
@@ -266,12 +230,11 @@ async function noteRateChanges(db: BalanceDb, groupId: string, confirmed: Projec
   await db.meta.put({ key, value: { cursor: head, changed } satisfies RateNoticeRow });
 }
 
-/** Entries whose balances a confirmed rate changed since the last OK. 0 for none. */
 export async function loadRateNotice(db: BalanceDb, groupId: string): Promise<number> {
   return (await readRateNotice(db, groupId)).row?.changed ?? 0;
 }
 
-/** "OK" on the rate notice. Keeps the cursor. */
+/** "OK" on the rate notice. */
 export async function dismissRateNotice(db: BalanceDb, groupId: string): Promise<void> {
   await db.transaction('rw', ['meta'], async (tx) => {
     const { key, row } = await readRateNotice(tx, groupId);
@@ -279,7 +242,6 @@ export async function dismissRateNotice(db: BalanceDb, groupId: string): Promise
   });
 }
 
-/** The hook the sync engine calls after each pull. */
 export function createRateHook(deps: RateHookDeps = {}): AfterPullHook {
   return async (ctx) => {
     await runRateHook(ctx, deps);

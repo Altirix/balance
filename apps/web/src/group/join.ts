@@ -21,26 +21,22 @@ import { getDb, type BalanceDb } from '../db/store';
 import { saveGroup } from './local';
 import { unlockWithPin, type SecurityOutcome } from './security';
 
-/** Events for each pull request. */
 const PULL_LIMIT = 500;
-/** Guard against a server that never stops saying `has_more`. */
+/** Guards against a server that never stops saying `has_more`. */
 const MAX_PAGES = 200;
 
+/**
+ * `needsMember`: "Who are you" must show. `pin`: keep the link and ask for the PIN (D03).
+ * `invalid`: a wrong or revoked link, or unusable server data; no detail is shown.
+ */
 export type JoinResult =
-  /** The group is stored. `needsMember` is true when "Who are you" must show. */
   | { kind: 'joined'; groupId: string; needsMember: boolean }
-  /** This device holds no link. The screen then uses the stored group, if any. */
   | { kind: 'no-link' }
-  /** The link works, but the group has a PIN. Keep the link; ask for the PIN (D03). */
   | { kind: 'pin'; groupId: string }
-  /** The link is wrong, revoked, or the server data is not usable. No detail is shown. */
   | { kind: 'invalid' }
-  /** No answer from the server. A retry may work. */
   | { kind: 'unreachable' }
-  /** The group was deleted (410 `group_deleted`). Its data left this device. */
   | { kind: 'deleted' };
 
-/** Pull every event after `after`, page by page. */
 async function pullAll(groupId: string, token: GroupAuth, after: number): Promise<StoredEvent[]> {
   const events: StoredEvent[] = [];
   let cursor = after;
@@ -55,9 +51,8 @@ async function pullAll(groupId: string, token: GroupAuth, after: number): Promis
 }
 
 /**
- * Open the group from the link that this device holds: check the token, pull the log,
- * project it, store group and events. The token leaves the pending slot only after
- * the group is saved, so a failed attempt can retry.
+ * Opens the group of the pending link. The token leaves the pending slot only after the group is
+ * saved, so a failed attempt can retry.
  */
 export function joinFromPendingLink(db: BalanceDb = getDb()): Promise<JoinResult> {
   // One run at a time: a second call (for example a dev double render) shares the first.
@@ -69,7 +64,6 @@ export function joinFromPendingLink(db: BalanceDb = getDb()): Promise<JoinResult
 
 let inflight: Promise<JoinResult> | undefined;
 
-/** Checks the token, pulls and projects the log, and stores the group. Throws what failed. */
 async function joinWith(
   db: BalanceDb,
   groupId: string,
@@ -96,14 +90,13 @@ async function joinWith(
   return { kind: 'joined', groupId, needsMember };
 }
 
-/** What a failed join shows, by API error in the order they are checked. */
+/** In order. */
 const JOIN_FAILURES = [
   [(e) => e.kind === 'network' || (e.kind === 'http' && e.status >= 500), 'unreachable'],
   [(e) => e.isPinRequired, 'pin'],
   [(e) => e.isGroupDeleted, 'deleted'],
 ] as const satisfies ErrorTable<JoinResult['kind']>;
 
-/** What a failed join shows. A deleted group leaves this device; a refused link is dropped. */
 async function joinFailure(db: BalanceDb, groupId: string, error: unknown): Promise<JoinResult> {
   if (error instanceof ProjectionError) return { kind: 'invalid' };
   if (!(error instanceof ApiError)) throw error;
@@ -137,11 +130,7 @@ async function run(db: BalanceDb): Promise<JoinResult> {
   }
 }
 
-/**
- * The PIN screen of the join flow: sends the PIN for the pending link. After a right PIN the
- * grant is saved with the pending link, and `joinFromPendingLink` can run again. The token stays
- * in IndexedDB; the screen never holds it.
- */
+/** The PIN screen of the join flow: a right PIN saves the grant with the pending link. */
 export async function unlockPendingLink(
   pin: string,
   db: BalanceDb = getDb(),

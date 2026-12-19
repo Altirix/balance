@@ -1,18 +1,17 @@
 import { isRecord } from '../db/record';
 
-/** Most characters of one unfinished stream block. A longer block means a broken stream. */
+/** Most characters of one block, whole or unfinished: a longer one means a broken stream. */
 export const SSE_MAX_BLOCK_CHARS = 16_384;
 
-/** One message of the group stream (D08). It never carries event data. */
+/**
+ * One message of the group stream (D08); it never carries event data. `ready` comes first; `ping`
+ * is a heartbeat or an unknown block, a sign of life only.
+ */
 export type StreamMessage =
-  /** First block: the server heartbeat interval and its retry hint. */
   | { type: 'ready'; heartbeatMs: number | null; retryMs: number | null }
-  /** The head seq of the group. The device pulls when it is above its cursor. */
   | { type: 'head'; seq: number }
-  /** A heartbeat comment, or a block this client does not know. Shows the stream is alive. */
   | { type: 'ping' };
 
-/** The stream sent something that is not a valid block. */
 export class SseFormatError extends Error {
   constructor() {
     super('Invalid event stream');
@@ -35,14 +34,12 @@ function readJson(data: string): Record<string, unknown> | null {
   }
 }
 
-/** The fields of one block that this client reads. */
 interface BlockFields {
   event: string;
   data: string | null;
   retry: number | null;
 }
 
-/** Adds one `field: value` line to the fields. Comments and unknown fields change nothing. */
 function addLine(fields: BlockFields, line: string): void {
   if (line === '' || line.startsWith(':')) return;
   const at = line.indexOf(':');
@@ -54,7 +51,6 @@ function addLine(fields: BlockFields, line: string): void {
   else if (field === 'retry' && /^\d{1,9}$/.test(value)) fields.retry = Number(value);
 }
 
-/** Turns one block (the lines between blank lines) into a message. */
 export function parseBlock(block: string): StreamMessage {
   const fields: BlockFields = { event: 'message', data: null, retry: null };
   for (const line of block.split('\n')) addLine(fields, line);
@@ -72,11 +68,7 @@ export function parseBlock(block: string): StreamMessage {
   return { type: 'ping' };
 }
 
-/**
- * Reads a stream body as Server-Sent Events, block by block. Handles `\n`, `\r\n` and `\r` line
- * ends and blocks split across chunks. Throws `SseFormatError` for a block that is too long (whole or unfinished) or a
- * `head` without a valid seq.
- */
+/** Server-Sent Events, block by block, with any line ends and blocks split across chunks. */
 export async function* readEventStream(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<StreamMessage, void, undefined> {
@@ -94,7 +86,6 @@ export async function* readEventStream(
       buffer += text.replace(/\r\n?/g, '\n');
       let start = 0;
       for (let end = buffer.indexOf('\n\n'); end >= 0; end = buffer.indexOf('\n\n', start)) {
-        // A whole block can arrive in one chunk: it has the same limit as an unfinished one.
         if (end - start > SSE_MAX_BLOCK_CHARS) throw new SseFormatError();
         const block = buffer.slice(start, end);
         start = end + 2;

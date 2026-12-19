@@ -3,40 +3,28 @@ import { HEAD_NOTIFY_CHANNEL, parseHeadNotice } from '../db/head-notify';
 import { safeErrorLabel } from '../security/safe-error';
 
 interface HeadListenerHandlers {
-  /** A group has a new head, or its credentials changed. */
   onNotice(groupId: string, seq: number): void;
-  /**
-   * The listener can (true) or cannot (false) hear notices now. While false the stream hub polls
-   * the heads of its groups instead.
-   */
+  /** While false the stream hub polls instead. */
   onReady(ready: boolean): void;
 }
 
-/**
- * Source of "new head" notices for the stream hub. Production uses one shared Postgres
- * connection with LISTEN for each API process (`createPgHeadListener`), never one for each
- * stream. Tests may use the LISTEN of PGlite, or no listener: then the hub polls.
- */
+/** One shared LISTEN connection per API process, never one per stream; with none the hub polls. */
 export interface HeadListener {
   start(handlers: HeadListenerHandlers): void;
   stop(): Promise<void>;
 }
 
-/** First and longest wait before the listener connects again, in milliseconds. */
 const LISTEN_RETRY_MIN_MS = 1_000;
 const LISTEN_RETRY_MAX_MS = 30_000;
 
 export interface PgHeadListenerOptions {
   connectionString: string;
-  /** Called with a safe label only (error class and SQLSTATE), never a message. */
+  /** A safe label only (class and SQLSTATE), never a message. */
   onError?: (label: string) => void;
   makeClient?: (connectionString: string) => pg.Client;
 }
 
-/**
- * One dedicated node-postgres connection that runs `LISTEN balance_group_head`. When it fails it
- * reports not ready (the hub polls meanwhile) and connects again with a growing wait.
- */
+/** On failure it reports not ready (the hub polls) and reconnects with a growing wait. */
 export function createPgHeadListener(options: PgHeadListenerOptions): HeadListener {
   const make = options.makeClient ?? ((cs: string) => new pg.Client({ connectionString: cs }));
   let handlers: HeadListenerHandlers | null = null;
@@ -45,7 +33,6 @@ export function createPgHeadListener(options: PgHeadListenerOptions): HeadListen
   let wait = LISTEN_RETRY_MIN_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Connects in the background. `connect` handles its own failures; this is the last guard. */
   const connectSoon = (): void => {
     connect().catch((err: unknown) => options.onError?.(safeErrorLabel(err)));
   };
@@ -83,7 +70,6 @@ export function createPgHeadListener(options: PgHeadListenerOptions): HeadListen
     });
     try {
       await c.connect();
-      // The channel name is a fixed constant, so it is safe to put in the statement.
       await c.query(`LISTEN ${HEAD_NOTIFY_CHANNEL}`);
       if (client !== c || stopped) return;
       wait = LISTEN_RETRY_MIN_MS;
@@ -110,15 +96,11 @@ export function createPgHeadListener(options: PgHeadListenerOptions): HeadListen
   };
 }
 
-/** Anything with a `listen` like PGlite: calls `cb` with each payload, resolves to an unsubscribe. */
 export interface ListenSource {
   listen(channel: string, cb: (payload: string) => void): Promise<() => Promise<void>>;
 }
 
-/**
- * A head listener on a source that already holds a connection, such as PGlite in tests and in the
- * end-to-end harness. Ready once the LISTEN is in place.
- */
+/** PGlite in tests and the e2e harness. */
 export function createSourceHeadListener(source: ListenSource): HeadListener {
   let unsubscribe: (() => Promise<void>) | null = null;
   let stopped = false;

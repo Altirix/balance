@@ -429,9 +429,9 @@ The release runs one job a shard, all at the same time, on GitHub's runners. Eac
 | `balance-money-refund` | balance, money, refund |
 | `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
 | `recurrence-suggest` | recurrence, suggest |
-| `projection-apply` | projection/apply, stamp, project |
-| `projection-invariants` | projection/invariants, state-invariants, state, rate-claims, errors, records, history |
-| `projection-draft` | projection/draft, rollback, confirm-rates, pending, category-rules, constants |
+| `projection-apply` | projection/apply, project |
+| `projection-invariants` | projection/invariants, state, rates, errors |
+| `projection-draft` | projection/draft, rollback |
 
 Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
 

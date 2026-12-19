@@ -1,19 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { budgetEntityId, project } from '@balance/core';
-import { ClientEvent, newId, StoredEvent } from '@balance/schema';
+import { ClientEvent, MAX_PULL_LIMIT, newId, StoredEvent } from '@balance/schema';
 import {
   appendEvents,
   createGroupWithEvents,
-  GroupNotFoundError,
-  MAX_READ_LIMIT,
   readEvents,
   rowToStoredEvent,
   toStoredEventJson,
   SERVER_CALLER,
 } from '../../src/db/event-store';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
-import { CredentialsChangedError, GrantRevokedError } from '../../src/db/group-security';
+import { Refusal } from '../../src/http/errors';
 import { events, groups } from '../../src/db/schema/index';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import {
@@ -129,7 +127,7 @@ describe('appendEvents', () => {
     });
     await expect(
       appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(hashGroupToken(newGroupToken()))),
-    ).rejects.toBeInstanceOf(CredentialsChangedError);
+    ).rejects.toEqual(new Refusal('unauthorized'));
     expect(await seqs(g)).toEqual([1, 2]);
     expect(
       (await appendEvents(t.db, g, [memberAdded(g, 'Ben')], client(row.tokenHash))).accepted,
@@ -139,7 +137,7 @@ describe('appendEvents', () => {
     await t.db.update(groups).set({ pinHash: 'scrypt$x' }).where(eq(groups.id, g));
     await expect(
       appendEvents(t.db, g, [memberAdded(g, 'Dee')], client(row.tokenHash)),
-    ).rejects.toBeInstanceOf(GrantRevokedError);
+    ).rejects.toEqual(new Refusal('pin_required'));
     expect((await append(g, [memberAdded(g, 'Dee')])).accepted).toBe(true);
   });
 
@@ -358,7 +356,7 @@ describe('appendEvents', () => {
     const g = await seedGroup(t.db, loader);
     expect((await append(g, [groupUpdated(g, 1)])).accepted).toBe(true);
     await purgeGroup(t.db, g);
-    await expect(append(g, [groupUpdated(g, 2)])).rejects.toThrow(GroupNotFoundError);
+    await expect(append(g, [groupUpdated(g, 2)])).rejects.toEqual(new Refusal('group_not_found'));
     // Same group ID and same head seq 3, but another creator: the cached state must not apply.
     const other = newId();
     await createGroupWithEvents(
@@ -426,7 +424,7 @@ describe('readEvents', () => {
     const all = await readEvents(t.db, g, 0, 10_000);
     expect(all.events).toHaveLength(7);
     expect(all.hasMore).toBe(false);
-    expect(MAX_READ_LIMIT).toBe(500);
+    expect(MAX_PULL_LIMIT).toBe(500);
   });
 
   it('returns rows that map to a valid StoredEvent', async () => {

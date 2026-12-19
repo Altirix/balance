@@ -1,13 +1,8 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 
 /**
- * Slow salted hash of a group PIN (D03), stored in `groups.pin_hash`. A PIN has few values, so a
- * fast hash would fall to a dictionary in seconds if the database leaked. scrypt from node:crypto
- * is used: it needs no new dependency and is memory hard. (The architecture doc first named
- * Argon2id; it is not available without a native module.)
- *
- * Stored form: `scrypt$<log2 N>$<r>$<p>$<salt base64url>$<hash base64url>`. The cost parameters
- * are stored with the hash, so a later release can raise them and old hashes still verify.
+ * scrypt (D03): a PIN has few values, so a fast hash falls to a dictionary. Format `scrypt$<log2
+ * N>$<r>$<p>$<salt>$<hash>` keeps the cost with the hash.
  */
 
 /** log2 of the scrypt cost N. 2^15 with r = 8 uses 32 MiB and about 50 to 100 ms of one core. */
@@ -35,7 +30,7 @@ function derive(pin: string, salt: Buffer, log2n: number, r: number, p: number):
   });
 }
 
-/** Hashes a PIN with a new random salt. Runs on the libuv thread pool, not the event loop. */
+/** Runs on the libuv thread pool, not the event loop. */
 export async function hashPin(pin: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
   const key = await derive(pin, salt, LOG2_N, BLOCK_SIZE, PARALLEL);
@@ -76,10 +71,7 @@ function parse(stored: string): ParsedHash | null {
   return { log2n, r, p, salt, key };
 }
 
-/**
- * True when `pin` matches the stored hash. The derived keys are compared in constant time.
- * A stored value that is not a known hash form never matches.
- */
+/** Constant-time; an unknown stored form never matches. */
 export async function verifyPin(pin: string, stored: string): Promise<boolean> {
   const parsed = parse(stored);
   if (parsed === null) return false;

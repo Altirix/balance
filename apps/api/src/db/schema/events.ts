@@ -13,20 +13,17 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea } from './bytea';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
 /**
- * The immutable event log (data model sections 2 and 3, D04 to D07).
- * A trigger rejects UPDATE, DELETE, and TRUNCATE (migration `0001_events_immutable`).
- * `payload_hash` is SHA-256 of the canonical client event; it detects ID reuse (I03).
+ * The immutable event log (D04 to D07); a trigger rejects UPDATE, DELETE and TRUNCATE.
+ * `payload_hash` is SHA-256 of the canonical client event, for ID reuse (I03).
  */
 export const events = pgTable(
   'events',
   {
     id: uuid('id').primaryKey(),
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     seq: bigint('seq', { mode: 'number' }).notNull(),
     type: text('type').notNull(),
     entityType: text('entity_type').notNull(),

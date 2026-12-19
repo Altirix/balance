@@ -1,18 +1,12 @@
-/**
- * Readers of environment settings, shared by the API, the migration job, the scan providers, and
- * the worker. Each reader adds a problem text to `issues` and never throws, so one start lists
- * every problem at once.
- */
+/** Readers add to `issues` and never throw, so one start lists every problem. */
 
-/** An environment: `process.env` or a test object. */
 export type Env = Record<string, string | undefined>;
-/** Reads one key: trimmed, with an empty value read as unset. */
+/** Trimmed; an empty value reads as unset. */
 export type Get = (key: string) => string | undefined;
 
-/** Prefix of every placeholder password in config/*.env.example (F10). */
+/** Placeholder passwords of config/*.env.example (F10). */
 export const PLACEHOLDER_PASSWORD_PREFIX = 'change-me';
 
-/** The `Get` of an environment. */
 export function envReader(env: Env): Get {
   return (key) => {
     const v = env[key]?.trim();
@@ -20,14 +14,12 @@ export function envReader(env: Env): Get {
   };
 }
 
-/** A whole number written in digits from `min` to `max`, or undefined. */
 export function parseInteger(raw: string, min: number, max: number): number | undefined {
   if (!/^\d+$/.test(raw)) return undefined;
   const n = Number(raw);
   return n >= min && n <= max ? n : undefined;
 }
 
-/** Reads an integer key from `min` to `max`, `fallback` when unset. */
 export function readInt(
   get: Get,
   issues: string[],
@@ -41,7 +33,6 @@ export function readInt(
   return n;
 }
 
-/** Reads a `true` or `false` key. */
 export function readSwitch(
   get: Get,
   issues: string[],
@@ -53,7 +44,6 @@ export function readSwitch(
   return raw === 'true';
 }
 
-/** Reads a key that must be one of `choices`, lowercased first when `lower` is set. */
 export function readChoice<T extends string>(
   get: Get,
   issues: string[],
@@ -69,7 +59,6 @@ export function readChoice<T extends string>(
   return found;
 }
 
-/** True when `raw` parses as a URL with one of `protocols`. */
 export function hasProtocol(raw: string, protocols: readonly string[]): boolean {
   try {
     return protocols.includes(new URL(raw).protocol);
@@ -78,10 +67,7 @@ export function hasProtocol(raw: string, protocols: readonly string[]): boolean 
   }
 }
 
-/**
- * True for an http (when allowed) or https URL with no user, password, query, or fragment: no
- * secret in the URL, and nothing that would change the path of a call.
- */
+/** No user, password, query or fragment: no secret in the URL, nothing that changes the call. */
 export function isPlainUrl(raw: string, allowHttp: boolean): boolean {
   try {
     const u = new URL(raw);
@@ -92,7 +78,6 @@ export function isPlainUrl(raw: string, allowHttp: boolean): boolean {
   }
 }
 
-/** True for `localhost`, `::1`, and any `127.x.x.x` address. */
 export function isLoopbackHost(host: string): boolean {
   const h = host
     .trim()
@@ -101,7 +86,6 @@ export function isLoopbackHost(host: string): boolean {
   return h === 'localhost' || h === '::1' || /^127\.\d+\.\d+\.\d+$/.test(h);
 }
 
-/** Reads the required `DATABASE_URL`: a postgres:// or postgresql:// URL. */
 export function readDatabaseUrl(get: Get, issues: string[]): string | undefined {
   const databaseUrl = get('DATABASE_URL');
   if (databaseUrl === undefined) issues.push('DATABASE_URL is required');
@@ -111,7 +95,6 @@ export function readDatabaseUrl(get: Get, issues: string[]): string | undefined 
   return databaseUrl;
 }
 
-/** Password of a postgres URL, decoded, or null when the URL has none or cannot be parsed. */
 export function urlPassword(raw: string): string | null {
   try {
     const p = new URL(raw).password;
@@ -121,10 +104,7 @@ export function urlPassword(raw: string): string | null {
   }
 }
 
-/**
- * Refuses the placeholder passwords of the example env files. `secrets` pairs a key name with its
- * value; `envKey` names the development switch of the service. No problem text holds a value.
- */
+/** No problem text holds a value. */
 export function checkPlaceholders(
   issues: string[],
   secrets: readonly (readonly [string, string | null | undefined])[],

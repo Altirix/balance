@@ -3,7 +3,7 @@ import { getDb, type BalanceDb } from './store';
 
 const DEVICE_ID_KEY = 'device_id';
 
-/** Returns the device ID. Makes and stores a UUIDv7 on first call. Stable after that. */
+/** Made and stored on first call, stable after that. */
 export async function getDeviceId(db: BalanceDb = getDb()): Promise<string> {
   return db.transaction('rw', ['meta'], async (tx) => {
     const row = await tx.meta.get(DEVICE_ID_KEY);
@@ -14,7 +14,7 @@ export async function getDeviceId(db: BalanceDb = getDb()): Promise<string> {
   });
 }
 
-/** Group the member opened. Used to route "/" to the right place. */
+/** Group the member opened: where "/" goes. */
 export const ACTIVE_GROUP_KEY = 'active_group_id';
 
 export async function getActiveGroupId(db: BalanceDb = getDb()): Promise<string | undefined> {
@@ -26,7 +26,6 @@ export async function setActiveGroupId(groupId: string, db: BalanceDb = getDb())
   await db.meta.put({ key: ACTIVE_GROUP_KEY, value: groupId });
 }
 
-/** Remember which member this device is. The group must exist. */
 export async function setSelectedMember(
   groupId: string,
   memberId: string | null,

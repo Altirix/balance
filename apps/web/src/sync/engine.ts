@@ -1,4 +1,4 @@
-import { newId } from '@balance/schema';
+import { MAX_PULL_LIMIT, newId } from '@balance/schema';
 import {
   ApiError,
   classifyError,
@@ -21,41 +21,41 @@ import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/store';
 import { setPendingCount, setSyncError, setSyncing } from '../state/sync-status';
-import {
-  BACKOFF_BASE_MS,
-  BACKOFF_JITTER,
-  BACKOFF_MAX_MS,
-  CLOCK_NOTICE_KEY,
-  FAILURES_BEFORE_ERROR,
-  LOCK_BUSY_RETRY_MS,
-  LOCK_LEASE_MS,
-  LOCK_NAME_PREFIX,
-  MAX_AUTO_RETRIES,
-  PERIODIC_PULL_MS,
-  PULL_PAGE_LIMIT,
-  STREAM_CONNECT_TIMEOUT_MS,
-  STREAM_IDLE_GRACE_MS,
-  STREAM_RETRY_DEFAULT_MS,
-  STREAM_STABLE_MS,
-  SyncStop,
-} from './constants';
+import { LOCK_NAME_PREFIX, SyncStop } from './constants';
 import { countWaiting, isWaiting, pushOutbox, type PushFn, type PushSummary } from './outbox';
 import { pullToHead, type PullFn } from './pull';
 import type { AfterPullHook } from './rates';
 
 /*
- * The sync engine of one group (02 Architecture 7.4 and 8): one state machine. A trigger starts a
- * run: push the outbox in local order, then pull after the cursor until `has_more` is false, then
- * the after-pull hook, under a lock shared by the tabs. How the run ended moves the engine to its
- * next phase (`settle`), the one place where runs change it. Between runs a live stream (or a
+ * The sync engine of one group (02 Architecture 7.4 and 8). A trigger starts a run: push the
+ * outbox, pull to the head, run the after-pull hook, all under a lock shared by the tabs. How the
+ * run ended moves the engine to its next phase in `settle`. Between runs a live stream (or a
  * timer) says when to pull again.
  */
 
-/**
- * Why the last run failed. `account`: the member is linked to an account, and this device is not
- * signed in to it (D52). `storage`: the device is full. `internal`: any other error of this app,
- * such as a database that stopped working.
- */
+/** Retry delays: exponential from base to max, with equal jitter (between 1 - JITTER and 1). */
+const BACKOFF_BASE_MS = 1_000;
+export const BACKOFF_MAX_MS = 5 * 60_000;
+const BACKOFF_JITTER = 0.5;
+/** Failures in a row before the pill shows "Cannot sync. Retry". */
+export const FAILURES_BEFORE_ERROR = 3;
+/** Failures after which a fresh trigger starts the backoff again from zero. */
+export const MAX_AUTO_RETRIES = 8;
+/** Pull interval while the tab is visible and the live stream is not open. */
+const PERIODIC_PULL_MS = 60_000;
+/** Wait before a new stream when the server sent no retry hint. */
+export const STREAM_RETRY_DEFAULT_MS = 3_000;
+const STREAM_CONNECT_TIMEOUT_MS = 30_000;
+/** Added to two server heartbeats before a silent stream counts as dead. */
+const STREAM_IDLE_GRACE_MS = 10_000;
+/** A stream open this long resets the reconnect backoff. */
+const STREAM_STABLE_MS = 30_000;
+/** Lifetime of the IndexedDB lease when Web Locks are missing. */
+export const LOCK_LEASE_MS = 30_000;
+const LOCK_BUSY_RETRY_MS = 2_000;
+const CLOCK_NOTICE_KEY = 'clock_notice_seen';
+
+/** `account`: the member is linked to an account this device is not signed in to (D52). */
 type SyncProblem =
   | 'network'
   | 'server'
@@ -68,7 +68,7 @@ type SyncProblem =
   | 'storage'
   | 'internal';
 
-/** Problems the member should see at once, without waiting for repeated failures. */
+/** Problems the member sees at once, without waiting for repeated failures. */
 const LOUD: readonly SyncProblem[] = [
   'gap',
   'mismatch',
@@ -79,38 +79,29 @@ const LOUD: readonly SyncProblem[] = [
 ];
 
 /**
- * Public state of one engine, for the UI. `error`: show "Cannot sync. Retry". `linkInvalid`
- * (401, 403), `pinRequired` (403 `pin_required`, D03) and `deleted` (410, D27) stop the engine;
- * entering the PIN or a new link stores new credentials, which restarts sync. `clockAhead`: the
- * server saw an event time far ahead of its clock. `live`: the stream is open (D08).
+ * Public state of one engine. `linkInvalid` (401, 403), `pinRequired` (D03) and `deleted` (410,
+ * D27) stop it; new credentials start a new engine. `clockAhead`: the server saw an event time far
+ * ahead of its clock. `live`: the stream is open (D08).
  */
 export interface EngineStatus {
   groupId: string;
   running: boolean;
-  /** Outbox rows of the group that wait for a push. */
   waiting: number;
-  /** Failed runs in a row. */
   failures: number;
   problem: SyncProblem | null;
   error: boolean;
   linkInvalid: boolean;
   deleted: boolean;
   pinRequired: boolean;
-  /** When the next automatic retry runs (ms since epoch), or null. */
   nextRetryAt: number | null;
   clockAhead: boolean;
   live: boolean;
 }
 
-/** How one run ended. */
 export type RunResult =
   'done' | 'busy' | 'failed' | 'offline' | 'stopped' | 'link-invalid' | 'deleted';
 
 /**
- * Where the engine is. `retrying`: a retry is planned at `at` (backoff, or another tab holds the
- * lock). `held`: the link or PIN no longer works; the engine waits for new credentials, which
- * start a new engine. `deleted`: the server deleted the group (D27).
- *
  *   idle ──trigger──▶ running ──▶ idle | retrying | held | deleted
  *   retrying ──timer or trigger──▶ running
  */
@@ -121,25 +112,23 @@ type Phase =
   | { name: 'held'; reason: 'link' | 'pin' }
   | { name: 'deleted' };
 
-/** How a run ended, before `settle` turns it into the next phase. */
+/**
+ * How a run ended. `quota`: no automatic retry until a deliberate trigger. `again`: new
+ * credentials came while the run used the old ones. `gone`: the group row left this device.
+ */
 type Outcome =
   | { kind: 'done' }
-  /** The group quota refused the push: no automatic retry until a deliberate trigger. */
   | { kind: 'quota' }
   | { kind: 'failed'; problem: SyncProblem }
-  /** Another tab holds the lock. */
   | { kind: 'busy' }
-  /** New credentials came while the run was out with the old ones: run again. */
   | { kind: 'again' }
   | { kind: 'held'; reason: 'link' | 'pin' }
   | { kind: 'deleted' }
-  /** The group row is gone from this device ("leave group"). */
   | { kind: 'gone' };
 
-/** What an error of a run means: a problem, or a case the engine handles on its own. */
 type ErrorKind = SyncProblem | 'link' | 'pin' | 'busy' | 'gone' | 'deleted';
 
-/** API errors in the order they are checked. Any other `http` refusal is `server`. */
+/** In order; any other `http` refusal is `server`. */
 const API_ERROR_KINDS = [
   [(e) => e.kind === 'network', 'network'],
   [(e) => e.kind === 'response', 'response'],
@@ -158,14 +147,14 @@ const STOP_KINDS = {
   gone: 'gone',
 } as const satisfies Record<SyncStop['reason'], ErrorKind>;
 
-/** What an error of a run means. Every error has a meaning: none stops the engine unseen. */
+/** Every error has a meaning: none stops the engine unseen. */
 function classify(err: unknown): ErrorKind {
   if (err instanceof SyncStop) return STOP_KINDS[err.reason];
   if (err instanceof ApiError) return classifyError(err, API_ERROR_KINDS, 'server');
   return isStorageFull(err) ? 'storage' : 'internal';
 }
 
-/** Push failures after which the pull would fail the same way (access, network): no pull. */
+/** Push failures after which the pull would fail the same way. */
 const PULL_FAILS_TOO: readonly ErrorKind[] = [
   'storage',
   'internal',
@@ -178,8 +167,8 @@ const PULL_FAILS_TOO: readonly ErrorKind[] = [
 ];
 
 /**
- * What starts a run. `fresh`: a new reason to try, so the backoff starts again. `unblock`: a
- * deliberate trigger that tries a push the group quota stopped. `notice` is the live stream.
+ * `fresh`: a new reason to try, so the backoff starts again. `unblock`: a deliberate trigger that
+ * tries a push the group quota stopped. `notice` is the live stream.
  */
 const TRIGGERS = {
   start: { fresh: true, unblock: true },
@@ -195,10 +184,7 @@ const TRIGGERS = {
 
 type SyncTrigger = keyof typeof TRIGGERS;
 
-/**
- * Opens the live update stream of a group (D08). The API client's `openGroupStream` fits. The
- * messages end when the server closes the stream and throw when it breaks or `signal` aborts.
- */
+/** `openGroupStream` fits. The messages end when the server closes and throw when it breaks. */
 export type StreamFn = (
   groupId: string,
   auth: { token: string; grant: string | null },
@@ -206,11 +192,9 @@ export type StreamFn = (
 ) => Promise<AsyncIterable<StreamMessage>>;
 
 /**
- * Options of `createSyncEngine`. Everything but `groupId` has a production default. `random`:
- * backoff jitter in [0, 1). `target`: source of `online` and `visibilitychange` (null: none).
- * `reportStatus`: drive the pill (state/sync-status). `recover`: settle a lost rotation or PIN
- * change before the link counts as invalid. `stream: null` pulls on a timer. `afterPull` runs
- * inside the lock and must not throw.
+ * Everything but `groupId` has a production default. `target`: source of `online` and
+ * `visibilitychange` (null: none). `recover` settles a lost rotation or PIN change before the
+ * link counts as invalid. `stream: null` pulls on a timer. `afterPull` must not throw.
  */
 export interface SyncEngineOptions {
   groupId: string;
@@ -230,26 +214,7 @@ export interface SyncEngineOptions {
   onDeleted?: (groupId: string) => Promise<void>;
 }
 
-/**
- * The engine of one group. `start` attaches the triggers and runs once; `stop` detaches them.
- * `requestSync` asks for a run soon: runs asked for during a run collapse into one follow-up run,
- * which `syncNow` waits for.
- */
-export interface SyncEngine {
-  readonly groupId: string;
-  readonly status: Store<EngineStatus>;
-  start(): void;
-  stop(): void;
-  requestSync(trigger?: SyncTrigger): void;
-  syncNow(trigger?: SyncTrigger): Promise<RunResult>;
-  /** Hides the clock notice for good on this device. */
-  dismissClockNotice(): Promise<void>;
-}
-
-/**
- * Delay before retry number `failures` (1 for the first retry): exponential from
- * `BACKOFF_BASE_MS`, capped at `BACKOFF_MAX_MS`, with equal jitter from `random` in [0, 1).
- */
+/** Delay before retry number `failures` (from 1), with jitter from `random` in [0, 1). */
 export function backoffDelay(failures: number, random: () => number = Math.random): number {
   const n = Math.max(1, Math.floor(failures));
   const exp = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(n - 1, 30));
@@ -257,7 +222,7 @@ export function backoffDelay(failures: number, random: () => number = Math.rando
   return Math.round(exp * (1 - BACKOFF_JITTER) + exp * BACKOFF_JITTER * r);
 }
 
-/** A timer slot that holds at most one pending timeout. */
+/** At most one pending timeout. */
 function timerSlot() {
   let id: ReturnType<typeof setTimeout> | undefined;
   return {
@@ -278,15 +243,11 @@ function timerSlot() {
   };
 }
 
-/**
- * Runs one at a time: a call during a run gets one follow-up run, shared by every call made
- * meanwhile. The follow-up starts with `again`, once the run in flight has ended.
- */
+/** One run at a time: calls during a run share one follow-up run, started with `again`. */
 function runQueue<T>(run: () => Promise<T>) {
   let current: Promise<T> | null = null;
   let next: Promise<T> | null = null;
   return {
-    /** The run in flight or the follow-up run, or null. */
     busy: () => next ?? current,
     call(again: () => Promise<T>): Promise<T> {
       if (next !== null) return next;
@@ -307,10 +268,8 @@ function runQueue<T>(run: () => Promise<T>) {
 }
 
 /**
- * Watches the outbox of a group: `onChange` gets the rows waiting for a push, and whether a new
- * waiting row came. Only the keys of the outbox are read, and the rows that are new since the
- * last look: a whole import can sit in the outbox while it is pushed, and this runs on every
- * change.
+ * Tells the waiting count, and whether a new waiting row came. Reads only the outbox keys and the
+ * rows new since the last look: a whole import can sit in the outbox while it is pushed.
  */
 function watchOutbox(
   db: BalanceDb,
@@ -331,18 +290,16 @@ function watchOutbox(
         waiting,
         added.some((row) => row !== undefined && isWaiting(row)),
       ),
-    // The live query ends; runs from other triggers still work.
+    // Runs from other triggers still work.
     error: () => undefined,
   });
 }
 
-/** Makes the sync engine for one group. */
-export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
-  return new GroupSync(options);
-}
-
-/** The engine of one group: its phase, its triggers and timers, and its live stream. */
-class GroupSync implements SyncEngine {
+/**
+ * The engine of one group. Runs asked for during a run collapse into one follow-up run, which
+ * `syncNow` waits for.
+ */
+export class SyncEngine {
   readonly groupId: string;
   readonly status: Store<EngineStatus>;
   private readonly db: BalanceDb;
@@ -364,21 +321,17 @@ class GroupSync implements SyncEngine {
   /** The group quota refused the push: no more pushes until a deliberate trigger. */
   private pushBlocked = false;
   private clockNoticeChecked = false;
-  /** The token and PIN grant of the current run, read from the group row. */
   private auth: { token: string; grant: string | null } = { token: '', grant: null };
   private readonly runs = runQueue(() => this.run());
   private readonly retryTimer = timerSlot();
   private periodicTimer: ReturnType<typeof setInterval> | undefined;
-  /** Clean-ups of the triggers `start` attached. */
   private readonly cleanups: (() => void)[] = [];
 
-  // The live stream (D08). `conn` is the connection open or opening; `closed` marks one that
-  // this engine ended itself.
+  // The live stream (D08). `closed` marks a connection this engine ended itself.
   private conn: { abort: AbortController; closed: boolean } | null = null;
   private readonly reconnectTimer = timerSlot();
-  /** Streams in a row that failed or ended before `STREAM_STABLE_MS`. */
+  /** Streams in a row that ended before `STREAM_STABLE_MS`. */
   private streamFailures = 0;
-  /** Highest head seq the open stream announced, and whether a pull for it is under way. */
   private noticeHead = 0;
   private noticePulling = false;
 
@@ -425,7 +378,6 @@ class GroupSync implements SyncEngine {
     if (this.report && p.error !== undefined) setSyncError(p.error);
   }
 
-  /** Moves to `next`: the status follows, a planned retry ends, and a held engine detaches. */
   private enter(next: Phase, facts: Partial<EngineStatus> = {}): void {
     this.retryTimer.clear();
     this.phase = next;
@@ -443,7 +395,6 @@ class GroupSync implements SyncEngine {
     if (next.name === 'held') this.detach();
   }
 
-  /** Plans the next automatic run after `delay`. Retries never stop while the engine runs. */
   private retryIn(delay: number, facts: Partial<EngineStatus> = {}): void {
     this.enter(
       this.stopped ? { name: 'idle' } : { name: 'retrying', at: this.now() + delay },
@@ -451,7 +402,6 @@ class GroupSync implements SyncEngine {
     );
   }
 
-  /** The next phase after a run, and the run's result. */
   private async settle(outcome: Outcome): Promise<RunResult> {
     switch (outcome.kind) {
       case 'done':
@@ -459,7 +409,6 @@ class GroupSync implements SyncEngine {
         this.enter({ name: 'idle' }, { failures: 0, problem: null, error: false });
         return 'done';
       case 'quota':
-        // The group stays full until a member frees space: no automatic retry. Data stays here.
         this.pushBlocked = true;
         this.enter({ name: 'idle' }, { problem: 'quota', error: true });
         return 'failed';
@@ -481,7 +430,6 @@ class GroupSync implements SyncEngine {
         this.enter({ name: 'held', reason: outcome.reason }, { error: true, problem: null });
         return 'link-invalid';
       case 'deleted':
-        // The group is gone for good (D27, O3). Stop, then forget it on this device.
         this.enter({ name: 'deleted' }, { error: false, problem: null });
         this.stop();
         await this.onDeleted(this.groupId).catch(() => undefined);
@@ -494,29 +442,23 @@ class GroupSync implements SyncEngine {
   }
 
   /**
-   * The link or PIN was refused. This device may have stored a new pair while the run was out
-   * with the old one, or a rotation or PIN change of this device went through with its answer
-   * lost (the saved new pair works then): both run again. Else the engine is held.
+   * A refused link or PIN runs again when this device stored a new pair meanwhile, or when its own
+   * rotation or PIN change went through with the answer lost (`recover`). Else the engine is held.
    */
-  private async refused(reason: 'link' | 'pin'): Promise<Outcome> {
+  private async outcomeOf(err: unknown): Promise<Outcome> {
+    const kind = classify(err);
+    if (kind === 'busy' || kind === 'deleted' || kind === 'gone') return { kind };
+    if (kind !== 'link' && kind !== 'pin') return { kind: 'failed', problem: kind };
     const { auth, groupId } = this;
     const row = await this.db.groups.get(groupId);
     const moved =
       row !== undefined && (row.token !== auth.token || (row.grant ?? null) !== auth.grant);
     if (moved || (await this.recover(groupId).catch(() => false))) return { kind: 'again' };
-    return { kind: 'held', reason };
-  }
-
-  private async outcomeOf(err: unknown): Promise<Outcome> {
-    const kind = classify(err);
-    if (kind === 'link' || kind === 'pin') return this.refused(kind);
-    if (kind === 'busy' || kind === 'deleted' || kind === 'gone') return { kind };
-    return { kind: 'failed', problem: kind };
+    return { kind: 'held', reason: kind };
   }
 
   /**
-   * Push then pull, under the lock. A push the quota or a full server refused is noted. Any other
-   * push failure still pulls, unless the pull would fail the same way, and is then thrown: one
+   * A push failure still pulls unless the pull would fail the same way, and is thrown after: one
    * event the server refuses never stops this device from reading the group.
    */
   private async pushThenPull(renew: () => Promise<void>, waiting: number): Promise<Outcome> {
@@ -528,17 +470,15 @@ class GroupSync implements SyncEngine {
       try {
         await pushOutbox(db, groupId, auth.token, this.push, renew, summary);
       } catch (err) {
-        // A full group or server refuses pushes only. Reads still work, so pull anyway.
         const reason = err instanceof SyncStop ? err.reason : null;
         if (reason === 'quota' || reason === 'instance_full') full = reason;
         else if (PULL_FAILS_TOO.includes(classify(err))) throw err;
         else pushFailure = { error: err };
       }
     }
-    const limit = this.options.pullLimit ?? PULL_PAGE_LIMIT;
+    const limit = this.options.pullLimit ?? MAX_PULL_LIMIT;
     await pullToHead(db, groupId, auth.token, this.pull, limit, renew);
     await this.options.afterPull?.({ db, groupId, auth });
-    // Show the clock notice once: not again after it was dismissed on this device.
     if (summary.clockAhead && !this.clockNoticeChecked) {
       this.clockNoticeChecked = true;
       if ((await db.meta.get(CLOCK_NOTICE_KEY)) === undefined) this.patch({ clockAhead: true });
@@ -549,7 +489,6 @@ class GroupSync implements SyncEngine {
     return { kind: 'done' };
   }
 
-  /** One run, from the group row to the phase it leaves. */
   private async run(): Promise<RunResult> {
     if (this.stopped) return 'stopped';
     if (this.phase.name === 'held') {
@@ -589,7 +528,7 @@ class GroupSync implements SyncEngine {
   requestSync(trigger: SyncTrigger = 'manual'): void {
     if (this.stopped) return;
     if (trigger === 'periodic' && this.status.get().failures > 0) return;
-    // Every run error is counted in the status by the run itself. Never log event data.
+    // The run counts its errors in the status. Never log event data.
     this.syncNow(trigger).catch(() => undefined);
   }
 
@@ -597,7 +536,6 @@ class GroupSync implements SyncEngine {
     return this.target?.document?.visibilityState !== 'hidden';
   }
 
-  /** The pull timer runs while the tab is visible and the stream is not open. */
   private setPeriodic(): void {
     clearInterval(this.periodicTimer);
     this.periodicTimer = undefined;
@@ -607,7 +545,7 @@ class GroupSync implements SyncEngine {
     }
   }
 
-  /** Opens the stream when it is wanted (sync runs, visible, online, with access), else closes it. */
+  /** The stream is wanted while sync runs, visible, online and with access. */
   private updateStream(): void {
     const wanted =
       this.started &&
@@ -621,7 +559,6 @@ class GroupSync implements SyncEngine {
       this.closeStream();
       this.setPeriodic();
     } else if (this.conn === null && !this.reconnectTimer.armed) {
-      // `connect` catches every failure of the stream and plans the next connection.
       this.connect(this.openStream).catch(() => undefined);
     }
   }
@@ -640,10 +577,7 @@ class GroupSync implements SyncEngine {
     return (await this.db.groups.get(this.groupId))?.cursor_seq;
   }
 
-  /**
-   * Pulls once for a burst of head notices. It waits for the run in flight, which may already
-   * pull to that head, and pulls only while the cursor is below the newest notice.
-   */
+  /** One pull for a burst of head notices, after the run in flight (which may reach the head). */
   private async pullForNotices(): Promise<void> {
     for (;;) {
       for (let busy = this.runs.busy(); busy !== null; busy = this.runs.busy()) {
@@ -652,7 +586,6 @@ class GroupSync implements SyncEngine {
       const before = await this.cursor();
       if (this.stopped || before === undefined || before >= this.noticeHead) return;
       const wanted = this.noticeHead;
-      // A failed run retries with backoff. A new notice starts again.
       if ((await this.syncNow('notice').catch(() => 'failed')) !== 'done') return;
       if (((await this.cursor()) ?? 0) < wanted) return;
     }
@@ -664,14 +597,12 @@ class GroupSync implements SyncEngine {
     if (this.noticePulling) return;
     this.noticePulling = true;
     this.pullForNotices()
-      // A pull that fails was counted by its run; the next notice tries again.
       .catch(() => undefined)
       .finally(() => {
         this.noticePulling = false;
       });
   }
 
-  /** The stream is open: pull the timer off, and send what waits after failed streams. */
   private onReady(): void {
     this.noticeHead = 0;
     this.patch({ live: true });
@@ -680,12 +611,7 @@ class GroupSync implements SyncEngine {
     if (this.streamFailures > 0) this.requestSync('notice');
   }
 
-  /**
-   * One stream connection. It pulls on each new head. When it ends or fails it plans the next
-   * connection: after the server retry hint, with backoff when streams keep failing, and after
-   * `Retry-After` for a 429. A stream that ended, or a 401, 403 or 410, also starts a pull: the
-   * pull catches up and finds out why.
-   */
+  /** One stream connection; it pulls on each new head. */
   private async connect(open: StreamFn): Promise<void> {
     const me = { abort: new AbortController(), closed: false };
     this.conn = me;
@@ -726,7 +652,10 @@ class GroupSync implements SyncEngine {
     this.reconnect(openedAt, retryMs, refusal);
   }
 
-  /** A stream ended or failed: pull when that may say why, and plan the next connection. */
+  /**
+   * Next connection after the retry hint, `Retry-After` (429), and backoff while streams keep
+   * failing. A stream that ended, or a 401, 403 or 410, also pulls: the pull finds out why.
+   */
   private reconnect(openedAt: number | null, retryMs: number, refusal: ApiError | null): void {
     this.patch({ live: false });
     this.setPeriodic();
@@ -744,7 +673,6 @@ class GroupSync implements SyncEngine {
     this.reconnectTimer.set(wait, () => this.updateStream());
   }
 
-  /** Ends the triggers, the timers and the stream: for a held or stopped engine. */
   private detach(): void {
     this.closeStream();
     this.retryTimer.clear();
@@ -754,7 +682,6 @@ class GroupSync implements SyncEngine {
     this.patch({ nextRetryAt: null });
   }
 
-  /** Browser events: a hidden tab or a device offline closes the stream. */
   private readonly onWindow = {
     online: () => {
       this.requestSync('online');
@@ -801,28 +728,23 @@ class GroupSync implements SyncEngine {
     if (this.report) setSyncing(false);
   }
 
+  /** Hides the clock notice for good on this device. */
   async dismissClockNotice(): Promise<void> {
     this.patch({ clockAhead: false });
     await this.db.meta.put({ key: CLOCK_NOTICE_KEY, value: true });
   }
 }
 
-/** Work done under the lock. Call `renew` before each slow step (network call). */
+/** `renew` goes before each slow step (network call). */
 type LockedWork<T> = (renew: () => Promise<void>) => Promise<T>;
-
-/** Outcome of a lock attempt: the work ran, or another holder had the lock. */
 type LockOutcome<T> = { acquired: true; value: T } | { acquired: false };
-
-/** Mutual exclusion for the sync of one group across tabs and engine instances. */
+/** Runs `work` if the lock is free now; never waits for another holder. */
 interface GroupLock {
-  /** Runs `work` if the lock is free now. Never waits for another holder. */
   run<T>(work: LockedWork<T>): Promise<LockOutcome<T>>;
 }
-
-/** Which lock to use: Web Locks when the browser has them, else an IndexedDB lease. */
+/** `auto`: Web Locks when the browser has them, else an IndexedDB lease. */
 type LockMode = 'auto' | 'web' | 'lease';
 
-/** The lease row of a `meta` value, or undefined. */
 function leaseOf(value: unknown): { owner: string; expires: number } | undefined {
   return isRecord(value) && typeof value.owner === 'string' && typeof value.expires === 'number'
     ? { owner: value.owner, expires: value.expires }
@@ -830,10 +752,9 @@ function leaseOf(value: unknown): { owner: string; expires: number } | undefined
 }
 
 /**
- * Lock for one group. Web Locks are released by the browser when a tab dies. The fallback is a
- * lease row in `meta` written in a transaction; a dead tab's lease expires after
- * `LOCK_LEASE_MS`. Correctness never depends on the lock (push is idempotent, pulls check the
- * cursor in their transaction); it only stops two tabs from sending the same events.
+ * The sync lock of one group across tabs. Correctness never depends on it (push is idempotent,
+ * pulls check the cursor in their transaction); it only stops two tabs sending the same events.
+ * A dead tab's lease expires after `LOCK_LEASE_MS`.
  */
 export function createGroupLock(
   db: BalanceDb,

@@ -4,23 +4,12 @@
   "balance-money-refund": ["balance", "money", "refund"],
   "fx-payment-budget": ["fx", "payment", "budget", "preset", "roster", "summary"],
   "recurrence-suggest": ["recurrence", "suggest"],
-  "projection-apply": ["projection/apply", "projection/stamp", "projection/project"],
+  "projection-apply": ["projection/apply", "projection/project"],
   "projection-invariants": [
     "projection/invariants",
-    "projection/state-invariants",
     "projection/state",
-    "projection/rate-claims",
-    "projection/errors",
-    "projection/records",
-    "projection/history"
+    "projection/rates",
+    "projection/errors"
   ],
-  "projection-draft": [
-    "projection/draft",
-    "projection/indexes",
-    "projection/rollback",
-    "projection/confirm-rates",
-    "projection/pending",
-    "projection/category-rules",
-    "projection/constants"
-  ]
+  "projection-draft": ["projection/draft", "projection/rollback"]
 }

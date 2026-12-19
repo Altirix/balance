@@ -14,7 +14,8 @@ import {
 } from '../config';
 import { createDbClient, type Database } from '../db/client';
 import { envReader } from '../env';
-import { createGroupWithEvents, EventsRejectedError, GroupExistsError } from '../db/event-store';
+import { createGroupWithEvents, EventsRejectedError } from '../db/event-store';
+import { Refusal } from '../http/errors';
 import { deleteGroupByOperator, finishGroupPurge } from '../db/group-delete';
 import { readCurrentDemo, removeDemoGroup, resetDemoGroup } from '../demo/reset';
 import { localDate } from '../local-date';
@@ -500,7 +501,7 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
       await deps.stderr('Refused: the first events were not accepted. No group was made.\n');
       return EXIT.usage;
     }
-    if (err instanceof GroupExistsError) {
+    if (err instanceof Refusal && err.code === 'group_exists') {
       await deps.stderr('Refused: the group could not be stored. Try again.\n');
       return EXIT.failed;
     }

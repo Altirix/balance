@@ -18,7 +18,7 @@ import { ClientEvent, MemberPeriod, newId, type EntityType } from '@balance/sche
 import { z } from 'zod/mini';
 import { getDb, type BalanceDb } from '../../db/store';
 import { dateInZone, buildEnvelope, type EventAuthor } from '../../group/events';
-import { queueOutbox } from '../../group/local';
+import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { queueEvent, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
@@ -501,7 +501,8 @@ export async function submitBatchRollback(
   );
   if (prepared.steps.length > 0) {
     const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
-    await queueOutbox(db, who.groupId, batchRollbackEvents(author, prepared).slice(1));
+    await appendToOutbox(db, who.groupId, batchRollbackEvents(author, prepared).slice(1));
+    await refreshPendingCount(db);
   }
   return sent;
 }
@@ -568,11 +569,12 @@ export async function submitRemoval(
   const sent = await sendUndo(who, first, db);
   if (rest.length > 0) {
     const author = { groupId: who.groupId, deviceId: sent.device_id, authorMemberId: who.memberId };
-    await queueOutbox(
+    await appendToOutbox(
       db,
       who.groupId,
       rest.map((body) => undoEvent(author, body)),
     );
+    await refreshPendingCount(db);
   }
   return sent;
 }

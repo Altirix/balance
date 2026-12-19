@@ -3,7 +3,8 @@ import { vi } from 'vitest';
 import { BalanceDb, groupRange, type OutboxRow } from '../../src/db/store';
 import { buildCreateGroupEvents } from '../../src/group/events';
 import { saveGroup, toStoredEvent } from '../../src/group/local';
-import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from '../../src/sync/engine';
+import { SyncEngine, type SyncEngineOptions } from '../../src/sync/engine';
+import { appendToOutbox } from '../../src/sync/outbox';
 import { FakeServer } from './fake-server';
 
 /** A valid canonical group token for tests. */
@@ -213,17 +214,7 @@ export async function makeDevice(
 
 /** Writes an outbox row the way the command layer does: `pending`, next local order. */
 export async function queue(db: BalanceDb, event: ClientEvent): Promise<void> {
-  await db.transaction('rw', ['outbox'], async (tx) => {
-    const last = await tx.outbox.last('[group_id+local_order]', groupRange(event.group_id));
-    await tx.outbox.add({
-      id: event.id,
-      group_id: event.group_id,
-      local_order: (last?.local_order ?? 0) + 1,
-      state: 'pending',
-      error: null,
-      event,
-    });
-  });
+  await appendToOutbox(db, event.group_id, [event]);
 }
 
 /** Outbox rows of a database in local order. */
@@ -242,7 +233,7 @@ export function engineFor(
   device: Device,
   extra: Partial<SyncEngineOptions> = {},
 ): SyncEngine {
-  const engine = createSyncEngine({
+  const engine = new SyncEngine({
     groupId: w.groupId,
     db: device.db,
     target: null,

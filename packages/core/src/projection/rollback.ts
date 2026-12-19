@@ -1,33 +1,34 @@
-import { at, isRecord } from '../lookup';
 import {
   NON_ROLLBACK_ENTITY_TYPES,
   EventId,
   type EntityRolledBackPayload,
   type EntityType,
   type RollbackEntityType,
+  type StoredEvent,
 } from '@balance/schema';
 import { toBalances, type Balances } from '../balance';
+import { at, isRecord, ownEntry } from '../lookup';
 import { refundLinkViolations } from '../refund/rules';
-import { applyResolved } from './apply/index';
-import { findRollbackTarget } from './apply/rollback';
-import { ROLLBACK_PREVIEW_EVENT_ID } from './constants';
+import { applyResolved, findRollbackTarget } from './apply';
 import { Draft } from './draft';
 import { ProjectionError } from './errors';
-import { recordContent, revisionsOf } from './history';
-import { findEntityType, getRecord } from './records';
-import type {
-  AppliedEvent,
-  EntityRecord,
-  ExpenseRecord,
-  ProjectionState,
-  Revision,
-  SettlementRecord,
+import { project } from './project';
+import {
+  findEntityType,
+  getRecord,
+  type AppliedEvent,
+  type EntityRecord,
+  type EntityRef,
+  type ExpenseRecord,
+  type ProjectionState,
+  type RecordMeta,
+  type Revision,
 } from './state';
 
-/**
- * The event to roll back to: an event from the activity log, confirmed (`StoredEvent`) or
- * pending (`ClientEvent`). Only these fields are read.
- */
+/** A valid UUIDv7 that no client makes (the random part is zero), for a preview's record. */
+const ROLLBACK_PREVIEW_EVENT_ID = '00000000-0000-7000-8000-000000000000';
+
+/** The event to roll back to: a confirmed or pending event of the activity log. */
 export interface RollbackTarget {
   readonly id: string;
   readonly entity_type: EntityType;
@@ -35,30 +36,26 @@ export interface RollbackTarget {
 }
 
 /**
- * Why a target cannot be rolled back to. The UI hides or disables the Rollback action.
- * - `NOT_ROLLBACKABLE`: the entity type has its own undo (`batch`: use `batch.rolled_back`).
- * - `UNKNOWN_ENTITY`: no such entity in this state.
- * - `TARGET_NOT_FOUND`: the event did not make a version of this entity in this state (I16):
- *   another entity's event, a version that a `batch.rolled_back` made, an event of an
- *   uncommitted batch, or a pending event that is not layered on this state.
+ * Why a target cannot be rolled back to; the UI hides or disables the action.
+ * - `NOT_ROLLBACKABLE`: a `batch`, which has `batch.rolled_back`.
+ * - `TARGET_NOT_FOUND`: the event made no direct version of this entity in this state (I16).
  * - `NO_CHANGE`: the entity already has the content of the target version.
- * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now, for
- *   example it brings back a refund over what is left, or deletes an expense with refunds.
+ * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now.
  */
 export type RollbackBlockReason =
   'NOT_ROLLBACKABLE' | 'UNKNOWN_ENTITY' | 'TARGET_NOT_FOUND' | 'NO_CHANGE' | 'REFUND_RULES';
 
-/** Body of the `entity.rolled_back` event to send. The outbox adds the envelope (ID, author). */
+/** Body of the `entity.rolled_back` event to send. The outbox adds the envelope. */
 export interface RollbackEventBody {
   readonly type: 'entity.rolled_back';
   readonly entity_type: RollbackEntityType;
   readonly entity_id: string;
-  /** Current version of the entity in the given state (D07: a later change makes a conflict). */
+  /** Current version (D07: a later change makes a conflict). */
   readonly base_version: number;
   readonly payload: EntityRolledBackPayload;
 }
 
-/** One field that the rollback changes. `field` is a payload field or a status field. */
+/** One payload or status field that the rollback changes. */
 export interface FieldChange {
   readonly field: string;
   readonly before: unknown;
@@ -70,30 +67,23 @@ export interface RollbackPreview {
   readonly entityType: RollbackEntityType;
   readonly entityId: string;
   readonly targetEventId: string;
-  /** Version that the target event made. */
   readonly targetVersion: number;
-  /** Current record. */
   readonly before: EntityRecord;
-  /** Record after the rollback, as the projection will hold it (version is current plus 1). */
+  /** The record as the projection will hold it. */
   readonly after: EntityRecord;
-  /** Changed fields, payload fields first (in payload order), then status fields. */
+  /** Payload fields first (in payload order), then status fields. */
   readonly changes: readonly FieldChange[];
-  /**
-   * Change of each member balance in base minor units, only members whose balance changes, in
-   * member ID order. Sums to 0. Empty for entities that do not count in balances.
-   */
+  /** Change of each member balance that changes, in base minor units, by member ID. */
   readonly balanceEffect: Balances;
 }
 
-/** A rollback that can be sent: the event body and its preview. */
 export interface RollbackPlan {
   readonly event: RollbackEventBody;
   readonly preview: RollbackPreview;
 }
 
-/** Options for `planRollback`. */
 export interface RollbackPlanOptions {
-  /** ID of the event the caller will send. The preview record then matches the state exactly. */
+  /** ID of the event the caller will send, so the preview record matches exactly. */
   readonly eventId?: string;
 }
 
@@ -103,7 +93,7 @@ function isRollbackType(type: EntityType): type is RollbackEntityType {
   return !NON_ROLLBACK.has(type);
 }
 
-/** Structural equality of plain JSON values (records hold only JSON values). */
+/** Equality of plain JSON values. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
@@ -146,13 +136,7 @@ function locate(
   return { ok: true, type, record, revision };
 }
 
-/**
- * Why rolling back to `target` is not possible, or null when it is. Cheap (amortised O(1) per
- * call on one state), so the activity log can call it for every entry.
- * What can never be rolled back: a `batch` (use `batch.rolled_back`), a version that another
- * entity's event made, and a group delete (D27), which erases the log and is not an event.
- * Rollback never erases the log (D05): a rollback is itself an event and can be rolled back.
- */
+/** Why rolling back to `target` is not possible, or null. Amortised O(1) per log entry. */
 export function rollbackBlockReason(
   state: ProjectionState,
   target: RollbackTarget,
@@ -161,45 +145,28 @@ export function rollbackBlockReason(
   return found.ok ? null : found.reason;
 }
 
-function addLines(
-  out: Map<string, bigint>,
-  lines: readonly { member_id: string; base_amount: number }[],
-  sign: bigint,
-) {
-  for (const l of lines)
-    out.set(l.member_id, (out.get(l.member_id) ?? 0n) + sign * BigInt(l.base_amount));
-}
-
-/** Adds `sign` times the balance contribution of one record (04 Algorithms section 5.1). */
-function addContribution(
-  out: Map<string, bigint>,
-  type: RollbackEntityType,
-  record: EntityRecord,
-  sign: bigint,
-): void {
-  if (type === 'expense') {
-    const expense = record as ExpenseRecord;
-    if (expense.deleted) return;
-    addLines(out, expense.data.payers, sign);
-    addLines(out, expense.data.shares, -sign);
-  } else if (type === 'settlement') {
-    const settlement = record as SettlementRecord;
-    if (settlement.deleted) return;
-    const { from_member_id, to_member_id, base_amount } = settlement.data;
-    addLines(out, [{ member_id: from_member_id, base_amount }], sign);
-    addLines(out, [{ member_id: to_member_id, base_amount }], -sign);
-  }
-}
-
-function balanceEffect(
-  type: RollbackEntityType,
-  before: EntityRecord,
-  after: EntityRecord,
-): Balances {
+/** How the balances of `after` differ from `before` through entity `id` (section 5.1). */
+function balanceEffect(before: ProjectionState, after: ProjectionState, id: string): Balances {
   const totals = new Map<string, bigint>();
-  addContribution(totals, type, after, 1n);
-  addContribution(totals, type, before, -1n);
-  for (const [id, value] of totals) if (value === 0n) totals.delete(id);
+  const add = (member: string, amount: number, sign: bigint) =>
+    totals.set(member, (totals.get(member) ?? 0n) + sign * BigInt(amount));
+  for (const [state, sign] of [
+    [after, 1n],
+    [before, -1n],
+  ] as const) {
+    const expense = ownEntry(state.expenses, id);
+    if (expense !== undefined && !expense.deleted) {
+      for (const p of expense.data.payers) add(p.member_id, p.base_amount, sign);
+      for (const s of expense.data.shares) add(s.member_id, s.base_amount, -sign);
+    }
+    const settlement = ownEntry(state.settlements, id);
+    if (settlement !== undefined && !settlement.deleted) {
+      const { from_member_id, to_member_id, base_amount } = settlement.data;
+      add(from_member_id, base_amount, sign);
+      add(to_member_id, base_amount, -sign);
+    }
+  }
+  for (const [member, value] of totals) if (value === 0n) totals.delete(member);
   return toBalances(totals);
 }
 
@@ -229,14 +196,9 @@ function fieldChanges(before: EntityRecord, after: EntityRecord): FieldChange[] 
 }
 
 /**
- * Builds the `entity.rolled_back` event that restores the entity to the version that `target`
- * made (D05), with a preview for the confirm step. Works on a confirmed state and on an
- * optimistic state with pending events (`applyPending`), and targets may be pending events.
- * The preview comes from the real reducer on a private draft, so it equals what the projection
- * will do if no other change of the entity arrives first. If one does, the server marks the
- * rollback as a conflict and the higher seq wins (D07). Throws `ROLLBACK_TARGET_INVALID` with
- * the `RollbackBlockReason` in the message when `rollbackBlockReason` is not null.
- * Never changes `state`. Cost: one copy of the record map of the entity type.
+ * Builds the `entity.rolled_back` event that restores the version `target` made (D05), with a
+ * preview from the real reducer on a private draft. Works on an optimistic state too. Throws
+ * `ROLLBACK_TARGET_INVALID` with the `RollbackBlockReason` when there is one.
  */
 export function planRollback(
   state: ProjectionState,
@@ -263,7 +225,6 @@ export function planRollback(
     id: options.eventId ?? ROLLBACK_PREVIEW_EVENT_ID,
     group_id: state.groupId ?? state.group?.id ?? '',
     batch_id: null,
-    // A preview has no author: the reducer reads the author only to group an import batch.
     author_kind: 'system',
     author_member_id: null,
     device_id: '',
@@ -271,7 +232,6 @@ export function planRollback(
     entity_version: record.version + 1,
     conflict: false,
   };
-  // The draft copies what it writes, so `state` stays as it is and the draft is dropped.
   const draft = new Draft(state);
   applyResolved(draft, applied);
   const after = getRecord(draft, type, target.entity_id);
@@ -288,15 +248,14 @@ export function planRollback(
       before: record,
       after,
       changes: fieldChanges(record, after),
-      balanceEffect: balanceEffect(type, record, after),
+      balanceEffect: balanceEffect(state, draft, target.entity_id),
     },
   };
 }
 
 /**
- * The event to roll back to for a one-step undo of the current version: the newest earlier
- * direct version with other content. It undoes a delete (the version before it), an edit, or
- * a conflicting change ("Restore other version", D07). Null when there is none.
+ * The target of a one-step undo: the newest earlier direct version with other content. Undoes a
+ * delete, an edit, or a conflicting change ("Restore other version", D07).
  */
 export function undoTarget(state: ProjectionState, entityId: string): RollbackTarget | null {
   const revisions = revisionsOf(state, entityId);
@@ -312,4 +271,51 @@ export function undoTarget(state: ProjectionState, entityId: string): RollbackTa
     }
   }
   return null;
+}
+
+export function revisionsOf(state: ProjectionState, entityId: string): readonly Revision[] {
+  return ownEntry(state.history, entityId) ?? [];
+}
+
+/** Every version of one entity from the log, oldest first (F08 activity log). */
+export function entityHistory(
+  events: readonly StoredEvent[],
+  entityId: string,
+): readonly Revision[] {
+  return revisionsOf(project(events), entityId);
+}
+
+export function entityAtVersion(
+  events: readonly StoredEvent[],
+  entityId: string,
+  version: number,
+): EntityRecord | undefined {
+  return entityHistory(events, entityId).find((r) => r.record.version === version)?.record;
+}
+
+const META_KEYS = [
+  'id',
+  'version',
+  'lastSeq',
+  'lastEventId',
+  'conflict',
+  'batchId',
+] as const satisfies readonly (keyof RecordMeta)[];
+
+/** Record without the meta fields: what a rollback restores and what a diff compares. */
+export function recordContent(record: EntityRecord): Omit<EntityRecord, keyof RecordMeta> {
+  const content = { ...record };
+  for (const key of META_KEYS) Reflect.deleteProperty(content, key);
+  return content;
+}
+
+/** Entities of a batch that changed after the commit, to list before a rollback. */
+export function entitiesEditedAfterBatch(state: ProjectionState, batchId: string): EntityRef[] {
+  const batch = ownEntry(state.batches, batchId);
+  if (batch === undefined) return [];
+  const committed = batch.committedSeq;
+  const isAfter = (seq: number | null) => seq === null || (committed !== null && seq > committed);
+  return batch.entities.filter((ref) =>
+    revisionsOf(state, ref.id).some((r) => r.direct && isAfter(r.record.lastSeq)),
+  );
 }

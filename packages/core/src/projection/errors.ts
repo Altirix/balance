@@ -1,14 +1,6 @@
 /**
- * Invariant IDs from the data model invariants table (section 7), plus SHARES_MATCH_SPLIT:
- * the stored shares equal what the split method gives (04 Algorithms sections 2 and 3), and
- * BASE_MATCHES_RATE: the base amounts follow from the stored rate (04 Algorithms section 4.3),
- * and RATE_DATE_IN_WINDOW: the rate date of a rate confirmation is the entity date or an earlier
- * day within the look-back window (04 Algorithms section 4.5). I21 is the open receipt rule:
- * an item split whose assignment is not complete has shares equal to its payer lines. I22 is
- * the budget rule: one budget for each scope, and the scope of a budget never changes. I24 is the
- * receipt position rule: every line position names a kept receipt picture, inside its bounds.
- * I25 is the category rule: a custom category never takes the ID of a default category. I27 is
- * the sub-category rule: one level only (D37). I29 is the refund link rule (`refund/rules.ts`).
+ * Invariant IDs of the data model (section 7), plus three rules of 04 Algorithms:
+ * SHARES_MATCH_SPLIT (sections 2, 3), BASE_MATCHES_RATE (4.3) and RATE_DATE_IN_WINDOW (4.5).
  */
 export type InvariantId =
   | 'I04'
@@ -33,7 +25,6 @@ export type InvariantId =
   | 'BASE_MATCHES_RATE'
   | 'RATE_DATE_IN_WINDOW';
 
-/** One failed invariant check. */
 export interface InvariantViolation {
   readonly invariant: InvariantId;
   readonly message: string;
@@ -57,22 +48,20 @@ export type ProjectionErrorCode =
 
 /** Error thrown when an event cannot apply. The input state is never changed. */
 export class ProjectionError extends Error {
-  readonly code: ProjectionErrorCode;
-  readonly eventId: string | null;
-  readonly violations: readonly InvariantViolation[];
-
   constructor(
-    code: ProjectionErrorCode,
+    readonly code: ProjectionErrorCode,
     message: string,
-    eventId: string | null = null,
-    violations: readonly InvariantViolation[] = [],
+    readonly eventId: string | null = null,
+    readonly violations: readonly InvariantViolation[] = [],
   ) {
     super(`${code}: ${message}`);
     this.name = 'ProjectionError';
-    this.code = code;
-    this.eventId = eventId;
-    this.violations = violations;
   }
+}
+
+/** Throws a `ProjectionError` for `event`. */
+export function fail(code: ProjectionErrorCode, message: string, event: { id: string }): never {
+  throw new ProjectionError(code, message, event.id);
 }
 
 /** Throws `INVARIANT_VIOLATION` when the list is not empty. */
@@ -84,4 +73,11 @@ export function throwIfViolations(
     const text = violations.map((v) => `${v.invariant} ${v.message}`).join('; ');
     throw new ProjectionError('INVARIANT_VIOLATION', text, eventId, violations);
   }
+}
+
+/** Throws `INVARIANT_VIOLATION` for one broken invariant. */
+export function violate(invariant: InvariantId, message: string, event: { id: string }): never {
+  throw new ProjectionError('INVARIANT_VIOLATION', `${invariant} ${message}`, event.id, [
+    { invariant, message },
+  ]);
 }

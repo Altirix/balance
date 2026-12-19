@@ -1,26 +1,18 @@
+import { isRecord } from '@balance/core';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod/mini';
-import type { MigrationFile } from './files';
 
-/**
- * One database connection: a node-postgres client taken from the pool, or a PGlite instance.
- * All statements of one run go through it, so the transaction and its lock hold for all of them.
- */
+/** One connection, so the transaction and its lock hold for a run. */
 export interface SqlConnection {
   query(text: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
 }
 
-/**
- * Key of the advisory lock that serialises migration runs. The API, the worker, and the
- * one-shot `migrate` job can all start at the same moment. Only one of them migrates; the
- * others wait, then find nothing left to do. Other keys: 7_340_011 (group create) and
- * 7_340_012 (demo group).
- */
-export const MIGRATION_LOCK_KEY = 7_340_013;
+/** Other keys: 7_340_011 (group create) and 7_340_012 (demo group). */
+const MIGRATION_LOCK_KEY = 7_340_013;
 
-/**
- * Schema and table of the applied migrations. The names and columns are the ones of the
- * drizzle-orm migrator, so a database migrated by either tool reads the same.
- */
+/** drizzle-orm's table, so either tool reads the same state. */
 const MIGRATIONS_TABLE = '"drizzle"."__drizzle_migrations"';
 
 interface AppliedMigration {
@@ -29,33 +21,19 @@ interface AppliedMigration {
   createdAt: number;
 }
 
-/** What a run did, or what a status check found. */
+/** Safe to log. */
 export interface MigrationReport {
-  /** Tags of the migrations that the database had before the run, in order. */
   applied: string[];
-  /** Tags applied by this run (status checks: the ones that a run would apply). */
   pending: string[];
-  /** Findings that do not stop the run but that the operator should fix. Safe to log. */
   warnings: string[];
 }
 
-/**
- * The database and the migration files disagree. Nothing was changed. The message names
- * migration tags and counts only, never SQL or data, so it is safe to log.
- */
+/** The message holds tags and counts only. */
 export class MigrationStateError extends Error {
   override name = 'MigrationStateError';
 }
 
-/**
- * Compares the migrations table with the files. The table must be an exact prefix of the
- * files: the same hash and `when`, in the same order. The rest of the files are pending.
- *
- * | Finding | Meaning |
- * |---|---|
- * | More rows than files | The database was migrated by a newer release. Running older code on it could corrupt it. |
- * | Another hash at a position | A migration file was edited after a database applied it, or two branches made the same number. |
- */
+/** The table must prefix the files: more rows is a newer release, another hash an edited file. */
 function planMigrations(
   files: readonly MigrationFile[],
   applied: readonly AppliedMigration[],
@@ -109,14 +87,9 @@ async function readApplied(conn: SqlConnection): Promise<AppliedMigration[]> {
     }));
 }
 
-/** Locale providers whose sort order never changes with an OS or C library update. */
 const STABLE_COLLATIONS = new Set(['c', 'posix', 'c.utf8', 'c.utf-8', 'ucs_basic']);
 
-/**
- * Warns when the database sorts text with the C library of the OS (glibc). An OS update can
- * change that order, and every text index then needs a rebuild. The `builtin` provider
- * (Postgres 17 and later) and the C locale never change.
- */
+/** An OS update of the C library can break text indexes. */
 async function collationWarnings(conn: SqlConnection): Promise<string[]> {
   const { rows } = await conn.query(
     `select datcollate as collate,
@@ -141,11 +114,6 @@ async function collationWarnings(conn: SqlConnection): Promise<string[]> {
   ];
 }
 
-/**
- * Applies the pending migrations in one transaction under the migration lock. Either every
- * pending migration is applied, or none is. The check of the applied rows runs inside the lock
- * too, so a database that a newer release migrated is never touched.
- */
 export async function applyMigrations(
   conn: SqlConnection,
   files: readonly MigrationFile[],
@@ -166,29 +134,99 @@ export async function applyMigrations(
         file.when,
       ]);
     }
-    const warnings = await collationWarnings(conn);
+    const report = await reportOf(conn, files, applied.length, pending);
     await conn.query('commit');
-    return {
-      applied: files.slice(0, applied.length).map((f) => f.tag),
-      pending: pending.map((f) => f.tag),
-      warnings,
-    };
+    return report;
   } catch (err) {
     await conn.query('rollback');
     throw err;
   }
 }
 
-/** Reads the state without changing anything. Throws `MigrationStateError` like a run would. */
 export async function migrationStatus(
   conn: SqlConnection,
   files: readonly MigrationFile[],
 ): Promise<MigrationReport> {
   const applied = await readApplied(conn);
-  const pending = planMigrations(files, applied);
+  return reportOf(conn, files, applied.length, planMigrations(files, applied));
+}
+
+async function reportOf(
+  conn: SqlConnection,
+  files: readonly MigrationFile[],
+  applied: number,
+  pending: readonly MigrationFile[],
+): Promise<MigrationReport> {
   return {
-    applied: files.slice(0, applied.length).map((f) => f.tag),
+    applied: files.slice(0, applied).map((f) => f.tag),
     pending: pending.map((f) => f.tag),
     warnings: await collationWarnings(conn),
   };
+}
+
+const STATEMENT_BREAKPOINT = '--> statement-breakpoint';
+
+const TAG_PATTERN = /^(\d{4})_[a-z0-9_]+$/;
+
+export interface MigrationFile {
+  idx: number;
+  tag: string;
+  when: number;
+  /** Hex SHA-256, exactly as drizzle-orm computes it. */
+  hash: string;
+  statements: string[];
+}
+
+export class MigrationFolderError extends Error {
+  override name = 'MigrationFolderError';
+}
+
+/**
+ * Same order on every database: gapless idx and tags, strictly growing `when` (drizzle-orm skips
+ * older), files match the journal.
+ */
+export function readMigrationFolder(folder: string): MigrationFile[] {
+  const journalPath = join(folder, 'meta', '_journal.json');
+  if (!existsSync(journalPath)) {
+    throw new MigrationFolderError(`No migration journal at ${journalPath}`);
+  }
+  const journal: unknown = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const list: unknown = isRecord(journal) ? journal.entries : undefined;
+  const entries: unknown[] = Array.isArray(list) ? list : [];
+  const files: MigrationFile[] = [];
+  for (const [position, entry] of entries.entries()) {
+    const { idx, tag, when } = isRecord(entry) ? entry : {};
+    if (typeof tag !== 'string' || !TAG_PATTERN.test(tag)) {
+      throw new MigrationFolderError(`Journal entry ${position} has an invalid tag`);
+    }
+    if (idx !== position || Number(tag.slice(0, 4)) !== position) {
+      throw new MigrationFolderError(`${tag}: expected number ${position} in the journal order`);
+    }
+    if (typeof when !== 'number' || !Number.isSafeInteger(when)) {
+      throw new MigrationFolderError(`${tag}: "when" must be an integer`);
+    }
+    const previous = files.at(-1);
+    if (previous !== undefined && when <= previous.when) {
+      throw new MigrationFolderError(
+        `${tag}: "when" must be later than the one of ${previous.tag}. ` +
+          'Regenerate the migration after you merge the newer ones.',
+      );
+    }
+    const path = join(folder, `${tag}.sql`);
+    if (!existsSync(path)) throw new MigrationFolderError(`${tag}: the file ${tag}.sql is missing`);
+    const text = readFileSync(path, 'utf8');
+    files.push({
+      idx: position,
+      tag,
+      when,
+      hash: createHash('sha256').update(text).digest('hex'),
+      statements: text.split(STATEMENT_BREAKPOINT).filter((s) => s.trim() !== ''),
+    });
+  }
+  const known = new Set(files.map((f) => `${f.tag}.sql`));
+  const stray = readdirSync(folder).filter((name) => name.endsWith('.sql') && !known.has(name));
+  if (stray.length > 0) {
+    throw new MigrationFolderError(`Not in the journal: ${stray.sort().join(', ')}`);
+  }
+  return files;
 }

@@ -1,11 +1,7 @@
 import { createStore } from './store';
 
-interface PwaState {
-  /** A new version is installed and waiting. Applying it reloads the page. */
-  updateReady: boolean;
-}
-
-export const pwaState = createStore<PwaState>({ updateReady: false });
+/** `updateReady`: a new version waits; applying it reloads the page. */
+export const pwaState = createStore({ updateReady: false });
 
 let applyUpdate: (() => void) | undefined;
 

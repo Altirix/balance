@@ -1,9 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { hashGroupId } from '../db/group-delete';
+import { hashGroupId } from '../db/group-security';
 import { inWarningPeriod, plannedAt, type RetentionSettings } from '../db/retention';
 import { groups } from '../db/schema/index';
-import { toStoredEventJson, type StoredEventJson } from '../db/stored-event';
+import { toStoredEventJson } from '../db/stored-event';
 import { queryRows, rawRows } from '../db/raw-rows';
 import { z } from 'zod/mini';
 
@@ -394,7 +394,7 @@ export async function lastEvents(
   db: Database,
   id: string,
   count: number,
-): Promise<StoredEventJson[]> {
+): Promise<ReturnType<typeof toStoredEventJson>[]> {
   const found = await db.query.events.findMany({
     where: (e, { eq }) => eq(e.groupId, id),
     orderBy: (e, { desc }) => desc(e.seq),

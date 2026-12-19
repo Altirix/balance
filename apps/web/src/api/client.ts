@@ -26,25 +26,20 @@ import {
 import { API_BASE_URL, API_PREFIX } from '../config';
 import { z } from 'zod/mini';
 
-/** Why a call failed. `network`: no answer. `http`: the server refused. `response`: bad reply. */
-export type ApiErrorKind = 'network' | 'http' | 'response';
-
 /** 403 codes that are not a refused link. */
 const NOT_ACCESS_DENIED = new Set([PIN_REQUIRED_CODE, DEMO_REFUSED_CODE, ACCOUNT_REQUIRED_CODE]);
 
 /**
- * Typed API error. The message is fixed text built from the status and code only: it never holds
- * the token, the request body, or server text.
+ * `network`: no answer. `http`: the server refused. `response`: a bad reply. The message is built
+ * from the status and code only: it never holds the token, the request body, or server text.
  */
 export class ApiError extends Error {
-  /** Seconds from a `Retry-After` header, or null. */
   readonly retryAfterSeconds: number | null;
 
   constructor(
-    readonly kind: ApiErrorKind,
-    /** HTTP status, or 0 when there was no answer. */
+    readonly kind: 'network' | 'http' | 'response',
+    /** 0 when there was no answer. */
     readonly status: number,
-    /** Error code from the server body (for example `unauthorized`), or a client code. */
     readonly code: string,
     retryAfterSeconds?: number | null,
   ) {
@@ -53,7 +48,6 @@ export class ApiError extends Error {
     this.retryAfterSeconds = retryAfterSeconds ?? null;
   }
 
-  /** True for this status with this error code. */
   is(status: number, code: string): boolean {
     return this.status === status && this.code === code;
   }
@@ -63,23 +57,18 @@ export class ApiError extends Error {
     if (this.status === 403) return !NOT_ACCESS_DENIED.has(this.code);
     return this.status === 401 || this.status === 404;
   }
-  /** The group has a PIN and this device holds no valid grant for it (D03). */
+  /** D03 */
   get isPinRequired(): boolean {
     return this.is(403, PIN_REQUIRED_CODE);
   }
-  /** The group was deleted (D27, O3). */
+  /** D27, O3 */
   get isGroupDeleted(): boolean {
     return this.is(410, GROUP_DELETED_CODE);
   }
-  /** The public demo group refuses this call (D36). */
-  get isDemoRefused(): boolean {
-    return this.is(403, DEMO_REFUSED_CODE);
-  }
-  /** The push writes as a member linked to an account this device is not signed in to (D52). */
+  /** D52 */
   get isAccountRequired(): boolean {
     return this.is(403, ACCOUNT_REQUIRED_CODE);
   }
-  /** The PIN that was sent is not the group PIN. */
   get isPinIncorrect(): boolean {
     return this.is(403, PIN_INCORRECT_CODE);
   }
@@ -88,23 +77,18 @@ export class ApiError extends Error {
 /** What API errors mean to a caller: rows of a test and its meaning, checked in order. */
 export type ErrorTable<K> = readonly (readonly [(error: ApiError) => boolean, K])[];
 
-/** The meaning of the first row whose test holds for `error`, or `fallback`. */
 export function classifyError<K>(error: ApiError, table: ErrorTable<K>, fallback: K): K {
   return table.find(([test]) => test(error))?.[1] ?? fallback;
 }
 
-/** Throws the `response` error: the reply is not what the route promises. */
+/** The reply is not what the route promises. */
 export function invalidResponse(status: number): never {
   throw new ApiError('response', status, 'invalid_response');
 }
 
-/**
- * What a group call sends to prove access: the group token, with the PIN grant of this device
- * when the group has a PIN. A plain string is a token alone. A `groups` row fits as it is.
- */
+/** The group token, with the PIN grant of this device when the group has a PIN. */
 export type GroupAuth = string | { token: string; grant?: string | null };
 
-/** The credentials of a stored group (a `groups` row): its token, with its PIN grant if any. */
 export function groupAuth(group: { token: string; grant?: string | null }): {
   token: string;
   grant: string | null;
@@ -115,37 +99,29 @@ export function groupAuth(group: { token: string; grant?: string | null }): {
 /** Account session of this device (D52), sent on every call while it is set. Secret. */
 let accountSession: string | null = null;
 
-/** Sets or clears the account session that every call sends. Only `features/account` calls it. */
 export function setAccountSession(session: string | null): void {
   accountSession = session;
 }
 
-/**
- * Most time one API call may take, its body included. A call with no answer by then fails as a
- * `network` error, so a hung request never holds the sync lock (`group/constants` builds on it).
- */
+/** A hung request never holds the sync lock longer (`group/security` builds on it). */
 export const API_TIMEOUT_MS = 30_000;
-
-/** Most time for a call that sends or reads a whole file (a photo, a receipt to scan). */
+/** For a call that sends or reads a whole file (a photo, a receipt to scan). */
 export const API_FILE_TIMEOUT_MS = 5 * 60_000;
 
-/** Options of one call. `auth: null` is a public call that sends no account session either. */
+/**
+ * `auth: null` is a public call that sends no account session either. `passAbort` rethrows the
+ * caller's abort as it is. `timeoutMs: null` for a stream, which watches itself.
+ */
 export interface CallInit extends Omit<RequestInit, 'headers'> {
   auth?: GroupAuth | null;
   headers?: Record<string, string>;
-  /** Throw an `AbortError` from `fetch` as it is, not as a network error. */
   passAbort?: boolean;
-  /** `API_TIMEOUT_MS` unless set; null for a stream, which watches itself. */
   timeoutMs?: number | null;
 }
 
-/** The `name` of a thrown value, as DOM errors and aborts carry it (any realm). */
 const nameOf = (error: unknown) => (isRecord(error) ? error.name : undefined);
 
-/**
- * The signal of one call: the caller's signal, and a timer that aborts with a `TimeoutError`
- * after `timeoutMs`. The timer also covers reading the body, so it is not cleared.
- */
+/** The caller's signal and a timeout. The timer also covers reading the body, so it stays. */
 function callSignal(signal: AbortSignal | null | undefined, timeoutMs: number | null) {
   if (timeoutMs === null) return { signal: signal ?? undefined, timedOut: () => false };
   const controller = new AbortController();
@@ -159,11 +135,7 @@ function callSignal(signal: AbortSignal | null | undefined, timeoutMs: number | 
   return { signal: controller.signal, timedOut: () => timedOut };
 }
 
-/**
- * One `fetch` to the API. Adds `Authorization: Bearer`, `X-Pin-Grant` and `X-Account-Session`
- * (D52) as they apply. No answer, or none within the timeout, throws a `network` error. Never
- * logs the token.
- */
+/** One `fetch` with the credential headers. No answer in time throws a `network` error. */
 export async function apiFetch(path: string, init: CallInit = {}): Promise<Response> {
   const { auth, headers = {}, passAbort = false, timeoutMs = API_TIMEOUT_MS, ...rest } = init;
   const { signal, timedOut } = callSignal(rest.signal, timeoutMs);
@@ -186,8 +158,8 @@ export async function apiFetch(path: string, init: CallInit = {}): Promise<Respo
   }
 }
 
-/** The JSON body of a response, or undefined when it has none. A body cut by the timeout throws. */
-export async function readJson(response: Response): Promise<unknown> {
+/** The JSON body, or undefined when it has none. A body cut by the timeout throws. */
+async function readJson(response: Response): Promise<unknown> {
   try {
     const json: unknown = await response.json();
     return json;
@@ -197,51 +169,59 @@ export async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** The error code of a JSON error body, or `unknown`. Only a short lower-case code is kept. */
-function errorCode(body: unknown): string {
-  const code = isRecord(body) && isRecord(body.error) ? body.error.code : undefined;
-  return typeof code === 'string' && /^[a-z_]{1,64}$/.test(code) ? code : 'unknown';
-}
-
-/** The `http` error of a refused call, with the body's code and the `Retry-After` seconds. */
+/** The `http` error of a refused call: only a short lower-case body code is kept. */
 export async function refusal(response: Response, body?: unknown): Promise<ApiError> {
   const json = body === undefined ? await readJson(response) : body;
+  const raw = isRecord(json) && isRecord(json.error) ? json.error.code : undefined;
+  const code = typeof raw === 'string' && /^[a-z_]{1,64}$/.test(raw) ? raw : 'unknown';
   const retry = response.headers.get('Retry-After')?.trim() ?? '';
   const seconds = /^\d{1,6}$/.test(retry) ? Number(retry) : null;
-  return new ApiError('http', response.status, errorCode(json), seconds);
+  return new ApiError('http', response.status, code, seconds);
 }
 
 /** A schema-like parser: zod schemas fit with `(json) => Schema.safeParse(json).data`. */
 type Parse<T> = (json: unknown) => T | null | undefined;
 
-/** Options of a JSON call. */
+/**
+ * A JSON call. `body` is sent as JSON, `raw` as it is (with its `Content-Type` in `headers`).
+ * Group data never goes into the HTTP cache (02 Architecture 7.5): `cache` is `no-store` unless
+ * set. `ok` says which statuses succeed (2xx by default).
+ */
 interface JsonInit {
-  method?: 'GET' | 'POST';
-  auth?: GroupAuth;
+  method?: 'GET' | 'POST' | 'PUT';
+  auth?: GroupAuth | null;
   body?: unknown;
+  raw?: BodyInit;
+  headers?: Record<string, string>;
   signal?: AbortSignal | undefined;
+  cache?: RequestCache;
+  timeoutMs?: number;
+  passAbort?: boolean;
+  ok?: (status: number) => boolean;
 }
 
 /** One JSON request: the status with the body. Throws only for no answer. */
-async function send(path: string, init: JsonInit = {}) {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-  // Group data never goes into the HTTP cache (02 Architecture 7.5).
+async function send(path: string, init: Omit<JsonInit, 'ok'> = {}) {
+  const { body, raw, signal, ...rest } = init;
+  const headers: Record<string, string> = { Accept: 'application/json', ...init.headers };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const response = await apiFetch(path, {
-    method: init.method ?? 'GET',
-    headers,
+    method: 'GET',
     cache: 'no-store',
-    ...(init.auth === undefined ? {} : { auth: init.auth }),
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    ...(init.signal ? { signal: init.signal } : {}),
+    ...rest,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(raw === undefined ? {} : { body: raw }),
+    ...(signal ? { signal } : {}),
   });
   return { response, json: await readJson(response) };
 }
 
-/** One JSON call: the parsed reply, or an `ApiError` for a refusal or a reply of another shape. */
+/** The parsed reply, or an `ApiError` for a refusal or a reply of another shape. */
 export async function call<T>(path: string, parse: Parse<T>, init: JsonInit = {}): Promise<T> {
-  const { response, json } = await send(path, init);
-  if (!response.ok) throw await refusal(response, json);
+  const { ok, ...rest } = init;
+  const { response, json } = await send(path, rest);
+  if (!(ok?.(response.status) ?? response.ok)) throw await refusal(response, json);
   return parse(json) ?? invalidResponse(response.status);
 }
 
@@ -250,69 +230,48 @@ export function groupPath(groupId: string, ...rest: string[]): string {
   return ['/groups', ...[groupId, ...rest].map(encodeURIComponent)].join('/');
 }
 
-/** Group metadata from `GET /v1/groups/{id}`. */
-interface GroupInfo {
-  id: string;
-  name: string;
-  base_currency: string;
-  time_zone: string;
-  head_seq: number;
-  /** True when the group has a PIN. */
-  pin_set: boolean;
-  /** UTC date `YYYY-MM-DD` when the inactive group will be deleted (O3), or null. */
-  deletion_planned_on: string | null;
-  /** The reset facts of the public demo group (D36), or null for any other group. */
-  demo: DemoInfo | null;
-  /** Linked members, the member this device's account acts as, and the admins (D52). */
-  links: MemberLinksResponse;
-}
-
 const NO_LINKS: MemberLinksResponse = { member_links: [], acting_member_id: null, admins: [] };
 
-/** Reads `GET /v1/groups/{id}` leniently: optional fields of an older server get defaults. */
-function groupInfo(json: unknown): GroupInfo | null {
-  const g = isRecord(json) ? json : {};
-  const { id, name, base_currency, time_zone, head_seq, deletion_planned_on: planned } = g;
-  if (
-    typeof id !== 'string' ||
-    typeof name !== 'string' ||
-    typeof base_currency !== 'string' ||
-    typeof time_zone !== 'string' ||
-    typeof head_seq !== 'number'
-  ) {
-    return null;
-  }
-  return {
-    id,
-    name,
-    base_currency,
-    time_zone,
-    head_seq,
-    pin_set: g.pin_set === true,
-    deletion_planned_on:
-      typeof planned === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(planned) ? planned : null,
-    demo: z.catch(z.nullable(DemoInfo), null).parse(g.demo ?? null),
+/** `GET /v1/groups/{id}`, read leniently: optional fields of an older server get defaults. */
+const GroupInfo = z.pipe(
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    base_currency: z.string(),
+    time_zone: z.string(),
+    head_seq: z.number(),
+    pin_set: z.catch(z.boolean(), false),
+    /** UTC date when the inactive group will be deleted (O3). */
+    deletion_planned_on: z.catch(
+      z.nullable(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
+      null,
+    ),
+    demo: z.catch(z.nullable(DemoInfo), null),
+    member_links: z.optional(z.unknown()),
+    acting_member_id: z.optional(z.unknown()),
+    admins: z.optional(z.unknown()),
+  }),
+  // Linked members, the member this device's account acts as, and the admins (D52).
+  z.transform(({ member_links, acting_member_id, admins, ...info }) => ({
+    ...info,
     links: z.catch(MemberLinksResponse, NO_LINKS).parse({
-      member_links: g.member_links ?? [],
-      acting_member_id: g.acting_member_id ?? null,
-      admins: g.admins ?? [],
+      member_links: member_links ?? [],
+      acting_member_id: acting_member_id ?? null,
+      admins: admins ?? [],
     }),
-  };
-}
+  })),
+);
 
-/** Reads one group's metadata. 401 for a wrong or revoked token. */
 export function getGroup(groupId: string, auth: GroupAuth, signal?: AbortSignal) {
-  return call(groupPath(groupId), groupInfo, { auth, signal });
+  return call(groupPath(groupId), (json) => GroupInfo.safeParse(json).data, { auth, signal });
 }
 
-/** One page of the group log. */
 export interface PullPage {
   events: StoredEvent[];
   next: number;
   hasMore: boolean;
 }
 
-/** Reads events after a cursor: `GET /v1/groups/{id}/events?after=&limit=`. */
 export async function pullEvents(
   groupId: string,
   auth: GroupAuth,
@@ -329,46 +288,35 @@ export async function pullEvents(
   return { events: page.events, next: page.next, hasMore: page.has_more };
 }
 
-/** What the server says about one stored event. */
 interface ServerFacts {
   seq: number;
   entityVersion: number;
   serverTs: string;
 }
 
-/** What the app needs from a create reply. A token in the reply, if any, is ignored. */
+/** Seq and server facts per event ID. A token in the reply, if any, is ignored. */
 export interface CreateGroupResult {
   groupId: string;
-  headSeq: number;
-  /** Sequence number per event ID, from the push results. */
   seqById: Map<string, number>;
-  /** Server facts per event ID, from the push results. */
   serverById: Map<string, ServerFacts>;
 }
 
 /**
- * The one place that shapes the create request. The client makes the token (D01) and sends it
- * as the Bearer token; the body holds the events only. A retry with the same group ID, token
- * and events is safe.
+ * `POST /v1/groups`. The client makes the token (D01) and sends it as the Bearer token; the body
+ * holds the events only. A retry with the same group ID, token and events is safe.
  */
-export function buildCreateGroupRequest(token: string, events: readonly ClientEvent[]) {
-  return { token, body: { events } };
-}
-
-/** `POST /v1/groups`. */
 export async function createGroup(
   token: string,
   events: readonly ClientEvent[],
   signal?: AbortSignal,
 ): Promise<CreateGroupResult> {
-  const request = buildCreateGroupRequest(token, events);
   const reply = await call(
     '/groups',
     (json) =>
       isRecord(json) && typeof json.group_id === 'string'
-        ? { groupId: json.group_id, headSeq: json.head_seq, results: json.results }
+        ? { groupId: json.group_id, results: json.results }
         : null,
-    { method: 'POST', auth: request.token, body: request.body, signal },
+    { method: 'POST', auth: token, body: { events }, signal },
   );
   const seqById = new Map<string, number>();
   const serverById = new Map<string, ServerFacts>();
@@ -380,13 +328,12 @@ export async function createGroup(
       serverById.set(r.id, { seq: r.seq, entityVersion: r.entity_version, serverTs: r.server_ts });
     }
   }
-  const headSeq = typeof reply.headSeq === 'number' ? reply.headSeq : events.length;
-  return { groupId: reply.groupId, headSeq, seqById, serverById };
+  return { groupId: reply.groupId, seqById, serverById };
 }
 
 /**
- * Reply to a push. `accepted` (200): every new event is stored. `rejected` (422
- * `events_rejected`): nothing new is stored; each result says why. Results are in push order.
+ * `accepted` (200): every new event is stored. `rejected` (422 `events_rejected`): nothing new is
+ * stored; each result, in push order, says why.
  */
 export interface PushOutcome {
   kind: 'accepted' | 'rejected';
@@ -394,10 +341,7 @@ export interface PushOutcome {
   headSeq: number;
 }
 
-/**
- * `POST /v1/groups/{id}/events`: push up to `MAX_PUSH_EVENTS` client events, atomic and
- * idempotent by event ID (D06). Any other non-2xx answer throws `ApiError`.
- */
+/** `POST /v1/groups/{id}/events`: atomic and idempotent by event ID (D06). */
 export async function pushEvents(
   groupId: string,
   auth: GroupAuth,
@@ -418,15 +362,14 @@ export async function pushEvents(
   };
 }
 
-/** A reply schema: zod schemas fit. */
 interface Schema<T> {
   safeParse(json: unknown): { data?: T };
 }
 
 /** A route table: the path of each route, and the schema of its reply. */
 type Routes<Replies, Path> = { [R in keyof Replies]: readonly [Path, Schema<Replies[R]>] };
+type Replies<T> = { [R in keyof T]: T[R] extends readonly [unknown, Schema<infer X>] ? X : never };
 
-/** One JSON call of a route in `table`: the parsed reply. */
 function callRoute<Replies, Path, R extends keyof Replies>(
   table: Routes<Replies, Path>,
   route: R,
@@ -438,12 +381,9 @@ function callRoute<Replies, Path, R extends keyof Replies>(
 }
 
 /**
- * The POST routes of a group the web calls, by name: the path under `/groups/{id}` and the reply
- * schema. `unlock` sends the PIN with a grant this device made (403 `pin_incorrect`, 429 after
- * too many); `setPin` sets or changes the PIN; `rotateLink` replaces the group token with one made
- * here (D26). The server never sends a secret back. `delete` (D27) answers 422
- * `confirmation_mismatch` for a wrong name and 410 `group_deleted` when another device was first.
- * `keep` (O3) is "Keep group".
+ * The POST routes under `/groups/{id}`. A new token or grant is made on this device and never sent
+ * back (D26, D03). `delete` (D27) answers 422 `confirmation_mismatch` for a wrong name and 410
+ * when another device was first. `keep` (O3) is "Keep group".
  */
 const GROUP_POSTS = {
   unlock: [['unlock'], GroupSecurityResponse],
@@ -454,10 +394,6 @@ const GROUP_POSTS = {
   keep: [['keep'], KeepGroupResponse],
 } as const;
 
-/** The reply of each route of a table. */
-type Replies<T> = { [R in keyof T]: T[R] extends readonly [unknown, Schema<infer X>] ? X : never };
-
-/** `POST /v1/groups/{id}/{route}` with a JSON body. */
 export function postToGroup<R extends keyof typeof GROUP_POSTS>(
   route: R,
   groupId: string,
@@ -468,17 +404,12 @@ export function postToGroup<R extends keyof typeof GROUP_POSTS>(
   return callRoute(GROUP_POSTS, route, path, { method: 'POST', auth, body });
 }
 
-/**
- * The public GET routes, by name: no group token. `instance`: who may create a group. `demo`: the
- * link of the public demo group (D36), 404 when the server has none. (`api/scan` has the scan
- * status.)
- */
+/** Public GET routes: no group token. `demo` (D36) is 404 when the server has none. */
 const PUBLIC_GETS = {
   instance: ['/instance', InstanceResponse],
   demo: ['/demo', DemoResponse],
 } as const;
 
-/** `GET /v1/{route}` of a public route. */
 export function getPublic<R extends keyof typeof PUBLIC_GETS>(
   route: R,
   signal?: AbortSignal,
@@ -486,38 +417,32 @@ export function getPublic<R extends keyof typeof PUBLIC_GETS>(
   return callRoute(PUBLIC_GETS, route, (path: string) => path, { signal });
 }
 
-/**
- * Provider rates for a date range, as the rate cache stores them: `days[date][quote]` is `quote`
- * units for 1 `base` unit, the decimal string as published (D12). A day without publication has
- * no key.
- */
+/** `days[date][quote]` is `quote` units for 1 `base` unit, as published (D12). */
 export interface RatesRange {
   base: string;
   days: Record<string, Record<string, string>>;
 }
 
-/** Reads provider rates for `from` to `to` (both included, `YYYY-MM-DD`). */
+/** Rates for `from` to `to`, both included. */
 export type FetchRates = (
   range: { from: string; to: string },
   signal?: AbortSignal,
 ) => Promise<RatesRange>;
 
 /**
- * `GET /v1/rates?from=&to=`: public provider rates from the server's cache (06 Privacy). It sends
- * no group token, no account session, and no group or device information. The range must respect
- * `MAX_RATES_RANGE_DAYS`. Any refusal is `rates_unavailable`.
+ * `GET /v1/rates`: public provider rates (06 Privacy). No group token, account session, group or
+ * device information. Any refusal is `rates_unavailable`.
  */
 export const fetchRates: FetchRates = async (range, signal) => {
   const query = new URLSearchParams({ from: range.from, to: range.to });
-  // No `no-store`: the browser may keep a reply for its `max-age` (public data).
-  const response = await apiFetch(`/rates?${query}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
+  // Public data: the browser may keep a reply for its `max-age`.
+  const reply = await call(`/rates?${query}`, (json) => RatesResponse.safeParse(json).data, {
     auth: null,
-    ...(signal ? { signal } : {}),
+    cache: 'default',
+    signal,
+  }).catch((error: unknown) => {
+    const http = error instanceof ApiError && error.kind === 'http';
+    throw http ? new ApiError('http', error.status, 'rates_unavailable') : error;
   });
-  const json = await readJson(response);
-  if (!response.ok) throw new ApiError('http', response.status, 'rates_unavailable');
-  const reply = RatesResponse.safeParse(json).data ?? invalidResponse(response.status);
   return { base: reply.base, days: reply.rates };
 };

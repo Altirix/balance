@@ -19,22 +19,16 @@ import { errorBody } from '../http/errors';
  * Everything else works as in any group, inside the smaller demo quota (`demoQuota`).
  */
 
-/** Fixed text of the 403. */
 const DEMO_REFUSED_MESSAGE = 'This is the public demo group. This action is turned off here.';
 
-/** Fixed reason of a pushed event that the demo group refuses. No request data in it. */
 export const DEMO_REFUSED_REASON =
   'The public demo group takes no photos, imports, or payment details.';
 
-/** The 403 of a request that the demo group refuses. */
 function demoRefused(c: Context): Response {
   return c.json(errorBody(DEMO_REFUSED_CODE, DEMO_REFUSED_MESSAGE), 403);
 }
 
-/**
- * Middleware after `groupAuth`: answers 403 `demo_refused` when the token opened a demo group,
- * before any budget is taken or any body byte is read.
- */
+/** After `groupAuth`, before any budget or body byte. */
 export function refuseInDemo(): MiddlewareHandler<ApiEnv> {
   return createMiddleware<ApiEnv>(async (c, next) => {
     if (c.get('group').demo) return demoRefused(c);
@@ -42,7 +36,6 @@ export function refuseInDemo(): MiddlewareHandler<ApiEnv> {
   });
 }
 
-/** True when the demo group refuses this event in a push. */
 export function demoRefusesEvent(e: ClientEvent): boolean {
   if (e.batch_id !== null || e.type === 'import.committed') return true;
   if (e.type === 'attachment.added') return true;

@@ -2,12 +2,9 @@ import { liveCache, useLiveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb, type GroupRow } from '../db/store';
 
-/** What this device knows about the group it uses. */
 export type GroupSession =
   | { status: 'loading' }
-  /** No group on this device. */
   | { status: 'none' }
-  /** A group is stored but the member is not chosen. */
   | { status: 'no-member'; group: GroupRow }
   | { status: 'ready'; group: GroupRow; memberId: string };
 
@@ -22,7 +19,6 @@ export async function readSession(db: BalanceDb = getDb()): Promise<GroupSession
 const LOADING: GroupSession = { status: 'loading' };
 const KEPT = liveCache<GroupSession>();
 
-/** Live view of the stored group and member choice. Updates when IndexedDB changes. */
 export function useGroupSession(): GroupSession {
   return useLiveQuery(() => readSession(), [], LOADING, KEPT);
 }

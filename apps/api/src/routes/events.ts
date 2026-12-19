@@ -7,33 +7,26 @@ import {
   type PullQuery,
   type PushErrorCode,
 } from '@balance/schema';
-import { groupDeleted } from '../auth/group-auth';
 import {
   ABORTED_REASON,
   appendEvents,
   commitEventUnits,
-  GroupNotFoundError,
   readEvents,
   toStoredEventJson,
 } from '../db/event-store';
 import { DEMO_REFUSED_REASON, demoRefusesEvent } from '../demo/refuse';
 import { demoQuota } from '../demo/reset';
-import { errorBody } from '../http/errors';
+import { errorBody, tooManyRequests } from '../http/errors';
 import { toIssues } from '../http/request';
 import type { Api, ApiContext } from '../http/route';
 import { QuotaExceededError, quotaResponse } from '../security/quota';
-import { clientIpKey, tooManyRequests } from '../security/rate-limit';
+import { clientIpKey } from '../security/rate-limit';
 import type { PushResultJson } from '../sync/wire';
 import { wireResult } from './groups';
 
-/*
- * Sync routes (D06, D08): push, pull, and the live update stream of one group.
- */
-
-/** Fixed reason of a pushed event that does not match the event schema. No request data in it. */
+/** No request data in it. */
 const SCHEMA_INVALID_REASON = 'Event does not match the event schema';
 
-/** The envelope of a push before its events are checked one by one. */
 export const PushEnvelope = z.strictObject({
   events: z
     .array(z.record(z.string(), z.unknown()))
@@ -42,10 +35,6 @@ export const PushEnvelope = z.strictObject({
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Results of a push that stores nothing: `invalid` with `code` and `reason` for each refused
- * event, `aborted` for the rest (a push is atomic).
- */
 function refusedResults(
   ids: readonly string[],
   refused: readonly boolean[],
@@ -68,7 +57,6 @@ function refusedResults(
   });
 }
 
-/** The 422 answer of a push that stored nothing, with a result for every event. */
 function rejectedPush(c: ApiContext, results: readonly PushResultJson[], headSeq: number) {
   const body = {
     ...errorBody(EVENTS_REJECTED_CODE, 'No event was stored: some events are not valid.'),
@@ -78,12 +66,7 @@ function rejectedPush(c: ApiContext, results: readonly PushResultJson[], headSeq
   return c.json(body, 422);
 }
 
-/**
- * Checks the events of a push one by one. One bad event must not hide the verdict on the others:
- * an event that fails the schema becomes a per-event `invalid` result (422), not a 400. That
- * needs a usable `id` on every event; without one the answer is a plain 400. The public demo
- * group refuses photos, imports, and payment details here too (D36).
- */
+/** A schema failure is a per-event `invalid` (422) when every event has a usable `id`, else 400. */
 function checkEvents(
   c: ApiContext,
   envelope: z.infer<typeof PushEnvelope>,
@@ -120,7 +103,6 @@ function checkEvents(
   return parsed;
 }
 
-/** `POST /groups/:id/events`: up to `MAX_PUSH_EVENTS` events, atomic and idempotent. */
 export async function push(
   c: ApiContext,
   api: Api,
@@ -130,9 +112,7 @@ export async function push(
   const { rate } = api;
   const events = checkEvents(c, envelope);
   if (events instanceof Response) return events;
-  // Import commits apply every staged event of their batch (M4 review, T1). Their work is charged
-  // to budgets of their own before any database work: the `event_count` of each commit. No
-  // state is loaded for a push that the budgets refuse.
+  // Commit work (T1) is charged by `event_count` before any database work.
   const commitUnits = events.reduce((sum, e) => sum + commitEventUnits(e), 0);
   if (commitUnits > rate.commitWorkCapacity) {
     // More than one push may ever pay for: the client splits the push.
@@ -143,8 +123,7 @@ export async function push(
     if (!paid.allowed) return tooManyRequests(c, paid.retryAfterSeconds);
   }
   const { tokenHash, grantHash, accountSessionHash } = c.get('credentials');
-  // The credentials are checked again under the group row lock: the body may arrive after a
-  // rotation or a PIN change that cut them off (PIN review, R2).
+  // Credentials are checked again under the row lock: the body may arrive after a rotation (R2).
   const outcome = await appendEvents(api.db, group.id, events, {
     loader: api.loader,
     quota: group.demo ? demoQuota(api.limits) : api.limits.quota,
@@ -170,15 +149,8 @@ export async function push(
   return c.json({ results, head_seq: outcome.headSeq }, 200);
 }
 
-/** `GET /groups/:id/events?after=&limit=`: one page of the log in seq order. */
 export async function pull(c: ApiContext, api: Api, query: PullQuery): Promise<Response> {
-  let page;
-  try {
-    page = await readEvents(api.db, c.get('group').id, query.after, query.limit);
-  } catch (err) {
-    if (err instanceof GroupNotFoundError) return groupDeleted(c);
-    throw err;
-  }
+  const page = await readEvents(api.db, c.get('group').id, query.after, query.limit);
   return c.json({
     events: page.events.map(toStoredEventJson),
     next: page.next,
@@ -217,9 +189,7 @@ export function stream(c: ApiContext, api: Api): Response {
     signal: c.req.raw.signal,
   });
   if (!opened.ok) {
-    // A full process or a shutdown is not the client's fault: give the open token back. A full
-    // group or IP cap keeps it used, so a client that retries at once spends its own budget and
-    // cannot cause a token lookup for each try without a limit (S8).
+    // A full process gives the open token back; a full group or IP cap keeps it used (S8).
     if (opened.reason === 'instance' || opened.reason === 'closing') api.streamOpens.refund(ipKey);
     return tooManyRequests(c, api.limits.stream.busyRetrySeconds);
   }

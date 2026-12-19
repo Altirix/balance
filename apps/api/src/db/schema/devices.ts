@@ -1,17 +1,12 @@
 import { sql } from 'drizzle-orm';
 import { check, date, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
-/**
- * Devices seen in a group (data model section 2). Dates only, no times or user agents (06 Privacy).
- * `last_member_id` has no foreign key: members exist only in the projection of the log.
- */
+/** Devices seen in a group: dates only (06 Privacy); members exist only in the log. */
 export const devices = pgTable(
   'devices',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     deviceId: text('device_id').notNull(),
     lastMemberId: uuid('last_member_id'),
     firstSeen: date('first_seen', { mode: 'string' }).notNull(),

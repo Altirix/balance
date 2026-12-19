@@ -15,7 +15,7 @@ import { createApp } from '../../src/app';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { newGroupToken } from '../../src/auth/token';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
-import { createStreamHub, streamSettings } from '../../src/sync/stream-hub';
+import { createStreamHub, streamSettings, type StreamHub } from '../../src/sync/stream-hub';
 import {
   CREATOR,
   expenseEvent,
@@ -40,7 +40,7 @@ beforeEach(async () => {
   t = await openTestDb();
   loader = createFoldingStateLoader();
   appended = [];
-  const hub = createStreamHub({
+  const hub: StreamHub = createStreamHub({
     db: t.db,
     settings: streamSettings(PERMISSIVE_TEST_LIMITS.stream),
   });

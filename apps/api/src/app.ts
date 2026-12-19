@@ -3,97 +3,67 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import type { SsoSetup } from './accounts/sso/setup';
-import { accountAuth, sessionAccountId, sessionInvalid } from './auth/account-auth';
+import { accountAuth, sessionAccountId } from './auth/account-auth';
 import { groupAuth } from './auth/group-auth';
 import { DEFAULT_LIMITS, type ApiConfig, type LimitsConfig, type PasskeyConfig } from './config';
 import type { Database } from './db/client';
 import { isInputDataError } from './db/storable';
 import { refuseInDemo } from './demo/refuse';
-import { errorBody, routeNotFound } from './http/errors';
+import { errorBody, Refusal, refusalResponse, routeNotFound } from './http/errors';
 import { parseJsonBody, toIssues } from './http/request';
-import type { AccessClass, Api, ApiEnv, Route } from './http/route';
+import type { AccessClass, ApiEnv, Route } from './http/route';
 import { utcDate } from './local-date';
 import type { DemoSwitch } from './routes/groups';
-import { refusalResponse } from './routes/refusals';
 import { ROUTES } from './routes/table';
 import type { ScanService } from './scan/service';
 import { sameOriginOnly } from './security/cors';
-import { createInstanceGuard } from './security/instance';
-import { BATCH_TOO_LARGE_CODE } from './security/quota';
-import { createRateLimiter, createRateLimits } from './security/rate-limit';
-import { createUploadSlots } from './security/upload-slots';
+import { createInstanceGuard, InstanceFullError, instanceFullResponse } from './security/instance';
+import { BATCH_TOO_LARGE_CODE, QuotaExceededError, quotaResponse } from './security/quota';
+import { createRateLimiter, createRateLimits, createUploadSlots } from './security/rate-limit';
 import type { ObjectStorage } from './storage/types';
 import { RateQuoteDirectory } from './sync/rate-check';
 import { RefusedCommits } from './sync/refused-commits';
 import { createFoldingStateLoader, type GroupStateLoader } from './sync/state-loader';
 import { createStreamHub, streamSettings, type StreamHub } from './sync/stream-hub';
 
-/** Dependencies of the app. Tests inject a PGlite database; `main.ts` injects node-postgres. */
 export interface AppDeps {
   config: Pick<ApiConfig, 'maxBodyBytes' | 'version'> &
     Partial<Pick<ApiConfig, 'trustedProxyHops' | 'groupCreation'>>;
-  /** Rate limits and group quota. Defaults to `DEFAULT_LIMITS`. Tests may pass looser ones. */
   limits?: LimitsConfig;
-  /** Clock in milliseconds for the rate limiters. For tests. */
   now?: () => number;
   db: Database;
-  /**
-   * Called with each unhandled error before the generic 500. Report only safe fields: database
-   * errors can carry query parameters.
-   */
+  /** Report only safe fields. */
   onUnhandledError?: (err: Error) => void;
-  /** Source of projected group state for push validation. Defaults to a folding loader. */
   stateLoader?: GroupStateLoader;
-  /**
-   * Object storage for attachment files (D19). The attachment routes exist only when this is set,
-   * so a test of other routes needs no storage. `main.ts` always sets it.
-   */
+  /** Left out: no attachment routes. */
   storage?: ObjectStorage;
-  /**
-   * Live update streams (D08). `main.ts` passes a hub with the shared LISTEN connection
-   * and closes it on shutdown. Left out, the app makes a hub that polls the heads.
-   */
+  /** Left out: a hub that polls the heads. */
   streamHub?: StreamHub;
-  /**
-   * Receipt scan (D20). Left out: the scan is off, the scan routes answer 404, and
-   * `GET /v1/scan/status` says `enabled: false`. `main.ts` sets it only when `SCAN_PROVIDER` is
-   * set. The caller closes it on shutdown.
-   */
+  /** Left out: off. The caller closes it. */
   scan?: ScanService;
-  /**
-   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Left out: off. The account routes answer 404
-   * and `GET /v1/instance` says `accounts: false`. Member links are kept and still enforced.
-   */
+  /** Left out: off; member links are still enforced. */
   passkey?: PasskeyConfig | null;
-  /**
-   * SSO sign-in (D57), from `config/sso.env`. Left out: off. Needs `passkey`: SSO signs in to
-   * accounts. `GET /v1/instance` then names the provider.
-   */
   sso?: SsoSetup | null;
-  /**
-   * The public demo group (D36). Left out or off: no demo route, no start page entry. `main.ts`
-   * sets it from `DEMO_GROUP`. The refusals of a demo group follow the group row, not this switch.
-   */
+  /** Demo refusals follow the group row, not this switch. */
   demo?: DemoSwitch;
 }
 
-/** Path prefix of every API route. */
 const API_PREFIX = '/v1';
 
-/** The shared state of the routes of one app. */
-function createApi(deps: AppDeps): Api {
+function createApi(deps: AppDeps) {
   const { db, now } = deps;
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const trustedProxyHops = deps.config.trustedProxyHops ?? 0;
   const maxKeys = limits.rate.maxTrackedKeys;
+  const streams: StreamHub =
+    deps.streamHub ?? createStreamHub({ db, settings: streamSettings(limits.stream), now });
   return {
     db,
     loader: deps.stateLoader ?? createFoldingStateLoader(),
     limits,
     rate: createRateLimits({ limits: limits.rate, trustedProxyHops, now }),
     instance: createInstanceGuard({ quota: limits.quota, now }),
-    streams:
-      deps.streamHub ?? createStreamHub({ db, settings: streamSettings(limits.stream), now }),
+    streams,
     version: deps.config.version,
     trustedProxyHops,
     groupCreation: deps.config.groupCreation ?? 'open',
@@ -107,18 +77,19 @@ function createApi(deps: AppDeps): Api {
     refusedCommits: new RefusedCommits(),
     rateQuotes: new RateQuoteDirectory(now),
     uploadSlots: createUploadSlots(limits.upload),
-    uploadsInFlight: new Map(),
+    uploadsInFlight: new Map<string, Promise<unknown>>(),
     scanSlots: createUploadSlots(limits.scan),
     scanPerIp: createRateLimiter({ budget: limits.scan.perIp, maxKeys, now }),
-    scanMarks: new WeakMap(),
+    /** Drop marks of each upload (U12). */
+    scanMarks: new WeakMap<Request, number>(),
+    /** Never the pull budget (F3). */
     streamOpens: createRateLimiter({ budget: limits.stream.openPerIp, maxKeys, now }),
   };
 }
 
-/**
- * The gate of each access class. The failed-auth budget lives in the group and account gates: it
- * charges only requests that fail auth, so a valid token is never refused by it (F3).
- */
+export type Api = ReturnType<typeof createApi>;
+
+/** Failed-auth budgets charge only failures, so a valid token is never refused by them (F3). */
 function accessGates(api: Api): Record<AccessClass, MiddlewareHandler<ApiEnv> | null> {
   const { db, rate } = api;
   const today = () => utcDate(api.now());
@@ -136,17 +107,16 @@ function accessGates(api: Api): Record<AccessClass, MiddlewareHandler<ApiEnv> | 
   };
 }
 
-/** A member action (D52) needs the account of a full session. Charges no budget. */
 const sessionGate =
   (api: Api): MiddlewareHandler<ApiEnv> =>
   async (c, next) => {
     const accountId = await sessionAccountId(api.db, c);
-    if (accountId === null) return sessionInvalid(c);
+    if (accountId === null) return refusalResponse(c, 'session_invalid');
     c.set('accountId', accountId);
     await next();
   };
 
-/** Wires one row of the route table (see `routes/table.ts` for the order of its steps). */
+/** Order: `when` (else 404), gate, demo refusal, budget, input, `run`. */
 function mount(v1: Hono<ApiEnv>, api: Api, gates: ReturnType<typeof accessGates>, row: Route) {
   const { when, rate } = row;
   const steps: MiddlewareHandler<ApiEnv>[] = [];
@@ -176,16 +146,7 @@ function mount(v1: Hono<ApiEnv>, api: Api, gates: ReturnType<typeof accessGates>
   });
 }
 
-/** A pattern that matches the full path of a route under the API prefix, one segment per param. */
-function routePattern(path: string): RegExp {
-  return new RegExp(`^${API_PREFIX}${path.replace(/:[a-zA-Z]+/g, '[^/]+')}$`);
-}
-
-/**
- * The JSON body limit, except on the routes that read a raw body in chunks under their own caps
- * (the attachment upload, up to 2 MiB, and the scan photos). This limit calls `next()` before the
- * body arrives when `Content-Length` is set (PIN review, R2), so it is no control for any route.
- */
+/** Not a control: it calls `next()` before the body arrives when `Content-Length` is set (R2). */
 function jsonBodyLimit(maxSize: number): MiddlewareHandler {
   const limit = bodyLimit({
     maxSize,
@@ -193,24 +154,21 @@ function jsonBodyLimit(maxSize: number): MiddlewareHandler {
   });
   const raw = ROUTES.filter((r) => r.body === 'raw').map((r) => ({
     method: r.method,
-    path: routePattern(r.path),
+    path: new RegExp(`^${API_PREFIX}${r.path.replace(/:[a-zA-Z]+/g, '[^/]+')}$`),
   }));
   return (c, next) =>
     raw.some((r) => c.req.method === r.method && r.path.test(c.req.path)) ? next() : limit(c, next);
 }
 
-/** Builds the Hono app with security headers, body limit, routes, and JSON errors. */
 export function createApp(deps: AppDeps): Hono {
   const api = createApi(deps);
   const app = new Hono();
 
-  // The passkey origin is the public origin of the site, when accounts are on.
   app.use('*', sameOriginOnly(deps.passkey?.origin ?? null));
   app.use('*', async (c, next) => {
     await next();
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
-    // A route that sets its own cache policy (the public rate table) keeps it.
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
   app.use('*', jsonBodyLimit(deps.config.maxBodyBytes));
@@ -222,15 +180,13 @@ export function createApp(deps: AppDeps): Hono {
   app.notFound(routeNotFound);
 
   app.onError((err, c) => {
-    const refused = refusalResponse(c, err);
-    if (refused !== null) return refused;
-    // A client error of the framework (malformed JSON, a bad path) keeps its fixed library text.
-    // A server error of the framework is an internal error like any other.
+    if (err instanceof Refusal) return refusalResponse(c, err.code, err.retryAfterSeconds);
+    if (err instanceof QuotaExceededError) return quotaResponse(c, err);
+    if (err instanceof InstanceFullError) return instanceFullResponse(c);
     if (err instanceof HTTPException && err.status < 500) {
       return c.json(errorBody('http_error', err.message || 'Request failed.'), err.status);
     }
-    // A database data exception caused by request input is the client's problem, never a 500.
-    // Stable code, fixed text, no detail.
+    // Input data exceptions are the client's: fixed text, no detail.
     if (isInputDataError(err)) {
       return c.json(errorBody(DATA_REJECTED_CODE, 'A value in the request cannot be stored.'), 422);
     }

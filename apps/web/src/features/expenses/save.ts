@@ -1,6 +1,7 @@
 import { ClientEvent } from '@balance/schema';
 import { groupAuth, pushEvents } from '../../api/client';
-import { getDb, groupRange, type BalanceDb } from '../../db/store';
+import { getDb, type BalanceDb } from '../../db/store';
+import { appendToOutbox } from '../../sync/outbox';
 import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
 import { isStorageFull, StorageFullError } from '../../db/store';
 
@@ -17,17 +18,7 @@ import { isStorageFull, StorageFullError } from '../../db/store';
 export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Promise<ClientEvent> {
   const valid = ClientEvent.parse(event);
   try {
-    await db.transaction('rw', ['outbox'], async (tx) => {
-      const last = await tx.outbox.last('[group_id+local_order]', groupRange(valid.group_id));
-      await tx.outbox.add({
-        id: valid.id,
-        group_id: valid.group_id,
-        local_order: (last?.local_order ?? 0) + 1,
-        state: 'pending',
-        error: null,
-        event: valid,
-      });
-    });
+    await appendToOutbox(db, valid.group_id, [valid]);
   } catch (error) {
     if (!isStorageFull(error)) throw error;
     setStorageFull(true);

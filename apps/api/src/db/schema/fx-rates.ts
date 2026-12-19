@@ -1,12 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, date, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
-/**
- * Cache of public exchange rates (D12). One row for each published date, base, and quote:
- * `rate` is the decimal string exactly as the provider published it, never a float. The worker
- * fills the table with idempotent upserts; `GET /v1/rates` reads it. A day with no published rate
- * has no rows. The table holds public data only: no group, member, or device reference.
- */
+/** Public exchange rates (D12): `rate` is the decimal string as published, never a float. */
 export const fxRates = pgTable(
   'fx_rates',
   {
@@ -31,9 +26,8 @@ export const fxRates = pgTable(
 );
 
 /**
- * `source` of a rate that came from the wider, blended Frankfurter data and not from the named
- * reference provider (ECB). The worker stores such a rate once and never replaces it, and the
- * public rates answer names the reference source, not this one.
+ * `source` of a rate from the wider, blended Frankfurter data, not the reference provider (ECB):
+ * stored once, never replaced.
  */
 export const FX_BLEND_SOURCE = 'frankfurter-blend';
 

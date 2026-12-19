@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits } from './config';
 import { ssoSetup } from './accounts/sso/setup';
-import { applySsoOnly } from './db/account-sso';
+import { applySsoOnly } from './db/accounts';
 import { createDbClient } from './db/client';
 import { makeLog } from './log';
 import { logMigrationReport, migrationErrorLabel, runMigrations } from './db/migrate';
@@ -32,15 +32,12 @@ async function main(): Promise<void> {
 
   const log = makeLog(config.logLevel);
   const dbClient = createDbClient(config);
-  // Migrations run under a lock and are idempotent; applying them at start keeps the schema in
-  // step with the code. A database that a newer release migrated stops the start.
+  // A database that a newer release migrated stops the start.
   logMigrationReport(await runMigrations(dbClient.pool), log, 'applied');
   log('info', `group creation: ${config.groupCreation}`);
   log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
   log('info', `accounts: ${config.passkey === null ? 'off' : `on for ${config.passkey.rpId}`}`);
-  // SSO sign-in (D57). The provider is found on the first sign-in, so a provider that is down at
-  // start does not stop the API. Sessions follow SSO_ONLY: on, unlinked accounts open the account
-  // screen only; off, every session opens everything.
+  // Discovery waits for the first sign-in, so a provider down at start does not stop the API.
   const sso =
     config.sso === null || config.passkey === null
       ? null
@@ -52,10 +49,8 @@ async function main(): Promise<void> {
       ? 'sso: off'
       : `sso: on (${sso.config.name}${sso.config.only ? ', only way in' : ''}), ${changed} sessions changed`,
   );
-  // The object store for attachment files. For S3 this also makes the bucket when it is missing.
   const storage = await createObjectStorage(config.objectStorage);
   log('info', `object storage ready (${config.objectStorage.driver})`);
-  // Live update streams (D08): one shared LISTEN connection for this process, not one per stream.
   const streamHub = createStreamHub({
     db: dbClient.db,
     settings: streamSettings(limits.stream),
@@ -65,9 +60,7 @@ async function main(): Promise<void> {
     }),
     onError: (label) => log('warn', `stream check: ${label}`),
   });
-  // Receipt scan (D20): on only when the operator chose a provider (SCAN_PROVIDER). The service
-  // uses the provider through its interface only. Jobs are in memory of this process. The log gets a
-  // reason code and a fixed detail word of a failed job, never a photo, an answer, or a key.
+  // Logs a failed job's reason code only, never a photo, an answer, or a key.
   const scanConfig = config.scan;
   const scan =
     scanConfig === null
@@ -97,10 +90,7 @@ async function main(): Promise<void> {
     scan,
     passkey: config.passkey,
     sso,
-    // The public demo group (D36): the route exists only with the switch on. The first visitor
-    // makes the group; the worker resets it.
     ...(config.demoGroup ? { demo: { enabled: () => true } } : {}),
-    // Log the error name and SQLSTATE only: messages of database errors can hold query parameters.
     onUnhandledError: logUnhandledError(log),
   });
   const server = serve(
@@ -108,10 +98,7 @@ async function main(): Promise<void> {
       fetch: app.fetch,
       port: config.port,
       hostname: config.host,
-      // A slow body cannot hold a request open for long after its headers passed auth (R2).
-      // Node applies `requestTimeout` to receiving the request only. A stream (a GET with no
-      // body) is received at once, so the timeout does not end it. Streams end by their own
-      // `maxLifetimeSeconds`, a failed credential check, the client, or shutdown.
+      // `requestTimeout` covers receiving only (R2); streams end by their own lifetime.
       serverOptions: {
         requestTimeout: config.requestTimeoutMs,
         headersTimeout: config.headersTimeoutMs,
@@ -129,7 +116,6 @@ async function main(): Promise<void> {
     log('info', `received ${signal}, shutting down`);
     const timer = setTimeout(() => process.exit(1), 10_000);
     timer.unref();
-    // Open streams would keep the server from closing. End them first; devices reconnect.
     streamHub
       .close()
       .catch((err: unknown) => log('error', `stream close failed: ${safeErrorLabel(err)}`));

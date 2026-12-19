@@ -3,7 +3,7 @@
   "lint": {
     "@eslint-community/eslint-comments/require-description": 3,
     "@eslint-react/no-array-index-key": 1,
-    "@typescript-eslint/consistent-type-assertions": 84,
+    "@typescript-eslint/consistent-type-assertions": 82,
     "@typescript-eslint/no-floating-promises": 7,
     "@typescript-eslint/no-unsafe-argument": 1,
     "@typescript-eslint/no-unsafe-call": 2,

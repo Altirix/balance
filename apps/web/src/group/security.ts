@@ -19,46 +19,32 @@ import {
 } from '../sync/constants';
 import { newGroupToken } from './link';
 
-/**
- * Group PIN (D03), link rotation (D26), and "Leave group on this device" (F11) on the client.
- *
- * Secrets: the token and the grant live only in the `groups` row. A new token or grant is made on
- * this device and saved in `next_token` / `next_grant` before the call, like a new group token at
- * create. So a lost response cannot lose the key: `recoverCredentials` finds out later which pair
- * the server accepts and keeps it. Nothing here logs or returns a secret to the UI.
- *
- * While the call that sends the new pair may still reach the server (`next_call_until`), a
- * refusal of the pair proves nothing: the check may have reached the server before the change
- * committed. Only a refusal of a check sent after that call finished drops the pair (review R8).
+/*
+ * Group PIN (D03), link rotation (D26), and "Leave group on this device" (F11). A new token or
+ * grant is made here and saved in `next_token` / `next_grant` before the call, so a lost response
+ * cannot lose the key: `recoverCredentials` later keeps the pair the server accepts. Nothing here
+ * logs or returns a secret to the UI.
  */
 
 /**
- * How long a PIN or link call that sends a new token or grant may still reach the server
- * (PIN review, R8). Until then a refusal of the saved pair does not drop it. Twice the API
- * request timeout, for room on a slow network. After a call with no answer, or a tab that died
- * mid-call, the clean-up of the pair waits this long.
+ * While the call that sends a new pair may still reach the server, a refusal of the pair proves
+ * nothing: the check may have come before the change committed (R8). Twice the API timeout.
  */
 export const NEXT_CALL_WINDOW_MS = 2 * API_TIMEOUT_MS;
 
-/** How a PIN or link action ended, for the UI. */
+/** `unreachable`: no answer or a server failure; nothing is lost. */
 export type SecurityOutcome =
   | { kind: 'done'; pinSet: boolean }
-  /** The PIN sent is not the group PIN. */
   | { kind: 'incorrect' }
-  /** Too many wrong PINs. Wait. */
   | { kind: 'too-many' }
-  /** No answer, or the server failed. Nothing is lost; try again. */
   | { kind: 'unreachable' }
-  /** The link of this device no longer works (rotated by another device). */
   | { kind: 'link-invalid' }
-  /** This device must enter the PIN first. */
   | { kind: 'pin-required' }
-  /** Any other refusal. */
   | { kind: 'failed' };
 
 type FailureKind = Exclude<SecurityOutcome['kind'], 'done'>;
 
-/** API errors in the order they are checked, and what the UI says for each. */
+/** In order. */
 const FAILURES = [
   [(e) => e.kind === 'network' || (e.kind === 'http' && e.status >= 500), 'unreachable'],
   [(e) => e.isPinIncorrect, 'incorrect'],
@@ -80,7 +66,7 @@ async function requireGroup(db: BalanceDb, groupId: string): Promise<GroupRow> {
   return row;
 }
 
-/** True when the server accepts these credentials. Null when that cannot be known now. */
+/** Null when that cannot be known now. */
 async function accepted(groupId: string, auth: GroupAuth): Promise<boolean | null> {
   try {
     await getGroup(groupId, auth);
@@ -91,27 +77,15 @@ async function accepted(groupId: string, auth: GroupAuth): Promise<boolean | nul
   }
 }
 
-/** What `recoverCredentials` found. */
-export type RecoverResult =
-  /** Nothing was waiting. */
-  | 'none'
-  /** The new token or grant works: it is now the one this device uses. */
-  | 'promoted'
-  /** The new pair does not work: it is dropped. The current pair stays. */
-  | 'dropped'
-  /** No answer. Both stay; try again later. */
-  | 'unknown';
-
 /**
- * Settles a rotation or PIN change whose answer this device never got. Tries the saved new pair
- * against the server. When it works, it becomes the pair of this device. When the server refuses
- * it, it is dropped, but only when the check was sent after the call that sent the pair finished
- * (R8); else the pair is kept and the result is `unknown`. The current pair is never dropped.
+ * Settles a rotation or PIN change whose answer never came: the saved pair is `promoted` when the
+ * server takes it, `dropped` when it refuses it after the call window (R8), else kept (`unknown`).
+ * The current pair is never dropped.
  */
 export async function recoverCredentials(
   groupId: string,
   db: BalanceDb = getDb(),
-): Promise<RecoverResult> {
+): Promise<'none' | 'promoted' | 'dropped' | 'unknown'> {
   const row = await db.groups.get(groupId);
   const next = { token: row?.next_token ?? null, grant: row?.next_grant ?? null };
   if (row === undefined || (next.token === null && next.grant === null)) return 'none';
@@ -136,7 +110,7 @@ export async function recoverCredentials(
   return ok ? 'promoted' : 'dropped';
 }
 
-/** Reads `pin_set` from the server and keeps it on the group row. Quiet on any failure. */
+/** Keeps the server's `pin_set` on the group row. Quiet on any failure. */
 export async function refreshPinState(
   groupId: string,
   db: BalanceDb = getDb(),
@@ -152,24 +126,19 @@ export async function refreshPinState(
   }
 }
 
-/** One change that sends a secret made on this device: a new link, or a new PIN. */
+/**
+ * A change that sends a secret made here: a new link or PIN. `maybeDone`: refusals that may mean
+ * an earlier lost try went through, so the saved pair is settled; any other refusal drops it, and
+ * no answer keeps it for later.
+ */
 interface SecretChange {
-  /** The new secrets, saved before the call. */
   next: { next_token?: string; next_grant: string };
   send: (row: GroupRow, deviceId: string) => Promise<{ pin_set: boolean }>;
-  /** The group row after the server took the change. */
   applied: (pinSet: boolean) => Partial<GroupRow>;
-  /** Refusals that may mean an earlier try of this change went through. */
   maybeDone: readonly FailureKind[];
-  /** `pin_set` after an earlier try turned out to have gone through. */
   pinSetAfterRecovery: () => Promise<boolean>;
 }
 
-/**
- * Saves the new secrets with the call window, sends the change, and keeps the new secrets when
- * the server took them. After a refusal that may come from an earlier lost try, the saved pair is
- * settled; after any other refusal it is dropped. After no answer it stays for later.
- */
 async function changeSecret(
   groupId: string,
   db: BalanceDb,
@@ -189,8 +158,7 @@ async function changeSecret(
     await db.groups.update(groupId, { ...change.applied(pinSet), ...clearNext });
     return { kind: 'done', pinSet };
   } catch (error) {
-    // The server answered: from now on a refusal of the saved pair may drop it. A newer call
-    // (another tab) keeps its own window.
+    // The server answered: a refusal of the pair may drop it now. Another tab keeps its window.
     if (error instanceof ApiError && error.kind !== 'network') {
       await db.transaction('rw', ['groups'], async (tx) => {
         const current = await tx.groups.get(groupId);
@@ -212,15 +180,9 @@ async function changeSecret(
   }
 }
 
-/** Settles any waiting pair first. True when that cannot be known now. */
-async function unsettled(groupId: string, db: BalanceDb): Promise<boolean> {
-  return (await recoverCredentials(groupId, db)) === 'unknown';
-}
-
 /**
- * "Get a new link" (D26). The old link stops working at once for every device. This device moves
- * to the new token with its outbox untouched; with a PIN it keeps a new grant and stays unlocked.
- * Safe to call again after a lost answer: when the earlier try went through, that is the result.
+ * "Get a new link" (D26): the old link stops working for every device; this one keeps its outbox
+ * and, with a PIN, a new grant. Safe to call again after a lost answer.
  */
 export async function rotateLink(
   groupId: string,
@@ -243,17 +205,14 @@ export async function rotateLink(
   });
 }
 
-/**
- * Sets the PIN (`currentPin` null) or changes it. Every other device must enter the new PIN.
- * This device keeps a new grant and stays unlocked.
- */
+/** Sets the PIN (`currentPin` null) or changes it. This device keeps a new grant. */
 export async function setPin(
   groupId: string,
   currentPin: string | null,
   newPin: string,
   db: BalanceDb = getDb(),
 ): Promise<SecurityOutcome> {
-  if (await unsettled(groupId, db)) return { kind: 'unreachable' };
+  if ((await recoverCredentials(groupId, db)) === 'unknown') return { kind: 'unreachable' };
   const grant = newGroupToken();
   return changeSecret(groupId, db, {
     next: { next_grant: grant },
@@ -270,13 +229,13 @@ export async function setPin(
   });
 }
 
-/** Removes the PIN. No device needs a grant after this. */
+/** No device needs a grant after this. */
 export async function removePin(
   groupId: string,
   currentPin: string,
   db: BalanceDb = getDb(),
 ): Promise<SecurityOutcome> {
-  if (await unsettled(groupId, db)) return { kind: 'unreachable' };
+  if ((await recoverCredentials(groupId, db)) === 'unknown') return { kind: 'unreachable' };
   const row = await requireGroup(db, groupId);
   try {
     await postToGroup('removePin', groupId, row, { current_pin: currentPin });
@@ -287,10 +246,7 @@ export async function removePin(
   }
 }
 
-/**
- * Sends the PIN for a token and returns the grant this device made, or the outcome when the PIN
- * did not unlock. The caller stores the grant.
- */
+/** The grant this device made, for the caller to store, or why the PIN did not unlock. */
 export async function unlockWithPin(
   groupId: string,
   token: string,
@@ -311,7 +267,7 @@ export async function unlockWithPin(
   }
 }
 
-/** Unlocks the stored group of this device after its grant was revoked (PIN change). */
+/** After the grant of the stored group was revoked (PIN change). */
 export async function unlockStoredGroup(
   groupId: string,
   pin: string,
@@ -330,7 +286,6 @@ export async function unlockStoredGroup(
   return { kind: 'done', pinSet };
 }
 
-/** `meta` keys that belong to one group, by prefix. */
 const GROUP_META_PREFIXES = [
   LOCK_NAME_PREFIX,
   RATE_NOTICE_KEY_PREFIX,
@@ -339,10 +294,8 @@ const GROUP_META_PREFIXES = [
 ];
 
 /**
- * "Leave group on this device" (F11): deletes the group row (token and grant), its log, outbox,
- * conflicts, attachments and their files (by `group_id`, review R6), and its `meta` rows such as
- * the sync lock (R9), in one transaction. The group stays on the server for the other members.
- * The caller asks for confirmation first.
+ * "Leave group on this device" (F11): the group row (token and grant) and every row of the group,
+ * its files (R6) and `meta` keys (R9), in one transaction. The group stays on the server.
  */
 export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   const stores = [
@@ -369,6 +322,6 @@ export async function leaveGroupOnDevice(groupId: string, db: BalanceDb = getDb(
       await tx.meta.bulkDelete([PENDING_TOKEN_KEY, PENDING_GROUP_KEY, PENDING_GRANT_KEY]);
     }
   });
-  // The scan review draft (item names, amounts) lives in session storage, outside the database.
+  // The scan review draft lives in session storage, outside the database.
   clearReviewDraft(groupId);
 }

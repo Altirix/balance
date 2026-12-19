@@ -3,20 +3,17 @@ import { announce, noteRead } from './live';
 import { isRecord } from './record';
 
 /*
- * The client database (claude/03-data-model.md section 6): one typed IndexedDB store with its
- * version steps. A table call is its own transaction, or joins the one `transaction` shares. Every
- * write says which stores changed, so live queries (db/live.ts) run again.
+ * The client database (claude/03-data-model.md section 6). A table call is its own transaction,
+ * or joins the one `transaction` shares. Every write says which stores changed, so live queries
+ * (db/live.ts) run again.
  */
 
 /**
- * `groups`: one row per group on this device. Secrets (never logged, never in a URL but the
- * fragment of a share link): `token`, the PIN `grant` sent as `X-Pin-Grant` (D03), and the
- * `next_token` / `next_grant` of a link rotation or PIN change this device started, saved before
- * the call so a lost response cannot lose the key. While the call may still reach the server
- * (`next_call_until`, epoch ms), a refusal of that pair proves nothing (PIN review, R8).
- * `deleted_held`: the server deleted the group while this device had unsent changes; the data
- * stays until the member removes it (T7). `demo`: the reset facts of the public demo group
- * (D36). Fields after `cursor_seq` are optional, so older rows stay valid; none is indexed.
+ * Secrets, never logged: `token`, the PIN `grant` (D03), and the `next_token` / `next_grant` of a
+ * rotation or PIN change, saved before the call so a lost response cannot lose the key. Until
+ * `next_call_until` (epoch ms) a refusal of that pair proves nothing (R8). `deleted_held`: the
+ * server deleted the group while unsent changes wait here (T7). Fields after `cursor_seq` are
+ * optional, so older rows stay valid.
  */
 export interface GroupRow {
   group_id: string;
@@ -24,10 +21,8 @@ export interface GroupRow {
   name: string;
   base_currency: string;
   selected_member_id: string | null;
-  /** Highest server seq pulled so far. */
   cursor_seq: number;
   grant?: string | null;
-  /** True when the group has a PIN, as last seen from the server. */
   pin_set?: boolean;
   next_token?: string | null;
   next_grant?: string | null;
@@ -36,24 +31,16 @@ export interface GroupRow {
   demo?: DemoInfo | null;
 }
 
-/** `meta`: key-value rows, for example the device ID and app settings. */
 interface MetaRow {
   key: string;
   value: unknown;
 }
 
-/** `events`: the confirmed log. Indexed by [group_id+seq] and [group_id+entity_id]. */
-type EventRow = StoredEvent;
-
-/**
- * `outbox`: local events with their push state (02 Architecture 8.3, see sync/outbox.ts).
- * `error` is a version 1 value that means `pending`.
- */
+/** State `error` is the version 1 name of `pending` (sync/outbox.ts). */
 export type OutboxState = 'pending' | 'sending' | 'error' | 'confirmed' | 'rejected';
 /**
- * One outbox row. `error` is the server reason of a rejected event (display only), `error_code`
- * its machine-readable code. `seq`, `conflict` (D07), `entity_version` and `server_ts` are the
- * server facts of a confirmed event. Fields after `event` are optional (version 1 rows).
+ * `error` is the display reason of a rejected event, `error_code` its code. `seq` to `server_ts`
+ * are the server facts of a confirmed event. Fields after `event` are optional (version 1 rows).
  */
 export type OutboxRow = {
   id: string;
@@ -62,7 +49,6 @@ export type OutboxRow = {
   state: OutboxState;
   error: string | null;
   event: ClientEvent;
-  /** Push attempts so far. */
   attempts?: number;
   error_code?: string | null;
   seq?: number | null;
@@ -71,10 +57,7 @@ export type OutboxRow = {
   server_ts?: string | null;
 };
 
-/**
- * `attachments`: metadata and lifecycle state. `group_id` (version 3) lets "Leave group" delete
- * every attachment of a group, also one whose expense is not in the projection (review R6).
- */
+/** `group_id` (version 3) lets "Leave group" delete every attachment of a group (R6). */
 export interface AttachmentRow {
   id: string;
   group_id: string;
@@ -83,7 +66,6 @@ export interface AttachmentRow {
   data: unknown;
 }
 
-/** `blobs`: local WebP files and the upload queue. `group_id` since version 3, as above. */
 interface BlobRow {
   attachment_id: string;
   group_id: string;
@@ -92,10 +74,8 @@ interface BlobRow {
 }
 
 /**
- * `fx_rates` (version 4): cached provider rates for offline use (D12, D13). One row for each
- * published date and quote currency, as `GET /v1/rates` returned it: `rate` is `quote` units for
- * 1 `base` unit (the provider pivot, EUR for Frankfurter), the decimal string as published. Public
- * data only: no group, member, or device reference. Shared by every group on the device.
+ * Cached provider rates for offline use (D12, D13): `quote` units for 1 `base` unit, as published.
+ * Public data only, shared by every group on the device.
  */
 export interface FxRateRow {
   date: string;
@@ -104,7 +84,7 @@ export interface FxRateRow {
   rate: string;
 }
 
-/** `conflicts`: conflict notices to show (D07). `seen` is 0 or 1 so it can be indexed. */
+/** Conflict notices (D07). `seen` is 0 or 1 so it can be indexed. */
 export interface ConflictRow {
   event_id: string;
   group_id: string;
@@ -112,14 +92,12 @@ export interface ConflictRow {
   data: unknown;
 }
 
-/** Database name in IndexedDB. */
 const DB_NAME = 'balance';
 
 /**
- * The stores of the current version: primary key, then indexes. A name in brackets is a compound
- * index of those fields. Names and key paths are the ones Dexie gave the stores in versions 1 to 5,
- * so a database made by an older app opens as it is. Every upgrade brings the database to this
- * table: missing stores and indexes are made, ones no longer listed are deleted.
+ * Primary key, then indexes; `[a+b]` is a compound key. Names and key paths are the ones Dexie gave
+ * in versions 1 to 5, so an older database opens as it is. Every upgrade brings the database to
+ * this table: missing stores and indexes are made, unlisted ones deleted.
  */
 const STORES = {
   groups: ['group_id'],
@@ -137,10 +115,7 @@ type IndexOf<S extends StoreName> = (typeof STORES)[S][number];
 
 type Untyped = Record<string, unknown>;
 
-/**
- * The version steps. The stores follow from `STORES`; a step that moves data has `upgrade`, which
- * runs in the version change transaction before the stores are matched.
- */
+/** A step that moves data has `upgrade`, run before the stores are matched to `STORES`. */
 const VERSIONS: readonly { version: number; change: string; upgrade?: Upgrade }[] = [
   { version: 1, change: 'first schema, with six projection stores no code wrote' },
   {
@@ -164,15 +139,11 @@ const VERSIONS: readonly { version: number; change: string; upgrade?: Upgrade }[
   { version: 6, change: 'the outbox gains `[group_id+state]`: waiting rows count by index' },
 ];
 
-/** Current schema version. Add a step to `VERSIONS` for every store change. */
 export const DB_VERSION = 6;
 
 type Upgrade = (tx: IDBTransaction) => Promise<void>;
 
-/**
- * Version 3: old attachments take the group of their expense, and blobs that of their
- * attachment. A row whose owner is not on this device keeps no group ID.
- */
+/** Version 3: attachments take the group of their expense, blobs that of their attachment. */
 async function groupAttachments(tx: IDBTransaction): Promise<void> {
   const has = (name: string) => tx.objectStoreNames.contains(name);
   if (!has('attachments') || !has('expenses')) return;
@@ -194,7 +165,7 @@ async function groupAttachments(tx: IDBTransaction): Promise<void> {
   await modifyAll(tx, 'blobs', (b) => setGroup(b, b.attachment_id));
 }
 
-/** Calls `change` on every row of a store, if the store exists: true writes the row back. */
+/** `change` returns true to write the row back. */
 async function modifyAll(tx: IDBTransaction, name: string, change: (row: Untyped) => boolean) {
   if (!tx.objectStoreNames.contains(name)) return;
   await eachCursor(tx.objectStore(name).openCursor(), (cursor) => {
@@ -203,17 +174,14 @@ async function modifyAll(tx: IDBTransaction, name: string, change: (row: Untyped
   });
 }
 
-/** The fields of a key path as `STORES` writes it: `id`, or `[date+quote]`. */
 function keyFields(spec: string): string[] {
   return spec.startsWith('[') ? spec.slice(1, -1).split('+') : [spec];
 }
 
-/** `[a+b]` is the key path `['a', 'b']`. */
 function keyPathOf(spec: string): string | string[] {
   return spec.startsWith('[') ? keyFields(spec) : spec;
 }
 
-/** Brings the stores and indexes to `STORES`, as Dexie did from its declared schema. */
 function matchStores(db: IDBDatabase, tx: IDBTransaction): void {
   for (const name of [...db.objectStoreNames]) {
     if (!(name in STORES)) db.deleteObjectStore(name);
@@ -232,7 +200,6 @@ function matchStores(db: IDBDatabase, tx: IDBTransaction): void {
   }
 }
 
-/** Opens the database, upgrading it from any older version: data steps, then the stores. */
 function openDatabase(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     // Dexie stored version n as IndexedDB version n * 10. Kept, so old databases open.
@@ -242,7 +209,6 @@ function openDatabase(name: string): Promise<IDBDatabase> {
       const tx = req.transaction;
       if (tx === null) return; // Never: an upgrade always runs in a version change transaction.
       const from = event.oldVersion / 10;
-      // A new database (version 0) has no stores, so only `matchStores` does anything.
       upgrade = (async () => {
         for (const step of VERSIONS) {
           if (from > 0 && step.version > from) await step.upgrade?.(tx);
@@ -260,7 +226,6 @@ function openDatabase(name: string): Promise<IDBDatabase> {
   });
 }
 
-/** Waits for a request. */
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -268,7 +233,6 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Calls `visit` with each row of a cursor until it ends or `visit` returns false. */
 function eachCursor(
   req: IDBRequest<IDBCursorWithValue | null>,
   visit: (cursor: IDBCursorWithValue) => boolean | void,
@@ -283,7 +247,6 @@ function eachCursor(
   });
 }
 
-/** Waits until a transaction has committed. */
 function committed(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
@@ -292,7 +255,6 @@ function committed(tx: IDBTransaction): Promise<void> {
   });
 }
 
-/** Runs `work` in `tx` and waits for the commit. On a failure the transaction is aborted. */
 async function within<R>(tx: IDBTransaction, work: () => Promise<R>): Promise<R> {
   const done = committed(tx);
   try {
@@ -313,16 +275,10 @@ async function within<R>(tx: IDBTransaction, work: () => Promise<R>): Promise<R>
 type Key = IDBValidKey;
 type Mode = 'r' | 'rw';
 
-/**
- * Which keys of an index a query reads: one key, a key range (`IDBKeyRange.bound(...)`), or
- * several ranges read in order. Null reads every key.
- */
+/** One key, a key range, or several ranges read in order. Null reads every key. */
 export type Range = string | IDBKeyRange | readonly IDBKeyRange[] | null;
 
-/**
- * A `[group_id+seq]` or `[group_id+local_order]` range, both bounds included: the whole group, or
- * from `from` on. Empty when `from` is above `to`.
- */
+/** A `[group_id+seq]` or `[group_id+local_order]` range, both bounds included. */
 export function groupRange(groupId: string, from = 0, to = Number.MAX_SAFE_INTEGER): Range {
   return from > to ? [] : IDBKeyRange.bound([groupId, from], [groupId, to]);
 }
@@ -330,7 +286,6 @@ export function groupRange(groupId: string, from = 0, to = Number.MAX_SAFE_INTEG
 /** How a table reaches its object store: in a shared transaction, or in one of its own. */
 interface Scope {
   run<R>(store: string, mode: Mode, work: (os: IDBObjectStore) => Promise<R>): Promise<R>;
-  /** A write changed the store: live queries learn it once the transaction has committed. */
   changed(store: string): void;
 }
 
@@ -338,7 +293,6 @@ interface Scope {
 export class Table<T extends object, K extends Key, I extends string = string> {
   constructor(
     readonly name: string,
-    /** The primary key as `STORES` writes it, such as `id` or `[date+quote]`. */
     private readonly primaryKey: I,
     private readonly scope: Scope,
   ) {}
@@ -353,15 +307,11 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     return result;
   }
 
-  /** The index of this name, or the store itself for its primary key. */
   private source(os: IDBObjectStore, index: I): IDBObjectStore | IDBIndex {
     return index === this.primaryKey ? os : os.index(index);
   }
 
-  /**
-   * Rows read back from the store. It holds only what `put` and `add` wrote, as `T`; IndexedDB
-   * itself checks that each row has its primary key, which the guard checks again.
-   */
+  /** The store holds only what `put` and `add` wrote, as `T`; the guards check the key again. */
   private rows(values: readonly unknown[]): T[] {
     return values.map((value) => {
       if (!this.isRow(value)) throw new Error(`A row of ${this.name} has no primary key`);
@@ -374,7 +324,6 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     return isRecord(value) && fields.every((field) => Object.hasOwn(value, field));
   }
 
-  /** Primary keys read back from the store: a string, or a list of them for a compound key. */
   private keysOf(values: readonly IDBValidKey[]): K[] {
     return values.map((value) => {
       if (!this.isKey(value)) throw new Error(`A key of ${this.name} has the wrong shape`);
@@ -396,7 +345,6 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     return (await this.bulkGet([key]))[0];
   }
 
-  /** The rows of these keys, in the same order: undefined for a key with no row. */
   async bulkGet(keys: readonly K[]): Promise<(T | undefined)[]> {
     const found = await this.run('r', (os) =>
       Promise.all(keys.map((key) => request<unknown>(os.get(key)))),
@@ -416,14 +364,7 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     await this.write((os) => Promise.all(rows.map((row) => request(os.put(row)))));
   }
 
-  async bulkAdd(rows: readonly T[]): Promise<void> {
-    await this.write((os) => Promise.all(rows.map((row) => request(os.add(row)))));
-  }
-
-  /**
-   * Sets fields of the row with this key; a field set to `undefined` is removed. Returns 1 when
-   * the row exists, else 0 (and nothing is written).
-   */
+  /** A field set to `undefined` is removed. 0 when there is no row (nothing is written). */
   update(key: K, changes: Partial<T>): Promise<0 | 1> {
     return this.write(async (os) => {
       const row: unknown = await request<unknown>(os.get(key));
@@ -449,15 +390,11 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     await this.write((os) => request(os.clear()));
   }
 
-  /** Every row, in primary key order. */
   toArray(): Promise<T[]> {
     return this.select(this.primaryKey);
   }
 
-  /**
-   * Rows whose `index` key is in `range`, in key order (or reverse), at most `limit`. Forward reads
-   * take one request for each range; a reverse read walks a cursor, so it stops at the limit.
-   */
+  /** A reverse read walks a cursor, so it stops at the limit. */
   select(index: I, range: Range = null, { reverse = false, limit = Infinity } = {}): Promise<T[]> {
     return this.run('r', async (os) => {
       const source = this.source(os, index);
@@ -478,12 +415,10 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     });
   }
 
-  /** The last row of `range` in key order, or undefined. */
   async last(index: I, range: Range = null): Promise<T | undefined> {
     return (await this.select(index, range, { reverse: true, limit: 1 }))[0];
   }
 
-  /** The primary keys of the rows whose `index` key is in `range`, in key order. */
   keys(index: I, range: Range = null, { limit = Infinity } = {}): Promise<K[]> {
     return this.run('r', async (os) => {
       const source = this.source(os, index);
@@ -497,7 +432,6 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     });
   }
 
-  /** The number of rows, or of rows whose `index` key is in `range`. */
   count(index: I = this.primaryKey, range: Range = null): Promise<number> {
     return this.run('r', async (os) => {
       const source = this.source(os, index);
@@ -506,7 +440,6 @@ export class Table<T extends object, K extends Key, I extends string = string> {
     });
   }
 
-  /** Deletes the rows whose `index` key is in `range`. Returns how many. */
   async deleteWhere(index: I, range: Range): Promise<number> {
     const keys = await this.keys(index, range);
     if (keys.length > 0) await this.bulkDelete(keys);
@@ -514,7 +447,6 @@ export class Table<T extends object, K extends Key, I extends string = string> {
   }
 }
 
-/** The ranges of a query in read order. */
 function rangesOf(range: Range, reverse: boolean): (IDBKeyRange | null)[] {
   if (range === null) return [null];
   if (typeof range === 'string') return [IDBKeyRange.only(range)];
@@ -525,7 +457,7 @@ function rangesOf(range: Range, reverse: boolean): (IDBKeyRange | null)[] {
 type Rows = {
   groups: [GroupRow, string];
   meta: [MetaRow, string];
-  events: [EventRow, string];
+  events: [StoredEvent, string];
   outbox: [OutboxRow, string];
   attachments: [AttachmentRow, string];
   blobs: [BlobRow, string];
@@ -534,13 +466,11 @@ type Rows = {
 };
 type Tables = { readonly [S in StoreName]: Table<Rows[S][0], Rows[S][1], IndexOf<S>> };
 
-/** A transaction that several calls share, and the stores its writes changed. */
 interface Shared {
   tx: IDBTransaction;
   changed: Set<string>;
 }
 
-/** The Balance client database. */
 export class BalanceDb implements Tables {
   declare readonly groups: Tables['groups'];
   declare readonly meta: Tables['meta'];
@@ -550,7 +480,6 @@ export class BalanceDb implements Tables {
   declare readonly blobs: Tables['blobs'];
   declare readonly fx_rates: Tables['fx_rates'];
   declare readonly conflicts: Tables['conflicts'];
-  /** Every table, in the order of `STORES`. */
   readonly tables: Table<object, Key>[] = [];
   private connection: Promise<IDBDatabase> | null;
 
@@ -568,19 +497,14 @@ export class BalanceDb implements Tables {
     }
   }
 
-  /**
-   * Called when a newer build of the app upgraded this database in another tab (WD-7): this tab's
-   * code can no longer open it, so only a reload with the new code works again.
-   */
+  /** A newer build upgraded this database in another tab (WD-7): only a reload works again. */
   onOutdated: (() => void) | null = null;
 
-  /** The schema version (as in the code, not IndexedDB's), once open. */
   verno = 0;
 
   /**
-   * The open connection. Another tab's upgrade closes it, so that upgrade is never blocked; the
-   * next call opens it again, which fails with `VersionError` when the other tab's version is
-   * newer than this code's. Both tell `onOutdated`.
+   * Another tab's upgrade closes the connection, so it is never blocked; the next call opens it
+   * again, which fails with `VersionError` when that version is newer than this code's.
    */
   private db(): Promise<IDBDatabase> {
     this.connection ??= openDatabase(this.name).then((db) => {
@@ -608,14 +532,12 @@ export class BalanceDb implements Tables {
     };
   }
 
-  /** The table of a store, by name. */
   table(store: string): Table<object, Key> {
     const table = this.tables.find((t) => t.name === store);
     if (table === undefined) throw new Error(`No store ${store}`);
     return table;
   }
 
-  /** True for the database a `transaction` hands its work: its calls join that transaction. */
   get inTransaction(): boolean {
     return this.shared !== null;
   }
@@ -625,7 +547,6 @@ export class BalanceDb implements Tables {
   }
 
   close(): void {
-    // A connection that never opened has nothing to close.
     this.connection?.then((db) => db.close()).catch(() => undefined);
     this.connection = null;
   }
@@ -635,10 +556,8 @@ export class BalanceDb implements Tables {
   }
 
   /**
-   * Runs `work` in one transaction over `stores`: every call on the database it is given joins
-   * it, and either all its writes are kept or none. Inside a transaction this joins the outer one.
-   * Like any IndexedDB transaction it ends when `work` waits on something that is not the
-   * database.
+   * Every call on the database `work` is given joins one transaction: all its writes are kept or
+   * none. Like any IndexedDB transaction it ends when `work` waits on anything else.
    */
   async transaction<R>(
     mode: Mode,
@@ -667,16 +586,12 @@ function sharedScope({ tx, changed }: Shared): Scope {
 
 let shared: BalanceDb | undefined;
 
-/** The one database instance for the app. */
 export function getDb(): BalanceDb {
   shared ??= new BalanceDb();
   return shared;
 }
 
-/**
- * Full device storage (IndexedDB `QuotaExceededError`). The browser error may come as it is, or
- * wrapped (an aborted transaction keeps it as `inner` or `cause`).
- */
+/** `QuotaExceededError`, as it is or wrapped (`inner` or `cause` of an aborted transaction). */
 export function isStorageFull(error: unknown): boolean {
   for (let e: unknown = error, depth = 0; isRecord(e) && depth < 5; depth += 1) {
     if (e.name === 'QuotaExceededError') return true;
@@ -693,14 +608,11 @@ export class StorageFullError extends Error {
   }
 }
 
-/** The ask of this page, once made: the browser answers the same until the member changes it. */
 let asked: Promise<void> | null = null;
 
 /**
- * Asks the browser to keep this site's storage under storage pressure (build plan R6). The
- * group token and the unsent changes live only in IndexedDB, which is best-effort storage
- * until then. Asked once per page, after a group is saved and when a change waits for a push.
- * A browser without the API, or that refuses, changes nothing: the app works as before.
+ * Asks once per page to keep this site's storage under pressure (R6): the group token and unsent
+ * changes live only here. A browser that refuses changes nothing.
  */
 export function askPersistentStorage(): void {
   asked ??= (async () => {

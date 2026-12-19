@@ -1,5 +1,6 @@
-import { at } from '../lookup';
 import {
+  categoryById,
+  isSeedCategory,
   MAX_RECEIPT_PICTURES,
   RECEIPT_BOX_SCALE,
   type ExpenseCreatedPayload,
@@ -9,11 +10,17 @@ import {
   type SettlementCreatedPayload,
   type Split,
 } from '@balance/schema';
-import { convertMinor } from '../fx';
-import { FxError } from '../fx';
-import { allocateBaseLines } from '../fx';
-import { formatRate, parseRate, type DecimalRate } from '../fx';
+import {
+  allocateBaseLines,
+  convertMinor,
+  formatRate,
+  FxError,
+  parseRate,
+  type DecimalRate,
+} from '../fx';
+import { at, ownEntry } from '../lookup';
 import { isCurrencyCode } from '../money/currency';
+import { stateRefundViolations } from '../refund/rules';
 import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { SplitError, type SplitErrorCode } from '../split/errors';
 import {
@@ -22,27 +29,22 @@ import {
   openReceiptError,
   receiptFees,
 } from '../split/item';
-import { PERCENT_SPLIT_TOTAL } from './constants';
-import type { InvariantViolation } from './errors';
+import type { InvariantId, InvariantViolation } from './errors';
+import { PERCENT_SPLIT_TOTAL, type ProjectionState } from './state';
 
-/** What `itemShareOutcome` gave for one item split at one amount (M5 security review, U1). */
+/**
+ * What `itemShareOutcome` gave for one item split at one amount, so a check reuses the breakdown
+ * (M5 security review, U1). Used only for the very same split object and amount.
+ */
 export interface KnownItemShareOutcome {
-  /** The split object the outcome is for. Used only when it is the very split of the expense. */
   readonly split: Split;
-  /** The amount the outcome is for. Used only when it equals the amount of the expense. */
   readonly amount: number;
   readonly outcome: ItemShareOutcome;
 }
 
-/** Options for expense checks that need group context. */
 export interface ExpenseInvariantOptions {
   /** Group base currency. When it equals the expense currency, base amounts equal amounts (I12). */
   readonly baseCurrency?: string;
-  /**
-   * The outcome of the item split of this expense, when the caller just derived it (M5 review, U1:
-   * one breakdown for each event). Ignored unless its split is the same object and its amount
-   * the same number as the expense's.
-   */
   readonly itemOutcome?: KnownItemShareOutcome;
 }
 
@@ -55,38 +57,6 @@ function sameSignOrZero(value: number, reference: number): boolean {
 }
 
 type SplitInputs<M extends Split['method']> = Extract<Split, { method: M }>['inputs'];
-
-function percentViolations(inputs: SplitInputs<'percent'>): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
-  for (const p of inputs.participants) {
-    const bp = p.basis_points;
-    if (!Number.isSafeInteger(bp) || bp < 0 || bp > PERCENT_SPLIT_TOTAL) {
-      out.push({ invariant: 'I15', message: `percent of ${p.member_id} is not 0 to 10000` });
-    }
-  }
-  if (out.length > 0) return out;
-  const sum = total(inputs.participants.map((p) => p.basis_points));
-  if (sum !== BigInt(PERCENT_SPLIT_TOTAL)) {
-    out.push({ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` });
-  }
-  return out;
-}
-
-function weightViolations(inputs: SplitInputs<'weight'>): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
-  for (const p of inputs.participants) {
-    if (!Number.isSafeInteger(p.thousandths) || p.thousandths < 0) {
-      out.push({
-        invariant: 'I15',
-        message: `weight of ${p.member_id} is not an integer 0 or more`,
-      });
-    }
-  }
-  if (out.length > 0) return out;
-  const sum = total(inputs.participants.map((p) => p.thousandths));
-  if (sum <= 0n) out.push({ invariant: 'I15', message: 'weights sum to 0' });
-  return out;
-}
 
 function itemViolations(inputs: SplitInputs<'item'>, amount?: number): InvariantViolation[] {
   const out = receiptPositionViolations(inputs);
@@ -103,16 +73,41 @@ function itemViolations(inputs: SplitInputs<'item'>, amount?: number): Invariant
   return out;
 }
 
-/**
- * Checks I15 (each percent 0 to 100% with sum 100%, each weight 0 or more with sum above 0)
- * and the exact-split sum (I04).
- */
+/** I15 (percents 0 to 100% summing to 100%, weights 0 or more summing above 0), exact sum I04. */
 export function validateSplitInvariants(split: Split, amount?: number): InvariantViolation[] {
   switch (split.method) {
-    case 'percent':
-      return percentViolations(split.inputs);
-    case 'weight':
-      return weightViolations(split.inputs);
+    case 'percent': {
+      const { participants } = split.inputs;
+      const bad = participants.filter(
+        (p) =>
+          !Number.isSafeInteger(p.basis_points) ||
+          p.basis_points < 0 ||
+          p.basis_points > PERCENT_SPLIT_TOTAL,
+      );
+      if (bad.length > 0) {
+        return bad.map((p) => ({
+          invariant: 'I15',
+          message: `percent of ${p.member_id} is not 0 to 10000`,
+        }));
+      }
+      const sum = total(participants.map((p) => p.basis_points));
+      if (sum === BigInt(PERCENT_SPLIT_TOTAL)) return [];
+      return [{ invariant: 'I15', message: `percent inputs sum to ${sum}, not 10000` }];
+    }
+    case 'weight': {
+      const { participants } = split.inputs;
+      const bad = participants.filter(
+        (p) => !Number.isSafeInteger(p.thousandths) || p.thousandths < 0,
+      );
+      if (bad.length > 0) {
+        return bad.map((p) => ({
+          invariant: 'I15',
+          message: `weight of ${p.member_id} is not an integer 0 or more`,
+        }));
+      }
+      const sum = total(participants.map((p) => p.thousandths));
+      return sum > 0n ? [] : [{ invariant: 'I15', message: 'weights sum to 0' }];
+    }
     case 'exact': {
       const sum = total(split.inputs.participants.map((p) => p.amount));
       if (amount === undefined || sum === BigInt(amount)) return [];
@@ -126,10 +121,9 @@ export function validateSplitInvariants(split: Split, amount?: number): Invarian
 }
 
 /**
- * Checks I24 (02 Architecture 13.5): at most `MAX_RECEIPT_PICTURES` receipt pictures, each
- * attachment once, and every line position (each place of `positions` too) names one of them
- * with boxes inside the picture (0 to `RECEIPT_BOX_SCALE`, with a size). The schema checks the same; the fold checks it again
- * so a projection never holds a position that points nowhere. Positions never change money.
+ * I24 (02 Architecture 13.5): at most `MAX_RECEIPT_PICTURES` pictures, each attachment once, and
+ * every line position names one with boxes inside it. The schema checks this too; the fold
+ * checks again so a projection never holds a position that points nowhere.
  */
 export function receiptPositionViolations(
   inputs: Extract<Split, { method: 'item' }>['inputs'],
@@ -196,10 +190,9 @@ function checkLines(
 }
 
 /**
- * Checks the cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15,
- * SHARES_MATCH_SPLIT, and BASE_MATCHES_RATE (only with a base currency).
- * Payer base amounts must also sum to the base amount, so balances sum to 0 (I17).
- * Returns the violations; an empty list means valid.
+ * The cross-field money rules of one expense: I04, I05, I07, I11, I12, I14, I15,
+ * SHARES_MATCH_SPLIT, and BASE_MATCHES_RATE (with a base currency). Payer base amounts sum to
+ * the base amount too, so balances sum to 0 (I17).
  */
 export function validateExpenseInvariants(
   expense: ExpenseCreatedPayload,
@@ -237,10 +230,7 @@ export function validateExpenseInvariants(
   return out;
 }
 
-/**
- * I21 or SHARES_MATCH_SPLIT for an item split, from one breakdown (M5 review, U1): the same verdicts
- * as `isOpenReceipt`, then `validateOpenReceipt` or `validateSharesMatchSplit`.
- */
+/** I21 or SHARES_MATCH_SPLIT of an item split from one breakdown (M5 review, U1). */
 function validateItemSplit(
   expense: ExpenseCreatedPayload,
   split: Extract<Split, { method: 'item' }>,
@@ -266,9 +256,8 @@ function validateItemSplit(
 }
 
 /**
- * True for an open receipt (I21): an item split with an assignment issue (a line with no
- * member, or a member whose item subtotal is below 0). Malformed item inputs are not open: they
- * fail SHARES_MATCH_SPLIT.
+ * True for an open receipt (I21): an item split with a line without a member, or a member whose
+ * item subtotal is below 0. Malformed inputs are not open: they fail SHARES_MATCH_SPLIT.
  */
 export function isOpenReceipt(split: Split): boolean {
   if (split.method !== 'item') return false;
@@ -281,17 +270,14 @@ export function isOpenReceipt(split: Split): boolean {
 }
 
 /**
- * Checks I21 for an open receipt: the receipt rules that do not depend on the assignment hold
- * (`openReceiptError`), and the shares are the payer lines, member by member, with the same
- * amounts and base amounts. So an open receipt adds 0 to every balance: it does not count until
- * every line has a member.
+ * I21: an open receipt keeps the receipt rules that do not depend on the assignment, and its
+ * shares are its payer lines, so it adds 0 to every balance until every line has a member.
  */
 export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
   if (expense.split.method !== 'item') return [];
   return openReceiptViolations(expense, openReceiptError(expense.amount, expense.split.inputs));
 }
 
-/** `validateOpenReceipt` with the receipt rule code already known. */
 function openReceiptViolations(
   expense: ExpenseCreatedPayload,
   code: SplitErrorCode | null,
@@ -311,9 +297,8 @@ function openReceiptViolations(
 }
 
 /**
- * Checks SHARES_MATCH_SPLIT: the stored shares equal `computeShares` of the amount and split,
- * member by member, in any order. Only original amounts; base amounts come with the currency step.
- * Group membership (I06) is checked by the caller, and active periods never are (D14).
+ * SHARES_MATCH_SPLIT: the stored shares equal `computeShares`, member by member, in any order.
+ * Original amounts only. Membership (I06) is the caller's; active periods never count (D14).
  */
 export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): InvariantViolation[] {
   let expected: { member_id: string; amount: number }[];
@@ -328,7 +313,6 @@ export function validateSharesMatchSplit(expense: ExpenseCreatedPayload): Invari
   return sharesMismatch(expense, expected);
 }
 
-/** SHARES_MATCH_SPLIT: the stored shares against the expected lines, member by member. */
 function sharesMismatch(
   expense: ExpenseCreatedPayload,
   expected: readonly { member_id: string; amount: number }[],
@@ -375,18 +359,15 @@ function baseLinesMismatch(
   return `${label} base amounts are not the allocation of the base amount: ${parts.join('; ')}`;
 }
 
+type RateFields = Pick<SettlementCreatedPayload, 'amount' | 'currency' | 'rate' | 'base_amount'>;
+
 /**
- * The base amount rule of section 4.3 for one converted amount: the rate is a usable rate
- * (`parseRate`: positive, at most 10 significant digits, inside the schema rate limits); between
- * equal currencies it is 1 (the base amount itself is I12's); else
- * `baseAmount == convertMinor(amount, rate)`. Returns the problem, or null when the rule holds or
- * a currency is unknown (I11's). Shared by expenses and settlements (section 5.1).
+ * The base amount rule of section 4.3: a usable rate (`parseRate`), 1 between equal currencies,
+ * else `baseAmount == convertMinor(amount, rate)`. Null when it holds or a currency is unknown
+ * (I11's).
  */
 function baseAmountProblem(
-  amount: number,
-  currency: string,
-  rateText: string,
-  baseAmount: number,
+  { amount, currency, rate: rateText, base_amount: baseAmount }: RateFields,
   baseCurrency: string,
 ): string | null {
   if (!isCurrencyCode(currency) || !isCurrencyCode(baseCurrency)) return null;
@@ -415,26 +396,15 @@ function baseAmountProblem(
 }
 
 /**
- * Checks BASE_MATCHES_RATE (D11, 04 Algorithms section 4.3, I12): the stored rate is a usable
- * rate (`parseRate`: positive, at most 10 significant digits, inside the schema rate limits);
- * between equal currencies it is 1; else `base_amount == convertMinor(amount, rate)`, and the
- * payer and share base amounts are `allocate(base_amount)` in proportion to the original lines.
- * The rule is the same for every rate source: a provisional rate (D13) is stored on the expense
- * like the others, so its base values must follow from it until `expense.rate_confirmed`
- * replaces both. Between equal currencies the base values are I12's, so they are not repeated.
- * Unknown currencies are I11's and are skipped here.
+ * BASE_MATCHES_RATE (D11, section 4.3): the base amount rule, and the line base amounts are
+ * `allocate(base_amount)` in proportion to the original lines. Every rate source alike: a
+ * provisional rate (D13) holds until `expense.rate_confirmed` replaces it and the base values.
  */
 export function validateBaseMatchesRate(
   expense: ExpenseCreatedPayload,
   baseCurrency: string,
 ): InvariantViolation[] {
-  const problem = baseAmountProblem(
-    expense.amount,
-    expense.currency,
-    expense.rate,
-    expense.base_amount,
-    baseCurrency,
-  );
+  const problem = baseAmountProblem(expense, baseCurrency);
   if (problem !== null) return [{ invariant: 'BASE_MATCHES_RATE', message: problem }];
   if (!isCurrencyCode(expense.currency) || !isCurrencyCode(baseCurrency)) return [];
   if (expense.currency === baseCurrency) return [];
@@ -449,26 +419,16 @@ export function validateBaseMatchesRate(
   return out;
 }
 
-/**
- * Checks BASE_MATCHES_RATE for a settlement (04 Algorithms section 5.1: settlements convert as
- * in section 4): the same rule as an expense total, with no lines. A settlement in the base
- * currency has rate 1 (its base amount is I12's). Unknown currencies are skipped (I11).
- */
+/** BASE_MATCHES_RATE for a settlement (section 5.1): the rule of an expense total. */
 export function validateSettlementRate(
-  settlement: Pick<SettlementCreatedPayload, 'amount' | 'currency' | 'rate' | 'base_amount'>,
+  settlement: RateFields,
   baseCurrency: string,
 ): InvariantViolation[] {
-  const problem = baseAmountProblem(
-    settlement.amount,
-    settlement.currency,
-    settlement.rate,
-    settlement.base_amount,
-    baseCurrency,
-  );
+  const problem = baseAmountProblem(settlement, baseCurrency);
   return problem === null ? [] : [{ invariant: 'BASE_MATCHES_RATE', message: problem }];
 }
 
-/** Checks I10: each leave date is on or after its join date, and periods do not overlap. */
+/** I10: each leave date is on or after its join date, and periods do not overlap. */
 export function validateMemberPeriods(periods: readonly MemberPeriod[]): InvariantViolation[] {
   const out: InvariantViolation[] = [];
   const sorted = [...periods].sort((a, b) => (a.join_date < b.join_date ? -1 : 1));
@@ -498,4 +458,96 @@ export function expenseMemberIds(expense: ExpenseCreatedPayload): string[] {
     ...splitMemberIds(expense.split),
     ...expense.items.flatMap((i) => i.assignee_ids),
   ];
+}
+
+/**
+ * Why a custom category may not have this parent (D37, I27), checked in this order: it names
+ * itself, the parent is unknown, the parent is a sub-category, or it has sub-categories itself.
+ */
+export type CategoryParentProblem = 'self' | 'unknown' | 'parent-is-sub' | 'has-children';
+
+/** True when a custom category, archived or not, names `id` as its parent. Scans. */
+export function hasSubcategories(state: Pick<ProjectionState, 'categories'>, id: string): boolean {
+  return Object.values(state.categories).some((c) => c.data.parent_id === id);
+}
+
+/**
+ * The problem with `parentId` as the parent of category `id`, or null. An archived parent is
+ * allowed: two devices may archive a parent and add a sub-category offline, and the log must
+ * still fold. A fold passes its O(1) `hasChildren`.
+ */
+export function categoryParentProblem(
+  state: Pick<ProjectionState, 'categories'>,
+  id: string,
+  parentId: string | undefined,
+  hasChildren: (id: string) => boolean = (c) => hasSubcategories(state, c),
+): CategoryParentProblem | null {
+  if (parentId === undefined) return null;
+  if (parentId === id) return 'self';
+  if (isSeedCategory(parentId)) {
+    if (categoryById(parentId).parent !== undefined) return 'parent-is-sub';
+  } else {
+    const parent = ownEntry(state.categories, parentId);
+    if (parent === undefined) return 'unknown';
+    if (parent.data.parent_id !== undefined) return 'parent-is-sub';
+  }
+  return hasChildren(id) ? 'has-children' : null;
+}
+
+/**
+ * The invariants of a whole state: those of each record, I17 (base balances of live expenses sum
+ * to 0; a settlement moves the same amount both ways), I22 (one budget per scope, amount above
+ * 0), I27 and I29.
+ */
+export function validateStateInvariants(state: ProjectionState): InvariantViolation[] {
+  const baseCurrency = state.group?.data.base_currency;
+  const options = baseCurrency === undefined ? {} : { baseCurrency };
+  const out: InvariantViolation[] = [];
+  const add = (invariant: InvariantId, message: string) => out.push({ invariant, message });
+  const missing = (ids: readonly string[]) =>
+    ids.filter((id) => ownEntry(state.members, id) === undefined);
+  for (const member of Object.values(state.members)) {
+    out.push(...validateMemberPeriods(member.data.periods));
+  }
+  let balanceSum = 0n;
+  for (const { id, data, deleted } of Object.values(state.expenses)) {
+    out.push(...validateExpenseInvariants(data, options));
+    for (const m of missing(expenseMemberIds(data)))
+      add('I06', `expense ${id} names unknown member ${m}`);
+    if (deleted) continue;
+    balanceSum += total(data.payers.map((p) => p.base_amount));
+    balanceSum -= total(data.shares.map((p) => p.base_amount));
+  }
+  for (const { id, data } of Object.values(state.settlements)) {
+    const { from_member_id: from, to_member_id: to } = data;
+    if (data.amount <= 0 || from === to) add('I08', `settlement ${id} amount or members`);
+    for (const m of missing([from, to])) add('I06', `settlement ${id} names unknown ${m}`);
+  }
+  for (const { id, data } of Object.values(state.presets)) {
+    for (const m of missing(splitMemberIds(data.split)))
+      add('I06', `preset ${id} names unknown member ${m}`);
+  }
+  out.push(...budgetAndCategoryViolations(state));
+  out.push(...stateRefundViolations(state));
+  if (balanceSum !== 0n) add('I17', `balances sum to ${balanceSum}`);
+  return out;
+}
+
+function budgetAndCategoryViolations(state: ProjectionState): InvariantViolation[] {
+  const out: InvariantViolation[] = [];
+  const scopes = new Set<string | null>();
+  for (const { id, data } of Object.values(state.budgets)) {
+    if (scopes.has(data.category_id))
+      out.push({ invariant: 'I22', message: `budget ${id} shares its scope` });
+    scopes.add(data.category_id);
+    if (!Number.isSafeInteger(data.amount) || data.amount <= 0) {
+      out.push({ invariant: 'I22', message: `budget ${id} amount is not above 0` });
+    }
+  }
+  for (const { id, data } of Object.values(state.categories)) {
+    const problem = categoryParentProblem(state, id, data.parent_id);
+    if (problem !== null)
+      out.push({ invariant: 'I27', message: `category ${id} parent: ${problem}` });
+  }
+  return out;
 }

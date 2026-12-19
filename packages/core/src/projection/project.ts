@@ -1,29 +1,30 @@
-import type { StoredEvent } from '@balance/schema';
-import { applyResolved } from './apply/index';
-import { Draft } from './draft';
+import type { ClientEvent, StoredEvent } from '@balance/schema';
+import { ownEntry } from '../lookup';
+import { applyResolved, isBatchMemberEvent } from './apply';
+import { Draft, tailIndex } from './draft';
 import { ProjectionError } from './errors';
-import { emptyState, type IndexedState, type ProjectionState } from './state';
+import {
+  emptyState,
+  getRecord,
+  type AppliedEvent,
+  type IndexedState,
+  type ProjectionState,
+} from './state';
 
 /**
- * Seq checks of a confirmed event on a state. Returns false for a duplicate delivery (seq at or
- * below `lastSeq`, a no-op, D06). Throws `OPTIMISTIC_STATE` on a state with pending events and
- * `SEQ_GAP` for a gap in seq (I02).
+ * False for a duplicate delivery (seq at or below `lastSeq`, a no-op, D06). Throws
+ * `OPTIMISTIC_STATE` on a state with pending events and `SEQ_GAP` for a gap (I02).
  */
 function isNext(state: ProjectionState, event: StoredEvent): boolean {
   if (state.pendingEventIds.length > 0) {
-    throw new ProjectionError(
-      'OPTIMISTIC_STATE',
-      'apply confirmed events to the confirmed state, then layer pending events again',
-      event.id,
-    );
+    const message =
+      'apply confirmed events to the confirmed state, then layer pending events again';
+    throw new ProjectionError('OPTIMISTIC_STATE', message, event.id);
   }
   if (event.seq <= state.lastSeq) return false;
   if (event.seq !== state.lastSeq + 1) {
-    throw new ProjectionError(
-      'SEQ_GAP',
-      `seq ${event.seq} after ${state.lastSeq}; seq is gap-free`,
-      event.id,
-    );
+    const message = `seq ${event.seq} after ${state.lastSeq}; seq is gap-free`;
+    throw new ProjectionError('SEQ_GAP', message, event.id);
   }
   return true;
 }
@@ -33,24 +34,12 @@ function applyConfirmed(draft: Draft, event: StoredEvent): void {
   draft.setLastSeq(event.seq);
 }
 
-/**
- * Applies one event and returns the new state. Never changes `state`.
- * An event with `seq` at or below `state.lastSeq` is a duplicate delivery and a no-op
- * (idempotent push and pull, D06). A gap in seq throws `SEQ_GAP` (I02).
- * Costs one copy of the maps the event touches; to apply many events use `applyEvents`.
- */
+/** Applies one confirmed event. Never changes `state`; to apply many use `applyEvents`. */
 export function applyEvent(state: ProjectionState, event: StoredEvent): ProjectionState {
-  if (!isNext(state, event)) return state;
-  const draft = new Draft(state);
-  applyConfirmed(draft, event);
-  return draft.finish();
+  return applyEvents(state, [event]);
 }
 
-/**
- * Applies confirmed events in seq order. Events at or below `state.lastSeq` are skipped.
- * One draft for the whole call (copy-on-write, see `Draft`), so the cost is linear in the number
- * of events plus one copy of each map they touch. Never changes `state`.
- */
+/** Applies confirmed events in seq order on one draft, skipping those already applied. */
 export function applyEvents(
   state: ProjectionState,
   events: readonly StoredEvent[],
@@ -65,7 +54,7 @@ export function applyEvents(
   return draft === null ? state : draft.finish();
 }
 
-/** Folds a confirmed log by seq into the current state (D04). Linear in the log size. */
+/** Folds a confirmed log into the current state (D04). Linear in the log size. */
 export function project(
   events: readonly StoredEvent[],
   groupId: string | null = null,
@@ -74,29 +63,21 @@ export function project(
 }
 
 /**
- * Applies confirmed events one at a time to a private working copy, for a caller that must read
- * the state between events and keep going after a rejected event (server push validation).
- * Each `apply` is atomic: when it throws, the builder is as before the call. Amortised cost per
- * event is independent of the state size; the first write to each map copies it once.
+ * Applies confirmed events one at a time, for a caller that reads the state between events and
+ * goes on after a rejected one (server push validation). A rejected `apply` changes nothing.
  */
 export class ProjectionBuilder {
   private readonly draft: Draft;
 
-  /** Starts from `base`, which is never changed. */
   constructor(base: ProjectionState) {
     this.draft = new Draft(base);
   }
 
-  /**
-   * Live read-only view of the current state, for checks and stamping between events. It changes
-   * on the next `apply`: do not keep it. Use `finish` for a state to keep. Its lookups
-   * (`IndexedState`) cost O(1) after the first read.
-   */
+  /** Live view of the current state: it changes on the next `apply`, so do not keep it. */
   get state(): IndexedState {
     return this.draft;
   }
 
-  /** Applies one confirmed event like `applyEvent`. On a throw nothing changes. */
   apply(event: StoredEvent): void {
     if (!isNext(this.draft, event)) return;
     this.draft.begin();
@@ -109,8 +90,122 @@ export class ProjectionBuilder {
     this.draft.commit();
   }
 
-  /** Returns the current state as a plain, unchanging state. O(1); the builder stays usable. */
+  /** The current state as a plain, unchanging state. O(1); the builder stays usable. */
   finish(): ProjectionState {
     return this.draft.finish();
   }
+}
+
+/** Server fields that the server adds at append. */
+export interface ServerStamp {
+  readonly seq: number;
+  readonly serverTs: string;
+}
+
+type VersionKey = Pick<
+  ClientEvent,
+  'type' | 'entity_type' | 'entity_id' | 'batch_id' | 'base_version'
+>;
+
+/** Events of each entity in a staged batch, so stamping a batch of n events is O(n). */
+const stagedCounts = tailIndex(
+  () => new Map<string, number>(),
+  (counts, event: AppliedEvent) =>
+    counts.set(event.entity_id, (counts.get(event.entity_id) ?? 0) + 1),
+);
+
+/** Current version of the event's entity, counting staged events of the same open batch. */
+export function currentEntityVersion(state: ProjectionState, event: VersionKey): number {
+  const version = getRecord(state, event.entity_type, event.entity_id)?.version ?? 0;
+  if (!isBatchMemberEvent(event)) return version;
+  const staged = ownEntry(state.stagedBatches, event.batch_id);
+  return staged === undefined
+    ? version
+    : version + (stagedCounts(staged).get(event.entity_id) ?? 0);
+}
+
+/**
+ * Conflict flag for a new event (D07): the base version is not the current version. Rate
+ * confirmations (planned on the current version) and item assignments (rows merge) never
+ * conflict; an update of a deleted expense always does.
+ */
+export function conflictFlag(state: ProjectionState, event: VersionKey): boolean {
+  if (
+    event.type === 'expense.rate_confirmed' ||
+    event.type === 'settlement.rate_confirmed' ||
+    event.type === 'expense.items_assigned'
+  ) {
+    return false;
+  }
+  if (event.type === 'expense.updated' && getRecord(state, 'expense', event.entity_id)?.deleted) {
+    return true;
+  }
+  return event.base_version !== currentEntityVersion(state, event);
+}
+
+/** Adds the server fields to a client event as the server does at append. */
+export function stampEvent(
+  state: ProjectionState,
+  event: ClientEvent,
+  stamp: ServerStamp,
+): StoredEvent {
+  return {
+    ...event,
+    seq: stamp.seq,
+    server_ts: stamp.serverTs,
+    entity_version: currentEntityVersion(state, event) + 1,
+    conflict: conflictFlag(state, event),
+  };
+}
+
+/** A pending event that does not apply on the current confirmed state. */
+export interface PendingFailure {
+  readonly event: ClientEvent;
+  readonly error: ProjectionError;
+}
+
+/** Confirmed state with pending client events on top, for the UI. */
+export interface OptimisticView {
+  /** Records that pending events changed have `lastSeq` null. */
+  readonly state: ProjectionState;
+  /** IDs of pending events that applied, in local order. */
+  readonly applied: readonly string[];
+  /** Pending events that failed, for example after a newer change from another device. */
+  readonly failed: readonly PendingFailure[];
+}
+
+/**
+ * Layers pending outbox events on a confirmed state in local order (02 Architecture section 4),
+ * with versions and conflict flags as the server would give them. Events in `confirmedIds` are
+ * skipped, so the view can be recomputed after a push returns.
+ */
+export function applyPending(
+  confirmed: ProjectionState,
+  pending: readonly ClientEvent[],
+  confirmedIds: ReadonlySet<string> = new Set(),
+): OptimisticView {
+  const draft = new Draft(confirmed);
+  const applied: string[] = [];
+  const failed: PendingFailure[] = [];
+  for (const event of pending) {
+    if (confirmedIds.has(event.id)) continue;
+    draft.begin();
+    try {
+      const resolved: AppliedEvent = {
+        ...event,
+        seq: null,
+        entity_version: currentEntityVersion(draft, event) + 1,
+        conflict: conflictFlag(draft, event),
+      };
+      applyResolved(draft, resolved);
+      draft.addPending(event.id);
+      draft.commit();
+      applied.push(event.id);
+    } catch (error) {
+      draft.rollback();
+      if (!(error instanceof ProjectionError)) throw error;
+      failed.push({ event, error });
+    }
+  }
+  return { state: applied.length === 0 ? confirmed : draft.finish(), applied, failed };
 }

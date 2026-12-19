@@ -13,14 +13,9 @@ import {
 import { bytea } from './bytea';
 
 /**
- * Groups (data model section 2). One row for each group link.
- * `token_hash` is SHA-256 of the 128-bit group token; the raw token is never stored (D01).
- * `head_seq` is the last assigned event `seq`; the append transaction locks this row (I02).
- * `last_activity_at` moves only for member events and the "Keep group" call, never for a worker
- * post or a read (O3). `retention_warned_at` is when the worker first saw the group inside the
- * warning period; member activity clears it. `deleted_at` marks a group delete (D27, O3) that is
- * in progress: every route treats the group as gone from that commit on, and the purge removes
- * the row at the end (`apps/api/src/db/group-delete.ts`). `demo` marks the public demo group.
+ * Groups: one row for each group link, with SHA-256 of the token (D01). The append locks this row
+ * (I02). `last_activity_at` moves only for member events and "Keep group" (O3); `deleted_at` marks
+ * a delete in progress (D27): every route treats the group as gone from that commit on.
  */
 export const groups = pgTable(
   'groups',
@@ -37,11 +32,7 @@ export const groups = pgTable(
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
     retentionWarnedAt: timestamp('retention_warned_at', { withTimezone: true }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
-    /**
-     * True for a public demo group (D36). Set when the group is made and never changed. A demo
-     * group does not count against `quota.maxInstanceGroups`, is skipped by the retention rule,
-     * and refuses uploads, the server scan, PIN and link changes, and a member delete.
-     */
+    /** The public demo group (D36), set once; it refuses uploads, scans, PIN and link changes. */
     demo: boolean('demo').notNull().default(false),
   },
   (t) => [
@@ -64,3 +55,9 @@ export const groups = pgTable(
 
 export type GroupRow = typeof groups.$inferSelect;
 export type NewGroupRow = typeof groups.$inferInsert;
+
+/** `group_id`, deleted with its group. */
+export const groupRef = () =>
+  uuid('group_id')
+    .notNull()
+    .references(() => groups.id, { onDelete: 'cascade' });

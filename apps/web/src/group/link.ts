@@ -1,10 +1,6 @@
 import { PUBLIC_ORIGIN } from '../config';
 
-/**
- * Build the group link: `<origin>/g#t=<token>&g=<group id>`.
- * Both values sit in the fragment, so no server log or Referer header sees them (D01).
- * The architecture doc gives `#t=<token>`; the group ID is added so the app can find the group.
- */
+/** `<origin>/g#t=<token>&g=<group id>`: no server log or Referer sees the fragment (D01). */
 export function buildGroupLink(
   groupId: string,
   token: string,
@@ -14,30 +10,16 @@ export function buildGroupLink(
   return `${origin}/g#${fragment}`;
 }
 
-/** Bytes of entropy in a group token (D01: 128 bits). */
-const TOKEN_BYTES = 16;
-
-/** Encode bytes as base64url without padding. */
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-}
-
-/**
- * Make a new group token on this device: 16 random bytes, base64url, 22 characters.
- * The server stores only its hash. The token is never logged.
- */
+/** 128 random bits (D01) as 22 base64url characters. The server stores only its hash. */
 export function newGroupToken(): string {
-  return toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+  let binary = '';
+  for (const b of crypto.getRandomValues(new Uint8Array(16))) binary += String.fromCharCode(b);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
 export type ShareResult = 'shared' | 'cancelled' | 'copied' | 'failed';
 
-/**
- * Share the group link with the share sheet when the browser has one, else copy it. The one
- * place that shares a group link outside the create-group share step, which has its own buttons.
- */
+/** The share sheet when the browser has one, else the clipboard. */
 export async function shareGroupLink(
   groupId: string,
   token: string,
@@ -51,7 +33,7 @@ export async function shareGroupLink(
       return 'shared';
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
-      // The share sheet failed: fall through to copy.
+      // The share sheet failed: copy instead.
     }
   }
   try {

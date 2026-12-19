@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
-import { MAX_PUSH_EVENTS, type ClientEvent } from '@balance/schema';
+import { MAX_PULL_LIMIT, MAX_PUSH_EVENTS, type ClientEvent } from '@balance/schema';
 import {
   appendEvents,
-  MAX_READ_LIMIT,
   readEvents,
   rowToStoredEvent,
   SERVER_CALLER,
@@ -37,7 +36,7 @@ async function bigGroup(count: number): Promise<string> {
 async function fullLog(groupId: string) {
   const out = [];
   for (let after = 0, more = true; more;) {
-    const page = await readEvents(t.db, groupId, after, MAX_READ_LIMIT);
+    const page = await readEvents(t.db, groupId, after, MAX_PULL_LIMIT);
     out.push(...page.events.map(rowToStoredEvent));
     after = page.next;
     more = page.hasMore;

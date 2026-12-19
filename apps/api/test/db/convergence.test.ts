@@ -10,10 +10,9 @@ import {
   undoTarget,
   type ProjectionState,
 } from '@balance/core';
-import { ClientEvent, newId, type StoredEvent } from '@balance/schema';
+import { ClientEvent, MAX_PULL_LIMIT, newId, type StoredEvent } from '@balance/schema';
 import {
   appendEvents,
-  MAX_READ_LIMIT,
   readEvents,
   rowToStoredEvent,
   SERVER_CALLER,
@@ -113,7 +112,7 @@ describe('convergence on the real event store (property)', () => {
       const pull = async (device: Device) => {
         for (;;) {
           const after = device.log.at(-1)?.seq ?? 0;
-          const page = await readEvents(t.db, groupId, after, MAX_READ_LIMIT);
+          const page = await readEvents(t.db, groupId, after, MAX_PULL_LIMIT);
           const events = page.events.map(rowToStoredEvent);
           device.log.push(...events);
           const ids = new Set(events.map((e) => e.id));
@@ -219,10 +218,10 @@ describe('convergence on the real event store (property)', () => {
       }
       for (const d of devices) await pull(d);
 
-      const server = (await readEvents(t.db, groupId, 0, MAX_READ_LIMIT)).events.map(
+      const server = (await readEvents(t.db, groupId, 0, MAX_PULL_LIMIT)).events.map(
         rowToStoredEvent,
       );
-      expect(server.length).toBeLessThan(MAX_READ_LIMIT);
+      expect(server.length).toBeLessThan(MAX_PULL_LIMIT);
       const ids = server.map((e) => e.id);
       expect(new Set(ids).size).toBe(ids.length);
       expect(server.map((e) => e.seq)).toEqual(server.map((_, i) => i + 1));

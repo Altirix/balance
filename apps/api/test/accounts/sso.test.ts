@@ -12,7 +12,7 @@ import type { Hono } from 'hono';
 import type { SsoConfig } from '../../src/accounts/sso/config';
 import { ssoSetup } from '../../src/accounts/sso/setup';
 import { newGroupToken } from '../../src/auth/token';
-import { applySsoOnly } from '../../src/db/account-sso';
+import { applySsoOnly } from '../../src/db/accounts';
 import { findSession } from '../../src/db/accounts';
 import { hashGroupToken } from '../../src/auth/token';
 import { openTestDb, type TestDb } from '../db/helpers';

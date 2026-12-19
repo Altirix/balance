@@ -11,7 +11,6 @@ import {
   repeatsRollback,
   stampEvent,
   type AppliedEvent,
-  type ProjectionErrorCode,
   type ProjectionState,
 } from '@balance/core';
 import {
@@ -38,14 +37,9 @@ import {
   missingAttachmentEvents,
   ownerPhotoLimitReached,
 } from '../attachments/presence';
-import {
-  AccountRequiredError,
-  type MemberLockView,
-  MEMBER_LOCKED_REASON,
-  memberLockProblem,
-  readMemberLocks,
-} from '../db/member-access';
+import { MEMBER_LOCKED_REASON, memberLockProblem, readMemberLocks } from './member-access';
 import { tokenHashesEqual } from '../auth/token';
+import { Refusal, refuse } from '../http/errors';
 import type { InstanceGuard } from '../security/instance';
 import type { TakeResult } from '../security/rate-limit';
 import { checkBatchBytes, checkQuota, eventStorageBytes, type GroupQuota } from '../security/quota';
@@ -67,20 +61,20 @@ import {
   takenOccurrences,
   type OccurrenceClaim,
 } from './recurring';
-import { isDeletedGroupId, isDeletedGroupToken } from './group-delete';
-import { assertCredentials, GroupDeletedError, type RequestCredentials } from './group-security';
+import {
+  assertCredentials,
+  isDeletedGroupId,
+  isDeletedGroupToken,
+  lockGroupRow,
+  type RequestCredentials,
+} from './group-security';
 import { notifyGroupHead } from './head-notify';
 import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
-import { lockGroupRow } from './group-security';
 
 export type { Transaction } from './client';
 export { rowToStoredEvent, toStoredEventJson } from './stored-event';
 
-/** Largest page that `readEvents` returns: the pull limit of packages/schema. */
-export const MAX_READ_LIMIT = MAX_PULL_LIMIT;
-
-/** Result for one pushed event, in push order. `event` is the stored row for `inserted` and `duplicate`. */
 export interface AppendResult {
   id: string;
   status: 'inserted' | 'duplicate' | 'id_reuse' | 'invalid' | 'aborted';
@@ -91,49 +85,25 @@ export interface AppendResult {
   event: EventRow | null;
 }
 
-/**
- * Who asks for an append (PIN review, R2). Required, so no caller skips the credential check.
- * A `client` (a push or a group create) has its token hash and, when the group has a PIN, its
- * grant checked again under the group row lock; the account session is for the member locks
- * (D52). The `server` (the recurring worker) has no client credential to check.
- */
+/** Required, so no caller skips the credential check (R2); the server (D18) has none. */
 type ClientCaller = {
   kind: 'client';
   credentials: RequestCredentials;
   accountSessionHash?: Uint8Array | null;
 };
 
-/** The caller of server work: the recurring worker (D18). */
 export const SERVER_CALLER = Object.freeze({ kind: 'server' } as const);
 
-/** Dependencies of an append that do not depend on the caller. */
 interface AppendBase {
-  /** Source of the current group state for semantic validation. */
   loader: GroupStateLoader;
-  /** Group quota (D25), checked under the group row lock. Left out, nothing is limited. */
   quota?: GroupQuota;
-  /**
-   * Instance-wide caps (F5). A push that only repeats stored events is never refused. Left out,
-   * the instance is not limited.
-   */
   instance?: InstanceGuard;
-  /** Refused import commits of this process (M4 review, T1). Left out, nothing is remembered. */
   refusedCommits?: RefusedCommits;
-  /** Currencies the rate table ever held (M4 review, T5). Left out, every claim reads its window. */
   rateQuotes?: RateQuoteDirectory;
-  /** Most rate table window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxRateLookups?: number;
 }
 
-/**
- * Dependencies and switches of an append. Only the server caller may allow system authors
- * (D18, D29). The work budgets of a client push are taken just before an event applies:
- * `commitWork` for what the staged bytes of an import commit cost on top of the units the route
- * took (`commitWorkUnits`, M4 review, T1) and for the entities a rollback of a committed batch
- * rewrites (`rollbackWorkUnits`, Fable review S1); `receiptWork` for the receipt that an
- * `expense.items_assigned` derives (`receiptWorkUnits`, M5 security review, U1). Refused:
- * `WorkRefusedError`.
- */
+/** Only the server allows system authors (D18, D29); spent work (T1, S1, U1) is `rate_limited`. */
 export type AppendOptions = AppendBase &
   (
     | {
@@ -150,38 +120,14 @@ export type AppendOptions = AppendBase &
       }
   );
 
-/** Outcome of an append that stored every new event. */
 export interface AppendOutcome {
   results: AppendResult[];
   headSeq: number;
-  /** Projected state after the append, for the loader cache once the transaction commits. */
   loaded: LoadedGroupState;
-  /** Counted bytes (see `eventStorageBytes`) that this append added to the group. */
   newBytes: number;
 }
 
-export class GroupNotFoundError extends Error {
-  constructor() {
-    super('Group not found');
-    this.name = 'GroupNotFoundError';
-  }
-}
-
-/**
- * A work budget of the push (import commits or receipts) cannot pay for an event. Thrown inside
- * the append transaction, so nothing was applied; the route answers 429 with `Retry-After`.
- */
-export class WorkRefusedError extends Error {
-  constructor(readonly retryAfterSeconds: number) {
-    super('Push work budget is spent');
-    this.name = 'WorkRefusedError';
-  }
-}
-
-/**
- * Thrown inside the append transaction when any event fails, so the transaction rolls back and
- * nothing new is stored. `results` has a result for every event; `headSeq` is the unchanged head.
- */
+/** Rolls the append back; `results` has a verdict for every event. */
 export class EventsRejectedError extends Error {
   constructor(
     readonly results: AppendResult[],
@@ -203,24 +149,14 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/**
- * Value of `events.payload_hash`: SHA-256 of the canonical JSON (sorted keys) of the whole client
- * event, envelope and payload. A reused event ID with any changed client field is `id_reuse` (I03).
- */
+/** A reused event ID with any changed client field is `id_reuse` (I03). */
 function hashClientEvent(event: ClientEvent): Uint8Array {
   return new Uint8Array(createHash('sha256').update(canonicalJson(event), 'utf8').digest());
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((x, i) => x === b[i]);
-}
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Maps a core projection code to a push code. Fails to compile if the two lists drift. */
-function projectionCode(code: ProjectionErrorCode): PushErrorCode {
-  return code;
-}
-
-/** The result of an event that the log holds, or will hold once the push commits. */
 function storedResult(
   id: string,
   status: 'inserted' | 'duplicate',
@@ -236,58 +172,32 @@ function failure(
   code: PushErrorCode,
   reason: string,
 ): AppendResult {
-  const text =
-    reason.length > MAX_PUSH_REASON_LENGTH ? reason.slice(0, MAX_PUSH_REASON_LENGTH) : reason;
+  const text = reason.slice(0, MAX_PUSH_REASON_LENGTH);
   return { id, status, seq: null, conflict: false, code, reason: text, event: null };
 }
 
 const invalid = (id: string, code: PushErrorCode, reason: string) =>
   failure(id, 'invalid', code, reason);
 
-/**
- * One reason text for every `id_reuse`. The event ID namespace is global, so an ID that another
- * group stored is refused like a changed event in this group, in the same words. A holder can
- * learn only that the ID is taken somewhere (F14). That is accepted: event IDs are UUIDv7 with 74
- * random bits and are never shown outside their group, so guessing one is not practical, and a
- * probe costs a push request from the budget. Scoping IDs to the group would need a new primary
- * key on the immutable log for no practical gain.
- */
+/** IDs are global: another group's ID gets the same words, so nothing leaks (F14). */
 const idReuse = (id: string) =>
   failure(id, 'id_reuse', 'ID_REUSE', 'Event ID already used for a different event');
 
-/** The per-event result of an event that the database cannot hold. Never a 500 (F6). */
+/** A per-event result, never a 500 (F6). */
 const unstorable = (id: string) => invalid(id, 'INVARIANT_VIOLATION', UNSTORABLE_REASON);
 
-/** The reason of an event that is fine alone but was not stored because another one is not. */
 export const ABORTED_REASON = 'Not stored: another event in this push failed';
 
 const aborted = (id: string) => failure(id, 'aborted', 'ABORTED', ABORTED_REASON);
 
-/** Fixed reason of a batch event that would open one import batch too many. */
 const BATCH_OPEN_LIMIT_REASON =
   'This group has too many unfinished imports. Finish or roll back one first.';
-
-/** Fixed reason of a rollback that would only repeat an earlier rollback of the batch (S1). */
 const BATCH_ROLLED_BACK_REASON = 'This import is already rolled back.';
-
-/** Fixed reason of a batch event that would take its batch over `quota.maxBatchBytes`. */
 const BATCH_BYTES_LIMIT_REASON = 'This import is too large for one batch. Import a smaller file.';
 
 const MS_PER_DAY = 86_400_000;
 
-/** `server_ts` of a staged event in milliseconds, or null when it has none (a pending event). */
-function stagedAt(event: AppliedEvent | undefined): number | null {
-  const ts = event !== undefined && 'server_ts' in event ? event.server_ts : undefined;
-  return typeof ts === 'string' ? Date.parse(ts) : null;
-}
-
-/**
- * True when `e` opens a new import batch and the group already has `maxOpen` open batches
- * (batches with staged events and no `import.committed` yet). An open batch whose newest event
- * was stored before `staleBefore` (milliseconds) does not count (M4 review, T3): an abandoned import
- * never blocks the group for good. Core refuses an event of a closed batch itself
- * (`BATCH_INVALID`).
- */
+/** A stale batch does not count, so an abandoned import never blocks the group (T3). */
 function opensBatchOverLimit(
   state: ProjectionState,
   e: ClientEvent,
@@ -300,16 +210,15 @@ function opensBatchOverLimit(
   }
   let open = 0;
   for (const staged of Object.values(state.stagedBatches)) {
-    const at = stagedAt(staged.at(-1));
-    if (at === null || at >= staleBefore) open += 1;
+    const last = staged.at(-1);
+    const ts = last !== undefined && 'server_ts' in last ? last.server_ts : undefined;
+    if (typeof ts !== 'string' || Date.parse(ts) >= staleBefore) open += 1;
   }
   return open >= maxOpen;
 }
 
-/** Counted bytes of each staged event, by event object. Staged events never change. */
 const stagedEventBytes = new WeakMap<AppliedEvent, number>();
 
-/** Counted bytes (`eventStorageBytes`) of the staged events of one batch. */
 function stagedBatchBytes(staged: readonly AppliedEvent[] | undefined): number {
   let total = 0;
   for (const event of staged ?? []) {
@@ -323,31 +232,18 @@ function stagedBatchBytes(staged: readonly AppliedEvent[] | undefined): number {
   return total;
 }
 
-/**
- * Work units of one import commit (M4 review, T1): one for each staged event, or one for each
- * `BATCH_COMMIT_UNIT_BYTES` counted bytes when that is more, at most `MAX_IMPORT_BATCH_EVENTS`.
- */
+/** Import commit work (T1): one unit per staged event or per `BATCH_COMMIT_UNIT_BYTES`, capped. */
 export function commitWorkUnits(eventCount: number, stagedBytes: number): number {
   const byBytes = Math.ceil(stagedBytes / BATCH_COMMIT_UNIT_BYTES);
   return Math.min(MAX_IMPORT_BATCH_EVENTS, Math.max(eventCount, byBytes));
 }
 
-/**
- * Units that a push route takes for its commits before any database work (M4 review, T1): the
- * `event_count` of every `import.committed`, each at most `MAX_IMPORT_BATCH_EVENTS`. Core refuses
- * a commit whose count is not the staged count before any staged event applies, so a commit
- * with a larger count costs nothing more.
- */
 export function commitEventUnits(event: ClientEvent): number {
   if (event.type !== 'import.committed') return 0;
   return Math.min(event.payload.event_count, MAX_IMPORT_BATCH_EVENTS);
 }
 
-/**
- * Work units of one `expense.items_assigned` (M5 security review, U1): the assignee entries of
- * its target receipt in `state`, at least 1. The fold derives the whole receipt for each such
- * event, so its cost follows the receipt, not the event. Any other event costs 0.
- */
+/** Receipt work (U1): the fold derives the whole receipt, so it costs its assignee entries. */
 export function receiptWorkUnits(state: ProjectionState, e: ClientEvent): number {
   if (e.type !== 'expense.items_assigned') return 0;
   const split = state.expenses[e.entity_id]?.data.split;
@@ -355,26 +251,13 @@ export function receiptWorkUnits(state: ProjectionState, e: ClientEvent): number
   return Math.max(1, receiptAssigneeEntries(split.inputs));
 }
 
-/**
- * Work units of one `batch.rolled_back` (Fable review S1): the entities of its committed batch
- * in `state`, which the rollback writes again, each with a new version and history entry. A
- * rollback of an open batch, and any other event, costs 0.
- */
+/** A rollback of a committed batch writes every entity again (S1). */
 function rollbackWorkUnits(state: ProjectionState, e: ClientEvent): number {
   if (e.type !== 'batch.rolled_back') return 0;
   return state.batches[e.entity_id]?.entities.length ?? 0;
 }
 
-function fromStored(row: EventRow, groupId: string, hash: Uint8Array): AppendResult {
-  if (row.groupId !== groupId || !sameBytes(row.payloadHash, hash)) return idReuse(row.id);
-  return storedResult(row.id, 'duplicate', row, row);
-}
-
-/**
- * Checks what the core projection does not: the event's group, and its author (D29). A member
- * author must be a member of the group, except in the event that adds that member and in
- * `group.created` (the creator's `member.added` follows it in the same create request).
- */
+/** What core does not check: the group, and the author (D29). */
 function envelopeProblem(
   state: ProjectionState,
   groupId: string,
@@ -399,10 +282,9 @@ function envelopeProblem(
 function projectionFailure(e: ClientEvent, err: ProjectionError): AppendResult {
   const prefix = `${err.code}: `;
   const reason = err.message.startsWith(prefix) ? err.message.slice(prefix.length) : err.message;
-  return invalid(e.id, projectionCode(err.code), reason);
+  return invalid(e.id, err.code satisfies PushErrorCode, reason);
 }
 
-/** Marks every planned insert and in-push duplicate of one as aborted. */
 function abortPlanned(results: AppendResult[], plannedIds: ReadonlySet<string>): AppendResult[] {
   return results.map((r) =>
     (r.status === 'inserted' || r.status === 'duplicate') && plannedIds.has(r.id)
@@ -411,43 +293,8 @@ function abortPlanned(results: AppendResult[], plannedIds: ReadonlySet<string>):
   );
 }
 
-/**
- * Locks the group row and checks that the push may store: the group exists, is not being deleted,
- * and the caller's credentials are still the current ones.
- */
-async function lockForAppend(tx: Transaction, groupId: string, caller: AppendOptions['caller']) {
-  // The row lock serialises appends for one group: head_seq + 1 is gapless (I02), and the state
-  // loaded after it stays current until commit.
-  const group = await lockGroupRow(tx, groupId);
-  if (group === undefined) throw new GroupNotFoundError();
-  // A group delete in progress (D27, O3): nothing more is stored, also not by the worker.
-  if (group.deletedAt !== null) throw new GroupDeletedError();
-  // A push whose headers passed auth before a rotation or a PIN change committed must not store
-  // anything after it (PIN review, R2): the body can arrive long after `groupAuth` ran.
-  if (caller.kind === 'client') {
-    await assertCredentials(tx, groupId, group, caller.credentials);
-  }
-  return group;
-}
+type LockedGroup = NonNullable<Awaited<ReturnType<typeof lockGroupRow>>>;
 
-type LockedGroup = Awaited<ReturnType<typeof lockForAppend>>;
-
-/** Stored events with the IDs of the push, by ID. */
-async function storedById(
-  tx: Transaction,
-  clientEvents: readonly ClientEvent[],
-): Promise<Map<string, EventRow>> {
-  const ids = [...new Set(clientEvents.map((e) => e.id))];
-  const known = new Map<string, EventRow>();
-  if (ids.length > 0) {
-    for (const row of await tx.select().from(events).where(inArray(events.id, ids))) {
-      known.set(row.id, row);
-    }
-  }
-  return known;
-}
-
-/** One event the push will insert. */
 interface PlannedInsert {
   event: ClientEvent;
   hash: Uint8Array;
@@ -455,54 +302,29 @@ interface PlannedInsert {
   conflict: boolean;
 }
 
-/** Everything one push reads and builds while it checks its events in order. */
 interface PushPlan {
   readonly groupId: string;
   readonly group: LockedGroup;
   readonly options: AppendOptions;
-  /** One working copy for the whole push (security review F2). */
+  /** One working copy for the whole push (F2). */
   readonly builder: ProjectionBuilder;
   readonly known: ReadonlyMap<string, EventRow>;
-  /** Run dates of recurring bills that already have an expense (I13). */
+  /** Run dates that already have an expense (I13). */
   readonly taken: ReadonlySet<string>;
   /** `attachment.added` events whose file is not in the ledger (S5). */
   readonly missingFiles: ReadonlySet<string>;
-  /** Members linked to an account (D52); null for server work, which is not checked. */
-  readonly memberLocks: MemberLockView | null;
+  readonly memberLocks: Awaited<ReturnType<typeof readMemberLocks>>;
   readonly rateCheck: ServerRateCheck | null;
   readonly maxOpenBatches: number;
   readonly maxBatchBytes: number;
   readonly staleBefore: number;
   readonly serverTs: string;
-  /** Counted bytes of each batch this push touches: staged before the push, plus its own events. */
   readonly batchBytes: Map<string, number>;
   readonly planned: Map<string, { hash: Uint8Array; seq: number; conflict: boolean }>;
   readonly claims: Map<string, OccurrenceClaim>;
   readonly toInsert: PlannedInsert[];
   head: number;
   failed: boolean;
-}
-
-/** Limits, time and rate check of one push. Read before the state is loaded. */
-function pushSettings(tx: Transaction, options: AppendOptions) {
-  // Provider rate claims of members are checked against the server rate table (S3). The worker
-  // locks its rates from the same table, so its posts are not checked again.
-  const rateCheck =
-    options.caller.kind === 'client'
-      ? new ServerRateCheck(tx, {
-          maxLookups: options.maxRateLookups ?? DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
-          quotes: options.rateQuotes,
-        })
-      : null;
-  const serverTs = new Date().toISOString();
-  const maxAgeDays = options.quota?.openBatchMaxAgeDays ?? DEFAULT_OPEN_BATCH_MAX_AGE_DAYS;
-  return {
-    rateCheck,
-    maxOpenBatches: options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
-    maxBatchBytes: options.quota?.maxBatchBytes ?? DEFAULT_MAX_BATCH_BYTES,
-    serverTs,
-    staleBefore: Date.parse(serverTs) - maxAgeDays * MS_PER_DAY,
-  };
 }
 
 function bytesOfBatch(plan: PushPlan, batchId: string): number {
@@ -514,51 +336,48 @@ function bytesOfBatch(plan: PushPlan, batchId: string): number {
   return bytes;
 }
 
-/** The result for an ID the log or this push holds already, or null for a new ID. */
 function repeatResult(plan: PushPlan, e: ClientEvent, hash: Uint8Array): AppendResult | null {
   const prior = plan.known.get(e.id);
-  if (prior !== undefined) return fromStored(prior, plan.groupId, hash);
+  if (prior !== undefined) {
+    if (prior.groupId !== plan.groupId || !sameBytes(prior.payloadHash, hash)) return idReuse(e.id);
+    return storedResult(e.id, 'duplicate', prior, prior);
+  }
   const twin = plan.planned.get(e.id);
   if (twin === undefined) return null;
   return sameBytes(twin.hash, hash) ? storedResult(e.id, 'duplicate', twin, null) : idReuse(e.id);
 }
 
-function overBatchBytes(plan: PushPlan, e: ClientEvent): boolean {
-  if (!isBatchMemberEvent(e)) return false;
-  return bytesOfBatch(plan, e.batch_id) + eventStorageBytes(e.payload) > plan.maxBatchBytes;
-}
-
-/** The first of the checks that need no database read that refuses the event, or null. */
 function cheapFailure(plan: PushPlan, e: ClientEvent): AppendResult | null {
   if (!isStorable(e)) return unstorable(e.id);
   const state = plan.builder.state;
-  const author = plan.options.allowSystemAuthor ?? false;
-  const problem = envelopeProblem(state, plan.groupId, e, author);
+  const problem = envelopeProblem(state, plan.groupId, e, plan.options.allowSystemAuthor ?? false);
   if (problem !== null) return problem;
   const lock = plan.memberLocks === null ? null : memberLockProblem(plan.memberLocks, e);
-  // Writing as a locked member needs its account: the whole push waits for a sign-in, and
-  // nothing is rejected (D52).
-  if (lock === 'account') throw new AccountRequiredError();
-  const refuse = (code: PushErrorCode, reason: string) => invalid(e.id, code, reason);
-  if (lock === 'member') return refuse('MEMBER_LOCKED', MEMBER_LOCKED_REASON);
-  if (plan.missingFiles.has(e.id)) return refuse('ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON);
-  if (attachmentInBatch(e)) return refuse('BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON);
-  if (ownerPhotoLimitReached(state, e)) return refuse('ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON);
-  if (customCategoryLimitReached(state, e)) return refuse('CATEGORY_LIMIT', CATEGORY_LIMIT_REASON);
+  // Writing as a locked member needs its account: the whole push waits for a sign-in (D52).
+  if (lock === 'account') refuse('account_required');
+  const refused = (code: PushErrorCode, reason: string) => invalid(e.id, code, reason);
+  if (lock === 'member') return refused('MEMBER_LOCKED', MEMBER_LOCKED_REASON);
+  if (plan.missingFiles.has(e.id)) return refused('ATTACHMENT_MISSING', ATTACHMENT_MISSING_REASON);
+  if (attachmentInBatch(e)) return refused('BATCH_INVALID', ATTACHMENT_IN_BATCH_REASON);
+  if (ownerPhotoLimitReached(state, e)) return refused('ATTACHMENT_LIMIT', ATTACHMENT_LIMIT_REASON);
+  if (customCategoryLimitReached(state, e)) return refused('CATEGORY_LIMIT', CATEGORY_LIMIT_REASON);
   if (opensBatchOverLimit(state, e, plan.maxOpenBatches, plan.staleBefore)) {
-    return refuse('BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON);
+    return refused('BATCH_OPEN_LIMIT', BATCH_OPEN_LIMIT_REASON);
   }
-  if (overBatchBytes(plan, e)) return refuse('BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON);
-  // A repeat would rewrite every entity of the batch again for nothing (Fable review S1). An API
-  // rule, not a fold rule: a stored log that holds a repeat still folds.
-  if (repeatsRollback(state, e)) return refuse('BATCH_INVALID', BATCH_ROLLED_BACK_REASON);
+  if (
+    isBatchMemberEvent(e) &&
+    bytesOfBatch(plan, e.batch_id) + eventStorageBytes(e.payload) > plan.maxBatchBytes
+  ) {
+    return refused('BATCH_SIZE_LIMIT', BATCH_BYTES_LIMIT_REASON);
+  }
+  // A repeat would rewrite the whole batch for nothing (S1); a stored repeat still folds.
+  if (repeatsRollback(state, e)) return refused('BATCH_INVALID', BATCH_ROLLED_BACK_REASON);
   return null;
 }
 
-/** A provider rate claim the server rate table does not back, or null. */
+/** A provider rate claim the rate table does not back (S3). */
 async function rateFailure(plan: PushPlan, e: ClientEvent): Promise<AppendResult | null> {
-  // Once the push has failed it stores nothing, so no rate claim is read any more (M4 review, T5).
-  // The event still gets its own verdict from the fold.
+  // A failed push stores nothing, so it reads no more rate claims (M4 review, T5).
   if (plan.rateCheck === null || plan.failed) return null;
   const claim = providerRateClaim(plan.builder.state, e);
   if (claim === null) return null;
@@ -568,14 +387,15 @@ async function rateFailure(plan: PushPlan, e: ClientEvent): Promise<AppendResult
   return invalid(e.id, verdict, reason);
 }
 
-/**
- * Checks an import commit before its work is charged: a failure, or null when it may apply.
- * Throws `WorkRefusedError` when the work budget refuses it.
- */
+function pay(budget: ((units: number) => TakeResult) | undefined, units: number): void {
+  if (units <= 0 || budget === undefined) return;
+  const paid = budget(units);
+  if (!paid.allowed) throw new Refusal('rate_limited', paid.retryAfterSeconds);
+}
+
+/** A refusal at this head is answered from memory; cheap checks run before work is charged (T1). */
 function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): AppendResult | null {
   if (stored.type !== 'import.committed') return null;
-  // A commit applies every staged event of its batch (M4 review, T1). A refusal of this batch at
-  // this head is answered from memory; the cheap checks run before the work is charged.
   const { groupId, group, options } = plan;
   const known = options.refusedCommits?.get(groupId, stored.entity_id, group.headSeq);
   if (known !== undefined && known !== null) return invalid(e.id, known.code, known.reason);
@@ -590,25 +410,6 @@ function commitFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): App
   return null;
 }
 
-/** Takes `units` of a work budget of the push, when it has one. */
-function pay(budget: ((units: number) => TakeResult) | undefined, units: number): void {
-  if (units <= 0 || budget === undefined) return;
-  const paid = budget(units);
-  if (!paid.allowed) throw new WorkRefusedError(paid.retryAfterSeconds);
-}
-
-/**
- * Charges the fold work of an event whose cost follows the state, not its own size, before it
- * applies: an assignment derives its whole receipt (M5 review, U1), and a rollback of a committed
- * batch rewrites every entity of the batch, like its commit wrote them (Fable review S1).
- */
-function chargeStateWork(plan: PushPlan, e: ClientEvent): void {
-  const { state } = plan.builder;
-  pay(plan.options.receiptWork, receiptWorkUnits(state, e));
-  pay(plan.options.commitWork, rollbackWorkUnits(state, e));
-}
-
-/** Applies the event to the working state: null when it applied, else its failure. */
 function applyFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): AppendResult | null {
   try {
     plan.builder.apply(stored);
@@ -627,85 +428,34 @@ function applyFailure(plan: PushPlan, e: ClientEvent, stored: StoredEvent): Appe
   }
 }
 
-/** Records an applied event for insert. */
-function recordPlanned(
-  plan: PushPlan,
-  e: ClientEvent,
-  hash: Uint8Array,
-  stored: StoredEvent,
-  occurrence: { claim: OccurrenceClaim; key: string } | null,
-): AppendResult {
-  if (isBatchMemberEvent(e)) {
-    plan.batchBytes.set(e.batch_id, bytesOfBatch(plan, e.batch_id) + eventStorageBytes(e.payload));
-  }
-  plan.head = stored.seq;
-  if (occurrence !== null) plan.claims.set(occurrence.key, occurrence.claim);
-  plan.planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
-  plan.toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
-  return storedResult(e.id, 'inserted', stored, null);
-}
-
-/** The recurring run date the event claims, with its key. */
-function occurrenceOf(e: ClientEvent): { claim: OccurrenceClaim; key: string } | null {
-  const claim = occurrenceClaim(e);
-  return claim === null ? null : { claim, key: claimKey(claim.billId, claim.occurrenceDate) };
-}
-
-/** Checks one event of the push and, when it passes, applies it and plans its insert. */
 async function planEvent(plan: PushPlan, e: ClientEvent): Promise<AppendResult> {
   const hash = hashClientEvent(e);
   const repeat = repeatResult(plan, e, hash);
   if (repeat !== null) return repeat;
   const refused = cheapFailure(plan, e) ?? (await rateFailure(plan, e));
   if (refused !== null) return refused;
-  const occurrence = occurrenceOf(e);
-  if (occurrence !== null && (plan.taken.has(occurrence.key) || plan.claims.has(occurrence.key))) {
+  const claim = occurrenceClaim(e);
+  const key = claim === null ? null : claimKey(claim.billId, claim.occurrenceDate);
+  if (key !== null && (plan.taken.has(key) || plan.claims.has(key))) {
     return invalid(e.id, 'INVARIANT_VIOLATION', OCCURRENCE_EXISTS_REASON);
   }
   const stored = stampEvent(plan.builder.state, e, { seq: plan.head + 1, serverTs: plan.serverTs });
   const commitRefused = commitFailure(plan, e, stored);
   if (commitRefused !== null) return commitRefused;
-  chargeStateWork(plan, e);
-  return applyFailure(plan, e, stored) ?? recordPlanned(plan, e, hash, stored, occurrence);
+  pay(plan.options.receiptWork, receiptWorkUnits(plan.builder.state, e));
+  pay(plan.options.commitWork, rollbackWorkUnits(plan.builder.state, e));
+  const applied = applyFailure(plan, e, stored);
+  if (applied !== null) return applied;
+  if (isBatchMemberEvent(e)) {
+    plan.batchBytes.set(e.batch_id, bytesOfBatch(plan, e.batch_id) + eventStorageBytes(e.payload));
+  }
+  plan.head = stored.seq;
+  if (claim !== null && key !== null) plan.claims.set(key, claim);
+  plan.planned.set(e.id, { hash, seq: stored.seq, conflict: stored.conflict });
+  plan.toInsert.push({ event: e, hash, version: stored.entity_version, conflict: stored.conflict });
+  return storedResult(e.id, 'inserted', stored, null);
 }
 
-/** Inserts one planned event. Undefined when another transaction stored its ID first. */
-async function insertEventRow(
-  tx: Transaction,
-  groupId: string,
-  seq: number,
-  { event: e, hash, version, conflict }: PlannedInsert,
-): Promise<EventRow | undefined> {
-  const [row] = await tx
-    .insert(events)
-    .values({
-      id: e.id,
-      groupId,
-      seq,
-      type: e.type,
-      entityType: e.entity_type,
-      entityId: e.entity_id,
-      baseVersion: e.base_version,
-      entityVersion: version,
-      authorKind: e.author_kind,
-      authorMemberId: e.author_member_id,
-      deviceId: e.device_id,
-      batchId: e.batch_id,
-      clientTs: new Date(e.client_ts),
-      conflict,
-      schemaVersion: e.schema_version,
-      payload: e.payload,
-      payloadHash: hash,
-    })
-    .onConflictDoNothing({ target: events.id })
-    .returning();
-  return row;
-}
-
-/**
- * Inserts the planned events after `headSeq`. Throws `EventsRejectedError` with the failed event's
- * verdict, and every other planned event aborted, when an insert fails.
- */
 async function insertPlanned(
   tx: Transaction,
   groupId: string,
@@ -723,27 +473,45 @@ async function insertPlanned(
   };
   const rows = new Map<string, EventRow>();
   let seq = headSeq;
-  for (const item of toInsert) {
+  for (const { event: e, hash, version, conflict } of toInsert) {
     seq += 1;
     let row: EventRow | undefined;
     try {
-      row = await insertEventRow(tx, groupId, seq, item);
+      [row] = await tx
+        .insert(events)
+        .values({
+          id: e.id,
+          groupId,
+          seq,
+          type: e.type,
+          entityType: e.entity_type,
+          entityId: e.entity_id,
+          baseVersion: e.base_version,
+          entityVersion: version,
+          authorKind: e.author_kind,
+          authorMemberId: e.author_member_id,
+          deviceId: e.device_id,
+          batchId: e.batch_id,
+          clientTs: new Date(e.client_ts),
+          conflict,
+          schemaVersion: e.schema_version,
+          payload: e.payload,
+          payloadHash: hash,
+        })
+        .onConflictDoNothing({ target: events.id })
+        .returning();
     } catch (err) {
-      // Backstop for what `isStorable` does not know: a data exception of the database is the
-      // fault of this event, not of the server. Report that event; the rest are not stored.
+      // Backstop for what `isStorable` does not know: a data exception is this event's fault.
       if (!isInputDataError(err)) throw err;
-      return reject(unstorable(item.event.id));
+      return reject(unstorable(e.id));
     }
-    // Another group's transaction stored this ID after the lookup above (I03).
-    if (row === undefined) {
-      return reject(idReuse(item.event.id));
-    }
+    // Another group's transaction stored this ID after the lookup (I03).
+    if (row === undefined) return reject(idReuse(e.id));
     rows.set(row.id, row);
   }
   return rows;
 }
 
-/** Moves the group head after new events, updates the worker tables, and tells open streams. */
 async function advanceHead(
   tx: Transaction,
   plan: PushPlan,
@@ -752,11 +520,10 @@ async function advanceHead(
   newBytes: number,
 ): Promise<void> {
   const { groupId, group, head } = plan;
-  // Worker tables (D18): the run dates of posted bills, then the bills this push changed.
+  // Worker tables (D18).
   await recordOccurrences(tx, groupId, [...plan.claims.values()]);
   await syncRecurringBills(tx, groupId, before, after);
-  // Only member events count as activity for the inactive group rule (O3): recurring posts
-  // by the worker must not keep an abandoned group alive. Activity also ends a warning.
+  // Only member events are activity for the inactive group rule (O3); activity ends a warning.
   const memberActivity = plan.toInsert.some((i) => i.event.author_kind === 'member');
   await tx
     .update(groups)
@@ -766,18 +533,11 @@ async function advanceHead(
       ...(memberActivity ? { lastActivityAt: sql`now()`, retentionWarnedAt: null } : {}),
     })
     .where(eq(groups.id, groupId));
-  // Open streams hear of the new head after the commit (D08). Worker posts come here too.
+  // Open streams hear of the new head after the commit (D08).
   await notifyGroupHead(tx, groupId, head);
 }
 
-/**
- * Appends client events inside an open transaction (D06, D07, I02, I03). Locks the group row,
- * loads the projected state through `options.loader`, and applies each new event with the core
- * reducer before its insert, so validation and write see the same log. Assigns gapless `seq`,
- * and `entity_version` and `conflict` from core `stampEvent`. A stored event ID with the same
- * content is `duplicate` with its stored seq. If any event is `id_reuse` or `invalid`, throws
- * `EventsRejectedError` after it has checked every event; the caller's transaction rolls back.
- */
+/** Checks each event with the core reducer under the row lock, then inserts (D06, D07, I02). */
 export async function appendInTransaction(
   tx: Transaction,
   groupId: string,
@@ -793,23 +553,36 @@ export async function appendInTransaction(
       clientEvents.map((e) => e.payload),
     );
   }
-  const group = await lockForAppend(tx, groupId, options.caller);
-  // Linked members are locked (D52). Read under the row lock, so a link or an unlink that
-  // commits meanwhile is seen. The worker writes as "system" and is not checked.
+  // The row lock serialises appends of one group (I02).
+  const group = (await lockGroupRow(tx, groupId)) ?? refuse('group_not_found');
+  // A group delete in progress (D27, O3): nothing more is stored, also not by the worker.
+  if (group.deletedAt !== null) refuse('group_deleted');
+  const client = options.caller.kind === 'client' ? options.caller : null;
+  if (client !== null) await assertCredentials(tx, groupId, group, client.credentials);
+  // Read under the row lock, so a link or unlink that commits meanwhile is seen (D52).
   const memberLocks =
-    options.caller.kind === 'client'
-      ? await readMemberLocks(tx, groupId, options.caller.accountSessionHash ?? null)
-      : null;
-  const known = await storedById(tx, clientEvents);
+    client === null ? null : await readMemberLocks(tx, groupId, client.accountSessionHash ?? null);
+  const ids = [...new Set(clientEvents.map((e) => e.id))];
+  const knownRows =
+    ids.length === 0 ? [] : await tx.select().from(events).where(inArray(events.id, ids));
+  const known = new Map(knownRows.map((row) => [row.id, row]));
   const fresh = clientEvents.filter((e) => !known.has(e.id));
   const taken = await takenOccurrences(
     tx,
     groupId,
     fresh.flatMap((e) => occurrenceClaim(e) ?? []),
   );
-  // Read under the group row lock.
   const missingFiles = await missingAttachmentEvents(tx, groupId, fresh);
-  const settings = pushSettings(tx, options);
+  // Member rate claims are checked against the rate table (S3).
+  const rateCheck =
+    client === null
+      ? null
+      : new ServerRateCheck(tx, {
+          maxLookups: options.maxRateLookups ?? DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
+          quotes: options.rateQuotes,
+        });
+  const serverTs = new Date().toISOString();
+  const maxAgeDays = options.quota?.openBatchMaxAgeDays ?? DEFAULT_OPEN_BATCH_MAX_AGE_DAYS;
   const loaded = await options.loader.load(tx, groupId, group.headSeq);
   const plan: PushPlan = {
     groupId,
@@ -820,7 +593,11 @@ export async function appendInTransaction(
     taken,
     missingFiles,
     memberLocks,
-    ...settings,
+    rateCheck,
+    maxOpenBatches: options.quota?.maxOpenBatchesPerGroup ?? DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
+    maxBatchBytes: options.quota?.maxBatchBytes ?? DEFAULT_MAX_BATCH_BYTES,
+    serverTs,
+    staleBefore: Date.parse(serverTs) - maxAgeDays * MS_PER_DAY,
     batchBytes: new Map(),
     planned: new Map(),
     claims: new Map(),
@@ -872,11 +649,6 @@ export async function appendInTransaction(
   return { results, headSeq: plan.head, loaded: { state, headEventId }, newBytes };
 }
 
-/**
- * Appends a push to a group's log in one transaction (D06, D07). See `appendInTransaction`.
- * Returns `accepted: false` with a result for every event when any event fails; then nothing new
- * is stored. After a commit, offers the new state to the loader cache.
- */
 export async function appendEvents(
   db: Database,
   groupId: string,
@@ -898,44 +670,14 @@ export async function appendEvents(
   }
 }
 
-/** Device row written with a new group (data model `devices`). Dates only (06 Privacy). */
-interface CreateGroupDevice {
-  deviceId: string;
-  memberId: string;
-  /** Local calendar date in the group time zone, `YYYY-MM-DD` (D28). */
-  date: string;
-}
-
-/**
- * Input of `createGroupWithEvents`: the token hash, the client's `group.created` event, optional follow-up
- * events for the same group (such as the creator's `member.added`), and an optional device row.
- */
 export interface CreateGroupInput {
   tokenHash: Uint8Array;
   event: ClientEvent;
   followUp?: readonly ClientEvent[];
-  device?: CreateGroupDevice;
-  /** Marks the group as the public demo group (D36). Only the demo reset sets it. */
+  device?: { deviceId: string; memberId: string; date: string };
   demo?: boolean;
 }
 
-/**
- * Thrown when the group ID or token hash of a new group is in use, by a live group or by the
- * tombstone of a deleted one.
- */
-export class GroupExistsError extends Error {
-  constructor() {
-    super('Group already exists');
-    this.name = 'GroupExistsError';
-  }
-}
-
-/**
- * Creates the group row from a `group.created` event, appends that event as seq 1 and the
- * follow-up events as seq 2 to n through `appendInTransaction` (same validation as a push), and
- * writes the device row, all in one transaction. The group ID is the event's `group_id`.
- * Throws `GroupExistsError` or `EventsRejectedError`; then nothing is stored.
- */
 export async function createGroupWithEvents(
   db: Database,
   input: CreateGroupInput,
@@ -946,10 +688,6 @@ export async function createGroupWithEvents(
   return out.results;
 }
 
-/**
- * After the transaction of `createGroupInTransaction` committed: offers the new state to the
- * loader cache and adds the group to the cached instance totals.
- */
 export function rememberCreated(
   input: CreateGroupInput,
   out: AppendOutcome,
@@ -959,20 +697,15 @@ export function rememberCreated(
   options.instance?.recordCommitted({ groups: 1, bytes: out.newBytes });
 }
 
-/**
- * The work of `createGroupWithEvents` inside a transaction that the caller holds, for a caller
- * that must do more in the same transaction (the demo reset, D36). The caller calls
- * `rememberCreated` after the commit. Throws like `createGroupWithEvents`; the caller's
- * transaction then rolls back.
- */
 export async function createGroupInTransaction(
   tx: Transaction,
   input: CreateGroupInput,
   options: AppendBase,
 ): Promise<AppendOutcome> {
   const { event, tokenHash, followUp = [], device } = input;
-  if (event.type !== 'group.created')
+  if (event.type !== 'group.created') {
     throw new TypeError('createGroupWithEvents needs a group.created event');
+  }
   // The group row copies fields of the first event, so check storability before any insert.
   const all = [event, ...followUp];
   if (!all.every(isStorable)) {
@@ -981,11 +714,9 @@ export async function createGroupInTransaction(
       0,
     );
   }
-  // The ID and the last token of a deleted group are never used again (D27): a late device of
-  // that group must get 410, never a new group. The create gets the 409 of an ID in use, so it
-  // does not tell that the group was deleted (M4 security review, T6, T10).
+  // A deleted group's ID and token are never reused (D27): a late device gets 410 (T6, T10).
   if ((await isDeletedGroupId(tx, event.group_id)) || (await isDeletedGroupToken(tx, tokenHash))) {
-    throw new GroupExistsError();
+    refuse('group_exists');
   }
   await options.instance?.assertCanCreateGroup(tx);
   const created = await tx
@@ -1000,9 +731,8 @@ export async function createGroupInTransaction(
     })
     .onConflictDoNothing()
     .returning({ id: groups.id });
-  if (created.length === 0) throw new GroupExistsError();
-  // The group row was made with this token hash just now and has no PIN yet.
-  const appended = await appendInTransaction(tx, event.group_id, [event, ...followUp], {
+  if (created.length === 0) refuse('group_exists');
+  const appended = await appendInTransaction(tx, event.group_id, all, {
     ...options,
     caller: { kind: 'client', credentials: { tokenHash, grantHash: null } },
   });
@@ -1021,11 +751,7 @@ export async function createGroupInTransaction(
   return appended;
 }
 
-/**
- * Checks a retried create whose first response was lost. Returns the results of the first create
- * when the group exists with the same token hash (constant-time compare) and its log starts
- * with exactly the request events, in order, with the same content. Returns null otherwise.
- */
+/** A retried create whose response was lost: the first results, when token and log match. */
 export async function findCreateReplay(
   db: Database,
   groupId: string,
@@ -1038,18 +764,11 @@ export async function findCreateReplay(
     .where(eq(groups.id, groupId))
     .limit(1);
   if (group === undefined || !tokenHashesEqual(group.tokenHash, tokenHash)) return null;
+  const ids = clientEvents.map((e) => e.id);
   const rows = await db
     .select()
     .from(events)
-    .where(
-      and(
-        eq(events.groupId, groupId),
-        inArray(
-          events.id,
-          clientEvents.map((e) => e.id),
-        ),
-      ),
-    );
+    .where(and(eq(events.groupId, groupId), inArray(events.id, ids)));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const results: AppendResult[] = [];
   for (const [i, e] of clientEvents.entries()) {
@@ -1061,25 +780,20 @@ export async function findCreateReplay(
   return results;
 }
 
-/**
- * Reads one page of a group's log in seq order, after the cursor `afterSeq` (0 for the start).
- * `limit` is clamped to 1 to `MAX_READ_LIMIT`. The head is read first and the page stops at it,
- * so `hasMore` is exact for that head: events at or below a committed head are all visible.
- * `next` is the last seq of the page, or `afterSeq` when the page is empty.
- */
+/** The page stops at the head read first, so `hasMore` is exact for that head. */
 export async function readEvents(
   db: Database,
   groupId: string,
   afterSeq: number,
   limit: number,
 ): Promise<{ events: EventRow[]; next: number; hasMore: boolean; headSeq: number }> {
-  const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_READ_LIMIT);
+  const size = Math.min(Math.max(Math.trunc(limit), 1), MAX_PULL_LIMIT);
   const [group] = await db
     .select({ headSeq: groups.headSeq })
     .from(groups)
     .where(eq(groups.id, groupId))
     .limit(1);
-  if (group === undefined) throw new GroupNotFoundError();
+  if (group === undefined) refuse('group_not_found');
   const rows = await db
     .select()
     .from(events)

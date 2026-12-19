@@ -1,22 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { boolean, date, index, pgTable, primaryKey, uuid } from 'drizzle-orm/pg-core';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
 /**
- * Server projection of recurring bills for the worker due query (data model section 2, D18).
- * Only the worker fields: the bill itself lives in the log and in the folded state. The append
- * path writes `paused`, `deleted` and a first `next_due` whenever a bill record changes (create,
- * update, pause, resume, delete, rollback). The worker moves `next_due` after each post.
- * `next_due` is never later than the first run that is not posted yet, so the due query cannot
- * miss a run. Null means no run is left (the schedule ended) or the bill is paused or deleted.
- * The key holds the group ID: entity IDs are made by clients and are unique only in a group.
+ * The worker fields of recurring bills (D18), written by the append path whenever a bill changes.
+ * `next_due` is never later than the first run not posted yet, so the due query cannot miss one;
+ * null when no run is left or the bill is paused or deleted.
  */
 export const recurringBills = pgTable(
   'recurring_bills',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     id: uuid('id').notNull(),
     nextDue: date('next_due', { mode: 'string' }),
     paused: boolean('paused').notNull(),
@@ -34,18 +28,13 @@ export const recurringBills = pgTable(
 export type RecurringBillRow = typeof recurringBills.$inferSelect;
 
 /**
- * One row for each stored `expense.created` that names a recurring bill and a run date (I13).
- * The server keeps no expense table, so this narrow table carries the unique key of
- * `expenses (recurring_bill_id, occurrence_date)`. The append path writes it in the same
- * transaction as the event, and refuses a second expense for the same bill and date. The
- * latest date of a bill is its last posted run.
+ * One row for each `expense.created` of a recurring bill run (I13): the unique key that refuses a
+ * second expense for the same bill and date.
  */
 export const recurringOccurrences = pgTable(
   'recurring_occurrences',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     recurringBillId: uuid('recurring_bill_id').notNull(),
     occurrenceDate: date('occurrence_date', { mode: 'string' }).notNull(),
     expenseId: uuid('expense_id').notNull(),

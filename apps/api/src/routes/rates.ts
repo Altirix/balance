@@ -4,19 +4,13 @@ import { RATES_MAX_AGE_SECONDS, type RatesQuery, type RatesResponse } from '@bal
 import { FX_BLEND_SOURCE, fxRates } from '../db/schema/fx-rates';
 import type { Api, ApiContext } from '../http/route';
 
-/**
- * Base currency of the stored rates. The only provider so far (Frankfurter, ECB) quotes EUR; a
- * second provider with another base (O5) needs a `base` query parameter and a source choice.
- */
+/** The only provider quotes EUR; another base (O5) needs a `base` query parameter. */
 export const RATES_BASE = 'EUR';
 
-/** Provider name reported when the range holds no rows yet. */
 const DEFAULT_RATES_SOURCE = 'frankfurter';
 
-/** `Cache-Control` of a rates answer. The table changes once a day at most. */
 const RATES_CACHE_CONTROL = `public, max-age=${RATES_MAX_AGE_SECONDS}`;
 
-/** True when an `If-None-Match` header holds `etag` (weak comparison, list, or `*`). */
 function matches(header: string | undefined, etag: string): boolean {
   if (header === undefined) return false;
   return header
@@ -25,13 +19,7 @@ function matches(header: string | undefined, etag: string): boolean {
     .some((t) => t === '*' || t === etag);
 }
 
-/**
- * `GET /v1/rates?from=YYYY-MM-DD&to=YYYY-MM-DD`: the cached public rates of the worker, so that
- * clients never call a provider themselves (06 Privacy section 3). Public data: no group token.
- * It has an IP budget, a bounded range (`MAX_RATES_RANGE_DAYS`), and it is cacheable: a strong
- * `ETag` of the body, `Cache-Control: public, max-age`, and `304` for a matching `If-None-Match`.
- * The request carries no group or device information, and nothing is logged.
- */
+/** Clients never call a provider themselves (06 Privacy 3); nothing about the caller is logged. */
 export async function rates(c: ApiContext, api: Api, query: RatesQuery): Promise<Response> {
   const { from, to } = query;
   const rows = await api.db
@@ -49,8 +37,7 @@ export async function rates(c: ApiContext, api: Api, query: RatesQuery): Promise
   for (const row of rows) (days[row.date] ??= {})[row.quote] = row.rate;
   const body: RatesResponse = {
     base: RATES_BASE,
-    // One name for the answer: the reference source. A quote that came from the blend has its
-    // own source in the table, but the answer names the reference one.
+    // The answer names the reference source, also for blended quotes.
     source:
       rows.find((r) => r.source !== FX_BLEND_SOURCE)?.source ??
       rows[0]?.source ??
