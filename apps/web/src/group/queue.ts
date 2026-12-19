@@ -11,20 +11,14 @@ import { getDb, type BalanceDb } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import { loadState } from './local';
 
-/** The event does not fit the group state, so it was not queued. */
 class EventRejectedError extends Error {}
 
-/** Who writes an event: this device and the member it is. */
 export interface Who {
   groupId: string;
   memberId: string;
 }
 
-/**
- * Build one event on top of the current state, check that the projection accepts it, then write
- * it to the outbox. The sync engine pushes it later. Throws `EventRejectedError` when the
- * projection refuses the event, so a bad change never reaches the outbox.
- */
+/** Builds one event on the current state; one the projection refuses never reaches the outbox. */
 export async function queueEvent(
   who: Who,
   build: (deviceId: string, state: ProjectionState) => ClientEvent,
@@ -38,14 +32,12 @@ export async function queueEvent(
   return saveEvent(event, db);
 }
 
-/** A change of one member, as its event type and full payload. */
 export type MemberChange =
   | { type: 'member.updated'; payload: MemberUpdatedPayload }
   | { type: 'member.period_changed'; payload: { periods: readonly MemberPeriod[] } }
   | { type: 'member.archived'; payload: { reason: 'manual' } }
   | { type: 'member.restored'; payload: Record<string, never> };
 
-/** Queues a change of a member, on top of the version this device read. */
 export async function saveMember(
   who: Who,
   member: MemberRecord,
@@ -68,7 +60,7 @@ export async function saveMember(
   );
 }
 
-/** Adds a member who moves in on `joinDate` (`member.added`). Returns the new member's ID. */
+/** Returns the new member's ID. */
 export async function addMember(who: Who, name: string, joinDate: string): Promise<string> {
   const memberId = newId();
   const author = { groupId: who.groupId, authorMemberId: who.memberId };
@@ -77,5 +69,3 @@ export async function addMember(who: Who, name: string, joinDate: string): Promi
   );
   return memberId;
 }
-
-/** What the roster shows for a member on a day. */

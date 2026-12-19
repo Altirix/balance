@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { EngineStatus, SyncEngine } from '../sync/engine';
 import { createStore } from './store';
 
-/** What the pill shows. "Conflict" and "Provisional" are separate UI later. */
+/** What the pill shows. */
 export type SyncStatus =
   | { kind: 'synced' }
   | { kind: 'syncing' }
@@ -13,7 +13,6 @@ export type SyncStatus =
 interface SyncInputs {
   online: boolean;
   syncing: boolean;
-  /** Events in the outbox that the server has not confirmed. */
   pending: number;
   error: boolean;
   /** The last write to this device failed because its storage is full. */
@@ -28,10 +27,7 @@ const initialInputs = (): SyncInputs => ({
   storageFull: false,
 });
 
-/**
- * Raw inputs. The sync engine (a later unit) calls the setters below.
- * Screens read the derived status with `useSyncStatus()`.
- */
+/** Set by sync; screens read the derived status with `useSyncStatus()`. */
 export const syncInputs = createStore<SyncInputs>(initialInputs());
 
 /** Order: error, offline, syncing, pending, synced. */
@@ -61,18 +57,16 @@ export const setStorageFull = (storageFull: boolean) =>
 
 let retryHandler: (() => void) | undefined;
 
-/** The sync engine registers what "Retry" does. Returns an unregister function. */
+/** What "Retry" on the pill does. */
 export function setRetryHandler(handler: (() => void) | undefined): void {
   retryHandler = handler;
 }
 
-/** Called when the member taps the error pill. Clears the error and asks the engine to retry. */
 export function requestRetry(): void {
   setSyncError(false);
   retryHandler?.();
 }
 
-/** Follow the browser online and offline events. Returns a cleanup function. */
 export function watchOnline(target: Window = window): () => void {
   const on = () => setOnline(true);
   const off = () => setOnline(false);
@@ -85,15 +79,14 @@ export function watchOnline(target: Window = window): () => void {
   };
 }
 
-/** Reset to defaults. For tests. */
+/** For tests. */
 export function resetSyncStatus(): void {
   syncInputs.set(initialInputs());
 }
 
-/** The engine of the active group, or null. `sync/runtime` sets it; React reads it with `use()`. */
+/** The engine of the active group, set by `sync/runtime`. */
 export const activeEngine = createStore<SyncEngine | null>(null);
 
-/** Follows the status of whichever engine is active: a new engine is followed from then on. */
 function subscribeStatus(listener: () => void): () => void {
   let offStatus = activeEngine.get()?.status.subscribe(listener);
   const offEngine = activeEngine.subscribe(() => {
@@ -109,7 +102,6 @@ function subscribeStatus(listener: () => void): () => void {
 
 const statusNow = () => activeEngine.get()?.status.get() ?? null;
 
-/** Live status of the active group's engine, or null when sync is not running. */
 export function useSyncEngineStatus(): EngineStatus | null {
   return useSyncExternalStore(subscribeStatus, statusNow, statusNow);
 }

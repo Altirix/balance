@@ -2,52 +2,29 @@ import { eq, sql } from 'drizzle-orm';
 import type { Transaction } from './client';
 import { groups } from './schema/index';
 
-/**
- * Postgres channel of the "new head" notices (D08). The payload is `<group id>:<seq>` and
- * nothing else: no event data, no names, no secrets. Every API process listens on this channel
- * with one shared connection and tells its open streams.
- */
+/** "New head" notices (D08): payload `<group id>:<seq>` only, no data, no secrets. */
 export const HEAD_NOTIFY_CHANNEL = 'balance_group_head';
 
 const NOTICE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):(\d{1,15})$/;
 
-export interface HeadNotice {
-  groupId: string;
-  seq: number;
-}
-
-function headNoticePayload(groupId: string, seq: number): string {
-  return `${groupId}:${seq}`;
-}
-
-/** Parses a notice payload. Returns null for anything that is not `<uuid>:<seq>`. */
-export function parseHeadNotice(payload: string | undefined): HeadNotice | null {
+export function parseHeadNotice(
+  payload: string | undefined,
+): { groupId: string; seq: number } | null {
   const match = payload === undefined ? null : NOTICE.exec(payload);
   if (match?.[1] === undefined || match[2] === undefined) return null;
   return { groupId: match[1], seq: Number(match[2]) };
 }
 
-/**
- * Queues a notice inside the open transaction. Postgres sends it only when the transaction
- * commits, and drops it when the transaction or the savepoint rolls back, so a listener never
- * hears of a seq that is not stored. The append path calls it for client pushes and for worker
- * posts alike, because the worker appends through the same function.
- */
+/** Queues a notice: Postgres sends it at commit only, so no listener hears of an unstored seq. */
 export async function notifyGroupHead(
   tx: Transaction,
   groupId: string,
   seq: number,
 ): Promise<void> {
-  await tx.execute(
-    sql`select pg_notify(${HEAD_NOTIFY_CHANNEL}, ${headNoticePayload(groupId, seq)})`,
-  );
+  await tx.execute(sql`select pg_notify(${HEAD_NOTIFY_CHANNEL}, ${`${groupId}:${seq}`})`);
 }
 
-/**
- * Queues a notice with the current head of the group, for a change of its credentials (a link
- * rotation, a PIN change, a purge). Open streams of the group check their credentials again when
- * they hear it, so a revoked stream closes at once. Call it while the group row still exists.
- */
+/** Credentials changed: open streams recheck. Call while the group row exists. */
 export async function notifyGroupChanged(tx: Transaction, groupId: string): Promise<void> {
   const [row] = await tx
     .select({ headSeq: groups.headSeq })

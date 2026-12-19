@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { inModules, mutateRanges, shardModules } from '../src/changed-mutants';
+import { inModules, mutateRanges, rangesPart, shardModules } from '../src/changed-mutants';
 import { readJson, REPO_ROOT } from '../src/config';
 
 const modules = shardModules({
@@ -47,6 +47,28 @@ describe('changed mutants', () => {
       'packages/core/src/projection/apply/batch.ts:4-4',
       'packages/core/src/projection/stamp.ts:9-9',
     ]);
+  });
+
+  it('cuts the ranges into parts that together hold every line once', () => {
+    const all = [
+      'packages/core/src/a.ts:1-10',
+      'packages/core/src/b.ts:3-4',
+      'packages/core/src/c.ts:7-7',
+    ];
+
+    const parts = [1, 2, 3].map((part) => rangesPart(all, part, 3));
+
+    expect(parts).toEqual([
+      ['packages/core/src/a.ts:1-4'],
+      ['packages/core/src/a.ts:5-8'],
+      ['packages/core/src/a.ts:9-10', 'packages/core/src/b.ts:3-4', 'packages/core/src/c.ts:7-7'],
+    ]);
+  });
+
+  it('gives the whole list as one part', () => {
+    const all = ['packages/core/src/a.ts:1-10', 'packages/core/src/b.ts:3-4'];
+
+    expect(rangesPart(all, 1, 1)).toEqual(all);
   });
 
   it('gives nothing when no shard line changed', () => {

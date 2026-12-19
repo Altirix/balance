@@ -4,12 +4,8 @@ import { ClientEvent, GroupResponse, newId } from '@balance/schema';
 import type { Hono } from 'hono';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { DEFAULT_LIMITS, type LimitsConfig } from '../../src/config';
-import {
-  deleteGroupByMember,
-  finishGroupPurge,
-  hashGroupId,
-  pendingPurges,
-} from '../../src/db/group-delete';
+import { deleteGroupByMember, finishGroupPurge, pendingPurges } from '../../src/db/group-delete';
+import { hashGroupId } from '../../src/db/group-security';
 import {
   attachmentObjects,
   deletedGroups,

@@ -100,7 +100,8 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ kind: fc.constantFrom('delete' as const, 'restore' as const), pick: fc.nat() }),
   fc.record({
     kind: fc.constant('original' as const),
-    amount: fc.integer({ min: -10, max: 120_000 }),
+    // The event schema refuses a zero amount before the fold runs, so 0 is no fold case.
+    amount: fc.integer({ min: -10, max: 120_000 }).filter((amount) => amount !== 0),
     split: fc.integer({ min: 0, max: 100 }),
   }),
 );

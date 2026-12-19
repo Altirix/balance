@@ -9,14 +9,10 @@ import type { ClientEvent } from '@balance/schema';
 import type { Transaction } from './client';
 import { recurringBills, recurringOccurrences } from './schema/index';
 
-/**
- * Fixed reason of an `expense.created` for a recurring bill and run date that already has an
- * expense (I13). The worker reads it as "already posted".
- */
+/** A second expense for a recurring bill run (I13); the worker reads it as "already posted". */
 export const OCCURRENCE_EXISTS_REASON =
   'An expense for this recurring bill and run date already exists (I13)';
 
-/** The bill and run date that an `expense.created` claims, with its IDs. */
 export interface OccurrenceClaim {
   billId: string;
   occurrenceDate: string;
@@ -24,12 +20,10 @@ export interface OccurrenceClaim {
   eventId: string;
 }
 
-/** Map key of a claim: bill ID and run date. */
 export function claimKey(billId: string, occurrenceDate: string): string {
   return `${billId}:${occurrenceDate}`;
 }
 
-/** The claim of an `expense.created` that names a recurring bill, else null. */
 export function occurrenceClaim(e: ClientEvent): OccurrenceClaim | null {
   if (e.type !== 'expense.created') return null;
   const { recurring_bill_id: billId, occurrence_date: occurrenceDate } = e.payload;
@@ -37,7 +31,6 @@ export function occurrenceClaim(e: ClientEvent): OccurrenceClaim | null {
   return { billId, occurrenceDate, expenseId: e.entity_id, eventId: e.id };
 }
 
-/** Keys (see `claimKey`) of the claims that a stored expense already holds in the group. */
 export async function takenOccurrences(
   tx: Transaction,
   groupId: string,
@@ -64,7 +57,6 @@ export async function takenOccurrences(
   return taken;
 }
 
-/** Stores the claims of appended events. The caller checked them with `takenOccurrences`. */
 export async function recordOccurrences(
   tx: Transaction,
   groupId: string,
@@ -85,35 +77,10 @@ export async function recordOccurrences(
     .onConflictDoNothing();
 }
 
-/** Latest run date with a stored expense for the bill, or null when none has posted. */
-export async function lastPostedDate(
-  tx: Transaction,
-  groupId: string,
-  billId: string,
-): Promise<string | null> {
-  const [row] = await tx
-    .select({ last: sql<string | null>`max(${recurringOccurrences.occurrenceDate})::text` })
-    .from(recurringOccurrences)
-    .where(
-      and(
-        eq(recurringOccurrences.groupId, groupId),
-        eq(recurringOccurrences.recurringBillId, billId),
-      ),
-    );
-  return row?.last ?? null;
-}
-
-/**
- * First run of the bill that is after `lastPosted` and on or after its `resume_from`, by the
- * same rules as the worker catch-up (04 Algorithms section 8). Null for a paused or deleted
- * bill and for an ended schedule. A rule that core cannot read gives the anchor date, so the
- * worker meets the bill and logs the error instead of losing it.
- */
+/** An unreadable rule gives the anchor date, so the worker meets the bill and logs it. */
 function firstUnpostedRun(record: RecurringRecord, lastPosted: string | null): string | null {
-  if (record.deleted || record.paused) return null;
   try {
-    // With limit 1 the first candidate run is either due on `today` or the next due date,
-    // whatever `today` is, so the anchor date serves as `today`.
+    // With limit 1 the first run is due on `today` or is the next due date, whatever `today` is.
     const r = dueOccurrencesOn({
       rule: record.data,
       status: { paused: false, resumeFrom: record.resumeFrom },
@@ -128,7 +95,6 @@ function firstUnpostedRun(record: RecurringRecord, lastPosted: string | null): s
   }
 }
 
-/** Latest run date with a stored expense for each of `billIds` that has posted. */
 async function lastPostedDates(
   tx: Transaction,
   groupId: string,
@@ -151,12 +117,7 @@ async function lastPostedDates(
   return new Map(rows.map((r) => [r.billId, r.last]));
 }
 
-/**
- * Writes the `recurring_bills` row of every bill whose record differs between `before` and
- * `after` (records are immutable, so a changed record is a new object). Runs inside the append
- * transaction after the events and their claims are stored, so `next_due` sees this push. Two
- * statements whatever the number of bills: an import of many bills holds the group lock briefly.
- */
+/** Two statements whatever the bill count, so an import holds the group lock briefly. */
 export async function syncRecurringBills(
   tx: Transaction,
   groupId: string,
@@ -186,4 +147,8 @@ export async function syncRecurringBills(
         deleted: sql`excluded.deleted`,
       },
     });
+}
+
+export async function lastPostedDate(tx: Transaction, groupId: string, billId: string) {
+  return (await lastPostedDates(tx, groupId, [billId])).get(billId) ?? null;
 }

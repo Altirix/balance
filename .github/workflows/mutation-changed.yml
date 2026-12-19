@@ -5,7 +5,9 @@ name: Mutation (changed lines)
 # mutation setup ends it after the checkout, and it counts as passed. It is not left out by a
 # `paths:` filter, because main's ruleset requires it (claude/reviews/required-checks.md) and a
 # required check that never starts blocks the merge. The whole of it runs before a release
-# (.github/workflows/release.yml).
+# (.github/workflows/release.yml). The changed lines run in three parallel parts, because a rewrite
+# changes whole files and one job could not mutate them within its time limit. The required check
+# is the last job, which passes only when every part passed.
 
 on:
   pull_request:
@@ -18,9 +20,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mutation-changed:
+  mutate:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,13 +49,13 @@ jobs:
         if: ${{ steps.scope.outputs.run == 'true' }}
 
       # Empty when the change is outside the shard modules of stryker.shards.json (tests, say).
-      - name: Changed lines of the money logic
+      - name: Changed lines of the money logic, this part
         id: changed
         if: ${{ steps.scope.outputs.run == 'true' }}
         run: |
           {
             echo 'ranges<<RANGES_END'
-            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1
+            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1 "${{ matrix.part }}/3"
             echo 'RANGES_END'
           } >> "$GITHUB_OUTPUT"
 
@@ -63,6 +69,15 @@ jobs:
         if: ${{ !cancelled() && steps.changed.outputs.ranges != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-changed
+          name: mutation-changed-${{ matrix.part }}
           path: reports/mutation
           retention-days: 14
+
+  mutation-changed:
+    needs: mutate
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.mutate.result }}" = success

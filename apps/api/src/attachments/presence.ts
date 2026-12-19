@@ -5,26 +5,18 @@ import { tokenHashesEqual } from '../auth/token';
 import type { Transaction } from '../db/client';
 import { attachmentObjects } from '../db/schema/index';
 
-/** Fixed reason of a push result for an `attachment.added` whose file is not stored (S5). */
 export const ATTACHMENT_MISSING_REASON =
   'The server does not hold this file. Upload it again, then send the event again.';
 
-/** Fixed reason of a push result for an `attachment.added` over the photo limit of its owner. */
 export const ATTACHMENT_LIMIT_REASON = `An expense or settlement holds at most ${MAX_ATTACHMENTS_PER_OWNER} photos.`;
 
-/** Fixed reason of a push result for an `attachment.added` inside an import batch (M5 review, U5). */
 export const ATTACHMENT_IN_BATCH_REASON = 'An import batch holds no photos.';
 
-/**
- * True when `e` is an `attachment.added` inside an import batch (M5 security review, U5). An
- * import holds no photos, and staged events are not counted by the photo limit, so the server
- * refuses them (push code `BATCH_INVALID`). An API rule, like the photo limit.
- */
+/** Imports hold no photos, and staged events escape the photo limit (U5). */
 export function attachmentInBatch(e: ClientEvent): boolean {
   return e.type === 'attachment.added' && e.batch_id !== null;
 }
 
-/** Photos of one owner that are not removed. Stops counting at `MAX_ATTACHMENTS_PER_OWNER`. */
 function ownerPhotos(state: ProjectionState, ownerType: string, ownerId: string): number {
   let count = 0;
   for (const record of Object.values(state.attachments)) {
@@ -38,15 +30,8 @@ function ownerPhotos(state: ProjectionState, ownerType: string, ownerId: string)
 }
 
 /**
- * True when `e` would put a photo on an owner that already holds `MAX_ATTACHMENTS_PER_OWNER`
- * photos that are not removed:
- * - an `attachment.added`;
- * - an `entity.rolled_back` of a removed attachment to a version where it was not removed, which
- *   brings the photo back (M5 security review, U5).
- * `state` is the working state of the push, so photos added earlier in the same push count. This
- * is an API rule, not a projection rule: a fold must still read a log that an older server
- * accepted. Staged batch events are not counted: the server refuses a photo in a batch
- * (`attachmentInBatch`).
+ * An add, or a rollback that brings a removed photo back (U5), over the owner limit. An API rule
+ * only: a stored log still folds.
  */
 export function ownerPhotoLimitReached(state: ProjectionState, e: ClientEvent): boolean {
   if (e.type === 'attachment.added') {
@@ -60,7 +45,6 @@ export function ownerPhotoLimitReached(state: ProjectionState, e: ClientEvent): 
   const restored = revisionsOf(state, e.entity_id).find(
     (r) => r.direct && r.record.lastEventId === target,
   );
-  // An unknown target is the fold's to refuse (ROLLBACK_TARGET_INVALID).
   if (restored === undefined || ('removed' in restored.record && restored.record.removed)) {
     return false;
   }
@@ -68,18 +52,14 @@ export function ownerPhotoLimitReached(state: ProjectionState, e: ClientEvent): 
   return ownerPhotos(state, type, id) >= MAX_ATTACHMENTS_PER_OWNER;
 }
 
-/** The file facts of an `attachment.added`, or null for any other event. */
 function fileOf(e: ClientEvent): { id: string; sha256: string } | null {
   if (e.type !== 'attachment.added') return null;
   return { id: e.entity_id, sha256: e.payload.sha256 };
 }
 
 /**
- * IDs of the `attachment.added` events in `clientEvents` whose file the group does not hold: no
- * ledger row of the group has the attachment ID (the entity ID of the event) with the same
- * SHA-256 (M3 security review, S5). Run it inside the append transaction, after the group row
- * lock: the orphan clean up takes the same lock before it deletes a row, so a file that is found
- * here stays until the event is committed, and the clean up then keeps it.
+ * Events whose file (ID and SHA-256) the ledger lacks (S5). Under the row lock, which the orphan
+ * clean up also takes.
  */
 export async function missingAttachmentEvents(
   tx: Transaction,
@@ -109,14 +89,7 @@ export async function missingAttachmentEvents(
   return missing;
 }
 
-/**
- * Keeps `removed_at` of the ledger in step with the attachments that the inserted events touched
- * (fable review S6): set when the attachment is removed in `state` (an `attachment.removed`, or a
- * rollback to a removed version), cleared when it is not (a rollback that brings it back). A row
- * that is already marked keeps its time, so a later event of a removed attachment does not extend
- * the retention. A file the clean up already took has no row and stays gone. Run it inside the
- * append transaction, under the group row lock, with the state after the push.
- */
+/** `removed_at` follows `state` (S6); a marked row keeps its time, so retention never grows. */
 export async function markRemovedAttachments(
   tx: Transaction,
   groupId: string,

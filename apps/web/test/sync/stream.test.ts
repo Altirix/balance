@@ -1,7 +1,11 @@
 import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STREAM_RETRY_DEFAULT_MS } from '../../src/sync/constants';
-import { backoffDelay, type SyncEngine, type SyncEngineOptions } from '../../src/sync/engine';
+import {
+  backoffDelay,
+  STREAM_RETRY_DEFAULT_MS,
+  type SyncEngine,
+  type SyncEngineOptions,
+} from '../../src/sync/engine';
 import { FakeStream, fakeWindow, until } from './fake-stream';
 import {
   engineFor,

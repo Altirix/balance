@@ -37,15 +37,15 @@ afterEach(() => {
 
 /** IndexedDB refuses every new outbox row, as a full device does (the browser storage is the edge). */
 function fillStorage(): void {
-  const add = IDBObjectStore.prototype.add;
-  vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
+  const put = IDBObjectStore.prototype.put;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
     this: IDBObjectStore,
-    ...args: Parameters<IDBObjectStore['add']>
+    ...args: Parameters<IDBObjectStore['put']>
   ) {
     if (this.name === 'outbox') {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     }
-    return add.apply(this, args);
+    return put.apply(this, args);
   });
 }
 
@@ -127,7 +127,7 @@ describe('saving on a phone with full storage', () => {
 
   it('passes any other storage error up unchanged', async () => {
     setOnline(true);
-    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(() => {
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
       throw new DOMException('The data is not valid.', 'DataError');
     });
 

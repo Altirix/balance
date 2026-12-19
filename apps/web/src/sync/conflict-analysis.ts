@@ -9,65 +9,44 @@ import {
 } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
 import { isRecord } from '../db/record';
+import { isRateConfirmation } from './outbox';
 
 /**
- * What one conflict means for this device (D07, 05 User flows 3l).
- * - `lost`: this device made a change that the later change replaced. It gets the notice with
- *   both versions and "Restore other version".
- * - `won`: this device made the later change. It gets a short notice: its version is shown.
- * - `hidden`: this device edited an expense that another device had deleted first. The edit is
- *   stored, but the expense stays deleted (data model section 4).
+ * What one conflict means for this device (D07, 05 User flows 3l). `lost`: a change of this
+ * device was replaced (notice with both versions and "Restore other version"). `won`: this device
+ * made the later change. `hidden`: this device edited an expense another device had deleted
+ * first; the edit is stored, the expense stays deleted.
  */
 export type ConflictRole = 'lost' | 'won' | 'hidden';
 
-/** Result of `analyzeConflict` for a conflict that needs a notice on this device. */
+/**
+ * A conflict that needs a notice on this device. `replaced` is the other version. `lost`: each
+ * field the replaced changes made that differs now (`before` now, `after` the other version).
+ */
 export interface ConflictAnalysis {
   role: ConflictRole;
-  /** The version that the later change replaced: the other version. */
   replaced: EntityRecord;
-  /** The entity as it is now. */
   current: EntityRecord;
-  /**
-   * Each field of the replaced version that the entity does not have now, and that the
-   * replaced changes made. `before` is the value now; `after` is the value of the other version.
-   */
   lost: FieldChange[];
-  /** Member who made the later change (the author of the conflict event). */
   winnerMemberId: string | null;
-  /** Member who made the last replaced change. */
   loserMemberId: string | null;
-  /** Rollback target that brings the other version back, or null when there is none. */
   restoreTarget: RollbackTarget | null;
 }
 
-const RATE_CONFIRMATIONS: ReadonlySet<string> = new Set([
-  'expense.rate_confirmed',
-  'settlement.rate_confirmed',
-]);
-
-/**
- * Events that merge by rows and never replace another change, so they never make a notice (D07).
- * The server never sets their conflict flag; a flagged one would be a fault, not a
- * conflict, and is ignored here and when the pull stores the page.
- */
+/** Events that merge by rows never replace a change; a flagged one is a fault, not a conflict. */
 export const MERGING_EVENT_TYPES: ReadonlySet<string> = new Set(['expense.items_assigned']);
 
-/** Status fields that hide an entity when true. */
 const HIDING_FIELDS = ['deleted', 'removed', 'archived', 'cleared'] as const;
 
 type Flat = Record<string, unknown>;
 
-/** Data fields and status fields of a record in one flat map (meta fields left out). */
 function flatten(record: EntityRecord | undefined): Flat {
   if (record === undefined) return {};
   const { data, ...status } = recordContent(record);
   return { ...data, ...status };
 }
 
-/**
- * JSON with sorted keys and without `undefined` members, so equal values give equal text. Keys
- * in `omitTop` are left out of the top object.
- */
+/** JSON with sorted keys and no `undefined` members: equal values give equal text. */
 export function canonicalJson(value: unknown, omitTop: ReadonlySet<string> = new Set()): string {
   if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v)).join(',')}]`;
   if (isRecord(value)) {
@@ -93,10 +72,8 @@ function revisionAt(revisions: readonly Revision[], version: number): Revision |
 }
 
 /**
- * The newest entity version that the author of `event` had from the server. The author saw
- * versions 1 to c from the server plus its own pending changes, so its base version is c plus
- * the number of its own stored changes after c. Every version after c that another device made
- * was unknown to the author: those are the replaced changes.
+ * The newest version the author of `event` had from the server: its base version is that version
+ * c plus its own stored changes after c. Versions after c by other devices were unknown to it.
  */
 function seenVersion(byVersion: ReadonlyMap<number, StoredEvent>, event: StoredEvent): number {
   let c = event.entity_version - 1;
@@ -110,8 +87,7 @@ function seenVersion(byVersion: ReadonlyMap<number, StoredEvent>, event: StoredE
 
 /**
  * The changes by other devices that this event replaced, oldest first, without rate
- * confirmations. Changes before the author's own last change were reported with that change's
- * conflict, so they are left out.
+ * confirmations. Ones before the author's own last change were reported with that conflict.
  */
 function replacedEvents(entityEvents: readonly StoredEvent[], event: StoredEvent): StoredEvent[] {
   const byVersion = new Map<number, StoredEvent>();
@@ -126,7 +102,7 @@ function replacedEvents(entityEvents: readonly StoredEvent[], event: StoredEvent
   const others: StoredEvent[] = [];
   for (let v = from + 1; v < event.entity_version; v++) {
     const e = byVersion.get(v);
-    if (e !== undefined && e.device_id !== event.device_id && !RATE_CONFIRMATIONS.has(e.type)) {
+    if (e !== undefined && e.device_id !== event.device_id && !isRateConfirmation(e)) {
       others.push(e);
     }
   }
@@ -135,17 +111,13 @@ function replacedEvents(entityEvents: readonly StoredEvent[], event: StoredEvent
 
 type Revisions = ReturnType<typeof revisionsOf>;
 
-/**
- * The fields that the replaced changes made and that differ now. A delete, removal, or archive
- * that won hides the whole other version, also fields it kept.
- */
+/** A delete, removal or archive that won hides the whole other version, kept fields too. */
 function lostFields(
   others: readonly StoredEvent[],
   revisions: Revisions,
   other: Flat,
   now: Flat,
 ): ConflictAnalysis['lost'] {
-  // Fields that the replaced changes made, without rate confirmations (D13).
   const made = new Set<string>();
   for (const e of others) {
     const after = revisionAt(revisions, e.entity_version)?.record;
@@ -161,7 +133,6 @@ function lostFields(
   return fields.map((field) => ({ field, before: now[field], after: other[field] }));
 }
 
-/** This device won (it made the event), lost (it made a replaced change), or neither (null). */
 function roleOf(
   deviceId: string | null,
   event: StoredEvent,
@@ -173,16 +144,9 @@ function roleOf(
 }
 
 /**
- * Decides the notice for one stored event with the conflict flag (D07), on this device.
- * Returns null when no notice is needed:
- * - the replaced changes are this author's own changes or rate confirmations (D13: a
- *   confirmation never makes a notice; the rate hook confirms the rate again), or changes that
- *   the conflict of the author's own earlier change already reported,
- * - nothing that the replaced changes made is missing now (the same change on both devices,
- *   or a later change brought it back),
- * - this device made neither change (the activity log shows both versions, F08-A5).
- * Last writer wins for the whole entity, so `lost` lists every field of the other version that
- * differs now, and a restore brings back the whole other version.
+ * The notice for one flagged event on this device (D07), or null: when the replaced changes are
+ * the author's own, rate confirmations (D13) or already reported; when nothing they made is
+ * missing now; or when this device made neither change (the activity log shows both, F08-A5).
  */
 export function analyzeConflict(
   state: ProjectionState,
@@ -190,11 +154,7 @@ export function analyzeConflict(
   event: StoredEvent,
   deviceId: string | null,
 ): ConflictAnalysis | null {
-  if (
-    !event.conflict ||
-    RATE_CONFIRMATIONS.has(event.type) ||
-    MERGING_EVENT_TYPES.has(event.type)
-  ) {
+  if (!event.conflict || isRateConfirmation(event) || MERGING_EVENT_TYPES.has(event.type)) {
     return null;
   }
   const revisions = revisionsOf(state, event.entity_id);

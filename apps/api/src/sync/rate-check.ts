@@ -13,20 +13,14 @@ import { RATES_BASE } from '../routes/rates';
 import { QuotaExceededError } from '../security/quota';
 import { addDays } from '../local-date';
 
-/** Fixed reason of a push result for a provider rate that is not the server rate (S3). */
 export const RATE_MISMATCH_REASON =
   'This rate is not the provider rate that the server has for this date.';
 
-/** Fixed reason of a push result for a provider rate that the server cannot give yet (S3). */
 export const RATE_UNAVAILABLE_REASON = 'The server has no final provider rate for this date yet.';
 
 /**
- * Reads the part of `fx_rates` that a lock of `date` for `from` and `to` uses, as a core
- * `RateTable`: the days `date - FX_LOOKBACK_DAYS` to `date`, plus the first later day up to
- * `date + RATE_FINAL_SEARCH_DAYS` that publishes both currencies (what makes the lock final,
- * `rateIsFinal`). Both reads are bounded date ranges of the primary key (M4 security review,
- * T5). Rows of other currencies are not read. Takes no lock: `fx_rates` holds public data that
- * the worker only adds.
+ * The lookback window plus the first later day that makes the lock final: bounded key ranges (T5).
+ * No lock: the worker only adds rows.
  */
 async function readLockWindow(
   tx: Transaction,
@@ -68,11 +62,8 @@ async function readLockWindow(
 }
 
 /**
- * The currencies that `fx_rates` has ever held for the base, kept in memory for
- * `RATE_QUOTES_REFRESH_SECONDS` (M4 security review, T5). A claim in any other currency can
- * never pass, so it is refused with no window read. The worker only adds rows, so a list that is
- * a little old can only miss a currency that is brand new; such a claim gets `RATE_UNAVAILABLE`
- * until the next refresh, and the device asks again later.
+ * Cached for `RATE_QUOTES_REFRESH_SECONDS` (T5): an unknown currency is refused with no window
+ * read; a brand-new one is `RATE_UNAVAILABLE` until the refresh.
  */
 export class RateQuoteDirectory {
   private quotes: ReadonlySet<string> | null = null;
@@ -80,10 +71,7 @@ export class RateQuoteDirectory {
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
-  /**
-   * True when the table has held `currency` (the base always counts). `reader` is the open
-   * transaction of the push, so the read never waits for a second connection.
-   */
+  /** `reader` is the push transaction, so it never waits for a second connection. */
   async has(reader: Pick<Database, 'selectDistinct'>, currency: string): Promise<boolean> {
     if (currency === RATES_BASE) return true;
     const t = this.now();
@@ -100,21 +88,14 @@ export class RateQuoteDirectory {
 }
 
 export interface RateCheckOptions {
-  /** Most window reads for one push (`sync.maxRateLookupsPerPush`). */
   maxLookups: number;
-  /** Currencies the table ever held. Left out (store tests), every claim reads its window. */
+  /** Left out (store tests): every claim reads its window. */
   quotes?: RateQuoteDirectory;
 }
 
 /**
- * Checks provider rate claims of one push against the server rate table (security review
- * M3 review, S3). One table read for each date and currency pair, kept for the rest of the push.
- * The decision needs the projected record (its date, its version, whether it is provisional),
- * which is current only under the group row lock, so the append path calls it there.
- *
- * Cost bounds (M4 review, T5): a currency the table never had is refused with no window read; a push
- * may need at most `maxLookups` window reads, and one more throws `QuotaExceededError`
- * (`batch_bytes`, so 413 `batch_too_large`: the client sends fewer events at a time).
+ * Provider rate claims (S3), under the group row lock. One read per date and pair; past
+ * `maxLookups` throws `QuotaExceededError` (413 `batch_too_large`, T5).
  */
 export class ServerRateCheck {
   private readonly tables = new Map<string, RateTable>();
@@ -124,7 +105,6 @@ export class ServerRateCheck {
     private readonly options: RateCheckOptions,
   ) {}
 
-  /** `ok`, `RATE_MISMATCH`, or `RATE_UNAVAILABLE` for one claim (`checkProviderRate`). */
   async verdict(claim: ProviderRateClaim): Promise<ProviderRateVerdict> {
     const key = `${claim.date}|${claim.from}|${claim.to}`;
     let table = this.tables.get(key);

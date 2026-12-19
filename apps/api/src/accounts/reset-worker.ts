@@ -8,7 +8,6 @@ import { memberResets } from '../db/schema/index';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { lockGroupRow } from '../db/group-security';
 
-/** The `member.updated` from author "system" that clears the payment details of a member. */
 function clearHandles(
   groupId: string,
   memberId: string,
@@ -32,11 +31,7 @@ function clearHandles(
   });
 }
 
-/**
- * Finishes resets that are due (the worker): clears the member's payment details, unlinks it, in
- * one group transaction. Returns how many finished. A deleted group is skipped; its purge removes
- * the reset.
- */
+/** A deleted group is skipped; its purge removes the reset. */
 export async function finishDueResets(
   db: Database,
   loader: GroupStateLoader,

@@ -2,9 +2,9 @@ import type { ClientEvent } from '@balance/schema';
 import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
 import { getDb, type BalanceDb, type OutboxRow } from '../../db/store';
 import { inBackground } from '../../app/background';
-import { loadOutbox, queueOutbox, saveGroup, toStoredEvent } from '../../group/local';
-import { countWaiting, refreshPendingCount } from '../../sync/outbox';
-import { createSyncEngine, type RunResult } from '../../sync/engine';
+import { loadOutbox, saveGroup, toStoredEvent } from '../../group/local';
+import { appendToOutbox, countWaiting, refreshPendingCount } from '../../sync/outbox';
+import { SyncEngine, type RunResult } from '../../sync/engine';
 import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import type { UploadFn } from '../../api/attachments';
 import { asPhotoRow, queueRestoredPhotos } from '../attachments/photos';
@@ -46,7 +46,7 @@ export interface ImportDeps {
 }
 
 export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RunResult> {
-  const engine = createSyncEngine({ groupId, db, reportStatus: false, stream: null, target: null });
+  const engine = new SyncEngine({ groupId, db, reportStatus: false, stream: null, target: null });
   try {
     return await engine.syncNow('manual');
   } finally {
@@ -163,7 +163,8 @@ export async function runImport(
     },
     send.db,
   );
-  await queueOutbox(send.db, plan.groupId, plan.replay);
+  await appendToOutbox(send.db, plan.groupId, plan.replay);
+  await refreshPendingCount(send.db);
   const total = plan.replay.length;
   const tally = await syncOutbox(plan.groupId, { total, onProgress }, send);
   return { groupId: plan.groupId, ...tally };
@@ -188,11 +189,12 @@ export async function replaceGroup(
   const send = sendDeps(deps);
   const events = [...plan.before, ...plan.batch, ...plan.after];
   const held = await send.db.outbox.bulkGet(events.map((e): string => e.id));
-  await queueOutbox(
+  await appendToOutbox(
     send.db,
     plan.groupId,
     events.filter((_, i) => held[i] === undefined),
   );
+  await refreshPendingCount(send.db);
   const ids = new Set<string>(events.map((e) => e.id));
   return syncOutbox(plan.groupId, { total: events.length, onProgress }, send, (row) =>
     ids.has(row.id),

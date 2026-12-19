@@ -1,25 +1,25 @@
 import { groupRange, type BalanceDb } from '../db/store';
 import type { ClientEvent, StoredEvent } from '@balance/schema';
 import { invalidResponse, type PullPage } from '../api/client';
-import { foldablePrefix } from '../group/local';
+import { ProjectionError, applyEvents } from '@balance/core';
+import { loadConfirmedState } from '../group/local';
 import { canonicalJson, MERGING_EVENT_TYPES } from './conflict-analysis';
-import { PULL_MAX_PAGES, SyncStop } from './constants';
+import { SyncStop } from './constants';
 import { reviewConflicts } from './notices';
 
-/** Pull call the engine uses; the API client's `pullEvents` fits. */
+/** Guards against a server that never stops saying `has_more`. */
+const PULL_MAX_PAGES = 1_000;
+
+/** The API client's `pullEvents` fits. */
 export type PullFn = (
   groupId: string,
   token: string,
   params: { after: number; limit: number },
 ) => Promise<PullPage>;
 
-/** Fields the server adds to a client event. */
 const SERVER_FIELDS = new Set(['seq', 'entity_version', 'conflict', 'server_ts']);
 
-/**
- * True when a stored event is the same client event: every client field equal, server fields
- * ignored. The server compares the same content to tell `duplicate` from `id_reuse` (I03).
- */
+/** Server fields ignored, as the server does to tell `duplicate` from `id_reuse` (I03). */
 export function sameClientEvent(
   a: StoredEvent | ClientEvent,
   b: StoredEvent | ClientEvent,
@@ -27,7 +27,6 @@ export function sameClientEvent(
   return canonicalJson(a, SERVER_FIELDS) === canonicalJson(b, SERVER_FIELDS);
 }
 
-/** The events of a page that follow `after` without a gap. Throws on another group's event. */
 function gaplessPrefix(groupId: string, after: number, events: readonly StoredEvent[]) {
   const prefix: StoredEvent[] = [];
   for (const e of events) {
@@ -39,10 +38,8 @@ function gaplessPrefix(groupId: string, after: number, events: readonly StoredEv
 }
 
 /**
- * Checks the prefix against the local log (anything stored in its seq range or under its IDs
- * must be these very events), then stores it. Pulled events leave the outbox; an outbox row with
- * the same ID but other content stays as rejected `ID_REUSE` (I03). Conflict events add a notice
- * row (D07).
+ * Anything stored in the prefix's seq range or under its IDs must be these very events. An outbox
+ * row with a pulled ID but other content stays as rejected `ID_REUSE` (I03).
  */
 async function storePrefix(db: BalanceDb, groupId: string, after: number, prefix: StoredEvent[]) {
   const byId = new Map(prefix.map((e) => [e.id, e]));
@@ -66,28 +63,17 @@ async function storePrefix(db: BalanceDb, groupId: string, after: number, prefix
   }
 }
 
-/** Result of storing one pulled page. */
-interface StoreResult {
-  /** Another writer moved the cursor first; the page was not used. */
-  stale: boolean;
-  /** Events stored from this page. */
-  stored: number;
-  /** The page had a gap; its gapless prefix was stored. */
-  gap: boolean;
-  cursor: number;
-}
-
 /**
- * Stores one pulled page and the new cursor in ONE transaction: only the gapless prefix that
- * starts at `after + 1`, so the local log is always a gapless prefix of the server log, and an
- * event is never both pending and in the log. Does nothing when the cursor is no longer `after`.
+ * Stores the gapless prefix of a page after `after` and the new cursor in ONE transaction, so the
+ * local log is always a gapless prefix of the server log and an event is never both pending and
+ * in the log. `stale`: another writer moved the cursor first; nothing was stored.
  */
 export async function storePulledPage(
   db: BalanceDb,
   groupId: string,
   after: number,
   events: readonly StoredEvent[],
-): Promise<StoreResult> {
+): Promise<{ stale: boolean; stored: number; gap: boolean; cursor: number }> {
   return db.transaction('rw', ['groups', 'events', 'outbox', 'conflicts'], async (tx) => {
     const group = await tx.groups.get(groupId);
     if (group === undefined) throw new SyncStop('gone');
@@ -104,11 +90,33 @@ export async function storePulledPage(
 }
 
 /**
- * Pulls after the stored cursor until `has_more` is false, each page with its cursor in one
- * transaction. A gap stops with `SyncStop('gap')` after its good prefix is stored, so the next
- * run pulls again from there. An event the fold of this build refuses is never stored: the
- * events before it are, then the pull stops with `SyncStop('mismatch')`. `beforeRequest` renews the sync lock. After new events it settles
- * the conflict notices of this device; that never fails the pull (the banner filters on read).
+ * The events of a pulled page that this build can fold, and whether it refuses one (WD-1), so the
+ * stored log always folds. When the confirmed state is not at `after` (another tab stored first)
+ * the page comes back whole: the store finds the cursor moved and uses none of it.
+ */
+async function foldablePrefix(
+  groupId: string,
+  after: number,
+  events: readonly StoredEvent[],
+  db: BalanceDb,
+): Promise<{ events: readonly StoredEvent[]; refused: boolean }> {
+  const confirmed = await loadConfirmedState(groupId, db);
+  if (confirmed.lastSeq !== after) return { events, refused: false };
+  const gap = events.findIndex((e, i) => e.seq !== after + 1 + i);
+  try {
+    applyEvents(confirmed, gap < 0 ? events : events.slice(0, gap));
+    return { events, refused: false };
+  } catch (error) {
+    if (!(error instanceof ProjectionError)) throw error;
+    const at = events.findIndex((e) => e.id === error.eventId);
+    return { events: events.slice(0, Math.max(at, 0)), refused: true };
+  }
+}
+
+/**
+ * Pulls after the cursor until `has_more` is false. A gap stops with `gap` after its good prefix
+ * is stored. An event this build cannot fold is never stored (WD-1): the events before it are,
+ * then the pull stops with `mismatch`. Settling the conflict notices never fails the pull.
  */
 export async function pullToHead(
   db: BalanceDb,
@@ -128,7 +136,6 @@ export async function pullToHead(
     const result = await storePulledPage(db, groupId, group.cursor_seq, foldable.events);
     stored += result.stored;
     if (result.gap) throw new SyncStop('gap');
-    // An event this build cannot fold: the events before it are kept, it is not (WD-1).
     if (foldable.refused && !result.stale) throw new SyncStop('mismatch');
     if (result.stale) continue;
     if (!page.hasMore) {

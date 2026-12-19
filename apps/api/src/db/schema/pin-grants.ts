@@ -1,23 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, date, index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, date, index, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 import { bytea } from './bytea';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
 /**
- * PIN grants (D03). One row for each grant a device made after it entered the group PIN.
- * `grant_hash` is SHA-256 of the 128-bit grant; the grant itself is never stored. Rows are keyed
- * by (group, grant hash) (review R4, R7): an unlock adds its own grant and can never replace the
- * grant of another device. `id` only orders the rows, so the oldest grant is dropped first at the
- * cap (R5). A PIN change, a PIN removal, and a link rotation delete every row of the group.
- * Dates only, no times (06 Privacy). The device ID is a claim by the device, kept as information
- * only, like in the event log (F7).
+ * PIN grants (D03): SHA-256 of the grant, keyed by (group, hash) so an unlock never replaces
+ * another device's grant (R4, R7); `id` orders them for the cap (R5). Dates only.
  */
 export const pinGrants = pgTable(
   'pin_grants',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     grantHash: bytea('grant_hash').notNull(),
     deviceId: text('device_id').notNull(),
     createdOn: date('created_on', { mode: 'string' }).notNull(),

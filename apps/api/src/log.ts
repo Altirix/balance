@@ -1,9 +1,6 @@
 import { LOG_LEVELS, type LogLevel } from './config';
 
-/**
- * Log function of the API and the worker. Messages are fixed texts with codes and counts only: no titles,
- * names, amounts, or IDs (06 Privacy). Errors are logged with `safeErrorLabel`.
- */
+/** Fixed texts with codes and counts only (06 Privacy); errors via `safeErrorLabel`. */
 export type Log = (at: LogLevel, message: string) => void;
 
 export function makeLog(level: LogLevel, write: (line: string) => void = console.log): Log {

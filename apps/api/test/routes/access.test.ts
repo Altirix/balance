@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AccountResponse, GroupResponse, newId } from '@balance/schema';
 import type { AccessClass, Route } from '../../src/http/route';
 import { ROUTES } from '../../src/routes/table';
-import { applySsoOnly } from '../../src/db/account-sso';
+import { applySsoOnly } from '../../src/db/accounts';
 import { newGroupToken } from '../../src/auth/token';
 import { CREATOR, openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, makeApp, type Group } from '../security/helpers';

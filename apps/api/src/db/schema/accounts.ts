@@ -16,13 +16,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea } from './bytea';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
-/**
- * Accounts (D52). An account holds no email, no name, and no password: only passkeys and the
- * SHA-256 of one recovery code. Dates only, no times (06 Privacy). An account that signs in only
- * through SSO (D57) has no recovery code: the provider is its way back in.
- */
+/** `account_id`, deleted with its account. */
+const accountRef = () =>
+  uuid('account_id')
+    .notNull()
+    .references(() => accounts.id, { onDelete: 'cascade' });
+
+/** Accounts (D52): no email, name or password; only passkeys and the hash of a recovery code. */
 export const accounts = pgTable(
   'accounts',
   {
@@ -36,18 +38,12 @@ export const accounts = pgTable(
   ],
 );
 
-/**
- * Passkeys of an account (D52): the public key and the signature counter that WebAuthn needs.
- * `credential_id` is the ID the authenticator chose; it is unique on the server. `label` is a
- * name the device gave ("Phone"), shown to the owner only.
- */
+/** Passkeys (D52): what WebAuthn needs; `label` is for the owner. */
 export const accountPasskeys = pgTable(
   'account_passkeys',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
+    accountId: accountRef(),
     credentialId: text('credential_id').notNull(),
     publicKey: bytea('public_key').notNull(),
     counter: bigint('counter', { mode: 'number' }).notNull().default(0),
@@ -67,19 +63,14 @@ export const accountPasskeys = pgTable(
 );
 
 /**
- * Sessions of an account (D52): one row for each signed-in device. `session_hash` is SHA-256 of
- * the 128-bit session; the session itself is never stored. `id` orders the rows, so the oldest
- * session is dropped first at the cap. A session made through SSO (D57) ends after `expires_on`.
- * A `link_only` session (an account with no SSO link on a server with `SSO_ONLY=true`) opens the
- * account screen only: it cannot act as a linked member until the account links SSO.
+ * Signed-in devices (D52): SHA-256 of the session; SSO sessions expire, link-only ones open the
+ * account screen only (D57).
  */
 export const accountSessions = pgTable(
   'account_sessions',
   {
     sessionHash: bytea('session_hash').primaryKey(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
+    accountId: accountRef(),
     createdOn: date('created_on', { mode: 'string' }).notNull(),
     id: bigint('id', { mode: 'number' }).notNull().generatedAlwaysAsIdentity(),
     expiresOn: date('expires_on', { mode: 'string' }),
@@ -91,12 +82,7 @@ export const accountSessions = pgTable(
   ],
 );
 
-/**
- * One-use secrets with an expiry (D52): passkey challenges (`register`, `sign_in`, `add_passkey`)
- * and pairing codes (`pair`). A challenge is stored in clear: it is public and only binds an
- * answer to this server. A pairing code is stored as its SHA-256. `account_id` is set for
- * `add_passkey` and `pair`. A row is deleted when it is used; expired rows go on the next insert.
- */
+/** One-use secrets (D52): passkey challenges in clear (public), pairing codes as SHA-256. */
 export const accountChallenges = pgTable(
   'account_challenges',
   {
@@ -119,10 +105,7 @@ export const accountChallenges = pgTable(
   ],
 );
 
-/**
- * The SSO identity of an account (D57): at most one for each account, and each identity on one
- * account. `identity_hash` is SHA-256 of the issuer and the `sub` claim; no name or email is kept.
- */
+/** The SSO identity of an account (D57): SHA-256 of issuer and `sub`, no name or email. */
 export const accountSsoLinks = pgTable(
   'account_sso_links',
   {
@@ -139,12 +122,7 @@ export const accountSsoLinks = pgTable(
   ],
 );
 
-/**
- * SSO sign-ins in flight (D57): one row from the start to the callback, deleted when used. The
- * `state` and the browser cookie are stored as SHA-256; the nonce and the PKCE verifier only bind
- * the answer of the provider to this row. A sign-in carries the session hash the device made; a
- * link carries the account it links.
- */
+/** SSO sign-ins in flight (D57); `state` and the browser cookie as SHA-256. */
 export const accountSsoFlows = pgTable(
   'account_sso_flows',
   {
@@ -170,12 +148,7 @@ export const accountSsoFlows = pgTable(
   ],
 );
 
-/**
- * Device codes (D52): a new device shows one and waits; a signed-in device approves it. Both the
- * code and the secret the new device keeps are stored as SHA-256. `label` names the new device on
- * the approving screen. `account_id` is set by the approval. A row is deleted when it is
- * collected; expired rows go on the next insert.
- */
+/** Device codes (D52): code and secret as SHA-256; `account_id` is set by the approval. */
 export const accountDeviceCodes = pgTable(
   'account_device_codes',
   {
@@ -194,20 +167,14 @@ export const accountDeviceCodes = pgTable(
 );
 
 /**
- * Members linked to an account (D52). At most one account for each member, and at most one member
- * for each account in a group. A linked member is locked: only a session of its account may
- * change it or write as it. The row goes with the group, or when the owner unlinks.
+ * Members linked to an account (D52): one account per member, one member per account in a group.
  */
 export const memberLinks = pgTable(
   'member_links',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     memberId: uuid('member_id').notNull(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
+    accountId: accountRef(),
     linkedOn: date('linked_on', { mode: 'string' }).notNull(),
   },
   (t) => [
@@ -217,19 +184,11 @@ export const memberLinks = pgTable(
   ],
 );
 
-/**
- * Resets of linked members (D52): the way back for a member whose owner lost every passkey and the
- * recovery code, and the repair of a link that the wrong person made. Any link holder starts one.
- * With at least two other linked members it needs the votes of a majority of them (`needed`),
- * then waits 48 hours; with fewer it waits 7 days. `due_at` is null until then. The owner can
- * cancel it. When it is due, the worker unlinks the member and clears its payment details.
- */
+/** Resets of linked members (D52); `due_at` is null until the votes are in. */
 export const memberResets = pgTable(
   'member_resets',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     memberId: uuid('member_id').notNull(),
     kind: text('kind').notNull(),
     needed: integer('needed').notNull(),
@@ -246,7 +205,7 @@ export const memberResets = pgTable(
   ],
 );
 
-/** Votes for a member reset (D52): one for each other linked member that agreed. */
+/** Votes for a member reset (D52). */
 export const memberResetVotes = pgTable(
   'member_reset_votes',
   {
@@ -267,35 +226,22 @@ export const memberResetVotes = pgTable(
   ],
 );
 
-/**
- * Admins of a group (D52): linked members who hand out claim links. The first member linked in a
- * group becomes its admin; an admin can add another linked member. An admin cannot change or
- * claim a linked member. When a member stops being linked, its admin role ends with it; a group
- * with links and no admin gets its longest linked member as admin.
- */
+/** Admins of a group (D52): linked members who hand out claim links. */
 export const groupAdmins = pgTable(
   'group_admins',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     memberId: uuid('member_id').notNull(),
     since: date('since', { mode: 'string' }).notNull(),
   },
   (t) => [primaryKey({ name: 'group_admins_pkey', columns: [t.groupId, t.memberId] })],
 );
 
-/**
- * Claim links (D52): one open claim code for each member that no account holds yet. An admin makes
- * it; the person it was sent to links the member with it, once, before `expires_at`. The code is
- * stored as its SHA-256.
- */
+/** Claim links (D52): one open code per free member, as SHA-256. */
 export const memberClaims = pgTable(
   'member_claims',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     memberId: uuid('member_id').notNull(),
     codeHash: bytea('code_hash').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -306,18 +252,12 @@ export const memberClaims = pgTable(
   ],
 );
 
-/**
- * What happened to links, claim links, admins, and resets of a group (D52), for every link holder
- * to see. Dates only. `actor_member_id` is the member the request acted as, or null (no account,
- * or the worker).
- */
+/** Link, claim, admin and reset history of a group (D52), dates only, for every link holder. */
 export const groupSecurityLog = pgTable(
   'group_security_log',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     on: date('on', { mode: 'string' }).notNull(),
     kind: text('kind').$type<SecurityLogKind>().notNull(),
     memberId: uuid('member_id').notNull(),

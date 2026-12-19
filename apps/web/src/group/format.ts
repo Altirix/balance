@@ -1,16 +1,12 @@
 /**
- * Short date for a `YYYY-MM-DD` calendar date: "1 Sep", or "1 Sep 2025" in another year than
- * `today`. The date has no time zone, so it is formatted as UTC to avoid a day shift.
+ * "1 Sep", or "1 Sep 2025" in another year than `today`. Dates in this file have no time zone, so
+ * they are formatted as UTC to avoid a day shift.
  */
 export function formatShortDate(isoDate: string, today: string): string {
   return shortDate(isoDate, isoDate.slice(0, 4) !== today.slice(0, 4));
 }
 
-/**
- * Short dates shown together in one list (next dates, steps, payments, periods): when any of them
- * is in another year than `today`, every one shows its year, "19 Dec 2026, 19 Jan 2027", so a
- * date in this year does not look out of place next to the others.
- */
+/** Dates of one list: when any is in another year than `today`, every one shows its year. */
 export function shortDatesFor(
   isoDates: readonly string[],
   today: string,
@@ -45,22 +41,18 @@ function shortDate(isoDate: string, withYear: boolean): string {
   return (withYear ? SHORT_DATE_YEAR : SHORT_DATE).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** Month and year of a `YYYY-MM-DD` date: "Aug 2023". Formatted as UTC. */
+/** "Aug 2023" */
 export function formatMonthYear(isoDate: string): string {
   const at = Date.parse(isoDate);
   if (Number.isNaN(at)) return isoDate;
   return MONTH_YEAR.format(new Date(at));
 }
 
-/** Whole days from `older` to `newer`, both `YYYY-MM-DD`. */
 export function daysBetween(older: string, newer: string): number {
   return Math.round((Date.parse(newer) - Date.parse(older)) / 86_400_000);
 }
 
-/**
- * Day heading for a `YYYY-MM-DD` date: "Tue 8 Dec", or "Tue 8 Dec 2025" in another year than
- * `today`. Without `today` the year never shows, as under a month heading. Formatted as UTC.
- */
+/** "Tue 8 Dec", or "Tue 8 Dec 2025" in another year than `today` (never without it). */
 export function formatDayHeading(isoDate: string, today?: string): string {
   const at = Date.parse(isoDate);
   if (Number.isNaN(at)) return isoDate;

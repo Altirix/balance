@@ -10,29 +10,22 @@ import type { GroupStateLoader } from '../sync/state-loader';
 import { buildDemoSeed } from './seed';
 
 /**
- * Key of the Postgres advisory lock that serialises every change of the demo group (D36): the
- * first create, a reset by the worker, a reset or removal by the operator tool. Any number of API
- * processes, workers, and tool runs may race; the lock lets one of them work at a time, and each
- * reads the current demo again under it. The value only has to be the same in every process. One
- * key form: the bill locks of the worker use the two key form, a separate key space.
+ * Serialises every demo change (D36) across processes; one-key form, apart from the worker's two-
+ * key bill locks.
  */
 const DEMO_LOCK_KEY = 7_340_012;
 
 export interface CurrentDemo {
   groupId: string;
-  /** The group token, public on purpose (see `demo_group`). */
+  /** Public on purpose (see `demo_group`). */
   token: string;
-  /** When this demo group was made (database clock). */
   resetAt: Date;
-  /** When the worker replaces it. */
   nextResetAt: Date;
 }
 
 /**
- * When `resetDemoGroup` makes a new demo group:
- * `missing`: only when there is no live demo group (the first visitor, `GET /v1/demo`);
- * `due`: also when the planned reset time has passed (the worker);
- * `now`: always (the operator tool).
+ * `missing`: no live demo (first visitor); `due`: also past the reset time (worker); `now`: always
+ * (operator).
  */
 export type DemoResetWhen = 'missing' | 'due' | 'now';
 
@@ -40,25 +33,18 @@ export interface DemoResetDeps {
   db: Database;
   loader: GroupStateLoader;
   limits: Pick<LimitsConfig, 'quota' | 'demo'>;
-  /** Clock for the dates of the sample data. Default: the process clock. */
   now?: () => Date;
 }
 
 export interface DemoResetOutcome {
   demo: CurrentDemo;
-  /** True when the call made a new demo group. */
   created: boolean;
-  /** ID of the demo group that the call replaced, or null. */
   replaced: string | null;
-  /** Purges of replaced demo groups that failed. The next reset or the retention job ends them. */
+  /** The next reset or the retention job ends failed purges. */
   purgeFailures: number;
 }
 
-/**
- * The group quota of a demo group: `demo.maxEventsPerGroup` and `demo.maxGroupStorageBytes` in
- * place of the group quota when they are lower. A public group must not grow to the size of a
- * real one.
- */
+/** A public group must not grow to the size of a real one. */
 export function demoQuota(limits: Pick<LimitsConfig, 'quota' | 'demo'>): GroupQuota {
   return {
     ...limits.quota,
@@ -77,7 +63,6 @@ const currentColumns = {
   nextResetAt: demoGroup.nextResetAt,
 };
 
-/** The live demo group: the pointer row, when its group is live. Null otherwise. */
 export async function readCurrentDemo(
   db: Pick<Database, 'select'>,
 ): Promise<(CurrentDemo & { due: boolean }) | null> {
@@ -93,10 +78,7 @@ async function lockDemo(tx: Transaction): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(${DEMO_LOCK_KEY})`);
 }
 
-/**
- * Purges every demo group that a reset or a removal marked deleted. Demo groups hold no files
- * (uploads are refused), so no object store is needed. Returns the number of failures.
- */
+/** Demo groups hold no files, so no object store is needed. */
 async function purgeReplacedDemos(db: Database): Promise<number> {
   const marked = await db
     .select({ id: groups.id })
@@ -187,11 +169,6 @@ export async function resetDemoGroup(
   };
 }
 
-/**
- * Removes the demo group for good (`balance-admin demo remove`, when the operator turns the demo
- * off): drops the pointer and deletes the group through the group delete path. Returns the ID of
- * the removed group, or null when there was none.
- */
 export async function removeDemoGroup(db: Database): Promise<string | null> {
   const removed = await db.transaction(async (tx) => {
     await lockDemo(tx);

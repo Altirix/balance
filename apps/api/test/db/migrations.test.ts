@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate as drizzleMigrate } from 'drizzle-orm/pglite/migrator';
 import { afterEach, describe, expect, it } from 'vitest';
 import { migrateConnection, MIGRATIONS_FOLDER } from '../../src/db/migrate';
-import { MigrationFolderError, readMigrationFolder } from '../../src/db/migrations/files';
+import { MigrationFolderError, readMigrationFolder } from '../../src/db/migrations/runner';
 import { migrationStatus, MigrationStateError } from '../../src/db/migrations/runner';
 import {
   copyMigrations,

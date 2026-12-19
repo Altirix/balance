@@ -10,8 +10,8 @@ import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
 import { buildEnvelope } from '../../group/events';
 import { saveMember } from '../../group/queue';
-import { loadEvents, loadOutbox, loadState, queueOutbox } from '../../group/local';
-import { refreshPendingCount } from '../../sync/outbox';
+import { loadEvents, loadOutbox, loadState } from '../../group/local';
+import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
 import { saveEvent } from '../expenses/save';
 import {
@@ -129,7 +129,8 @@ export async function startImport(
     };
   }
   await saveJob(job, db);
-  await queueOutbox(db, job.groupId, body);
+  await appendToOutbox(db, job.groupId, body);
+  await refreshPendingCount(db);
   return continueImport(job, onProgress, deps);
 }
 
@@ -180,7 +181,10 @@ export async function continueImport(
   if (seen.refused > 0) return finish('refused');
   if (seen.waiting > 0) return finish('stalled');
 
-  if (seen.commit === 'missing') await queueOutbox(db, job.groupId, [job.commit]);
+  if (seen.commit === 'missing') {
+    await appendToOutbox(db, job.groupId, [job.commit]);
+    await refreshPendingCount(db);
+  }
   if (seen.commit !== 'confirmed') {
     await pump();
     seen = await inspect(db, job);

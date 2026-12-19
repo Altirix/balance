@@ -10,28 +10,17 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea } from './bytea';
-import { groups } from './groups';
+import { groupRef } from './groups';
 
 /**
- * One row for each attachment file in object storage (D19, data model section 2). The row is the
- * quota ledger: the group and instance caps sum `bytes` and count rows here. The object key is
- * never stored: it is always `<group_id>/<attachment_id>` (`objectKey`). The row is written in
- * the upload transaction, before the object. A file with no `attachment.added` event after a
- * grace time is an orphan and is deleted by `collectOrphanAttachments`. The group delete cascades
- * to these rows; the objects go by prefix. The limits below match `MAX_ATTACHMENT_BYTES`,
- * `MAX_PDF_ATTACHMENT_BYTES`, the picture limits of `attachmentSizeFits`, and `AttachmentMime` in packages/schema. A
- * PDF has no picture size: its `width` and `height` are null, and a photo always has both.
- *
- * `removed_at` is set while the attachment is removed (`attachment.removed`, or a rollback to a
- * removed version) and cleared when a rollback brings it back. A removed file is never served,
- * and `collectOrphanAttachments` deletes it once `REMOVED_ATTACHMENT_RETENTION_SECONDS` passed.
+ * One row for each attachment file (D19): the quota ledger, written before the object, whose key
+ * is always `<group_id>/<attachment_id>`. A PDF has no picture size. `removed_at` is set while the
+ * attachment is removed (S6); a removed file is never served and goes after its retention.
  */
 export const attachmentObjects = pgTable(
   'attachment_objects',
   {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => groups.id, { onDelete: 'cascade' }),
+    groupId: groupRef(),
     attachmentId: uuid('attachment_id').notNull(),
     bytes: integer('bytes').notNull(),
     sha256: bytea('sha256').notNull(),

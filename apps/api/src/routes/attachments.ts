@@ -27,7 +27,6 @@ import {
   type AttachmentUploadResponse,
   type ImageFormat,
 } from '@balance/schema';
-import { unauthorized } from '../auth/group-auth';
 import {
   AttachmentConflictError,
   attachmentRowExists,
@@ -35,24 +34,19 @@ import {
   releaseAttachment,
   reserveAttachment,
 } from '../attachments/store';
-import { GroupNotFoundError } from '../db/event-store';
 import { announcedLength, readCapped } from '../http/capped-body';
-import { errorBody } from '../http/errors';
+import { errorBody, refuse, tooManyRequests } from '../http/errors';
 import { feature, type Api, type ApiContext } from '../http/route';
-import { clientIpKey, tooManyRequests } from '../security/rate-limit';
+import { clientIpKey } from '../security/rate-limit';
 import { objectKey } from '../storage/keys';
 import { StorageError } from '../storage/types';
 
-/**
- * Content-Security-Policy of a downloaded file: nothing may load and the document is sandboxed, so
- * a file that a browser opened as a page could run nothing and reach nothing.
- */
+/** A downloaded file opened as a page can run nothing and reach nothing. */
 const ATTACHMENT_CSP = "default-src 'none'; sandbox";
 
-/** What an upload or a stored row is: a photo format, or a PDF. */
 type FileFormat = ImageFormat | 'pdf';
 
-/** The format that a MIME type names, or null. Only the exact accepted types. */
+/** Only the exact accepted types. */
 function formatOf(mime: string): FileFormat | null {
   return mime === PDF_MIME ? 'pdf' : formatOfMime(mime);
 }
@@ -60,7 +54,7 @@ function formatOf(mime: string): FileFormat | null {
 const mimeOfFormat = (format: FileFormat): AttachmentMime =>
   format === 'pdf' ? PDF_MIME : mimeOf(format);
 
-/** Fixed file name of a download. The name never comes from a request. */
+/** The name never comes from a request. */
 const FILE_NAME: Record<FileFormat, string> = {
   webp: 'attachment.webp',
   jpeg: 'attachment.jpg',
@@ -83,10 +77,6 @@ const SHA_MISMATCH = {
   text: 'The SHA-256 of the file is not the declared one.',
 } as const;
 
-/**
- * Checks the bytes of a PDF: the header, its SHA-256, the end marker, and no active content
- * (`readPdfFile`). A PDF has no picture size.
- */
 function checkPdf(bytes: Uint8Array, declaredSha: string): Checked {
   const report = readPdfFile(bytes);
   if (!report.header) {
@@ -103,11 +93,6 @@ function checkPdf(bytes: Uint8Array, declaredSha: string): Checked {
   return { ok: true, format: 'pdf', width: null, height: null };
 }
 
-/**
- * Checks the bytes of an upload: its type, its SHA-256, no metadata, a well formed picture of an
- * allowed size, or a clean PDF. The format and size of a good file, or the code and text of the
- * refusal (422).
- */
 function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: string): Checked {
   if (declared === 'pdf') return checkPdf(bytes, declaredSha);
   const report = readImageFile(bytes);
@@ -130,15 +115,9 @@ function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: strin
   return { ok: true, format: report.format, width: report.width, height: report.height };
 }
 
-/*
- * Attachment routes (D19, F09). Upload rules, in order: group (auth, PIN grant, path ID), attachment ID, `Content-Type`
- * (`image/webp`, `image/jpeg` or `application/pdf`), `X-Attachment-Sha256` header, a body slot of the process and
- * of the client IP (else 429 with no body read, S1), size and the body deadline (while
- * streaming, never trusting `Content-Length`; late gives 408), magic bytes equal to the type, SHA-256 equal to the header, only
- * picture data in the file (no EXIF, XMP, ICC, comment), declared size inside `attachmentSizeFits`.
- * Only then one short transaction (`reserveAttachment`) and the object put. The credentials are
- * checked again inside that transaction, because the body can arrive after a rotation or a PIN
- * change (PIN review, R2).
+/**
+ * Uploads (D19, F09): a body slot before any byte (S1), size enforced while streaming, bytes
+ * checked, then one short transaction that rechecks the credentials (R2).
  */
 
 type Status = 400 | 404 | 408 | 409 | 413 | 415 | 422 | 503;
@@ -150,14 +129,12 @@ const storageDown = (c: ApiContext) =>
 
 const notFound = (c: ApiContext) => reject(c, 'not_found', 'Attachment not found.', 404);
 
-/** `PUT /groups/:id/attachments/:attachmentId`: one file as the raw body. */
 export async function upload(c: ApiContext, api: Api): Promise<Response> {
   const group = c.get('group');
   const attachmentId = c.req.param('attachmentId') ?? '';
   if (!UuidV7.safeParse(attachmentId).success) {
     return reject(c, 'invalid_request', 'Attachment ID is not a UUID.', 400);
   }
-  // The type from the header. It is checked again against the magic bytes below.
   const type = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
   const declared = formatOf(type);
   if (declared === null) {
@@ -175,8 +152,7 @@ export async function upload(c: ApiContext, api: Api): Promise<Response> {
   if (announced !== null && announced > maxBytes) {
     return reject(c, ATTACHMENT_TOO_LARGE_CODE, 'The file is too large.', 413);
   }
-  // A slot for the body, before any body byte is read (S1). With no slot the body stays
-  // unread, so a burst of stalled uploads cannot fill the memory of the process.
+  // A slot before any body byte (S1): stalled uploads cannot fill memory.
   const leave = api.uploadSlots.enter(clientIpKey(c, api.trustedProxyHops));
   if (leave === null) return tooManyRequests(c, api.limits.upload.busyRetrySeconds);
   try {
@@ -186,7 +162,6 @@ export async function upload(c: ApiContext, api: Api): Promise<Response> {
   }
 }
 
-/** The rest of an upload, while it holds a body slot: read, check, reserve, put. */
 async function store(
   c: ApiContext,
   api: Api,
@@ -223,8 +198,7 @@ async function store(
     width: checked.width,
     height: checked.height,
   };
-  // Uploads of one key in this process run one after the other, so a retry that arrives while
-  // the first request still puts the object waits for it, and then finds the stored row.
+  // Uploads of one key run one after another, so a retry finds the stored row.
   const inflight = api.uploadsInFlight;
   const before = inflight.get(key);
   if (before !== undefined) await before.catch(() => undefined);
@@ -238,8 +212,6 @@ async function store(
     if (err instanceof AttachmentConflictError) {
       return reject(c, ATTACHMENT_CONFLICT_CODE, 'This attachment ID holds a different file.', 409);
     }
-    // Unlike other routes, a group that is gone here reads as a bad token.
-    if (err instanceof GroupNotFoundError) return unauthorized(c);
     if (err instanceof StorageError) return storageDown(c);
     throw err;
   } finally {
@@ -256,7 +228,6 @@ async function store(
   return c.json(body, status);
 }
 
-/** Reserves the ledger row and puts the object: 201 for a new file, 200 for the same file. */
 async function putFile(
   api: Api,
   file: Parameters<typeof reserveAttachment>[1],
@@ -270,7 +241,7 @@ async function putFile(
   const limits = { quota: api.limits.quota, instance: api.instance };
   const outcome = await reserveAttachment(db, file, credentials, limits);
   if (outcome === 'exists') {
-    // Same file as before: a no-op. Heal a missing object (an earlier put that was lost).
+    // Same file: heal a lost object.
     if ((await storage.head(key)) !== null) return 200;
     await storage.put(key, bytes, mime);
   } else {
@@ -281,23 +252,19 @@ async function putFile(
       throw err;
     }
   }
-  // The group or the row may be gone now (a group delete, the orphan clean up), on both paths
-  // (S10). Do not leave an object that nothing owns.
+  // The group or row may be gone now (S10): leave no object that nothing owns.
   if (!(await attachmentRowExists(db, groupId, attachmentId))) {
     await storage.delete(key).catch(() => undefined);
-    throw new GroupNotFoundError();
+    refuse('unauthorized');
   }
   return outcome === 'exists' ? 200 : 201;
 }
 
-/** `GET /groups/:id/attachments/:attachmentId`: streams the file, unless it is removed (S6). */
 export async function download(c: ApiContext, api: Api): Promise<Response> {
   const group = c.get('group');
   const attachmentId = c.req.param('attachmentId') ?? '';
   if (!UuidV7.safeParse(attachmentId).success) return notFound(c);
-  // The lookup uses the group of the token, never a group from the URL. A file of another
-  // group has another key and another row, so it cannot be reached by guessing. A removed
-  // attachment answers like an unknown one (S6).
+  // The token's group, never the URL's; a removed attachment answers as unknown (S6).
   const meta = await findAttachment(api.db, group.id, attachmentId);
   const format = meta === null ? null : formatOf(meta.mime);
   if (meta === null || format === null) return notFound(c);

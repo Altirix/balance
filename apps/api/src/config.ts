@@ -5,7 +5,6 @@ import {
   GROUP_CREATION_MODES,
   MAX_DEMO_RESET_HOURS,
   MIN_DEMO_RESET_HOURS,
-  type GroupCreationMode,
   DEFAULT_MAX_BATCH_BYTES,
   DEFAULT_RATE_MAX_DAILY_MOVE_FACTOR,
   DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
@@ -42,89 +41,28 @@ import {
   type Env,
   type Get,
 } from './env';
-import { parseSsoConfig, type SsoConfig } from './accounts/sso/config';
+import { parseSsoConfig } from './accounts/sso/config';
 import { parseScanConfig } from './scan/config';
-import type { ScanConfig } from './scan/provider';
-import { parseObjectStorageConfig, type ObjectStorageConfig } from './storage/config';
+import { parseObjectStorageConfig } from './storage/config';
 
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
-/** Run modes. Only `development` may use the placeholder passwords of the example env files. */
+/** Only `development` may use the placeholder passwords of the example env files. */
 const APP_ENVS = ['development', 'production'] as const;
-type AppEnv = (typeof APP_ENVS)[number];
-
-/** Most proxy hops the API accepts. A larger value is almost surely a typing mistake. */
+/** A larger value is almost surely a typing mistake. */
 const MAX_TRUSTED_PROXY_HOPS = 5;
-
-/** Default of `API_REQUEST_TIMEOUT_SECONDS` and `API_HEADERS_TIMEOUT_SECONDS`. */
 const DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
-
-/** Largest request or headers timeout in seconds. */
 const MAX_REQUEST_TIMEOUT_SECONDS = 600;
 
-export interface ApiConfig {
-  port: number;
-  /** Who may create a group: `open` (default) or `operator` (terminal only). */
-  groupCreation: GroupCreationMode;
-  /** The public demo group (D36, `DEMO_GROUP=on`). Off by default. */
-  demoGroup: boolean;
-  databaseUrl: string;
-  /** Object storage for attachment files (D19). Holds the secret key: never log it. */
-  objectStorage: ObjectStorageConfig;
-  logLevel: LogLevel;
-  maxBodyBytes: number;
-  version: string;
-  /** Address the API listens on. Loopback by default; the compose topology sets 0.0.0.0. */
-  host: string;
-  /**
-   * Number of reverse proxies in front of the API that each add the address of their peer to
-   * `X-Forwarded-For`. 0 means the API is reached directly and the socket address is the client.
-   * The shipped Caddyfile is one hop.
-   */
-  trustedProxyHops: number;
-  /** Operator confirmed that clients reach a non-loopback API directly, with no proxy. */
-  ackNoProxy: boolean;
-  /** `development` allows the placeholder passwords of the example env files. */
-  appEnv: AppEnv;
-  /** Path of the limits JSON file (config/limits.json). */
-  limitsFile: string;
-  /**
-   * Most milliseconds for the whole request, body included (Node `requestTimeout`). A slow body
-   * cannot keep a request open for long after its headers passed auth.
-   */
-  requestTimeoutMs: number;
-  /** Most milliseconds to receive the request headers (Node `headersTimeout`). */
-  headersTimeoutMs: number;
-  /**
-   * Receipt scan (D20), or null when the scan is off. Off is the default: with no `SCAN_PROVIDER`
-   * the scan routes answer 404. Holds the key of the provider: never log it.
-   */
-  scan: ScanConfig | null;
-  /**
-   * Passkey accounts (D52), from `PASSKEY_ORIGIN`. Null when it is not set: the account routes
-   * answer 404 and `GET /v1/instance` says `accounts: false`.
-   */
-  passkey: PasskeyConfig | null;
-  /**
-   * SSO sign-in to accounts (D57), from `config/sso.env`. Null when `SSO_ISSUER` is not set. Holds
-   * the client secret: never log it.
-   */
-  sso: SsoConfig | null;
-}
-
-/** Where passkeys belong (D52). A passkey only works on the site it was made for. */
+/** Where passkeys belong (D52): a passkey only works on the site it was made for. */
 export interface PasskeyConfig {
-  /** Origin the browser reports: scheme and host, no path. */
   origin: string;
   /** Relying party ID: the host name of the origin. */
   rpId: string;
 }
 
-/**
- * Reads `PASSKEY_ORIGIN` (D52): the public origin of the site, scheme and host with no path. An
- * `https` origin, or `http` for a loopback host in local work. Unset: accounts are off.
- */
+/** `PASSKEY_ORIGIN`: an https origin, or http for a loopback host. Unset: accounts are off. */
 function parsePasskeyConfig(get: Get, issues: string[]): PasskeyConfig | null {
   const raw = get('PASSKEY_ORIGIN');
   if (raw === undefined) return null;
@@ -145,25 +83,17 @@ function parsePasskeyConfig(get: Get, issues: string[]): PasskeyConfig | null {
 }
 
 export class ConfigError extends Error {
-  readonly issues: string[];
-  constructor(issues: string[]) {
+  constructor(readonly issues: string[]) {
     super(`Invalid API configuration:\n${issues.map((i) => `  - ${i}`).join('\n')}`);
     this.name = 'ConfigError';
-    this.issues = issues;
   }
 }
 
-/** What the migration job needs: the database address and nothing else. */
-export interface MigrateConfig {
-  databaseUrl: string;
-}
-
 /**
- * Reads the settings of the migration job (`db/migrate.ts`): `DATABASE_URL`, and `API_ENV` for the
- * placeholder password rule. It never reads the other API settings, so the `migrate` service
- * needs no filler values and holds no object storage secret. Throws ConfigError.
+ * The settings of the migration job: `DATABASE_URL`, and `API_ENV` for the placeholder rule. No
+ * other setting, so the `migrate` service needs no filler values and holds no storage secret.
  */
-export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
+export function loadMigrateConfig(env: Env = process.env): { databaseUrl: string } {
   const issues: string[] = [];
   const get = envReader(env);
   const databaseUrl = readDatabaseUrl(get, issues);
@@ -175,19 +105,13 @@ export function loadMigrateConfig(env: Env = process.env): MigrateConfig {
   return { databaseUrl };
 }
 
-/**
- * Reads the demo group switch `DEMO_GROUP` (D36): `on` or `off`, default `off`. The API, the worker,
- * and the operator tool read the same key, each from its own environment. Adds an issue for any
- * other value.
- */
+/** `DEMO_GROUP` (D36), read by the API, the worker and the operator tool. */
 export function parseDemoGroup(get: Get, issues: string[]): boolean {
   return readChoice(get, issues, 'DEMO_GROUP', DEMO_GROUP_MODES, 'off') === 'on';
 }
 
-/** Reads the proxy hop count. TRUST_PROXY=true is the old name for one hop. */
+/** `TRUSTED_PROXY_HOPS`; `TRUST_PROXY=true` is the old name for one hop. */
 function readProxyHops(get: Get, issues: string[]): number {
-  // Proxy trust is a count of hops, not a switch: the client address is the entry at that
-  // position from the right of X-Forwarded-For.
   const trustRaw = get('TRUST_PROXY')?.toLowerCase();
   if (trustRaw !== undefined && trustRaw !== 'true' && trustRaw !== 'false') {
     issues.push('TRUST_PROXY must be true or false');
@@ -206,7 +130,7 @@ function readProxyHops(get: Get, issues: string[]): number {
   return n;
 }
 
-/** Reads API_ACK_NO_PROXY and refuses a public host with no proxy unless it is acknowledged. */
+/** Refuses a public host with no proxy unless `API_ACK_NO_PROXY` acknowledges it. */
 function readAckNoProxy(get: Get, issues: string[], host: string, hops: number): boolean {
   const ackNoProxy = readSwitch(get, issues, 'API_ACK_NO_PROXY', 'false');
   if (!isLoopbackHost(host) && hops === 0 && !ackNoProxy) {
@@ -232,7 +156,7 @@ function readTimeouts(get: Get, issues: string[]) {
 }
 
 /** Reads and validates configuration. Throws ConfigError listing every problem. */
-export function loadConfig(env: Env = process.env): ApiConfig {
+export function loadConfig(env: Env = process.env) {
   const issues: string[] = [];
   const get = envReader(env);
 
@@ -251,8 +175,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   const trustedProxyHops = readProxyHops(get, issues);
   const ackNoProxy = readAckNoProxy(get, issues, host, trustedProxyHops);
 
-  // Same-origin only (F19): there is no split-origin option. Refuse a leftover setting, so a
-  // security setting is never silently ignored.
+  // Same-origin only (F19): a leftover security setting is refused, never silently ignored.
   if (get('CORS_ALLOWED_ORIGINS') !== undefined) {
     issues.push('CORS_ALLOWED_ORIGINS is not supported. The web app and the API share one origin');
   }
@@ -295,6 +218,7 @@ export function loadConfig(env: Env = process.env): ApiConfig {
   }
   return {
     port,
+    /** `open` (default) or `operator` (terminal only). */
     groupCreation,
     demoGroup,
     databaseUrl,
@@ -303,56 +227,53 @@ export function loadConfig(env: Env = process.env): ApiConfig {
     maxBodyBytes,
     version,
     host,
+    /** Reverse proxies in front that each add their peer to `X-Forwarded-For`; 0: direct. */
     trustedProxyHops,
     ackNoProxy,
     appEnv,
     limitsFile,
+    /** A slow body cannot keep a request open for long after its headers passed auth. */
     requestTimeoutMs: timeouts.request * 1000,
     headersTimeoutMs: timeouts.headers * 1000,
+    /** Null: off. Holds the provider key: never log it. */
     scan,
     passkey,
+    /** Holds the client secret: never log it. */
     sso,
   };
 }
 
+export type ApiConfig = ReturnType<typeof loadConfig>;
+
 const positiveInt = z.number().check(z.int(), z.positive());
 const Budget = z.strictObject({ max: positiveInt, windowSeconds: positiveInt });
 const Slots = z.strictObject({ running: positiveInt, queued: z.number().check(z.int(), z.gte(0)) });
-/** An optional budget of `max` requests for each `windowSeconds`. */
+const int = (def: number, max?: number, min?: number) =>
+  z._default(
+    positiveInt.check(
+      ...(min === undefined ? [] : [z.gte(min)]),
+      ...(max === undefined ? [] : [z.lte(max)]),
+    ),
+    def,
+  );
 const budget = (max: number, windowSeconds: number) => z._default(Budget, { max, windowSeconds });
-/**
- * A batch commit budget (M4 security review, T1) in work units: one staged event, or
- * `BATCH_COMMIT_UNIT_BYTES` counted bytes of staged events, whichever is more. It must hold the
- * largest batch (`MAX_IMPORT_BATCH_EVENTS`), or a legal import could never commit.
- */
+/** Commit (T1) and receipt (U1) work: a budget below the largest unit never lets it apply. */
+const workBudget = (least: number, what: string, max: number, windowSeconds: number) =>
+  z._default(
+    Budget.check(
+      z.refine((b) => b.max >= least, {
+        message: `max must be at least ${least}, the largest ${what}`,
+      }),
+    ),
+    { max, windowSeconds },
+  );
 const commitBudget = (batches: number) =>
-  z._default(
-    Budget.check(
-      z.refine((b) => b.max >= MAX_IMPORT_BATCH_EVENTS, {
-        message: `max must be at least ${MAX_IMPORT_BATCH_EVENTS}, the largest import batch`,
-      }),
-    ),
-    { max: batches * MAX_IMPORT_BATCH_EVENTS, windowSeconds: 3600 },
-  );
-/**
- * A receipt work budget (M5 security review, U1) in work units: an `expense.items_assigned` costs
- * the assignee entries of its target receipt (at least 1). It must hold one event on the largest
- * receipt (`MAX_RECEIPT_ASSIGNEE_ENTRIES`), or a legal tap could never apply.
- */
-const receiptWorkBudget = () =>
-  z._default(
-    Budget.check(
-      z.refine((b) => b.max >= MAX_RECEIPT_ASSIGNEE_ENTRIES, {
-        message: `max must be at least ${MAX_RECEIPT_ASSIGNEE_ENTRIES}, the largest receipt`,
-      }),
-    ),
-    { max: 40_000, windowSeconds: 60 },
-  );
+  workBudget(MAX_IMPORT_BATCH_EVENTS, 'import batch', batches * MAX_IMPORT_BATCH_EVENTS, 3600);
+const receiptWorkBudget = () => workBudget(MAX_RECEIPT_ASSIGNEE_ENTRIES, 'receipt', 40_000, 60);
 
 /**
  * The limits file (config/limits.json, D25). Keys with a default are optional, so an older file
- * keeps working; the defaults match config/limits.json, which a test keeps in step, and the
- * file's `_` keys explain each one.
+ * keeps working; the file's `_` keys explain each one.
  */
 const LimitsSchema = z.strictObject({
   rate: z.strictObject({
@@ -396,85 +317,73 @@ const LimitsSchema = z.strictObject({
     maxMembersPerGroup: positiveInt,
     maxPushBatchBytes: positiveInt,
     maxGroupStorageBytes: positiveInt,
-    maxInstanceGroups: z._default(positiveInt, 100_000),
+    maxInstanceGroups: int(100_000),
     // 10 GiB of counted event bytes.
-    maxInstanceStorageBytes: z._default(positiveInt, 10_737_418_240),
-    maxInstanceAttachmentBytes: z._default(positiveInt, 10_737_418_240),
-    maxPinGrantsPerGroup: z._default(positiveInt, 500),
-    maxAttachmentsPerGroup: z._default(positiveInt, 500),
+    maxInstanceStorageBytes: int(10_737_418_240),
+    maxInstanceAttachmentBytes: int(10_737_418_240),
+    maxPinGrantsPerGroup: int(500),
+    maxAttachmentsPerGroup: int(500),
     // 50 MiB of attachment files in one group.
-    maxAttachmentBytesPerGroup: z._default(positiveInt, 52_428_800),
-    maxOpenBatchesPerGroup: z._default(
-      positiveInt.check(z.lte(20)),
-      DEFAULT_MAX_OPEN_BATCHES_PER_GROUP,
-    ),
-    openBatchMaxAgeDays: z._default(
-      positiveInt.check(z.lte(MAX_OPEN_BATCH_MAX_AGE_DAYS)),
-      DEFAULT_OPEN_BATCH_MAX_AGE_DAYS,
-    ),
-    maxBatchBytes: z._default(positiveInt, DEFAULT_MAX_BATCH_BYTES),
+    maxAttachmentBytesPerGroup: int(52_428_800),
+    maxOpenBatchesPerGroup: int(DEFAULT_MAX_OPEN_BATCHES_PER_GROUP, 20),
+    openBatchMaxAgeDays: int(DEFAULT_OPEN_BATCH_MAX_AGE_DAYS, MAX_OPEN_BATCH_MAX_AGE_DAYS),
+    maxBatchBytes: int(DEFAULT_MAX_BATCH_BYTES),
   }),
   sync: z.prefault(
     z.strictObject({
-      maxClientClockAheadSeconds: z._default(positiveInt, 86_400),
-      maxRateLookupsPerPush: z._default(
-        positiveInt.check(z.lte(MAX_PUSH_EVENTS)),
-        DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH,
-      ),
+      maxClientClockAheadSeconds: int(86_400),
+      maxRateLookupsPerPush: int(DEFAULT_MAX_RATE_LOOKUPS_PER_PUSH, MAX_PUSH_EVENTS),
     }),
     {},
   ),
-  /** Open event streams and their intervals (D08). Seconds are bounded so a typing mistake cannot stop heartbeats. */
+  // Seconds are bounded so a typing mistake cannot stop heartbeats.
   stream: z.prefault(
     z.strictObject({
-      maxPerGroup: z._default(positiveInt, 50),
-      maxPerIp: z._default(positiveInt, 20),
-      maxPerIpPerGroup: z._default(positiveInt, 4),
-      maxPerInstance: z._default(positiveInt, 2_000),
+      maxPerGroup: int(50),
+      maxPerIp: int(20),
+      maxPerIpPerGroup: int(4),
+      maxPerInstance: int(2_000),
       openPerIp: budget(60, 60),
-      heartbeatSeconds: z._default(positiveInt.check(z.lte(120)), 25),
-      recheckSeconds: z._default(positiveInt.check(z.lte(600)), 30),
-      pollSeconds: z._default(positiveInt.check(z.lte(60)), 2),
-      retrySeconds: z._default(positiveInt.check(z.lte(600)), 3),
-      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 30),
-      maxLifetimeSeconds: z._default(positiveInt.check(z.lte(86_400)), 3_600),
+      heartbeatSeconds: int(25, 120),
+      recheckSeconds: int(30, 600),
+      pollSeconds: int(2, 60),
+      retrySeconds: int(3, 600),
+      busyRetrySeconds: int(30, 3_600),
+      maxLifetimeSeconds: int(3_600, 86_400),
     }),
     {},
   ),
-  /** Slots for attachment bodies in flight and the body deadline (M3 security review, S1). */
   upload: z.prefault(
     z.strictObject({
-      maxInFlight: z._default(positiveInt, 8),
-      maxInFlightPerIp: z._default(positiveInt, 2),
-      bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
+      maxInFlight: int(8),
+      maxInFlightPerIp: int(2),
+      bodyDeadlineSeconds: int(20, 300),
       // A body that sends nothing gives its slot back soon (Fable review, A7).
-      firstByteSeconds: z._default(positiveInt.check(z.lte(300)), 3),
-      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 3),
+      firstByteSeconds: int(3, 300),
+      busyRetrySeconds: int(3, 3_600),
     }),
     {},
   ),
-  /** The inactive group rule of the worker and the warning date of the API (decision O3). */
   retention: z.prefault(
     z
       .strictObject({
         enabled: z._default(z.boolean(), true),
-        inactiveMonths: z._default(
-          positiveInt.check(z.gte(MIN_RETENTION_INACTIVE_MONTHS)),
+        inactiveMonths: int(
           DEFAULT_RETENTION_INACTIVE_MONTHS,
+          undefined,
+          MIN_RETENTION_INACTIVE_MONTHS,
         ),
-        warningDays: z._default(
-          positiveInt.check(z.gte(MIN_RETENTION_WARNING_DAYS), z.lte(MAX_RETENTION_WARNING_DAYS)),
+        warningDays: int(
           DEFAULT_RETENTION_WARNING_DAYS,
+          MAX_RETENTION_WARNING_DAYS,
+          MIN_RETENTION_WARNING_DAYS,
         ),
-        maxDeletesPerTick: z._default(
-          positiveInt.check(z.lte(MAX_RETENTION_MAX_DELETES_PER_TICK)),
+        maxDeletesPerTick: int(
           DEFAULT_RETENTION_MAX_DELETES_PER_TICK,
+          MAX_RETENTION_MAX_DELETES_PER_TICK,
         ),
-        maxClockSkewSeconds: z._default(positiveInt.check(z.lte(86_400)), 300),
-        maxDueSharePercent: z._default(
-          positiveInt.check(z.lte(100)),
-          DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT,
-        ),
+        maxClockSkewSeconds: int(300, 86_400),
+        maxDueSharePercent: int(DEFAULT_RETENTION_MAX_DUE_SHARE_PERCENT, 100),
       })
       .check(
         z.refine((r) => r.warningDays < r.inactiveMonths * 28, {
@@ -483,41 +392,30 @@ const LimitsSchema = z.strictObject({
       ),
     {},
   ),
-  /**
-   * Budgets and limits of the receipt scan. The provider settings (key, model, timeout, queue,
-   * concurrency) are in config/api.env.
-   */
   scan: z.prefault(
     z.strictObject({
-      perGroupPerDay: z._default(positiveInt.check(z.lte(10_000)), 20),
+      perGroupPerDay: int(20, 10_000),
       perIp: budget(20, 3_600),
-      maxImageBytes: z._default(
-        positiveInt.check(z.lte(MAX_SCAN_IMAGE_BYTES)),
-        DEFAULT_SCAN_MAX_IMAGE_BYTES,
-      ),
-      maxImageSide: z._default(positiveInt.check(z.lte(16_384)), 4_096),
-      maxImagePixels: z._default(positiveInt.check(z.lte(50_000_000)), 8_000_000),
-      maxInFlight: z._default(positiveInt, 4),
-      maxInFlightPerIp: z._default(positiveInt, 1),
-      bodyDeadlineSeconds: z._default(positiveInt.check(z.lte(300)), 20),
-      firstByteSeconds: z._default(positiveInt.check(z.lte(300)), 3),
-      busyRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 5),
-      queueRetrySeconds: z._default(positiveInt.check(z.lte(3_600)), 15),
-      jobTtlSeconds: z._default(positiveInt.check(z.gte(30), z.lte(3_600)), 600),
-      maxRetainedJobs: z._default(positiveInt.check(z.lte(10_000)), 200),
-      maxActiveJobsPerIp: z._default(positiveInt.check(z.lte(100)), 1),
-      maxActiveJobsPerGroup: z._default(positiveInt.check(z.lte(100)), 2),
-      maxPhotos: z._default(positiveInt.check(z.lte(SCAN_MAX_PHOTOS)), SCAN_MAX_PHOTOS),
-      maxTotalImageBytes: z._default(
-        positiveInt.check(z.lte(MAX_SCAN_TOTAL_IMAGE_BYTES)),
-        12_000_000,
-      ),
+      maxImageBytes: int(DEFAULT_SCAN_MAX_IMAGE_BYTES, MAX_SCAN_IMAGE_BYTES),
+      maxImageSide: int(4_096, 16_384),
+      maxImagePixels: int(8_000_000, 50_000_000),
+      maxInFlight: int(4),
+      maxInFlightPerIp: int(1),
+      bodyDeadlineSeconds: int(20, 300),
+      firstByteSeconds: int(3, 300),
+      busyRetrySeconds: int(5, 3_600),
+      queueRetrySeconds: int(15, 3_600),
+      jobTtlSeconds: int(600, 3_600, 30),
+      maxRetainedJobs: int(200, 10_000),
+      maxActiveJobsPerIp: int(1, 100),
+      maxActiveJobsPerGroup: int(2, 100),
+      maxPhotos: int(SCAN_MAX_PHOTOS, SCAN_MAX_PHOTOS),
+      maxTotalImageBytes: int(12_000_000, MAX_SCAN_TOTAL_IMAGE_BYTES),
       apiImagesPerIp: budget(60, 3_600),
       apiImagesPerGroup: budget(120, 3_600),
     }),
     {},
   ),
-  /** Settings of the worker rate job (M3 security review, S12). A ratio above 1, never money. */
   rateFetch: z.prefault(
     z.strictObject({
       maxDailyMoveFactor: z._default(
@@ -527,24 +425,18 @@ const LimitsSchema = z.strictObject({
     }),
     {},
   ),
-  /** The public demo group (D36). The switch is `DEMO_GROUP` in the env files. */
   demo: z.prefault(
     z.strictObject({
-      resetHours: z._default(
-        positiveInt.check(z.gte(MIN_DEMO_RESET_HOURS), z.lte(MAX_DEMO_RESET_HOURS)),
-        DEFAULT_DEMO_RESET_HOURS,
-      ),
-      maxEventsPerGroup: z._default(positiveInt, 5_000),
-      maxGroupStorageBytes: z._default(positiveInt, 5 * 1024 * 1024),
+      resetHours: int(DEFAULT_DEMO_RESET_HOURS, MAX_DEMO_RESET_HOURS, MIN_DEMO_RESET_HOURS),
+      maxEventsPerGroup: int(5_000),
+      maxGroupStorageBytes: int(5 * 1024 * 1024),
     }),
     {},
   ),
 });
 
 export type LimitsConfig = z.infer<typeof LimitsSchema>;
-/** One rate budget: `max` requests for each `windowSeconds`. */
 export type RateBudget = LimitsConfig['rate']['groupCreate'];
-/** Slots of slow work: how many run at once and how many may wait. */
 export type WorkSlots = LimitsConfig['rate']['pinHashSlots'];
 
 /** Defaults. They match config/limits.json, which a test keeps in step. */
@@ -578,7 +470,7 @@ function stripComments(value: unknown): unknown {
   return value;
 }
 
-/** Parses the text of a limits file. Throws ConfigError listing every problem. */
+/** Throws ConfigError listing every problem. */
 export function parseLimits(text: string): LimitsConfig {
   let raw: unknown;
   try {
@@ -595,7 +487,6 @@ export function parseLimits(text: string): LimitsConfig {
   return parsed.data;
 }
 
-/** Reads and validates the limits file at `path`. Throws ConfigError when it is missing or bad. */
 export function loadLimits(path: string): LimitsConfig {
   let text: string;
   try {

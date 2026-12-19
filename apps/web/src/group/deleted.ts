@@ -5,48 +5,27 @@ import { countWaiting } from '../sync/outbox';
 import { forgetLastCurrency } from '../features/currency/last';
 import { leaveGroupOnDevice } from './security';
 
-/**
- * A deleted group on this device (D27, O3). When this device deletes the group, or any call of
- * any device gets 410 `group_deleted` (pull, push, stream, read), the group and all its data
- * leave this device, and the app shows "This group was deleted" once.
- *
- * What is removed, by `leaveGroupOnDevice` and here:
- *
- * | Data | Where |
- * |---|---|
- * | Token, PIN grant, saved next pair | `groups` row |
- * | Log, outbox (also unsent changes), projections, conflicts | IndexedDB stores of the group |
- * | Attachment rows and photo blobs | `attachments`, `blobs` |
- * | Sync lock, rate notice, active and pending group | `meta` |
- * | Last currency used | `localStorage` |
- *
- * The rate cache is shared by all groups (public data), so it stays.
- *
- * Unsent changes (security review T7): when this device still has changes the server never took,
- * a 410 does not wipe at once. The group row gets `deleted_held`, sync stays stopped for it, and
- * the deleted screen shows the count, "Export my copy", and "Remove from this device". Only that
- * button wipes. With no unsent change the wipe is at once, as before.
- *
- * The public demo group (D36) is wiped at once even with unsent changes: a reset replaced it with
- * a fresh copy, and changes to sample data are not worth a copy. Its notice says "reset".
+/*
+ * A deleted group (D27, O3): when this device deletes it, or any call gets 410 `group_deleted`,
+ * the group and all its data leave this device (the shared rate cache stays), and the app says
+ * "This group was deleted" once. With unsent changes (T7) a 410 only marks the row
+ * `deleted_held`: sync stops, and the member can export a copy before "Remove from this device".
+ * The demo group (D36) is wiped at once: a reset replaced it, and its notice says "reset".
  */
 
-/** Key in `meta`: show "This group was deleted" once. The value is `true`, never a name. */
+/** The `meta` value is `true` (or `DEMO_RESET_NOTICE`), never a name. */
 export const DELETED_NOTICE_KEY = 'group_deleted_notice';
-/** Value of `DELETED_NOTICE_KEY` when the deleted group was the demo group (D36). */
 export const DEMO_RESET_NOTICE = 'demo';
 
-/** Which notice waits: a deleted group, or a demo group that was reset. */
 export type DeletedNotice = 'group' | 'demo';
 
 /**
- * Removes a deleted group from this device and sets the notice. The notice is set first, so the
- * screen that sees the group vanish shows the notice, not the start screen. Safe to call twice.
+ * The notice is set first, so the screen that sees the group vanish shows it, not the start
+ * screen. Safe to call twice.
  */
 export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   const row = await db.groups.get(groupId);
-  // A second call (the stream and a pull can both hear the 410) finds no row: it keeps the
-  // notice the first call set, so a demo reset still says "reset".
+  // A second call (the stream and a pull both heard the 410) keeps the first call's notice.
   const waiting = (await db.meta.get(DELETED_NOTICE_KEY))?.value;
   if (row !== undefined || waiting === undefined) {
     const demo = (row?.demo ?? null) !== null;
@@ -56,11 +35,7 @@ export async function wipeDeletedGroup(groupId: string, db: BalanceDb = getDb())
   forgetLastCurrency(groupId);
 }
 
-/**
- * The server said the group was deleted. With no unsent change, remove it from this device. With
- * unsent changes, keep everything and mark the group as held, so the member can export a copy
- * first (T7). Safe to call twice.
- */
+/** The server said the group was deleted: wipe it, or hold it with its unsent changes (T7). */
 export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb()): Promise<void> {
   const demo = ((await db.groups.get(groupId))?.demo ?? null) !== null;
   if (!demo && (await countWaiting(groupId, db)) > 0) {
@@ -70,7 +45,6 @@ export async function forgetDeletedGroup(groupId: string, db: BalanceDb = getDb(
   await wipeDeletedGroup(groupId, db);
 }
 
-/** The group on this device that the server deleted and that still holds unsent changes. */
 export function useHeldGroup(): GroupRow | null | undefined {
   return useLiveQuery(
     async () => (await getDb().groups.toArray()).find((g) => g.deleted_held === true) ?? null,
@@ -79,17 +53,14 @@ export function useHeldGroup(): GroupRow | null | undefined {
   );
 }
 
-/** Number of unsent changes of a group, live. Undefined for the first moment. */
 export function useUnsentCount(groupId: string): number | undefined {
   return useLiveQuery(async () => countWaiting(groupId), [groupId], undefined);
 }
 
-/** Hides the notice. */
 export async function dismissDeletedNotice(db: BalanceDb = getDb()): Promise<void> {
   await db.meta.delete(DELETED_NOTICE_KEY);
 }
 
-/** The notice that waits, false when none, undefined while it loads. */
 export function useDeletedNotice(): DeletedNotice | false | undefined {
   return useLiveQuery(
     async () => {
@@ -102,20 +73,10 @@ export function useDeletedNotice(): DeletedNotice | false | undefined {
   );
 }
 
-/** How a delete from this device ended. */
-export type DeleteOutcome =
-  | 'deleted'
-  /** The typed name is not the group name. */
-  | 'mismatch'
-  /** No connection. A delete needs the server. */
-  | 'offline'
-  /** The link is no longer valid on this device, or the PIN is needed. */
-  | 'access'
-  /** Too many tries. */
-  | 'busy'
-  | 'failed';
+/** `mismatch`: the typed name is not the group name. `access`: the link or PIN no longer works. */
+export type DeleteOutcome = 'deleted' | 'mismatch' | 'offline' | 'access' | 'busy' | 'failed';
 
-/** Refusals of a delete in the order they are checked. A 410 means another device was first. */
+/** In order. A 410 means another device was first. */
 const DELETE_FAILURES = [
   [(e) => e.isGroupDeleted, 'deleted'],
   [(e) => e.kind === 'network', 'offline'],
@@ -124,10 +85,7 @@ const DELETE_FAILURES = [
   [(e) => e.status === 401 || e.status === 403, 'access'],
 ] as const satisfies ErrorTable<DeleteOutcome>;
 
-/**
- * Deletes the group on the server, then on this device (D27). Local data is removed only after
- * the server confirmed, so a failed call changes nothing here.
- */
+/** On the server, then here (D27): a failed call changes nothing on this device. */
 export async function deleteGroup(
   groupId: string,
   confirmName: string,

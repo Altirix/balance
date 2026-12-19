@@ -2,11 +2,11 @@ import { liveQuery } from '../db/live';
 import { getActiveGroupId } from '../db/identity';
 import { getDb, type BalanceDb } from '../db/store';
 import { activeEngine, setRetryHandler } from '../state/sync-status';
-import { createSyncEngine, type SyncEngine, type SyncEngineOptions } from './engine';
+import { SyncEngine, type SyncEngineOptions } from './engine';
 import { kickUploads, withUploads } from '../features/attachments/queue';
 import { createRateHook } from './rates';
 
-/** What restarts the engine when it changes: the group, its token, or its PIN grant. */
+/** A change of any of these restarts the engine. */
 interface Key {
   groupId: string;
   token: string;
@@ -14,9 +14,8 @@ interface Key {
 }
 
 /**
- * Starts sync for the active group of this device and follows changes: another active group,
- * or a new token or PIN grant for the same group (a new link after "link no longer valid", or
- * the PIN entered after a PIN change) restarts the engine. Registers the pill's Retry handler. Returns a function that stops everything.
+ * Syncs the active group. Another active group, or a new token or grant (a new link, the PIN
+ * after a PIN change), restarts the engine. Returns a function that stops everything.
  */
 export function startSync(
   db: BalanceDb = getDb(),
@@ -24,7 +23,7 @@ export function startSync(
 ): () => void {
   let engine: SyncEngine | null = null;
   let key: Key | null = null;
-  /** Groups whose photo queue was started by this call (once each, at the first engine). */
+  /** Groups whose photo queue this call started. */
   const kicked = new Set<string>();
 
   const replace = (next: Key | null) => {
@@ -34,15 +33,14 @@ export function startSync(
     engine = null;
     key = next;
     if (next !== null) {
-      engine = createSyncEngine({
+      engine = new SyncEngine({
         afterPull: withUploads(createRateHook()),
         ...options,
         groupId: next.groupId,
         db,
       });
       engine.start();
-      // A photo left `uploading` by a closed tab is reset by the queue. Start it once here, so
-      // that happens on any screen and before the first pull (which may never end offline).
+      // The queue resets a photo a closed tab left `uploading`: on any screen, before any pull.
       if (!kicked.has(next.groupId)) {
         kicked.add(next.groupId);
         kickUploads(next.groupId, { db });
@@ -56,7 +54,7 @@ export function startSync(
   const sub = liveQuery(async () => {
     const groupId = await getActiveGroupId(db);
     const group = groupId === undefined ? undefined : await db.groups.get(groupId);
-    // A group the server deleted stays on the device with unsent changes, but never syncs again.
+    // A held deleted group keeps its unsent changes but never syncs again.
     return group === undefined || group.deleted_held === true
       ? null
       : { groupId: group.group_id, token: group.token, grant: group.grant ?? null };

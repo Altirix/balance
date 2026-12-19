@@ -8,28 +8,24 @@
  * category or the `key` of a custom category below.
  */
 
-/** The members of the demo group. The first one creates the group. */
+/** The first one creates the group. */
 const DEMO_MEMBERS = ['Zephyr', 'Marigold', 'Quill', 'Bramble'] as const;
 
 export type DemoMember = (typeof DEMO_MEMBERS)[number];
 
-/** One expense split equally between some members. */
 export interface DemoEqualExpense {
   readonly kind: 'equal';
   readonly title: string;
   readonly daysAgo: number;
   readonly category: string;
   readonly amount: number;
-  /** Absent: the group currency. */
   readonly currency?: string;
-  /** Group currency units for one unit of `currency`, a manual rate. Needed with `currency`. */
+  /** A manual rate; needed with `currency`. */
   readonly rate?: string;
   readonly paidBy: DemoMember;
-  /** Absent: every member. */
   readonly among?: readonly DemoMember[];
 }
 
-/** One receipt split by items, with a service charge shared in proportion to the items. */
 export interface DemoItemExpense {
   readonly kind: 'item';
   readonly title: string;
@@ -39,13 +35,11 @@ export interface DemoItemExpense {
   readonly lines: readonly {
     readonly name: string;
     readonly price: number;
-    /** Absent: every member. */
     readonly for?: readonly DemoMember[];
   }[];
   readonly service: number;
 }
 
-/** One payment between two members, in the group currency. */
 export interface DemoSettlement {
   readonly from: DemoMember;
   readonly to: DemoMember;
@@ -53,7 +47,6 @@ export interface DemoSettlement {
   readonly daysAgo: number;
 }
 
-/** Labels of the receipt rows that the app takes from its strings. */
 export const DEMO_RECEIPT_LABELS = {
   unnamedItem: 'Item',
   discount: 'Discount',
@@ -69,7 +62,6 @@ export const DEMO_SEED = {
     timeZone: 'Europe/Lisbon',
   },
   members: DEMO_MEMBERS,
-  /** Days before the reset on which every member joined: before the first expense. */
   joinedDaysAgo: 7,
   categories: [{ key: 'day-trips', name: 'Day trips', icon: '🏰' }],
   expenses: [

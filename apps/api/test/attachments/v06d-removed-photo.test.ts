@@ -8,7 +8,7 @@ import {
   REMOVED_ATTACHMENT_RETENTION_SECONDS,
 } from '../../src/attachments/store';
 import { MIGRATIONS_FOLDER } from '../../src/db/migrate';
-import { readMigrationFolder } from '../../src/db/migrations/files';
+import { readMigrationFolder } from '../../src/db/migrations/runner';
 import { attachmentObjects } from '../../src/db/schema/index';
 import { objectKey } from '../../src/storage/keys';
 import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memory';

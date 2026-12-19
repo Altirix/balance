@@ -2,31 +2,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { ConfigError, loadMigrateConfig } from '../config';
 import { safeErrorLabel } from '../security/safe-error';
-import { MigrationFolderError, readMigrationFolder } from './migrations/files';
 import {
   applyMigrations,
+  MigrationFolderError,
   migrationStatus,
   MigrationStateError,
+  readMigrationFolder,
   type MigrationReport,
   type SqlConnection,
 } from './migrations/runner';
 
-export { MigrationFolderError } from './migrations/files';
-export {
-  MIGRATION_LOCK_KEY,
-  MigrationStateError,
-  type MigrationReport,
-  type SqlConnection,
-} from './migrations/runner';
-
-/** Absolute path of the drizzle-kit migration folder (`apps/api/drizzle`). */
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
-/**
- * Applies all pending migrations on one connection (a PGlite instance in tests). Safe to run
- * again and safe to run from several processes at once. Refuses, and changes nothing, when the
- * database was migrated by a newer release or a released migration file was edited.
- */
+/** Safe to repeat and to run from several processes at once. */
 export async function migrateConnection(
   conn: SqlConnection,
   folder = MIGRATIONS_FOLDER,
@@ -34,7 +22,6 @@ export async function migrateConnection(
   return applyMigrations(conn, readMigrationFolder(folder));
 }
 
-/** Applies all pending migrations with a connection of the node-postgres pool. */
 export async function runMigrations(pool: pg.Pool): Promise<MigrationReport> {
   const client = await pool.connect();
   try {
@@ -44,19 +31,14 @@ export async function runMigrations(pool: pg.Pool): Promise<MigrationReport> {
   }
 }
 
-/**
- * Safe log text for an error. A migration error keeps its message: it is written for the
- * operator and holds tags and counts only. Any other error gives `safeErrorLabel`.
- */
+/** Safe log text: a migration error's own message (tags and counts), else `safeErrorLabel`. */
 export function migrationErrorLabel(err: unknown): string {
   if (err instanceof MigrationStateError || err instanceof MigrationFolderError) {
     return `${err.name}: ${err.message}`;
   }
-  // The error class name and SQLSTATE only. Messages of database errors can hold SQL and values.
   return safeErrorLabel(err);
 }
 
-/** Logs the outcome of a run or a status check as JSON lines. */
 export function logMigrationReport(
   report: MigrationReport,
   log: (level: 'info' | 'warn', msg: string) => void,

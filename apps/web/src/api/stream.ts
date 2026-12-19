@@ -3,17 +3,11 @@ import { readEventStream, type StreamMessage } from './sse';
 
 export type { StreamMessage } from './sse';
 
-/** Content type of the group stream. */
 const EVENT_STREAM = 'text/event-stream';
 
 /**
- * `GET /v1/groups/{id}/stream` (D08): the live update stream of a group. It uses `fetch` with a
- * stream reader, not `EventSource`, because the token and the PIN grant go in headers and never
- * in the URL. The stream holds head seqs only: the caller pulls the events.
- *
- * Throws `ApiError` like the other calls: `network`, `http` for a refusal (401, 403
- * `pin_required`, 429 with `retryAfterSeconds`), `response` for a reply that is not an event
- * stream. The messages end when the server closes the stream and throw when it breaks or aborts.
+ * `GET /v1/groups/{id}/stream` (D08) through `fetch`, not `EventSource`, so the token and grant go
+ * in headers, never in the URL. It holds head seqs only: the caller pulls the events.
  */
 export async function openGroupStream(
   groupId: string,
@@ -24,7 +18,6 @@ export async function openGroupStream(
     method: 'GET',
     auth,
     headers: { Accept: EVENT_STREAM },
-    // The browser HTTP cache and the service worker never keep the stream.
     cache: 'no-store',
     signal,
     // The stream stays open; the engine's own watchdog ends a silent one.

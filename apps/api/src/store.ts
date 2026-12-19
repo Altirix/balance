@@ -1,8 +1,4 @@
-/**
- * Store entry of the API package (`@balance/api/store`) for the recurring worker (apps/worker).
- * The worker writes through the same append path as a client push (D18): the same group row
- * lock, seq, projection validation, quota, and worker tables. It holds no HTTP code.
- */
+/** For apps/worker: the same append path as a client push (D18), with no HTTP code. */
 export {
   ConfigError,
   LOG_LEVELS,
@@ -33,7 +29,8 @@ export {
   migrationErrorLabel,
   runMigrations,
 } from './db/migrate';
-export { finishGroupPurge, hashGroupId, markGroupDeleted, pendingPurges } from './db/group-delete';
+export { finishGroupPurge, markGroupDeleted, pendingPurges } from './db/group-delete';
+export { hashGroupId, lockGroupRow } from './db/group-security';
 
 export { finishDueResets } from './accounts/reset-worker';
 export { dueForDeletion, inWarningPeriod, type RetentionSettings } from './db/retention';
@@ -66,4 +63,3 @@ export {
 } from './storage/config';
 export { StorageError, type ObjectStorage } from './storage/types';
 export { attachmentObjects } from './db/schema/index';
-export { lockGroupRow } from './db/group-security';

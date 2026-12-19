@@ -1,9 +1,6 @@
 import { customType } from 'drizzle-orm/pg-core';
 
-/**
- * Postgres `bytea` column as a `Uint8Array`. Drizzle has no built-in bytea type.
- * node-postgres returns a `Buffer` (a `Uint8Array` subclass); PGlite returns a `Uint8Array`.
- */
+/** Postgres `bytea` as a `Uint8Array` (node-postgres returns a `Buffer`, PGlite a `Uint8Array`). */
 export const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType() {
     return 'bytea';

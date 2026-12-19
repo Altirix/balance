@@ -1,34 +1,23 @@
 import { and, count, eq, exists, isNull, lt, not, or, sql } from 'drizzle-orm';
 import type { AttachmentMime } from '@balance/schema';
 import type { Database } from '../db/client';
-import { GroupNotFoundError } from '../db/event-store';
-import { assertCredentials, type RequestCredentials } from '../db/group-security';
+import { assertCredentials, lockGroupRow, type RequestCredentials } from '../db/group-security';
+import { refuse } from '../http/errors';
 import { attachmentObjects, events } from '../db/schema/index';
 import { tokenHashesEqual } from '../auth/token';
 import type { InstanceGuard } from '../security/instance';
 import { checkAttachmentQuota, type GroupQuota } from '../security/quota';
 import { objectKey } from '../storage/keys';
 import type { ObjectStorage } from '../storage/types';
-import { lockGroupRow } from '../db/group-security';
 
 /**
- * Store functions of attachment files (D19). The order of an upload, in one place:
- *
- * 1. `reserveAttachment`: one short transaction. It locks the group row, checks again that the
- *    credentials of the request still open the group (the body may have taken long, PIN review, R2),
- *    answers a repeat, checks the group and instance limits, and inserts the ledger row.
- * 2. The caller puts the object. If that fails, `releaseAttachment` deletes the row again.
- *
- * The ledger row comes first so that two uploads of one ID can never both write the object (the
- * primary key lets one win), and so that the object store is never called under the row lock: a
- * slow store must not stop the sync of the group.
+ * Uploads (D19): reserve the ledger row in one short transaction (credentials again, R2), then put
+ * the object outside the lock; a failed put releases the row.
  */
 
-/** The ledger row of one file. */
 const fileRow = (groupId: string, attachmentId: string) =>
   and(eq(attachmentObjects.groupId, groupId), eq(attachmentObjects.attachmentId, attachmentId));
 
-/** Events that name a file: its group and attachment ID, as values or as columns of a query. */
 const namesFile = (file: {
   groupId: string | typeof attachmentObjects.groupId;
   attachmentId: string | typeof attachmentObjects.attachmentId;
@@ -39,7 +28,7 @@ const namesFile = (file: {
     eq(events.entityId, file.attachmentId),
   );
 
-/** The attachment ID holds a file with another hash. IDs are never reused. */
+/** IDs are never reused. */
 export class AttachmentConflictError extends Error {
   constructor() {
     super('Attachment ID is in use with another file');
@@ -47,28 +36,23 @@ export class AttachmentConflictError extends Error {
   }
 }
 
-/** What the upload route has checked about the file before the reservation. */
 export interface NewAttachment {
   groupId: string;
   attachmentId: string;
   bytes: number;
   sha256: Uint8Array;
   mime: AttachmentMime;
-  /** Null for a PDF. */
   width: number | null;
   height: number | null;
 }
 
-/** `created`: a new row. `exists`: the same file was stored before. */
 export type ReserveOutcome = 'created' | 'exists';
 
-/** Limits and guards that a reservation needs. */
 export interface ReserveDeps {
   quota: Pick<GroupQuota, 'maxAttachmentsPerGroup' | 'maxAttachmentBytesPerGroup'>;
   instance: InstanceGuard;
 }
 
-/** Reserves the ledger row of an upload. Throws the errors that the route maps to responses. */
 export async function reserveAttachment(
   db: Database,
   file: NewAttachment,
@@ -76,8 +60,7 @@ export async function reserveAttachment(
   deps: ReserveDeps,
 ): Promise<ReserveOutcome> {
   const outcome = await db.transaction(async (tx): Promise<ReserveOutcome> => {
-    const group = await lockGroupRow(tx, file.groupId);
-    if (group === undefined) throw new GroupNotFoundError();
+    const group = (await lockGroupRow(tx, file.groupId)) ?? refuse('unauthorized');
     await assertCredentials(tx, file.groupId, group, credentials);
 
     const [known] = await tx
@@ -124,7 +107,6 @@ export async function reserveAttachment(
   return outcome;
 }
 
-/** Deletes the ledger row of a reservation whose object could not be stored. */
 export async function releaseAttachment(
   db: Database,
   groupId: string,
@@ -133,7 +115,6 @@ export async function releaseAttachment(
   await db.delete(attachmentObjects).where(fileRow(groupId, attachmentId));
 }
 
-/** True when the ledger still holds the row (the group or the file was not deleted meanwhile). */
 export async function attachmentRowExists(
   db: Database,
   groupId: string,
@@ -147,17 +128,12 @@ export async function attachmentRowExists(
   return rows.length > 0;
 }
 
-/** Ledger row that a download needs. */
 export interface AttachmentMeta {
   bytes: number;
   mime: string;
 }
 
-/**
- * Finds one attachment of a group that is not removed, or null. The group ID comes from the token,
- * never the URL. A removed file is not served (fable review S6): it answers like an unknown ID
- * until a rollback brings the attachment back.
- */
+/** A removed file answers like an unknown ID (S6). */
 export async function findAttachment(
   db: Database,
   groupId: string,
@@ -171,9 +147,8 @@ export async function findAttachment(
 }
 
 export interface CollectOptions {
-  /** A file younger than this many seconds is never an orphan: its event may still be queued. */
+  /** Younger files are never orphans: their event may still be queued. */
   graceSeconds: number;
-  /** Most files handled in one call. Call again while `deleted` equals this. */
   batchSize: number;
   now?: Date;
 }
@@ -181,34 +156,18 @@ export interface CollectOptions {
 export interface CollectResult {
   checked: number;
   deleted: number;
-  /** Rows deleted whose object could not be deleted. The object stays until the group is deleted. */
+  /** The object stays until the group is deleted. */
   failed: number;
 }
 
-/** Default grace time: 24 hours (02 Architecture section 9). */
 export const ORPHAN_GRACE_SECONDS = 24 * 60 * 60;
 
-/**
- * How long the file of a removed attachment is kept: 30 days from its removal (02 Architecture
- * section 9, fable review S6). Long enough to undo a mistaken removal from the activity log; short
- * enough that a removed photo leaves storage and the group quota. A fixed product rule, not a
- * setting: the privacy text names it. A rollback after that time brings back the attachment
- * without its file, and the app shows it as not available.
- */
+/** 30 days to undo a removal (S6); a fixed rule the privacy text names. */
 export const REMOVED_ATTACHMENT_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 
 /**
- * Garbage collection of attachment files (02 Architecture section 9). It deletes two kinds:
- *
- * - An orphan: a file older than the grace time that no event of its group names. Its event never
- *   came: the app closed after the upload, or the push was refused.
- * - A removed file: its attachment has been removed for `REMOVED_ATTACHMENT_RETENTION_SECONDS`
- *   (`removed_at`, fable review S6). Until then a rollback can bring it back.
- *
- * For each file, one transaction locks the group row (so no push runs), checks the rule again, and
- * deletes the ledger row. The object is deleted after the commit, never under the lock. If that
- * fails, the row is already gone and only space is lost, until the group is deleted: `failed`
- * counts those. Safe to run from several workers and to run again.
+ * Deletes orphans past the grace time and removed files past retention; each under the group row
+ * lock, object after commit. Safe to repeat.
  */
 export async function collectOrphanAttachments(
   db: Database,
@@ -243,7 +202,7 @@ export async function collectOrphanAttachments(
   for (const { groupId, attachmentId } of candidates) {
     const removed = await db.transaction(async (tx) => {
       await lockGroupRow(tx, groupId);
-      // Checked again under the lock: a push may have named the file or brought it back.
+      // Again under the lock: a push may have named or restored the file.
       const gone = await tx
         .delete(attachmentObjects)
         .where(and(fileRow(groupId, attachmentId), collectable))

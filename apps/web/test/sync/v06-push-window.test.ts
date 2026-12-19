@@ -1,9 +1,12 @@
 import { newId, type ClientEvent, type PushResult } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PushOutcome } from '../../src/api/client';
-import { queueOutbox } from '../../src/group/local';
-import { PUSH_BATCH_MAX_EVENTS } from '../../src/sync/constants';
-import { pushOutbox, type PushFn } from '../../src/sync/outbox';
+import {
+  appendToOutbox,
+  PUSH_BATCH_MAX_EVENTS,
+  pushOutbox,
+  type PushFn,
+} from '../../src/sync/outbox';
 import {
   makeDevice,
   makeWorld,
@@ -78,7 +81,7 @@ describe('push windows', () => {
   it('sends rows that come after more than a window of rows that do not wait', async () => {
     const skipped = settlements(PUSH_BATCH_MAX_EVENTS * 2 + 50);
     const waiting = settlements(3);
-    await queueOutbox(a.db, w.groupId, [...skipped, ...waiting]);
+    await appendToOutbox(a.db, w.groupId, [...skipped, ...waiting]);
     await a.db.outbox.bulkPut(
       (await outbox(a.db))
         .slice(0, skipped.length)
@@ -94,7 +97,7 @@ describe('push windows', () => {
 
   it('sends a long outbox in local order, each event once', async () => {
     const events = settlements(PUSH_BATCH_MAX_EVENTS * 3 + 7);
-    await queueOutbox(a.db, w.groupId, events);
+    await appendToOutbox(a.db, w.groupId, events);
     const server = recordingPush();
 
     await pushOutbox(a.db, w.groupId, SYNC_TOKEN, server.push);
@@ -105,7 +108,7 @@ describe('push windows', () => {
 
   it('sends aborted rows again before the rows that come after them', async () => {
     const events = settlements(PUSH_BATCH_MAX_EVENTS + 5);
-    await queueOutbox(a.db, w.groupId, events);
+    await appendToOutbox(a.db, w.groupId, events);
     const refused = events[1] as ClientEvent;
     const sent: string[][] = [];
     let seq = w.seed.length;

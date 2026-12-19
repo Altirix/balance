@@ -3,13 +3,12 @@ import type { z } from 'zod/mini';
 import { UNSUPPORTED_MEDIA_TYPE_CODE } from '@balance/schema';
 import { errorBody, type ErrorIssue } from './errors';
 
-/** Result of `parseJsonBody`: the parsed value, or the 400 response to return. */
 export type ParsedBody<T> = { ok: true; data: T } | { ok: false; response: Response };
 
-/** Fixed text of an unknown key. Zod's own text quotes the key names that the request sent. */
+/** Zod's own text would quote the key names the request sent. */
 const UNKNOWN_KEY_MESSAGE = 'Unrecognized key';
 
-/** Maps Zod issues to error issues. Messages come from the schema, never from request data. */
+/** Messages come from the schema, never from request data. */
 export function toIssues(error: z.core.$ZodError): ErrorIssue[] {
   return error.issues.map((i) => ({
     path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)),
@@ -17,23 +16,14 @@ export function toIssues(error: z.core.$ZodError): ErrorIssue[] {
   }));
 }
 
-/**
- * The 415 of a body that is not sent as `application/json`, or null when it is. Every JSON reader
- * calls it first: a cross-site page can send `text/plain` or a form without a preflight, and the
- * parser would read it all the same (Fable review, A6).
- */
+/** Cross-site pages can send `text/plain` with no preflight (A6): every JSON reader calls this. */
 export function refuseNonJson(c: Context): Response | null {
   const type = c.req.header('content-type') ?? '';
   if (/^application\/json\s*(;|$)/i.test(type.trim())) return null;
   return c.json(errorBody(UNSUPPORTED_MEDIA_TYPE_CODE, 'Send the body as application/json.'), 415);
 }
 
-/**
- * Reads the JSON body and parses it with `schema`. A body of another content type gets 415. Returns a 400 `invalid_json` or
- * `invalid_request` response on failure. With `secret` (bodies that hold a PIN, a token, a grant,
- * or a code) every failure is the same 400 `invalid_request` with no issue list, so nothing of the
- * body comes back.
- */
+/** With `secret` (PINs, tokens, grants, codes) every failure is one fixed 400. */
 export async function parseJsonBody<S extends z.ZodMiniType>(
   c: Context,
   schema: S,

@@ -27,15 +27,11 @@ export function createStore<T>(initial: T): Store<T> {
   return { get, set, subscribe, use: () => useSyncExternalStore(subscribe, get, get) };
 }
 
-/** A function given to `set` computes the next state from the last one, as in React. */
 function isUpdate<T>(next: T | ((prev: T) => T)): next is (prev: T) => T {
   return typeof next === 'function';
 }
 
-/**
- * The state of one screen visit, kept outside React: a view that the screen reads, and the
- * methods of a subclass that move it on. React reads it with `useView`.
- */
+/** The state of one screen visit outside React: a view, and subclass methods that move it on. */
 export class ViewStore<V> {
   #view: V;
   readonly #listeners = new Set<() => void>();
@@ -53,22 +49,17 @@ export class ViewStore<V> {
     };
   };
 
-  /** Shows the next view: the fields given change, the others stay. */
   protected show(patch: Partial<V>): void {
     this.#view = { ...this.#view, ...patch };
     this.#listeners.forEach((listener) => listener());
   }
 }
 
-/** The view of a store, read again whenever it changes. */
 export function useView<V>(store: ViewStore<V>): V {
   return useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
 }
 
-/**
- * One object for each time the component is mounted, made on its first render. A change of `key`
- * makes a new one, as for a new group.
- */
+/** One object per mount, made on the first render; a new `key` (a new group) makes a new one. */
 export function useOwned<T extends object>(make: () => T, key: unknown = null): T {
   const ref = useRef<{ key: unknown; value: T } | null>(null);
   if (ref.current === null || !Object.is(ref.current.key, key)) {

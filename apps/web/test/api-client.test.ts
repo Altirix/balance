@@ -1,12 +1,6 @@
 import { ClientEvent, CreateGroupRequest, GroupToken, PullResponse } from '@balance/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  ApiError,
-  buildCreateGroupRequest,
-  createGroup,
-  getGroup,
-  pullEvents,
-} from '../src/api/client';
+import { ApiError, createGroup, getGroup, pullEvents } from '../src/api/client';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
@@ -65,9 +59,6 @@ describe('createGroup', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/v1/groups');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(String(init.body))).toEqual(
-      buildCreateGroupRequest(TOKEN, built.events).body,
-    );
     expect(JSON.parse(String(init.body))).toEqual({ events: built.events });
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
     expect(CreateGroupRequest.safeParse(JSON.parse(String(init.body))).success).toBe(true);

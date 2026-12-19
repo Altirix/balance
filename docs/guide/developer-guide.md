@@ -429,9 +429,9 @@ The release runs one job a shard, all at the same time, on GitHub's runners. Eac
 | `balance-money-refund` | balance, money, refund |
 | `fx-payment-budget` | fx, payment, budget, preset, roster, summary |
 | `recurrence-suggest` | recurrence, suggest |
-| `projection-apply` | projection/apply, stamp, project |
-| `projection-invariants` | projection/invariants, state-invariants, state, rate-claims, errors, records, history |
-| `projection-draft` | projection/draft, rollback, confirm-rates, pending, category-rules, constants |
+| `projection-apply` | projection/apply, project |
+| `projection-invariants` | projection/invariants, state, rates, errors |
+| `projection-draft` | projection/draft, rollback |
 
 Run one shard on your machine. It takes from 20 minutes to 2 hours on 4 cores:
 
@@ -447,7 +447,7 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
-A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. The report is the `mutation-changed` artifact. Run the same on your machine:
+A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. It runs in three parallel parts (`changed-mutants <base> <part>/3`), and the `mutation-changed` job passes when all three pass. The reports are the `mutation-changed-1` to `-3` artifacts. Run the same on your machine:
 
 ```bash
 STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation

@@ -68,13 +68,13 @@ describe('add expense form', () => {
     await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
     await addEveryoneToSplit();
     setOnline(false);
-    const add = IDBObjectStore.prototype.add;
-    vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
       this: IDBObjectStore,
-      ...args: Parameters<IDBObjectStore['add']>
+      ...args: Parameters<IDBObjectStore['put']>
     ) {
       if (this.name === 'outbox') throw new DOMException('full', 'QuotaExceededError');
-      return add.apply(this, args);
+      return put.apply(this, args);
     });
 
     await userEvent.click(screen.getByRole('button', { name: e.form.save }));

@@ -6,10 +6,10 @@ import { Hono, type Context } from 'hono';
 import {
   createRateLimiter,
   createRateLimits,
+  createWorkGate,
   normalizeIp,
   takeAll,
 } from '../../src/security/rate-limit';
-import { createWorkGate } from '../../src/security/work-gate';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,

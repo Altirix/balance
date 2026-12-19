@@ -1,68 +1,15 @@
+import { createHash } from 'node:crypto';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import { deletedGroups, groups, pinGrants } from './schema/index';
 import { notifyGroupChanged } from './head-notify';
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
+import { refuse } from '../http/errors';
 
-/**
- * Store functions of the group PIN (D03) and link rotation (D26). Each change runs in one
- * transaction that locks the group row and checks again that the credentials of the request
- * still hold: the token hash it came with, and the PIN hash it verified. So a change that raced
- * with another one (a rotation, a PIN change) fails cleanly instead of using stale credentials.
- * Every change of the PIN or the token deletes every PIN grant of the group in the same
- * transaction. No function here takes or returns a raw token, grant, or PIN: only hashes.
- */
+/** PIN (D03) and rotation (D26) recheck credentials under the row lock and drop every grant. */
 
-/** The token of the request no longer opens the group (rotated or purged meanwhile). */
-export class CredentialsChangedError extends Error {
-  constructor() {
-    super('Group credentials changed');
-    this.name = 'CredentialsChangedError';
-  }
-}
-
-/**
- * The group is deleted (D27, O3): its row is marked or already gone and a tombstone holds the
- * token hash of the request. Routes answer 410 `group_deleted`.
- */
-export class GroupDeletedError extends Error {
-  constructor() {
-    super('Group deleted');
-    this.name = 'GroupDeletedError';
-  }
-}
-
-/** The PIN changed between the check and the write. */
-export class PinChangedError extends Error {
-  constructor() {
-    super('Group PIN changed');
-    this.name = 'PinChangedError';
-  }
-}
-
-/** The grant of the request was revoked between the check and the write. */
-export class GrantRevokedError extends Error {
-  constructor() {
-    super('PIN grant revoked');
-    this.name = 'GrantRevokedError';
-  }
-}
-
-/** A new token hash is already stored (a collision or a reused value). */
-export class SecretInUseError extends Error {
-  constructor() {
-    super('Secret hash in use');
-    this.name = 'SecretInUseError';
-  }
-}
-
-const UNIQUE_VIOLATION = '23505';
-
-/**
- * Locks the row of a group for the rest of the transaction and reads it. Every change that must
- * not race a link rotation, a PIN change, a delete or another append takes this lock first.
- */
+/** Taken first by every change that must not race a rotation, PIN change, delete or append. */
 export async function lockGroupRow(tx: Pick<Transaction, 'select'>, groupId: string) {
   const [row] = await tx
     .select({
@@ -79,111 +26,98 @@ export async function lockGroupRow(tx: Pick<Transaction, 'select'>, groupId: str
   return row;
 }
 
-/** Locks the group row when the token hash still opens it. Returns its PIN hash. */
-async function lockGroup(
-  tx: Transaction,
-  groupId: string,
-  tokenHash: Uint8Array,
-): Promise<{ pinHash: string | null }> {
-  const row = await lockGroupRow(tx, groupId);
-  if (row === undefined || !tokenHashesEqual(row.tokenHash, tokenHash)) {
-    throw new CredentialsChangedError();
-  }
-  if (row.deletedAt !== null) throw new GroupDeletedError();
-  return { pinHash: row.pinHash };
+export function hashGroupId(groupId: string): Uint8Array {
+  return new Uint8Array(createHash('sha256').update(groupId.toLowerCase(), 'utf8').digest());
 }
 
-/** Credentials of a client request, as hashes, that a write checks again under the row lock. */
+async function hasTombstone(db: Pick<Database, 'select'>, match: ReturnType<typeof eq>) {
+  const rows = await db
+    .select({ one: sql<number>`1` })
+    .from(deletedGroups)
+    .where(match)
+    .limit(1);
+  return rows.length > 0;
+}
+
+export const isDeletedGroupId = (db: Pick<Database, 'select'>, groupId: string) =>
+  hasTombstone(db, eq(deletedGroups.groupIdHash, hashGroupId(groupId)));
+
+/** Read only after the token opened no live group, so a normal request never pays for it. */
+export const isDeletedGroupToken = (db: Pick<Database, 'select'>, tokenHash: Uint8Array) =>
+  hasTombstone(db, eq(deletedGroups.tokenHash, tokenHash));
+
 export interface RequestCredentials {
-  /** SHA-256 of the Bearer token of the request. */
   tokenHash: Uint8Array;
-  /** SHA-256 of the PIN grant of the request, or null when it showed none. */
   grantHash: Uint8Array | null;
 }
 
-/**
- * Checks, with the group row already locked by the caller, that the credentials of a request
- * still open the group (PIN review, R2): the token hash is the stored one, and when the group has a
- * PIN, the grant is still stored. A rotation or a PIN change that committed after the request
- * passed `groupAuth` makes it fail like `lockGroup` does. `row` is the locked group row. A group
- * delete that committed meanwhile (D27, O3) makes it throw `GroupDeletedError`, so nothing is
- * stored in a group that is being purged. `deletedAt` is required so that no caller forgets it.
- */
+type LockedRow = NonNullable<Awaited<ReturnType<typeof lockGroupRow>>>;
+
+/** A rotation, PIN change or delete that committed after `groupAuth` refuses the write (R2). */
 export async function assertCredentials(
   tx: Transaction,
   groupId: string,
-  row: { tokenHash: Uint8Array; pinHash: string | null; deletedAt: Date | null },
+  row: Pick<LockedRow, 'tokenHash' | 'pinHash' | 'deletedAt'>,
   credentials: RequestCredentials,
 ): Promise<void> {
-  if (!tokenHashesEqual(row.tokenHash, credentials.tokenHash)) {
-    throw new CredentialsChangedError();
-  }
-  if (row.deletedAt !== null) throw new GroupDeletedError();
+  if (!tokenHashesEqual(row.tokenHash, credentials.tokenHash)) refuse('unauthorized');
+  if (row.deletedAt !== null) refuse('group_deleted');
   if (row.pinHash === null) return;
   const shown = credentials.grantHash;
-  if (shown === null || !(await grantExists(tx, groupId, shown))) throw new GrantRevokedError();
+  if (shown === null || !(await grantExists(tx, groupId, shown))) refuse('pin_required');
 }
 
-/** Runs a statement and turns a unique violation into `SecretInUseError`. */
-async function unique<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (err) {
-    if (sqlState(err) === UNIQUE_VIOLATION) throw new SecretInUseError();
-    throw err;
+/** Only a purge removes a row. */
+export async function lockForWrite(
+  tx: Transaction,
+  groupId: string,
+  credentials: RequestCredentials,
+): Promise<LockedRow> {
+  const row = (await lockGroupRow(tx, groupId)) ?? refuse('group_deleted');
+  await assertCredentials(tx, groupId, row, credentials);
+  return row;
+}
+
+async function lockWithPin(
+  tx: Transaction,
+  input: { groupId: string; tokenHash: Uint8Array },
+  expectedPinHash: string | null | undefined,
+): Promise<string | null> {
+  const row = await lockGroupRow(tx, input.groupId);
+  if (row === undefined || !tokenHashesEqual(row.tokenHash, input.tokenHash)) {
+    refuse('unauthorized');
   }
+  if (row.deletedAt !== null) refuse('group_deleted');
+  if (expectedPinHash !== undefined && row.pinHash !== expectedPinHash) refuse('pin_changed');
+  return row.pinHash;
 }
 
-/** A grant to store for one device. */
+/** Grants are keyed by their hash, never the device (R4). */
 interface NewGrant {
-  /** Device that asked. Information only: grants are keyed by their hash (PIN review, R4). */
   deviceId: string;
   grantHash: Uint8Array;
-  /** `YYYY-MM-DD`. */
   date: string;
 }
 
-/**
- * Stores a grant (PIN review, R4, R5, R7). Grants are keyed by (group, grant hash), so a request can
- * only add its own grant: it never replaces the grant of another device, whatever device ID it
- * sends. A retry with the same grant changes nothing. At `maxGrants` the oldest grants of the
- * group are dropped to make room; those devices must enter the PIN again. Only a holder of the
- * token and the right PIN gets here, under the PIN check budget.
- */
-async function putGrant(
-  tx: Transaction,
-  groupId: string,
-  grant: NewGrant,
-  maxGrants: number,
-): Promise<void> {
+/** A request only adds its own grant (R4, R5, R7); at `maxGrants` the oldest go. */
+async function putGrant(tx: Transaction, groupId: string, grant: NewGrant, maxGrants: number) {
   if (await grantExists(tx, groupId, grant.grantHash)) return;
-  const [held] = await tx
-    .select({ n: count() })
-    .from(pinGrants)
-    .where(eq(pinGrants.groupId, groupId));
+  const ofGroup = eq(pinGrants.groupId, groupId);
+  const [held] = await tx.select({ n: count() }).from(pinGrants).where(ofGroup);
   const over = (held?.n ?? 0) - maxGrants + 1;
   if (over > 0) {
     const oldest = tx
       .select({ id: pinGrants.id })
       .from(pinGrants)
-      .where(eq(pinGrants.groupId, groupId))
+      .where(ofGroup)
       .orderBy(asc(pinGrants.id))
       .limit(over);
     await tx.delete(pinGrants).where(inArray(pinGrants.id, oldest));
   }
-  await tx.insert(pinGrants).values({
-    groupId,
-    deviceId: grant.deviceId,
-    grantHash: grant.grantHash,
-    createdOn: grant.date,
-  });
+  const { deviceId, grantHash, date } = grant;
+  await tx.insert(pinGrants).values({ groupId, deviceId, grantHash, createdOn: date });
 }
 
-async function revokeAllGrants(tx: Transaction, groupId: string): Promise<void> {
-  await tx.delete(pinGrants).where(eq(pinGrants.groupId, groupId));
-}
-
-/** True when the group stores a grant with this hash. Constant-time compare of the hash. */
 async function grantExists(tx: Transaction, groupId: string, hash: Uint8Array): Promise<boolean> {
   const [row] = await tx
     .select({ grantHash: pinGrants.grantHash })
@@ -193,107 +127,78 @@ async function grantExists(tx: Transaction, groupId: string, hash: Uint8Array): 
   return row !== undefined && tokenHashesEqual(row.grantHash, hash);
 }
 
-export interface UnlockInput {
-  groupId: string;
-  tokenHash: Uint8Array;
-  /** The PIN hash the PIN was verified against. */
-  verifiedPinHash: string;
-  grant: NewGrant;
-  maxGrants: number;
+async function revokeGrants(tx: Transaction, groupId: string, keep?: NewGrant) {
+  await tx.delete(pinGrants).where(eq(pinGrants.groupId, groupId));
+  if (keep !== undefined) await putGrant(tx, groupId, keep, Number.MAX_SAFE_INTEGER);
 }
 
-/** Stores the grant of a device after a right PIN. */
-export async function storeUnlock(db: Database, input: UnlockInput): Promise<void> {
+export async function storeUnlock(
+  db: Database,
+  input: {
+    groupId: string;
+    tokenHash: Uint8Array;
+    verifiedPinHash: string;
+    grant: NewGrant;
+    maxGrants: number;
+  },
+): Promise<void> {
   await db.transaction(async (tx) => {
-    const { pinHash } = await lockGroup(tx, input.groupId, input.tokenHash);
-    if (pinHash !== input.verifiedPinHash) throw new PinChangedError();
+    await lockWithPin(tx, input, input.verifiedPinHash);
     await putGrant(tx, input.groupId, input.grant, input.maxGrants);
     // At the cap the oldest grant was dropped: its open streams check again and close.
     await notifyGroupChanged(tx, input.groupId);
   });
 }
 
-export interface SetPinInput {
-  groupId: string;
-  tokenHash: Uint8Array;
-  /** The PIN hash the request saw: the one it verified, or null when the group had no PIN. */
-  expectedPinHash: string | null;
-  newPinHash: string;
-  /** The grant of the device that sets the PIN: it stays unlocked. */
-  grant: NewGrant;
-}
-
-/** Sets or changes the PIN. Revokes every grant, then stores the grant of this device. */
-export async function storePin(db: Database, input: SetPinInput): Promise<void> {
-  await db.transaction(async (tx) => {
-    const { pinHash } = await lockGroup(tx, input.groupId, input.tokenHash);
-    if (pinHash !== input.expectedPinHash) throw new PinChangedError();
-    await tx.update(groups).set({ pinHash: input.newPinHash }).where(eq(groups.id, input.groupId));
-    await revokeAllGrants(tx, input.groupId);
-    // The new PIN has no grants yet, so the cap drops nothing.
-    await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
-    // Open streams check their grant again and close when it was revoked.
-    await notifyGroupChanged(tx, input.groupId);
-  });
-}
-
-/** Removes the PIN and revokes every grant. */
-export async function removePin(
+/** A null `newPinHash` removes the PIN. */
+export async function storePin(
   db: Database,
-  input: { groupId: string; tokenHash: Uint8Array; verifiedPinHash: string },
+  input: {
+    groupId: string;
+    tokenHash: Uint8Array;
+    /** The PIN hash the request verified, or null when the group had none. */
+    expectedPinHash: string | null;
+    newPinHash: string | null;
+    grant?: NewGrant;
+  },
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const { pinHash } = await lockGroup(tx, input.groupId, input.tokenHash);
-    if (pinHash !== input.verifiedPinHash) throw new PinChangedError();
-    await tx.update(groups).set({ pinHash: null }).where(eq(groups.id, input.groupId));
-    await revokeAllGrants(tx, input.groupId);
+    await lockWithPin(tx, input, input.expectedPinHash);
+    const { groupId, newPinHash } = input;
+    await tx.update(groups).set({ pinHash: newPinHash }).where(eq(groups.id, groupId));
+    await revokeGrants(tx, groupId, input.grant);
     await notifyGroupChanged(tx, input.groupId);
   });
 }
 
-export interface RotateInput {
-  groupId: string;
-  /** Hash of the token the request came with. */
-  oldTokenHash: Uint8Array;
-  newTokenHash: Uint8Array;
-  /** Hash of the valid grant of the request, or null when the group had no PIN at auth. */
-  presentedGrantHash: Uint8Array | null;
-  /** The grant of the rotating device, stored when the group has a PIN. */
-  grant: NewGrant;
-}
-
-/**
- * Replaces the token hash (D26) in one transaction: the old token stops working for every device
- * at the commit. Revokes every grant; when the group has a PIN, stores the new grant of the
- * rotating device so it stays unlocked. Returns whether the group has a PIN.
- */
-export async function rotateToken(db: Database, input: RotateInput): Promise<{ pinSet: boolean }> {
+/** Rotation (D26): the old token stops at the commit; with a PIN the device keeps a new grant. */
+export async function rotateToken(
+  db: Database,
+  input: {
+    groupId: string;
+    oldTokenHash: Uint8Array;
+    newTokenHash: Uint8Array;
+    presentedGrantHash: Uint8Array | null;
+    grant: NewGrant;
+  },
+): Promise<{ pinSet: boolean }> {
   return db.transaction(async (tx) => {
-    const { pinHash } = await lockGroup(tx, input.groupId, input.oldTokenHash);
-    if (pinHash !== null) {
-      // A PIN set or changed after auth revoked the grant the request showed, if any.
-      const shown = input.presentedGrantHash;
-      if (shown === null || !(await grantExists(tx, input.groupId, shown))) {
-        throw new GrantRevokedError();
-      }
+    const { groupId } = input;
+    const pinHash = await lockWithPin(tx, { groupId, tokenHash: input.oldTokenHash }, undefined);
+    const shown = input.presentedGrantHash;
+    if (pinHash !== null && (shown === null || !(await grantExists(tx, groupId, shown)))) {
+      refuse('pin_required');
     }
-    // The last token of a deleted group is never used again (M4 security review, T6): its
-    // late devices must keep getting 410. Same answer as a token of a live group.
-    const tombstoned = await tx
-      .select({ one: sql<number>`1` })
-      .from(deletedGroups)
-      .where(eq(deletedGroups.tokenHash, input.newTokenHash))
-      .limit(1);
-    if (tombstoned.length > 0) throw new SecretInUseError();
-    await unique(() =>
-      tx.update(groups).set({ tokenHash: input.newTokenHash }).where(eq(groups.id, input.groupId)),
-    );
-    await revokeAllGrants(tx, input.groupId);
-    if (pinHash !== null) {
-      await putGrant(tx, input.groupId, input.grant, Number.MAX_SAFE_INTEGER);
+    // A deleted group's last token is never reused: late devices keep getting 410 (T6).
+    if (await isDeletedGroupToken(tx, input.newTokenHash)) refuse('secret_in_use');
+    try {
+      await tx.update(groups).set({ tokenHash: input.newTokenHash }).where(eq(groups.id, groupId));
+    } catch (err) {
+      if (sqlState(err) === '23505') refuse('secret_in_use');
+      throw err;
     }
-    // Open streams of the old link check again and close.
-    await notifyGroupChanged(tx, input.groupId);
+    await revokeGrants(tx, groupId, pinHash === null ? undefined : input.grant);
+    await notifyGroupChanged(tx, groupId);
     return { pinSet: pinHash !== null };
   });
 }
