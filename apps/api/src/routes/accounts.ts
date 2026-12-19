@@ -91,7 +91,7 @@ const REFUSALS = {
   sso_unavailable: [503, SSO_UNAVAILABLE_CODE, 'The SSO provider cannot be reached.'],
 } as const;
 
-export type Refusal = keyof typeof REFUSALS;
+type Refusal = keyof typeof REFUSALS;
 
 /**
  * What a route answers: the account (signed in or changed), a refusal, a plain body, or 429 with

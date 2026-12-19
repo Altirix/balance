@@ -39,7 +39,7 @@ export type AccessClass =
   | 'account-any-session';
 
 /** The request budgets a route may name: middleware of `RateLimits`. */
-export type RateBucket =
+type RateBucket =
   | 'push'
   | 'pull'
   | 'unlock'
