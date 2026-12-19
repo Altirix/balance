@@ -7,8 +7,8 @@ import { CheckIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { Segments } from '../../components/Segments';
 import { useModal } from '../../components/useModal';
-import { currencySymbol } from '../../features/currency/format';
-import { amountToInputText } from '../../features/expenses/format';
+import { currencySymbol } from '../../components/money';
+import { amountToInputText } from '../../components/money';
 import {
   amountForRate,
   canAddFee,

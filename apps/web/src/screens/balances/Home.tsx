@@ -10,7 +10,7 @@ import { ChevronRightIcon, CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { TabBack } from '../../components/TabBack';
-import { formatAmount, formatSigned } from '../../features/currency/format';
+import { formatAmount, formatSigned } from '../../components/money';
 import { useWide } from '../../features/layout/wide';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';

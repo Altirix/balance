@@ -6,7 +6,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { amountToInputText, formatAmount } from '../../components/money';
 import { parseAmountText } from '../../features/expenses/money-input';
 import {
   itemNumbers,
@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
 import { MoneyField } from '../../components/form/fields';
-import { currencySymbol } from '../../features/currency/format';
+import { currencySymbol } from '../../components/money';
 import '../../styles/item-sheet.css';
 
 interface ItemSheetProps {

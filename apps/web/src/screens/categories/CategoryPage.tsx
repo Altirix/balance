@@ -16,8 +16,8 @@ import {
   spentThisMonth,
   type MonthBudgets,
 } from '../../features/categories/pages';
-import { categoryVisual } from '../../features/categories/visual';
-import { formatAmount } from '../../features/currency/format';
+import { categoryVisual } from '../../components/category-visual';
+import { formatAmount } from '../../components/money';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';

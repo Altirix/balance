@@ -1,23 +1,17 @@
 import { useState } from 'react';
 import { AlertCircleIcon, CloseIcon } from '../icons';
-import { currencySymbol } from '../../features/currency/format';
-import { formatAmount } from '../../features/expenses/format';
+import { amountToInputText, cleanAmountText, currencySymbol, formatAmount } from '../money';
 import type { MemberOption } from '../../features/expenses/members';
-import { cleanAmountText } from '../../features/expenses/money-input';
-import {
-  addPayer,
-  payerAmountText,
-  payerIdsOf,
-  removePayer,
-  replacePayer,
-  setPayerAmount,
-  type PaidBy,
-  type PayersEvaluation,
+import type {
+  PaidBy,
+  PayersDraft,
+  PayersEdit,
+  PayersEvaluation,
 } from '../../features/expenses/payers-draft';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
-import { AddChips } from './AddChips';
-import { personChips } from '../../features/expenses/split-people';
+import { AddChips, personChips } from './AddChips';
+
 import { Dropdown } from '../Dropdown';
 import { payersProblem } from './messages';
 import { Card } from '../Card';
@@ -35,7 +29,9 @@ interface PayersCardProps {
   members: readonly MemberOption[];
   /** Members who can be added as a payer now. */
   addable: readonly MemberOption[];
-  onChange: (value: PaidBy) => void;
+  /** The payers, in order (`payersCard`). */
+  ids: readonly string[];
+  onEdit: (edit: PayersEdit) => void;
   /** ID of the one payer's picker, so the form can move focus to it on an error. */
   pickerId: string;
   /** Why the one payer is not valid, or null. */
@@ -58,18 +54,12 @@ interface PayersCardProps {
  * clearing it unpins it.
  */
 export function PayersCard(props: PayersCardProps) {
-  const { value, evaluation, members } = props;
+  const { value, evaluation, members, ids } = props;
   const p = t.expenses.form.payers;
-  const order = members.map((m) => m.id);
-  const ids = payerIdsOf(value, order);
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? id;
   const candidates = props.addable.filter((m) => !ids.includes(m.id));
   const [editing, setEditing] = useState<Editing>(null);
   const several = value.payers.several && evaluation !== null && ids.length > 1;
-
-  const add = (more: readonly string[]) =>
-    props.onChange(more.reduce((v, id) => addPayer(v, id, order), value));
-  const remove = (id: string) => props.onChange(removePayer(value, id, order));
 
   return (
     <Card
@@ -80,7 +70,7 @@ export function PayersCard(props: PayersCardProps) {
       action={several ? <PaidOf {...props} evaluation={evaluation} /> : undefined}
     >
       <ul aria-label={p.names(ids.map(nameOf))} className="split-card__rows">
-        {several ? null : <OnePayer {...props} id={ids[0] ?? ''} order={order} />}
+        {several ? null : <OnePayer {...props} id={ids[0] ?? ''} />}
         {(several ? ids : []).map((id) => (
           <PayerRow
             key={id}
@@ -90,7 +80,7 @@ export function PayersCard(props: PayersCardProps) {
             evaluation={evaluation}
             editing={editing}
             onEditing={setEditing}
-            onRemove={() => remove(id)}
+            onRemove={() => props.onEdit({ kind: 'remove', id })}
           />
         ))}
       </ul>
@@ -101,7 +91,7 @@ export function PayersCard(props: PayersCardProps) {
         candidates={props.single === true ? [] : candidates}
         everyone={members.length}
         tones={props.tones}
-        onAdd={add}
+        onAdd={(more) => props.onEdit({ kind: 'add', ids: more })}
       />
     </Card>
   );
@@ -162,7 +152,7 @@ function PayerRow(
             onChange={(e) => {
               const text = cleanAmountText(e.target.value);
               props.onEditing({ id, text });
-              props.onChange({ ...value, payers: setPayerAmount(value.payers, id, text) });
+              props.onEdit({ kind: 'amount', id, text });
             }}
             onBlur={() => props.onEditing(null)}
           />
@@ -269,8 +259,8 @@ function PaidProblem(
  * The one payer (G122): their name with a ▾, which opens the app's dropdown under the name to
  * change who paid, and the whole amount on the right, muted while there is none.
  */
-function OnePayer(props: PayersCardProps & { id: string; order: readonly string[] }) {
-  const { value, members, id, currency } = props;
+function OnePayer(props: PayersCardProps & { id: string }) {
+  const { members, id, currency } = props;
   const own = members.find((m) => m.id === id);
   const options = [
     ...(own !== undefined && !props.addable.some((a) => a.id === id) ? [own] : []),
@@ -288,7 +278,7 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
         value={id}
         options={options.map((o) => o.id)}
         name={(o) => options.find((m) => m.id === o)?.name ?? ''}
-        onChange={(next) => props.onChange(replacePayer(value, id, next, props.order))}
+        onChange={(by) => props.onEdit({ kind: 'replace', id, by })}
       >
         <Who name={own?.name ?? ''} absent={props.absent} id={id} />
         <span className="payer-one__caret" aria-hidden="true">
@@ -310,4 +300,17 @@ function OnePayer(props: PayersCardProps & { id: string; order: readonly string[
       ) : null}
     </li>
   );
+}
+
+/** As typed while typing, else the pinned amount, else the share core worked out. */
+function payerAmountText(
+  editing: { id: string; text: string } | null,
+  id: string,
+  draft: PayersDraft,
+  shown: number | undefined,
+  currency: string,
+): string {
+  if (editing?.id === id) return editing.text;
+  if (id in draft.amounts) return draft.amounts[id] ?? '';
+  return shown === undefined ? '' : amountToInputText(shown, currency);
 }

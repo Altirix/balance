@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatSigned } from '../src/features/currency/format';
-import { cleanAmountText } from '../src/features/expenses/money-input';
+import { formatAmount, formatSigned } from '../src/components/money';
+import { cleanAmountText } from '../src/components/money';
 import { previewPayment, readAmount } from '../src/features/settlements/model';
 
 describe('amount input', () => {

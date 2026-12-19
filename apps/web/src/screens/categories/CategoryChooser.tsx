@@ -8,7 +8,7 @@ import { CategoryTile } from '../../components/CategoryTile';
 import { ChevronUpIcon, SearchIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryNameProblem, type CategoryOption } from '../../features/categories';
-import { categoryVisual } from '../../features/categories/visual';
+import { categoryVisual } from '../../components/category-visual';
 import { t } from '../../i18n';
 import { nameErrorOf } from './name-error';
 import '../../styles/category-sheet.css';

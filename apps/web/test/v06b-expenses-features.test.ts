@@ -29,7 +29,7 @@ import {
 import { optionalMinor } from '../src/features/expenses/money-input';
 import { linePrice } from '../src/features/expenses/split-draft';
 import { listAsk } from '../src/features/expenses/list';
-import { membersMatching } from '../src/features/expenses/members';
+import { membersMatching } from '../src/components/form/AddToSplitSheet';
 import { saveFailureOf } from '../src/features/expenses/form-draft';
 import type { ItemsDraft } from '../src/features/expenses/split-draft';
 import { StorageFullError } from '../src/db/store';

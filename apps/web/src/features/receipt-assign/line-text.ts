@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { formatAmount } from '../expenses/format';
+import { formatAmount } from '../../components/money';
 import type { ReceiptLineView } from './model';
 
 /**

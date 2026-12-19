@@ -1,7 +1,8 @@
 import { SYNTAX, specOf, type Filter, type QueryContext } from './keys';
 import type { ParsedQuery, QueryNode } from './parse';
 import { groupOf, removeSpan } from './text';
-import { RELATIVE_DAYS, addDays, dayToken, type DaySpan } from './values';
+import { addDays, movedMonth } from '../../../components/form/days';
+import { RELATIVE_DAYS, dayToken, type DaySpan } from './values';
 
 /**
  * Writing in the search field: the value suggestions while a value is typed (`paid:ti`), the
@@ -214,29 +215,6 @@ export function isInside(pick: DatePick, day: string): boolean {
   if (pick.mode === 'after') return day > pick.from;
   if (pick.mode === 'before') return day < pick.from;
   return pick.mode === 'range' && pick.to !== null && day > pick.from && day < pick.to;
-}
-
-/** The month shown, as "2026-06", moved by some months. */
-export function movedMonth(month: string, by: number): string {
-  const at = new Date(`${month}-01T00:00:00Z`);
-  at.setUTCMonth(at.getUTCMonth() + by);
-  return at.toISOString().slice(0, 7);
-}
-
-/**
- * The weeks of a month ("2026-06") for the calendar, Monday first. The first and last weeks run
- * into the months around it: those days are not part of the month (`day.startsWith(month)`).
- */
-export function monthWeeks(month: string): string[][] {
-  const first = `${month}-01`;
-  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const days: string[] = [];
-  let day = addDays(first, -lead);
-  while (day < first || day.startsWith(month) || days.length % 7 !== 0) {
-    days.push(day);
-    day = addDays(day, 1);
-  }
-  return Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
 }
 
 /** Where a range runs past the month shown, "2026-06" (board ExpensesDatePickerMonths). */

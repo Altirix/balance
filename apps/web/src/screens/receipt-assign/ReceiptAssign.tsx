@@ -27,7 +27,7 @@ import { LinePeek } from '../receipt-pictures/LinePeek';
 import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
-import { UpLink } from '../../components/UpLink';
+import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
 
 /** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */

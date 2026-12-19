@@ -21,7 +21,7 @@ import {
   newId,
   RecurringCreatedPayload,
 } from '@balance/schema';
-import { amountToInputText } from './expenses/format';
+import { amountToInputText } from '../components/money';
 import { type AmountError, parseAmountText } from './expenses/money-input';
 import {
   draftFromSplit,

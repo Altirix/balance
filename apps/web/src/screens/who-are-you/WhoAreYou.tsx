@@ -9,8 +9,8 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { useTask } from '../../features/layout/task';
-import { useSubmit } from '../../features/layout/submit';
+import { useTask } from '../../components/useTask';
+import { useSubmit } from '../../components/useSubmit';
 import {
   addMeToGroup,
   chooseMember,

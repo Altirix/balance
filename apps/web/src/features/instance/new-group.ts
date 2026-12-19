@@ -12,7 +12,7 @@ import { buildGroupLink, newGroupToken } from '../../group/link';
 import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
-import { COMMON_CHOICES, OTHER_CHOICES } from '../currency/list';
+import { COMMON_CHOICES, OTHER_CHOICES } from '../../components/money';
 
 // A new group from the create form (F01): checked, made on this device, sent once, stored.
 

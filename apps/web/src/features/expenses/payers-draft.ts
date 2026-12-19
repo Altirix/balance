@@ -7,8 +7,9 @@ import {
   type SplitErrorCode,
 } from '@balance/core';
 import { MemberId } from '@balance/schema';
-import { amountToInputText } from './format';
+import { amountToInputText } from '../../components/money';
 import { parseAmountText } from './money-input';
+import type { MemberOption } from './members';
 import { gapBalance, splitErrorCode, sumMinor } from './split-draft';
 
 /**
@@ -244,15 +245,37 @@ export function setPayerAmount(draft: PayersDraft, memberId: string, text: strin
   return { ...draft, amounts };
 }
 
-/** As typed while typing, else the pinned amount, else the share core worked out. */
-export function payerAmountText(
-  editing: { id: string; text: string } | null,
-  id: string,
-  draft: PayersDraft,
-  shown: number | undefined,
-  currency: string,
-): string {
-  if (editing?.id === id) return editing.text;
-  if (id in draft.amounts) return draft.amounts[id] ?? '';
-  return shown === undefined ? '' : amountToInputText(shown, currency);
+/** A change asked for on the Paid by card. */
+export type PayersEdit =
+  | { kind: 'add'; ids: readonly string[] }
+  | { kind: 'remove'; id: string }
+  | { kind: 'replace'; id: string; by: string }
+  | { kind: 'amount'; id: string; text: string };
+
+function editPayers(value: PaidBy, edit: PayersEdit, order: readonly string[]): PaidBy {
+  switch (edit.kind) {
+    case 'add':
+      return edit.ids.reduce((v, id) => addPayer(v, id, order), value);
+    case 'remove':
+      return removePayer(value, edit.id, order);
+    case 'replace':
+      return replacePayer(value, edit.id, edit.by, order);
+    case 'amount':
+      return { ...value, payers: setPayerAmount(value.payers, edit.id, edit.text) };
+  }
+}
+
+/** The props of the Paid by card that read and change the payers: its edits come back as a value. */
+export function payersCard(
+  value: PaidBy,
+  members: readonly MemberOption[],
+  onChange: (value: PaidBy) => void,
+) {
+  const order = members.map((m) => m.id);
+  return {
+    value,
+    members,
+    ids: payerIdsOf(value, order),
+    onEdit: (edit: PayersEdit) => onChange(editPayers(value, edit, order)),
+  };
 }

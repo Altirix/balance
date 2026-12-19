@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Row } from '../../components/Card';
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../components/icons';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { parseAmountText } from '../../features/expenses/money-input';
 import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { partsOf } from '../../features/scan/combine';

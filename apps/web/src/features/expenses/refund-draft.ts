@@ -6,7 +6,7 @@ import {
 } from '@balance/core';
 import { IsoDate, MAX_NOTE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
-import { amountToInputText, formatAmount } from './format';
+import { amountToInputText, formatAmount } from '../../components/money';
 import { memberName, selectableMembers, type MemberOption } from './members';
 import { parseAmountText } from './money-input';
 import { evaluatePayers, paidByFromLines, type PaidBy } from './payers-draft';

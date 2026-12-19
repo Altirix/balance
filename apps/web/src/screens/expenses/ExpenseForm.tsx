@@ -19,7 +19,7 @@ import {
 import { memberTones, membersForSplit } from '../../features/expenses/members';
 import type { SplitDraft } from '../../features/expenses/split-draft';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { navigateUp } from '../../features/navigation/up';
+import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { ExpenseFormPage } from './ExpenseFormPage';

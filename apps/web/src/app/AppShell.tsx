@@ -1,30 +1,30 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { partOnUse } from '../app/lazy';
-import { screenRoot } from '../app/screen-move';
-import { matchPath, NavLink, Outlet, useLocation } from '../app/router';
+import { partOnUse } from './lazy';
+import { screenRoot } from './screen-move';
+import { matchPath, NavLink, Outlet, useLocation } from './router';
 import { useGroupSession } from '../group/session';
-import { useRecordTrail } from '../features/navigation/up';
+import { useRecordTrail } from './up';
 import { t } from '../i18n';
-import { BottomNav, HeaderTabs } from './BottomNav';
-import { BrandMark } from './BrandMark';
-import { SyncPill } from './SyncPill';
+import { BottomNav, HeaderTabs } from '../components/BottomNav';
+import { BrandMark } from '../components/BrandMark';
+import { SyncPill } from '../components/SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
 import { DropFiles } from '../features/data-file/DropFiles';
 import { RetentionBanner } from '../features/retention/RetentionBanner';
-import { UpdateBanner } from './UpdateBanner';
+import { UpdateBanner } from '../components/UpdateBanner';
 import {
   HeaderSlotProvider,
   SideSlotProvider,
   useHeaderSlotState,
   useSideSlotState,
-} from './HeaderSlot';
+} from '../components/HeaderSlot';
 import { useWide } from '../features/layout/wide';
-import { panelOf, SCAN_PANEL } from '../features/layout/panels';
+import { panelOf, SCAN_PANEL } from './panels';
 import { setScanWhole, useScanWhole } from '../features/layout/scan-panel';
 import '../styles/desktop.css';
 
 // A screen opened as a panel on a wide window, with the screen it belongs to; loads only there.
-const DeskPanel = partOnUse(() => import('./DeskPanel'));
+const DeskPanel = partOnUse(() => import('../components/DeskPanel'));
 
 /** Path of "Who are you", the one entry screen that belongs to a group. */
 const WHO_PATH = '/who';

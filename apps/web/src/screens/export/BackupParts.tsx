@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { formatSigned } from '../../features/currency/format';
+import { formatSigned } from '../../components/money';
 import { t } from '../../i18n';
 
 type RowIcon = ComponentType<{ className?: string }>;

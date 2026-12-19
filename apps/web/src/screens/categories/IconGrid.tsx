@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { LineIcon } from '../../components/CategoryTile';
-import { PICKER_ICONS } from '../../features/categories/visual';
-import type { LineIconKey } from '../../features/categories/line-icons';
+import { PICKER_ICONS } from '../../components/category-visual';
+import type { LineIconKey } from '../../components/category-icons';
 import '../../styles/icon-grid.css';
 
 interface IconGridProps {

@@ -1,4 +1,4 @@
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../money';
 import { itemsGap, unassignedCount } from '../../features/expenses/items-card';
 import type { SplitDraft, SplitEvaluation } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';

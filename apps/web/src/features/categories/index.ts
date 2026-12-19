@@ -17,6 +17,9 @@ import {
   type CategoryCreatedPayload,
   type CategorySeed,
 } from '@balance/schema';
+import { useRef } from 'react';
+import type { CategoryGroup } from '../../components/category-groups';
+import { useOwned } from '../../state/store';
 import { buildEnvelope } from '../../group/events';
 import { nameProblem, type NameProblem } from '../../group/name-check';
 import { queueEvent, type Who } from '../../group/queue';
@@ -206,4 +209,18 @@ export function categoryNameProblem(
 /** The icon to store for a typed icon field. */
 export function categoryIconValue(raw: string): string {
   return raw.trim() === '' ? DEFAULT_CUSTOM_ICON : normalizeLabel(raw);
+}
+
+/** Every category a picker offers, each sub-category under its parent. The category chosen when
+ * the form opened stays offered when it is archived: the record that had it may keep it. */
+export function useCategoryGroups(state: State, chosenId: string): CategoryGroup[] {
+  const initial = useRef(chosenId).current;
+  return useOwned(
+    () =>
+      categoryOptions(state, initial).map((top) => ({
+        top,
+        subs: subcategoryOptions(state, top.id, initial),
+      })),
+    state,
+  );
 }

@@ -11,7 +11,7 @@ import { SectionLabel } from '../../components/Card';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { useRateDirection } from '../../features/currency/rate-direction';
 import { ratePair, sourceText } from '../../features/currency/rate-text';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 
 import { categoryDisplay } from '../../features/expenses/view';
 import { billOfExpense } from '../../features/recurring';

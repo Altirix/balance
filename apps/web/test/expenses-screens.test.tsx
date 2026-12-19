@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { isPickableDay } from '../src/features/expenses/date-chips';
+import { isPickableDay } from '../src/components/form/days';
 import { longDay } from '../src/components/form/MonthCalendar';
 import { pickFormDate } from './date-sheet-support';
 import userEvent from '@testing-library/user-event';

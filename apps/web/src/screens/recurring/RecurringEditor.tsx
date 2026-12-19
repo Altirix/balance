@@ -10,11 +10,12 @@ import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { Card, Row, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
-import { useSubmit } from '../../features/layout/submit';
+import { useSubmit } from '../../components/useSubmit';
+import { useCategoryGroups } from '../../features/categories';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
-import { currencySymbol } from '../../features/currency/format';
+import { currencySymbol } from '../../components/money';
 import { selectableMembers } from '../../features/expenses/members';
-import { newPayersDraft } from '../../features/expenses/payers-draft';
+import { newPayersDraft, payersCard } from '../../features/expenses/payers-draft';
 import { draftFromSplit } from '../../features/expenses/split-draft';
 import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
 import { livePresets } from '../../features/presets';
@@ -34,6 +35,7 @@ import {
 import { dateInZone } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
+import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
@@ -147,6 +149,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   });
   const { attempted } = saving;
   const errors = recurringErrors(draft, evaluation, attempted);
+  const categories = useCategoryGroups(state, draft.categoryId);
 
   return (
     <section aria-labelledby="screen-title" className="stack">
@@ -167,15 +170,22 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         <DetailsCard
           title={draft.title}
-          categoryId={draft.categoryId}
           errors={{ title: errors.title }}
           titleHint={f.descriptionHint}
           today={today}
           state={state}
-          recent={recentCategories(categoryHistory, RECENT_CATEGORIES)}
-          suggested={false}
+          category={
+            <CategoryRow
+              id="expense-category"
+              legend={t.common.category}
+              categoryId={draft.categoryId}
+              state={state}
+              groups={categories}
+              recent={recentCategories(categoryHistory, RECENT_CATEGORIES)}
+              onCategory={(categoryId) => patch({ categoryId })}
+            />
+          }
           onTitle={(title) => patch({ title })}
-          onCategory={(categoryId) => patch({ categoryId })}
         />
 
         <AmountCard
@@ -198,18 +208,18 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         {/* Paid by with one payer: a bill stores one payer, picked in the row. */}
         <PayersCard
-          value={{ payerId: draft.payerId, payers: newPayersDraft() }}
+          {...payersCard({ payerId: draft.payerId, payers: newPayersDraft() }, members, (next) =>
+            patch({ payerId: next.payerId }),
+          )}
           evaluation={null}
           total={evaluation.total}
           currency={draft.currency}
-          members={members}
           addable={members}
           pickerId={IDS.payer}
           error={errors.payer}
           absent={NO_ABSENT}
           tones={tones}
           single
-          onChange={(next) => patch({ payerId: next.payerId })}
         />
 
         <BillSplit

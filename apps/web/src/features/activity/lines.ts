@@ -10,7 +10,7 @@ import { ENTITY_TYPES, EntityType } from '@balance/schema';
 import { categoryDisplay } from '../expenses/view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { formatAmount, formatWithBase } from '../currency/format';
+import { formatAmount, formatWithBase } from '../../components/money';
 import { memberName } from '../expenses/members';
 
 const a = t.activity;

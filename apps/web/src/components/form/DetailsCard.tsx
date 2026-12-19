@@ -1,9 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { MAX_TITLE_LENGTH, stripForbiddenChars } from '@balance/schema';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { CategoryRow } from '../CategoryRow';
 import { Card, Rows } from '../Card';
 import { FieldProblems, FieldRow, problemsOf } from '../FieldRow';
 import { FIELD_IDS } from './field-ids';
@@ -15,21 +14,15 @@ interface DetailsCardProps {
   title: string;
   /** The expense date; a recurring bill has its dates in the Repeats card and no Date row. */
   date?: string;
-  categoryId: string;
   errors: { title: string | null; date?: string | null };
   /** The Description placeholder: "For example: Groceries" by default. */
   titleHint?: string;
   today: string;
   state: ProjectionState;
-  /** Categories of the group's latest expenses, first in the sheet. */
-  recent: readonly string[];
-  /** True when the app chose the category from the description (D41). */
-  suggested: boolean;
+  /** The Category row (`CategoryRow`). */
+  category: ReactNode;
   onTitle: (title: string) => void;
   onDate?: (date: string) => void;
-  onCategory: (categoryId: string) => void;
-  /** "Create …" in the category sheet: the New category page with the search text as its name. */
-  onCreate?: (name: string) => void;
 }
 
 /**
@@ -64,16 +57,7 @@ export function DetailsCard(props: DetailsCardProps) {
               onDate={onDate}
             />
           )}
-          <CategoryRow
-            id="expense-category"
-            legend={t.common.category}
-            categoryId={props.categoryId}
-            state={props.state}
-            recent={props.recent}
-            suggested={props.suggested}
-            onCategory={props.onCategory}
-            onCreate={props.onCreate}
-          />
+          {props.category}
         </Rows>
       </Card>
       <FieldProblems

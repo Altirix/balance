@@ -6,7 +6,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon, PencilIcon } from '../../components/icons';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { amountToInputText, formatAmount } from '../../components/money';
 import { itemNumbers } from '../../features/expenses/item-numbers';
 import {
   itemsAtLimit,

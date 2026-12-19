@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { ProjectionState } from '@balance/core';
 import type { CategoryOption } from '../features/categories';
-import { categoryVisual } from '../features/categories/visual';
+import { categoryVisual } from './category-visual';
 import { t } from '../i18n';
 import { PlusIcon, SearchIcon } from './icons';
 import { useModal } from './useModal';

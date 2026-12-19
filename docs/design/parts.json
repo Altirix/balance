@@ -752,12 +752,6 @@
       "followUp": "Avatar resized to 48px: snap to lg."
     },
     {
-      "file": "src/styles/category-picker.css",
-      "class": "cat-field",
-      "part": "rows",
-      "followUp": "Category row drawn by hand: use OpenRow with a CategoryTile."
-    },
-    {
       "file": "src/styles/compare.css",
       "class": "compare-footer",
       "part": "footer",

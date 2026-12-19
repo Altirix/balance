@@ -27,8 +27,9 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { nameProblem, type NameProblem } from '../../group/name-check';
-import { amountToInputText } from './format';
-import { formatScaled, optionalMinor, parseAmountText, parseScaled } from './money-input';
+import { amountToInputText } from '../../components/money';
+import { formatScaled } from '../../components/money';
+import { optionalMinor, parseAmountText, parseScaled } from './money-input';
 
 /** One receipt line in the item editor; text fields hold what the person typed. */
 export interface ItemLineDraft {

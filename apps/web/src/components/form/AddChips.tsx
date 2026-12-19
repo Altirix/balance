@@ -2,7 +2,6 @@ import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { MemberAvatar } from '../MemberAvatar';
 import { MemberChip } from '../MemberChip';
-import type { PersonChip } from '../../features/expenses/split-people';
 import { t } from '../../i18n';
 import '../../styles/category-picker.css';
 
@@ -16,6 +15,31 @@ const CHIPS = 3;
 
 /** Avatars in the "Everyone" chip. */
 const STACK = 3;
+
+/** A person the add chips and the "Add to the split" sheet offer. */
+export interface PersonChip {
+  id: string;
+  name: string;
+  /** Their place in join order. */
+  tone: number;
+  /** "Split with you N times". */
+  count: number;
+}
+
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+export function personChips(
+  members: readonly { id: string; name: string }[],
+  tones: ReadonlyMap<string, number>,
+  counts: ReadonlyMap<string, number> = NO_COUNTS,
+): PersonChip[] {
+  return members.map((m) => ({
+    id: m.id,
+    name: m.name,
+    tone: tones.get(m.id) ?? 0,
+    count: counts.get(m.id) ?? 0,
+  }));
+}
 
 interface AddChipsProps {
   /** The people who can be added, in the order offered. */

@@ -26,7 +26,7 @@ import {
 } from '../../features/account/account';
 import { t } from '../../i18n';
 import { useSso, type SsoInfo } from '../../features/instance';
-import { useAsyncEffect } from '../../features/layout/task';
+import { useAsyncEffect } from '../../components/useTask';
 import { LaptopIcon, QrCodeIcon, useStep, type AccountView } from './parts';
 
 type Step = 'show' | 'scan' | 'renew' | 'signOut' | 'delete';

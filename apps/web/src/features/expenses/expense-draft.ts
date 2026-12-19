@@ -18,7 +18,7 @@ import {
 } from '@balance/schema';
 import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
-import { amountToInputText } from './format';
+import { amountToInputText } from '../../components/money';
 import {
   evaluatePayers,
   newPayersDraft,

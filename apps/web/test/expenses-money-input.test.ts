@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  cleanAmountText,
-  formatScaled,
-  parseAmountText,
-  parseScaled,
-} from '../src/features/expenses/money-input';
-import { formatAmount } from '../src/features/expenses/format';
+import { parseAmountText, parseScaled } from '../src/features/expenses/money-input';
+import { cleanAmountText, formatAmount, formatScaled } from '../src/components/money';
 
 describe('money input', () => {
   it('cleans pasted text: symbols and spaces go, comma becomes the decimal point', () => {

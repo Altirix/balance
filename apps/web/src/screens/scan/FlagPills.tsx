@@ -1,4 +1,4 @@
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { parseAmountText } from '../../features/expenses/money-input';
 import { Card, Row, Rows } from '../../components/Card';
 import type { CopyFacts } from '../../features/scan/duplicates';

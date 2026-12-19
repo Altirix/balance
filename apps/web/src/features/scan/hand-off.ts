@@ -1,7 +1,7 @@
 import { receiptSplitInputs } from '@balance/core';
 import { newId } from '@balance/schema';
 import { newExpenseDraft, type ExpenseDraft } from '../expenses/expense-draft';
-import { amountToInputText } from '../expenses/format';
+import { amountToInputText } from '../../components/money';
 import { itemsGap, type ItemsGap } from '../expenses/items-card';
 import { hasServiceCharge } from '../expenses/service-split';
 import {

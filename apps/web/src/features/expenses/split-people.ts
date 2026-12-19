@@ -1,4 +1,6 @@
 import type { ProjectionState } from '@balance/core';
+import { formatShortDate } from '../../group/format';
+import { inactiveOnDate } from './members';
 
 /*
  * Who to offer when adding people to a split (boards AddExpenseAddPerson, AddExpenseAddMany,
@@ -65,27 +67,20 @@ export function leftBefore(
   return ends.at(-1) ?? null;
 }
 
-/** A person the add chips and the "Add to the split" sheet offer. */
-export interface PersonChip {
-  id: string;
-  name: string;
-  /** Their place in join order. */
-  tone: number;
-  /** "Split with you N times". */
-  count: number;
-}
-
-const NO_COUNTS: ReadonlyMap<string, number> = new Map();
-
-export function personChips(
-  members: readonly { id: string; name: string }[],
-  tones: ReadonlyMap<string, number>,
-  counts: ReadonlyMap<string, number> = NO_COUNTS,
-): PersonChip[] {
-  return members.map((m) => ({
-    id: m.id,
-    name: m.name,
-    tone: tones.get(m.id) ?? 0,
-    count: counts.get(m.id) ?? 0,
-  }));
+/**
+ * Of `ids`, those not in the group on `date`: the day they left ("5 Jun"), or null when they
+ * had not joined yet. The split and the Paid by card show it as a red line under the name.
+ */
+export function absentOn(
+  state: ProjectionState,
+  date: string,
+  ids: readonly string[],
+  today: string,
+): ReadonlyMap<string, string | null> {
+  return new Map(
+    inactiveOnDate(state, date, ids).map((id) => {
+      const left = leftBefore(state, id, date);
+      return [id, left === null ? null : formatShortDate(left, today)] as const;
+    }),
+  );
 }

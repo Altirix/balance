@@ -1,6 +1,6 @@
 import { useState, type Ref } from 'react';
 import { currencyExponent } from '@balance/core';
-import { currencySymbol, formatWithBase } from '../../features/currency/format';
+import { currencySymbol, formatWithBase } from '../money';
 import { baseTotalOf } from '../../features/currency/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
 import { saveSettlement } from '../../features/settlements/actions';

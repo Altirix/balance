@@ -1,12 +1,12 @@
 import type { RouteObject } from './router';
 import { Navigate } from './router';
-import { AppShell } from '../components/AppShell';
+import { AppShell } from './AppShell';
 import { CrashScreen } from './ErrorBoundary';
 import { SyncNotices } from './SyncNotices';
 import { RequireMember } from './guards';
 import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance, NotFound } from '../screens';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
-import { PAYMENT_FROM_EXPENSES } from '../features/layout/panels';
+import { PAYMENT_FROM_EXPENSES } from './panels';
 import { lazyScreen } from './lazy';
 
 /*

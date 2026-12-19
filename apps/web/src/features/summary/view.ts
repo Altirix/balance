@@ -10,8 +10,8 @@ import {
   type Summary,
   type SummaryRange,
 } from '@balance/core';
-import { categoryVisual, type CategoryVisual } from '../categories/visual';
-import { formatAmount } from '../currency/format';
+import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { daysIn, formatMonthShort, shiftMonth } from './dates';
 import type { BudgetScope, ViewShape } from './drill';

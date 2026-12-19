@@ -6,7 +6,7 @@ import {
   recordEntry,
   resetTrail,
   upTarget,
-} from '../src/features/navigation/up';
+} from '../src/app/up';
 
 afterEach(resetTrail);
 

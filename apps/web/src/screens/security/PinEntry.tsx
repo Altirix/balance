@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { isGroupPinFormat, MAX_PIN_LENGTH } from '@balance/schema';
 import { Navigate, useNavigate } from '../../app/router';
-import { useTask } from '../../features/layout/task';
+import { useTask } from '../../components/useTask';
 import { unlockStoredGroup, type SecurityOutcome } from '../../features/security';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';

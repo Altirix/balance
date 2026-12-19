@@ -1,6 +1,6 @@
-import { toggleTheme, useTheme } from '../features/theme/theme';
-import { t } from '../i18n';
-import { MoonIcon, SunIcon } from './icons';
+import { toggleTheme, useTheme } from '../../features/theme/theme';
+import { t } from '../../i18n';
+import { MoonIcon, SunIcon } from '../../components/icons';
 
 /**
  * Switches light and dark (boards Landing, LandingDark, Desktop). Shows the moon in light theme

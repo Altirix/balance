@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
-import { CategoryPicker } from '../src/components/CategoryPicker';
+import { CategoryRow } from '../src/components/CategoryRow';
+import { useCategoryGroups } from '../src/features/categories';
 import { routes } from '../src/app/routes';
 import {
   parseSearch,
@@ -227,15 +228,7 @@ describe('category picker with sub-categories', () => {
       },
     } as unknown as Pick<ProjectionState, 'categories'>;
     const open = async (value: string, path: string) => {
-      const view = render(
-        <CategoryPicker
-          legend={en.common.category}
-          name="c"
-          state={state}
-          value={value}
-          onChange={() => {}}
-        />,
-      );
+      const view = render(<PickerRow state={state} value={value} />);
       await openCategorySheet(
         screen.getByRole('button', { name: `${en.common.category}: ${path}, change` }),
       );
@@ -467,3 +460,18 @@ describe('summary breakdown and filters', () => {
     expect(water?.category.label).toBe('Utilities › Water');
   });
 });
+
+function PickerRow(props: { state: Pick<ProjectionState, 'categories'>; value: string }) {
+  return (
+    <ul>
+      <CategoryRow
+        id="c"
+        legend={en.common.category}
+        categoryId={props.value}
+        state={props.state}
+        groups={useCategoryGroups(props.state, props.value)}
+        onCategory={() => {}}
+      />
+    </ul>
+  );
+}

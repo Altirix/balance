@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useRef, type RefObject } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { notSaved, useSubmit, type Attempt } from '../src/features/layout/submit';
+import { notSaved, useSubmit, type Attempt } from '../src/components/useSubmit';
 import { t } from '../src/i18n';
 import { BudgetSheet } from '../src/screens/categories/BudgetSheet';
 

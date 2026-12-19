@@ -1,6 +1,6 @@
 import { receiptFees } from '@balance/core';
 import type { ItemFee } from '@balance/schema';
-import { formatAmount, formatDeduction } from '../expenses/format';
+import { formatAmount } from '../../components/money';
 import type { ItemInputs } from './model';
 
 /** One tax group of the receipt, as the core view gives it. */
@@ -80,7 +80,7 @@ export function extraRows(
       ? {
           key: 'discount',
           label: labels.discount,
-          text: formatDeduction(inputs.discount, currency),
+          text: `-${formatAmount(inputs.discount, currency)}`,
         }
       : null,
     ...taxRows(inputs, currency, labels, groups),

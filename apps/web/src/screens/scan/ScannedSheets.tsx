@@ -1,6 +1,6 @@
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { TrashIcon } from '../../components/icons';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { ReceiptViewer, type ViewerLine } from '../receipt-pictures/ReceiptViewer';
 import type { ReviewPictures } from './scan-flow';

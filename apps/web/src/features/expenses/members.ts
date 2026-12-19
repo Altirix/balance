@@ -7,7 +7,6 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { IsoDate } from '@balance/schema';
-import { nameKey } from '../../group/name-check';
 
 /** Avatar tones of the members: each one's place in join order. */
 export { memberTones } from '../../group/local';
@@ -64,14 +63,3 @@ export function membersForSplit(
     .map((m) => ({ id: m.id, name: m.data.name }));
 }
 
-/** The members whose name holds the search, case and accents ignored; all while it is empty. */
-export function membersMatching<M extends { name: string }>(
-  members: readonly M[],
-  query: string,
-): { searching: boolean; shown: M[] } {
-  const needle = nameKey(query.trim());
-  return {
-    searching: needle !== '',
-    shown: members.filter((m) => needle === '' || nameKey(m.name).includes(needle)),
-  };
-}

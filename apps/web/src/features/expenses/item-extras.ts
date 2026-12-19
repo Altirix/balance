@@ -5,7 +5,7 @@ import {
   newId,
   type ItemTaxGroup,
 } from '@balance/schema';
-import { amountToInputText } from './format';
+import { amountToInputText } from '../../components/money';
 import { toggleAssignee } from './item-people';
 import type { MemberOption } from './members';
 import { optionalMinor, parseScaled } from './money-input';

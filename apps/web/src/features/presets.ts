@@ -25,7 +25,7 @@ import { selectableMembers, type MemberOption } from './expenses/members';
 import { splitCounts } from './expenses/split-people';
 import { memberTones } from '../group/local';
 import { nameProblem, type NameProblem } from '../group/name-check';
-import { formatScaled } from './expenses/money-input';
+import { formatScaled } from '../components/money';
 import { t } from '../i18n';
 /** `preset.created`: a new saved split with a new entity ID. Base version is 0. */
 function buildPresetCreated(

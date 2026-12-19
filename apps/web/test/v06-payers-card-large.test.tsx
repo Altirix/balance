@@ -7,6 +7,7 @@ import { en } from '../src/i18n/en';
 import {
   evaluatePayers,
   payerIdsOf,
+  payersCard,
   startSeveral,
   type PaidBy,
 } from '../src/features/expenses/payers-draft';
@@ -37,17 +38,15 @@ function Harness({ n }: { n: number }) {
     : null;
   return (
     <PayersCard
-      value={value}
+      {...payersCard(value, members, setValue)}
       evaluation={evaluation}
       total={6000}
       currency="EUR"
-      members={members}
       addable={members}
       pickerId="payer"
       error={null}
       absent={new Map()}
       tones={new Map()}
-      onChange={setValue}
     />
   );
 }

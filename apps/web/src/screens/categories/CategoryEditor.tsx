@@ -27,9 +27,9 @@ import {
   draftVisual,
   UNCHOSEN_VISUAL,
   type CategoryVisual,
-} from '../../features/categories/visual';
+} from '../../components/category-visual';
 import { categoryDisplay } from '../../features/expenses/view';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryChooser } from './CategoryChooser';
@@ -37,7 +37,7 @@ import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import { Notice } from '../../components/Notice';
-import { notSaved, useSubmit } from '../../features/layout/submit';
+import { notSaved, useSubmit } from '../../components/useSubmit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
 import '../../styles/details-card.css';

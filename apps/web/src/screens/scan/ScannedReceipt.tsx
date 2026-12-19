@@ -4,7 +4,7 @@ import { FlagPills } from './FlagPills';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
 import { PageHeader } from '../../components/PageHeader';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { amountToInputText, formatAmount } from '../../components/money';
 import { addFee } from '../../features/expenses/item-extras';
 import { parseAmountText } from '../../features/expenses/money-input';
 import {

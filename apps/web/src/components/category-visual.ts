@@ -1,6 +1,6 @@
 import { customColor, resolveCategory, type ProjectionState } from '@balance/core';
 import type { CategoryColor } from '@balance/schema';
-import { LINE_ICONS, type LineIconKey } from './line-icons';
+import { LINE_ICONS, type LineIconKey } from './category-icons';
 
 /**
  * How a category looks in a list (approved category icon spec, gap 53, project file

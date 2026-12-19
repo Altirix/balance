@@ -1,6 +1,6 @@
 import type { ProjectionState } from '@balance/core';
 import { matchPath } from '../../app/router';
-import { PAYMENT_FROM_EXPENSES } from '../layout/panels';
+import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import {
   asksForPayments,
   parseSearch,

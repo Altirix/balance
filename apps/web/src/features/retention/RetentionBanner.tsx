@@ -1,5 +1,5 @@
 import { useGroupSession } from '../../group/session';
-import { useTask } from '../layout/task';
+import { useTask } from '../../components/useTask';
 import { t } from '../../i18n';
 import { formatPlannedDate, keepGroup, usePlannedDeletion } from './planned-date';
 import { FieldError } from '../../components/Notice';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../money';
 import {
   baseTotalOf,
   cleanRateText,

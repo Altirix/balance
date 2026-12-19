@@ -8,7 +8,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useMoreOnScroll } from '../../components/useNearView';
 import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../../components/money';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
 import {
   countPayments,

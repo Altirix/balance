@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '../../app/router';
-import { useAsyncEffect, useTask } from '../../features/layout/task';
+import { useAsyncEffect, useTask } from '../../components/useTask';
 import { joinStep, unlockPendingLink, type JoinStep } from '../../features/security';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';

@@ -2,9 +2,9 @@ import { Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ProjectionState } from '@balance/core';
 import { t } from '../i18n';
-import { categoryVisual } from '../features/categories/visual';
+import { categoryVisual } from './category-visual';
 import { CategoryTile } from './CategoryTile';
-import { pathLabel, useCategoryGroups } from './category-groups';
+import { pathLabel, type CategoryGroup } from './category-groups';
 import { ChevronRightIcon } from './icons';
 import { LazyCategorySheet } from './lazy-category-sheet';
 import '../styles/details-card.css';
@@ -20,6 +20,8 @@ interface CategoryRowProps {
   /** The chosen category, or '' for none. */
   categoryId: string;
   state: Pick<ProjectionState, 'categories'>;
+  /** The choices offered (`useCategoryGroups`). */
+  groups: readonly CategoryGroup[];
   /** Categories of the group's latest expenses, first in the sheet. */
   recent?: readonly string[];
   /** True when the app chose the category (D41): a Suggested mark shows. */
@@ -40,14 +42,13 @@ export function CategoryRow({
   legend,
   categoryId,
   state,
+  groups,
   recent = [],
   suggested = false,
   empty,
   onCategory,
   onCreate,
 }: CategoryRowProps) {
-  const [initial] = useState(categoryId);
-  const groups = useCategoryGroups(state, initial);
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const shown = pathLabel(groups, categoryId);

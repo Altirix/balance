@@ -10,7 +10,7 @@ import {
   type DeviceClaim,
   type OfferedCode,
 } from '../../features/account/account';
-import { useAsyncEffect, useTask } from '../../features/layout/task';
+import { useAsyncEffect, useTask } from '../../components/useTask';
 import { t } from '../../i18n';
 import { problemText, useCopy } from './parts';
 import { Notice } from '../../components/Notice';

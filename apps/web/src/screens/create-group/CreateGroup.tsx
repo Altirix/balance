@@ -23,7 +23,7 @@ import {
   type NewGroupDraft,
   type NewGroupErrors,
 } from '../../features/instance/new-group';
-import { useTask } from '../../features/layout/task';
+import { useTask } from '../../components/useTask';
 import { deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';

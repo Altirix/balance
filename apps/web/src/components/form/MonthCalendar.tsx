@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '../icons';
-import { monthWeeks } from '../../features/expenses/query';
+import { monthWeeks } from './days';
 import { t } from '../../i18n';
 import '../../styles/date-sheet.css';
 

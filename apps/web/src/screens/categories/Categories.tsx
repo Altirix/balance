@@ -15,7 +15,7 @@ import {
   ownRows,
 } from '../../features/categories/pages';
 import { liveCategories } from '../../features/categories';
-import { categoryVisual } from '../../features/categories/visual';
+import { categoryVisual } from '../../components/category-visual';
 import { useExpenseScreenContext } from '../../features/expenses/state';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';

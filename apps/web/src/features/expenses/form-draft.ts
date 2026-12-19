@@ -21,7 +21,7 @@ import {
   type ExpenseContext,
   type ExpenseDraft,
 } from './expense-draft';
-import { amountToInputText } from './format';
+import { amountToInputText } from '../../components/money';
 import { selectableMembers } from './members';
 import type { ReadyRate } from './rate-draft';
 import { newSplitDraft, type SplitDraft } from './split-draft';

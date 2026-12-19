@@ -1,8 +1,8 @@
 import type { ProjectionState } from '@balance/core';
 import { categoryById } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { LINE_ICONS } from '../src/features/categories/line-icons';
-import { BUILT_IN_ICONS, categoryVisual, PICKER_ICONS } from '../src/features/categories/visual';
+import { LINE_ICONS } from '../src/components/category-icons';
+import { BUILT_IN_ICONS, categoryVisual, PICKER_ICONS } from '../src/components/category-visual';
 
 /* Category tiles (category icon spec, gap 53): tone from the chart colour, Lucide line icons. */
 

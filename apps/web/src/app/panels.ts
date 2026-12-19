@@ -1,4 +1,4 @@
-import { matchPath } from '../../app/router';
+import { matchPath } from './router';
 
 /**
  * Screens that open as a panel beside the screen they came from, on a wide window. `side`: the

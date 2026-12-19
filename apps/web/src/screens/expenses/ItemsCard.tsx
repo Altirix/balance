@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AddRow } from '../../components/Card';
 import { ChevronRightIcon } from '../../components/icons';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { hasExtras, itemCounts, unassignedCount } from '../../features/expenses/items-card';
 import type { MemberOption } from '../../features/expenses/members';
 import type { SplitDraft, SplitEvaluation } from '../../features/expenses/split-draft';

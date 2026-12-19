@@ -1,7 +1,7 @@
 import type { Transfer } from '@balance/core';
 import { Link } from '../../app/router';
 import { CheckIcon, ChevronRightIcon } from '../../components/icons';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../../components/money';
 import type { BalanceView } from '../../features/settlements/model';
 import { t } from '../../i18n';
 

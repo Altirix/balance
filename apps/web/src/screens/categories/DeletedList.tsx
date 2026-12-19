@@ -2,13 +2,13 @@ import { SectionLabel } from '../../components/Card';
 import type { ProjectionState } from '@balance/core';
 import { CategoryTile } from '../../components/CategoryTile';
 import { deletedMeta, deletedRows, type DeletedRow } from '../../features/categories/pages';
-import { categoryVisual } from '../../features/categories/visual';
+import { categoryVisual } from '../../components/category-visual';
 import { restoreDeleted, useDeletedDays } from '../../features/categories/deleted';
 import type { Who } from '../../features/categories';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
-import { notSaved } from '../../features/layout/submit';
-import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../components/useSubmit';
+import { useTask } from '../../components/useTask';
 
 /**
  * Deleted · N at the bottom of Categories (gap 103, board CategoriesDeleted): faded rows with when

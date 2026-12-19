@@ -10,7 +10,7 @@ import {
 } from '@balance/receipt-reader';
 import { PageHeader } from '../../components/PageHeader';
 import { chooseAll, mergedDraft, type CompareSession } from '../../features/scan/compare';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { ReadingText, TotalsTable } from './CompareParts';
 import { Notice } from '../../components/Notice';

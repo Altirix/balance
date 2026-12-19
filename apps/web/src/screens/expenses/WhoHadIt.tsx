@@ -18,8 +18,7 @@ import type { ItemLineDraft } from '../../features/expenses/split-draft';
 import { presetLine } from '../../features/presets';
 import { t } from '../../i18n';
 import PresetMenu from '../presets/PresetMenu';
-import { AddChips } from '../../components/form/AddChips';
-import { personChips } from '../../features/expenses/split-people';
+import { AddChips, personChips } from '../../components/form/AddChips';
 import { CountStepper } from './ItemSheet';
 import { DropdownPanel } from '../../components/Dropdown';
 

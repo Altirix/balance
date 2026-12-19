@@ -1,5 +1,5 @@
 import { newId } from '@balance/schema';
-import { amountToInputText } from '../expenses/format';
+import { amountToInputText } from '../../components/money';
 import { parseAmountText } from '../expenses/money-input';
 import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
 

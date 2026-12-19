@@ -16,9 +16,9 @@ import {
   currencyPrefix,
   formatAmount,
   formatWithBase,
-} from '../src/features/currency/format';
+} from '../src/components/money';
 import { loadLastCurrency, saveLastCurrency } from '../src/features/currency/last';
-import { COMMON_CHOICES, searchCurrencies } from '../src/features/currency/list';
+import { COMMON_CHOICES, searchCurrencies } from '../src/components/money';
 import {
   baseTotalOf,
   rateErrorMessage,

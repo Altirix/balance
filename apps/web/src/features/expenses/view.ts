@@ -1,4 +1,4 @@
-import { categoryVisual, type CategoryVisual } from '../categories/visual';
+import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import {
   categoryParentId,
   isOpenReceipt,

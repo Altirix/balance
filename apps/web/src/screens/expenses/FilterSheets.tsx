@@ -5,7 +5,7 @@ import { CategoryTile } from '../../components/CategoryTile';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
-import { categoryVisual } from '../../features/categories/visual';
+import { categoryVisual } from '../../components/category-visual';
 import { memberTones } from '../../features/expenses/members';
 import {
   DATE_MODES,
@@ -13,7 +13,6 @@ import {
   datePickedOf,
   isHalf,
   isInside,
-  movedMonth,
   pickedOf,
   pickOfPreset,
   pickOperator,
@@ -30,6 +29,7 @@ import {
   type QueryContext,
 } from '../../features/expenses/query';
 import { t } from '../../i18n';
+import { movedMonth } from '../../components/form/days';
 import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';

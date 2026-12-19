@@ -1,4 +1,4 @@
-import { amountToInputText } from './format';
+import { amountToInputText } from '../../components/money';
 import { parseAmountText } from './money-input';
 import type { ItemLineDraft } from './split-draft';
 

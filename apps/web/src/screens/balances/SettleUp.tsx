@@ -19,8 +19,8 @@ import {
   currencySymbol,
   formatAmount,
   formatSigned,
-} from '../../features/currency/format';
-import { navigateUp } from '../../features/navigation/up';
+} from '../../components/money';
+import { navigateUp } from '../../app/up';
 import {
   releasePaymentPhotos,
   useGroupView,

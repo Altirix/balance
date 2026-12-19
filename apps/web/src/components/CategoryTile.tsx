@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { UndoIcon } from './icons';
-import { LINE_ICONS, type LineIconKey } from '../features/categories/line-icons';
-import type { CategoryVisual } from '../features/categories/visual';
+import { LINE_ICONS, type LineIconKey } from './category-icons';
+import type { CategoryVisual } from './category-visual';
 import '../styles/category-tile.css';
 
 /**

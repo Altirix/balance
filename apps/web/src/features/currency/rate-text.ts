@@ -8,7 +8,7 @@ import {
 } from '@balance/core';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-import { cleanAmountText } from '../expenses/money-input';
+import { cleanAmountText } from '../../components/money';
 import type { ReadyRate } from '../expenses/rate-draft';
 import type { RateDirection } from './rate-direction';
 

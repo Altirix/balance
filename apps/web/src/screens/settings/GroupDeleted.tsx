@@ -1,8 +1,8 @@
 import { useNavigate } from '../../app/router';
 import type { GroupRow } from '../../db/store';
 import { downloadText, exportFileName, exportJsonText } from '../../features/export';
-import { useTask } from '../../features/layout/task';
-import { notSaved } from '../../features/layout/submit';
+import { useTask } from '../../components/useTask';
+import { notSaved } from '../../components/useSubmit';
 import {
   dismissDeletedNotice,
   useDeletedNotice,

@@ -7,7 +7,7 @@ import { MemberId } from '@balance/schema';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/actions';
-import { amountToInputText } from '../src/features/expenses/format';
+import { amountToInputText } from '../src/components/money';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
 import { diffLines } from '../src/features/activity/lines';
 import { loadState } from '../src/group/local';

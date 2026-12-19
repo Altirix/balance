@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
 import { evaluateExpense } from '../../features/expenses/expense-draft';
-import { amountToInputText } from '../../features/expenses/format';
+import { amountToInputText } from '../../components/money';
 import { newItemLine } from '../../features/expenses/split-draft';
 import type { ScanHandOff } from '../../features/scan/hand-off';
 import { appliedOf, photosInMemory } from '../../features/scan/results';

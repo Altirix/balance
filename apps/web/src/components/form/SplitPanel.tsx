@@ -2,10 +2,10 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { DropdownPanel } from '../Dropdown';
 import type { SplitMethod } from '@balance/schema';
 import { CloseIcon } from '../icons';
-import { currencySymbol, MONEY_GAP } from '../../features/currency/format';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
+import { currencySymbol, MONEY_GAP } from '../money';
+import { amountToInputText, formatAmount } from '../money';
 import type { MemberOption } from '../../features/expenses/members';
-import { cleanAmountText } from '../../features/expenses/money-input';
+import { cleanAmountText } from '../money';
 import {
   EDITOR_METHODS,
   selectMethod,
@@ -15,8 +15,8 @@ import {
 } from '../../features/expenses/split-draft';
 import { t } from '../../i18n';
 import { absentLine } from './absent';
-import { AddChips } from './AddChips';
-import { personChips } from '../../features/expenses/split-people';
+import { AddChips, personChips } from './AddChips';
+
 import { FIELD_IDS } from './field-ids';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
 import { Card, Tabs } from '../Card';

@@ -2,7 +2,7 @@ import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/sch
 import { getPublic, ApiError } from '../../api/client';
 import { createStore } from '../../state/store';
 import { syncInputs } from '../../state/sync-status';
-import { useAsyncEffect } from '../layout/task';
+import { useAsyncEffect } from '../../components/useTask';
 
 /*
  * What this server offers, asked once per page load (`GET /v1/instance`). Unknown creation mode

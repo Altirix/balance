@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ScalesIcon } from '../../components/icons';
 import { t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 
 import { WEIGHT_UI_MAX } from '../../features/receipt-assign/constants';
 import { useLongPress } from '../../components/useLongPress';

@@ -9,7 +9,7 @@ import { buildCreateGroupEvents } from '../src/group/events';
 import { saveGroup, toStoredEvent } from '../src/group/local';
 import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
-import { resetTrail } from '../src/features/navigation/up';
+import { resetTrail } from '../src/app/up';
 import { resetLinks } from '../src/features/account/links';
 import { pendingClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import { setAccountSession } from '../src/api/client';

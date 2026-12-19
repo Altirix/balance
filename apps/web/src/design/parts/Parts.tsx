@@ -40,7 +40,7 @@ import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import type { CategoryVisual } from '../../features/categories/visual';
+import type { CategoryVisual } from '../../components/category-visual';
 import { MoneyField, SwitchRow } from '../../components/form/fields';
 import '../../styles/split-card.css';
 import '../../styles/sheet.css';

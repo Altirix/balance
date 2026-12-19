@@ -21,7 +21,7 @@ import {
 import { nameProblem } from '../../group/name-check';
 import { titleErrorOf } from '../expenses/expense-draft';
 import { t } from '../../i18n';
-import { amountToInputText } from '../expenses/format';
+import { amountToInputText } from '../../components/money';
 import { parseAmountText, type AmountError } from '../expenses/money-input';
 import { evaluatePayers, newPayersDraft, type PayersDraft } from '../expenses/payers-draft';
 import { defaultServiceSplit, serviceSplitProblem } from '../expenses/service-split';
