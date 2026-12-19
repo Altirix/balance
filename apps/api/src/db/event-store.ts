@@ -34,6 +34,7 @@ import {
   ATTACHMENT_LIMIT_REASON,
   ATTACHMENT_MISSING_REASON,
   attachmentInBatch,
+  markRemovedAttachments,
   missingAttachmentEvents,
   ownerPhotoLimitReached,
 } from '../attachments/presence';
@@ -944,6 +945,13 @@ export async function appendInTransaction(
   results = results.map((r) => ({ ...r, event: r.event ?? rows.get(r.id) ?? null }));
 
   const state = plan.builder.finish();
+  // A removed photo is no longer served and leaves storage after its retention (S6).
+  await markRemovedAttachments(
+    tx,
+    groupId,
+    toInsert.map((i) => i.event),
+    state,
+  );
   if (plan.head !== group.headSeq) await advanceHead(tx, plan, loaded.state, state, newBytes);
   const headEventId = toInsert.at(-1)?.event.id ?? loaded.headEventId;
   return { results, headSeq: plan.head, loaded: { state, headEventId }, newBytes };

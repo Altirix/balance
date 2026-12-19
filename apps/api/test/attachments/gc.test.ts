@@ -144,17 +144,13 @@ describe('collectOrphanAttachments', () => {
     expect(await storage.head(objectKey(g.id, id))).not.toBeNull();
   });
 
-  it('keeps the object of a removed attachment, so a rollback can restore it', async () => {
+  it('keeps the object of a newly removed attachment, so a rollback can restore it', async () => {
     const g = await createGroup(app);
     const id = await linked(g);
     expect((await push(app, g, [removalEvent(g, id)])).status).toBe(200);
     await age(g.id, 30 * DAY);
     expect(await gc()).toEqual({ checked: 0, deleted: 0, failed: 0 });
     expect(await storage.head(objectKey(g.id, id))).not.toBeNull();
-    const dl = await app.request(`/v1/groups/${g.id}/attachments/${id}`, {
-      headers: { authorization: `Bearer ${g.token}` },
-    });
-    expect(dl.status).toBe(200);
   });
 
   it('collects only the orphans among several files and groups', async () => {
