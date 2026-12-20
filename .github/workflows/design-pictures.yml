@@ -6,8 +6,9 @@ name: Design pictures
 # When a picture changed, it opens a pull request into main with the new ones, and always uploads
 # them as the `design-pictures` artifact for review. Run it by hand (Actions, Design pictures, Run
 # workflow); the Release workflow runs it beside its checks. A pull request opened with this
-# workflow's token starts no check run, and main requires checks: close and reopen it once to
-# start them (claude/reviews/required-checks.md). Developer guide, section 11.
+# workflow's token starts no pull_request run, so the workflow starts main's required checks on
+# the pictures branch itself and turns on auto-merge (claude/reviews/required-checks.md).
+# Developer guide, section 11.
 
 on:
   workflow_dispatch:
@@ -25,14 +26,15 @@ jobs:
   pictures:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # pushes the pictures branch
+      contents: write # pushes the pictures branch, merges the pictures pull request
       pull-requests: write # opens the pictures pull request
+      actions: write # starts the required checks on the pictures branch
     steps:
       # No token in the checkout: the install and the picture steps run dependency code. Only the
       # last step gets the token, to push the pictures branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.label && 'main' || github.ref }}
+          ref: ${{ inputs.label && github.sha || github.ref }}
           persist-credentials: false
 
       - uses: ./.github/actions/setup
@@ -92,13 +94,27 @@ jobs:
           # The release runs this beside its checks, so a failed release run again with the same
           # version takes the pictures again: the branch is replaced and its open pull request kept.
           git push --force origin "$branch"
-          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$branch" --jq '.[0].html_url // empty')
-          if [ -n "$open" ]; then
-            echo "Pictures pull request (updated): $open" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$branch" --jq '.[0].html_url // empty')
+          if [ -n "$url" ]; then
+            echo "Pictures pull request (updated): $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" \
+              -f title="$title" \
+              -f head="$branch" -f base=main -F draft="$FAILED" \
+              -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, the shared parts and the boards), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`, \`pnpm design:boards\`). Pictures only. The workflow that opened it starts main's required checks on its branch and asks GitHub to merge it once they pass.$note" \
+              --jq .html_url)
+            echo "Pictures pull request: $url" >> "$GITHUB_STEP_SUMMARY"
           fi
-          gh api "repos/$GITHUB_REPOSITORY/pulls" \
-            -f title="$title" \
-            -f head="$branch" -f base=main -F draft="$FAILED" \
-            -f body="The design pictures in docs/design (app pictures for the README, user guide and board vs app page, the shared parts and the boards), taken again from $REF (\`pnpm design:docs\`, \`pnpm design:parts\`, \`pnpm design:boards\`). Pictures only. A pull request opened by a workflow starts no checks: close and reopen it once to start the checks that main requires.$note" \
-            --jq '"Pictures pull request: " + .html_url' >> "$GITHUB_STEP_SUMMARY"
+          [ "$FAILED" = true ] && exit 0
+          # A pull request opened with this workflow's token starts no pull_request run, so the
+          # required checks (claude/reviews/required-checks.md) are started by hand on the branch.
+          # Their check runs land on the branch's commit, which is the pull request's head.
+          for workflow in ci.yml database.yml mutation-changed.yml codeql.yml; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/dispatches" -f ref="$branch"
+          done
+          # Merges by itself once those checks pass. Needs "Allow auto-merge" in the repository
+          # settings; without it the pull request waits for a person, with its checks already run.
+          if ! gh api graphql -f id="$(gh api "repos/$GITHUB_REPOSITORY/pulls/${url##*/}" --jq .node_id)" \
+            -f query='mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }' >/dev/null; then
+            echo "::warning::Auto-merge is off for this repository, so $url waits for a person to merge it (its checks are running)."
+          fi

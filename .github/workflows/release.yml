@@ -440,6 +440,7 @@ jobs:
     permissions:
       contents: write # pushes the pictures branch
       pull-requests: write # opens the pictures pull request
+      actions: write # starts the required checks on the pictures branch
     uses: ./.github/workflows/design-pictures.yml
     with:
       label: ${{ needs.version.outputs.tag }}
