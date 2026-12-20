@@ -303,6 +303,7 @@ const eager = {
     summaries: { title: 'Summaries' },
     more: {
       dataHeading: 'Data',
+      youHeading: 'You',
       yourDataSub: 'Backup, restore, import, spreadsheets',
       accessHeading: 'Access',
       recurringActive: (active: number) => `${active} active`,
