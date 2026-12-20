@@ -392,8 +392,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>13.2%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>13.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>13.2%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>13.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
 </table>
 
 ### scan-scanned

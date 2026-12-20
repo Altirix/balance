@@ -129,7 +129,6 @@
   border-radius: var(--radius-lg);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -168,7 +167,6 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-lg);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -328,7 +326,6 @@
   border: 0;
   background: transparent;
   color: var(--color-text);
-  font-family: var(--font-mono);
   font-size: var(--text-body);
   text-align: end;
 }
@@ -378,7 +375,6 @@
   border: 0;
   background: transparent;
   color: var(--color-text);
-  font-family: var(--font-mono);
   font-size: var(--text-md);
   text-align: center;
   outline: none;
@@ -413,7 +409,6 @@
   justify-content: space-between;
   gap: var(--space-3);
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 700;
 }
@@ -503,7 +498,6 @@ li:not(:first-child) > .add-row {
 
 .link-row__value {
   flex: none;
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 

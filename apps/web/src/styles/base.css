@@ -13,21 +13,22 @@ body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-sans);
+  font-family: var(--font);
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  /* Only the shipped faces: no faux bold or faux italic. Maple Mono has an italic face; Inter
-     does not. */
+  /* Only the shipped faces: no faux bold or faux italic. */
   font-synthesis: none;
 }
 
-/* Controls take the text's font family: without this, the browser draws buttons, fields and the
-   file picker's button in its own system font (Arial on most systems). Only the family: sizes and
-   line heights stay as each control's own styles set them. */
+/* Controls and code take the text's font family: without this, the browser draws buttons, fields
+   and the file picker's button in its own system font (Arial on most systems), and code in its
+   monospace. Only the family: sizes and line heights stay as each control's own styles set them. */
 button,
 input,
 select,
 textarea,
+code,
+kbd,
 ::file-selector-button {
   font-family: inherit;
 }
@@ -66,7 +67,6 @@ h1,
 h2,
 h3 {
   margin: 0 0 var(--space-3);
-  font-family: var(--font-mono);
   font-weight: 500;
   line-height: var(--leading-tight);
 }
@@ -105,7 +105,6 @@ a:hover {
 
 /* Amounts and numbers: Maple Mono with figures of one width. */
 .amount {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

@@ -40,7 +40,6 @@
   justify-content: center;
   gap: var(--space-5);
   margin-top: var(--space-6);
-  font-family: var(--font-mono);
   font-size: var(--text-label);
 }
 

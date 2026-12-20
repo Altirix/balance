@@ -156,7 +156,6 @@
 
 /* "Read twice?": the figures now, without the copy and on the receipt, then the two choices. */
 .twice-row__value {
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 

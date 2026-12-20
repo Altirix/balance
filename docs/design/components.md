@@ -1018,7 +1018,6 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 | `title` | `string` |  |
 | `closeLabel` | `string` |  |
 | `name?` | `string` | What the step is about, in a card: a name, a line under it, and an amount on the right. |
-| `mono?` | `boolean` | The name in mono, as a code or a pair ("Ana → Ben"). |
 | `meta?` | `string` |  |
 | `amount?` | `string` |  |
 | `children` | `ReactNode` | What happens, and what stays. |

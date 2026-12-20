@@ -63,7 +63,6 @@
   min-height: var(--size-touch);
   margin: 0;
   color: inherit;
-  font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 500;
   line-height: var(--leading-tight);
@@ -203,7 +202,6 @@ a.app-brand:hover {
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
-  font-family: var(--font-sans);
   font-weight: 600;
   line-height: var(--leading-tight);
   text-align: center;
@@ -398,7 +396,6 @@ a.app-brand:hover {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 500;
   line-height: var(--leading-tight);
@@ -432,7 +429,6 @@ a.app-brand:hover {
   min-height: var(--size-touch);
   padding-inline-start: var(--space-3);
   color: inherit;
-  font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 500;
   text-decoration: none;
@@ -524,7 +520,6 @@ a.app-brand:hover {
 
 .more-group__name {
   margin: 0;
-  font-family: var(--font-mono);
   font-weight: 500;
   overflow-wrap: break-word;
 }
@@ -951,7 +946,6 @@ a.more__row--danger[aria-current='true'] {
 
 .empty-state__title {
   margin: var(--space-4) 0 0;
-  font-family: var(--font-mono);
   font-size: var(--text-title);
 }
 
@@ -1023,7 +1017,6 @@ a.more__row--danger[aria-current='true'] {
 .status-page__code {
   margin: var(--space-4) 0 0;
   color: var(--color-accent-soft-border);
-  font-family: var(--font-mono);
   font-size: 4.5rem;
   font-weight: 700;
   line-height: normal;
@@ -1193,7 +1186,6 @@ details[open] > summary::after {
   border-radius: 50%;
   background: var(--color-avatar-0-bg);
   color: var(--color-avatar-0-text);
-  font-family: var(--font-mono);
   font-size: var(--text-body);
   font-weight: 700;
 }

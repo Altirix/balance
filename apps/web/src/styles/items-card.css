@@ -26,7 +26,6 @@
 }
 
 .items-card__open-line {
-  font-family: var(--font-mono);
   font-size: var(--text-2xs);
 }
 

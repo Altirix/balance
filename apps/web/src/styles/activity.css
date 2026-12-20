@@ -69,7 +69,6 @@
   border-radius: 50%;
   background: var(--color-sunken);
   color: var(--color-text-soft);
-  font-family: var(--font-mono);
   font-weight: 700;
 }
 
@@ -273,7 +272,6 @@
 .deleted-item__note .deleted-item__by {
   margin-top: var(--space-1);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 

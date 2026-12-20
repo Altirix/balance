@@ -85,7 +85,6 @@
 .zoom-view__counter {
   min-width: 7rem;
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-label);
   text-align: center;
 }

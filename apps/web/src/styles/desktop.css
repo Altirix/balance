@@ -115,7 +115,6 @@
   min-height: var(--size-touch);
   padding-inline: var(--space-4);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-decoration: none;
 }

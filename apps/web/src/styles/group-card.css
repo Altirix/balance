@@ -32,7 +32,6 @@
 
 .group-card__stats dd {
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-title);
   font-weight: 600;
 }

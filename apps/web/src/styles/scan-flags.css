@@ -19,7 +19,6 @@
 }
 
 .ghost-line__price {
-  font-family: var(--font-mono);
   font-weight: 500;
 }
 

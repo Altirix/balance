@@ -112,7 +112,6 @@
 
 .items-view__price {
   min-width: 52px;
-  font-family: var(--font-mono);
   font-weight: 500;
   text-align: end;
 }

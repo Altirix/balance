@@ -13,7 +13,6 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-0-5);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -65,7 +64,6 @@
 .transfers__route {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   overflow-wrap: break-word;
 }
@@ -79,7 +77,6 @@
   gap: var(--space-2);
   min-height: 40px;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 

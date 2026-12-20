@@ -58,11 +58,11 @@
     },
     "scan-receipt.dark": {
       "max": 16,
-      "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
+      "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset."
     },
     "scan-receipt.light": {
       "max": 16,
-      "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
+      "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset."
     },
     "scan-who-big-sheet.dark": {
       "max": 5,

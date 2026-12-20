@@ -32,7 +32,6 @@
   padding-inline: var(--space-4);
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-decoration: none;
 }
@@ -66,7 +65,6 @@
 .landing__lead {
   margin: var(--space-3) 0 0;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   line-height: var(--leading-body);
 }
 
@@ -190,7 +188,6 @@
   border-radius: var(--radius-row);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
-  font-family: var(--font-mono);
   font-weight: 500;
 }
 
@@ -369,7 +366,6 @@
 }
 
 .landing-example__name {
-  font-family: var(--font-mono);
   font-weight: 500;
 }
 

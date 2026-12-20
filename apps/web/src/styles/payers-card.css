@@ -31,7 +31,6 @@
   margin-left: auto;
   margin-right: 34px;
   padding-right: var(--space-3);
-  font-family: var(--font-mono);
   font-weight: 600;
   text-align: right;
 }

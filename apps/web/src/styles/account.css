@@ -22,7 +22,6 @@
 
 /* The code in an approve row: mono and bold, to compare with the other screen. */
 .account-match__code {
-  font-family: var(--font-mono);
   font-weight: 700;
   letter-spacing: 0.05em;
 }
@@ -30,7 +29,6 @@
 /* The code under the QR: big, to read and type from the other screen. */
 .account-code__code {
   margin: var(--space-4) 0 0;
-  font-family: var(--font-mono);
   font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -79,7 +77,6 @@
 }
 
 .recovery-code {
-  font-family: var(--font-mono);
   letter-spacing: 0.05em;
   overflow-wrap: anywhere;
 }

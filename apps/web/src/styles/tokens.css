@@ -4,15 +4,10 @@
 :root {
   color-scheme: light;
 
-  /* Inter for reading (body, buttons, tab labels); Maple Mono for amounts, numbers, labels,
-     titles and navigation. Both are self-hosted (styles/fonts.css) and cover Latin only, so
-     other scripts (Arabic, Hebrew, Greek, Cyrillic, CJK) fall back to the system fonts. Maple Mono
-     backs Inter up for the few signs Inter lacks (the ▾ and ▴ carets), so they never fall back to
-     a system font either (e2e support/painted-fonts.ts checks every design screen). */
-  --font-sans:
-    'Inter', 'Maple Mono', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans', sans-serif;
-  --font-mono:
+  /* Maple Mono for every text in the app, self-hosted (styles/fonts.css). It covers Latin only,
+     so other scripts (Arabic, Hebrew, Greek, Cyrillic, CJK) fall back to the system fonts (e2e
+     support/painted-fonts.ts checks every design screen draws only the shipped faces). */
+  --font:
     'Maple Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono',
     monospace;
 

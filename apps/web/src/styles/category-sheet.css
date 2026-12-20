@@ -107,7 +107,6 @@
   border-radius: var(--radius-sm);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
-  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   font-weight: 500;
   text-transform: uppercase;
