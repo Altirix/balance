@@ -54,7 +54,10 @@
     {
       "name": "shared-ui",
       "owner": "integration",
-      "globs": ["apps/web/src/{components,styles,i18n,design,assets}/**"]
+      "globs": [
+        "apps/web/src/{components,styles,i18n,design,assets}/**",
+        "apps/web/src/features/day-list.ts"
+      ]
     },
     {
       "name": "schema",
