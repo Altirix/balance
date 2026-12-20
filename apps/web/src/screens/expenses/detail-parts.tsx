@@ -19,7 +19,6 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { RatePair } from '../../components/form/RatePair';
-import { Panel } from '../../components/Panel';
 import '../../styles/badge.css';
 import '../../styles/card.css';
 
@@ -179,7 +178,7 @@ export function Rows(props: {
   return (
     <section className="card-section">
       <SectionLabel>{props.title}</SectionLabel>
-      <Panel as="ul" look="rows" className="card__rows detail-shares">
+      <ul className="plain-list card__rows detail-shares">
         {props.rows.map((row) => (
           <li key={row.id} className="card__row">
             <span className="card__who">
@@ -189,7 +188,7 @@ export function Rows(props: {
             <span className="detail-shares__amount">{row.amount}</span>
           </li>
         ))}
-      </Panel>
+      </ul>
     </section>
   );
 }

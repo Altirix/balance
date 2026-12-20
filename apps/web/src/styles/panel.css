@@ -13,8 +13,3 @@
 .panel--plain {
   background: none;
 }
-
-/* Lines that bring their own room above and below (an expense's shares). */
-.panel--rows {
-  padding-block: 0;
-}

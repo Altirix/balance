@@ -1,4 +1,6 @@
+import { PROVIDERS } from '@balance/core';
 import type { PaymentHandle, PaymentProvider } from '@balance/schema';
+import { CategoryTile } from './CategoryTile';
 import { t } from '../i18n';
 
 /**
@@ -18,4 +20,10 @@ export function HandleLabel(props: {
       <span className="split-line__kind"> · {kind}</span>
     </>
   );
+}
+
+/** The tile of a payment detail's row: a phone for an app link (Monzo, PayPal), else a bank. */
+export function HandleTile({ provider }: { provider: PaymentProvider }) {
+  const icon = PROVIDERS[provider].kind === 'link' ? 'smartphone' : 'landmark';
+  return <CategoryTile visual={{ tone: 'group', icon }} />;
 }

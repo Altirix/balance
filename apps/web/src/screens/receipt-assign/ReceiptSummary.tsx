@@ -10,7 +10,6 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon } from '../../components/icons';
-import { Panel } from '../../components/Panel';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
@@ -55,7 +54,7 @@ export function ReceiptSummary(props: {
           {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
         </Notice>
       ) : null}
-      <Panel as="ul" look="rows" className="card__rows detail-shares" aria-label={d.itemsHeading}>
+      <ul className="plain-list card__rows detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
           <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
             <span className="card__who">{line.label}</span>
@@ -81,7 +80,7 @@ export function ReceiptSummary(props: {
             <span>{r.text}</span>
           </li>
         ))}
-      </Panel>
+      </ul>
       <StoredReceiptViewer
         pictures={stored.pictures}
         tops={stored.tops}
@@ -95,7 +94,7 @@ export function ReceiptSummary(props: {
       {open && view !== null ? (
         <>
           <h2>{d.totalsOpenHeading}</h2>
-          <Panel as="ul" look="rows" className="card__rows detail-shares">
+          <ul className="plain-list card__rows detail-shares">
             {view.members
               .filter((m) => m.total !== 0)
               .map((m) => (
@@ -119,7 +118,7 @@ export function ReceiptSummary(props: {
               <span>{d.receiptTotal}</span>
               <span>{money(view.receipt.total)}</span>
             </li>
-          </Panel>
+          </ul>
         </>
       ) : null}
     </>

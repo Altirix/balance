@@ -3,7 +3,7 @@ import { readUkBank, ukBankText } from '@balance/core';
 import type { PaymentHandle } from '@balance/schema';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
-import { ActionRow, OpenRow, Rows } from '../../components/Card';
+import { ActionRow, List, OpenRow, PlainRows, Rows, SectionLabel } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AmountField } from '../../components/form/AmountField';
 import {
@@ -12,7 +12,7 @@ import {
   type PaymentForm,
 } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
-import { HandleLabel } from '../../components/HandleLabel';
+import { HandleLabel, HandleTile } from '../../components/HandleLabel';
 import { CopyIcon, Icon, type IconProps } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
@@ -147,8 +147,8 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           />
         </div>
       </Panel>
-      <Panel as="section" aria-labelledby="pay-ways-title" className="stack">
-        <h2 id="pay-ways-title">{s.waysTitle(view.nameOf(to))}</h2>
+      <section aria-labelledby="pay-ways-title" className="stack">
+        <SectionLabel id="pay-ways-title">{s.waysTitle(view.nameOf(to))}</SectionLabel>
         {handles.length > 0 ? (
           <ChangeNotice g={g} payeeId={to} change={change ?? null} />
         ) : (
@@ -162,7 +162,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           />
         ) : null}
         {visit.opened ? <p className="field__hint">{s.afterOpen}</p> : null}
-      </Panel>
+      </section>
       {visit.asking ? (
         <PayPrompt
           form={form}
@@ -308,22 +308,38 @@ function PayWays(props: {
   onOpen: () => void;
 }) {
   const [open, setOpen] = useState<PayItem | null>(null);
+  const rows = (items: readonly PayItem[]) => (
+    <Rows>
+      {items.map((item) => (
+        <WayRow
+          key={handleKey(item.handle)}
+          item={item}
+          currency={props.currency}
+          onOpen={props.onOpen}
+          onCopy={() => setOpen(item)}
+        />
+      ))}
+    </Rows>
+  );
+  // The suggested way under its own name, the rest under Other ways (20 Dec pick B).
+  const first = props.items.filter((item) => item.handle === props.suggested);
+  const rest = props.items.filter((item) => item.handle !== props.suggested);
   return (
     <>
-      <div className="split-card">
-        <Rows>
-          {props.items.map((item) => (
-            <WayRow
-              key={handleKey(item.handle)}
-              item={item}
-              suggested={item.handle === props.suggested}
-              currency={props.currency}
-              onOpen={props.onOpen}
-              onCopy={() => setOpen(item)}
-            />
-          ))}
-        </Rows>
-      </div>
+      {first.length === 0 ? (
+        <PlainRows>{rows(rest)}</PlainRows>
+      ) : (
+        <>
+          <List id="pay-suggested" title={t.common.suggested}>
+            {rows(first)}
+          </List>
+          {rest.length === 0 ? null : (
+            <List id="pay-other" title={s.otherWays}>
+              {rows(rest)}
+            </List>
+          )}
+        </>
+      )}
       {open === null ? null : (
         <CopySheet item={open} iban={props.iban} onClose={() => setOpen(null)} />
       )}
@@ -333,22 +349,18 @@ function PayWays(props: {
 
 function WayRow(props: {
   item: PayItem;
-  suggested: boolean;
   currency: string;
   onOpen: () => void;
   onCopy: () => void;
 }) {
   const { handle, option } = props.item;
   const name = t.pay.providers[handle.provider];
-  // The tag stays whole; the name and kind give way.
   const label = (
-    <span className="pay-way__title">
-      <span className="pay-way__name">
-        <HandleLabel handle={handle} kinds={t.pay.providers} />
-      </span>
-      {props.suggested ? <span className="badge badge--accent">{t.common.suggested}</span> : null}
+    <span className="pay-way__name">
+      <HandleLabel handle={handle} kinds={t.pay.providers} />
     </span>
   );
+  const lead = <HandleTile provider={handle.provider} />;
   if (!option.ok) {
     const r = s.refusal;
     const why =
@@ -357,7 +369,7 @@ function WayRow(props: {
         : option.reason === 'handle_invalid'
           ? r.handle_invalid(name)
           : r[option.reason];
-    return <OpenRow label={label} sub={why} disabled />;
+    return <OpenRow lead={lead} label={label} sub={why} disabled />;
   }
   // The account, the IBAN in groups of four, or the details.
   const value = (
@@ -365,7 +377,8 @@ function WayRow(props: {
       {option.kind === 'copy' && option.field === 'iban' ? option.value : shownValue(handle)}
     </span>
   );
-  if (option.kind !== 'link') return <OpenRow label={label} sub={value} onClick={props.onCopy} />;
+  if (option.kind !== 'link')
+    return <OpenRow lead={lead} label={label} sub={value} onClick={props.onCopy} />;
   return (
     <li className="split-line">
       <a
@@ -376,6 +389,7 @@ function WayRow(props: {
         aria-label={s.open(handle.label ?? name)}
         onClick={props.onOpen}
       >
+        {lead}
         <span className="split-line__who">
           <span className="split-line__name">{label}</span>
           <span className="split-line__sub">{value}</span>

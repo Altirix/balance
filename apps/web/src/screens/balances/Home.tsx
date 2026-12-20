@@ -4,7 +4,7 @@ import { partOnUse } from '../../app/lazy';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BalanceRow } from '../../components/BalanceRow';
-import { Card, Rows } from '../../components/Card';
+import { List, Rows } from '../../components/Card';
 import { GreetingHero } from '../../components/GreetingHero';
 import { HeaderButton } from '../../components/HeaderButton';
 import { ScreenBar, Side } from '../../components/HeaderSlot';
@@ -218,7 +218,7 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
   const state = { owed: s.isOwed, owes: s.owes, settled: s.settled };
   return (
     <>
-      <Card id="balances-title" title={t.common.balances}>
+      <List id="balances-title" title={t.common.balances}>
         <Rows>
           {(big && !all ? ordered.slice(0, SHOWN_ROWS) : ordered).map((row) => (
             <BalanceRow
@@ -233,7 +233,7 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
             />
           ))}
         </Rows>
-      </Card>
+      </List>
       {big ? (
         <button
           type="button"
