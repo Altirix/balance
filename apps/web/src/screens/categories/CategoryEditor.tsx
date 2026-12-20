@@ -56,7 +56,8 @@ interface CategoryEditorProps {
   budgets: MonthBudgets;
   editing: Editing;
   /** The editor closes with this notice; `id` is the saved category's (none after a delete). */
-  onDone: (notice: string, deleted: boolean, id?: string) => void;
+  /** `parent`: for an edit, the saved parent (null at the top level), to return to its page. */
+  onDone: (notice: string, deleted: boolean, id?: string, parent?: string | null) => void;
 }
 
 /**
@@ -98,7 +99,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
     if (problem.name !== null) return NAME_ID;
     return async () => {
       const done = await persist(who, own, ids, draft, pending);
-      onDone(done.notice, false, done.id);
+      onDone(done.notice, false, done.id, done.parent);
     };
   });
   const { attempted } = saving;
@@ -250,14 +251,14 @@ async function persist(
   ids: { top: string; sub: string },
   draft: Draft,
   pending: number | null,
-): Promise<{ notice: string; id: string }> {
+): Promise<{ notice: string; id: string; parent?: string | null }> {
   const c = t.categories;
   const icon = categoryIconValue(draft.icon);
   const name = normalizeLabel(draft.name);
   const inside = (parent: string) => (parent === '' ? {} : { parent_id: CategoryId.parse(parent) });
   if (own !== null) {
     await updateCategory(who, own, { name, icon, ...inside(draft.parent) });
-    return { notice: c.saved(name), id: own.id };
+    return { notice: c.saved(name), id: own.id, parent: draft.parent === '' ? null : draft.parent };
   }
   let parent = draft.parent;
   if (draft.top !== '') {

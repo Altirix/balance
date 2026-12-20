@@ -35,13 +35,13 @@ export class PresetInvalidError extends Error {
 type PresetEvent = 'created' | 'updated' | 'deleted';
 
 /** Queues a preset event; a new or edited preset is checked against the members of the group. */
-function queuePreset(
+async function queuePreset(
   who: Who,
   { id, version }: { id: string; version: number },
   type: PresetEvent,
   payload: PresetCreatedPayload | null,
-) {
-  return queueEvents(who, (state) => {
+): Promise<void> {
+  await queueEvents(who, (state) => {
     const [issue] =
       payload === null ? [] : validatePreset(payload, { memberIds: Object.keys(state.members) });
     if (issue !== undefined) throw new PresetInvalidError(issue);
