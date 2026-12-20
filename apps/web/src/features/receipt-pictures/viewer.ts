@@ -31,18 +31,19 @@ export function clampView(view: ViewBox, content: { width: number; height: numbe
   return { x, y, w, h };
 }
 
-/** Above 1: closer, about the centre. */
+/** Above 1: closer, about `at` (content units; the centre when left out), which stays put. */
 export function zoomView(
   view: ViewBox,
   content: { width: number; height: number },
   factor: number,
+  at: { x: number; y: number } = { x: view.x + view.w / 2, y: view.y + view.h / 2 },
 ): ViewBox {
   if (!(factor > 0)) return view;
-  const cx = view.x + view.w / 2;
-  const cy = view.y + view.h / 2;
   const w = view.w / factor;
   const h = view.h / factor;
-  return clampView({ x: cx - w / 2, y: cy - h / 2, w, h }, content);
+  const x = at.x - (at.x - view.x) / factor;
+  const y = at.y - (at.y - view.y) / factor;
+  return clampView({ x, y, w, h }, content);
 }
 
 export function panView(
@@ -56,7 +57,6 @@ export function panView(
 
 export const JOINED_WIDTH = 1000;
 export const ZOOM_STEP = 1.5;
-export const WHEEL_ZOOM_STEP = 1.25;
 
 export function boxRect(
   box: NormBox,

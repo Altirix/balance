@@ -4298,24 +4298,6 @@
    "x": 1400,
    "y": 14400
   },
-  "ExpensePhotosZoom.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "expensedetail",
-   "title": "Bill PDF full screen to zoom (Enlarge)",
-   "w": 390,
-   "x": 0,
-   "y": 5000
-  },
-  "ExpensePhotosZoomDark.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "page": "expensedetail",
-   "title": "Bill PDF full screen to zoom (dark)",
-   "w": 390,
-   "x": 470,
-   "y": 5000
-  },
   "DesktopExpensePhotos.dc.html": {
    "h": 1080,
    "is_interactive": true,
@@ -6554,8 +6536,6 @@
   "ExpenseDetailFilesDark.dc.html",
   "ExpensePhotosPdf.dc.html",
   "ExpensePhotosPdfDark.dc.html",
-  "ExpensePhotosZoom.dc.html",
-  "ExpensePhotosZoomDark.dc.html",
   "DesktopExpensePhotos.dc.html",
   "DesktopExpensePhotosDark.dc.html",
   "SettingsPinSet.dc.html",

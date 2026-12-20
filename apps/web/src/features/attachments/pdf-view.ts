@@ -1,6 +1,5 @@
 import { createStore } from '../../state/store';
 import type { PdfDocument } from '../scan/pdf/read';
-import type { PageLine } from './pdf-lines';
 
 // The pages of a PDF attachment as pictures. pdf.js is set up as for a scanned receipt (no
 // scripting, forms or fonts; a canvas only) and loaded at the first PDF. Drawn pages are kept a
@@ -21,7 +20,7 @@ export const PDF_SHEET_SIZE: PdfDrawSize = {
   maxPixels: PDF_VIEW_MAX_PIXELS,
 };
 
-/** The full-screen view: twice the sheet's width, under the iOS canvas limit (16.7M pixels). */
+/** The Photos sheet zoomed in: twice the sheet's width, under the iOS canvas limit (16.7M pixels). */
 export const PDF_ZOOM_SIZE: PdfDrawSize = { width: 1800, maxPixels: 6_000_000 };
 
 /** Drawn pages kept in memory, the least recently used let go first. */
@@ -31,8 +30,6 @@ export interface PdfPagePicture {
   readonly picture: Blob;
   readonly width: number;
   readonly height: number;
-  /** Printed lines from the text layer, as shares of the page; none on a scanned page. */
-  readonly lines: readonly PageLine[];
   readonly pages: number;
 }
 
@@ -84,9 +81,7 @@ async function draw(
     });
     const width = Math.max(1, Math.round(view.width));
     const height = Math.max(1, Math.round(view.height));
-    const { pageLines } = await import('./pdf-lines');
-    const lines = pageLines(page.items, view.transform, width, height);
-    return { picture, width, height, lines, pages: doc.pageCount };
+    return { picture, width, height, pages: doc.pageCount };
   } finally {
     await doc.close();
   }

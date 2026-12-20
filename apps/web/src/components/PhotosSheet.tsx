@@ -41,8 +41,8 @@ interface PhotosSheetProps {
   /** Leave out to show the photos only (the demo group). */
   edit?: Edit;
   /**
-   * Opens the page full screen to zoom: a tap on it or the Enlarge button over it. Left out
-   * while there is no picture to enlarge.
+   * Opens the page in the receipt viewer (the scan): a tap on it or the Enlarge button over it.
+   * Left out where the page zooms in place (an expense's photos) or there is nothing to enlarge.
    */
   onEnlarge?: (() => void) | undefined;
   onClose: () => void;
@@ -50,8 +50,8 @@ interface PhotosSheetProps {
 
 /**
  * The Photos sheet (boards ExpensePhotos, ScanItemsPhotos): one photo per page, "‹ 1 of 2 ›",
- * a swipe or the arrow keys to turn, a tap or the Enlarge button (top right) to open it full
- * screen, then Retake photo N, Remove and Add a photo. On a phone it
+ * a swipe or the arrow keys to turn (an expense's page zooms in place, the scan's has Enlarge),
+ * then Retake photo N, Remove and Add a photo. On a phone it
  * closes with a swipe down or the backdrop, so the × is kept for screen readers only.
  */
 export function PhotosSheet(props: PhotosSheetProps) {
@@ -100,7 +100,7 @@ export function PhotosSheet(props: PhotosSheetProps) {
         onPointerUp={(event) => {
           const moved = event.clientX - (swipeFrom.current ?? event.clientX);
           swipeFrom.current = null;
-          // A finger held for the magnifier is not a swipe.
+          // A drag the page handled itself (a pan while zoomed in) is not a swipe.
           swiped.current = !event.defaultPrevented && Math.abs(moved) >= SWIPE_PX;
           if (swiped.current) turn(moved > 0 ? -1 : 1);
         }}

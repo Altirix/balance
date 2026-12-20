@@ -1,7 +1,5 @@
 import { PlusIcon } from '../../components/icons';
 import {
-  lazy,
-  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -12,7 +10,6 @@ import {
   type RefObject,
 } from 'react';
 import { PhotosSheet } from '../../components/PhotosSheet';
-import { preloaded } from '../../app/lazy';
 import { usePdfPageCount } from '../../features/attachments/pdf-view';
 import { SectionLabel } from '../../components/Card';
 import type { ProjectionState } from '@balance/core';
@@ -28,7 +25,7 @@ import {
   useOwnerPhotoRows,
 } from '../../features/attachments/stored';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
-import { loadLazyCopy, t } from '../../i18n';
+import { t } from '../../i18n';
 import { isPdf, photoItems, type Item } from './usePhotoFile';
 import { PhotoPage, RemoveConfirm } from './PhotoPage';
 import { PhotoCard } from './PhotoCard';
@@ -36,15 +33,6 @@ import { Notice } from '../../components/Notice';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
-
-// Loads with the receipt viewer's copy, and after the first load so it opens offline too.
-const ZoomPage = lazy(
-  preloaded(() =>
-    loadLazyCopy()
-      .then(() => import('./ZoomPage'))
-      .then((m) => ({ default: m.ZoomPage })),
-  ),
-);
 
 type OwnerType = AttachmentAddedPayload['owner_type'];
 
@@ -315,7 +303,6 @@ function OpenPhotos(props: {
   const [at, setAt] = useState<PdfAt | null>(null);
   const id = item?.photo.id ?? '';
   const here = { id, page: at?.id === id ? at.page : 0, pages: usePdfPageCount(id) ?? 1 };
-  const [zoomed, setZoomed] = useState(false);
   if (item === undefined) return null;
   const pdf = isPdf(item);
   const back = (pdf && here.page > 0) || index > 0;
@@ -328,7 +315,7 @@ function OpenPhotos(props: {
   const pager = pdf
     ? { counter: a.pdf.page(here.page + 1, here.pages), back, forward, onTurn }
     : undefined;
-  const sheet = (
+  return (
     <PhotosSheet
       count={items.length}
       index={index}
@@ -337,35 +324,10 @@ function OpenPhotos(props: {
       confirm={props.confirming ? props.confirm : undefined}
       notice={props.notice}
       edit={props.edit}
-      onEnlarge={() => setZoomed(true)}
       onClose={() => onView(null)}
     >
       <PhotoPage key={id} item={item} page={here.page} />
     </PhotosSheet>
-  );
-  // Full screen over the sheet, which stays open below with the same page.
-  return (
-    <>
-      {sheet}
-      {zoomed ? (
-        <Suspense fallback={null}>
-          <ZoomPage
-            key={id}
-            item={item}
-            page={here.page}
-            pager={{
-              counter:
-                pager?.counter ??
-                (items.length > 1 ? a.viewer.counter(index + 1, items.length) : null),
-              back,
-              forward,
-              onTurn,
-            }}
-            onClose={() => setZoomed(false)}
-          />
-        </Suspense>
-      ) : null}
-    </>
   );
 }
 
