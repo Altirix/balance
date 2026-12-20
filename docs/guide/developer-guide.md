@@ -290,7 +290,7 @@ BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres p
 
 Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
 
-CI has three tiers, each with an aim and a limit. A run past its aim warns. A run past its limit fails, and every job of the tier has that limit as its `timeout-minutes`. The time counts from the run's start, waiting for runners included (`tools/ci/tier-time.sh`).
+CI has three tiers, each with an aim and a limit. Every job of a tier has the limit as its `timeout-minutes`, so a job that runs longer fails. At the end, `tools/ci/tier-time.sh` prints the run's time from its start and how long it waited for a free runner, and warns past the aim or the limit. That check never fails the run, because other pull requests can fill the runners.
 
 | Tier | Runs | Aim | Limit | What it checks |
 |---|---|---|---|---|

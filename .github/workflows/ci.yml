@@ -459,8 +459,8 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
 
-      # Tier 2 of 3 (docs/guide/developer-guide.md, section 10): aim 5 minutes, limit 15. Only on a
-      # pull request: nightly and release runs do more and are timed by their own tier.
+      # Tier 2 of 3 (docs/guide/developer-guide.md, section 10): aim 5 minutes, limit 15; warns only.
+      # Only on a pull request: nightly and release runs do more and are timed by their own tier.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ github.event_name == 'pull_request' }}
         with:
