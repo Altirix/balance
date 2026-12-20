@@ -20,3 +20,13 @@
 .check-line > .check-mark {
   flex: none;
 }
+
+/* A warning's mark is amber; inside a notice every mark takes the notice's colour, while the
+   notice's text keeps the normal colour (forms.css: contrast must not depend on the tint). */
+.check-mark[data-state='warn'] {
+  color: var(--color-warning);
+}
+
+.notice .check-mark {
+  color: var(--notice-color, currentcolor);
+}
