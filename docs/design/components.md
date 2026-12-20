@@ -935,7 +935,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `GroupName`
 
-[components/GroupName.tsx](../../apps/web/src/components/GroupName.tsx). 2 files: app, screens/balances.
+[components/GroupName.tsx](../../apps/web/src/components/GroupName.tsx). 3 files: app, screens/balances, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
