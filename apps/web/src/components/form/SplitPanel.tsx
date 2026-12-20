@@ -12,7 +12,7 @@ import {
 import type { MemberOption } from '../../features/expenses/data';
 import type { SplitDraft, SplitEdit, SplitEvaluation } from '../../features/expenses/split';
 import { t } from '../../i18n';
-import { absentLine } from './absent';
+import { AbsentWho } from './absent';
 import { AddChips, personChips } from './AddChips';
 
 import { FIELD_IDS } from './field-ids';
@@ -26,7 +26,6 @@ interface SplitPanelProps {
   /** Signed total of the expense, or null while the amount is not valid. */
   total: number | null;
   currency: string;
-  /** Members who can be in the split, in order. */
   members: readonly MemberOption[];
   /** Members not in the split, most often split with first. */
   addable: readonly MemberOption[];
@@ -119,14 +118,7 @@ export function SplitPanel(props: SplitPanelProps) {
             <ul aria-label={c.rows} className="split-card__rows">
               {rows.map((m) => (
                 <li key={m.id} className="split-line">
-                  <span className="split-line__who">
-                    <span className="split-line__name">{m.name}</span>
-                    {props.absent.has(m.id) ? (
-                      <span className="split-line__left">
-                        {absentLine(props.absent.get(m.id) ?? null)}
-                      </span>
-                    ) : null}
-                  </span>
+                  <AbsentWho name={m.name} id={m.id} absent={props.absent} />
                   <RowValue
                     split={split}
                     member={m}

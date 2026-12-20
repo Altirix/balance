@@ -16,7 +16,6 @@
     'Maple Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Noto Sans Mono',
     monospace;
 
-  /* Surfaces */
   --color-bg: #fafaf8;
   --color-surface: #ffffff;
   /* Icon buttons, inputs at rest, quiet fills. */
@@ -26,7 +25,6 @@
   /* Field borders and the border of a hovered secondary button. */
   --color-border-strong: #e3e1db;
 
-  /* Text */
   --color-text: #26252b;
   --color-text-muted: #66646e;
   /* Icons on plain tiles (board CategoryIcons, icon grid). */
@@ -51,7 +49,6 @@
   --color-header-bg: #ffffff;
   --color-on-header: #26252b;
 
-  /* Chips */
   --color-pill-bg: #f5f4f1;
   --color-pill-text: #26252b;
   --color-pill-dark-bg: #26252b;

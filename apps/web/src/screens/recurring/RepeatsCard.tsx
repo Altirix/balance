@@ -1,12 +1,11 @@
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
-import type { ProjectionState } from '@balance/core';
 import type { Frequency } from '@balance/schema';
 import { Card, Row, Rows, Tabs } from '../../components/Card';
 import { Dropdown } from '../../components/Dropdown';
-import type { RecurringDraft } from '../../features/recurring';
 import { t } from '../../i18n';
 import { DateRow } from '../../components/form/DetailsCard';
 import { SwitchRow } from '../../components/form/fields';
+import type { BillForm } from './AmountCard';
 
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
 /** The anchor's own day (''), then 1 to 31. */
@@ -19,29 +18,15 @@ export const REPEATS_IDS = {
   proRata: 'recurring-pro-rata',
 } as const;
 
-interface RepeatsCardProps {
-  draft: RecurringDraft;
-  today: string;
-  state: ProjectionState;
-  /** The end date is before the first date, or null. */
+/** "Repeats every" (sheet 01): Week / Month / Year, the first date, day of month, end, Pro-rata. */
+export function RepeatsCard(props: {
+  form: BillForm;
   endError: string | null;
-  /** A reason from core against the schedule or the split, or null. */
+  /** A reason from core against the schedule or the split. */
   ruleError: string | null;
-  onChange: (change: Partial<RecurringDraft>) => void;
-}
-
-/**
- * "Repeats every" of a recurring bill (sheet 01): Week / Month / Year, the first date, the day of
- * the month, the end, and Pro-rata. The dates open the app's date sheet.
- */
-export function RepeatsCard({
-  draft,
-  today,
-  state,
-  endError,
-  ruleError,
-  onChange,
-}: RepeatsCardProps) {
+}) {
+  const { endError, ruleError } = props;
+  const { draft, today, state, onChange } = props.form;
   const f = t.recurring.form;
   return (
     <>

@@ -84,10 +84,8 @@ interface RowProps {
   /** A mark of its own in place of the icon, such as a member's avatar. */
   lead?: ReactNode;
   label: ReactNode;
-  /** A short muted line under the label. */
   sub?: ReactNode;
   className?: string;
-  /** The value or control on the right. */
   children?: ReactNode;
 }
 
@@ -96,10 +94,7 @@ export function Row({ Icon, lead, label, sub, className, children }: RowProps) {
   return (
     <li className={className === undefined ? 'split-line' : `split-line ${className}`}>
       {lead ?? (Icon === undefined ? null : <Icon className="icon more__row-icon" />)}
-      <span className="split-line__who">
-        <span className="split-line__name">{label}</span>
-        {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
-      </span>
+      {whoLines(label, sub)}
       {children}
     </li>
   );
@@ -115,15 +110,22 @@ interface LinkRowProps {
   name?: string;
 }
 
+/** A row's label and its muted second line. */
+function whoLines(label: ReactNode, sub?: ReactNode) {
+  return (
+    <span className="split-line__who">
+      <span className="split-line__name">{label}</span>
+      {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
+    </span>
+  );
+}
+
 /** A row of a list in a card that opens the item (a preset, a recurring bill). */
 export function LinkRow({ to, label, sub, value, name }: LinkRowProps) {
   return (
     <li>
       <Link className="split-line link-row" to={to} aria-label={name}>
-        <span className="split-line__who">
-          <span className="split-line__name">{label}</span>
-          {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
-        </span>
+        {whoLines(label, sub)}
         {value === undefined ? null : <span className="link-row__value">{value}</span>}
         <ChevronRightIcon className="icon link-row__chevron" />
       </Link>
@@ -359,7 +361,6 @@ interface OpenRowProps {
   /** A link to this path; without it the row is a button. */
   to?: string;
   onClick?: () => void;
-  /** Shown muted and not usable. */
   disabled?: boolean;
   /** Shown before the ›, such as small pictures. */
   aside?: ReactNode;
@@ -369,10 +370,7 @@ interface OpenRowProps {
 export function OpenRow({ label, sub, to, onClick, disabled, aside }: OpenRowProps) {
   const body = (
     <>
-      <span className="split-line__who">
-        <span className="split-line__name">{label}</span>
-        {sub === undefined ? null : <span className="split-line__sub">{sub}</span>}
-      </span>
+      {whoLines(label, sub)}
       {aside}
       <ChevronRightIcon className="icon more__row-chevron" />
     </>
@@ -443,7 +441,6 @@ interface SelectRowProps<T extends string> {
   name: (option: T) => string;
   /** The select's own name when the visible label is not enough ("Match for Ana"). */
   selectLabel?: string;
-  /** Options shown but not choosable. */
   optionDisabled?: (option: T) => boolean;
   invalid?: boolean;
   disabled?: boolean;
@@ -522,13 +519,10 @@ interface TabsProps<T extends string> {
   label: string;
   options: readonly T[];
   value: T;
-  /** The words on each tab. */
   name: (option: T) => string;
-  /** Id of each tab button. */
   tabId: (option: T) => string;
   /** The tab that takes focus on Tab: the chosen one by default. */
   focusable?: T;
-  /** Id of the panel the tabs control. */
   controls: string;
   onChange: (option: T) => void;
 }

@@ -13,7 +13,6 @@ type PrintModel = ReturnType<typeof buildPrintModel>;
 
 const s = t.exportData.print;
 
-/** A date from the address, or null when it is missing or not a date. */
 function dateParam(value: string | null): string | null {
   if (value === null) return null;
   const parsed = IsoDate.safeParse(value);
@@ -80,7 +79,6 @@ export function PrintView() {
   );
 }
 
-/** The balances of every member. */
 function PrintBalances({ model }: { model: PrintModel }) {
   return (
     <section aria-labelledby="print-balances" className="print__block">
@@ -110,7 +108,6 @@ function PrintBalances({ model }: { model: PrintModel }) {
   );
 }
 
-/** Suggested transfers that settle every balance. */
 function PrintTransfers({ model }: { model: PrintModel }) {
   return (
     <section aria-labelledby="print-transfers" className="print__block">
@@ -128,7 +125,6 @@ function PrintTransfers({ model }: { model: PrintModel }) {
   );
 }
 
-/** The expenses of the period. */
 function PrintExpenses({ model }: { model: PrintModel }) {
   return (
     <section aria-labelledby="print-expenses" className="print__block">
@@ -179,7 +175,6 @@ function PrintExpenses({ model }: { model: PrintModel }) {
   );
 }
 
-/** The budgets, with the spending of a whole month. */
 function PrintBudgets({ model }: { model: PrintModel }) {
   return (
     <section aria-labelledby="print-budgets" className="print__block">
@@ -217,7 +212,6 @@ function PrintBudgets({ model }: { model: PrintModel }) {
   );
 }
 
-/** Totals by category, with their sum. */
 function PrintCategories({ model }: { model: PrintModel }) {
   return (
     <section aria-labelledby="print-categories" className="print__block">

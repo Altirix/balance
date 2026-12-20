@@ -5,21 +5,19 @@ import type { LineIconKey } from '../../components/category-icons';
 import '../../styles/icon-grid.css';
 
 interface IconGridProps {
-  /** The stored icon: a line icon key; anything else (none, an older emoji) picks nothing. */
+  /** A line icon key; anything else (none, an older emoji, gap 96) picks nothing. */
   value: string;
   onChange: (icon: string) => void;
-  /** The category's tone: the picked tile takes it. */
+  /** The category's tone, for the picked tile. */
   tone: string;
 }
+
+const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 /** "shopping-cart" read as words, for the radio's name. */
 const spoken = (key: LineIconKey) => key.replace(/-\d+$/, '').replaceAll('-', ' ');
 
-/**
- * The icon of a new or edited category (boards CategoryEdit, CategoryNew, gaps 53 and 100): 32
- * line icons as one radio group, 8 to a row. A category with an older emoji shows none picked (gap 96).
- * Arrow keys move and pick, as in any radio group.
- */
+/** The icon of a category (gaps 53, 100): line icons as one radio group; arrow keys move and pick. */
 export function IconGrid({ value, onChange, tone }: IconGridProps) {
   const tiles = useRef(new Map<string, HTMLButtonElement>());
   const choices: readonly string[] = PICKER_ICONS;
@@ -28,13 +26,7 @@ export function IconGrid({ value, onChange, tone }: IconGridProps) {
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const at = choices.indexOf(tabStop ?? '');
-    const step: Record<string, number> = {
-      ArrowRight: 1,
-      ArrowDown: 1,
-      ArrowLeft: -1,
-      ArrowUp: -1,
-    };
-    const move = step[event.key];
+    const move = STEPS[event.key];
     if (move === undefined) return;
     event.preventDefault();
     const next = choices[(at + move + choices.length) % choices.length];

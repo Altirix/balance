@@ -27,29 +27,25 @@ export const AMOUNT_IDS = {
   estimate: 'recurring-estimate',
 } as const;
 
-interface AmountCardProps {
+/** The bill form's draft, and the way to change it, as each card of the editor reads it. */
+export interface BillForm {
   draft: RecurringDraft;
   today: string;
   state: ProjectionState;
-  stepsError: StepsError | null;
-  /** The amount each run counts while the bill varies, and how many real bills give it. */
-  estimate: { amount: number | null; from: number };
   onChange: (change: Partial<RecurringDraft>) => void;
 }
 
-/**
- * "Amount" of a recurring bill (16 Dec, Steps + Varies): Same / Steps / Varies tabs. Steps lists
- * the amount from each date, newest first, with the first run last; Varies shows the estimate
- * each run counts until the real bill is put in.
- */
-export function AmountCard({
-  draft,
-  today,
-  state,
-  stepsError,
-  estimate,
-  onChange,
-}: AmountCardProps) {
+/** What each run counts while the bill varies, and how many real bills give it. */
+type Estimate = { amount: number | null; from: number };
+
+/** "Amount" of a recurring bill (16 Dec): Same / Steps / Varies tabs. */
+export function AmountCard(props: {
+  form: BillForm;
+  stepsError: StepsError | null;
+  estimate: Estimate;
+}) {
+  const { form, stepsError } = props;
+  const { draft, today, state, onChange } = form;
   const a = t.recurring.form.amount;
   const mode = draft.amountMode;
   // The step whose date sheet is open.
@@ -77,12 +73,8 @@ export function AmountCard({
           onChange={(amountMode) => onChange({ amountMode })}
         />
         <div id={AMOUNT_IDS.rows} role="tabpanel" aria-labelledby={`recurring-amount-${mode}`}>
-          {mode === 'steps' ? (
-            <StepRows draft={draft} today={today} onChange={onChange} onPickDate={setPicking} />
-          ) : null}
-          {mode === 'varies' ? (
-            <EstimateRows draft={draft} estimate={estimate} onChange={onChange} />
-          ) : null}
+          {mode === 'steps' ? <StepRows form={form} onPickDate={setPicking} /> : null}
+          {mode === 'varies' ? <EstimateRows form={form} estimate={props.estimate} /> : null}
         </div>
       </Card>
       {mode === 'varies' ? (
@@ -112,17 +104,10 @@ export function AmountCard({
   );
 }
 
-/**
- * Where the estimate of a varying bill comes from (16 Dec, Direct Debit bills): the last real bills,
- * or a set amount each run (the Direct Debit) that the real bill later trues up.
- */
-function EstimateRows(props: {
-  draft: RecurringDraft;
-  estimate: AmountCardProps['estimate'];
-  onChange: AmountCardProps['onChange'];
-}) {
+/** Where a varying bill's estimate comes from: the last real bills, or a set amount (Direct Debit). */
+function EstimateRows({ form, estimate }: { form: BillForm; estimate: Estimate }) {
   const a = t.recurring.form.amount;
-  const { draft, estimate } = props;
+  const { draft } = form;
   const sub =
     draft.estimateFrom === 'amount'
       ? a.estimateSet
@@ -138,7 +123,7 @@ function EstimateRows(props: {
         name={(s) => a.sources[s]}
         tabId={(s) => `recurring-estimate-${s}`}
         controls={AMOUNT_IDS.estimate}
-        onChange={(estimateFrom) => props.onChange({ estimateFrom })}
+        onChange={(estimateFrom) => form.onChange({ estimateFrom })}
       />
       <div
         id={AMOUNT_IDS.estimate}
@@ -157,20 +142,13 @@ function EstimateRows(props: {
   );
 }
 
-/** The steps with one changed, in date order. */
 function withStep(steps: readonly StepDraft[], index: number, change: Partial<StepDraft>) {
   return sortSteps(steps.map((s, i) => (i === index ? { ...s, ...change } : s)));
 }
 
 /** The steps, newest first, then the first run; the last row adds a step from today. */
-function StepRows(props: {
-  draft: RecurringDraft;
-  today: string;
-  onChange: (change: Partial<RecurringDraft>) => void;
-  /** Opens the date sheet of the step at `index`. */
-  onPickDate: (index: number) => void;
-}) {
-  const { draft, today, onChange } = props;
+function StepRows({ form, onPickDate }: { form: BillForm; onPickDate: (index: number) => void }) {
+  const { draft, today, onChange } = form;
   const a = t.recurring.form.amount;
   const now = currentStep(draft.steps, today);
   const setStep = (index: number, change: Partial<StepDraft>) =>
@@ -193,7 +171,7 @@ function StepRows(props: {
           sub={index === now ? a.now : undefined}
           currency={draft.currency}
           dayOf={dayOf}
-          onPickDate={() => props.onPickDate(index)}
+          onPickDate={() => onPickDate(index)}
           onAmount={(amount) => setStep(index, { amount })}
           onRemove={() => onChange({ steps: draft.steps.filter((_, i) => i !== index) })}
         />
@@ -216,20 +194,19 @@ function StepRows(props: {
 
 interface StepRowProps {
   id: string;
-  /** First run of the step, or '' while not picked. */
+  /** '' while not picked. */
   date: string;
   amount: string;
   sub?: string;
   currency: string;
-  /** The steps' dates, with the year on all of them or none. */
   dayOf: (isoDate: string) => string;
-  /** Opens the date sheet. Absent for the first run: its date is set under Repeats every. */
+  /** Absent for the first run: its date is set under Repeats every. */
   onPickDate?: () => void;
   onAmount: (amount: string) => void;
   onRemove?: () => void;
 }
 
-/** "From 19 Sep 2025" (a date button on a step) and the amount typed in place. */
+/** "From 19 Sep 2025" and the amount typed in place. */
 function StepRow(props: StepRowProps) {
   const a = t.recurring.form.amount;
   const day = props.date === '' ? '–' : props.dayOf(props.date);

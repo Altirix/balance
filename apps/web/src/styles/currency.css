@@ -11,7 +11,6 @@
   justify-content: space-between;
   gap: var(--space-2);
   text-align: left;
-  cursor: pointer;
   font-weight: 700;
 }
 
@@ -63,17 +62,14 @@
   cursor: pointer;
 }
 
-.currency-option[aria-selected='true'] {
+.currency-option[aria-selected='true'],
+.currency-option__code {
   font-weight: 700;
 }
 
 .currency-option--active {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
-}
-
-.currency-option__code {
-  font-weight: 700;
 }
 
 .currency-option__name {
@@ -110,7 +106,6 @@
 }
 
 .rate-box__amount {
-  font-family: var(--font-mono);
   font-weight: 700;
 }
 
@@ -129,13 +124,10 @@
 .rate-box__link {
   flex: none;
   padding: 0;
-  border: 0;
-  background: none;
   color: var(--color-accent-text);
   font: inherit;
   font-family: var(--font-sans);
   font-size: var(--text-label);
-  cursor: pointer;
 }
 
 .rate-box__link--start {
@@ -200,5 +192,4 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 400;
-  gap: var(--space-2);
 }

@@ -6,18 +6,15 @@ import {
 } from '@balance/core';
 import { categoryById } from '@balance/schema';
 
-/** Category that a new expense starts with, and the one a form goes back to with no suggestion. */
+/** Category a new expense starts with, and goes back to with no suggestion. */
 const START_CATEGORY_ID = categoryById('other').entityId;
 
 type HistoryInput = Pick<ProjectionState, 'expenses' | 'categories'>;
 
-/** The last index built, with what it was built from: the projection's records are never changed. */
+/** The last index and what it was built from (projection records are never changed in place). */
 let last: (HistoryInput & { history: CategoryHistory }) | null = null;
 
-/**
- * The group's history index for the suggestion, built again only when expenses or categories
- * change. Safe to call while rendering: it keeps the last index, so typing does not rebuild it.
- */
+/** The suggestion's history index, rebuilt only when expenses or categories change. */
 export function useCategoryHistory({ expenses, categories }: HistoryInput): CategoryHistory {
   if (last?.expenses !== expenses || last.categories !== categories) {
     last = { expenses, categories, history: categoryHistory({ expenses, categories }) };
@@ -26,9 +23,8 @@ export function useCategoryHistory({ expenses, categories }: HistoryInput): Cate
 }
 
 /**
- * The categories of the group's latest expenses, newest first, each once, at most `count`. It
- * reads the suggestion's history index, so it leaves out the same expenses: deleted ones, ones
- * under Other, and ones whose category a picker would not offer now.
+ * The categories of the latest expenses, newest first, each once, at most `count`. From the
+ * suggestion's index, so it leaves out the same expenses (deleted, Other, not offered now).
  */
 export function recentCategories(history: CategoryHistory, count: number): string[] {
   const uses = [...history.values()].flat();
@@ -41,14 +37,11 @@ export function recentCategories(history: CategoryHistory, count: number): strin
 export interface SuggestedCategoryFields {
   title: string;
   categoryId: string;
-  /** True once the person chose a category by hand, or for a saved expense. */
+  /** Chosen by hand, or a saved expense. */
   categoryTouched: boolean;
 }
 
-/**
- * While the category is not chosen by hand, it follows the description: the suggestion, or the
- * start category when there is none. A form with a category chosen by hand is returned as it is.
- */
+/** Until chosen by hand, the category follows the description's suggestion, else the start one. */
 export function followDescription<T extends SuggestedCategoryFields>(
   form: T,
   history: CategoryHistory,
@@ -58,7 +51,7 @@ export function followDescription<T extends SuggestedCategoryFields>(
   return categoryId === form.categoryId ? form : { ...form, categoryId };
 }
 
-/** True when the app chose the category shown: not by hand, and not the start category. */
+/** The app chose the category shown: not by hand, and not the start category. */
 export function isSuggestedCategory(form: SuggestedCategoryFields): boolean {
   return !form.categoryTouched && form.categoryId !== START_CATEGORY_ID;
 }

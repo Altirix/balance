@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { boundaryRatchet, knownViolationsOf } from '../src/rules/boundary-ratchet';
 import {
   duplicationRatchet,
   newClones,
   parseJscpdReport,
   type Clone,
 } from '../src/rules/duplication-ratchet';
-import { oneOffsOf, oneOffsRatchet } from '../src/rules/one-offs-ratchet';
+import { boundaryRatchet, knownViolationsOf, oneOffsOf, oneOffsRatchet } from '../src/rules/lists';
 import { readBaseline, resolveBase, type Baseline } from '../src/rules/shared';
 import { makeRepo, type TestRepo } from './support/rules-repo';
 

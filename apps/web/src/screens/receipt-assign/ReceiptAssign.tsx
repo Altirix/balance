@@ -395,7 +395,7 @@ function Extras(props: {
   return (
     <section aria-labelledby="assign-extras-title" className="assign-extras">
       <h2 id="assign-extras-title">{ownRule ? s.extrasHeadingFee : s.extrasHeading}</h2>
-      <ul className="assign-extras__list">
+      <ul>
         {rows.map((r) => (
           <li key={r.key} className="assign-extras__row">
             <span>{r.label}</span>

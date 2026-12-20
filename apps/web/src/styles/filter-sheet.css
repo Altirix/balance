@@ -53,11 +53,8 @@
   padding: 0 var(--space-4);
   border: 0;
   border-top: 1px solid var(--color-border);
-  background: transparent;
-  color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
 .filter-sheet__row:first-child {
@@ -162,19 +159,16 @@
   border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .filter-sheet__clear {
   padding: 0 var(--space-5);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  color: var(--color-text);
 }
 
 .filter-sheet__show {
   flex: 1;
-  border: 0;
   background: var(--color-primary);
   color: var(--color-on-primary);
 }

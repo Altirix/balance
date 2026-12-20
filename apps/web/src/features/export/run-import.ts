@@ -11,25 +11,19 @@ import { asPhotoRow, queueRestoredPhotos } from '../attachments/photos';
 import { runUploadQueue } from '../attachments/queue';
 import type { ImportPlan } from './plan';
 
-/** Most rounds that an import waits for the sync engine before it reports a stall. */
+/** Sync rounds before a stall; wait while another engine holds the lock; progress interval. */
 const MAX_ROUNDS = 600;
-
-/** Wait between two rounds when another engine holds the sync lock, in milliseconds. */
 const BUSY_WAIT_MS = 500;
-
-/** Interval at which the progress is read from the outbox, in milliseconds. */
 const PROGRESS_MS = 400;
 
-/** The import could not finish. At stage `send` the group exists. */
+/** The import could not finish; at stage `send` the group exists. `code`: the server's refusal. */
 export class ImportError extends Error {
-  readonly stage: 'create' | 'send';
-  /** Error code of the server when it refused the create (for example a closed server), else null. */
-  readonly code: string | null;
-  constructor(stage: 'create' | 'send', code: string | null = null) {
+  constructor(
+    readonly stage: 'create' | 'send',
+    readonly code: string | null = null,
+  ) {
     super(`Import failed at stage ${stage}`);
     this.name = 'ImportError';
-    this.stage = stage;
-    this.code = code;
   }
 }
 
@@ -40,7 +34,7 @@ export interface ImportDeps {
     token: string,
     events: readonly ClientEvent[],
   ) => Promise<CreateGroupResult>;
-  /** Runs one sync round for the group. Default: a sync engine with no stream and no pill. */
+  /** Default: a sync engine with no stream and no pill. */
   readonly syncRound?: (groupId: string, db: BalanceDb) => Promise<RunResult>;
   readonly wait?: (ms: number) => Promise<void>;
 }
@@ -54,7 +48,6 @@ export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<
   }
 }
 
-/** The send calls with their production defaults filled in. */
 export function sendDeps(deps: ImportDeps) {
   return {
     db: deps.db ?? getDb(),
@@ -65,22 +58,17 @@ export function sendDeps(deps: ImportDeps) {
 
 type Progress = (sent: number, total: number) => void;
 
-/** What became of the outbox rows that a send counts. */
+/** Outbox rows refused for good, still waiting, and a refusal code (`RATE_UNAVAILABLE` first). */
 interface OutboxTally {
-  /** Rows that the server refused for good. */
   readonly refused: number;
-  /** Rows that still wait for a push. */
   readonly waiting: number;
-  /** Reason code of a refused row (`RATE_UNAVAILABLE` first), or null. */
   readonly code: string | null;
 }
 
 /**
- * The one batch-send loop of the JSON restore and the Splitwise import: runs sync rounds until no
- * outbox row of the group waits, reporting `onProgress(sent, total)` on a timer. Rows outside
- * `scope` still go out (the engine pushes the whole outbox in order), but only rows in `scope`
- * count in the progress and the tally. Throws `ImportError('send')` when a round fails or the
- * engine stalls.
+ * The one batch-send loop of the restores and the import: sync rounds until no outbox row of the
+ * group waits, with `onProgress(sent, total)` on a timer. Every row goes out in order, but only
+ * rows in `scope` count. Throws `ImportError('send')` when a round fails or the engine stalls.
  */
 export async function syncOutbox(
   groupId: string,
@@ -118,11 +106,9 @@ export async function syncOutbox(
 }
 
 /**
- * Makes the new group of a JSON restore and replays the log into it: `POST /v1/groups` with the
- * create events and a token made on this device, then the group is saved here and every other
- * event goes to the outbox and out through `syncOutbox`, so the normal checks of the server judge each event.
- * Throws `ImportError`. After a failure at stage `send` the group exists, and a call with the same
- * plan and token continues: the event IDs are the same, so the server skips what it has.
+ * Makes the new group of a restore (`POST /v1/groups` with the create events and a token made
+ * here), saves it, and replays every other event through the outbox, so the server judges each.
+ * Throws `ImportError`. After stage `send` the same plan and token continue: same event IDs.
  */
 export async function runImport(
   plan: {
@@ -171,10 +157,8 @@ export async function runImport(
 }
 
 /**
- * Sends a restore of a backup into this group (`planReplace`): the deletes, the batch with its
- * commit, then the archives and budgets, through the outbox in that order. A call with the same
- * plan after a failure queues only what the outbox does not hold yet, so nothing goes twice.
- * Throws `ImportError('send')` when a sync round fails.
+ * Sends a `planReplace` restore through the outbox in order; a retry with the same plan queues
+ * only what the outbox does not hold yet. Throws `ImportError('send')` when a round fails.
  */
 export async function replaceGroup(
   plan: {
@@ -201,40 +185,29 @@ export async function replaceGroup(
   );
 }
 
-/**
- * Longest time without a photo done that a restore keeps sending, in milliseconds. The upload
- * budget of a group refills over a minute, so a long restore waits out rate limits within it.
- */
+/** Longest wait for a photo, in ms: the upload budget refills over a minute, so rate limits pass. */
 const PHOTO_STALL_MS = 3 * 60 * 1000;
 
 /** Stops of the upload queue that the restore waits out. The others wait for the background queue. */
 const WAIT_OUT = new Set<string | null>(['rate', 'server', null]);
 
-/** What became of the photos of a backup restore. */
-export interface PhotoRestoreTally {
-  /** Photos that the server holds now, with their `attachment.added` confirmed. */
+/**
+ * What became of the photos: on the server with `attachment.added` confirmed, refused for good,
+ * waiting for room on the server (they go once the host raises the limit), or still waiting.
+ */
+interface PhotoRestoreTally {
   readonly restored: number;
-  /** Photos that the server refused for good. */
   readonly refused: number;
-  /**
-   * Photos that wait because the group has no room on the server for more files. They go out on
-   * their own once the host raises the group limit.
-   */
   readonly noRoom: number;
-  /** Photos that still wait. They go out in the background, like any photo picked offline. */
   readonly waiting: number;
 }
 
-/** Seams of the photo step. Production values are the defaults; tests pass fakes. */
-export interface PhotoRestoreDeps extends ImportDeps {
+interface PhotoRestoreDeps extends ImportDeps {
   readonly upload?: UploadFn;
   readonly now?: () => number;
 }
 
-/**
- * How long a restore waits before the next run of the upload queue: until the latest retry time
- * of its photos after a rate limit or server error (the queue stopped on it), else the soonest.
- */
+/** Wait before the next upload run: to the latest retry time when the queue stopped, else the soonest. */
 function retryWait(
   rows: readonly (ReturnType<typeof asPhotoRow> | undefined)[],
   now: number,
@@ -249,11 +222,9 @@ function retryWait(
 }
 
 /**
- * The photos of a backup restore, after `runImport` replayed the history: each file is stored on
- * this device as a waiting photo with the IDs of the plan, the upload queue sends the files, and
- * their `attachment.added` events go out like the rest of the history. A retry with the same plan
- * stores nothing twice and sends the same IDs. Photos the run cannot send stay queued, and the app
- * sends them later on its own. Reports `onProgress(done, total)` over the files.
+ * The photos of a backup restore, after the history: each file is stored here as a waiting photo
+ * with the plan's IDs, and the upload queue sends it and its `attachment.added`. A retry stores
+ * nothing twice. Photos the run cannot send stay queued for the app to send later.
  */
 export async function restorePhotos(
   plan: Pick<ImportPlan, 'groupId' | 'photos'>,

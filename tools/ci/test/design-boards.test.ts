@@ -9,10 +9,9 @@ import {
   lightOf,
   parseBoard,
   readBoards,
-  type BoardsConfig,
 } from '../src/design-review/boards.js';
-import { fromRoot, loadReviewConfig } from '../src/design-review/config.js';
-import { loadDesignFixture } from '../src/design-map.js';
+import { loadReviewConfig, type BoardsConfig } from '../src/design-review/config.js';
+import { loadDesignFixture } from '../src/design-review/map.js';
 
 const page = (props: string, body = '<div>Hi</div>') =>
   `<x-dc><helmet><style>a{}</style></helmet>${body}</x-dc><script ${props}>class X {}</script>`;
@@ -113,7 +112,7 @@ describe('board problems', () => {
 
 describe('the canvas in the repository', () => {
   const review = loadReviewConfig();
-  const dir = fromRoot(review.boards.canvasDir);
+  const dir = review.boards.canvasDir;
   const boards = readBoards(join(dir, 'boards'));
 
   it('has every board at the right size with a dark pair', () => {

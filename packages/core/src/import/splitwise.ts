@@ -1,47 +1,36 @@
 import { IsoDate } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../money/currency';
-import { CSV_LIMITS, type CsvLimits, type CsvRecord } from './csv';
+import { CSV_LIMITS, readAmount, readCsvFile, readRows, rowError } from './csv';
+import type { CsvLimits, CsvRecord, FileFailure } from './csv';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
-import { readAmount, readCsvFile, readRows, rowError } from './records';
 
 /** The five fixed columns of a Splitwise group export, in order. */
-export const SPLITWISE_FIXED_COLUMNS = ['Date', 'Description', 'Category', 'Cost', 'Currency'];
+const SPLITWISE_FIXED_COLUMNS = ['Date', 'Description', 'Category', 'Cost', 'Currency'];
 
-/** Description of the Splitwise row that holds each member's total balance in one currency. */
-export const SPLITWISE_TOTAL_LABEL = 'Total balance';
-
-/** Category of a Splitwise payment row ("A paid B"). */
-export const SPLITWISE_PAYMENT_CATEGORY = 'Payment';
-
-/** One member column of the export. */
+/** A member column (or, for Settle Up, a name) of the file. */
 export interface SplitwiseMember {
-  /** 0-based index among the member columns. */
+  /** 0-based index among the members. */
   readonly index: number;
-  /** 1-based CSV column number. */
+  /** 1-based CSV column. */
   readonly column: number;
-  /** Name from the header with spaces around it removed. Plain text, never evaluated. */
   readonly name: string;
 }
 
-/** One expense or payment row. Amounts are integer minor units of `currency`. */
+/** One expense or payment row. Amounts are minor units of `currency`. */
 export interface SplitwiseRow {
   readonly line: number;
-  /** `YYYY-MM-DD`. */
   readonly date: string;
-  /** Raw description text. Plain text, never evaluated. */
   readonly description: string;
-  /** Raw category text. */
   readonly category: string;
-  /** `payment` when the category is "Payment". */
   readonly kind: 'expense' | 'payment';
   readonly cost: number;
   readonly currency: string;
-  /** Net amount of each member column (+ is owed, - owes), in member order. Sums to 0. */
+  /** Net amount of each member (+ is owed, - owes), in member order. Sums to 0. */
   readonly nets: readonly number[];
 }
 
-/** One "Total balance" row: the balance of each member column in one currency. */
-export interface SplitwiseTotal {
+/** One "Total balance" row: the balance of each member in one currency. */
+interface SplitwiseTotal {
   readonly line: number;
   readonly currency: string;
   readonly balances: readonly number[];
@@ -55,13 +44,15 @@ export interface SplitwiseFile {
   readonly rowErrors: readonly ImportIssue<RowIssueCode>[];
 }
 
-export type SplitwiseParseResult =
-  | { readonly ok: true; readonly file: SplitwiseFile }
-  | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
+/** True when the trimmed cell equals `word` without case. */
+const cellIs = (cell: string | undefined, word: string) =>
+  (cell ?? '').trim().toLowerCase() === word.toLowerCase();
 
-function headerMatches(cells: readonly string[]): boolean {
-  return SPLITWISE_FIXED_COLUMNS.every(
-    (name, i) => (cells[i] ?? '').trim().toLowerCase() === name.toLowerCase(),
+/** True when a header starts with the fixed columns and has a member column. */
+export function isSplitwiseHeader(cells: readonly string[]): boolean {
+  return (
+    cells.length > SPLITWISE_FIXED_COLUMNS.length &&
+    SPLITWISE_FIXED_COLUMNS.every((name, i) => cellIs(cells[i], name))
   );
 }
 
@@ -73,19 +64,11 @@ function currencyOf(record: CsvRecord): string {
   return code;
 }
 
-function netsOf(record: CsvRecord, exponent: number, memberCount: number): number[] {
-  const nets: number[] = [];
-  let sum = 0n;
-  for (let m = 0; m < memberCount; m++) {
-    const column = 6 + m;
-    const value = readAmount(record.cells[5 + m] ?? '', exponent, record.line, column);
-    nets.push(value);
-    sum += BigInt(value);
-  }
-  if (sum !== 0n) {
-    rowError('NETS_NOT_ZERO_SUM', 'The member amounts of a row do not sum to 0', record.line, null);
-  }
-  return nets;
+/** The amount of each member column (from column 6), in minor units of the row currency. */
+function memberAmounts(record: CsvRecord, exponent: number, memberCount: number): number[] {
+  return Array.from({ length: memberCount }, (_, m) =>
+    readAmount(record.cells[5 + m] ?? '', exponent, record.line, 6 + m),
+  );
 }
 
 function readTotal(record: CsvRecord, memberCount: number, seen: Set<string>): SplitwiseTotal {
@@ -93,46 +76,32 @@ function readTotal(record: CsvRecord, memberCount: number, seen: Set<string>): S
   if (seen.has(currency)) {
     rowError('DUPLICATE_TOTAL', 'A currency has a second total balance row', record.line, null);
   }
-  const exponent = currencyExponent(currency);
-  const balances: number[] = [];
-  for (let m = 0; m < memberCount; m++) {
-    balances.push(readAmount(record.cells[5 + m] ?? '', exponent, record.line, 6 + m));
-  }
+  const balances = memberAmounts(record, currencyExponent(currency), memberCount);
   seen.add(currency);
   return { line: record.line, currency, balances };
 }
 
 function readRow(record: CsvRecord, memberCount: number): SplitwiseRow {
-  const cells = record.cells;
+  const { cells, line } = record;
   const date = (cells[0] ?? '').trim();
   if (!IsoDate.safeParse(date).success) {
-    rowError('DATE_INVALID', 'The date is not a valid YYYY-MM-DD date', record.line, 1);
+    rowError('DATE_INVALID', 'The date is not a valid YYYY-MM-DD date', line, 1);
   }
   const currency = currencyOf(record);
   const exponent = currencyExponent(currency);
-  const cost = readAmount(cells[3] ?? '', exponent, record.line, 4);
-  const nets = netsOf(record, exponent, memberCount);
+  const cost = readAmount(cells[3] ?? '', exponent, line, 4);
+  const nets = memberAmounts(record, exponent, memberCount);
+  if (nets.reduce((sum, v) => sum + BigInt(v), 0n) !== 0n) {
+    rowError('NETS_NOT_ZERO_SUM', 'The member amounts of a row do not sum to 0', line, null);
+  }
   const category = cells[2] ?? '';
-  const isPayment = category.trim().toLowerCase() === SPLITWISE_PAYMENT_CATEGORY.toLowerCase();
-  return {
-    line: record.line,
-    date,
-    description: cells[1] ?? '',
-    category,
-    kind: isPayment ? 'payment' : 'expense',
-    cost,
-    currency,
-    nets,
-  };
-}
-
-function isTotalRow(record: CsvRecord): boolean {
-  return (record.cells[1] ?? '').trim().toLowerCase() === SPLITWISE_TOTAL_LABEL.toLowerCase();
+  const kind = cellIs(category, 'Payment') ? 'payment' : 'expense';
+  return { line, date, description: cells[1] ?? '', category, kind, cost, currency, nets };
 }
 
 /** The member columns of a valid header, or the file issue. */
 function readMembers(header: CsvRecord): SplitwiseMember[] | ImportIssue<FileIssueCode> {
-  if (header.cells.length < SPLITWISE_FIXED_COLUMNS.length + 1 || !headerMatches(header.cells)) {
+  if (!isSplitwiseHeader(header.cells)) {
     return issue(
       'HEADER_INVALID',
       'The header is not Date, Description, Category, Cost, Currency, then member names',
@@ -151,21 +120,16 @@ function readMembers(header: CsvRecord): SplitwiseMember[] | ImportIssue<FileIss
 }
 
 /**
- * Reads a Splitwise group export (F13). Shape: a header with Date, Description, Category,
- * Cost, Currency, then one column for each member; then one row for each expense or payment, with
- * each member's net amount for the row (+ the member is owed, - the member owes); then one
- * "Total balance" row for each currency. Blank rows are ignored.
- *
- * Input is the file text, or its bytes (strict UTF-8). A byte order mark is removed. The CSV
- * layer is strict RFC 4180 with hard limits (`CsvLimits`). A problem in the CSV layer or the
- * header stops the file. A problem in one row leaves that row out and adds a row error with its
- * line number; the import plan turns row errors into blockers. After `MAX_IMPORT_ROW_ERRORS` row
- * errors the file stops. Text cells stay plain text: nothing is evaluated. Never throws.
+ * Reads a Splitwise group export (F13): a header of Date, Description, Category, Cost, Currency
+ * and one column per member; one row per expense or payment with each member's net (+ owed,
+ * - owes); one "Total balance" row per currency. Blank rows are ignored. A CSV or header problem
+ * stops the file; a problem in one row leaves it out as a row error (the plan blocks on those),
+ * up to `MAX_IMPORT_ROW_ERRORS`. Text stays plain text. Never throws.
  */
 export function parseSplitwiseCsv(
   input: string | Uint8Array,
   limits: CsvLimits = CSV_LIMITS,
-): SplitwiseParseResult {
+): { readonly ok: true; readonly file: SplitwiseFile } | FileFailure {
   const csv = readCsvFile(input, limits);
   if (!csv.ok) return csv;
   const { header } = csv;
@@ -178,15 +142,12 @@ export function parseSplitwiseCsv(
   const seenTotals = new Set<string>();
   const failure = readRows(csv.body, rowErrors, (record) => {
     if (record.cells.length !== header.cells.length) {
-      rowError(
-        'COLUMN_COUNT',
-        'The row has a different number of columns than the header',
-        record.line,
-        null,
-      );
+      const message = 'The row has a different number of columns than the header';
+      rowError('COLUMN_COUNT', message, record.line, null);
     }
-    if (isTotalRow(record)) totals.push(readTotal(record, members.length, seenTotals));
-    else rows.push(readRow(record, members.length));
+    if (cellIs(record.cells[1], 'Total balance')) {
+      totals.push(readTotal(record, members.length, seenTotals));
+    } else rows.push(readRow(record, members.length));
     return null;
   });
   return failure ?? { ok: true, file: { members, rows, totals, rowErrors } };

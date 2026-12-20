@@ -53,7 +53,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 45 files: components (4), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (2), screens/presets (3), screens/recurring (5), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 43 files: components (4), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/export (2), screens/import (5), screens/members (2), screens/presets (3), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components, screens/account (4), screens/balances, screens/categories (2), screens/create-group, screens/expenses (6), screens/export (2), screens/import (5), screens/members (3), screens/pay, screens/presets (2), screens/recurring (4), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components, screens/account (4), screens/balances, screens/categories (2), screens/create-group, screens/expenses (6), screens/export (2), screens/import (5), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -134,9 +134,9 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `Icon?` | `ComponentType<{ className?: string }>` | A mark before the label, as on More rows (a passkey's device). |
 | `lead?` | `ReactNode` | A mark of its own in place of the icon, such as a member's avatar. |
 | `label` | `ReactNode` |  |
-| `sub?` | `ReactNode` | A short muted line under the label. |
+| `sub?` | `ReactNode` |  |
 | `className?` | `string` |  |
-| `children?` | `ReactNode` | The value or control on the right. |
+| `children?` | `ReactNode` |  |
 
 ### `OpenRow`
 
@@ -148,7 +148,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `sub?` | `ReactNode` |  |
 | `to?` | `string` | A link to this path; without it the row is a button. |
 | `onClick?` | `() => void` |  |
-| `disabled?` | `boolean` | Shown muted and not usable. |
+| `disabled?` | `boolean` |  |
 | `aside?` | `ReactNode` | Shown before the ›, such as small pictures. |
 
 ### `LinkRow`
@@ -177,7 +177,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
 | `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
 | `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
-| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `optionDisabled?` | `(option: T) => boolean` |  |
 | `invalid?` | `boolean` |  |
 | `disabled?` | `boolean` |  |
 | `onChange` | `(option: T) => void` |  |
@@ -204,13 +204,13 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | --- | --- | --- |
 | `id` | `string` |  |
 | `label` | `string` |  |
-| `sub?` | `string` | The short muted line under the label. |
+| `sub?` | `string` |  |
 | `checked` | `boolean` |  |
 | `onChange` | `(checked: boolean) => void` |  |
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 16 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -303,7 +303,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 | `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
 | `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
 | `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
-| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `optionDisabled?` | `(option: T) => boolean` |  |
 | `invalid?` | `boolean` |  |
 | `disabled?` | `boolean` |  |
 | `onChange` | `(option: T) => void` |  |
@@ -337,10 +337,10 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 | `label` | `string` |  |
 | `options` | `readonly T[]` |  |
 | `value` | `T` |  |
-| `name` | `(option: T) => string` | The words on each tab. |
-| `tabId` | `(option: T) => string` | Id of each tab button. |
+| `name` | `(option: T) => string` |  |
+| `tabId` | `(option: T) => string` |  |
 | `focusable?` | `T` | The tab that takes focus on Tab: the chosen one by default. |
-| `controls` | `string` | Id of the panel the tabs control. |
+| `controls` | `string` |  |
 | `onChange` | `(option: T) => void` |  |
 
 ### `Segments`
@@ -352,7 +352,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 | `label` | `string` |  |
 | `options` | `readonly T[]` |  |
 | `value` | `T \| readonly T[]` | The chosen option, or every option that is on when several can be. |
-| `name` | `(option: T) => string` | The words on each option. |
+| `name` | `(option: T) => string` |  |
 | `disabled?` | `(option: T) => boolean` |  |
 | `scroll?` | `boolean` | Lets a long row (five periods) scroll sideways instead of squeezing. |
 | `className?` | `string` | A class for where the screen places the row, such as `period-control`. |
@@ -367,7 +367,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 | `value` | `RangeKey \| null` | The chosen period; null when none is (a month opened from By month). |
 | `label` | `string` |  |
 | `onChange` | `(key: RangeKey) => void` |  |
-| `keys` | `readonly RangeKey[]` | The periods offered, in order. |
+| `keys` | `readonly RangeKey[]` |  |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -538,7 +538,7 @@ Canvas board: **PartFieldBlock** (page "Shared parts"). Classes: `.field`.
 
 ### `FieldBlock`
 
-[components/FieldBlock.tsx](../../apps/web/src/components/FieldBlock.tsx). 3 files: screens/account, screens/balances, screens/members.
+[components/FieldBlock.tsx](../../apps/web/src/components/FieldBlock.tsx). 5 files: components, screens/account, screens/balances, screens/members, screens/presets.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -580,11 +580,11 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `onChange` | `(value: string) => void` |  |
 | `unit` | `string` | Unit shown beside the number: a currency code or "%". Empty for none. |
 | `hint?` | `string` |  |
-| `error?` | `string \| null` | Error text. When set, the field is marked invalid and the text is linked to the input. |
-| `id?` | `string` | Id for the input, so a screen can move focus to it. |
-| `large?` | `boolean` | Large number style for the main amount. |
+| `error?` | `string \| null` |  |
+| `id?` | `string` |  |
+| `large?` | `boolean` |  |
 | `hero?` | `boolean` | The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. |
-| `prefix?` | `string` | Text before the number, such as the currency symbol. |
+| `prefix?` | `string` |  |
 | `placeholder?` | `string` |  |
 | `hideLabel?` | `boolean` | Hide the visible label. The label stays for screen readers. |
 | `disabled?` | `boolean` |  |
@@ -654,7 +654,7 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`.
 
 | Prop | Type | |
 | --- | --- | --- |
-| `link` | `string` | The link to show and copy. |
+| `link` | `string` |  |
 | `label` | `string` | Visible label above the pill, such as "Group link". |
 | `copyLabel` | `string` | Accessible name of the pill button, such as "Copy group link". |
 | `copied` | `string` | Status text after a copy, such as "Link copied." |
@@ -690,7 +690,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `FieldError`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 12 files: features/retention, screens/balances, screens/expenses, screens/export (2), screens/import (3), screens/members, screens/pay, screens/settings, screens/who-are-you.
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 17 files: features/retention, screens/balances, screens/expenses, screens/export (4), screens/import (6), screens/members, screens/pay, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -699,7 +699,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Toast`
 
-[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 7 files: screens/account, screens/categories (2), screens/members (2), screens/presets, screens/recurring.
+[components/Toast.tsx](../../apps/web/src/components/Toast.tsx). 6 files: screens/account, screens/categories (2), screens/members (2), screens/presets.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -772,11 +772,11 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (2), screens/scan (8), screens/security, screens/settings, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (4), screens/import, screens/join, screens/members (2), screens/pay, screens/presets (3), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
-| `title` | `ReactNode` | The screen title. Drawn as the page's h1. |
+| `title` | `ReactNode` |  |
 | `titleId?` | `string` | Id of the h1, for `aria-labelledby` on the screen section. Default `screen-title`. |
 | `backTo?` | `string` | The fixed parent of this screen. Omit it on a top-level screen: no back button. Back is "up" (features/navigation/up.ts): to the origin a link passed, else to this parent; it pops the history when the parent is the entry below, and replaces this entry otherwise. |
 | `backState?` | `unknown` | Router state given to the parent when Back has to open it again (not a pop). |
@@ -902,7 +902,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 10 files: screens/account, screens/balances, screens/expenses, screens/export, screens/members, screens/presets, screens/recurring, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 9 files: screens/account, screens/balances, screens/expenses, screens/export, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -973,8 +973,8 @@ Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dr
 | `value` | `T` |  |
 | `options` | `readonly T[]` |  |
 | `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
-| `name` | `(option: T) => string` | The words of each option. |
-| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `name` | `(option: T) => string` |  |
+| `optionDisabled?` | `(option: T) => boolean` |  |
 | `label?` | `string` | The trigger's name when no `<label htmlFor>` names it. |
 | `labelledBy?` | `string` |  |
 | `describedBy?` | `string` |  |
@@ -998,7 +998,7 @@ Canvas board: **PartDropdown** (page "Shared parts"). Classes: `.dropdown`, `.dr
 | `groups?` | `readonly { label: string; options: readonly T[] }[]` | The options under headings ("Common currencies", "All currencies") instead of `options`. |
 | `name` | `(option: T) => string` | The words of each option; the chosen one shows on the right with a ▾. |
 | `selectLabel?` | `string` | The select's own name when the visible label is not enough ("Match for Ana"). |
-| `optionDisabled?` | `(option: T) => boolean` | Options shown but not choosable. |
+| `optionDisabled?` | `(option: T) => boolean` |  |
 | `invalid?` | `boolean` |  |
 | `disabled?` | `boolean` |  |
 | `onChange` | `(option: T) => void` |  |

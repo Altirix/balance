@@ -20,11 +20,7 @@
   align-items: center;
   padding: var(--space-2) var(--space-4);
   border: 0;
-  border-top: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-text);
   text-align: left;
-  cursor: pointer;
 }
 
 .preset-menu__item:first-child {
@@ -60,11 +56,9 @@
   padding: var(--space-3) var(--space-4);
   border: 0;
   border-top: 1px solid var(--color-border);
-  background: none;
   color: var(--color-accent-strong);
   font-size: var(--text-label);
   text-align: left;
-  cursor: pointer;
 }
 
 .preset-menu__save-link:disabled {

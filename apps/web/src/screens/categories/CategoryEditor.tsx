@@ -31,10 +31,10 @@ import { categoryDisplay } from '../../features/expenses/list';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
-import { CategoryChooser } from './CategoryChooser';
-import { ButtonRow, RowCard } from './CategoryRows';
+import { CategoryChooser, nameErrorOf } from './CategoryChooser';
+import { CatRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
-import { nameErrorOf } from './name-error';
+
 import { Notice } from '../../components/Notice';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
@@ -43,13 +43,10 @@ import '../../styles/details-card.css';
 
 const NAME_ID = 'category-name';
 
-/** What the editor edits: a new category (inside `parentId` when set), or one of the group's. */
+/** A new category (inside `parentId` when set), or one of the group's. */
 export type Editing =
-  | {
-      kind: 'new';
-      parentId: string | null;
-      /** Filled in from the picker's search: the name of a new top-level category. */ name?: string;
-    }
+  /** `name`: a new top-level category named in the picker's search. */
+  | { kind: 'new'; parentId: string | null; name?: string }
   | { kind: 'edit'; category: CategoryRecord };
 
 interface CategoryEditorProps {
@@ -57,14 +54,13 @@ interface CategoryEditorProps {
   who: Who;
   budgets: MonthBudgets;
   editing: Editing;
-  /** Saved, created or deleted: the editor closes with this notice. `id` is the category's (not after a delete). */
+  /** The editor closes with this notice; `id` is the saved category's (none after a delete). */
   onDone: (notice: string, deleted: boolean, id?: string) => void;
 }
 
 /**
- * The fields of the Category card (card-reuse sheet 17). `parent` is a chosen category, `top` the
- * name of a new top-level one (at most one of the two), and `name` the typed line: the
- * sub-category, or the name of one of yours at the top level.
+ * `parent` is a chosen category, `top` the name of a new top-level one (at most one of the two),
+ * and `name` the typed line: the sub-category, or the name of one of yours at the top level.
  */
 interface Draft {
   parent: string;
@@ -74,10 +70,9 @@ interface Draft {
 }
 
 /**
- * The category editor (boards CategoryEdit, CategoryNew; card-reuse sheet 17): one Category card.
- * Its first line is the category, picked in the category sheet or added there by name; its second
- * line is an optional sub-category typed in place. One of yours at the top level is renamed on the
- * first line instead. Then the 32 icons, the monthly budget, and Delete and Save, or Create.
+ * The category editor (boards CategoryEdit, CategoryNew; card-reuse sheet 17): the category
+ * (picked or added by name in the category sheet) and an optional sub-category typed in place,
+ * then the icons, the monthly budget, and Delete and Save, or Create.
  */
 export function CategoryEditor({ state, who, budgets, editing, onDone }: CategoryEditorProps) {
   const c = t.categories;
@@ -151,11 +146,7 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
 
       <SectionLabel id="category-editor-budget">{c.pages.budgetHeading}</SectionLabel>
       <RowCard labelledBy="category-editor-budget">
-        <ButtonRow
-          name={c.pages.monthlyBudget}
-          meta={budgetMeta}
-          onClick={() => setSheet('budget')}
-        />
+        <CatRow name={c.pages.monthlyBudget} meta={budgetMeta} onClick={() => setSheet('budget')} />
       </RowCard>
 
       <Notice tone="error" role="alert" className="cat-editor__failed">
@@ -210,10 +201,7 @@ function firstDraft(editing: Editing): Draft {
   return { parent: editing.parentId ?? '', top: editing.name ?? '', name: '', icon: '' };
 }
 
-/**
- * What stops a save: no category chosen yet (`choose`), a bad typed name, or a chosen category
- * with no sub-category typed (`empty`: nothing to create, so the button is off).
- */
+/** No category chosen yet, a bad typed name, or nothing typed to create (the button is off). */
 function draftProblem(state: ProjectionState, own: CategoryRecord | null, draft: Draft) {
   const typed = draft.name.trim();
   const sameAsTop = draft.top !== '' && typed.toLocaleLowerCase() === draft.top.toLocaleLowerCase();
@@ -244,7 +232,7 @@ function iconVisual(
   return draftVisual(state, ids.sub, draft.parent, draft.icon);
 }
 
-/** Create category, Create sub-category (inside a chosen category), or Create both. */
+/** Create category, Create sub-category, or Create both. */
 function createLabel(draft: Draft): string {
   const e = t.categories.editor;
   if (draft.top === '') return draft.parent === '' ? e.create : e.createSub;
@@ -252,9 +240,8 @@ function createLabel(draft: Draft): string {
 }
 
 /**
- * Creates or updates the category. A new top-level category and a sub-category inside it are made
- * together ("Create both"); the icon and the budget go to the new top-level one, and the
- * sub-category shows the same icon. Returns the notice and the category to open.
+ * Creates or updates the category; returns the notice and its ID. "Create both" makes a new top-level category
+ * and a sub-category inside it, the icon on both and the budget on the top-level one.
  */
 async function persist(
   who: Who,
@@ -281,10 +268,7 @@ async function persist(
   return { notice: c.added(name || draft.top), id };
 }
 
-/**
- * The budget the editor's row and sheet change: the stored one of a category, or for a new one
- * the amount it will get once it is created.
- */
+/** The stored budget of a category, or for a new one the amount it gets once created. */
 function budgetOf(
   state: ProjectionState,
   who: Who,
@@ -310,10 +294,7 @@ function budgetOf(
   };
 }
 
-/**
- * The card's first line: the chosen category, a new one by name, or "Choose a category". A tap
- * opens the category sheet.
- */
+/** The chosen category, a new one by name, or "Choose a category": opens the category sheet. */
 function PickLine(props: {
   pickRef: RefObject<HTMLButtonElement | null>;
   state: ProjectionState;
@@ -365,15 +346,11 @@ function PickLine(props: {
   );
 }
 
-/**
- * Delete and Save for one of yours, Create … for a new one. Delete is asked once: past expenses
- * keep the category, and Deleted can restore it (gap 103).
- */
+/** Delete (asked once; Deleted can restore it, gap 103) and Save, or Create … for a new one. */
 function EditorActions(props: {
   own: CategoryRecord | null;
   create: string;
   busy: boolean;
-  /** The delete question; empty for a new category. */
   question: string;
   onDelete: (category: CategoryRecord) => void;
 }) {

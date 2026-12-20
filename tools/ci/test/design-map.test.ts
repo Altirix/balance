@@ -5,7 +5,7 @@ import {
   loadDesignMap,
   matcher,
   type DesignMap,
-} from '../src/design-map.js';
+} from '../src/design-review/map.js';
 
 const screen = (route: string, extra: object = {}) => ({
   id: route,

@@ -31,17 +31,12 @@ export function longestFirst<T>(
   key: (file: T) => string,
   seconds: (file: T) => number,
 ): T[] {
-  return [...files].sort((a, b) => {
-    const diff = seconds(b) - seconds(a);
-    if (diff !== 0) return diff;
-    return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
-  });
+  return [...files].sort(
+    (a, b) => seconds(b) - seconds(a) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0),
+  );
 }
 
-/**
- * The files of part `index` (1-based) of `count`: longest first, each to the part with the least
- * time so far. Ties go by path, so every CI job computes the same split.
- */
+/** The files of part `index` (1-based) of `count`: longest first, each to the lightest part. */
 export function partOf<T>(
   files: readonly T[],
   index: number,
@@ -49,10 +44,9 @@ export function partOf<T>(
   key: (file: T) => string,
   seconds: (file: T) => number,
 ): T[] {
-  const sorted = longestFirst(files, key, seconds);
   const totals = Array.from({ length: count }, () => 0);
   const parts: T[][] = Array.from({ length: count }, () => []);
-  for (const file of sorted) {
+  for (const file of longestFirst(files, key, seconds)) {
     const lightest = totals.indexOf(Math.min(...totals));
     totals[lightest] = (totals[lightest] ?? 0) + seconds(file) + FILE_COST;
     parts[lightest]?.push(file);
@@ -66,10 +60,12 @@ export function timesFor(
   timings: UnitTimings,
 ): { seconds: Map<string, number>; missing: string[] } {
   const known = Object.values(timings).sort((a, b) => a - b);
-  const median = known.length === 0 ? 1 : (known[Math.floor(known.length / 2)] ?? 1);
+  const median = known[Math.floor(known.length / 2)] ?? 1;
   const missing = paths.filter((p) => timings[p] === undefined);
   return { seconds: new Map(paths.map((p) => [p, timings[p] ?? median])), missing };
 }
+
+const relPath = (root: string, file: string) => path.relative(root, file).split(path.sep).join('/');
 
 /** The times of a Vitest JSON report (`--reporter=json`), by path from `root`, to 0.1 s. */
 export function timingsFromReport(
@@ -77,12 +73,12 @@ export function timingsFromReport(
   root: string,
 ): UnitTimings {
   const entries = report.testResults
-    .map((file) => [
-      path.relative(root, file.name).split(path.sep).join('/'),
-      Math.round((file.endTime - file.startTime) / 100) / 10,
-    ])
-    .sort(([a], [b]) => (a! < b! ? -1 : 1));
-  return Object.fromEntries(entries) as UnitTimings;
+    .map(
+      (file) =>
+        [relPath(root, file.name), Math.round((file.endTime - file.startTime) / 100) / 10] as const,
+    )
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+  return Object.fromEntries(entries);
 }
 
 function readTimings(): UnitTimings {
@@ -99,24 +95,26 @@ function readTimings(): UnitTimings {
  * fresh worker, and `--sequence.shuffle` still shuffles the tests inside each file (TR8).
  */
 export class TimedSequencer extends BaseSequencer {
+  private timed(files: TestSpecification[]) {
+    const rel = (spec: TestSpecification) => relPath(REPO_ROOT, spec.moduleId);
+    const { seconds, missing } = timesFor(files.map(rel), readTimings());
+    return { rel, missing, seconds: (spec: TestSpecification) => seconds.get(rel(spec)) ?? 1 };
+  }
+
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard ?? { index: 1, count: 1 };
-    const rel = (spec: TestSpecification) =>
-      path.relative(REPO_ROOT, spec.moduleId).split(path.sep).join('/');
-    const { seconds, missing } = timesFor(files.map(rel), readTimings());
+    const { rel, missing, seconds } = this.timed(files);
     if (missing.length > files.length * STALE_SHARE && index === 1) {
       console.warn(
         `::warning title=Unit timings::${missing.length} of ${files.length} test files have no time in tools/ci/unit-timings.json, so the CI parts are uneven. Run: pnpm test:timings`,
       );
     }
-    return partOf(files, index, count, rel, (spec) => seconds.get(rel(spec)) ?? 1);
+    return partOf(files, index, count, rel, seconds);
   }
 
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const rel = (spec: TestSpecification) =>
-      path.relative(REPO_ROOT, spec.moduleId).split(path.sep).join('/');
-    const { seconds } = timesFor(files.map(rel), readTimings());
-    return longestFirst(files, rel, (spec) => seconds.get(rel(spec)) ?? 1);
+    const { rel, seconds } = this.timed(files);
+    return longestFirst(files, rel, seconds);
   }
 }
 

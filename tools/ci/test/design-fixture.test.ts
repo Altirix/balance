@@ -6,7 +6,7 @@ import {
   loadDesignFixture,
   receiptPictures,
   receiptRowsHash,
-} from '../src/design-map.js';
+} from '../src/design-review/map.js';
 
 type Row = [string, string];
 

@@ -5,6 +5,8 @@ import { formatDate, formatMonth } from '../../features/summary/dates';
 import { Card, Row, Rows, SelectRow } from '../../components/Card';
 import { SwitchRow } from '../../components/form/fields';
 import { t } from '../../i18n';
+import { FieldError } from '../../components/Notice';
+import { Hint } from '../export/BackupParts';
 import { StepHeading } from './StepHeading';
 
 const s = t.splitwise.repeats;
@@ -140,15 +142,9 @@ export function RepeatsStep() {
     <>
       <StepHeading id="import-step-title">{s.title}</StepHeading>
       <p className="field__hint">{s.about}</p>
-      {failed ? (
-        <p role="alert" className="field__error">
-          {t.splitwise.preview.failed}
-        </p>
-      ) : plan === null ? (
-        <p role="status" className="field__hint">
-          {t.splitwise.preview.working}
-        </p>
-      ) : monthly.length === 0 && others.length === 0 ? (
+      <FieldError>{failed && t.splitwise.preview.failed}</FieldError>
+      <Hint status>{!failed && plan === null && t.splitwise.preview.working}</Hint>
+      {failed || plan === null ? null : monthly.length === 0 && others.length === 0 ? (
         <p className="field__hint">{s.none}</p>
       ) : (
         <>

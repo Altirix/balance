@@ -1,5 +1,5 @@
 /* The sticky form footer (Shared parts "Sticky form footer"): used by the expense forms, Settle up,
-   the deleted view and Member detail. Tokens only. */
+   the deleted view and Member detail. */
 /* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
    (it sits in the flow after the last one) and gives way while a field has focus, so the
    on-screen keyboard keeps the room. */

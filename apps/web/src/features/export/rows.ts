@@ -9,7 +9,6 @@ import {
 import { wholeMonthOf } from '../summary/dates';
 import { budgetLineName } from '../budget';
 
-/** Joins the names of several payers in one cell. */
 const PAYER_SEPARATOR = '; ';
 
 export function memberName(state: ProjectionState, id: string): string {

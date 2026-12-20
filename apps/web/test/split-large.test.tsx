@@ -30,7 +30,7 @@ describe('preset picker', () => {
       <PresetMenu
         presets={presets}
         chosenId={null}
-        lineOf={() => ({ kind: 'equal-all' })}
+        lineOf={() => en.presets.picker.lineEqualAll}
         onChoose={onChoose}
         onSave={null}
         canSave={false}

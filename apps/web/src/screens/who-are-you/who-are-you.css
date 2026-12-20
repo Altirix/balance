@@ -1,5 +1,5 @@
 /* "Who are you?" (boards Join, JoinAddMe, JoinAddMeError, JoinNoMatch, JoinFromSettings).
-   Tokens only. No inline styles (CSP). */
+   */
 
 /* The page fills the screen so the note sits at the bottom, as the boards draw it. */
 .app-main:has(> .who) {
@@ -28,10 +28,7 @@
 
 .who__title {
   margin: var(--space-3) 0 0;
-  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 400;
-  line-height: var(--leading-tight);
 }
 
 .who__title em {
@@ -87,8 +84,6 @@
 /* Rows reach 8px past the text column, so the hover tint has room around the avatar. */
 .who__list {
   margin: var(--space-2) calc(var(--space-2) * -1) 0;
-  padding: 0;
-  list-style: none;
 }
 
 .who__none + .who__list {
@@ -102,13 +97,9 @@
   width: 100%;
   min-height: 60px;
   padding: 0 var(--space-2);
-  border: 0;
   border-radius: var(--radius-lg);
-  background: transparent;
-  color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .who-row:hover {
@@ -169,7 +160,6 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
   width: 40px;
   height: 40px;
   border: 1.5px dashed var(--color-border-dashed);
@@ -208,7 +198,6 @@
   background: var(--color-accent-tint);
   color: var(--color-avatar-3-text);
   font-family: var(--font-mono);
-  font-size: var(--text-body);
   font-weight: 700;
 }
 
@@ -236,9 +225,6 @@
   margin: var(--space-2) var(--space-1) 0;
   font-size: var(--text-label);
   line-height: var(--leading-snug);
-}
-
-.add-me__error {
   color: var(--color-error);
 }
 

@@ -52,7 +52,7 @@
 
 /* A section's name above its rows: mono caps, muted. Controls such as "Preset ▾" sit at the right of its line. */
 .section-label {
-  margin: 20px 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
   padding: 0 var(--space-1);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
@@ -68,7 +68,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 24px;
-  margin: 20px 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
   padding-right: var(--space-1);
 }
 
@@ -154,13 +154,11 @@
 .split-card__preset {
   height: 28px;
   padding: 0 var(--space-3);
-  border: 0;
   border-radius: var(--radius-lg);
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  cursor: pointer;
 }
 
 /* Where the Items tab hides "Preset ▾": the pill's height, so the card below stays put as the tabs
@@ -187,13 +185,10 @@
   flex: 1;
   height: 30px;
   padding: 0 var(--space-2);
-  border: 0;
   border-radius: var(--radius-lg);
-  background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  cursor: pointer;
 }
 
 .split-card__methods button[aria-selected='true'],
@@ -231,12 +226,6 @@
   font-size: var(--text-label);
 }
 
-.split-card__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .split-line {
   display: flex;
   align-items: center;
@@ -265,7 +254,6 @@
   color: var(--color-text-muted);
 }
 
-/* A short second line under a row's label. */
 .split-line__sub {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -341,12 +329,9 @@
   flex: none;
   width: 28px;
   height: 100%;
-  border: 0;
-  background: transparent;
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--text-md);
-  cursor: pointer;
 }
 
 .stepper button:disabled {
@@ -578,7 +563,7 @@ li:not(:first-child) > .add-row {
   width: 32px;
   height: 40px;
   border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--color-sunken);
   object-fit: cover;
 }
@@ -607,7 +592,6 @@ li:not(:first-child) > .add-row {
   color: var(--color-text);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .card-button--danger {

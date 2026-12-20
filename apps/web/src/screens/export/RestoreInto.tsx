@@ -44,7 +44,6 @@ const MEMBER_PREFIX = 'member:';
 const valueOf = (choice: BackupMemberChoice | undefined) =>
   choice === undefined || choice.kind === 'new' ? NEW : `${MEMBER_PREFIX}${choice.memberId}`;
 
-/** Sentence for a backup that cannot replace this group's data. */
 function replaceRefusalText(code: ReplaceRefusal, prepared: PreparedImport, here: string) {
   if (code === 'currency') return s.errors.currency(prepared.preview.currency, here);
   if (code === 'members') return s.twice;
@@ -173,11 +172,11 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
           json={file.photos === null}
         />
       )}
-      {planned.ok || planned.code === 'members' ? null : (
-        <p role="alert" className="field__error">
-          {replaceRefusalText(planned.code, file.prepared, ctx.currency)}
-        </p>
-      )}
+      <FieldError>
+        {!planned.ok &&
+          planned.code !== 'members' &&
+          replaceRefusalText(planned.code, file.prepared, ctx.currency)}
+      </FieldError>
       {firstStep || phase.name === 'check' ? (
         <div className="button-row">
           <button
@@ -227,9 +226,7 @@ function RunStatus({ phase, onRetry }: { phase: RestoreIntoPhase; onRetry: () =>
       : s.refused(phase.refused);
   return (
     <div className="stack">
-      <p role="alert" className="field__error">
-        {why}
-      </p>
+      <FieldError>{why}</FieldError>
       <div className="button-row">
         {phase.stalled ? (
           <button type="button" className="button" onClick={onRetry}>
@@ -276,7 +273,6 @@ function DoneStep({ header, groupName, photoNote }: DoneProps) {
   );
 }
 
-/** Members of the backup that two rows give the same member of this group. */
 function duplicateChoices(choices: ReadonlyMap<string, BackupMemberChoice>): Set<string> {
   const byMember = new Map<string, string[]>();
   for (const [id, choice] of choices) {

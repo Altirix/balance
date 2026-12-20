@@ -11,10 +11,9 @@ import {
 } from '../../features/attachments/photos';
 import { markPhotoViewed, useStoredFile } from '../../features/attachments/stored';
 
-/** One photo to show: its facts, and the upload state when it is on this device. */
+/** One photo to show, with its local state (null when only the log knows it). */
 export interface Item {
   photo: RemotePhoto;
-  /** Local state, or null for a photo that only the log knows. */
   local: PhotoRow['state'] | null;
   failure: PhotoRow['data']['failure'];
   notice: PhotoRow['data']['notice'];
@@ -22,7 +21,6 @@ export interface Item {
   version: number | null;
 }
 
-/** The file is a PDF (a bill), not a photo. */
 export function isPdf(item: Item): boolean {
   return item.photo.data.mime === PDF_MIME;
 }
@@ -32,10 +30,7 @@ export function canFetch(item: Item): boolean {
   return item.local === null || item.local === 'remote' || item.local === 'uploaded';
 }
 
-/**
- * The photos of one owner: those the log knows, with their local state, then local photos the
- * log does not know yet, oldest first.
- */
+/** The photos the log knows, then local ones it does not know yet. */
 export function photoItems(
   rows: readonly PhotoRow[],
   attachments: ProjectionState['attachments'],
@@ -70,7 +65,6 @@ export function photoItems(
   return [...logged, ...pending].sort((x, y) => added(x) - added(y));
 }
 
-/** What the screen shows for one photo. */
 export type PhotoFile =
   | { status: 'loading' }
   | { status: 'ready'; url: string; blob: Blob }
@@ -78,9 +72,8 @@ export type PhotoFile =
   | { status: 'error' };
 
 /**
- * The picture of one photo as a `blob:` URL, revoked when it is no longer shown. The file comes
- * from this device; when it is not here (another device's photo, or one the cache dropped) and
- * `canLoad` is true, it is fetched with headers and stored first. `retry` tries a failed load again.
+ * The picture of one photo as a `blob:` URL, revoked when no longer shown. A file not on this
+ * device is fetched and stored first when `canLoad`.
  */
 export function usePhotoFile(
   photo: RemotePhoto,
@@ -98,7 +91,6 @@ export function usePhotoFile(
     if (!absent || !canLoad) return;
     let live = true;
     setOutcome('idle');
-    // A fetch that throws (the local store would not take the file) shows as a failed load.
     const show = (result: FetchOutcome) => {
       if (live) setOutcome(result);
     };

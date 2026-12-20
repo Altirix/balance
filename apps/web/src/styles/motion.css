@@ -88,7 +88,6 @@
     box-shadow var(--motion-quick) var(--ease-out);
 }
 
-/* Sheets rise from the bottom over a fading scrim. */
 .sheet-backdrop {
   animation: motion-fade var(--motion-slow) var(--ease-out);
 }
@@ -151,7 +150,11 @@
 ::view-transition-old(screen),
 ::view-transition-new(screen),
 ::view-transition-old(desk-page),
-::view-transition-new(desk-page) {
+::view-transition-new(desk-page),
+::view-transition-old(side),
+::view-transition-new(side),
+::view-transition-old(desk-panel),
+::view-transition-new(desk-panel) {
   height: auto;
   object-fit: none;
   object-position: left top;
@@ -194,7 +197,6 @@
   animation-name: motion-out-to-left;
 }
 
-/* Back up: the reverse. */
 :root[data-nav='back']::view-transition-new(screen) {
   animation-name: motion-in-from-left;
 }
@@ -211,13 +213,6 @@
 
 ::view-transition-group(side) {
   animation: none;
-}
-
-::view-transition-old(side),
-::view-transition-new(side) {
-  height: auto;
-  object-fit: none;
-  object-position: left top;
 }
 
 ::view-transition-old(side) {
@@ -247,7 +242,9 @@
   display: none;
 }
 
-:root:is([data-nav='forward'], [data-nav='back'])::view-transition-new(desk-page) {
+:root:is([data-nav='forward'], [data-nav='back'])::view-transition-new(desk-page),
+:root[data-nav='across']:has(.desk-panel)::view-transition-new(desk-page),
+::view-transition-group(desk-panel) {
   animation: none;
 }
 
@@ -255,21 +252,6 @@
    old content fades out before the new fades in, without stretching between their sizes. */
 :root[data-nav='across']:has(.desk-panel)::view-transition-old(desk-page) {
   display: none;
-}
-
-:root[data-nav='across']:has(.desk-panel)::view-transition-new(desk-page) {
-  animation: none;
-}
-
-::view-transition-group(desk-panel) {
-  animation: none;
-}
-
-::view-transition-old(desk-panel),
-::view-transition-new(desk-panel) {
-  height: auto;
-  object-fit: none;
-  object-position: left top;
 }
 
 ::view-transition-old(desk-panel) {

@@ -1,68 +1,76 @@
+import type { ReactNode } from 'react';
 import { useNavigate } from '../../app/router';
 import { Toast, useToast } from '../../components/Toast';
-import type { PresetRecord } from '@balance/core';
-import { useExpenseScreenContext } from '../../features/expenses/data';
+import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/data';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
-import { livePresets, presetRows, sortPresets } from '../../features/presets';
+import { livePresets, presetSummary, sortPresets } from '../../features/presets';
 import { t } from '../../i18n';
 
-/**
- * Preset list (F07, sheet 09): a Presets card with a row for each saved split and "New preset" as
- * its last row. A row opens the editor, where Delete is.
- */
-export function Presets() {
+/** A list page of More (presets, recurring bills): one card of rows, then New as its last row. */
+export function ListPage(props: {
+  title: string;
+  loading: string;
+  cardId: string;
+  listLabel: string;
+  newLabel: string;
+  newPath: string;
+  hint: string;
+  rows: (ctx: ExpenseScreenContext) => ReactNode;
+}) {
   const ctx = useExpenseScreenContext();
   const toast = useToast();
   const navigate = useNavigate();
-  const p = t.presets;
-
-  if (ctx === null) {
-    return <LoadingScreen title={t.common.presets} backTo="/more" text={p.loading} />;
-  }
-
-  const presets = sortPresets(livePresets(ctx.state));
-  const nameOf = (id: string) => ctx.state.members[id]?.data.name ?? '?';
-
-  function summary(preset: PresetRecord): string {
-    return presetRows(preset)
-      .map((r) =>
-        preset.data.split.method === 'percent'
-          ? p.percentRow(nameOf(r.memberId), r.value)
-          : p.weightRow(nameOf(r.memberId), r.value),
-      )
-      .join(', ');
-  }
-
+  if (ctx === null)
+    return <LoadingScreen title={props.title} backTo="/more" text={props.loading} />;
   return (
     <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={t.common.presets} backTo="/more" />
+      <PageHeader title={props.title} backTo="/more" />
 
-      <Card id="presets-card-title" title={t.common.presets}>
-        <Rows label={p.listLabel}>
-          {presets.map((preset) => (
-            <LinkRow
-              key={preset.id}
-              to={`/more/presets/${preset.id}`}
-              name={p.edit(preset.data.name)}
-              label={preset.data.name}
-              sub={summary(preset)}
-              value={preset.data.split.method === 'percent' ? p.methodPercent : t.common.shares}
-            />
-          ))}
+      <Card id={props.cardId} title={props.title}>
+        <Rows label={props.listLabel}>
+          {props.rows(ctx)}
           <li>
             <AddRow
-              label={t.common.newPreset}
+              label={props.newLabel}
               onClick={() => {
-                navigate('/more/presets/new').catch(reportError);
+                navigate(props.newPath).catch(reportError);
               }}
             />
           </li>
         </Rows>
       </Card>
-      <p className="card-hint">{p.hint}</p>
+      <p className="card-hint">{props.hint}</p>
       <Toast message={toast.message} onDone={toast.clear} />
     </section>
+  );
+}
+
+/** Preset list (F07, sheet 09). A row opens the editor. */
+export function Presets() {
+  const p = t.presets;
+  return (
+    <ListPage
+      title={t.common.presets}
+      loading={p.loading}
+      cardId="presets-card-title"
+      listLabel={p.listLabel}
+      newLabel={t.common.newPreset}
+      newPath="/more/presets/new"
+      hint={p.hint}
+      rows={({ state }) =>
+        sortPresets(livePresets(state)).map((preset) => (
+          <LinkRow
+            key={preset.id}
+            to={`/more/presets/${preset.id}`}
+            name={p.edit(preset.data.name)}
+            label={preset.data.name}
+            sub={presetSummary(preset, (id) => state.members[id]?.data.name ?? '?')}
+            value={preset.data.split.method === 'percent' ? p.methodPercent : t.common.shares}
+          />
+        ))
+      }
+    />
   );
 }

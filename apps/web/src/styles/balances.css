@@ -1,4 +1,4 @@
-/* Balances, member and payments screens. Settle up and Pay add styles/settle-up.css. Uses tokens only. */
+/* Balances, member and payments screens. Settle up and Pay add styles/settle-up.css. */
 
 /* Shared parts: lists without bullets, surface cards, soft accent cards, money in mono. */
 .balance-list,
@@ -8,9 +8,6 @@
   display: grid;
   /* One column no wider than the card: a long name is cut, not pushed past the screen. */
   grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .home-card {
   border: 1px solid var(--color-border);
@@ -30,9 +27,7 @@
 .your-transfers__amount,
 .transfer-card__amount,
 .shared-row__amount {
-  font-family: var(--font-mono);
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 [data-direction='owes'] .balance-row__amount,
@@ -128,10 +123,7 @@ a.shared-row:hover {
 }
 .home-hero__title {
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 400;
-  line-height: var(--leading-tight);
   overflow-wrap: break-word;
 }
 /* The name in the accent: 34px text, so large-text contrast (3:1) applies. */
@@ -195,7 +187,6 @@ a.shared-row:hover {
   gap: 0.35em;
   min-height: 24px;
   margin-left: var(--space-3);
-  color: var(--color-accent-text);
   font-weight: 600;
   text-decoration: none;
 }
@@ -292,8 +283,6 @@ a.shared-row:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-bg);
-  color: var(--color-text);
-  cursor: pointer;
   font: inherit;
   text-align: left;
 }

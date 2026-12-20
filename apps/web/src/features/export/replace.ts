@@ -25,28 +25,17 @@ import { memberTones } from '../../group/local';
 import { buildIdMap, idsOf, mapIds } from './plan';
 import type { LivePhoto, PreparedImport } from './restore';
 
-/** What one member of the backup becomes in this group. */
+/** What one member of the backup becomes here: a member of this group, or a new one. */
 export type BackupMemberChoice =
-  /** A member that this group already has. */
-  | { readonly kind: 'existing'; readonly memberId: string }
-  /** A new member of this group, with the backup's name and periods. */
-  | { readonly kind: 'new' };
+  { readonly kind: 'existing'; readonly memberId: string } | { readonly kind: 'new' };
 
-/** A member of the backup, for the matching step. */
-export interface BackupMember {
-  readonly id: string;
-  readonly name: string;
-}
+type BackupMember = { readonly id: string; readonly name: string };
 
-/** The members of the backup, in the order the file added them. */
 export function backupMembers(prepared: PreparedImport): BackupMember[] {
   return Object.values(prepared.state.members).map((m) => ({ id: m.id, name: m.data.name }));
 }
 
-/**
- * The first choice for each member of the backup: the member of this group with the same name,
- * when exactly one has it, else a new member (the rule of the Splitwise import).
- */
+/** First choices: the one member here with the same name, else new (the Splitwise import rule). */
 export function suggestBackupChoices(
   members: readonly BackupMember[],
   current: ProjectionState,
@@ -70,15 +59,6 @@ export function suggestBackupChoices(
   );
 }
 
-/** How many entries of the group the restore deletes. */
-interface ReplacedCounts {
-  readonly expenses: number;
-  readonly payments: number;
-  readonly categories: number;
-  readonly presets: number;
-  readonly bills: number;
-}
-
 /** The events of a restore into this group, checked against its state. */
 export interface ReplacePlan {
   readonly groupId: string;
@@ -91,28 +71,20 @@ export interface ReplacePlan {
   readonly after: readonly ClientEvent[];
   /** Photos of the file with their IDs in this group, for `restorePhotos`. */
   readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
-  readonly replaced: ReplacedCounts;
-  /** Balances once every event applies. */
-  /** `tone`: the member's avatar tone in the group after the restore (join order). */
+  /** How many entries of the group the restore deletes. */
+  readonly replaced: Readonly<Record<keyof ReturnType<typeof ownData>, number>>;
+  /** Balances once every event applies; `tone` is the avatar tone after the restore. */
   readonly balances: readonly { memberId: string; name: string; tone: number; amount: number }[];
 }
 
-export type ReplaceRefusal =
-  /** The backup's group currency is not this group's. */
-  | 'currency'
-  /** Two members of the backup are matched to the same member of this group. */
-  | 'members'
-  /** The backup does not fit in one import batch. */
-  | 'too-large'
-  /** An event would not apply to this group (for example a member's periods). */
-  | 'replay';
+/** Another currency, two members matched to one, too large for a batch, or an event that fails. */
+export type ReplaceRefusal = 'currency' | 'members' | 'too-large' | 'replay';
 
 export type ReplaceResult =
   | { readonly ok: true; readonly plan: ReplacePlan }
   | { readonly ok: false; readonly code: ReplaceRefusal; readonly detail?: string };
 
-/** Who restores, from which device, and when. */
-export interface ReplaceAuthor {
+interface ReplaceAuthor {
   readonly groupId: string;
   readonly memberId: string;
   readonly deviceId: string;
@@ -131,10 +103,8 @@ function inLogOrder<R extends { id: string }>(
 }
 
 /**
- * The expense with its share lines and base amounts counted again for its member IDs here. Core
- * gives a leftover cent to the lowest member ID (D10), and this group's members have other IDs
- * than the backup's, so an even split of 10.00 in three can move its odd cent. An expense that
- * still passes the money rules is kept as it is.
+ * The expense with shares and base amounts counted again for its member IDs here: core gives a
+ * leftover cent to the lowest member ID (D10), so other IDs can move it. Kept when still valid.
  */
 function refit(e: ExpenseCreatedPayload, baseCurrency: string): ExpenseCreatedPayload {
   if (validateExpenseInvariants(e, { baseCurrency }).length === 0) return e;
@@ -197,9 +167,8 @@ interface Planning {
   /** Log position of each backup entity's first event, so parents come before children. */
   readonly order: ReadonlyMap<string, number>;
   /**
-   * Periods of a backup member as this group gets them: the first join date moves back to the
-   * member's first expense or payment in the backup, so restored history never shows them as
-   * not active (a backup can come from an import that joined everyone on the import day).
+   * A backup member's periods, the first join moved back to their first entry in the backup, so
+   * restored history never shows them inactive (an import joins everyone on the import day).
    */
   readonly periodsOf: (backupId: string) => readonly MemberPeriod[];
   readonly event: MakeEvent;
@@ -256,64 +225,42 @@ function matchMembers(p: Planning): ClientEvent[] {
   return events;
 }
 
-/** The backup's live entries of one kind as create events of the batch, in log order. */
-function creates<R extends { id: string; data: unknown }>(
-  p: Planning,
-  entityType: EntityType,
-  records: readonly R[],
-): ClientEvent[] {
-  return inLogOrder(records, p.order).map((r) =>
-    p.event(entityType, p.toHere(r.id), `${entityType}.created`, p.map(r.data), 0, true),
+function live<R extends { id: string; deleted: boolean }>(p: Planning, all: Record<string, R>) {
+  return inLogOrder(
+    Object.values(all).filter((r) => !r.deleted),
+    p.order,
   );
 }
 
 /** Step 2: the backup's live entries, as one batch of create events. */
 function backupBatch(p: Planning): ClientEvent[] {
-  const { backup, toHere, map, event } = p;
+  const { backup, toHere, map } = p;
   const base = p.current.group?.data.base_currency ?? '';
+  const creates = <R extends { id: string; data: unknown }>(
+    type: EntityType,
+    records: readonly R[],
+    payload: (r: R) => unknown = (r) => map(r.data),
+  ) => records.map((r) => p.event(type, toHere(r.id), `${type}.created`, payload(r), 0, true));
+  const expenses = live(p, backup.expenses);
   const newMembers = Object.values(backup.members).filter((m) => !p.matched.has(m.id));
-  const expenses = inLogOrder(
-    Object.values(backup.expenses).filter((e) => !e.deleted),
-    p.order,
-  );
-  const plainFirst = [
-    ...expenses.filter((e) => e.data.refund_of === undefined),
-    ...expenses.filter((e) => e.data.refund_of !== undefined),
-  ];
+  const categories = Object.values(backup.categories).filter((c) => !isSeedCategory(c.id));
   return [
-    ...inLogOrder(newMembers, p.order).map((m) =>
-      event(
-        'member',
-        toHere(m.id),
-        'member.added',
-        map({ ...m.data, periods: p.periodsOf(m.id) }),
-        0,
-        true,
-      ),
-    ),
+    ...inLogOrder(newMembers, p.order).map((m) => {
+      const data = map({ ...m.data, periods: p.periodsOf(m.id) });
+      return p.event('member', toHere(m.id), 'member.added', data, 0, true);
+    }),
+    ...creates('category', inLogOrder(categories, p.order)),
+    ...creates('recurring', live(p, backup.recurring)),
+    ...creates('preset', live(p, backup.presets)),
     ...creates(
-      p,
-      'category',
-      Object.values(backup.categories).filter((c) => !isSeedCategory(c.id)),
+      'expense',
+      [
+        ...expenses.filter((e) => e.data.refund_of === undefined),
+        ...expenses.filter((e) => e.data.refund_of !== undefined),
+      ],
+      (e) => refit(map(e.data), base),
     ),
-    ...creates(
-      p,
-      'recurring',
-      Object.values(backup.recurring).filter((r) => !r.deleted),
-    ),
-    ...creates(
-      p,
-      'preset',
-      Object.values(backup.presets).filter((x) => !x.deleted),
-    ),
-    ...plainFirst.map((e) =>
-      event('expense', toHere(e.id), 'expense.created', refit(map(e.data), base), 0, true),
-    ),
-    ...creates(
-      p,
-      'settlement',
-      Object.values(backup.settlements).filter((s) => !s.deleted),
-    ),
+    ...creates('settlement', live(p, backup.settlements)),
   ];
 }
 
@@ -362,7 +309,6 @@ function budgets(p: Planning): ClientEvent[] {
   return events;
 }
 
-/** The ID map, matched members and event maker of one plan. */
 function startPlanning(
   prepared: PreparedImport,
   current: ProjectionState,
@@ -424,15 +370,12 @@ function refusalBefore(
 }
 
 /**
- * Plans a restore of a checked backup into the group that is open (the person's pick of
- * "Replace, can be undone"). This group keeps its ID, link, PIN and members. Its expenses,
- * payments, own categories, presets and recurring bills are deleted (archived for categories)
- * with the normal events, so each can be undone. The backup's live entries then come in one
- * import batch of create events, written by the member who restores (D29), and `import.committed`
- * lists every event the restore sends outside the batch, so Activity shows the restore as one
- * entry and its "Undo" brings this group's data back too.
- * Members of the backup are matched by `choices`; members of this group who are not in the
- * backup stay. Nothing is written here: the plan is checked with a dry run on `current`.
+ * Plans a restore of a checked backup into the open group ("Replace, can be undone"). The group
+ * keeps its ID, link, PIN and members; its expenses, payments, own categories, presets and bills
+ * are deleted (categories archived) with the normal events. The backup's live entries come in one
+ * import batch written by the member who restores (D29), and `import.committed` lists every event
+ * sent outside the batch, so Activity shows one entry whose Undo brings this group's data back.
+ * Backup members are matched by `choices`. Nothing is written: a dry run on `current` checks it.
  */
 export function planReplace(
   prepared: PreparedImport,

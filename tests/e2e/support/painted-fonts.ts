@@ -31,7 +31,7 @@ interface FontUsage {
 const FONTS_CSS = resolve(REPO_ROOT, 'apps/web/src/styles/fonts.css');
 
 /** The families the app ships, from its @font-face rules. */
-export function appFontFamilies(css = readFileSync(FONTS_CSS, 'utf8')): string[] {
+function appFontFamilies(css = readFileSync(FONTS_CSS, 'utf8')): string[] {
   const families = [...css.matchAll(/font-family:\s*['"]?([^'";]+?)['"]?\s*;/g)].map((m) => m[1]!);
   return [...new Set(families)];
 }

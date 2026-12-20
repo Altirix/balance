@@ -10,15 +10,11 @@ interface MoneyFieldProps {
   /** Unit shown beside the number: a currency code or "%". Empty for none. */
   unit: string;
   hint?: string;
-  /** Error text. When set, the field is marked invalid and the text is linked to the input. */
   error?: string | null;
-  /** Id for the input, so a screen can move focus to it. */
   id?: string;
-  /** Large number style for the main amount. */
   large?: boolean;
   /** The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. */
   hero?: boolean;
-  /** Text before the number, such as the currency symbol. */
   prefix?: string;
   placeholder?: string;
   /** Hide the visible label. The label stays for screen readers. */
@@ -99,7 +95,6 @@ export function focusField(form: HTMLFormElement, id: string): void {
 interface SwitchRowProps {
   id: string;
   label: string;
-  /** The short muted line under the label. */
   sub?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;

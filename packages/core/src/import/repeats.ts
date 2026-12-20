@@ -18,31 +18,29 @@ import { addDays, dayNumber, parseCalendarDate } from '../calendar';
  *      amount holds for some runs (rent going up once a year), else `varies` (utilities).
  */
 
+/** An expense row: the caller's index, and the amount in minor units of its currency. */
 export interface RepeatRow {
-  /** The caller's index of the row. */
   readonly index: number;
-  /** `YYYY-MM-DD`. */
   readonly date: string;
   readonly title: string;
-  /** Minor units of the row's currency. */
   readonly amount: number;
   readonly currency: string;
 }
 
-export interface RepeatRun {
+/** A row that becomes a run; `occurrence` is the bill day of its month. */
+interface RepeatRun {
   readonly index: number;
-  /** The run date the row stands for: the bill day of its month. */
   readonly occurrence: string;
   readonly amount: number;
 }
 
 export interface RepeatSeries {
-  /** Names the series in the import options: its name key and currency. */
+  /** Name key and currency: names the series in the import options. */
   readonly key: string;
   /** The name as most rows write it. */
   readonly title: string;
   readonly currency: string;
-  /** False when the rows come back with no set day: listed, but not a bill unless picked. */
+  /** False when the rows come back with no set day: listed, not a bill unless picked. */
   readonly monthly: boolean;
   /** Day of the month the bill runs on, 1 to 31. */
   readonly day: number;
@@ -51,14 +49,13 @@ export interface RepeatSeries {
   /** Rows in a month whose run another row holds: they stay plain expenses. */
   readonly extra: readonly number[];
   readonly amountMode: 'same' | 'steps' | 'varies';
-  /** Amount from each run where it changes, the first included. One entry for `same`. */
+  /** Amount from each run where it changes, the first included. */
   readonly steps: readonly { readonly from: string; readonly amount: number }[];
 }
 
-export interface RepeatOptions {
-  /** Fewest rows of one name to look at. Default 4. */
+/** Fewest rows of one name (default 4); days off the bill day that still count (default 3). */
+interface RepeatOptions {
   readonly minRows?: number;
-  /** Days a row may be from the bill day and still count as on it. Default 3. */
   readonly slackDays?: number;
 }
 

@@ -1,9 +1,8 @@
 {
   "$comment": "Fallback counts for the 0.6 ratchets (CONTRIBUTING.md), used only when the base commit is not in the checkout. Each may only go down. Lower them with `pnpm rules:baseline`; never raise them by hand.",
   "lint": {
-    "@eslint-community/eslint-comments/require-description": 3,
-    "@eslint-react/no-array-index-key": 1,
-    "@typescript-eslint/consistent-type-assertions": 82,
+    "@eslint-community/eslint-comments/require-description": 2,
+    "@typescript-eslint/consistent-type-assertions": 47,
     "@typescript-eslint/no-floating-promises": 7,
     "@typescript-eslint/no-unsafe-argument": 1,
     "@typescript-eslint/no-unsafe-call": 2,
@@ -15,7 +14,7 @@
     "no-restricted-syntax": 9,
     "react-hooks/exhaustive-deps": 9,
     "react-risk/no-boolean-state-flags": 3,
-    "react-risk/no-prop-drilling": 11,
+    "react-risk/no-prop-drilling": 9,
     "vitest/no-conditional-expect": 2,
     "vitest/no-disabled-tests": 1
   },

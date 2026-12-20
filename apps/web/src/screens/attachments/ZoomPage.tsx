@@ -7,10 +7,7 @@ import { ZoomView, type ZoomPager, type ZoomPicture } from './ZoomView';
 
 const a = t.attachments;
 
-/**
- * The photo or PDF page of the Photos sheet full screen, to zoom. A PDF page shows at the
- * sheet's size at once (already drawn) and is swapped for a sharper drawing when that is ready.
- */
+/** The Photos sheet's picture full screen; a PDF page shows the sheet's drawing until a sharper one is ready. */
 export function ZoomPage(props: {
   item: Item;
   page: number;

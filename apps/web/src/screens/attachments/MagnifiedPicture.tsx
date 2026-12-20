@@ -3,22 +3,18 @@ import type { PageLine } from '../../features/attachments/pdf-lines';
 
 interface Props {
   url: string;
-  /** Size the picture is drawn at, in its own units. */
+  /** In its own units. */
   width: number;
   height: number;
-  /** Printed lines of a PDF page, as shares of the page; none for a photo. */
+  /** Printed lines of a PDF page, as shares of the page. */
   lines?: readonly PageLine[] | undefined;
-  /** The part shown, when the viewer pans and zooms. Default: all of it. */
+  /** The part shown when the viewer pans and zooms; all by default. */
   view?: MagnifierBox | undefined;
   alt: string;
   className?: string;
 }
 
-/**
- * A photo or a page of a PDF attachment with the shared magnifying glass under the mouse (the
- * Photos sheet and the full-screen view). Over a printed line of a PDF the lens shows the whole
- * line. Touch sees the plain picture.
- */
+/** A picture with the magnifier under the mouse; over a PDF line the lens shows the whole line. */
 export function MagnifiedPicture(props: Props) {
   const { width, height } = props;
   const lines = (props.lines ?? []).map((l) => ({
@@ -31,10 +27,10 @@ export function MagnifiedPicture(props: Props) {
     <Magnifier
       width={width}
       height={height}
-      {...(props.view === undefined ? {} : { view: props.view })}
+      view={props.view}
       lines={lines}
       label={props.alt}
-      {...(props.className === undefined ? {} : { className: props.className })}
+      className={props.className}
     >
       <image
         href={props.url}

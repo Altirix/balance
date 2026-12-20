@@ -7,7 +7,7 @@ import type { CustomRange, RangeKey } from '../summary';
 import type { SummaryRange } from '@balance/core';
 import { buildBackupZip } from './backup';
 import { PRINT_PATH, PRINT_QUERY } from './constants';
-import { downloadBytes, downloadText } from './download';
+import { downloadFile } from './download';
 
 /** The backup zip: photos fetched so far while it is made, then how many could not be had. */
 type ZipProgress =
@@ -58,7 +58,7 @@ export class YourData extends ViewStore<YourDataView> {
 
   async #download(make: () => string | Promise<string>, fileName: string): Promise<void> {
     try {
-      downloadText(await make(), fileName);
+      downloadFile(await make(), fileName);
     } catch {
       this.show({ failed: true });
     }
@@ -69,7 +69,7 @@ export class YourData extends ViewStore<YourDataView> {
       const backup = await buildBackupZip(groupId, {
         onProgress: (done, total) => this.show({ zip: { name: 'working', done, total } }),
       });
-      downloadBytes(backup.bytes, fileName);
+      downloadFile(backup.bytes, fileName);
       this.show({ zip: { name: 'done', missing: backup.missing } });
     } catch {
       this.show({ zip: null, failed: true });
@@ -77,7 +77,6 @@ export class YourData extends ViewStore<YourDataView> {
   }
 }
 
-/** The address of the summary for print over `range`. */
 export function printPathFor(range: SummaryRange): string {
   const query = new URLSearchParams();
   if (range.from !== null) query.set(PRINT_QUERY.from, range.from);

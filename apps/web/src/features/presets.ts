@@ -1,5 +1,4 @@
 import {
-  ClientEvent,
   MAX_PRESET_NAME_LENGTH,
   newId,
   normalizeLabel,
@@ -7,7 +6,6 @@ import {
   type PresetSplit,
   type Split,
 } from '@balance/schema';
-import { buildEnvelope, type EventAuthor } from '../group/events';
 import {
   activeMemberIds,
   applyPreset,
@@ -19,135 +17,75 @@ import {
   type ProjectionState,
   validatePreset,
 } from '@balance/core';
-import { queueEvent, type Who } from '../group/queue';
+import type { Who } from '../group/queue';
+import { queueChange } from './entity-change';
 import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
 import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
 import { nameProblem, type NameProblem } from '../group/name-check';
 import { formatScaled } from '../components/money';
 import { t } from '../i18n';
-/** `preset.created`: a new saved split with a new entity ID. Base version is 0. */
-function buildPresetCreated(
-  author: EventAuthor,
-  presetId: string,
-  payload: PresetCreatedPayload,
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, presetId, 0),
-    type: 'preset.created',
-    entity_type: 'preset',
-    payload,
-  });
-}
 
-/** `preset.updated`: full new state. `baseVersion` is the version the edit started from. */
-function buildPresetUpdated(
-  author: EventAuthor,
-  presetId: string,
-  baseVersion: number,
-  payload: PresetCreatedPayload,
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, presetId, baseVersion),
-    type: 'preset.updated',
-    entity_type: 'preset',
-    payload,
-  });
-}
-
-/** `preset.deleted`: the tombstone. Rollback can restore it. */
-function buildPresetDeleted(
-  author: EventAuthor,
-  presetId: string,
-  baseVersion: number,
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, presetId, baseVersion),
-    type: 'preset.deleted',
-    entity_type: 'preset',
-    payload: {},
-  });
-}
-
-/** A preset that core refuses. `issue` names the first reason. */
 export class PresetInvalidError extends Error {
-  readonly issue: PresetIssue;
-  constructor(issue: PresetIssue) {
+  constructor(readonly issue: PresetIssue) {
     super(`${issue.code}: ${issue.message}`);
-    this.issue = issue;
   }
 }
 
-/** Check a preset against the members of the group. Throws `PresetInvalidError`. */
-function check(payload: PresetCreatedPayload, memberIds: readonly string[]): void {
-  const [issue] = validatePreset(payload, { memberIds });
-  if (issue !== undefined) throw new PresetInvalidError(issue);
-}
+type PresetEvent = 'created' | 'updated' | 'deleted';
 
-/** Save a new preset: `preset.created`. Returns the new preset ID. */
-export async function createPreset(who: Who, payload: PresetCreatedPayload): Promise<string> {
-  const presetId = newId();
-  await queueEvent(who, (deviceId, state) => {
-    check(payload, Object.keys(state.members));
-    return buildPresetCreated(
-      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-      presetId,
-      payload,
-    );
-  });
-  return presetId;
-}
-
-/** Save an edit: `preset.updated`. `baseVersion` is the version the editor opened with. */
-async function updatePreset(
+/** Queues a preset event; a new or edited preset is checked against the members of the group. */
+function queuePreset(
   who: Who,
-  presetId: string,
-  baseVersion: number,
-  payload: PresetCreatedPayload,
-): Promise<void> {
-  await queueEvent(who, (deviceId, state) => {
-    check(payload, Object.keys(state.members));
-    return buildPresetUpdated(
-      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-      presetId,
-      baseVersion,
-      payload,
-    );
+  { id, version }: { id: string; version: number },
+  type: PresetEvent,
+  payload: PresetCreatedPayload | null,
+) {
+  return queueChange(who, (state) => {
+    const [issue] =
+      payload === null ? [] : validatePreset(payload, { memberIds: Object.keys(state.members) });
+    if (issue !== undefined) throw new PresetInvalidError(issue);
+    return { entity_type: 'preset', type: `preset.${type}`, id, version, payload: payload ?? {} };
   });
 }
 
-/** Save the editor: a new preset, or an edit of `preset` from the version it opened with. */
+/** Returns the new preset ID. */
+export async function createPreset(who: Who, payload: PresetCreatedPayload): Promise<string> {
+  const id = newId();
+  await queuePreset(who, { id, version: 0 }, 'created', payload);
+  return id;
+}
+
+/** A new preset, or an edit of `preset` from the version the editor opened with. */
 export async function savePreset(
   who: Who,
   preset: { id: string; version: number } | undefined,
   payload: PresetCreatedPayload,
 ): Promise<void> {
   if (preset === undefined) await createPreset(who, payload);
-  else await updatePreset(who, preset.id, preset.version, payload);
+  else await queuePreset(who, preset, 'updated', payload);
 }
 
-/** Why a save failed, for the person: core's reason, or "not saved". */
+/** Old expenses keep their split; rollback can restore the preset. */
+export const deletePreset = (who: Who, preset: PresetRecord) =>
+  queuePreset(who, preset, 'deleted', null);
+
 export function presetSaveError(error: unknown): string {
   return error instanceof PresetInvalidError
     ? presetIssueMessage(error.issue)
     : t.common.changeNotSaved;
 }
 
-/** The people of the preset editor's split card. */
-export interface PresetPeople {
-  /** Members who are not archived, and anyone already in the preset. */
-  members: MemberOption[];
-  /** How often each member shared an expense with `memberId`: the order of "Add a member". */
-  counts: Map<string, number>;
-  /** Avatar tone of each member. */
-  tones: Map<string, number>;
-}
-
+/**
+ * The people of the preset editor's split card: members who are not archived and anyone already
+ * in the preset, how often each shared an expense with `memberId` (the order of "Add a member"),
+ * and their avatar tones.
+ */
 export function presetPeople(
   state: ProjectionState,
   memberId: string,
   preset: { data: PresetCreatedPayload } | undefined,
-): PresetPeople {
+): { members: MemberOption[]; counts: Map<string, number>; tones: Map<string, number> } {
   const open = selectableMembers(state);
   const extra = (preset?.data.split.inputs.participants ?? [])
     .map((p): string => p.member_id)
@@ -159,88 +97,55 @@ export function presetPeople(
   };
 }
 
-/** Delete a preset: `preset.deleted`. Old expenses keep their split. */
-export async function deletePreset(who: Who, preset: PresetRecord): Promise<void> {
-  await queueEvent(who, (deviceId) =>
-    buildPresetDeleted(
-      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-      preset.id,
-      preset.version,
-    ),
-  );
-}
-
-/** A preset applied to an expense date and amount. */
 export type PresetApplication =
-  | {
-      ok: true;
-      /** The split as the form edits it. The person can still change it. */
-      split: SplitDraft;
-      warnings: PresetWarning[];
-    }
-  | { ok: false; error: PresetIssue };
+  { ok: true; split: SplitDraft; warnings: PresetWarning[] } | { ok: false; error: PresetIssue };
 
 /**
- * Apply a preset to the members active on `date` (core `applyPreset`, F07). Core drops inactive
- * members, rescales percents, or falls back to an equal split, and says so in `warnings`.
- * While the amount is not valid, a probe amount checks the split, so notes show at once.
- * The preset is never changed.
+ * Applies a preset to the members active on `date` (core `applyPreset`, F07): core drops inactive
+ * members, rescales percents or falls back to Equal, and says so in `warnings`. While the amount
+ * is not valid a probe amount checks the split, so notes show at once.
  */
 export function applyPresetToExpense(
   preset: PresetRecord,
   input: { state: ProjectionState; date: string; total: number | null; currency: string },
 ): PresetApplication {
   const active = activeMemberIds(input.state, input.date);
-  const result = applyPreset(
-    preset.data,
-    input.total ?? PRESET_PROBE_TOTAL,
-    input.currency,
-    active,
-  );
+  const total = input.total ?? PRESET_PROBE_TOTAL;
+  const result = applyPreset(preset.data, total, input.currency, active);
   if (!result.ok) return { ok: false, error: result.error };
+  const split = draftFromSplit(result.split, input.currency, {});
+  // One share each is an Equal split and opens on the Equal tab (board AddExpenseMore).
+  const values = split.included.map((id) => split.weight[id]);
+  const even = split.method === 'weight' && values.every((v) => v === values[0]);
   return {
     ok: true,
-    split: equalWhenEven(draftFromSplit(result.split, input.currency, {})),
+    split: even ? { ...split, method: 'equal' } : split,
     warnings: result.warnings,
   };
 }
 
-/**
- * One share each is an Equal split, and opens on the Equal tab (board AddExpenseMore: "Everyone
- * equally · Equal · all members").
- */
-function equalWhenEven(split: SplitDraft): SplitDraft {
-  if (split.method !== 'weight') return split;
-  const values = split.included.map((id) => split.weight[id]);
-  return values.every((v) => v === values[0]) ? { ...split, method: 'equal' } : split;
-}
-
-/** Presets that are not deleted, by name (then ID, so the order is stable). */
+/** Presets that are not deleted, by name, then ID. */
 export function livePresets(state: ProjectionState): PresetRecord[] {
   return Object.values(state.presets)
     .filter((p) => !p.deleted)
     .sort((a, b) => a.data.name.localeCompare(b.data.name) || compareMemberIds(a.id, b.id));
 }
 
-/** One row of the list summary: a member and the shown value (percent or weight). */
-export interface PresetRow {
-  memberId: string;
-  /** "40" or "2.5". Percent has no sign. */
-  value: string;
+/** Each member of a preset in stored order, with its percent ("40") or weight ("2.5"). */
+function presetRows(preset: PresetRecord): { memberId: string; value: string }[] {
+  return preset.data.split.inputs.participants.map((p) => ({
+    memberId: p.member_id,
+    value: 'basis_points' in p ? formatScaled(p.basis_points, 2) : formatScaled(p.thousandths, 3),
+  }));
 }
 
-/** Rows of a preset in the order stored. */
-export function presetRows(preset: PresetRecord): PresetRow[] {
-  const { split } = preset.data;
-  return split.method === 'percent'
-    ? split.inputs.participants.map((p) => ({
-        memberId: p.member_id,
-        value: formatScaled(p.basis_points, 2),
-      }))
-    : split.inputs.participants.map((p) => ({
-        memberId: p.member_id,
-        value: formatScaled(p.thousandths, 3),
-      }));
+/** "Ana 40%, Ben 60%": the list's line of a preset. */
+export function presetSummary(preset: PresetRecord, nameOf: (id: string) => string): string {
+  const p = t.presets;
+  const row = preset.data.split.method === 'percent' ? p.percentRow : p.weightRow;
+  return presetRows(preset)
+    .map((r) => row(nameOf(r.memberId), r.value))
+    .join(', ');
 }
 
 /** Why a preset name is refused: the schema reasons, or a name that another live preset has. */
@@ -258,36 +163,26 @@ export function presetNameProblem(
   return clash ? 'duplicate' : null;
 }
 
-/** How a preset splits, for its sub-line in the Preset menu (board AddExpenseMore). */
-export type PresetLine =
-  | { kind: 'equal-all' }
-  | { kind: 'equal'; count: number }
-  | { kind: 'named'; rows: { name: string; value: string }[] }
-  | { kind: 'ratio'; values: string[] };
-
-/** Shares named per person up to this many people; more show as a ratio ("2 : 2 : 1"). */
-const NAMED_UP_TO = 2;
-
 /**
- * The sub-line of a preset: the same value for everyone is Equal (all active members, or a count),
- * two people are named with their values, more are a ratio in stored order.
+ * The sub-line of a preset in the Preset menu (board AddExpenseMore): the same value for everyone
+ * is Equal (all active members, or a count), two people are named with their values, more are a
+ * ratio in stored order.
  */
 export function presetLine(
   preset: PresetRecord,
   nameOf: (id: string) => string,
   activeIds: readonly string[],
-): PresetLine {
+): string {
+  const p = t.presets.picker;
   const rows = presetRows(preset);
   const values = rows.map((r) => r.value);
   if (values.every((v) => v === values[0])) {
     const ids = new Set(rows.map((r) => r.memberId));
     const all = activeIds.length === ids.size && activeIds.every((id) => ids.has(id));
-    return all ? { kind: 'equal-all' } : { kind: 'equal', count: rows.length };
+    return all ? p.lineEqualAll : p.lineEqual(rows.length);
   }
-  if (rows.length <= NAMED_UP_TO) {
-    return { kind: 'named', rows: rows.map((r) => ({ name: nameOf(r.memberId), value: r.value })) };
-  }
-  return { kind: 'ratio', values };
+  if (rows.length > 2) return p.lineRatio(values);
+  return p.lineNamed(rows.map((r) => p.namedRow(nameOf(r.memberId), r.value)).join(', '));
 }
 
 /** Made on first use, so the start page doesn't build it unless it sorts presets. */
@@ -299,7 +194,6 @@ export function naturalCompare(a: string, b: string): number {
   return collator.compare(a, b);
 }
 
-/** Presets in natural name order. The input is not changed. */
 export function sortPresets(presets: readonly PresetRecord[]): PresetRecord[] {
   return [...presets].sort(
     (a, b) => naturalCompare(a.data.name, b.data.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
@@ -313,24 +207,16 @@ export function presetIssueMessage(issue: PresetIssue): string {
   return own[issue.code] ?? split[issue.code] ?? t.presets.issueFallback;
 }
 
-/** One share, in thousandths: how an Equal split is saved as a preset. */
-const ONE_SHARE = 1000;
-
 /**
- * The split as a preset: Shares as they are, Equal as one share each (board AddExpenseMore saves
- * "Everyone equally" from an Equal split). Exact cannot be a preset.
+ * The split as a preset: Shares and percents as they are, Equal as one share (1000 thousandths)
+ * each. Exact cannot be a preset.
  */
 export function presetSplitOf(split: Split | null): PresetSplit | null {
-  if (split === null) return null;
-  if (split.method === 'percent' || split.method === 'weight') return split;
-  if (split.method !== 'equal') return null;
-  return {
-    method: 'weight',
-    inputs: {
-      participants: split.inputs.participants.map((p) => ({
-        member_id: p.member_id,
-        thousandths: ONE_SHARE,
-      })),
-    },
-  };
+  if (split?.method === 'percent' || split?.method === 'weight') return split;
+  if (split?.method !== 'equal') return null;
+  const participants = split.inputs.participants.map((p) => ({
+    member_id: p.member_id,
+    thousandths: 1000,
+  }));
+  return { method: 'weight', inputs: { participants } };
 }

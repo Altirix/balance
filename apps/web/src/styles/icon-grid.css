@@ -10,7 +10,6 @@
 }
 
 .icon-grid__tile {
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -20,8 +19,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-row);
   background: var(--color-surface);
-  color: var(--color-text);
-  cursor: pointer;
 }
 
 .icon-grid__tile .icon-grid__icon {

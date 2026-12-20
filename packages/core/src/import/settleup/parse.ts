@@ -1,54 +1,17 @@
 import { IsoDate, MAX_MEMBERS_PER_GROUP } from '@balance/schema';
 import { currencyExponent, isCurrencyCode } from '../../money/currency';
-import { CSV_LIMITS, parseCsv, type CsvLimits, type CsvRecord } from '../csv';
-import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from '../issues';
-import { decodeInput, isBlank, readAmount, readCsvFile, readRows, rowError } from '../records';
-import type { SplitwiseMember } from '../splitwise';
+import { CSV_LIMITS, firstRecord, readAmount, readCsvFile, readRows, rowError } from '../csv';
+import type { CsvLimits, CsvRecord, FileFailure } from '../csv';
+import { issue, type ImportIssue, type RowIssueCode } from '../issues';
+import { isSplitwiseHeader, type SplitwiseMember } from '../splitwise';
 
 /**
- * Columns of a Settle Up "Export to CSV" file (04 Algorithms section 11.2), checked against a
- * real export in Dec 2026: UTF-16 LE with a byte order mark, every cell quoted, and a
- * `Timezone` column (read as known, not used: the date part is kept as written). Header names are matched without case,
- * spaces, and punctuation, and `&` reads as "and", so `Date & time`, `date and time`, and
- * `DATE_AND_TIME` are the same column.
+ * Header names of each Settle Up column (04 Algorithms section 11.2), normalized: lower case, `&`
+ * as "and", letters and digits only, so `Date & time` and `DATE_AND_TIME` meet. The first name is
+ * the expected one. Checked against a real export (Dec 2026): UTF-16 LE with a byte order mark,
+ * every cell quoted, and a `Timezone` column (known, not used: the date is kept as written).
  */
-export const SETTLEUP_COLUMNS = [
-  'whoPaid',
-  'amount',
-  'currency',
-  'forWhom',
-  'splitAmounts',
-  'purpose',
-  'category',
-  'dateTime',
-  'exchangeRate',
-  'convertedAmount',
-  'type',
-  'receipt',
-  'timeZone',
-] as const;
-
-/** One known Settle Up column. */
-export type SettleUpColumn = (typeof SETTLEUP_COLUMNS)[number];
-
-const REQUIRED_COLUMNS = [
-  'whoPaid',
-  'amount',
-  'currency',
-  'forWhom',
-  'dateTime',
-] as const satisfies readonly SettleUpColumn[];
-
-/** Columns that a file must have. The others are optional. */
-export const SETTLEUP_REQUIRED_COLUMNS: readonly SettleUpColumn[] = REQUIRED_COLUMNS;
-
-/** 1-based CSV column of each known column of a header: the required ones always. */
-type HeaderColumns = Readonly<
-  Record<(typeof REQUIRED_COLUMNS)[number], number> & Partial<Record<SettleUpColumn, number>>
->;
-
-/** Header names (normalized) for each column. The first one is the expected name. */
-const COLUMN_NAMES: Readonly<Record<SettleUpColumn, readonly string[]>> = {
+const COLUMN_NAMES = {
   whoPaid: ['whopaid', 'paidby', 'payer', 'payers'],
   amount: ['amount', 'amounts'],
   currency: ['currency'],
@@ -62,13 +25,16 @@ const COLUMN_NAMES: Readonly<Record<SettleUpColumn, readonly string[]>> = {
   type: ['type'],
   receipt: ['receipt', 'receipturl'],
   timeZone: ['timezone'],
-};
+} as const;
 
-/** Separator of several names or amounts inside one cell. */
-export const SETTLEUP_LIST_SEPARATOR = ';';
+type SettleUpColumn = keyof typeof COLUMN_NAMES;
 
-/** Kind of a Settle Up transaction. An empty `Type` cell reads as `expense`. */
-export type SettleUpRowType = 'expense' | 'transfer' | 'income';
+const REQUIRED_COLUMNS = ['whoPaid', 'amount', 'currency', 'forWhom', 'dateTime'] as const;
+
+/** 1-based CSV column of each known column of a header: the required ones always. */
+type HeaderColumns = Readonly<
+  Record<(typeof REQUIRED_COLUMNS)[number], number> & Partial<Record<SettleUpColumn, number>>
+>;
 
 /** A Settle Up export that could be read. Rows with problems are left out and listed. */
 export interface SettleUpFile {
@@ -76,103 +42,85 @@ export interface SettleUpFile {
   readonly members: readonly SplitwiseMember[];
   readonly rows: readonly SettleUpRow[];
   readonly rowErrors: readonly ImportIssue<RowIssueCode>[];
-  /** 1-based CSV column of each known column that the header has. */
   readonly columns: Readonly<Partial<Record<SettleUpColumn, number>>>;
-  /** 1-based CSV columns that the header has but the importer does not know. Ignored. */
+  /** Columns the importer does not know. Ignored. */
   readonly ignoredColumns: readonly number[];
 }
 
-/** One transaction. Amounts are integer minor units of `currency`, signed as in the file. */
+/** One transaction. Amounts are minor units of `currency`, signed as in the file. */
 export interface SettleUpRow {
   readonly line: number;
-  /** `YYYY-MM-DD`: the date part as written. The time is dropped. */
+  /** The date part as written; the time is dropped. */
   readonly date: string;
-  readonly type: SettleUpRowType;
-  /** Raw purpose text. Plain text, never evaluated. */
+  readonly type: 'expense' | 'transfer' | 'income';
   readonly purpose: string;
-  /** Raw category text, often one emoji. */
   readonly category: string;
   readonly currency: string;
-  /** Member index of each payer, in file order. Unique. */
+  /** Member index of each payer, unique, and the amount of each in the same order. */
   readonly payers: readonly number[];
-  /** Amount of each payer, same order. */
   readonly paid: readonly number[];
-  /** Member index of each participant ("For whom"), in file order. Unique. */
+  /** Member index of each participant ("For whom"), unique, and their split amounts. */
   readonly participants: readonly number[];
-  /** Split amount of each participant, same order; null when the cell is empty (equal split). */
+  /** Null when the cell is empty (equal split). */
   readonly splitAmounts: readonly number[] | null;
-  /** Raw exchange rate text, trimmed; null when empty or the column is missing. */
+  /** Raw trimmed texts; null when empty or the column is missing. */
   readonly exchangeRate: string | null;
-  /** Raw converted amount text, trimmed; null when empty or the column is missing. */
   readonly convertedAmount: string | null;
-  /** True when the receipt cell is not empty. The URL itself is never kept. */
+  /** The receipt URL itself is never kept. */
   readonly hasReceipt: boolean;
 }
 
-export type SettleUpParseResult =
-  | { readonly ok: true; readonly file: SettleUpFile }
-  | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
-
-/** Normalized header name: lower case, `&` as "and", letters and digits only. */
-function normalHeader(cell: string): string {
-  return cell
+function columnOf(cell: string): SettleUpColumn | null {
+  const key = cell
     .normalize('NFC')
     .toLowerCase()
     .replace(/&/g, 'and')
     .replace(/[^a-z0-9]/g, '');
+  const names: Readonly<Record<SettleUpColumn, readonly string[]>> = COLUMN_NAMES;
+  return (
+    Object.keys(names)
+      .filter(isColumn)
+      .find((c) => names[c].includes(key)) ?? null
+  );
 }
 
-/** Known column of a header cell, or null. */
-function columnOf(cell: string): SettleUpColumn | null {
-  const key = normalHeader(cell);
-  for (const column of SETTLEUP_COLUMNS) {
-    if (COLUMN_NAMES[column].includes(key)) return column;
-  }
-  return null;
-}
+const isColumn = (key: string): key is SettleUpColumn => Object.hasOwn(COLUMN_NAMES, key);
 
-export type SettleUpHeader =
-  | {
-      readonly ok: true;
-      readonly columns: HeaderColumns;
-      readonly ignored: number[];
-    }
-  | { readonly ok: false };
+const hasRequired = (columns: Partial<HeaderColumns>): columns is HeaderColumns =>
+  REQUIRED_COLUMNS.every((c) => columns[c] !== undefined);
 
 /** Reads a header row: each known column at most once, and every required column present. */
-export function readSettleUpHeader(cells: readonly string[]): SettleUpHeader {
+function readHeader(
+  cells: readonly string[],
+): { columns: HeaderColumns; ignored: number[] } | null {
   const columns: Partial<Record<SettleUpColumn, number>> = {};
   const ignored: number[] = [];
-  for (let c = 0; c < cells.length; c++) {
-    const column = columnOf(cells[c] ?? '');
-    if (column === null) {
-      ignored.push(c + 1);
-      continue;
-    }
-    if (columns[column] !== undefined) return { ok: false };
-    columns[column] = c + 1;
+  for (const [c, cell] of cells.entries()) {
+    const column = columnOf(cell);
+    if (column === null) ignored.push(c + 1);
+    else if (columns[column] !== undefined) return null;
+    else columns[column] = c + 1;
   }
-  const { whoPaid, amount, currency, forWhom, dateTime } = columns;
-  if (
-    whoPaid === undefined ||
-    amount === undefined ||
-    currency === undefined ||
-    forWhom === undefined ||
-    dateTime === undefined
-  ) {
-    return { ok: false };
-  }
-  return {
-    ok: true,
-    columns: { ...columns, whoPaid, amount, currency, forWhom, dateTime },
-    ignored,
-  };
+  return hasRequired(columns) ? { columns, ignored } : null;
 }
 
 /**
- * Date of a "Date & time" cell. Accepted: `YYYY-MM-DD`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD HH:mm:ss`,
- * and ISO forms with `T`, fractions of a second, and `Z` or an offset. The date part is kept as
- * written; the time and the offset are dropped (no shift to another day). Null when not valid.
+ * Which reader a file needs (04 Algorithms section 11.9), from its first non-blank record:
+ * `unknown` also when the CSV layer stops (the reader then gives the exact problem).
+ */
+export function detectImportSource(
+  input: string | Uint8Array,
+  limits: CsvLimits = CSV_LIMITS,
+): 'splitwise' | 'settleup' | 'unknown' {
+  const header = firstRecord(input, limits);
+  if (header === null) return 'unknown';
+  if (isSplitwiseHeader(header.cells)) return 'splitwise';
+  return readHeader(header.cells) === null ? 'unknown' : 'settleup';
+}
+
+/**
+ * Date of a "Date & time" cell: `YYYY-MM-DD`, with an optional time (`HH:mm`, seconds,
+ * fractions, `T`, `Z` or an offset). The date is kept as written, never shifted. Null when invalid.
  */
 export function settleUpDate(cell: string): string | null {
   const match =
@@ -188,15 +136,14 @@ export function settleUpDate(cell: string): string | null {
 
 /** Splits a list cell at `;` and trims each item. An empty cell gives an empty list. */
 function listOf(cell: string): string[] {
-  if (cell.trim() === '') return [];
-  return cell.split(SETTLEUP_LIST_SEPARATOR).map((item) => item.trim());
+  return cell.trim() === '' ? [] : cell.split(';').map((item) => item.trim());
 }
 
+/** Member index of each name, added on first use; names compare after NFC. */
 class Members {
   readonly list: SplitwiseMember[] = [];
   private readonly byName = new Map<string, number>();
 
-  /** Index of a name; adds it on first use. Names are compared after NFC and trimming. */
   indexOf(name: string, column: number): number {
     const key = name.normalize('NFC');
     const found = this.byName.get(key);
@@ -208,170 +155,134 @@ class Members {
   }
 }
 
-interface Reader {
-  readonly columns: HeaderColumns;
-  readonly record: CsvRecord;
-}
+class RowReader {
+  readonly line: number;
 
-function cellOf(r: Reader, column: SettleUpColumn): string {
-  const col = r.columns[column];
-  return col === undefined ? '' : (r.record.cells[col - 1] ?? '');
-}
-
-function optional(r: Reader, column: SettleUpColumn): string | null {
-  const text = cellOf(r, column).trim();
-  return text === '' ? null : text;
-}
-
-function namesOf(r: Reader, column: 'whoPaid' | 'forWhom'): string[] {
-  const col = r.columns[column];
-  const names = listOf(cellOf(r, column));
-  if (names.length === 0) {
-    rowError('LIST_INVALID', 'A row has no name in Who paid or For whom', r.record.line, col);
+  constructor(
+    readonly columns: HeaderColumns,
+    readonly record: CsvRecord,
+  ) {
+    this.line = record.line;
   }
-  if (names.some((n) => n === '')) {
-    rowError('LIST_INVALID', 'A list of names has an empty item', r.record.line, col);
+
+  cell(column: SettleUpColumn): string {
+    const col = this.columns[column];
+    return col === undefined ? '' : (this.record.cells[col - 1] ?? '');
   }
-  if (new Set(names.map((n) => n.normalize('NFC'))).size !== names.length) {
-    rowError('LIST_INVALID', 'A name appears twice in one list', r.record.line, col);
+
+  optional(column: SettleUpColumn): string | null {
+    const text = this.cell(column).trim();
+    return text === '' ? null : text;
   }
-  return names;
+
+  /** A row error at the column of `column`. */
+  fail(code: RowIssueCode, message: string, column: SettleUpColumn | null): never {
+    rowError(code, message, this.line, column === null ? null : (this.columns[column] ?? null));
+  }
+
+  names(column: 'whoPaid' | 'forWhom'): string[] {
+    const names = listOf(this.cell(column));
+    if (names.length === 0) {
+      this.fail('LIST_INVALID', 'A row has no name in Who paid or For whom', column);
+    }
+    if (names.some((n) => n === '')) {
+      this.fail('LIST_INVALID', 'A list of names has an empty item', column);
+    }
+    if (new Set(names.map((n) => n.normalize('NFC'))).size !== names.length) {
+      this.fail('LIST_INVALID', 'A name appears twice in one list', column);
+    }
+    return names;
+  }
+
+  amounts(column: 'amount' | 'splitAmounts', exponent: number): number[] {
+    const col = this.columns[column];
+    if (col === undefined) return [];
+    return listOf(this.cell(column)).map((item) => readAmount(item, exponent, this.line, col));
+  }
 }
 
-function amountsOf(r: Reader, column: 'amount' | 'splitAmounts', exponent: number): number[] {
-  const col = r.columns[column];
-  if (col === undefined) return [];
-  return listOf(cellOf(r, column)).map((item) => readAmount(item, exponent, r.record.line, col));
-}
-
+/** 1 or -1 for the sign of the non-zero values (0 when none), NaN when they mix signs. */
 function signOf(values: readonly number[]): number {
-  let sign = 0;
-  for (const v of values) {
-    if (v === 0) continue;
-    const s = v > 0 ? 1 : -1;
-    if (sign !== 0 && s !== sign) return Number.NaN;
-    sign = s;
-  }
-  return sign;
+  const signs = new Set(values.filter((v) => v !== 0).map(Math.sign));
+  return signs.size > 1 ? Number.NaN : ([...signs][0] ?? 0);
 }
 
-function readRow(r: Reader, members: Members): SettleUpRow {
-  const line = r.record.line;
-  const date = settleUpDate(cellOf(r, 'dateTime'));
-  if (date === null) {
-    rowError(
-      'DATE_INVALID',
-      'The date is not a valid date and time',
-      line,
-      r.columns.dateTime ?? null,
-    );
+/** The payer and split amounts, checked against the names and each other. */
+function rowAmounts(r: RowReader, payers: number, participants: number, exponent: number) {
+  const paid = r.amounts('amount', exponent);
+  if (paid.length !== payers) {
+    r.fail('LIST_INVALID', 'The amounts do not match the payers one to one', 'amount');
   }
-  const typeText = cellOf(r, 'type').trim().toLowerCase();
-  const type: SettleUpRowType | null =
-    typeText === ''
-      ? 'expense'
-      : ((['expense', 'transfer', 'income'] as const).find((t) => t === typeText) ?? null);
-  if (type === null) {
-    rowError(
-      'TYPE_UNKNOWN',
-      'The type is not expense, transfer, or income',
-      line,
-      r.columns.type ?? null,
-    );
-  }
-  const currency = cellOf(r, 'currency').trim();
-  if (!isCurrencyCode(currency)) {
-    rowError(
-      'CURRENCY_UNKNOWN',
-      'The currency is not a known ISO 4217 code',
-      line,
-      r.columns.currency ?? null,
-    );
-  }
-  const exponent = currencyExponent(currency);
-  const payerNames = namesOf(r, 'whoPaid');
-  const participantNames = namesOf(r, 'forWhom');
-  const paid = amountsOf(r, 'amount', exponent);
-  if (paid.length !== payerNames.length) {
-    rowError(
-      'LIST_INVALID',
-      'The amounts do not match the payers one to one',
-      line,
-      r.columns.amount ?? null,
-    );
-  }
-  const split = amountsOf(r, 'splitAmounts', exponent);
-  if (split.length !== 0 && split.length !== participantNames.length) {
-    rowError(
-      'LIST_INVALID',
-      'The split amounts do not match the people in For whom one to one',
-      line,
-      r.columns.splitAmounts ?? null,
-    );
+  const split = r.amounts('splitAmounts', exponent);
+  if (split.length !== 0 && split.length !== participants) {
+    const message = 'The split amounts do not match the people in For whom one to one';
+    r.fail('LIST_INVALID', message, 'splitAmounts');
   }
   const paidSign = signOf(paid);
   const splitSign = signOf(split);
   if (Number.isNaN(paidSign) || Number.isNaN(splitSign) || paidSign * splitSign < 0) {
-    rowError('AMOUNT_SIGNS_MIXED', 'A row mixes positive and negative amounts', line, null);
+    r.fail('AMOUNT_SIGNS_MIXED', 'A row mixes positive and negative amounts', null);
   }
   if (paidSign !== 0 && split.length !== 0 && splitSign === 0) {
-    rowError(
-      'SPLIT_INVALID',
-      'All split amounts are 0 but the amount is not',
-      line,
-      r.columns.splitAmounts ?? null,
-    );
+    r.fail('SPLIT_INVALID', 'All split amounts are 0 but the amount is not', 'splitAmounts');
   }
+  return { paid, splitAmounts: split.length === 0 ? null : split };
+}
+
+const ROW_TYPES = ['expense', 'transfer', 'income'] as const;
+
+function readRow(r: RowReader, members: Members): SettleUpRow {
+  const date = settleUpDate(r.cell('dateTime'));
+  if (date === null) r.fail('DATE_INVALID', 'The date is not a valid date and time', 'dateTime');
+  const typeText = r.cell('type').trim().toLowerCase() || 'expense';
+  const type = ROW_TYPES.find((t) => t === typeText);
+  if (type === undefined) {
+    r.fail('TYPE_UNKNOWN', 'The type is not expense, transfer, or income', 'type');
+  }
+  const currency = r.cell('currency').trim();
+  if (!isCurrencyCode(currency)) {
+    r.fail('CURRENCY_UNKNOWN', 'The currency is not a known ISO 4217 code', 'currency');
+  }
+  const payerNames = r.names('whoPaid');
+  const participantNames = r.names('forWhom');
+  const amounts = rowAmounts(
+    r,
+    payerNames.length,
+    participantNames.length,
+    currencyExponent(currency),
+  );
   return {
-    line,
+    line: r.line,
     date,
     type,
-    purpose: cellOf(r, 'purpose'),
-    category: cellOf(r, 'category'),
+    purpose: r.cell('purpose'),
+    category: r.cell('category'),
     currency,
     payers: payerNames.map((n) => members.indexOf(n, r.columns.whoPaid)),
-    paid,
     participants: participantNames.map((n) => members.indexOf(n, r.columns.forWhom)),
-    splitAmounts: split.length === 0 ? null : split,
-    exchangeRate: optional(r, 'exchangeRate'),
-    convertedAmount: optional(r, 'convertedAmount'),
-    hasReceipt: optional(r, 'receipt') !== null,
+    ...amounts,
+    exchangeRate: r.optional('exchangeRate'),
+    convertedAmount: r.optional('convertedAmount'),
+    hasReceipt: r.optional('receipt') !== null,
   };
 }
 
-/** First non-blank record of a CSV text, or null when the CSV layer stops or the file is empty. */
-export function firstRecord(
-  input: string | Uint8Array,
-  limits: CsvLimits = CSV_LIMITS,
-): CsvRecord | null {
-  const text = decodeInput(input, limits);
-  if (typeof text !== 'string') return null;
-  const csv = parseCsv(text, limits);
-  if (!csv.ok) return null;
-  return csv.records.find((r) => !isBlank(r)) ?? null;
-}
-
 /**
- * Reads a Settle Up "Export to CSV" file (F13, 04 Algorithms section 11). Shape: a header row,
- * then one row for each transaction. Several payers or participants are separated by `;` in one
- * cell, with amounts in the same order in `Amount` and `Split amounts`.
- *
- * The CSV layer, the byte and row limits, and the never-evaluate rule are the ones of the
- * Splitwise reader. The header must name Who paid, Amount, Currency, For whom, and Date & time;
- * Split amounts, Purpose, Category, Exchange rate, Converted amount, Type, Receipt, and Timezone
- * are optional; unknown columns are listed in `ignoredColumns`. A problem in one row leaves the
- * row out with a row error. Members are the union of the names, at most `MAX_MEMBERS_PER_GROUP`.
- * UTF-8 and UTF-16 (with a byte order mark) files are read. Never throws.
+ * Reads a Settle Up "Export to CSV" file (F13, 04 Algorithms section 11): a header, then one row
+ * per transaction; several payers or participants are separated by `;`, with amounts in the same
+ * order. The CSV layer, limits and never-evaluate rule are the Splitwise reader's. The header must
+ * name Who paid, Amount, Currency, For whom and Date & time; unknown columns are listed. A problem
+ * in a row leaves it out as a row error. At most `MAX_MEMBERS_PER_GROUP` names. Never throws.
  */
 export function parseSettleUpCsv(
   input: string | Uint8Array,
   limits: CsvLimits = CSV_LIMITS,
-): SettleUpParseResult {
+): { readonly ok: true; readonly file: SettleUpFile } | FileFailure {
   const csv = readCsvFile(input, limits);
   if (!csv.ok) return csv;
   const { header } = csv;
-  const read = readSettleUpHeader(header.cells);
-  if (!read.ok) {
+  const read = readHeader(header.cells);
+  if (read === null) {
     return {
       ok: false,
       error: issue(
@@ -389,14 +300,10 @@ export function parseSettleUpCsv(
   const failure = readRows(csv.body, rowErrors, (record) => {
     const width = record.cells.length;
     if (width > header.cells.length || width < lastRequired) {
-      rowError(
-        'COLUMN_COUNT',
-        'The row has a different number of columns than the header',
-        record.line,
-        null,
-      );
+      const message = 'The row has a different number of columns than the header';
+      rowError('COLUMN_COUNT', message, record.line, null);
     }
-    rows.push(readRow({ columns, record }, members));
+    rows.push(readRow(new RowReader(columns, record), members));
     if (members.list.length <= MAX_MEMBERS_PER_GROUP) return null;
     return issue('TOO_MANY_MEMBERS', 'The file has more people than a group can have', record.line);
   });

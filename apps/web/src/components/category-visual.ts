@@ -1,6 +1,6 @@
 import { customColor, resolveCategory, type ProjectionState } from '@balance/core';
 import type { CategoryColor } from '@balance/schema';
-import { LINE_ICONS, type LineIconKey } from './category-icons';
+import { LINE_ICONS, PICKER_COUNT, type LineIconKey } from './category-icons';
 
 /**
  * How a category looks in a list (approved category icon spec, gap 53, project file
@@ -41,40 +41,7 @@ export const BUILT_IN_ICONS: Readonly<Record<string, LineIconKey>> = {
 };
 
 /** The icons New category offers, in order. */
-export const PICKER_ICONS: readonly LineIconKey[] = [
-  'tag',
-  'utensils',
-  'coffee',
-  'wine',
-  'beer',
-  'shopping-cart',
-  'shirt',
-  'house',
-  'bed-double',
-  'car',
-  'bus',
-  'plane',
-  'bike',
-  'fuel',
-  'ticket',
-  'music',
-  'gamepad-2',
-  'book-open',
-  'graduation-cap',
-  'briefcase',
-  'dumbbell',
-  'heart',
-  'pill',
-  'baby',
-  'paw-print',
-  'gift',
-  'sparkles',
-  'wrench',
-  'waves',
-  'smartphone',
-  'wifi',
-  'zap',
-];
+export const PICKER_ICONS = Object.keys(LINE_ICONS).filter(isLineIconKey).slice(0, PICKER_COUNT);
 
 /** The editor's tile before a category is chosen (card-reuse sheet 17). */
 export const UNCHOSEN_VISUAL: CategoryVisual = { tone: 'group', icon: 'tag' };

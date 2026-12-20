@@ -13,35 +13,32 @@ import {
 } from './photos';
 import { kickUploads } from './queue';
 
-/*
- * The photos of this device as the screens read and change them: live reads of the local store,
- * and the actions of the photo row. The screens never open the database themselves.
- */
+// The photos of this device as the screens read and change them (screens never open the db).
 
-/** The photo rows of one expense or settlement on this device, live. Empty while they load. */
+/** The photo rows of one owner, live. Empty while they load. */
 export function useOwnerPhotoRows(ownerId: string): PhotoRow[] {
   const db = getDb();
   return useLiveQuery(() => photoRowsOf(db, ownerId), [db, ownerId], []);
 }
 
-/** The file of a photo on this device, live: undefined while it is read, null when it is not here. */
+/** The file of a photo, live: undefined while it is read, null when it is not here. */
 export function useStoredFile(id: string): Blob | null | undefined {
   const db = getDb();
   const row = useLiveQuery(async () => (await db.blobs.get(id)) ?? null, [id, db], undefined);
   return row === undefined ? undefined : (row?.blob ?? null);
 }
 
-/** The member saw the photo now: the cache keeps it longer. Never fails. */
+/** The cache keeps it longer. Never fails. */
 export function markPhotoViewed(id: string): void {
   touchViewed(getDb(), id, Date.now(), PHOTO_STORE.viewedTouchMs).catch(() => undefined);
 }
 
-/** Drops the draft photos of a form that was left unsaved. Never fails. */
+/** For a form left unsaved. Never fails. */
 export function dropDraftPhotos(ownerId: string): void {
   discardDrafts(getDb(), ownerId).catch(() => undefined);
 }
 
-/** "Try again" on a failed upload: the photo waits in the queue again, and the queue runs. */
+/** "Try again" on a failed upload. */
 export async function retryUpload(groupId: string, id: string): Promise<void> {
   await retryPhoto(getDb(), id);
   kickUploads(groupId);
@@ -53,13 +50,13 @@ export async function downloadPdfFile(id: string, title: string): Promise<void> 
   if (row !== undefined) downloadBlob(row.blob, `${fileNamePart(title)}.pdf`);
 }
 
-/** A kept picture on this device: its file when it is here, and its facts when it is ours. */
+/** Its file when it is here, and its facts when it is ours. */
 export interface StoredPictureRow {
   blob: Blob | null;
   meta: PhotoMeta | null;
 }
 
-/** The files and facts of some photos on this device, live, in the order of `ids`. */
+/** Live, in the order of `ids`. */
 export function useStoredPictureRows(ids: readonly string[]): StoredPictureRow[] | undefined {
   const db = getDb();
   return useLiveQuery(

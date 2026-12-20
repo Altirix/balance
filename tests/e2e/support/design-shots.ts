@@ -17,7 +17,7 @@ import { fallbackText } from './painted-fonts.ts';
  * Pictures of each design screen, for spec 49.
  *
  * Every screen whose board has a picture is taken at the board's size and scored against it
- * (tools/ci/src/design-drift.ts); a score over what docs/design/drift.json accepts fails softly.
+ * (tools/ci/src/design-review/drift.ts); a score over what docs/design/drift.json accepts fails softly.
  * The scores are also written to `scores.json` in DESIGN_SHOTS_DIR or DESIGN_COMPARE_DIR. Spec 49
  * runs in parts on parallel workers, so each adds its scores to the file (`saveScores`); the
  * global setup empties it at the start of a run (`clearScores`).
@@ -129,7 +129,7 @@ const DRIFT = loadDriftList();
 const CELLS = loadDriftCells();
 
 /** Scores taken in this run, `<id>.<theme>` → percent. */
-export const driftScores: Record<string, number> = {};
+const driftScores: Record<string, number> = {};
 
 let scorer: Page | undefined;
 

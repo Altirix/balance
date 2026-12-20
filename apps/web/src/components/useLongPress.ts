@@ -22,7 +22,6 @@ export function useLongPress<T = void>(onLongPress: (target: T) => void) {
   useEffect(() => stop, []);
 
   return {
-    /** Pointer handlers for the pressed element. */
     bind: (target: T) => ({
       onPointerDown: () => {
         done.current = false;

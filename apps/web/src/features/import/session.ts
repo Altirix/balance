@@ -31,12 +31,10 @@ import {
 } from './wizard';
 
 /*
- * One visit of the import screen as an external store: the wizard, the plan the worker made for
- * it, the file step, the run, and the notice of open batches. Its resources (the worker, the
- * device ID, an import left half done) open while a screen watches it and close when none does.
+ * One visit of the import screen as an external store: the wizard, the worker's plan, the file
+ * step, the run, and the open batches. Its resources open while a screen watches it.
  */
 
-/** Where the sending stands. */
 export type RunView =
   | { kind: 'running'; sent: number; total: number; resumed: boolean }
   | {
@@ -54,7 +52,6 @@ type ImportPhase =
   | { name: 'run'; view: RunView; job: ImportJob | null }
   | { name: 'done'; job: ImportJob };
 
-/** Why a file could not be read. The screen says it in words. */
 export type FileProblem =
   | { kind: 'too-large' }
   | { kind: 'unreadable' }
@@ -67,38 +64,30 @@ interface PickedFile {
   data: Uint8Array;
 }
 
-/** The file step: the file read so far, the app it comes from, and how the read went. */
+/** The file step; `readingHanded`: a file from Your data or a drop is read, only progress shows. */
 export interface FileView {
   picked: PickedFile | null;
   source: SourceId | 'auto';
   busy: boolean;
-  /** A file handed from Your data or a drop is being read: only the progress shows. */
   readingHanded: boolean;
   problem: FileProblem | null;
-  /** "How to export" is open. */
   howOpen: boolean;
-}
-
-/** The close of another device's open batch: the one asked about, and how the close went. */
-interface BatchClose {
-  asking: string | null;
-  status: 'idle' | 'closing' | 'failed';
 }
 
 export interface ImportView {
   wizard: WizardState;
   phase: ImportPhase;
-  /** The plan of the repeats or preview step, or null while the worker makes it. */
+  /** The plan of the repeats or preview step; null while the worker makes it. */
   plan: ImportPlan | null;
-  /** The plan is over the batch byte cap: Import stays off. */
+  /** Over the batch byte cap: Import stays off. */
   tooLarge: boolean;
   planFailed: boolean;
   deviceId: string | null;
   file: FileView;
-  batchClose: BatchClose;
+  /** Closing another device's open batch: the one asked about, and how it goes. */
+  batchClose: { asking: string | null; status: 'idle' | 'closing' | 'failed' };
 }
 
-/** The group and member the import works in. */
 export interface ImportContext {
   groupId: string;
   memberId: string;
@@ -106,7 +95,6 @@ export interface ImportContext {
   state: ProjectionState;
 }
 
-/** A run that failed before the server answered. */
 const STALLED: RunView = {
   kind: 'stopped',
   outcome: 'stalled',
@@ -117,7 +105,6 @@ const STALLED: RunView = {
   noRoom: null,
 };
 
-/** A run stopped before the end: refused, stalled or out of room. */
 function stoppedView(result: RunResult, outcome: 'stalled' | 'refused'): RunView {
   const { sent, total, refused, code, noRoom } = result;
   return { kind: 'stopped', outcome, sent, total, refused, code, noRoom };
@@ -152,7 +139,7 @@ function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
 export class ImportSession {
   private view: ImportView = FRESH;
   private readonly listeners = new Set<() => void>();
-  /** Counts opens and closes: work of an earlier open finds a newer count and is dropped. */
+  /** Counts opens and closes, so work of an earlier visit is dropped. */
   private visit = 0;
   private worker: ImportRunner | null = null;
   private running = false;
@@ -188,7 +175,7 @@ export class ImportSession {
     this.set((view) => ({ file: { ...view.file, ...change } }));
   }
 
-  /** Runs `then` with the result of `work` unless the screen closed or opened again meanwhile. */
+  /** Runs `then` with the result of `work` unless the visit ended meanwhile. */
   private whileOpen<T>(work: Promise<T>, then: (value: T) => void, failed?: () => void): void {
     const visit = this.visit;
     work.then(
@@ -201,7 +188,7 @@ export class ImportSession {
     );
   }
 
-  /** The screen opened: read the device ID, and go on with an import that was not finished. */
+  /** Reads the device ID, and goes on with an unfinished import. */
   private open(): void {
     this.visit += 1;
     this.whileOpen(getDeviceId(), (deviceId) => this.set({ deviceId }));
@@ -217,7 +204,7 @@ export class ImportSession {
     this.planDeps = [];
   }
 
-  /** Asks the worker for a plan when what it is made from changed on the repeats or preview step. */
+  /** Asks the worker for a plan when its inputs changed on the repeats or preview step. */
   private replan(): void {
     const { wizard, deviceId } = this.view;
     const { groupId, currency, memberId } = this.context;
@@ -312,7 +299,7 @@ export class ImportSession {
     }
   }
 
-  /** A file was picked: the size limit is checked before the file is read. */
+  /** The size limit is checked before the file is read. */
   async pickFile(file: File): Promise<void> {
     if (file.size > MAX_IMPORT_FILE_BYTES) {
       this.setFile({ problem: { kind: 'too-large' } });
@@ -328,13 +315,12 @@ export class ImportSession {
     }
   }
 
-  /** A file handed from Your data or a drop: only the progress shows while it is read. */
   async readHanded(file: File): Promise<void> {
     this.setFile({ readingHanded: true });
     await this.pickFile(file).finally(() => this.setFile({ readingHanded: false }));
   }
 
-  /** Another app was chosen: the file read so far is read again as that app's. */
+  /** Reads the picked file again as another app's. */
   async chooseSource(source: SourceId | 'auto'): Promise<void> {
     this.setFile({ source });
     const { picked } = this.view.file;
@@ -381,7 +367,7 @@ export class ImportSession {
     }
   }
 
-  /** Goes on with an import that stopped: its events not sent yet go out. */
+  /** Goes on with an import that stopped. */
   resume(job: ImportJob): Promise<void> {
     const total = job.eventIds.length + 1;
     this.set({
@@ -390,7 +376,6 @@ export class ImportSession {
     return this.run((onProgress) => continueImport(job, onProgress), true);
   }
 
-  /** Import: the plan of the preview goes out. */
   begin(): Promise<void> {
     const { plan } = this.view;
     if (plan === null || !plan.ready) return Promise.resolve();
@@ -401,7 +386,7 @@ export class ImportSession {
     return this.run((onProgress) => startImport(plan, onProgress), false);
   }
 
-  /** Drops the import that stopped, and starts the wizard again. */
+  /** Drops the import that stopped and starts again. */
   async discard(job: ImportJob | null): Promise<void> {
     if (job !== null) await discardImport(job, { memberId: this.context.memberId });
     this.set({ ...FRESH, deviceId: this.view.deviceId });
@@ -412,7 +397,6 @@ export class ImportSession {
     this.set({ batchClose: { asking: batchId, status: 'idle' } });
   }
 
-  /** Closes another device's open batch for every member, with a `batch.rolled_back`. */
   async closeBatch(batchId: string): Promise<void> {
     const { groupId, memberId } = this.context;
     this.set({ batchClose: { asking: batchId, status: 'closing' } });
@@ -421,7 +405,7 @@ export class ImportSession {
   }
 }
 
-/** The import of one group, for the screen. A new group starts a new one. */
+/** The import of one group, for the screen; a new group starts a new one. */
 export function useImportSession(context: ImportContext): {
   session: ImportSession;
   view: ImportView;
@@ -453,10 +437,8 @@ export function useForeignOpenBatches(
 
 const ImportContextValue = createContext<{ session: ImportSession; view: ImportView } | null>(null);
 
-/** Gives the steps of the import screen its session. */
 export const ImportProvider = ImportContextValue.Provider;
 
-/** The import session of the screen, in one of its steps. */
 export function useImport(): { session: ImportSession; view: ImportView } {
   const value = useContext(ImportContextValue);
   if (value === null) throw new Error('An import step needs the import screen');

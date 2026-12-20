@@ -1,5 +1,5 @@
 /* Start screen (screens/landing): boards Landing, LandingReturning, LandingDesktop and
-   LandingDesktopReturning. Tokens only. No inline styles (CSP). */
+   LandingDesktopReturning. */
 
 /* The page fills the screen so the link note sits at the bottom, as the boards draw it. */
 .app-main:has(> .landing) {
@@ -56,7 +56,6 @@
   stroke-width: 1.8;
 }
 
-/* Shared parts. */
 .landing__eyebrow {
   margin: 0;
   color: var(--color-text-muted);
@@ -67,10 +66,7 @@
 
 .landing__title {
   margin: var(--space-6) 0 0;
-  font-family: var(--font-mono);
   font-size: var(--text-display);
-  font-weight: 400;
-  line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
 }
 
@@ -89,9 +85,7 @@
 
 .landing__points {
   margin: var(--space-6) 0 0;
-  padding: 0;
   border-top: 1px solid var(--color-border);
-  list-style: none;
 }
 
 .landing__point {
@@ -186,10 +180,7 @@
 .landing-groups__title {
   margin-top: var(--space-3);
   margin-bottom: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-2xl);
-  font-weight: 400;
-  line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
 }
 
@@ -205,7 +196,6 @@
 .landing-groups__list {
   margin: var(--space-6) 0 0;
   padding: var(--space-1);
-  list-style: none;
 }
 
 .landing-groups__item + .landing-groups__item {
@@ -271,9 +261,6 @@
 
 .landing-group__amount {
   display: block;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
@@ -301,7 +288,6 @@
   min-height: 56px;
   padding: 0 var(--space-4);
   border-radius: var(--radius-lg);
-  color: var(--color-accent-text);
   font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
@@ -570,7 +556,6 @@
   margin-top: var(--space-1);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: var(--leading-body);
 }
 
 /* Board LandingReturningNoName: "Who are you?" where the balance would be. */

@@ -7,7 +7,6 @@ interface PeriodControlProps {
   value: RangeKey | null;
   label: string;
   onChange: (key: RangeKey) => void;
-  /** The periods offered, in order. */
   keys: readonly RangeKey[];
 }
 

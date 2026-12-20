@@ -9,7 +9,8 @@ import {
   type NewGroupPhase,
   type PreparedImport,
 } from '../../features/export';
-import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
+import { BalancesAfterCard, FactsCard, Hint, PickStep, type Fact } from './BackupParts';
+import { FieldError } from '../../components/Notice';
 import {
   ActivityIcon,
   BanknoteIcon,
@@ -126,9 +127,7 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
     case 'create-failed':
       return (
         <div className="stack">
-          <p role="alert" className="field__error">
-            {s.failedCreate}
-          </p>
+          <FieldError>{s.failedCreate}</FieldError>
           <button type="button" className="button" onClick={onStart}>
             {t.common.tryAgain}
           </button>
@@ -137,9 +136,7 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
     case 'incomplete':
       return (
         <div className="stack">
-          <p role="alert" className="field__error">
-            {incompleteText(phase)}
-          </p>
+          <FieldError>{incompleteText(phase)}</FieldError>
           <div className="button-row">
             {phase.stalled ? (
               <button type="button" className="button" onClick={onStart}>
@@ -174,7 +171,6 @@ function photoNotes(count: number, photos: BackupPhotos): string[] {
   ];
 }
 
-/** What the file holds, from the dry run. */
 function Preview({ prepared, photos }: { prepared: PreparedImport; photos: BackupPhotos }) {
   const s = t.exportData.import;
   const p = prepared.preview;
@@ -198,7 +194,7 @@ function Preview({ prepared, photos }: { prepared: PreparedImport; photos: Backu
           {note}
         </p>
       ))}
-      {p.systemCount > 0 ? <p className="field__hint">{s.previewSystem(p.systemCount)}</p> : null}
+      <Hint>{p.systemCount > 0 && s.previewSystem(p.systemCount)}</Hint>
     </>
   );
 }

@@ -4,13 +4,13 @@ import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import { useImport, type FileProblem, type SourceId } from '../../features/import';
 import { t } from '../../i18n';
 import { useOnHandedFile } from '../../features/data-file';
+import { FieldError } from '../../components/Notice';
+import { Hint } from '../export/BackupParts';
 import { HowSheet } from './HowSheet';
 import { StepTitle } from './StepHeading';
 
-/** Bytes in one megabyte, for the size line. */
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
-/** MIME types and extensions that the file picker offers. */
 const FILE_ACCEPT = '.csv,text/csv';
 
 const s = t.splitwise.file;
@@ -52,13 +52,7 @@ export function FileStep() {
   const reading = useOnHandedFile((file) => session.readHanded(file));
 
   // While the handed file is read only the progress shows: a problem shows the step, a good file moves on.
-  if (reading !== null || view.file.readingHanded) {
-    return (
-      <p role="status" className="field__hint">
-        {s.reading}
-      </p>
-    );
-  }
+  if (reading !== null || view.file.readingHanded) return <Hint status>{s.reading}</Hint>;
 
   return (
     <>
@@ -85,16 +79,8 @@ export function FileStep() {
           <OpenRow label={s.howTitle} sub={s.howSub} onClick={() => session.showHow(true)} />
         </Rows>
       </Card>
-      {busy ? (
-        <p role="status" className="field__hint">
-          {s.reading}
-        </p>
-      ) : null}
-      {problem === null ? null : (
-        <p role="alert" className="field__error">
-          {problemText(problem, megabytes)}
-        </p>
-      )}
+      <Hint status>{busy && s.reading}</Hint>
+      <FieldError>{problem !== null && problemText(problem, megabytes)}</FieldError>
       {howOpen ? <HowSheet onClose={() => session.showHow(false)} /> : null}
     </>
   );

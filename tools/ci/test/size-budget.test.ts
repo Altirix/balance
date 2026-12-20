@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readings } from '../src/bundle-size.js';
+import { readings } from '../src/size-budget.js';
 import { annotation, judge, summaryTable } from '../src/size-budget.js';
 
 const limit = { name: 'Start page script', limitBytes: 200_000 };

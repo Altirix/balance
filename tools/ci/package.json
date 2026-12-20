@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./design-map": "./src/design-map.ts",
-    "./design-drift": "./src/design-drift.ts",
+    "./design-map": "./src/design-review/map.ts",
+    "./design-drift": "./src/design-review/drift.ts",
     "./chromium": "./src/chromium.ts",
     "./static-server": "./src/static-server.ts",
     "./e2e-failures": "./src/e2e-failures.ts"
@@ -12,8 +12,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "audit:requests": "tsx src/request-audit.ts",
-    "bundle-size": "tsx src/bundle-size.ts",
-    "precache-size": "tsx src/precache-size.ts",
+    "bundle-size": "tsx src/size-budget.ts bundle",
+    "precache-size": "tsx src/size-budget.ts precache",
     "chunk-sources": "tsx src/chunk-sources.ts",
     "icons": "tsx src/make-icons.ts",
     "diff-coverage": "tsx src/diff-coverage.ts",

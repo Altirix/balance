@@ -22,7 +22,7 @@ export interface OriginScan {
   allowedPrefixes: AllowedPrefix[];
 }
 
-/** The parts of tools/ci/privacy-guards.config.json that the checks use. */
+/** tools/ci/privacy-guards.config.json, read by test/privacy-guards.test.ts. */
 export interface PrivacyConfig {
   denyDependencies: Record<string, string[]>;
   originScan: OriginScan & { paymentConfigFile: string; paymentHosts: string[] };
@@ -39,7 +39,6 @@ export interface DeniedDependency {
   /** Path of the package.json, relative to the scan root. */
   file: string;
   name: string;
-  /** The deny-list group: analytics, ads, tracking, or errorReporting. */
   group: string;
 }
 
@@ -56,22 +55,15 @@ const DEPENDENCY_FIELDS = [
   'peerDependencies',
 ];
 
-/**
- * True when `name` is the denied name, or starts with a denied scope (ends in "/") or name
- * prefix (ends in "-").
- */
-export function matchesDeniedName(name: string, denied: string): boolean {
-  if (denied.endsWith('/') || denied.endsWith('-')) return name.startsWith(denied);
-  return name === denied;
-}
+/** A denied name ending in "/" is a scope, one ending in "-" a name prefix. */
+export const matchesDeniedName = (name: string, denied: string) =>
+  denied.endsWith('/') || denied.endsWith('-') ? name.startsWith(denied) : name === denied;
 
-/** The deny-list groups that name any of `names`. */
-function deniedGroups(names: string[], deny: Record<string, string[]>): string[] {
-  return Object.entries(deny)
+const deniedGroups = (names: string[], deny: Record<string, string[]>) =>
+  Object.entries(deny)
     .filter(([group, denied]) => !group.startsWith('_') && Array.isArray(denied))
     .filter(([, denied]) => denied.some((d) => names.some((name) => matchesDeniedName(name, d))))
     .map(([group]) => group);
-}
 
 /** Dependencies of one manifest that the deny-list names. */
 export function deniedDependencies(
@@ -79,19 +71,16 @@ export function deniedDependencies(
   file: string,
   deny: Record<string, string[]>,
 ): DeniedDependency[] {
-  const found: DeniedDependency[] = [];
-  if (typeof manifest !== 'object' || manifest === null) return found;
-  const record = manifest as Record<string, unknown>;
-  for (const field of DEPENDENCY_FIELDS) {
-    const deps = record[field];
-    if (typeof deps !== 'object' || deps === null) continue;
-    for (const [name, value] of Object.entries(deps)) {
+  return DEPENDENCY_FIELDS.flatMap((field) => {
+    const deps: unknown =
+      typeof manifest === 'object' ? Reflect.get(Object(manifest), field) : null;
+    if (typeof deps !== 'object' || deps === null) return [];
+    return Object.entries(deps).flatMap(([name, value]) => {
       // pnpm aliases such as "npm:@sentry/browser@8" hide the real name in the value.
       const real = typeof value === 'string' && value.startsWith('npm:') ? aliasName(value) : name;
-      for (const group of deniedGroups([name, real], deny)) found.push({ file, name, group });
-    }
-  }
-  return found;
+      return deniedGroups([name, real], deny).map((group) => ({ file, name, group }));
+    });
+  });
 }
 
 function aliasName(value: string): string {
@@ -103,9 +92,8 @@ function aliasName(value: string): string {
 /** Paths of every workspace package.json (root, packages, apps, tools, tests). */
 export async function workspaceManifests(root: string): Promise<string[]> {
   const found: string[] = [];
-  for await (const file of glob('{packages,apps,tools,tests}/*/package.json', { cwd: root })) {
+  for await (const file of glob('{packages,apps,tools,tests}/*/package.json', { cwd: root }))
     found.push(file);
-  }
   return ['package.json', ...found.sort()].map((file) => join(root, file));
 }
 
@@ -114,12 +102,11 @@ export async function scanManifests(
   root: string,
   deny: Record<string, string[]>,
 ): Promise<DeniedDependency[]> {
-  const found: DeniedDependency[] = [];
-  for (const file of await workspaceManifests(root)) {
-    const json: unknown = JSON.parse(await readFile(file, 'utf8'));
-    found.push(...deniedDependencies(json, relative(root, file), deny));
-  }
-  return found;
+  const files = await workspaceManifests(root);
+  const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')));
+  return files.flatMap((file, i) =>
+    deniedDependencies(JSON.parse(texts[i] ?? ''), relative(root, file), deny),
+  );
 }
 
 /*
@@ -140,23 +127,17 @@ export function fileMatches(pattern: string, file: string): boolean {
 
 /** Every address in `text` that no allowed prefix covers. */
 export function scanOrigins(text: string, file: string, allowed: AllowedPrefix[]): OriginFinding[] {
-  const findings: OriginFinding[] = [];
   const prefixes = allowed.filter(
     (a) => a.onlyIn === undefined || a.onlyIn.some((pattern) => fileMatches(pattern, file)),
   );
-  text.split(/\r?\n/).forEach((lineText, i) => {
-    for (const pattern of [SCHEME_URL, RELATIVE_URL, JOINED_SCHEME]) {
-      for (const m of lineText.matchAll(pattern)) {
-        const url = m[0];
-        if (
-          !prefixes.some((a) => (a.exact === true ? url === a.prefix : url.startsWith(a.prefix)))
-        ) {
-          findings.push({ file, line: i + 1, url });
-        }
-      }
-    }
-  });
-  return findings;
+  const isAllowed = (url: string) =>
+    prefixes.some((a) => (a.exact === true ? url === a.prefix : url.startsWith(a.prefix)));
+  return text.split(/\r?\n/).flatMap((lineText, i) =>
+    [SCHEME_URL, RELATIVE_URL, JOINED_SCHEME]
+      .flatMap((pattern) => [...lineText.matchAll(pattern)].map((m) => m[0]))
+      .filter((url) => !isAllowed(url))
+      .map((url) => ({ file, line: i + 1, url })),
+  );
 }
 
 /** The files under `path` (or `path` itself) with one of the extensions, sorted. */
@@ -176,13 +157,14 @@ export async function scanRepositoryOrigins(
   root: string,
   config: OriginScan,
 ): Promise<{ findings: OriginFinding[]; filesScanned: number }> {
-  const files: string[] = [];
-  for (const p of config.paths) files.push(...(await filesIn(resolve(root, p), config.extensions)));
-  const findings: OriginFinding[] = [];
-  for (const file of files.sort()) {
-    const text = await readFile(file, 'utf8');
-    findings.push(...scanOrigins(text, relative(root, file), config.allowedPrefixes));
-  }
+  const found = await Promise.all(
+    config.paths.map((p) => filesIn(resolve(root, p), config.extensions)),
+  );
+  const files = found.flat().sort();
+  const texts = await Promise.all(files.map((file) => readFile(file, 'utf8')));
+  const findings = files.flatMap((file, i) =>
+    scanOrigins(texts[i] ?? '', relative(root, file), config.allowedPrefixes),
+  );
   return { findings, filesScanned: files.length };
 }
 
@@ -202,10 +184,10 @@ export function lockfilePackageNames(lockfileText: string): string[] {
     }
     if (section === 'packages' || section === 'snapshots') {
       const key = /^ {2}'?(@?[^@'\s:()]+(?:\/[^@'\s:()]+)?)@/.exec(line);
-      if (key !== null && key[1] !== undefined) names.add(key[1]);
+      if (key?.[1] !== undefined) names.add(key[1]);
     } else if (section === 'importers') {
       const dep = /^ {6}'?(@?[^'\s:]+)'?:\s*$/.exec(line);
-      if (dep !== null && dep[1] !== undefined) names.add(dep[1]);
+      if (dep?.[1] !== undefined) names.add(dep[1]);
     }
   }
   return [...names].sort();
@@ -230,15 +212,12 @@ export function paymentHostsIn(configText: string): string[] {
 export function disallowedCspSources(cspFileText: string, allowed: string[]): string[] {
   const m = /Content-Security-Policy\s+"([^"]*)"/.exec(cspFileText);
   if (m === null) return ['(no Content-Security-Policy found)'];
-  const bad: string[] = [];
-  for (const directive of (m[1] ?? '').split(';')) {
-    const [name, ...sources] = directive.trim().split(/\s+/);
-    if (name === undefined || name === '') continue;
-    for (const source of sources) {
-      if (!allowed.includes(source)) bad.push(`${name} ${source}`);
-    }
-  }
-  return bad;
+  return (m[1] ?? '').split(';').flatMap((directive) => {
+    const [name = '', ...sources] = directive.trim().split(/\s+/);
+    return name === ''
+      ? []
+      : sources.filter((s) => !allowed.includes(s)).map((s) => `${name} ${s}`);
+  });
 }
 
 /** Words of a field name, split at underscores, hyphens, dots, and capital letters. */

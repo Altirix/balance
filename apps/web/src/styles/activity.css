@@ -1,4 +1,4 @@
-/* Activity screen (F08). Tokens only. */
+/* Activity screen (F08). */
 /* Filter pills (board Activity): one row that scrolls sideways out to the screen edge and fades
    there. */
 .activity-pills {
@@ -19,10 +19,8 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  color: var(--color-text);
   font: inherit;
   font-size: var(--text-label);
-  cursor: pointer;
   /* Press and pick, as the shared parts do (styles/motion.css). */
   transition:
     transform var(--motion-press) var(--ease-out),
@@ -44,13 +42,6 @@
   border-color: var(--color-pill-dark-bg);
   background: var(--color-pill-dark-bg);
   color: var(--color-pill-dark-text);
-}
-
-.activity-list,
-.activity-day__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .activity-day {
@@ -143,7 +134,6 @@
 
 .activity-row__sentence {
   margin: 0;
-  font-size: var(--text-body);
   line-height: var(--leading-snug);
 }
 
@@ -151,12 +141,8 @@
 .activity-row__toggle {
   position: absolute;
   inset: 0;
-  margin: 0;
   padding: 0;
-  border: 0;
   border-radius: inherit;
-  background: none;
-  cursor: pointer;
 }
 
 .activity-row__toggle:focus-visible {
@@ -201,7 +187,6 @@
   color: var(--color-accent-text);
 }
 
-/* Changed on two devices at once. */
 .activity-row__conflict {
   margin: var(--space-1) 0 0;
   color: var(--color-conflict-text);
@@ -224,7 +209,6 @@
   border-radius: 50%;
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
-  cursor: pointer;
 }
 
 .activity-row__undo .icon {
@@ -249,7 +233,6 @@
   height: 16px;
 }
 
-/* The change panel a tap opens. */
 .activity-panel {
   margin-top: var(--space-3);
   padding: 10px var(--space-3);
@@ -318,7 +301,6 @@
   cursor: pointer;
 }
 
-/* The deleted view (DeletedView.tsx). */
 .activity-entry__lines {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);
@@ -362,7 +344,6 @@
   text-decoration: line-through;
 }
 
-/* Confirm step of an undo (modal dialog). */
 .rollback-backdrop {
   position: fixed;
   inset: 0;
@@ -428,7 +409,9 @@
 }
 
 .rollback__effects {
+  margin: 1em 0;
   padding-left: var(--space-4);
+  list-style: disc;
   font-variant-numeric: tabular-nums;
 }
 

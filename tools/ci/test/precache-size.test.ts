@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { precacheSize, precacheUrls, targetGap } from '../src/precache-size.js';
+import { precacheSize, precacheUrls, targetGap } from '../src/size-budget.js';
 
 describe('precache size', () => {
   it('reads the manifest URLs of a built sw.js', () => {

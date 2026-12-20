@@ -4,6 +4,7 @@ import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 import { ProgressBar } from '../../components/ProgressBar';
+import { FieldError } from '../../components/Notice';
 
 /** Push reason code when a batch has more events than `MAX_IMPORT_BATCH_EVENTS`. */
 const BATCH_SIZE_CODE = 'BATCH_SIZE_LIMIT';
@@ -49,9 +50,7 @@ export function RunStep({ view, onRetry, onDiscard }: Props) {
         </>
       ) : (
         <>
-          <p role="alert" className="field__error">
-            {stoppedText(view)}
-          </p>
+          <FieldError>{stoppedText(view)}</FieldError>
           <div className="button-row">
             {view.outcome === 'stalled' ? (
               <button type="button" className="button" onClick={onRetry}>

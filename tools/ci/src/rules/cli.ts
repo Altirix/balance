@@ -13,11 +13,17 @@
  */
 import process from 'node:process';
 import { areasCheck } from './areas';
-import { boundaryRatchet, KNOWN_VIOLATIONS_FILE, knownViolationsOf } from './boundary-ratchet';
-import { flakyRatchet } from './flaky-ratchet';
 import { duplicationRatchet, JSCPD_CONFIG, scan } from './duplication-ratchet';
 import { lintRatchet, lintTotals } from './lint-ratchet';
-import { oneOffsOf, oneOffsRatchet, PARTS_FILE } from './one-offs-ratchet';
+import {
+  boundaryRatchet,
+  flakyRatchet,
+  KNOWN_VIOLATIONS_FILE,
+  knownViolationsOf,
+  oneOffsOf,
+  oneOffsRatchet,
+  PARTS_FILE,
+} from './lists';
 import { REPO_ROOT, runIfMain } from '../config';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

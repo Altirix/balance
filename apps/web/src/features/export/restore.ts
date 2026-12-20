@@ -15,7 +15,7 @@ import { memberTones } from '../../group/local';
 import { livePhotoRecords } from './backup';
 import { keepCommittedBatches } from './json';
 
-/** Why a file was refused. The screen turns each code into a sentence. */
+/** Why a file was refused; the screen says each in a sentence. */
 export type ImportErrorCode =
   | 'too-large'
   | 'not-json'
@@ -29,7 +29,7 @@ export type ImportErrorCode =
   | 'creator'
   | 'author';
 
-/** A file that cannot be imported. Nothing was written. `limit` is the number for the message. */
+/** A file that cannot be imported; `limit` is the number for the message. */
 export interface ImportRefusal {
   readonly ok: false;
   readonly code: ImportErrorCode;
@@ -37,15 +37,13 @@ export interface ImportRefusal {
 }
 
 /**
- * A photo that the group still shows at the end of the log: added, not removed, and its expense
- * or payment not deleted. A backup zip can hold its file. IDs are the ones of the file.
+ * A photo the group still shows at the end of the log, with the file's IDs: the attachment ID
+ * (its file name in a zip), its last `attachment.added` (so a mapped ID is fixed for a retry),
+ * and that event's author, or the creator when it was the worker or an archived member.
  */
 export interface LivePhoto {
-  /** Attachment ID: the name of the file in the zip. */
   readonly id: string;
-  /** ID of its last `attachment.added`, so a mapped ID is fixed for a retry. */
   readonly eventId: string;
-  /** Author of that event, or the creator when it was the worker or an archived member. */
   readonly authorMemberId: string;
   readonly payload: AttachmentAddedPayload;
 }
@@ -54,13 +52,11 @@ export interface LivePhoto {
 export interface PreparedImport {
   readonly ok: true;
   readonly file: ExportFile;
-  /** Member who made the group. Authors `group.created` and the first `member.added`. */
   readonly creatorId: string;
   /** `group.created` and the creator's `member.added`: the events of the create request. */
   readonly create: readonly [ClientEvent, ClientEvent];
   /** All other events in log order, without photo events. */
   readonly replay: readonly ClientEvent[];
-  /** Photos that a backup zip can bring back, in log order. */
   readonly photos: readonly LivePhoto[];
   /** The group as the file leaves it: the dry run of the log, without photos. */
   readonly state: ProjectionState;
@@ -118,10 +114,7 @@ function batchSizesOf(kept: readonly ExportEvent[]): Map<string, number> {
 
 const placedLine = (line: Record<string, unknown>) => 'position' in line || 'positions' in line;
 
-/**
- * The event without receipt pictures and line positions (02 Architecture 9.6): photo files are
- * not in the file, and positions are display data only, so money and balances stay the same.
- */
+/** The event without receipt pictures and line positions (display data only, 02 section 9.6). */
 function withoutReceiptPictures(e: ExportEvent): ExportEvent {
   const fields: unknown = e.payload;
   const split = isRecord(fields) ? fields['split'] : undefined;
@@ -144,10 +137,7 @@ function withoutReceiptPictures(e: ExportEvent): ExportEvent {
   } as ExportEvent;
 }
 
-/**
- * Why the server would refuse an event to replay, or null. An author must already be a member
- * (AUTHOR_NOT_MEMBER), except a member who adds themself, and a batch may not be empty.
- */
+/** Why the server would refuse an event: an author not yet a member (unless adding themself), an empty batch. */
 function replayProblem(client: ClientEvent, members: ReadonlySet<string>): ImportErrorCode | null {
   const author = client.author_member_id;
   const addsSelf = client.type === 'member.added' && String(author) === String(client.entity_id);
@@ -156,10 +146,7 @@ function replayProblem(client: ClientEvent, members: ReadonlySet<string>): Impor
   return null;
 }
 
-/**
- * The two events of the create request (the group and its creator, both authored by the
- * creator), then the rest in log order, checked against `replayProblem`.
- */
+/** The two events of the create request, authored by the creator, then the rest in log order. */
 function splitEvents(
   kept: readonly ExportEvent[],
   createEvents: readonly [ExportEvent, ExportEvent],
@@ -259,10 +246,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   };
 }
 
-/**
- * The photos that the group shows at the end of the log, from a second dry run with the photo
- * events in it. Removes, rollbacks and deleted owners all count the way the app shows them.
- */
+/** The photos the group shows at the end of the log, from a second dry run with photo events. */
 function livePhotosOf(
   log: readonly ExportEvent[],
   create: readonly ClientEvent[],
@@ -296,7 +280,6 @@ function buildPreview(
   file: ExportFile,
   state: ProjectionState,
   balances: ReadonlyMap<string, number>,
-  /** `photoCount`: photo events left out. `systemCount`: events of the recurring worker. */
   counts: { eventCount: number; photoCount: number; systemCount: number },
 ) {
   const expenses = Object.values(state.expenses).filter((e) => !e.deleted);

@@ -1,11 +1,12 @@
 import { BillActions } from './BillActions';
+import { NotFound } from '../presets/PresetActions';
 import { SaveRow } from '../../components/SaveRow';
 import { BillSplit } from './BillSplit';
 import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
-import { AMOUNT_IDS, AmountCard } from './AmountCard';
+import { AMOUNT_IDS, AmountCard, type BillForm } from './AmountCard';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
-import type { PresetRecord, ProjectionState, RecurringRecord } from '@balance/core';
+import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { Card, Row, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
@@ -65,17 +66,9 @@ export function RecurringEditor() {
   if (billId === undefined || billId === 'new') return <EditorForm ctx={ctx} />;
   const record = ctx.state.recurring[billId];
   if (record === undefined || record.deleted) {
+    const { form, back } = t.recurring;
     return (
-      <section aria-labelledby="screen-title" className="stack">
-        <PageHeader
-          title={t.recurring.form.titleEdit}
-          backTo="/more/recurring"
-          backLabel={t.recurring.back}
-        />
-        <Notice tone="warning" role="alert">
-          {t.recurring.form.notFound}
-        </Notice>
-      </section>
+      <NotFound title={form.titleEdit} back={['/more/recurring', back]} text={form.notFound} />
     );
   }
   return <EditorForm key={record.id} ctx={ctx} bill={record} />;
@@ -87,7 +80,13 @@ interface EditorFormProps {
 }
 
 function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']): RecurringDraft {
-  if (bill) return withPresetSplit(draftFromRecurring(bill.data), ctx.state.presets);
+  if (bill) {
+    // A bill split by a preset shows the preset's shares in the split card.
+    const draft = draftFromRecurring(bill.data);
+    const preset = draft.presetId === null ? undefined : ctx.state.presets[draft.presetId];
+    if (preset === undefined || preset.deleted) return draft;
+    return { ...draft, split: draftFromSplit(preset.data.split, draft.currency, {}) };
+  }
   const date = dateInZone(ctx.timeZone);
   const selectable = selectableMembers(ctx.state);
   const payerId = selectable.some((m) => m.id === ctx.memberId)
@@ -102,21 +101,7 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
   });
 }
 
-/** A bill split by a preset shows the preset's shares in the split card. */
-function withPresetSplit(
-  draft: RecurringDraft,
-  presets: Readonly<Record<string, PresetRecord>>,
-): RecurringDraft {
-  const preset = draft.presetId === null ? undefined : presets[draft.presetId];
-  if (preset === undefined || preset.deleted) return draft;
-  return { ...draft, split: draftFromSplit(preset.data.split, draft.currency, {}) };
-}
-
-/**
- * Create or edit one recurring bill (sheet 01): the Add expense form (amount, Details, Paid by,
- * the split card) with a Repeats card. A preset from Preset ▾ fills the split and splits each run;
- * a change to the split makes it the bill's own.
- */
+/** Create or edit one recurring bill (sheet 01): the Add expense form with Amount and Repeats cards. */
 function EditorForm({ ctx, bill }: EditorFormProps) {
   const f = t.recurring.form;
   const navigate = useNavigate();
@@ -134,6 +119,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   });
 
   const patch = (change: Partial<RecurringDraft>) => setDraft((d) => ({ ...d, ...change }));
+  const form: BillForm = { draft, today, state, onChange: patch };
 
   const saving = useSubmit(recurringSaveError, () => {
     const payload = evaluation.payload;
@@ -163,13 +149,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
       />
 
       <form className="stack" onSubmit={saving.onSubmit} noValidate>
-        <BillAmount
-          draft={draft}
-          today={today}
-          error={errors.amount}
-          groupCurrency={ctx.currency}
-          onChange={patch}
-        />
+        <BillAmount form={form} error={errors.amount} groupCurrency={ctx.currency} />
 
         <DetailsCard
           title={draft.title}
@@ -192,22 +172,12 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
         />
 
         <AmountCard
-          draft={draft}
-          today={today}
-          state={state}
+          form={form}
           stepsError={evaluation.stepsError}
           estimate={billEstimate(state, bill, draft.estimateFrom, evaluation.total, today)}
-          onChange={patch}
         />
 
-        <RepeatsCard
-          draft={draft}
-          today={today}
-          state={state}
-          endError={errors.end}
-          ruleError={errors.rule}
-          onChange={patch}
-        />
+        <RepeatsCard form={form} endError={errors.end} ruleError={errors.rule} />
 
         {/* Paid by with one payer: a bill stores one payer, picked in the row. */}
         <PayersCard
@@ -225,13 +195,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
           single
         />
 
-        <BillSplit
-          draft={draft}
-          evaluation={evaluation}
-          state={state}
-          error={errors.split}
-          onChange={patch}
-        />
+        <BillSplit form={form} evaluation={evaluation} error={errors.split} />
 
         <RunPreview rule={evaluation.rule} bill={bill} state={state} today={today} />
 
@@ -247,20 +211,11 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   );
 }
 
-/**
- * The amount, big and centred, with the currency as a pill under it (as on Add expense). With
- * steps it edits the step in force today; a varying bill names it an estimate.
- */
-function BillAmount(props: {
-  draft: RecurringDraft;
-  today: string;
-  error: string | null;
-  groupCurrency: string;
-  onChange: (change: Partial<RecurringDraft>) => void;
-}) {
-  const { draft, onChange } = props;
+/** The amount hero (as on Add expense): with steps, the step in force today. */
+function BillAmount(props: { form: BillForm; error: string | null; groupCurrency: string }) {
+  const { draft, today, onChange } = props.form;
   const f = t.recurring.form;
-  const step = draft.amountMode === 'steps' ? currentStep(draft.steps, props.today) : null;
+  const step = draft.amountMode === 'steps' ? currentStep(draft.steps, today) : null;
   const value = step === null ? draft.amount : (draft.steps[step]?.amount ?? '');
   const setValue = (amount: string) =>
     step === null
@@ -306,21 +261,12 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
 }
 
-interface RecurringErrors {
-  amount: string | null;
-  title: string | null;
-  end: string | null;
-  payer: string | null;
-  split: string | null;
-  rule: string | null;
-}
-
 /** The messages of the form. Some show only once the person tried to save. */
 function recurringErrors(
   draft: RecurringDraft,
   evaluation: RecurringEvaluation,
   attempted: boolean,
-): RecurringErrors {
+) {
   const f = t.recurring.form;
   return {
     amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
@@ -345,16 +291,18 @@ function splitErrorOf(
   return splitProblem(evaluation.split, draft.currency);
 }
 
-interface RunPreviewProps {
-  /** The bill's schedule, or null while its dates are not valid. */
+/** Runs that post at once, and the next dates of the bill as drafted. */
+function RunPreview({
+  rule,
+  bill,
+  state,
+  today,
+}: {
   rule: RecurringEvaluation['rule'];
   bill: RecurringRecord | undefined;
   state: ProjectionState;
   today: string;
-}
-
-/** Runs that post at once, and the next dates of the bill, from core and the draft as it is now. */
-function RunPreview({ rule, bill, state, today }: RunPreviewProps) {
+}) {
   const f = t.recurring.form;
   const { past, dates } = runPreview(state, rule, bill, today);
   const day = shortDatesFor(dates, today);

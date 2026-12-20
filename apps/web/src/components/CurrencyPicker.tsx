@@ -10,7 +10,6 @@ interface CurrencyPickerProps {
   /** Selected currency code. It may be a code that is not in the list. */
   value: string;
   onChange: (code: string) => void;
-  /** Visible caption above the button. */
   label?: string;
   /** A small pill showing the code only, under a big amount (board AddExpense). */
   pill?: boolean;

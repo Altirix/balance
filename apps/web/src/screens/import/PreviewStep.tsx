@@ -9,6 +9,7 @@ import type {
 import { useImport, type SourceId } from '../../features/import';
 import { formatSigned } from '../../components/money';
 import { Card, Row, Rows } from '../../components/Card';
+import { Hint } from '../export/BackupParts';
 import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';
 import { FieldError, Notice } from '../../components/Notice';
@@ -28,16 +29,10 @@ export function PreviewStep({ source }: { source: SourceId }) {
   const { plan, planFailed, tooLarge } = useImport().view;
   return (
     <>
-      <p className="field__hint">{s.nothingSaved}</p>
-      {planFailed ? (
-        <p role="alert" className="field__error">
-          {s.failed}
-        </p>
-      ) : plan === null ? (
-        <p role="status" className="field__hint">
-          {s.working}
-        </p>
-      ) : (
+      <Hint>{s.nothingSaved}</Hint>
+      <FieldError>{planFailed && s.failed}</FieldError>
+      <Hint status>{!planFailed && plan === null && s.working}</Hint>
+      {planFailed || plan === null ? null : (
         <>
           <FieldError>{tooLarge && s.tooLarge}</FieldError>
           <PlanView plan={plan} source={source} />
@@ -146,7 +141,6 @@ interface ValueRow {
 /** A row whose label differs from the others of its card. */
 const labelled = (label: string, value: string): ValueRow => ({ key: label, label, value });
 
-/** A card of label and value rows. */
 function ValueCard(props: { id: string; title: ReactNode; label?: string; rows: ValueRow[] }) {
   return (
     <Card id={props.id} title={props.title}>
@@ -207,9 +201,7 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
         label={s.countsLabel}
         rows={counts}
       />
-      {c.recurringBills > 0 ? (
-        <p className="field__hint">{t.splitwise.repeats.checkAbout(c.expenses)}</p>
-      ) : null}
+      <Hint>{c.recurringBills > 0 && t.splitwise.repeats.checkAbout(c.expenses)}</Hint>
       <ValueCard
         id="import-members"
         title={t.common.members}
@@ -262,9 +254,10 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
           }))}
         />
       )}
-      {plan.skipped.length > PREVIEW_LIST_LIMIT ? (
-        <p className="field__hint">{s.more(plan.skipped.length - PREVIEW_LIST_LIMIT)}</p>
-      ) : null}
+      <Hint>
+        {plan.skipped.length > PREVIEW_LIST_LIMIT &&
+          s.more(plan.skipped.length - PREVIEW_LIST_LIMIT)}
+      </Hint>
     </>
   );
 }

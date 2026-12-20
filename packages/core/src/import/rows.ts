@@ -6,60 +6,48 @@ import type { BuiltRow, PlanIssues, SourceRow } from './events';
 import { issue, type SkipReason, type WarningCode } from './issues';
 import type { PlannedMember, SkippedRow, SplitwiseImportOptions } from './plan';
 
-/**
+/*
  * The row half of every importer (F13): each source reads its rows into one `RowShape`, and
- * `planRows` turns the shapes into payments, expenses, or skips with the same rules and warnings.
- * What differs between sources is data: the texts and columns in `SourceTexts`.
+ * `planRows` turns them into payments, expenses or skips with the same rules and warnings. What
+ * differs between sources is data: the texts and columns of its `RowSource`.
  */
 
-/** Paid and owed amounts by member index, signed: every non-zero value has the amount's sign. */
+/** Paid and owed amounts by member index; every non-zero value has the amount's sign. */
 export interface RowLines {
   readonly amount: number;
   readonly paid: readonly number[];
   readonly owed: readonly number[];
-  /** True when the file's amounts did not add up and the importer fixed them. */
+  /** The file's amounts did not add up and were fixed. */
   readonly adjusted: boolean;
 }
 
-/** A transfer between two member indexes. `amount` is above 0. */
-interface RowTransfer {
-  readonly from: number;
-  readonly to: number;
-  readonly amount: number;
-  /** True when the row's stated amount differs from the amount that is used. */
-  readonly adjusted: boolean;
-}
-
-/** One source row, read the same way for every importer. */
+/** One source row: as an expense (or why it changes no balance), and for a payment row the transfer. */
 export interface RowShape {
-  /**
-   * Only on payment rows: the transfer, or null when the row is not between two people (it is
-   * then imported as an expense).
-   */
-  readonly transfer?: RowTransfer | null;
-  /** The row as an expense, or why it changes no balance. */
+  /** Null when the payment is not between two people: it is imported as an expense. */
+  readonly transfer?: {
+    readonly from: number;
+    readonly to: number;
+    readonly amount: number;
+    /** The row's stated amount differs from the one used. */
+    readonly adjusted: boolean;
+  } | null;
   readonly expense: RowLines | SkipReason;
 }
 
-/** What a source calls things: the warning texts and title field of its rows. */
-export interface SourceTexts {
+/** What a source calls things, and how `planRows` reads its rows. */
+interface RowSource<R extends SourceRow> {
   readonly noun: MemberNoun;
-  /** The title field (`description` or `purpose`) and the title when it cannot be used. */
+  /** The title field (`description` or `purpose`), and the title when it cannot be used. */
   readonly field: string;
   readonly fallback: string;
   readonly notBetweenTwo: string;
   readonly amountDiffers: string;
-  /** The warning for expense lines that were fixed, without its line. */
   readonly linesAdjusted: { readonly code: WarningCode; readonly text: string };
-}
-
-/** A source's texts plus the per-file parts that `planRows` reads. */
-export interface RowSource<R extends SourceRow> extends SourceTexts {
   readonly width: number;
   readonly titleColumn: number | null;
   readonly adjustedColumn: number | null;
   readonly read: (row: R) => RowShape | SkipReason;
-  /** The file's own balance change of each member index for a row, for the balance check. */
+  /** The file's own balance change of each member index, for the balance check. */
   readonly nets: (row: R) => readonly (number | bigint)[];
   readonly title: (row: R) => string;
   readonly rateOf: (row: R) => string | undefined;
@@ -130,13 +118,9 @@ function rowTitle<R extends SourceRow>(ctx: RowContext<R>, row: R): string {
 function paymentBuilt<R extends SourceRow>(
   ctx: RowContext<R>,
   row: R,
-  t: RowTransfer | null,
+  t: NonNullable<RowShape['transfer']>,
 ): BuiltRow<R> | null {
   const { source } = ctx;
-  if (t === null) {
-    warn(ctx, 'PAYMENT_AS_EXPENSE', source.notBetweenTwo, row.line);
-    return null;
-  }
   if (belowOneMinorUnit(t.amount, source.rateOf(row), row.currency, ctx.options.baseCurrency)) {
     const text =
       'A payment is worth less than one minor unit at the given rate; it is imported as an expense';
@@ -169,7 +153,8 @@ function expenseBuilt<R extends SourceRow>(
 function rowBuilt<R extends SourceRow>(ctx: RowContext<R>, row: R): BuiltRow<R> | SkipReason {
   const shape = ctx.source.read(row);
   if (typeof shape === 'string') return shape;
-  const payment = shape.transfer === undefined ? null : paymentBuilt(ctx, row, shape.transfer);
+  if (shape.transfer === null) warn(ctx, 'PAYMENT_AS_EXPENSE', ctx.source.notBetweenTwo, row.line);
+  const payment = shape.transfer ? paymentBuilt(ctx, row, shape.transfer) : null;
   if (payment !== null) return payment;
   return typeof shape.expense === 'string' ? shape.expense : expenseBuilt(ctx, row, shape.expense);
 }
@@ -194,21 +179,19 @@ function skippedMemberBlockers<R extends SourceRow>(
   });
 }
 
-/** The rows of a plan, with the balances the file states and the balances they import. */
+/** The rows of a plan, and each member's balance change by currency: the file's and the plan's. */
 export interface PlannedRows<R extends SourceRow> {
   readonly built: BuiltRow<R>[];
   readonly skipped: SkippedRow[];
-  /** Balance change of each member index per currency, as the file states it. */
   readonly expected: Map<string, bigint[]>;
-  /** The same, from the planned items. */
   readonly imported: Map<string, bigint[]>;
   readonly rowCounts: Map<string, number>;
 }
 
 /**
- * Plans the rows of a file in file order. A payment row becomes a payment when it is a clean
- * transfer worth at least one base minor unit, else an expense; a row that changes no balance is
- * skipped with its reason. Takes one ID from `nextId` for each built row, in file order.
+ * Plans the rows in file order: a payment row is a payment when it is a clean transfer worth one
+ * base minor unit or more, else an expense; a row that changes no balance is skipped. Takes one
+ * ID from `nextId` for each built row.
  */
 export function planRows<R extends SourceRow>(
   rows: readonly R[],

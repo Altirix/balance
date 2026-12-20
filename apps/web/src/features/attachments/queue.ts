@@ -24,64 +24,51 @@ import {
   type PhotoRow,
 } from './photos';
 
-/*
- * The upload queue of one group (02 Architecture 9). For each stored photo that waits: PUT the
- * file, and only after 200 or 201 queue `attachment.added` through the outbox. It never runs
- * inside the sync lock, so a slow upload cannot hold up pushes and pulls.
- */
+// The upload queue of one group (02 Architecture 9): PUT each waiting file, and only after 200 or
+// 201 queue `attachment.added`. Never inside the sync lock, so a slow upload holds up no sync.
 
-/** Wait before the next try when the instance storage is full, in milliseconds. */
 export const INSTANCE_FULL_RETRY_MS = 10 * 60 * 1000;
 
 /**
- * Wait before the next try when the group has no room for more files (413 `quota_exceeded`), in
- * milliseconds. Removing a photo never frees room (the file stays for undo), so only the host can
- * make room by raising the group limit: a slow retry then sends the photos on its own.
+ * A group with no room for files (413 `quota_exceeded`): removing a photo frees none (the file
+ * stays for undo), so only the host can raise the limit, and a slow retry then sends the photos.
  */
 export const GROUP_FULL_RETRY_MS = 30 * 60 * 1000;
 
-/** Longest wait for a `Retry-After` hint that the app accepts, in milliseconds. */
+/** Longest `Retry-After` hint the app accepts. */
 const RETRY_AFTER_MAX_MS = 10 * 60 * 1000;
 
-/** Seams of the queue. Every field has a production default. */
+/** Seams of the queue, each with a production default. */
 export interface QueueDeps {
   db?: BalanceDb;
   upload?: UploadFn;
   now?: () => number;
-  /** Random numbers in [0, 1) for the backoff jitter. */
+  /** For the backoff jitter, in [0, 1). */
   random?: () => number;
-  /** Called with the delay when a retry is wanted. Default: a timer that runs the queue again. */
+  /** Default: a timer that runs the queue again. */
   scheduleRetry?: (groupId: string, delayMs: number) => void;
-  /** False when the device has no connection. Default: `navigator.onLine`. */
+  /** Default: `navigator.onLine`. */
   isOnline?: () => boolean;
 }
 
 type Stop = 'network' | 'server' | 'rate' | 'access' | 'full' | 'group_full';
 
-/** What one run did, for tests and the screen. */
+/** What one run did: files taken and refused for good, photos still waiting, why it stopped. */
 export interface QueueResult {
-  /** Files the server took in this run. */
   uploaded: number;
-  /** Files refused for good in this run. */
   failed: number;
-  /** Photos that still wait for a later run. */
   waiting: number;
-  /**
-   * The run stopped early: no connection, a server error, a rate limit, no access, a full server,
-   * or a group with no room for more files.
-   */
   stopped: Stop | null;
 }
 
 const EMPTY: QueueResult = { uploaded: 0, failed: 0, waiting: 0, stopped: null };
 
-/** Groups whose queue runs in this tab now, and their retry timers. */
+/** Groups whose queue runs in this tab, those asked again meanwhile, and their retry timers. */
 const running = new Set<string>();
-/** Groups asked to run while their queue was running: it runs again when that run ends. */
 const again = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Refusals that fail a photo for good, by HTTP status (and error code where one status has several). */
+/** Refusals that fail a photo for good, by status (and code where one status has several). */
 const FAILURES: Record<number, PhotoFailure | Record<string, PhotoFailure>> = {
   400: 'rejected',
   409: 'conflict',
@@ -90,13 +77,13 @@ const FAILURES: Record<number, PhotoFailure | Record<string, PhotoFailure>> = {
   422: 'invalid',
 };
 
-/** What a waiting photo shows for a stop that only the host can end. */
+/** What a waiting photo shows for a stop only the host can end. */
 const NOTICES: Partial<Record<Stop, PhotoNotice>> = {
   full: 'instance_full',
   group_full: 'group_full',
 };
 
-/** After a failed upload: try again later and stop the run (with a delay, or none), or fail. */
+/** Stop the run and try again later (after `delay`, or on the next kick), or fail for good. */
 type Retry = { stop: Stop; delay: number | null } | { failure: PhotoFailure };
 
 function retryOf(error: ApiError, attempts: number, random: () => number): Retry {
@@ -130,13 +117,13 @@ function schedule(groupId: string, delayMs: number): void {
   timers.set(groupId, timer);
 }
 
-/** Cancel the pending retry timer of a group (tests, and a group left on this device). */
+/** Tests, and a group left on this device. */
 export function cancelUploadRetry(groupId: string): void {
   clearTimeout(timers.get(groupId));
   timers.delete(groupId);
 }
 
-/** Runs `work` under the cross-tab lock of the group's queue, or not at all when it is taken. */
+/** Runs `work` under the group queue's cross-tab lock, or not at all when it is taken. */
 async function withTabLock<T>(groupId: string, work: () => Promise<T>): Promise<T | null> {
   const locks =
     typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : undefined;
@@ -146,23 +133,19 @@ async function withTabLock<T>(groupId: string, work: () => Promise<T>): Promise<
   );
 }
 
-/** Queued, uploading or uploaded: the photo and its file move together. */
+/** The photo and its file move together. */
 async function setPhotoState(db: BalanceDb, row: PhotoRow, state: 'queued' | 'uploaded') {
   await db.transaction('rw', ['attachments', 'blobs'], async (tx) => {
-    await updatePhoto(tx, row.id, () => ({
-      state,
-      data: { retry_at: null, notice: null, failure: null },
-    }));
+    await updatePhoto(tx, row.id, { state, data: { retry_at: null, notice: null, failure: null } });
     const blob = await tx.blobs.get(row.id);
     if (blob !== undefined) await tx.blobs.put({ ...blob, state });
   });
 }
 
 /**
- * The file is on the server: mark the photo `uploaded` and queue `attachment.added`, in one
- * transaction and only while the photo still waits for it (the member may have removed it, or
- * left the group, meanwhile). The event ID was fixed at pick time, so a run that crashed before
- * or after this never makes two events.
+ * The file is on the server: mark the photo `uploaded` and queue `attachment.added` in one
+ * transaction, only while it still waits (it may have been removed meanwhile). The event ID was
+ * fixed at pick time, so a crash never makes two events.
  */
 function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<boolean> {
   const author = { groupId: row.group_id, deviceId, authorMemberId: row.data.author_member_id };
@@ -179,11 +162,9 @@ function release(db: BalanceDb, row: PhotoRow, deviceId: string): Promise<boolea
 }
 
 /**
- * Puts photos back in the queue whose `attachment.added` the server refused with
- * `ATTACHMENT_MISSING` (M3 security review, S5): the server does not hold the file, for example
- * because the event went out more than a day after the upload and the orphan clean up took it.
- * The refused outbox row goes; the next upload sends the file again and `release` queues the
- * same event again. A photo without its file here then fails as `missing_file`.
+ * Requeues photos whose `attachment.added` the server refused with `ATTACHMENT_MISSING` (security
+ * review S5: the orphan clean-up took the file). The refused row goes; the file is sent and the
+ * same event queued again. A photo without its file here then fails as `missing_file`.
  */
 function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<void> {
   return db.transaction('rw', ['outbox', 'attachments', 'blobs'], async (tx) => {
@@ -203,7 +184,6 @@ function requeueMissingFiles(db: BalanceDb, groupId: string): Promise<void> {
   });
 }
 
-/** One run of the queue: what every photo needs, and what the run found so far. */
 interface Run {
   db: BalanceDb;
   auth: GroupAuth;
@@ -213,7 +193,7 @@ interface Run {
   owners: Awaited<ReturnType<typeof loadState>>;
   deviceId: string;
   result: QueueResult;
-  /** The soonest retry, for the timer. */
+  /** The soonest retry. */
   nextDelay: number | null;
 }
 
@@ -222,9 +202,8 @@ function later(run: Run, delay: number): void {
 }
 
 /**
- * Uploads one photo and queues its event. A photo whose owner is not in the projection yet, or
- * whose retry time has not come, waits. Returns `stop` when the same cause would hit the next
- * photos too: they stay queued.
+ * Uploads one photo and queues its event. One whose owner is not projected yet, or whose retry
+ * time has not come, waits. `stop` when the same cause would hit the next photos too.
  */
 async function send(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
   const { db, result } = run;
@@ -238,17 +217,12 @@ async function send(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
   }
   const file = await db.blobs.get(row.id);
   if (file === undefined) {
-    await updatePhoto(
-      db,
-      row.id,
-      () => ({ state: 'failed', data: { failure: 'missing_file' } }),
-      'queued',
-    );
+    await updatePhoto(db, row.id, { state: 'failed', data: { failure: 'missing_file' } }, 'queued');
     result.failed += 1;
     return 'next';
   }
   const attempts = row.data.attempts + 1;
-  await updatePhoto(db, row.id, () => ({ state: 'uploading', data: { attempts } }), 'queued');
+  await updatePhoto(db, row.id, { state: 'uploading', data: { attempts } }, 'queued');
   try {
     await run.upload({
       groupId: row.group_id,
@@ -263,7 +237,7 @@ async function send(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
     const retry = retryOf(error, attempts, run.random);
     if ('failure' in retry) {
       const failed = { failure: retry.failure, attempts, retry_at: null };
-      await updatePhoto(db, row.id, () => ({ state: 'failed', data: failed }), 'uploading');
+      await updatePhoto(db, row.id, { state: 'failed', data: failed }, 'uploading');
       result.failed += 1;
       return 'next';
     }
@@ -272,7 +246,7 @@ async function send(run: Run, row: PhotoRow): Promise<'next' | 'stop'> {
       retry_at: retry.delay === null ? null : run.now() + retry.delay,
       notice: NOTICES[retry.stop] ?? null,
     };
-    await updatePhoto(db, row.id, () => ({ state: 'queued', data: waits }), 'uploading');
+    await updatePhoto(db, row.id, { state: 'queued', data: waits }, 'uploading');
     result.stopped = retry.stop;
     if (retry.delay !== null) later(run, retry.delay);
     return 'stop';
@@ -329,12 +303,10 @@ async function drain(db: BalanceDb, groupId: string, deps: QueueDeps): Promise<Q
 }
 
 /**
- * Runs the upload queue of one group once. Network errors, 5xx and 429 keep a photo queued with
- * a backoff; 413, 415, 422, 409 and 400 fail it for good; a full instance or a full group keeps it
- * queued with a notice; 401 and 403 leave it queued. With no connection it only tidies up (old drafts, refused
- * events, a photo left `uploading` by a closed tab). Safe to run twice at once and after a crash:
- * the server treats the same ID and hash as a no-op, and the event ID is fixed. Asked again while
- * it runs, it runs once more when the current run ends.
+ * Runs the upload queue of one group once. Network errors, 5xx and 429 keep a photo queued with a
+ * backoff; 413, 415, 422, 409 and 400 fail it for good; a full instance or group keeps it queued
+ * with a notice; 401 and 403 leave it queued. Offline it only tidies up. Safe to run twice and
+ * after a crash: the server treats the same ID and hash as a no-op, and the event ID is fixed.
  */
 export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Promise<QueueResult> {
   // A photo picked during a run is not in that run's list: run once more after it.
@@ -351,15 +323,12 @@ export async function runUploadQueue(groupId: string, deps: QueueDeps = {}): Pro
   }
 }
 
-/** Starts the queue for a group now, in the background (a photo picked, a retry tap). */
+/** Starts the queue of a group in the background. */
 export function kickUploads(groupId: string, deps: QueueDeps = {}): void {
   void runUploadQueue(groupId, deps).catch(() => undefined);
 }
 
-/**
- * Adds the upload queue to the sync engine's after-pull hook. The other hook runs first and keeps
- * its own error handling; the queue starts in the background and never throws.
- */
+/** Starts the upload queue after the sync engine's other after-pull hook; never throws. */
 export function withUploads(hook: AfterPullHook, deps: QueueDeps = {}): AfterPullHook {
   return async (ctx) => {
     await hook(ctx);

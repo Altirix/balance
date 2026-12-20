@@ -13,7 +13,6 @@ import '../styles/details-card.css';
 const SUGGESTED = 3;
 
 interface CategoryRowProps {
-  /** Id of the row's button. */
   id: string;
   /** The row's label: "Category", or "Use for" on a bank account. */
   legend: string;

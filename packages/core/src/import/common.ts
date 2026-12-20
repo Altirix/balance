@@ -9,20 +9,11 @@ import {
   Sha256Hex,
   Timestamp,
   label,
-  type Split,
 } from '@balance/schema';
-import { compareMemberIds } from '../money/allocate';
 import { isCurrencyCode } from '../money/currency';
-import { computeShares } from '../split/compute';
 import type { PlanIssues } from './events';
-import { issue, type BlockerCode, type ImportIssue } from './issues';
-import type {
-  CurrencyCheck,
-  ExistingMember,
-  MemberBalanceCheck,
-  PlannedMember,
-  SplitwiseImportOptions,
-} from './plan';
+import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
+import type { CurrencyCheck, ExistingMember, PlannedMember, SplitwiseImportOptions } from './plan';
 import type { SplitwiseMember } from './splitwise';
 
 /** Name key for matching: NFC, outer spaces removed, lower case. */
@@ -30,16 +21,10 @@ export function normalName(name: string): string {
   return name.normalize('NFC').trim().toLowerCase();
 }
 
-/** Cuts text to `max` code points. */
-function cutText(text: string, max: number): string {
-  const points = Array.from(text);
-  return points.length > max ? points.slice(0, max).join('') : text;
-}
-
-/** Display text through the schema `label` rule, shortened when too long; null when unusable. */
+/** Display text through the schema `label` rule, cut to `max` code points; null when unusable. */
 export function cleanLabel(raw: string, max: number): { text: string; shortened: boolean } | null {
   const trimmed = raw.trim();
-  const short = cutText(trimmed, max);
+  const short = Array.from(trimmed).slice(0, max).join('');
   const parsed = label(max).safeParse(short);
   return parsed.success ? { text: parsed.data, shortened: short !== trimmed } : null;
 }
@@ -55,32 +40,6 @@ function validImportContext(options: SplitwiseImportOptions): boolean {
     isCurrencyCode(options.baseCurrency) &&
     Sha256Hex.safeParse(options.fileSha256).success
   );
-}
-
-/** One payer or share line of a planned expense. */
-export interface MemberLine {
-  readonly member_id: MemberId;
-  readonly amount: number;
-}
-
-/** Equal split when its shares equal the owed lines exactly, else an exact split. */
-export function chooseSplit(
-  amount: number,
-  owed: readonly MemberLine[],
-): { split: Split; shares: MemberLine[] } {
-  const sorted = owed
-    .map((l) => ({ member_id: l.member_id, amount: l.amount }))
-    .sort((a, b) => compareMemberIds(a.member_id, b.member_id));
-  const ids = sorted.map((l) => l.member_id);
-  const equal: Split = {
-    method: 'equal',
-    inputs: { participants: ids.map((member_id) => ({ member_id })) },
-  };
-  const shares = computeShares(amount, equal, { memberIds: ids });
-  if (shares.every((s, i) => s.member_id === ids[i] && s.amount === sorted[i]?.amount)) {
-    return { split: equal, shares: sorted };
-  }
-  return { split: { method: 'exact', inputs: { participants: sorted } }, shares: sorted };
 }
 
 /** Wording of the mapping issues: Splitwise maps member columns, other sources members. */
@@ -99,90 +58,54 @@ interface MappingWalk {
 type SourcePart = Pick<PlannedMember, 'index' | 'column' | 'sourceName'>;
 
 /** A source member mapped "new": takes its ID, cleans the name, and warns about lookalikes. */
-function newMember(
-  walk: MappingWalk,
-  planned: SourcePart,
-  name: string,
-  id: string,
-): PlannedMember {
+function newMember(walk: MappingWalk, planned: SourcePart, name: string, id: string) {
   const { out } = walk;
+  const warn = (code: WarningCode, text: string) =>
+    out.warnings.push(issue(code, text, null, planned.column));
   const clean = cleanLabel(name, MAX_MEMBER_NAME_LENGTH);
   if (clean === null) {
-    out.blockers.push(
-      issue(
-        'MEMBER_NAME_INVALID',
-        'A new member name is empty or has invalid characters',
-        null,
-        planned.column,
-      ),
-    );
-    return { ...planned, action: 'create', memberId: id, name: null };
+    const text = 'A new member name is empty or has invalid characters';
+    out.blockers.push(issue('MEMBER_NAME_INVALID', text, null, planned.column));
+    return { ...planned, action: 'create' as const, memberId: id, name: null };
   }
-  if (clean.shortened) {
-    out.warnings.push(
-      issue(
-        'NAME_SHORTENED',
-        'A member name was shortened to the length limit',
-        null,
-        planned.column,
-      ),
-    );
-  }
+  if (clean.shortened) warn('NAME_SHORTENED', 'A member name was shortened to the length limit');
   const key = normalName(clean.text);
   const skeleton = nameSkeleton(clean.text);
   if (walk.takenNames.has(key)) {
-    out.warnings.push(
-      issue('DUPLICATE_NAME', 'Two members will have the same name', null, planned.column),
-    );
+    warn('DUPLICATE_NAME', 'Two members will have the same name');
   } else if (walk.takenSkeletons.has(skeleton)) {
     // Another script or a digit for a letter (M4 security review, T17).
-    out.warnings.push(
-      issue('LOOKALIKE_NAME', 'Two members will have names that look alike', null, planned.column),
-    );
+    warn('LOOKALIKE_NAME', 'Two members will have names that look alike');
   }
   walk.takenNames.add(key);
   walk.takenSkeletons.add(skeleton);
-  return { ...planned, action: 'create', memberId: id, name: clean.text };
+  return { ...planned, action: 'create' as const, memberId: id, name: clean.text };
 }
 
 /** A source member mapped to a member the group has. */
 function existingMember(walk: MappingWalk, planned: SourcePart, memberId: string): PlannedMember {
   const { out, noun } = walk;
+  const block = (code: BlockerCode, text: string) =>
+    out.blockers.push(issue(code, text, null, planned.column));
   const found = walk.existingById.get(memberId);
   if (found === undefined) {
-    out.blockers.push(
-      issue(
-        'MEMBER_UNKNOWN',
-        `A ${noun} is mapped to a member the group does not have`,
-        null,
-        planned.column,
-      ),
-    );
+    block('MEMBER_UNKNOWN', `A ${noun} is mapped to a member the group does not have`);
     return { ...planned, action: 'map', memberId: null, name: null };
   }
   if (walk.usedExisting.has(found.id)) {
-    out.blockers.push(
-      issue(
-        'MEMBER_MAPPED_TWICE',
-        `Two ${noun}s are mapped to the same member`,
-        null,
-        planned.column,
-      ),
-    );
+    block('MEMBER_MAPPED_TWICE', `Two ${noun}s are mapped to the same member`);
   }
   if (found.archived === true) {
-    out.warnings.push(
-      issue('MEMBER_ARCHIVED', `A ${noun} is mapped to an archived member`, null, planned.column),
-    );
+    const text = `A ${noun} is mapped to an archived member`;
+    out.warnings.push(issue('MEMBER_ARCHIVED', text, null, planned.column));
   }
   walk.usedExisting.add(found.id);
   return { ...planned, action: 'map', memberId: found.id, name: found.name };
 }
 
 /**
- * Applies the wizard mapping to the source members (04 Algorithms sections 10.9 and 11), adding
- * its issues to `out`. Takes one ID from `options.nextId` for each member mapped "new", in member
- * order. `noun` names what is mapped in the issue texts: Splitwise maps member columns.
+ * Applies the wizard mapping to the source members (04 Algorithms sections 10.9 and 11), taking
+ * one ID from `options.nextId` for each member mapped "new", in member order.
  */
 export function planMembers(
   sourceMembers: readonly SplitwiseMember[],
@@ -216,10 +139,7 @@ export function planMembers(
   });
 }
 
-/**
- * The start of every plan: takes the batch ID, then adds the blockers for an invalid context and
- * for each row the reader left out.
- */
+/** The start of every plan: the batch ID, and blockers for a bad context and each row error. */
 export function startPlan(
   file: { readonly rowErrors: readonly ImportIssue[] },
   options: SplitwiseImportOptions,
@@ -239,23 +159,22 @@ export function startPlan(
   return { out, batchId };
 }
 
-/** What the balance table of one currency compares. */
-export interface CurrencySums {
+/** What the balance table of one currency compares, by member index. */
+interface CurrencySums {
   readonly code: string;
   readonly base: string;
   readonly rate: string | null;
   readonly rowCount: number;
-  /** Balance change of each member index that the file states. */
+  /** The balance change the file states, and the one of the planned items. */
   readonly columns: readonly bigint[] | undefined;
-  /** The same, from the planned items. */
   readonly imported: readonly bigint[] | undefined;
   /** The Splitwise "Total balance" row of the currency, if any. */
   readonly total?: { readonly line: number; readonly balances: readonly number[] };
 }
 
 /**
- * The balance table of one currency: for each member, the imported balance change must equal
- * the file's sum, and that sum must equal the "Total balance" row when there is one.
+ * The balance table of one currency: each member's imported balance change must equal the file's
+ * sum, and that sum the "Total balance" row when there is one.
  */
 export function currencyCheck(
   sourceMembers: readonly SplitwiseMember[],
@@ -264,7 +183,7 @@ export function currencyCheck(
   out: PlanIssues,
 ): CurrencyCheck {
   const { code, total } = sums;
-  const checks = sourceMembers.map((m): MemberBalanceCheck => {
+  const checks = sourceMembers.map((m): CurrencyCheck['members'][number] => {
     const columnSum = Number(sums.columns?.[m.index] ?? 0n);
     const value = Number(sums.imported?.[m.index] ?? 0n);
     const totalRow = total === undefined ? null : at(total.balances, m.index);

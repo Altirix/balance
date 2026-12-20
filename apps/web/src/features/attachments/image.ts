@@ -9,57 +9,49 @@ import {
 } from '@balance/schema';
 import { en } from '../../i18n/en';
 
-/*
- * Makes a stored photo from a picked file (D19, F09): checked, upright, at most 1600 px on a
- * side, WebP (JPEG where the browser cannot encode WebP), picture data only, hashed.
- */
+// Makes a stored photo from a picked file (D19, F09): checked, upright, at most 1600 px on a
+// side, WebP (else JPEG), picture data only, hashed.
 
-/** Longest side of a stored photo in pixels (D19). Receipt pictures use `fitPicture` instead. */
+/** Longest side of a stored photo (D19). Receipt pictures use `fitPicture` instead. */
 export const MAX_IMAGE_SIDE = MAX_ATTACHMENT_SIDE;
 
-/** Limits of a picked file. Phone photos are well below them. */
+/** Limits of a picked file. The declared size limits guard against decode bombs. */
 const INPUT = {
   maxBytes: 25 * 1024 * 1024,
-  /** Bytes read from the start of a file to find its type and declared size. */
+  /** Read to find the type and declared size. */
   headerBytes: 1024 * 1024,
-  /** Largest declared width or height, and pixel count: a guard against decode bombs. */
   maxSide: 16_384,
   maxPixels: 100_000_000,
 };
 
-/** Encoder qualities from 0 to 1, and the factors tried in order while a file is too large. */
+/** Encoder qualities, and the factors tried in order while a file is too large. */
 const QUALITY = { webp: 0.8, jpeg: 0.85, steps: [1, 0.8, 0.6] } as const;
 
-/** Why an image was not accepted. The messages are `en.attachments.errors`. */
 export type ImageErrorCode = keyof typeof en.attachments.errors;
 
-/** Typed error of the image pipeline. The UI maps `code` to a message with `imageErrorMessage`. */
 export class ImageError extends Error {
-  readonly code: ImageErrorCode;
-
-  constructor(code: ImageErrorCode, options?: { cause?: unknown }) {
+  constructor(
+    readonly code: ImageErrorCode,
+    options?: { cause?: unknown },
+  ) {
     super(code, options);
     this.name = 'ImageError';
-    this.code = code;
   }
 }
 
-/** Simple message for an error. Any other error gets the decode message. */
+/** Any error that is not an `ImageError` gets the decode message. */
 export function imageErrorMessage(error: unknown): string {
   return en.attachments.errors[error instanceof ImageError ? error.code : 'decode-failed'];
 }
 
-/**
- * The bytes on a plain `ArrayBuffer`, as `Blob` and WebCrypto take them: the same view when they
- * already are (always, for bytes read from a file), else a copy.
- */
+/** The bytes on a plain `ArrayBuffer`, as `Blob` and WebCrypto take them (a copy only if not). */
 export function plainBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   return bytes.buffer instanceof ArrayBuffer
     ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length)
     : new Uint8Array(bytes);
 }
 
-/** Lower-case hex SHA-256 of the bytes, through WebCrypto. */
+/** Lower-case hex SHA-256. */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (subtle === undefined) throw new ImageError('unsupported');
@@ -72,7 +64,7 @@ interface Size {
   height: number;
 }
 
-/** Size after scaling so the longest side is at most `maxSide`, keeping the ratio. Never larger. */
+/** Scaled so the longest side is at most `maxSide`, keeping the ratio. Never larger. */
 export function fitWithin(size: Size, maxSide: number): Size {
   const longest = Math.max(size.width, size.height);
   if (longest <= maxSide) return { width: size.width, height: size.height };
@@ -81,10 +73,7 @@ export function fitWithin(size: Size, maxSide: number): Size {
   return { width: scaled(size.width), height: scaled(size.height) };
 }
 
-/**
- * The size scaled down, keeping its shape, to fit the stored picture limits of a receipt
- * picture: shorter side, longer side and pixel count (`attachmentSizeFits`). Never scaled up.
- */
+/** Scaled down to the stored limits of a receipt picture (`attachmentSizeFits`). Never larger. */
 export function fitPicture(size: Size): Size {
   const scale = Math.min(
     1,
@@ -97,7 +86,7 @@ export function fitPicture(size: Size): Size {
   return { width: scaled(size.width), height: scaled(size.height) };
 }
 
-/** True when the size is a pair of whole positive numbers inside the given limits. */
+/** Whole positive numbers inside the limits. */
 export function sizeIsSane(
   { width, height }: Size,
   limits: { maxSide: number; maxPixels: number } = INPUT,
@@ -114,9 +103,8 @@ const u32be = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset
 const u16le = (b: Uint8Array, at: number) => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
 
 /**
- * What the first bytes of a picked file say: null when it is no image this app reads (the MIME
- * type of a file is not trusted), else the size its header declares, or null where it has none
- * at hand. The size lets the pipeline refuse a decompression bomb before any decode.
+ * What the first bytes say (the MIME type is not trusted): null for no image this app reads, else
+ * the declared size, if any, so a decompression bomb is refused before any decode.
  */
 export function readHeader(head: Uint8Array): { size: Size | null } | null {
   if (head[0] === 0x89 && ascii(head, 1, 3) === 'PNG') {
@@ -134,7 +122,6 @@ export function readHeader(head: Uint8Array): { size: Size | null } | null {
   };
 }
 
-/** A photo ready to store and upload. */
 export interface PreparedImage {
   blob: Blob;
   width: number;
@@ -146,7 +133,7 @@ export interface PreparedImage {
 
 type DrawContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-/** A decoded picture, already upright. */
+/** Already upright. */
 interface Decoded extends Size {
   draw: (ctx: DrawContext, size: Size) => void;
   close: () => void;
@@ -186,7 +173,7 @@ async function decodeWithImageElement(file: Blob): Promise<Decoded> {
   }
 }
 
-/** Decodes with `createImageBitmap`, then with an image element where that fails or is missing. */
+/** With `createImageBitmap`, else an image element. */
 async function decode(file: Blob): Promise<Decoded> {
   const decoders = [
     typeof createImageBitmap === 'function' ? decodeWithBitmap : null,
@@ -228,7 +215,7 @@ function surface(size: Size) {
   return { ctx, encode };
 }
 
-/** The picture drawn on `background`; returns the encoder. */
+/** Draws the picture on `background`; returns the encoder. */
 function paint(decoded: Decoded, size: Size, background: 'transparent' | 'white') {
   const { ctx, encode } = surface(size);
   if (background === 'white') {
@@ -242,9 +229,8 @@ function paint(decoded: Decoded, size: Size, background: 'transparent' | 'white'
 }
 
 /**
- * Encodes to WebP. A browser that cannot encode WebP gives another type (Safari gives PNG), so
- * the produced type decides: the picture is then painted on white and encoded as JPEG, which has
- * no alpha. Quality drops step by step until the file fits the upload limit.
+ * WebP, or where the browser gives another type (Safari: PNG) JPEG on white, as it has no alpha.
+ * Quality drops step by step until the file fits the upload limit.
  */
 async function encode(decoded: Decoded, size: Size) {
   let encoder = paint(decoded, size, 'transparent');

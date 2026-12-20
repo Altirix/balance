@@ -32,17 +32,12 @@ interface AuditOptions {
 
 const LOCAL_SCHEMES = new Set(['data:', 'blob:', 'about:']);
 
-/** Map a request URL to the origin used for comparison (ws is treated as http). */
+/** The origin a request URL is compared by (ws counts as http), or null for a local one. */
 function originOf(url: string): string | null {
-  try {
-    const u = new URL(url);
-    if (LOCAL_SCHEMES.has(u.protocol)) return null;
-    if (u.protocol === 'ws:') u.protocol = 'http:';
-    if (u.protocol === 'wss:') u.protocol = 'https:';
-    return u.origin;
-  } catch {
-    return null;
-  }
+  const u = URL.parse(url);
+  if (u === null || LOCAL_SCHEMES.has(u.protocol)) return null;
+  u.protocol = u.protocol.replace(/^ws/, 'http');
+  return u.origin;
 }
 
 /**
@@ -105,27 +100,19 @@ export async function runtimeAudit(options: AuditOptions): Promise<Violation[]> 
   return violations;
 }
 
-function table(rows: string[][]): string {
-  const widths = rows[0]!.map((_, c) => Math.max(...rows.map((r) => (r[c] ?? '').length)));
-  return rows.map((r) => r.map((cell, c) => cell.padEnd(widths[c] ?? 0)).join('  ')).join('\n');
-}
-
-/** The site to audit: exactly one of `dir` and `url`. Throws a usage message otherwise. */
+/** The site to audit: exactly one of `dir` and `url`. Exits with the usage otherwise. */
 async function readTarget(): Promise<{ dir?: string; url?: string }> {
   const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
   const { dir, url } = values;
-  let problem: string | undefined;
-  if ((dir === undefined) === (url === undefined)) problem = 'use --dir or --url';
-  else if (url !== undefined && !URL.canParse(url)) problem = `invalid --url: ${url}`;
-  else if (
-    dir !== undefined &&
-    !(await stat(resolve(dir)).then(
-      (s) => s.isDirectory(),
-      () => false,
-    ))
-  ) {
-    problem = `--dir is not a directory: ${dir}`;
-  }
+  const isDir = dir !== undefined && (await stat(resolve(dir)).catch(() => null))?.isDirectory();
+  const problem =
+    (dir === undefined) === (url === undefined)
+      ? 'use --dir or --url'
+      : url !== undefined && !URL.canParse(url)
+        ? `invalid --url: ${url}`
+        : dir !== undefined && isDir !== true
+          ? `--dir is not a directory: ${dir}`
+          : undefined;
   if (problem !== undefined) {
     console.error(`${problem}\nusage: tsx src/request-audit.ts --dir <path> | --url <base>`);
     process.exit(2);
@@ -134,28 +121,29 @@ async function readTarget(): Promise<{ dir?: string; url?: string }> {
 }
 
 async function main(): Promise<void> {
-  const { dir, url } = await readTarget();
+  const { dir, url = '' } = await readTarget();
   const config = toolConfig<Omit<AuditOptions, 'baseUrl'> & { defaultPaths: string[] }>(
     'request-audit.config.json',
   );
   const server = dir === undefined ? null : await startStaticServer(dir);
-  let violations;
-  try {
-    violations = await runtimeAudit({
-      ...config,
-      paths: config.defaultPaths,
-      baseUrl: server?.url ?? url!,
-    });
-  } finally {
-    await server?.close();
-  }
+  const violations = await runtimeAudit({
+    ...config,
+    paths: config.defaultPaths,
+    baseUrl: server?.url ?? url,
+  }).finally(() => server?.close());
   if (violations.length === 0) {
     console.log('request audit: clean');
     return;
   }
   console.error('Runtime audit: requests to other origins (blocked)');
-  const rows = violations.map((v) => [v.page, v.url, v.resourceType]);
-  console.error(table([['page', 'request url', 'resource type'], ...rows]));
+  const rows = [
+    ['page', 'request url', 'resource type'],
+    ...violations.map((v) => [v.page, v.url, v.resourceType]),
+  ];
+  const widths = rows[0]?.map((_, c) => Math.max(...rows.map((r) => (r[c] ?? '').length))) ?? [];
+  console.error(
+    rows.map((r) => r.map((cell, c) => cell.padEnd(widths[c] ?? 0)).join('  ')).join('\n'),
+  );
   process.exitCode = 1;
 }
 

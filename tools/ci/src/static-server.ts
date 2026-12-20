@@ -1,7 +1,6 @@
-import { createServer } from 'node:http';
-import type { Server } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import type { AddressInfo } from 'node:net';
+import { createServer } from 'node:http';
+import type { AddressInfo, Server } from 'node:net';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
 export interface StaticServer {
@@ -68,7 +67,7 @@ export async function listenLocal(server: Server): Promise<number> {
 /** Serve a directory on 127.0.0.1 with a random free port. Rejects path traversal. */
 export async function startStaticServer(dir: string): Promise<StaticServer> {
   const root = resolve(dir);
-  const server: Server = createServer((req, res) => {
+  const server = createServer((req, res) => {
     void (async () => {
       const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
       const file = await fileFor(root, pathname);

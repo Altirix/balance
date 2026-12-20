@@ -21,7 +21,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-header-bg);
-  color: var(--color-on-header);
 }
 
 .app-desk--form {
@@ -69,11 +68,6 @@
   max-height: calc(100dvh - var(--size-header-space) - env(safe-area-inset-top) - var(--space-8));
   overflow-y: auto;
   padding-top: var(--space-6);
-}
-
-/* The screen's action, then × (Back closes the panel) as the last round button. The room they
-   take on the heading's line: one 44px button and its gap each, two with an action. */
-.desk-panel--side {
   --desk-panel-bar-room: calc(var(--size-touch) + var(--space-2));
 }
 

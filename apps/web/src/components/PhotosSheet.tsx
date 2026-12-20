@@ -12,7 +12,6 @@ const SWIPE_PX = 40;
 
 interface Edit {
   busy: boolean;
-  /** No room for another photo. */
   full: boolean;
   onRetake: (file: File) => void;
   /** Set for a PDF: Download PDF takes the place of Retake photo N. */

@@ -6,7 +6,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { isRecord, newReport, parseJson, type Git, type Report } from './shared';
+import { hasShape, isText, isTexts } from '../config';
+import { newReport, parseJson, type Git, type Report } from './shared';
 
 export const AREAS_FILE = 'areas.json';
 
@@ -23,21 +24,15 @@ export interface Area {
   globs: string[];
 }
 
+const AREA = { name: isText, owner: isText, globs: isTexts };
+
 /** Reads areas.json: `{ areas: [{ name, owner, globs }] }`. */
 export function parseAreas(json: unknown): Area[] {
-  if (!isRecord(json) || !Array.isArray(json.areas))
-    throw new Error(`${AREAS_FILE}: no areas list`);
+  if (!hasShape(json, { areas: Array.isArray })) throw new Error(`${AREAS_FILE}: no areas list`);
   return json.areas.map((entry: unknown, i): Area => {
-    if (
-      !isRecord(entry) ||
-      typeof entry.name !== 'string' ||
-      typeof entry.owner !== 'string' ||
-      !Array.isArray(entry.globs) ||
-      !entry.globs.every((g: unknown) => typeof g === 'string')
-    ) {
+    if (!hasShape(entry, AREA))
       throw new Error(`${AREAS_FILE}: area ${i + 1} needs a name, an owner and a list of globs`);
-    }
-    return { name: entry.name, owner: entry.owner, globs: entry.globs.map(String) };
+    return { name: entry.name, owner: entry.owner, globs: entry.globs };
   });
 }
 
@@ -86,35 +81,28 @@ export interface AreaCheck {
 }
 
 export function checkAreas(areas: Area[], files: string[]): AreaCheck {
-  const compiled = areas.map((area) => ({
-    area,
-    globs: area.globs.map((glob) => ({ glob, re: globToRegExp(glob), used: false })),
-  }));
-  const orphans: string[] = [];
-  const overlaps: { file: string; areas: string[] }[] = [];
-  const counts = new Map<string, number>(areas.map((a) => [a.name, 0]));
-  for (const file of files) {
-    const hits: string[] = [];
-    for (const { area, globs } of compiled) {
-      let hit = false;
-      for (const g of globs) {
-        if (g.re.test(file)) {
-          g.used = true;
-          hit = true;
-        }
-      }
-      if (hit) hits.push(area.name);
-    }
-    if (hits.length === 0) orphans.push(file);
-    if (hits.length > 1) overlaps.push({ file, areas: hits });
-    if (hits.length === 1 && hits[0] !== undefined) {
-      counts.set(hits[0], (counts.get(hits[0]) ?? 0) + 1);
-    }
-  }
-  const unusedGlobs = compiled.flatMap(({ area, globs }) =>
-    globs.filter((g) => !g.used).map((g) => `${area.name}: ${g.glob}`),
+  const globs = areas.flatMap((area) =>
+    area.globs.map((glob) => ({ area: area.name, glob, re: globToRegExp(glob), used: false })),
   );
-  return { orphans, overlaps, unusedGlobs, counts };
+  const result: AreaCheck = {
+    orphans: [],
+    overlaps: [],
+    unusedGlobs: [],
+    counts: new Map(areas.map((a) => [a.name, 0])),
+  };
+  for (const file of files) {
+    const hits = new Set<string>();
+    for (const g of globs.filter((g) => g.re.test(file))) {
+      g.used = true;
+      hits.add(g.area);
+    }
+    const [only, ...more] = hits;
+    if (only === undefined) result.orphans.push(file);
+    else if (more.length > 0) result.overlaps.push({ file, areas: [...hits] });
+    else result.counts.set(only, (result.counts.get(only) ?? 0) + 1);
+  }
+  result.unusedGlobs = globs.filter((g) => !g.used).map((g) => `${g.area}: ${g.glob}`);
+  return result;
 }
 
 /** Source files in the working tree: tracked and new (not ignored), that still exist. */

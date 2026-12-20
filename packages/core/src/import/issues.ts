@@ -1,7 +1,6 @@
-/**
- * Problems that the Splitwise and Settle Up importers report (F13). The importer never throws on bad input:
- * each problem is a value with a fixed message. A message never contains text from the file, so
- * the wizard can show it as is.
+/*
+ * Problems the importers report (F13) as values, never thrown. A message never contains text
+ * from the file, so the wizard can show it as is.
  */
 
 /** Problems that stop the whole file (CSV layer and header). */
@@ -77,8 +76,7 @@ export type WarningCode =
 /** Reasons a parsed row creates no event. */
 export type SkipReason = 'ZERO_NET' | 'ZERO_COST';
 
-/** Every issue code. */
-export type ImportIssueCode = FileIssueCode | RowIssueCode | BlockerCode | WarningCode;
+type ImportIssueCode = FileIssueCode | RowIssueCode | BlockerCode | WarningCode;
 
 /** One problem. `line` is the 1-based line where the CSV record starts; `column` is 1-based. */
 export interface ImportIssue<C extends ImportIssueCode = ImportIssueCode> {

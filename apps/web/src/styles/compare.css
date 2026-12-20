@@ -1,7 +1,6 @@
 /* Compare of the two readings of a receipt: the marks in the review and the side by side view.
    Tokens from tokens.css. A difference is shown with an icon and words, never by colour alone. */
 
-/* A field that differs between the readers. */
 .compare-reading {
   display: inline-flex;
   flex-wrap: wrap;
@@ -28,7 +27,6 @@
   font-weight: 600;
 }
 
-/* The mark of a line or of the totals. */
 .compare-mark {
   display: grid;
   gap: var(--space-1);
@@ -57,7 +55,7 @@
   font-weight: 400;
 }
 
-.compare-mark__toggle:focus-visible {
+.compare-choice:has(input:focus-visible) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -97,7 +95,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The full side by side view. */
 .compare-sides {
   display: grid;
   gap: var(--space-3);
@@ -164,11 +161,6 @@
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
-}
-
-.compare-agree__toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 .compare-agree__list {
@@ -255,11 +247,6 @@
   border-color: var(--color-primary);
   background: var(--color-note-bg);
   font-weight: 700;
-}
-
-.compare-choice:has(input:focus-visible) {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 .compare-choice input {

@@ -14,39 +14,21 @@ import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
 import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
 
-/*
- * The photos of expenses and settlements on this device (docs/02 section 6b): one `attachments`
- * row with the facts of each photo, and its file in `blobs`. The upload queue (`queue.ts`) sends
- * them; this file adds, removes, fetches and caches them.
- */
+// The photos of expenses and settlements on this device (docs/02 6b): an `attachments` row with
+// the facts of each, and its file in `blobs`. `queue.ts` uploads them.
 
 /**
- * Local state of one photo.
- * - `draft`: picked in a form that is not saved yet. It does not upload.
- * - `queued`: waits for the upload (offline, a retry delay, or its turn).
- * - `uploading`: the PUT is in flight.
- * - `uploaded`: the server holds the file and `attachment.added` is queued or stored.
- * - `failed`: the server refused it for good; the member can retry or remove it.
- * - `remote`: a photo of another device, fetched on demand.
+ * `draft`: in a form not saved yet, not uploaded. `uploaded`: the server holds the file and
+ * `attachment.added` is queued or stored. `failed`: refused for good. `remote`: another device's.
  */
-export type PhotoState = 'draft' | 'queued' | 'uploading' | 'uploaded' | 'failed' | 'remote';
-const STATES: ReadonlySet<string> = new Set<PhotoState>([
-  'draft',
-  'queued',
-  'uploading',
-  'uploaded',
-  'failed',
-  'remote',
-]);
+const STATES = ['draft', 'queued', 'uploading', 'uploaded', 'failed', 'remote'] as const;
+export type PhotoState = (typeof STATES)[number];
 
-/**
- * Why an upload failed for good. The screen maps it to a message. `quota` is only on photos that
- * an older app version failed for a full group: the queue now keeps those waiting.
- */
+/** `quota` is only on photos an older app version failed for a full group: they now wait. */
 export type PhotoFailure =
   'quota' | 'too_large' | 'unsupported' | 'invalid' | 'conflict' | 'rejected' | 'missing_file';
 
-/** Why a queued photo waits for the host: the server or the group has no room for files. */
+/** Why a queued photo waits for the host: no room for files on the server or in the group. */
 export type PhotoNotice = 'instance_full' | 'group_full';
 
 /** What `AttachmentRow.data` holds: the facts of `attachment.added`, and the upload state. */
@@ -54,16 +36,14 @@ export interface PhotoMeta extends Omit<AttachmentAddedPayload, 'owner_id'> {
   /** ID of `attachment.added`, made at pick time, so a retry is the same event. */
   event_id: string;
   author_member_id: string;
-  /** Upload tries so far, for the backoff. */
   attempts: number;
-  /** Epoch ms before which the queue does not try again, or null. */
+  /** Epoch ms before which the queue does not try again. */
   retry_at: number | null;
   failure: PhotoFailure | null;
-  /** Why a queued photo still waits, when it is not only offline. */
   notice: PhotoNotice | null;
-  /** Epoch ms of the pick, for order and for the age of a draft. */
+  /** Epoch ms of the pick, for order and the age of a draft. */
   created_at: number;
-  /** Epoch ms of the last time the member saw the photo, for the cache. */
+  /** Epoch ms the member last saw it, for the cache. */
   viewed_at: number;
 }
 
@@ -74,9 +54,8 @@ export interface PhotoRow extends Omit<AttachmentRow, 'state' | 'data'> {
 
 /** Times and sizes of the local photo store. */
 export const PHOTO_STORE = {
-  /** Most bytes of files kept on this device. Past it, viewed files the server holds go first. */
   cacheBytes: 32 * 1024 * 1024,
-  /** A photo picked in a form that was never saved is removed after this time. */
+  /** A draft whose form was never saved goes after this time. */
   draftMaxAgeMs: 24 * 60 * 60 * 1000,
   /** A photo counts as viewed again only after this time, so the list does not write often. */
   viewedTouchMs: 60 * 60 * 1000,
@@ -89,13 +68,12 @@ export function asPhotoRow(row: AttachmentRow | undefined): PhotoRow | null {
   return isPhotoState(state) && isPhotoMeta(data) ? { ...row, state, data } : null;
 }
 
-const isPhotoState = (state: string): state is PhotoState => STATES.has(state);
+const isPhotoState = (state: string): state is PhotoState => STATES.some((s) => s === state);
 
 /** The facts of a photo: rows of ours always have the event and the file's hash. */
 const isPhotoMeta = (data: unknown): data is PhotoMeta =>
   isRecord(data) && typeof data.event_id === 'string' && typeof data.sha256 === 'string';
 
-/** Fresh upload state for the facts of a photo. */
 function metaOf(
   facts: Omit<AttachmentAddedPayload, 'owner_id'>,
   eventId: string,
@@ -116,16 +94,12 @@ function metaOf(
   };
 }
 
-/** The `attachment.added` payload of a stored photo. */
 export function payloadOf(row: PhotoRow): AttachmentAddedPayload {
   const { owner_type, mime, bytes, width, height, sha256 } = row.data;
   return { owner_type, owner_id: row.owner_id, mime, bytes, width, height, sha256 };
 }
 
-/**
- * `attachment.added`: the file is on the server. Its ID is fixed at pick time, so a crash between
- * the upload and the outbox write makes the same event on the next run, never two.
- */
+/** The event ID is fixed at pick time, so a crash after the upload makes the same event, never two. */
 export function buildAttachmentAdded(
   author: EventAuthor,
   attachmentId: string,
@@ -141,13 +115,11 @@ export function buildAttachmentAdded(
   });
 }
 
-/** Every photo row of one owner (expense or settlement) on this device. */
 export async function photoRowsOf(db: BalanceDb, ownerId: string): Promise<PhotoRow[]> {
   const rows = await db.attachments.select('owner_id', ownerId);
   return rows.map(asPhotoRow).filter((row) => row !== null);
 }
 
-/** Who acts and on what. */
 export interface PhotoOwner {
   groupId: string;
   memberId: string;
@@ -155,18 +127,17 @@ export interface PhotoOwner {
   ownerId: string;
 }
 
-/** A picked file ready to store: a shrunk photo, or a PDF kept as it came. */
+/** A shrunk photo, or a PDF (a bill) kept as it came. */
 export type PreparedFile = PreparedImage | PreparedPdf;
 
-/** A PDF (a bill) is checked and kept as it came; anything else is prepared as a photo. */
 async function prepareFile(file: Blob): Promise<PreparedFile> {
   return (await looksLikePdf(file)) ? preparePdf(file) : prepareImage(file);
 }
 
 /**
- * Prepares a picked file and stores it at once, file and facts in one transaction, so it works
- * offline and survives a reload. A `draft` waits for `releaseDrafts` (its form is not saved
- * yet). Throws `ImageError` when the file is not a usable photo or PDF; nothing is stored then.
+ * Prepares a picked file and stores it, file and facts in one transaction, so it works offline
+ * and survives a reload. A `draft` waits for `releaseDrafts`. Throws `ImageError` for a file that
+ * is not a usable photo or PDF.
  */
 export async function addPhoto(
   owner: PhotoOwner,
@@ -215,14 +186,13 @@ export interface RestoredPhoto {
   readonly eventId: string;
   readonly authorMemberId: string;
   readonly payload: AttachmentAddedPayload;
-  /** The file, already checked against the size and hash of `payload`. */
+  /** Already checked against the size and hash of `payload`. */
   readonly blob: Blob;
 }
 
 /**
- * Stores the photos of a restore as `queued`, files and facts in one transaction, so the upload
- * queue sends each file and then queues its `attachment.added` with the fixed event ID. A photo
- * that is already stored (a retry of the same restore) stays as it is.
+ * Stores the photos of a restore as `queued` for the upload queue, which then queues each
+ * `attachment.added` with its fixed event ID. A photo already stored (a retried restore) stays.
  */
 export async function queueRestoredPhotos(
   db: BalanceDb,
@@ -255,13 +225,12 @@ export async function queueRestoredPhotos(
   });
 }
 
-/** The IDs of the draft photos of an owner. */
 async function draftsOf(db: BalanceDb, ownerId: string): Promise<string[]> {
   const rows = await db.attachments.select('owner_id', ownerId);
   return rows.filter((r) => r.state === 'draft').map((r) => r.id);
 }
 
-/** The expense is saved: its draft photos now wait for the upload. */
+/** The owner is saved: its draft photos now wait for the upload. */
 export function releaseDrafts(db: BalanceDb, ownerId: string): Promise<number> {
   return db.transaction('rw', ['attachments'], async (tx) => {
     const ids = await draftsOf(tx, ownerId);
@@ -277,7 +246,6 @@ async function deleteRows(db: BalanceDb, ids: string[]): Promise<void> {
   });
 }
 
-/** The form was left without saving: drop its draft photos. */
 export async function discardDrafts(db: BalanceDb, ownerId: string): Promise<void> {
   await deleteRows(db, await draftsOf(db, ownerId));
 }
@@ -291,43 +259,28 @@ export async function purgeOldDrafts(db: BalanceDb, groupId: string, now = Date.
   if (old.length > 0) await deleteRows(db, old);
 }
 
-/**
- * Changes one photo in a transaction, only while it is in state `from` (any state when absent).
- * Returns the new row, or null when the photo is gone or in another state.
- */
+/** Changes one photo while it is in state `from` (any when absent). */
 export function updatePhoto(
   db: BalanceDb,
   id: string,
-  change: (row: PhotoRow) => Partial<Omit<PhotoRow, 'data'>> & { data?: Partial<PhotoMeta> },
+  { state, data }: { state: PhotoState; data: Partial<PhotoMeta> },
   from?: PhotoState,
-): Promise<PhotoRow | null> {
+): Promise<void> {
   return db.transaction('rw', ['attachments'], async (tx) => {
     const row = asPhotoRow(await tx.attachments.get(id));
-    if (row === null || (from !== undefined && row.state !== from)) return null;
-    const { data, ...rest } = change(row);
-    const next: PhotoRow = { ...row, ...rest, data: { ...row.data, ...data } };
-    await tx.attachments.put(next);
-    return next;
+    if (row === null || (from !== undefined && row.state !== from)) return;
+    await tx.attachments.put({ ...row, state, data: { ...row.data, ...data } });
   });
 }
 
-/** Try a failed photo again. */
 export async function retryPhoto(db: BalanceDb, id: string): Promise<void> {
-  await updatePhoto(
-    db,
-    id,
-    () => ({
-      state: 'queued',
-      data: { failure: null, notice: null, attempts: 0, retry_at: null },
-    }),
-    'failed',
-  );
+  const data = { failure: null, notice: null, attempts: 0, retry_at: null };
+  await updatePhoto(db, id, { state: 'queued', data }, 'failed');
 }
 
 /**
- * Remove a photo. One whose `attachment.added` is not queued yet leaves no trace: its rows go
- * and nothing is sent. Otherwise `attachment.removed` is queued (the server stops serving the
- * file and keeps it 30 days, so a rollback in that time can bring it back) and the local copy goes.
+ * A photo whose `attachment.added` is not queued yet leaves no trace. Otherwise
+ * `attachment.removed` is queued (the server keeps the file 30 days for a rollback).
  */
 export async function removePhoto(
   who: { groupId: string; memberId: string },
@@ -354,7 +307,7 @@ export async function removePhoto(
   if (row !== null) await deleteRows(db, [attachmentId]);
 }
 
-/** Note that the member saw a photo, for the cache order. Writes at most once for each `minAge`. */
+/** The member saw a photo, for the cache order. Writes at most once for each `minAge`. */
 export async function touchViewed(db: BalanceDb, id: string, now = Date.now(), minAge = 0) {
   await db.transaction('rw', ['attachments'], async (tx) => {
     const row = asPhotoRow(await tx.attachments.get(id));
@@ -364,10 +317,9 @@ export async function touchViewed(db: BalanceDb, id: string, now = Date.now(), m
 }
 
 /**
- * Keeps the local files under `PHOTO_STORE.cacheBytes`: the least recently viewed files that the
- * server holds (`uploaded`, `remote`) go first, and their rows stay, so they load again on demand.
- * A file that waits for its upload, and `keepId` (on screen now), are never removed. Returns the
- * number of files removed.
+ * Keeps local files under `PHOTO_STORE.cacheBytes`: the least recently viewed files the server
+ * holds go first (rows stay, to load again). Never a file that waits for its upload, nor `keepId`
+ * (on screen). Returns the number removed.
  */
 export function enforceCacheBound(
   db: BalanceDb,
@@ -393,7 +345,7 @@ export function enforceCacheBound(
   });
 }
 
-/** What the fetch needs to know about a photo: the facts of its `attachment.added` event. */
+/** A photo with the facts of its `attachment.added` event. */
 export interface RemotePhoto {
   id: string;
   groupId: string;
@@ -401,7 +353,7 @@ export interface RemotePhoto {
   data: AttachmentAddedPayload;
 }
 
-/** Why a photo is not on this device. `missing`: the server has no such file (404). */
+/** `missing`: the server has no such file (404). */
 export type FetchOutcome = 'ready' | 'missing' | 'error';
 
 const inflight = new Map<string, Promise<FetchOutcome>>();
@@ -463,8 +415,8 @@ async function fetchAndStore(
 }
 
 /**
- * Loads a photo of another device on demand and stores it with its `group_id`. The request
- * carries the token in headers, never in the URL. One request for each photo at a time.
+ * Loads a photo that is not on this device and stores it. The token goes in headers, never the
+ * URL. One request for each photo at a time.
  */
 export function fetchPhoto(
   photo: RemotePhoto,

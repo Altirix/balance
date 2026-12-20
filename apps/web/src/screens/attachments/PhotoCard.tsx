@@ -12,7 +12,7 @@ interface CardProps {
   onOpen: () => void;
 }
 
-/** One 72px thumbnail with a small status dot; a PDF shows its first page and a PDF tag. */
+/** A thumbnail with a status dot; a PDF shows its first page and a tag. */
 export function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
   const { file } = usePhotoFile(item.photo, canFetch(item));
   const pdf = isPdf(item);
@@ -63,7 +63,7 @@ export function PhotoCard({ item, n, total, settlement, onOpen }: CardProps) {
   );
 }
 
-/** The PDF tag on a tile and on a page of the sheet (shared badge). */
+/** On a tile and on a page of the sheet. */
 export function PdfTag() {
   return (
     <span className="badge badge--accent photos__kind" aria-hidden="true">

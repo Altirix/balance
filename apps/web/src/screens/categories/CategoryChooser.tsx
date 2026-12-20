@@ -10,16 +10,13 @@ import { useModal } from '../../components/useModal';
 import { categoryNameProblem, type CategoryOption } from '../../features/categories';
 import { categoryVisual } from '../../components/category-visual';
 import { t } from '../../i18n';
-import { nameErrorOf } from './name-error';
 import '../../styles/category-sheet.css';
 
 interface CategoryChooserProps {
   state: ProjectionState;
-  /** The top-level categories to choose from. */
   options: readonly CategoryOption[];
-  /** Offers "Add new category" first, which asks for a name (card-reuse sheet 17). */
   allowNew: boolean;
-  /** Offers "Top level" first, which takes one of yours out of its parent. */
+  /** Offers "Top level", which takes one of yours out of its parent. */
   topLevel: boolean;
   returnRef: RefObject<HTMLButtonElement | null>;
   onPick: (categoryId: string) => void;
@@ -28,9 +25,8 @@ interface CategoryChooserProps {
 }
 
 /**
- * The editor's category sheet (card-reuse sheet 17): a search, then one card of the top-level
- * categories in the "Who had it" layout, with "Add new category" first. That row turns the sheet
- * into a name step: a Details card with the Name and an Add button.
+ * The editor's category sheet (card-reuse sheet 17): a search, then a card of the top-level
+ * categories with "Add new category" first, which turns the sheet into a name step.
  */
 export function CategoryChooser(props: CategoryChooserProps) {
   const e = t.categories.editor;
@@ -100,7 +96,6 @@ export function CategoryChooser(props: CategoryChooserProps) {
 /** The name of a new top-level category, checked before it goes back to the editor. */
 function NameStep(props: {
   first: string;
-  /** Why a name is refused, or null. */
   problemOf: (name: string) => ReturnType<typeof categoryNameProblem>;
   onAdd: (name: string) => void;
 }) {
@@ -139,4 +134,12 @@ function NameStep(props: {
       </button>
     </div>
   );
+}
+
+/** The words for a category name problem; null when the name is fine. */
+export function nameErrorOf(problem: ReturnType<typeof categoryNameProblem>): string | null {
+  const c = t.categories;
+  if (problem === null) return null;
+  if (problem === 'duplicate') return c.errorDuplicate;
+  return problem === 'chars' ? c.errorChars : c.errorName(MAX_CATEGORY_NAME_LENGTH);
 }

@@ -11,13 +11,7 @@ import { getDb, type BalanceDb } from '../../db/store';
 import { isRecord } from '../../db/record';
 import { loadEvents, loadOutbox } from '../../group/local';
 
-/** Spaces of indent in the JSON file. Two keeps the file readable and small. */
-const JSON_INDENT = 2;
-
-/**
- * The fields of the export format, in file order. An allow list: a token, PIN, grant, device ID,
- * or any other field of an event never reaches the file by accident.
- */
+/** The fields of the export format, in file order: an allow list, so no token or device ID leaks. */
 const EXPORT_EVENT_FIELDS = [
   'id',
   'entity_id',
@@ -44,9 +38,8 @@ interface BatchFields {
 }
 
 /**
- * Leaves out every event of an import batch that has no `import.committed`: its events, and a
- * `batch.rolled_back` whose target never committed (an abandoned import). The projection ignores
- * them, so balances do not change, and a restore must not replay them (03 Data model 5b).
+ * Leaves out the events of an import batch with no `import.committed`, and a `batch.rolled_back`
+ * of such a batch: the projection ignores them and a restore must not replay them (03 5b).
  */
 export function keepCommittedBatches<T extends BatchFields>(events: readonly T[]): T[] {
   const committed = new Set(
@@ -61,16 +54,15 @@ export function keepCommittedBatches<T extends BatchFields>(events: readonly T[]
   });
 }
 
-/** The confirmed log in seq order, and the outbox events that wait (not the rejected ones). */
-export interface ExportInput {
+/** The confirmed log in seq order, the waiting (not rejected) outbox events, and the photo mode. */
+interface ExportInput {
   readonly confirmed: readonly StoredEvent[];
   readonly pending: readonly ClientEvent[];
   readonly now: Date;
-  /** `files` for the JSON of a backup zip, which holds the photo files too. Default `metadata`. */
+  /** `files` for the JSON of a backup zip. Default `metadata`. */
   readonly attachmentsMode?: ExportFile['attachments']['mode'];
 }
 
-/** Reads what the JSON export needs from this device. */
 export async function loadExportInput(
   groupId: string,
   now: Date = new Date(),
@@ -85,10 +77,9 @@ export async function loadExportInput(
 }
 
 /**
- * The JSON export (F13-A3): group metadata, the balances as a check value, and the event log,
- * oldest first. Waiting events that apply come after the confirmed log, so the file matches the
- * balances on screen. Photos are metadata only: a backup zip adds their files. Also returns the state of those balances and the
- * count of waiting events in the file. Throws when the log has no `group.created`.
+ * The JSON export (F13-A3): group metadata, the balances as a check value, and the log, oldest
+ * first, waiting events that apply last so the file matches the screen; with the state and the
+ * count of waiting events. Throws when the log has no `group.created`.
  */
 export function buildExportResult(input: ExportInput): {
   readonly file: ExportFile;
@@ -129,7 +120,6 @@ export function buildExportFile(input: ExportInput): ExportFile {
   return buildExportResult(input).file;
 }
 
-/** The text of the JSON export of a group on this device. */
 export async function exportJsonText(groupId: string): Promise<string> {
-  return JSON.stringify(buildExportFile(await loadExportInput(groupId)), null, JSON_INDENT);
+  return JSON.stringify(buildExportFile(await loadExportInput(groupId)), null, 2);
 }
