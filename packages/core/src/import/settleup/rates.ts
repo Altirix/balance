@@ -1,6 +1,6 @@
 import { convertMinor, formatRate, invertRate, parseRate, roundRate } from '../../fx';
 import { currencyExponent } from '../../money/currency';
-import { parseDecimalMinor } from '../decimal';
+import { parseDecimalMinor } from '../../money/parse-format';
 import type { SettleUpFile, SettleUpRow } from './parse';
 
 /** What the file's own rates give for one import (04 Algorithms section 11.5). */

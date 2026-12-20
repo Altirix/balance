@@ -1,6 +1,8 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { chromium } from 'playwright';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { chromiumLaunchOptions } from '../src/chromium.js';
 import { runtimeAudit } from '../src/request-audit.js';
 import { startStaticServer } from '../src/static-server.js';
 import type { StaticServer } from '../src/static-server.js';
@@ -17,6 +19,13 @@ async function audit(name: string, allowedOrigins: string[] = []) {
 }
 
 describe('runtime audit', () => {
+  // The first Chromium start reads the browser from a cold disk: under a loaded CI runner that
+  // alone can pass the 15 s a test gets. Start it once before the tests, with its own time.
+  beforeAll(async () => {
+    const browser = await chromium.launch(chromiumLaunchOptions());
+    await browser.close();
+  }, 60_000);
+
   it('passes a page with only same-origin assets', async () => {
     expect(await audit('clean')).toEqual([]);
   }, 15_000);

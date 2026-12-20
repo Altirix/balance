@@ -7,10 +7,10 @@ import {
   MAX_RATE_SIGNIFICANT_DIGITS,
   MIN_RATE_POWER_OF_TEN,
   type RateSource,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
 import { divRound } from './money/rounding';
 import { assertCurrencyCode, currencyExponent } from './money/currency';
-import { MONEY_MAX_ABS } from './money/limits';
 import { assertAmount } from './money/money';
 import { allocate } from './money/allocate';
 import {
@@ -237,9 +237,9 @@ export function convertMinorExact(
   const n = BigInt(amount) * numerator * (shift > 0 ? pow10(shift) : 1n);
   const d = denominator * (shift < 0 ? pow10(-shift) : 1n);
   const result = divRound(n, d, 'halfAwayFromZero');
-  const max = BigInt(MONEY_MAX_ABS);
+  const max = BigInt(MAX_MINOR_AMOUNT);
   if (result > max || result < -max) {
-    throw new FxError('CONVERSION_OUT_OF_RANGE', `converted amount exceeds ${MONEY_MAX_ABS}`);
+    throw new FxError('CONVERSION_OUT_OF_RANGE', `converted amount exceeds ${MAX_MINOR_AMOUNT}`);
   }
   // `+ 0` turns a negative zero into 0.
   return Number(result) + 0;

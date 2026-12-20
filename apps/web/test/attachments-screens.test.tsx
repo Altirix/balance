@@ -375,7 +375,8 @@ describe('photos on the expense detail', () => {
     expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
 
     // Held past the wait, then moved sideways as far as a swipe, then let go: the lens only.
-    const held = within(sheet).getByRole('group', { name: a.pdf.alt(1, 3) });
+    // The page is drawn again after turning back, so wait for its picture, not only its label.
+    const held = await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) });
     fireEvent.pointerDown(held, { clientX: 220, clientY: 100 });
     await act(() => new Promise((done) => setTimeout(done, TOUCH_HOLD_MS + 50)));
     fireEvent.pointerMove(held, { clientX: 100, clientY: 100 });
