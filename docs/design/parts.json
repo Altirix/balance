@@ -649,7 +649,7 @@
       "id": "sheet",
       "name": "Bottom sheet",
       "board": "PartSheet",
-      "what": "A modal sheet from the bottom: grab handle, title and ×, then content (usually rows). ConfirmSheet is the delete / overpay confirm built on it.",
+      "what": "A modal sheet from the bottom: grab handle, title and ×, then content (usually rows). ConfirmSheet is the delete / overpay confirm built on it. Its looks (BottomSheet look): filter, the default; the tall ones cat (a fixed height), fit (sized to its content), confirm (fit, blocks 16 apart, a 16px ×), panel (scrolls, 16px in), stack (panel, blocks 12 apart: an item, a charge) and viewer (panel, a large window on a desktop: the photos).",
       "components": [
         {
           "name": "BottomSheet",
@@ -805,30 +805,6 @@
       "class": "split-line",
       "part": "rows",
       "followUp": "Item sheet rows restyle the row label."
-    },
-    {
-      "file": "src/styles/delete-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Delete sheet restyles the sheet head: use ConfirmSheet."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Item sheet restyles the sheet head and ×."
-    },
-    {
-      "file": "src/styles/photos-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Photos sheet restyles the sheet head."
-    },
-    {
-      "file": "src/styles/versions-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Versions sheet restyles the sheet head."
     },
     {
       "file": "src/screens/who-are-you/who-are-you.css",

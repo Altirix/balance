@@ -38,7 +38,7 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
 
   return (
     <BottomSheet
-      look="cat"
+      look="confirm"
       modal={{ rootRef, onKeyDown }}
       role="alertdialog"
       titleId={`${uid}-title`}
@@ -46,7 +46,6 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       describedBy={`${uid}-body`}
       closeLabel={props.closeLabel}
       closeRef={keepRef}
-      className="delete-sheet"
       busy={busy}
       portal={false}
       onClose={props.onClose}

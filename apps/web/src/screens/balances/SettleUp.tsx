@@ -393,7 +393,7 @@ function OverSheet({
   const money = (n: number) => formatAmount(n, view.currency);
   return (
     <BottomSheet
-      look="cat"
+      look="confirm"
       modal={{ rootRef, onKeyDown }}
       role="alertdialog"
       titleId={`${uid}-title`}
@@ -401,7 +401,6 @@ function OverSheet({
       describedBy={`${uid}-body`}
       closeLabel={s.overSheetClose}
       closeRef={keepRef}
-      className="delete-sheet"
       busy={form.busy}
       onClose={form.cancelConfirm}
     >

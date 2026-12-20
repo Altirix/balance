@@ -93,7 +93,7 @@ function ItemModal(props: ItemSheetProps) {
   const { rootRef, keepRef, onKeyDown } = useModal(props.onClose, false, props.returnRef);
   return (
     <BottomSheet
-      look="cat"
+      look="stack"
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
       title={t.sheets.item.title}
@@ -115,7 +115,7 @@ function ItemPanel(props: ItemSheetProps) {
   const uid = useId();
   return (
     <section
-      className="item-sheet item-panel"
+      className="item-sheet item-panel sheet--panel"
       aria-labelledby={`${uid}-title`}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;

@@ -272,7 +272,7 @@ function ChargeSheet(props: {
   const sheet = { ctx: extras, typing, onTyping: setTyping, label, onClose: props.onClose };
   return (
     <BottomSheet
-      look="cat"
+      look="stack"
       modal={{ rootRef, onKeyDown }}
       titleId={`${uid}-title`}
       title={c().charge}

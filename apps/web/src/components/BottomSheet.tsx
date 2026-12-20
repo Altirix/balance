@@ -10,8 +10,14 @@ import '../styles/sheet.css';
 interface BottomSheetProps {
   /** From `useModal`: the dialog's ref and keys. */
   modal: Pick<ModalFocus<HTMLElement>, 'rootRef' | 'onKeyDown'>;
-  /** `filter`: the sheets of the filter row and the date sheets; `cat`: the category sheet look. */
-  look?: 'filter' | 'cat';
+  /**
+   * `filter`: the sheets of the filter row and the date sheets. The rest are tall sheets: `cat`
+   * keeps a fixed height (the category sheet); `fit` is sized to its content (both versions of a
+   * conflict), `confirm` too with its blocks 16 apart and a smaller × (ConfirmSheet, overpay);
+   * `panel` scrolls, 16px in from the sides (the photos), `stack` too with its blocks 12 apart (an
+   * item, a charge); `viewer` is a panel that turns into a large window on a desktop (the photos).
+   */
+  look?: 'filter' | Tall;
   /** `alertdialog` for a sheet that confirms a delete or an overpayment. */
   role?: 'dialog' | 'alertdialog';
   titleId: string;
@@ -31,19 +37,28 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
-/** Class names of each look: `cat` is the tall sheet with a fixed height (styles/sheet.css). */
-const LOOKS = {
-  filter: {
-    backdrop: 'sheet-backdrop',
-    sheet: 'sheet',
-    close: 'sheet__close',
-  },
-  cat: {
-    backdrop: 'sheet-backdrop sheet-backdrop--tall',
-    sheet: 'sheet sheet--tall',
-    close: 'icon-button',
-  },
+type Tall = 'cat' | 'fit' | 'confirm' | 'panel' | 'stack' | 'viewer';
+
+/** The tall looks' own classes after `sheet sheet--tall` (styles/sheet.css). */
+const TALL: Record<Tall, string> = {
+  cat: '',
+  fit: ' sheet--fit',
+  confirm: ' sheet--fit sheet--confirm',
+  panel: ' sheet--panel',
+  stack: ' sheet--panel sheet--stack',
+  viewer: ' sheet--panel sheet--viewer',
 };
+
+/** Class names of each look. */
+function classesOf(look: 'filter' | Tall) {
+  return look === 'filter'
+    ? { backdrop: 'sheet-backdrop', sheet: 'sheet', close: 'sheet__close' }
+    : {
+        backdrop: 'sheet-backdrop sheet-backdrop--tall',
+        sheet: `sheet sheet--tall${TALL[look]}`,
+        close: 'icon-button',
+      };
+}
 
 /**
  * A modal bottom sheet: the backdrop, the handle, the title and ×, then the content. Where it is
@@ -52,7 +67,7 @@ const LOOKS = {
 export function BottomSheet(props: BottomSheetProps) {
   const asPage = useContext(SheetAsPage);
   const look = props.look ?? 'filter';
-  const c = LOOKS[look];
+  const c = classesOf(look);
   const busy = props.busy === true;
   // Drawn as a page: × and the title in the screen's bar, as PageHeader draws them in a panel.
   if (asPage)
@@ -107,7 +122,7 @@ export function BottomSheet(props: BottomSheetProps) {
             type="button"
             className={props.hideClose === true ? 'sr-only' : c.close}
             aria-label={props.closeLabel}
-            disabled={look === 'cat' && busy}
+            disabled={look !== 'filter' && busy}
             onClick={props.onClose}
           >
             <CloseIcon className="icon" />

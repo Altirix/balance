@@ -109,3 +109,53 @@
     border: 1px solid var(--color-border);
   }
 }
+
+/* Fit (both versions of a conflict, ConfirmSheet): a tall sheet sized to its content, 20px in
+   from the sides. */
+.sheet--tall.sheet--fit {
+  height: auto;
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.sheet--fit .sheet__head {
+  padding: var(--space-2) 0 0;
+}
+
+/* Confirm (boards EditExpenseDelete, SettleUpOverConfirm): its blocks 16 apart, a smaller ×. */
+.sheet--confirm {
+  gap: var(--space-4);
+}
+
+.sheet--confirm .sheet__head .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Panel (an item, a charge, the photos): a tall sheet that scrolls, 16px in from the sides. The
+   item's column on a wide window takes the same head. */
+.sheet--tall.sheet--panel {
+  padding: 0 var(--space-4) var(--space-5);
+  overflow-y: auto;
+}
+
+.sheet--panel .sheet__head {
+  padding: 6px 0 0 var(--space-2);
+}
+
+/* Stack (board ScanItemsSheet): its blocks 12 apart. */
+.sheet--tall.sheet--stack {
+  gap: var(--space-3);
+}
+
+/* Viewer (the photos): a large window on a desktop, its content filling it. */
+@media (min-width: 960px) {
+  .sheet--tall.sheet--viewer {
+    display: flex;
+    flex-direction: column;
+    width: min(92vw, 72rem);
+    max-width: none;
+    height: 92vh;
+    height: 92dvh;
+    overflow: hidden;
+  }
+}
