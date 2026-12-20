@@ -3,38 +3,21 @@ import type { ScanDraft, ScanDraftItem } from '@balance/schema';
 import type { CompareField, CompareRow, CompareTotalsField } from './types';
 
 /*
- * Alignment of two lists of lines (a weighted longest common subsequence). A pair of lines scores
- * from four signals, never from the name alone: the price in minor units, a name similarity that
- * tolerates OCR noise, the tax code, and whether a coupon is present. Order counts, so two
- * identical lines of a receipt pair in order. Scores are in quarters, so all maths is integer.
- *
- * A price alone is not enough: many lines of a receipt cost the same. A pair whose names are far
- * apart (under `NAME_FAR`) counts only when a neighbour pair agrees, the line just before or just
- * after on both sides pairing with a name that is not far. So a name the reader garbled between
- * two good lines still pairs, but two unrelated lines that happen to cost the same do not.
+ * Alignment of two lists of lines (a weighted longest common subsequence).
  */
 
-/** Lowest pair score (in quarters) that counts as the same line. */
 const MATCH_MIN = 8;
 
-/** What each signal adds to a pair score, in quarters. */
 const PAIR_SCORE = {
-  /** Same line amount: enough on its own to pair. */
   samePrice: 12,
-  /** Name similarity from `NAME_CLOSE`: enough on its own to pair. */
   closeName: 8,
-  /** Name similarity from `NAME_HALF`. */
   halfName: 4,
-  /** Name similarity under `NAME_FAR`. */
   farName: -4,
-  /** Both lines have a tax code: equal or not. */
   sameCode: 2,
   otherCode: -2,
-  /** Both or neither have a coupon, or only one has. */
   sameCoupon: 1,
   otherCoupon: -2,
 } as const;
-/** Name similarity bounds of `PAIR_SCORE`. */
 const NAME_CLOSE = 0.8;
 const NAME_HALF = 0.5;
 const NAME_FAR = 0.3;
@@ -57,7 +40,6 @@ export function nameSimilarity(a: string, b: string): number {
 
 const couponOf = (i: ScanDraftItem): number => i.coupon_minor ?? 0;
 
-/** Score of a pair of lines, in quarters, given the similarity `r` of their names. */
 function pairScore(a: ScanDraftItem, b: ScanDraftItem, r: number): number {
   let s = a.line_minor === b.line_minor ? PAIR_SCORE.samePrice : 0;
   if (r >= NAME_CLOSE) s += PAIR_SCORE.closeName;
@@ -70,7 +52,6 @@ function pairScore(a: ScanDraftItem, b: ScanDraftItem, r: number): number {
   return s;
 }
 
-/** The fields in which two lines of one pair differ. */
 function differingFields(a: ScanDraftItem, b: ScanDraftItem): CompareField[] {
   const out: CompareField[] = [];
   if (nameKey(a.name) !== nameKey(b.name)) out.push('name');
@@ -81,18 +62,15 @@ function differingFields(a: ScanDraftItem, b: ScanDraftItem): CompareField[] {
   return out;
 }
 
-/** One step of the alignment: a pair, or a line of one draft only. */
 interface PathStep {
   readonly a: number | null;
   readonly b: number | null;
 }
 
-/** The pair scores of two drafts and the table of the best alignment. */
 class LineTable {
   private readonly raw: Int32Array;
   private readonly named: Uint8Array;
   private readonly w: number;
-  /** best[i * w + j]: best total score of the first i lines of A against the first j of B. */
   private readonly best: Int32Array;
 
   constructor(
@@ -118,13 +96,11 @@ class LineTable {
     for (let i = 1; i <= n; i += 1) for (let j = 1; j <= m; j += 1) this.fill(i, j);
   }
 
-  /** A pair that counts on its own: enough score, and names that are not far apart. */
   private solid(i: number, j: number): boolean {
     if (i < 0 || j < 0 || i >= this.n || j >= this.m) return false;
     return (this.raw[i * this.m + j] ?? 0) >= MATCH_MIN && this.named[i * this.m + j] === 1;
   }
 
-  /** The score of a pair, or below `MATCH_MIN` when it cannot pair (far names, no neighbour). */
   score(i: number, j: number): number {
     const s = this.raw[i * this.m + j] ?? 0;
     if (s < MATCH_MIN || this.named[i * this.m + j] === 1) return s;
@@ -141,14 +117,12 @@ class LineTable {
     this.best[i * this.w + j] = Math.max(diag, this.at(i - 1, j), this.at(i, j - 1));
   }
 
-  /** The cell (i, j) was reached by pairing line i - 1 of A with line j - 1 of B. */
   private paired(i: number, j: number): boolean {
     if (i === 0 || j === 0) return false;
     const s = this.score(i - 1, j - 1);
     return s >= MATCH_MIN && this.at(i, j) === this.at(i - 1, j - 1) + s;
   }
 
-  /** The steps of the best alignment, in order. */
   path(): PathStep[] {
     const reversed: PathStep[] = [];
     let i = this.n;
@@ -170,7 +144,6 @@ class LineTable {
   }
 }
 
-/** Inside a run of unpaired lines, the lines of A come first. */
 function unpairedAFirst(path: readonly PathStep[]): PathStep[] {
   const ordered: PathStep[] = [];
   let run: PathStep[] = [];

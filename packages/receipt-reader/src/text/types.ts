@@ -3,9 +3,7 @@ import type { ReceiptLayoutPage } from './layout-types';
 import type { ItemPosition } from './position';
 
 /*
- * Types of the receipt text parser (D33, 04 Algorithms section 3.10). The parser reads the text
- * that an OCR engine found in a receipt photo on the device, and makes the same draft shape as
- * the server scan (`ScanDraft`), so the review screen needs no change.
+ * Types of the receipt text parser (D33, 04 Algorithms section 3.10).
  */
 
 /** A box in image pixels: left, top, right, bottom. */
@@ -45,7 +43,6 @@ export interface ReceiptTextOptions {
   readonly locale: ReceiptTextLocale;
 }
 
-/** Warning codes that only the text parser gives. */
 type ReceiptTextOnlyWarningCode =
   /** The line at `line` has an OCR confidence below `SCAN_TEXT_LOW_CONFIDENCE`. */
   | 'low_confidence'
@@ -58,7 +55,6 @@ type ReceiptTextOnlyWarningCode =
   /** The text had more lines or characters than the caps. The rest was not read. */
   | 'input_truncated';
 
-/** Any warning code of a text scan: the server codes where they fit, plus the text-only codes. */
 type ReceiptTextWarningCode = ScanWarningCode | ReceiptTextOnlyWarningCode;
 
 /** One warning. Indexes are 0-based. */
@@ -74,7 +70,6 @@ export interface ReceiptTextWarning {
   readonly field?: 'tax' | 'service' | 'tip' | 'discount' | 'total';
 }
 
-/** What the UI needs to say "Check these lines". */
 interface ReceiptTextConfidence {
   /** Mean OCR confidence (0 to 100, whole) of the lines that gave an amount. Null when unknown. */
   readonly mean: number | null;
@@ -100,9 +95,8 @@ export interface ReceiptTextResult {
    */
   readonly item_positions: readonly (ItemPosition | null)[];
   /**
-   * The same text read by the coded item layout reader: lines with their item number, tax code,
-   * and coupon link, and the totals block with the tax table. For several photos of one receipt,
-   * give these pages to `mergeReceiptPages`.
+   * The same text read by the coded item layout reader: lines with their item number, tax code, and
+   * coupon link, and the totals block with the tax table.
    */
   readonly layout: ReceiptLayoutPage;
 }

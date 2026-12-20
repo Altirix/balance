@@ -4,15 +4,9 @@ import { PDF_ASSET_BASE } from './constants';
 import { openPdfjs } from './open';
 import type { PdfDeps, PdfDocument } from './read';
 
-/*
- * pdf.js in the app. Loaded with a dynamic import at the first PDF, so
- * the entry chunk does not grow. Each document gets a module worker of the app's own origin,
- * ended with the document (or at once when it runs over its bounds, `open.ts`), and its data
- * files (standard fonts, character maps, image decoders) come from `PDF_ASSET_BASE` on the
- * same origin, cached on first use like the OCR files. Set for the strict CSP: no font faces
- * (glyphs are drawn as paths), no system fonts, no scripting, no XFA, no text layer or viewer
- * DOM. A page is only ever drawn to a canvas, one strip at a time, and the canvas is let go.
- */
+// pdf.js in the app, loaded at the first PDF. Each document gets a module worker of the app's
+// own origin, and its data files come from `PDF_ASSET_BASE`. Set for the strict CSP: no font
+// faces, no scripting, no XFA; a page is only drawn to a canvas, one strip at a time.
 
 type Pdfjs = typeof import('pdfjs-dist');
 
@@ -28,7 +22,6 @@ async function library(): Promise<Pdfjs> {
   }
 }
 
-/** Draws rows `top` to `top + height` of a page to a canvas, then to a PNG. */
 async function renderStrip(
   page: PDFPageProxy,
   viewport: PageViewport,
@@ -55,10 +48,6 @@ async function renderStrip(
   }
 }
 
-/**
- * Opens a PDF with pdf.js in a worker of its own. Throws `PdfReadError` for a locked or damaged
- * file, one that runs over its bounds, or an abort.
- */
 async function openPdf(bytes: Uint8Array, signal?: AbortSignal): Promise<PdfDocument> {
   const pdfjs = await library();
   const port = new Worker(new URL('./pdf.worker.ts', import.meta.url), {

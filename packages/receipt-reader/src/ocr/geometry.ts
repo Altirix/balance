@@ -1,7 +1,6 @@
 /*
- * Geometry of the text boxes of the device reader (D33, 02 Architecture 13): rotated
- * rectangles, their convex hull fit, the DB unclip rule, and the axis aligned box the layout
- * reader takes. Pure.
+ * Geometry of the text boxes of the device reader (D33, 02 Architecture 13): rotated rectangles,
+ * their convex hull fit, the DB unclip rule, and the axis aligned box the layout reader takes.
  */
 import { at } from '@balance/core';
 import type { OcrBox } from '../text/types';

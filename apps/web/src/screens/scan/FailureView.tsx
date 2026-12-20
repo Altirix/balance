@@ -9,13 +9,10 @@ interface FailureViewProps {
   onTryAgain: () => void;
   onByHand: () => void;
   onBack: () => void;
-  /** Set after an on-device failure when the server scan is on and the photo is in memory. */
   onServer?: (() => void) | undefined;
-  /** Where the server sends the photo on to: say so by the button. */
   sentTo?: string | null;
 }
 
-/** Message of one failure: what happened, and why it ends well (usually "by hand"). */
 function failureText(failure: ScanFailure): { title: string; body: string } {
   const f = t.scan.failure;
   switch (failure.kind) {
@@ -40,7 +37,6 @@ const NO_RETRY: readonly ScanFailure['kind'][] = [
   'reader_unavailable',
 ];
 
-/** A refused or failed scan: a clear message with the way forward. */
 export function FailureView({
   failure,
   onTryAgain,

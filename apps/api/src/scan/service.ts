@@ -17,106 +17,67 @@ import {
   type ScanReader,
 } from './provider';
 
-/** Seconds in the window of the daily group quota. */
 const DAY_SECONDS = 86_400;
-
-/** Longest time between two sweeps of expired jobs, in milliseconds. */
 const MAX_SWEEP_MS = 30_000;
 
-/** Why a new scan is refused now. */
 export interface ScanRefusal {
   ok: false;
   /**
-   * `busy`: the queue or the job table is full (503 `scan_busy`). `quota`: the group used its
-   * scans of the day (429 `scan_quota_exceeded`). `rate`: the IP key or the group has as many
-   * jobs waiting or running as it may, or the IP key or the group spent its photos of the hour
-   * (429 `rate_limited`).
-   * `dropped`: the jobs of the group were dropped (group delete or link rotation) after the
-   * request began, so its credentials may be gone (the uniform 401). Only `submit` gives it.
+   * `busy`: 503 `scan_busy`. `quota`: 429 `scan_quota_exceeded`. `rate`: active jobs or photo
+   * tokens, 429 `rate_limited`. `dropped`: the group's jobs were dropped after the request began,
+   * so its credentials may be gone (the uniform 401); only `submit` gives it.
    */
   reason: 'busy' | 'quota' | 'rate' | 'dropped';
   retryAfterSeconds: number;
 }
 
-/** What `read` returns for a job of the group. */
 export type ScanJobView =
   | { status: 'queued' | 'running' }
   | { status: 'done'; draft: ScanDraft; warnings: ScanWarning[]; itemLines?: number[][] }
   | { status: 'failed'; reason: ScanFailureReason };
 
-/** Counts for tests and for the operator. They hold no data of any job. */
+/** Counts for tests and the operator: no data of any job. */
 interface ScanStats {
   jobs: number;
   queued: number;
   running: number;
-  /** Jobs that still hold their photos. Never more than `queued + running`. */
   images: number;
-  /** Jobs that hold a finished result that no one has read yet. */
   results: number;
 }
 
 export interface ScanServiceOptions {
-  /** The reader of the provider (`ScanProvider.open`). The service knows no provider. */
   reader: ScanReader;
-  /** The id of the provider, for `GET /scan/status`. */
   provider: string;
-  /** Where the photos go on to (`ScanConfig.sentTo`), for `GET /scan/status`. Default: null. */
   sentTo?: string | null;
   settings: Pick<ScanConfig, 'timeoutMs' | 'concurrency' | 'queueLength'>;
   limits: LimitsConfig['scan'];
-  /** Cap of keys in the quota map (`rate.maxTrackedKeys`). */
   maxTrackedKeys: number;
   now?: () => number;
-  /**
-   * Called with a reason code when a job fails, and a fixed operator detail word when the provider
-   * gave one. No image, no answer of the model, no provider text, no key. The main file logs it.
-   */
+  /** A reason code and a fixed detail word only: no image, answer, provider text or key. */
   onFailure?: (reason: ScanFailureReason, detail: ScanFailureDetail | null) => void;
-  /**
-   * Switch for tests and the e2e harness. When it returns false, the scan acts as if it were off.
-   * Left out: always on.
-   */
+  /** Switch for tests and the e2e harness. Left out: always on. */
   enabled?: () => boolean;
 }
 
 /**
- * The scan queue and job table. Memory only, in this process: nothing here is
- * written to the database, to object storage, or to a log. A job holds its image while it is
- * queued or running, and the draft after that. The image is dropped as soon as the inference
- * ends. A finished job is dropped at its first read, and every job is dropped `jobTtlSeconds`
- * after it was made. Because jobs are in memory, a second API process does not know the jobs of
- * the first: run one API process, or route one client to one process (deploy/README.md).
+ * The scan queue and job table, in this process's memory only: nothing goes to the database,
+ * object storage or a log. Photos are dropped when the inference ends, a finished job at its first
+ * read, every job after `jobTtlSeconds`. Run one API process (deploy/README.md).
  */
 export interface ScanService {
-  /** True when the scan is on. Routes answer 404 when it is not. */
   enabled(): boolean;
   provider(): string;
-  /** Where the photos go on to, in members' words. Null when the server reads them itself. */
   sentTo(): string | null;
-  /**
-   * Most photos of one job: what the provider takes, `scan.maxPhotos`, and `SCAN_MAX_PHOTOS`,
-   * whichever is least.
-   */
+  /** The least of the provider's, `scan.maxPhotos` and `SCAN_MAX_PHOTOS`. */
   maxPhotos(): number;
-  /**
-   * Would a new scan of this group from this client IP key be refused now? No side effect. For an
-   * early refusal before the image body is read. `submit` decides for real. `ipKey` is the scan
-   * key of the client (`clientIpKey`).
-   */
+  /** An early refusal before the body is read, with no side effect. `submit` decides for real. */
   admission(groupId: string, ipKey: string): ScanRefusal | null;
-  /**
-   * A mark of the drops so far. A request takes it before its auth reads the group, and gives it
-   * to `submit`. See `submit`.
-   */
+  /** Taken before the request's auth reads the group, and given to `submit`. */
   dropMark(): number;
   /**
-   * Takes one scan of the group quota (and one photo token of the IP key and of the group for
-   * each photo) and queues the photos, in one synchronous step. Returns the
-   * job ID, or the refusal (and uses no quota). `images` holds 1 to `maxPhotos()` photos of one
-   * receipt, in order: the route checks the count first. `since` is the `dropMark` the request took before
-   * its auth. When `dropGroup` ran for the group after that mark, the request is refused with
-   * `dropped`: an upload that was still streaming when a group delete or a link rotation landed
-   * must not queue a job after `dropGroup` (scan drop race, M5 review, U12).
+   * Takes the quota and the photo tokens and queues the photos, in one synchronous step.
+   * M5 review, U12: refused with `dropped` when `dropGroup` ran for the group after `since`, so an
+   * upload still streaming at a group delete or link rotation never queues a job after it.
    */
   submit(
     groupId: string,
@@ -126,81 +87,49 @@ export interface ScanService {
     since: number,
     ocr?: ScanOcrLines | null,
   ): { ok: true; jobId: string } | ScanRefusal;
-  /**
-   * The state of a job of this group, or null (no such job, another group's job, or expired). A
-   * finished job (`done` or `failed`) is deleted by this read: the next read gets null.
-   */
+  /** Null for no such job of this group. A finished job is deleted by this read. */
   read(groupId: string, jobId: string): ScanJobView | null;
-  /**
-   * Drops every job of the group, in all states: a queued job never reaches the provider, a
-   * running one is aborted, and an unread result is gone. Called after a group delete and a link
-   * rotation (M5 review, U12). The quota and photo tokens already used stay used. It also leaves a short
-   * marker, kept for `jobTtlSeconds`, so a request that began before the drop cannot queue a job
-   * after it (see `submit`).
-   */
+  /** Drops every job of the group (M5 review, U12) and leaves a marker for `submit`. */
   dropGroup(groupId: string): void;
-  /** Drops the jobs that are past their time limit. Also runs on a timer. */
   sweep(): void;
   stats(): ScanStats;
-  /** Stops the timer, aborts running jobs, and drops every job. */
   close(): void;
 }
 
 interface Job {
   readonly id: string;
   readonly groupId: string;
-  /** Scan key of the client IP. A map key only: never logged or returned. */
+  /** A map key only: never logged or returned. */
   readonly ipKey: string;
   readonly baseCurrency: string;
   readonly expiresAt: number;
   state: 'queued' | 'running' | 'done' | 'failed';
   images: readonly ScanImage[] | null;
-  /** The OCR lines sent with the photos. Dropped with the photos. */
   ocr: ScanOcrLines | null;
   controller: AbortController | null;
   result: { draft: ScanDraft; warnings: ScanWarning[]; itemLines?: number[][] } | null;
   reason: ScanFailureReason | null;
 }
 
-/** Builds the scan service. Call `close` on shutdown. */
 export function createScanService(options: ScanServiceOptions): ScanService {
   const { reader, settings, limits } = options;
   const now = options.now ?? (() => Date.now());
-  const quota = createRateLimiter({
-    budget: { max: limits.perGroupPerDay, windowSeconds: DAY_SECONDS },
-    maxKeys: options.maxTrackedKeys,
-    now,
-  });
-  const photosPerIp = createRateLimiter({
-    budget: limits.apiImagesPerIp,
-    maxKeys: options.maxTrackedKeys,
-    now,
-  });
-  const photosPerGroup = createRateLimiter({
-    budget: limits.apiImagesPerGroup,
-    maxKeys: options.maxTrackedKeys,
-    now,
-  });
+  const limiter = (budget: { max: number; windowSeconds: number }) =>
+    createRateLimiter({ budget, maxKeys: options.maxTrackedKeys, now });
+  const quota = limiter({ max: limits.perGroupPerDay, windowSeconds: DAY_SECONDS });
+  const photosPerIp = limiter(limits.apiImagesPerIp);
+  const photosPerGroup = limiter(limits.apiImagesPerGroup);
   const maxPhotos = Math.max(1, Math.min(reader.maxPhotos, limits.maxPhotos, SCAN_MAX_PHOTOS));
   const jobs = new Map<string, Job>();
-  /**
-   * The fair queue (M5 review, U2): one list for each IP key, in the order the keys came. `pump` takes
-   * the first job of the first key and moves that key to the back, so a new client waits behind
-   * at most one job of each other client.
-   */
+  // M5 review, U2: one list per IP key; `pump` takes the first key's job and moves it to the back.
   const queues = new Map<string, Job[]>();
   let queued = 0;
   let running = 0;
   let closed = false;
-  /** Count of `dropGroup` calls. A request keeps the count it saw before its auth. */
   let drops = 0;
-  /**
-   * The last drop of each group: its count and its time. Kept `jobTtlSeconds`, far longer than an
-   * upload may take (the body deadline), then swept. In drop order, so the sweep stops early.
-   */
+  // The last drop of each group, kept `jobTtlSeconds` (far past the body deadline), in drop order.
   const dropped = new Map<string, { mark: number; at: number }>();
 
-  /** Removes a job and everything it holds. A running job is aborted. */
   function drop(job: Job): void {
     jobs.delete(job.id);
     const list = queues.get(job.ipKey);
@@ -216,7 +145,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     job.controller?.abort();
   }
 
-  /** The next job of the fair queue, or undefined. */
   function nextJob(): Job | undefined {
     for (const [key, list] of queues) {
       const job = list.shift();
@@ -230,7 +158,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     return undefined;
   }
 
-  /** Jobs that wait or run for this IP key and for this group. */
   function active(groupId: string, ipKey: string): { ip: number; group: number } {
     let ip = 0;
     let group = 0;
@@ -251,18 +178,12 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     }
   }
 
-  /**
-   * Why a new job of `photos` photos would be refused now, or null. No side effect. Before the
-   * body is read the count is not known yet, so `admission` asks for one photo.
-   */
   function refusal(groupId: string, ipKey: string, photos: number): ScanRefusal | null {
-    // One client may hold only a few places, whatever the number of its groups (M5 review, U2).
     const counts = active(groupId, ipKey);
     if (counts.ip >= limits.maxActiveJobsPerIp || counts.group >= limits.maxActiveJobsPerGroup) {
       return { ok: false, reason: 'rate', retryAfterSeconds: limits.queueRetrySeconds };
     }
-    // Each photo costs at the provider. A job of 7 photos takes 7 tokens of the IP key and 7 of
-    // the group, so many photos in one job cost the same as many jobs.
+    // One token a photo: many photos in one job cost the same as many jobs.
     const ip = photosPerIp.check(ipKey, photos);
     const group = photosPerGroup.check(groupId, photos);
     if (!ip.allowed || !group.allowed) {
@@ -272,7 +193,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         retryAfterSeconds: Math.max(ip.retryAfterSeconds, group.retryAfterSeconds),
       };
     }
-    // The queue is full when every place runs and every waiting place is taken.
     const full = running >= settings.concurrency && queued >= settings.queueLength;
     if (full || jobs.size >= limits.maxRetainedJobs) {
       return { ok: false, reason: 'busy', retryAfterSeconds: limits.queueRetrySeconds };
@@ -286,15 +206,13 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     reason: ScanFailureReason | null,
     detail: ScanFailureDetail | null = null,
   ): void {
-    // A job that was dropped meanwhile (time limit, close) is not brought back.
     if (jobs.get(job.id) !== job) return;
     job.state = reason === null ? 'done' : 'failed';
     job.result = result;
     job.reason = reason;
     if (reason !== null) {
       options.onFailure?.(reason, detail);
-      // The provider did no work when it was not reached: give the scan back. The photo tokens
-      // stay used: they cap the requests a client can cause, not the bill.
+      // Not reached, no work: the scan goes back. Photo tokens cap requests, so they stay used.
       if (reason === 'runtime_unavailable') quota.refund(job.groupId);
     }
   }
@@ -312,7 +230,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     try {
       const images = job.images;
       if (images === null || images.length === 0) throw new ScanRuntimeError('internal');
-      // A provider that ignores the abort signal must not hold the job: race it with the signal.
+      // A provider that ignores the signal must not hold the job.
       const aborted = new Promise<never>((_, reject) => {
         controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
           once: true,
@@ -323,29 +241,24 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         reader.read(images, { baseCurrency: job.baseCurrency, ocr: job.ocr }, controller.signal),
         aborted,
       ]);
-      // The whole answer of the job route must pass its schema, or the read-once job would be lost
-      // to a parse failure in the app (M5 review, U10). Checked here, before the result is stored.
-      const result = {
-        draft: built.draft,
-        warnings: built.warnings,
-        ...(built.itemLines === undefined ? {} : { itemLines: built.itemLines }),
-      };
+      // M5 review, U10: a read-once answer that fails its schema in the app would be lost.
+      const { draft, warnings, itemLines } = built;
+      const lines = itemLines === undefined ? {} : { itemLines };
       const answerOk = ScanJobResponse.safeParse({
         job_id: job.id,
         status: 'done',
-        draft: result.draft,
-        warnings: result.warnings,
-        ...(result.itemLines === undefined ? {} : { item_lines: result.itemLines }),
+        draft,
+        warnings,
+        ...(itemLines === undefined ? {} : { item_lines: itemLines }),
       }).success;
-      if (!answerOk) finish(job, null, 'bad_output');
-      else finish(job, result, null);
+      if (answerOk) finish(job, { draft, warnings, ...lines }, null);
+      else finish(job, null, 'bad_output');
     } catch (err) {
       const known = err instanceof ScanRuntimeError ? err : null;
       const reason: ScanFailureReason = timedOut ? 'timeout' : (known?.reason ?? 'internal');
       finish(job, null, reason, timedOut ? null : (known?.detail ?? null));
     } finally {
       clearTimeout(timer);
-      // The photos are dropped as soon as the inference ends, whatever the outcome.
       job.images = null;
       job.ocr = null;
       job.controller = null;
@@ -358,7 +271,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     while (!closed && running < settings.concurrency) {
       const next = nextJob();
       if (next === undefined) return;
-      // `run` catches every error of its job and finishes the job with it.
       run(next).catch(() => undefined);
     }
   }
@@ -394,7 +306,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
         throw new RangeError('A scan job takes 1 to maxPhotos() photos');
       }
       sweep();
-      // A delete or a rotation landed while this upload streamed: its auth may be stale.
       const last = dropped.get(groupId);
       if (last !== undefined && last.mark > since) {
         return { ok: false, reason: 'dropped', retryAfterSeconds: 0 };
@@ -403,7 +314,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       if (busy !== null) return busy;
       const q = quota.take(groupId);
       if (!q.allowed) return { ok: false, reason: 'quota', retryAfterSeconds: q.retryAfterSeconds };
-      // Checked above with the same count, in the same synchronous step.
       photosPerIp.take(ipKey, images.length);
       photosPerGroup.take(groupId, images.length);
       const job: Job = {
@@ -433,7 +343,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       const job = jobs.get(jobId);
       if (job === undefined || job.groupId !== groupId) return null;
       if (job.state === 'queued' || job.state === 'running') return { status: job.state };
-      // The first read of a finished job takes its data out of memory.
       const view: ScanJobView =
         job.state === 'done' && job.result !== null
           ? { status: 'done', ...job.result }
@@ -445,7 +354,6 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     dropGroup(groupId) {
       for (const job of [...jobs.values()]) if (job.groupId === groupId) drop(job);
       drops += 1;
-      // Delete first, so the map stays in drop order for the sweep.
       dropped.delete(groupId);
       dropped.set(groupId, { mark: drops, at: now() });
     },

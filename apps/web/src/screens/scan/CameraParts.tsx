@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { shortNumber } from '@balance/receipt-reader';
-import { useObjectUrl } from '../../components/useObjectUrl';
 import type { CameraPiece } from '../../features/scan/camera/preview';
 import type {
   CameraDetails,
@@ -10,17 +9,11 @@ import type {
 import { t } from '../../i18n';
 import { PieceThumb } from './CameraReview';
 
-/*
- * Parts of the live receipt camera (`CameraView`): the mode choice, the stage with the paper
- * outline, the buttons, the strip of photos and the details panel.
- */
-
 const c = t.scan.camera;
 
 /** Length of the ring's circle (radius 16 in a 36 box). */
 const RING = 2 * Math.PI * 16;
 
-/** Sweep or one photo at a time. Locked while a sweep runs. */
 export function ModePicker({
   mode,
   disabled,
@@ -49,14 +42,12 @@ export function ModePicker({
   );
 }
 
-/** The live video, the paper outline over it, and the ring of the automatic photo. */
 export function CameraStage({
   scanner,
   good,
   ring,
 }: {
   scanner: ScannerView;
-  /** True when the outline shows the paper as well placed. */
   good: boolean;
   ring: number | null;
 }) {
@@ -118,7 +109,6 @@ function Ring({ value }: { value: number }) {
   );
 }
 
-/** The shutter (or start and done of a sweep), the torch, and "Done". */
 export function CameraControls({
   scanner,
   sweeping,
@@ -128,7 +118,6 @@ export function CameraControls({
 }: {
   scanner: ScannerView;
   sweeping: boolean;
-  /** True when no more photos fit. */
   full: boolean;
   hasPieces: boolean;
   onReview: () => void;
@@ -137,12 +126,14 @@ export function CameraControls({
   return (
     <div className="scan-camera__controls">
       {sweeping ? (
-        <SweepButton
-          phase={phase}
-          off={scanner.status !== 'live' || full}
-          onStart={scanner.startSweep}
-          onFinish={scanner.finishSweep}
-        />
+        <button
+          type="button"
+          className="button scan-camera__shutter"
+          onClick={phase === 'ready' ? scanner.startSweep : scanner.finishSweep}
+          disabled={phase === 'ready' ? scanner.status !== 'live' || full : phase !== 'recording'}
+        >
+          {phase === 'ready' ? c.sweep.start : t.common.done}
+        </button>
       ) : (
         <button
           type="button"
@@ -177,39 +168,6 @@ export function CameraControls({
   );
 }
 
-/** Start a sweep, or Done while one runs. `off`: no start (no live camera, or no room). */
-function SweepButton(props: {
-  phase: ScannerView['sweep']['phase'];
-  off: boolean;
-  onStart: () => void;
-  onFinish: () => void;
-}) {
-  const { phase } = props;
-  if (phase === 'ready') {
-    return (
-      <button
-        type="button"
-        className="button scan-camera__shutter"
-        onClick={props.onStart}
-        disabled={props.off}
-      >
-        {c.sweep.start}
-      </button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="button scan-camera__shutter"
-      onClick={props.onFinish}
-      disabled={phase !== 'recording'}
-    >
-      {t.common.done}
-    </button>
-  );
-}
-
-/** The frames held by a running sweep. */
 export function SweepStrip({ sweep }: { sweep: ScannerView['sweep'] }) {
   return (
     <>
@@ -220,7 +178,7 @@ export function SweepStrip({ sweep }: { sweep: ScannerView['sweep'] }) {
       >
         {sweep.previews.map((p, i) => (
           <li key={p.id} className="scan-camera__thumb">
-            <BlobThumb blob={p.preview} alt={c.sweep.pieceAlt(i + 1)} />
+            <PieceThumb blob={p.preview} alt={c.sweep.pieceAlt(i + 1)} fallback={null} />
           </li>
         ))}
       </ol>
@@ -231,7 +189,6 @@ export function SweepStrip({ sweep }: { sweep: ScannerView['sweep'] }) {
   );
 }
 
-/** The photos taken so far. */
 export function PieceStrip({ pieces }: { pieces: readonly CameraPiece[] }) {
   if (pieces.length === 0) return null;
   return (
@@ -245,7 +202,7 @@ export function PieceStrip({ pieces }: { pieces: readonly CameraPiece[] }) {
             data-placed={byReading ? 'reading' : 'camera'}
           >
             <PieceThumb
-              piece={p}
+              blob={p.preview}
               alt={byReading ? `${c.thumbAlt(i + 1)}. ${c.placedByReading}` : c.thumbAlt(i + 1)}
               fallback={<span className="scan-camera__number">{i + 1}</span>}
             />
@@ -261,19 +218,13 @@ export function LastPiece({ piece, n }: { piece: CameraPiece; n: number }) {
   return (
     <figure className="scan-camera__last" data-testid="camera-last">
       <PieceThumb
-        piece={piece}
+        blob={piece.preview}
         alt={c.thumbAlt(n)}
         fallback={<span className="scan-camera__number">{n}</span>}
       />
       <figcaption className="field__hint">{c.lastPiece}</figcaption>
     </figure>
   );
-}
-
-/** A small picture from a blob. */
-function BlobThumb({ blob, alt }: { blob: Blob; alt: string }) {
-  const url = useObjectUrl(blob);
-  return url === null ? null : <img src={url} alt={alt} />;
 }
 
 function detailValue(value: CameraDetails[keyof CameraDetails]): string | null {
@@ -289,10 +240,7 @@ function copiedText(copied: 'yes' | 'no' | null): string {
   return copied === 'yes' ? d.copied : d.copyFailed;
 }
 
-/**
- * "Details": the live numbers of the camera, off by default. Nothing here leaves the device but
- * by "Copy numbers", which copies a short text of number ranges to the clipboard.
- */
+/** Nothing here leaves the device but by "Copy numbers", a short text of number ranges. */
 export function DetailsPanel(props: {
   open: boolean;
   onToggle: () => void;

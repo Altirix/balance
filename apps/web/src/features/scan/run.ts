@@ -24,7 +24,6 @@ import {
   SCAN_TARGET_SIDE,
 } from './constants';
 
-/** The enabled answer of `GET /v1/scan/status`: the limits of this server. */
 export type ScanLimits = Extract<ScanStatusResponse, { enabled: true }>;
 
 export type ScanStage = 'preparing' | 'uploading' | 'queued' | 'running';
@@ -34,15 +33,12 @@ export type ScanOutcome =
       kind: 'done';
       draft: ScanDraft;
       warnings: ScanWarning[];
-      /** True when several photos had to be made smaller to fit the limits of the server. */
       shrunk?: boolean;
-      /** With OCR lines sent: for each draft item, the OCR line numbers it came from. */
       itemLines?: number[][];
     }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
-/** One photo as a server scan sends it, with the size the pipeline made (pixels). */
 export interface SentImage {
   blob: Blob;
   mime: ScanImageMime;
@@ -50,12 +46,10 @@ export interface SentImage {
   height: number;
 }
 
-/** Seams of a run. Every field has a production default. */
 export interface ScanRunDeps {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
   start?: typeof startScan;
   read?: typeof readScanJob;
-  /** Waits `ms` milliseconds, or rejects with an AbortError when the signal aborts. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   now?: () => number;
 }
@@ -63,30 +57,25 @@ export interface ScanRunDeps {
 export interface ScanRunInput {
   groupId: string;
   auth: GroupAuth;
-  /** The photos of one receipt, top first. At most `scanMaxPhotos(limits)`. */
   files: readonly Blob[];
   limits: ScanLimits;
   signal: AbortSignal;
   onStage: (stage: ScanStage) => void;
-  /** The OCR lines of this device's reading of the same photos, sent when the server reads them. */
   ocr?: ScanOcrLines | null;
 }
 
 function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
     const onAbort = () => {
       clearTimeout(timer);
       reject(new DOMException('Aborted', 'AbortError'));
     };
-    signal.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -94,36 +83,27 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
-/** What an older server that reads with the Claude API sends no `sent_to` for. */
-const ANTHROPIC_SENT_TO = "Anthropic's Claude API";
-
 /**
- * Where the server sends the photos on to, in the server's own words, so members are told before
- * they send. Null: the server reads them itself. An older server sends only its provider id.
+ * Where the server sends the photos on to, so members are told before they send. Null: the server
+ * reads them itself. An older server sends only its provider id.
  */
 export function sentToOf(limits: ScanLimits): string | null {
   if (limits.sent_to !== undefined) return limits.sent_to;
-  return limits.provider === 'anthropic' ? ANTHROPIC_SENT_TO : null;
+  return limits.provider === 'anthropic' ? "Anthropic's Claude API" : null;
 }
 
-/** Most photos of one scan that this server takes. A server that does not say takes one. */
 export function scanMaxPhotos(limits: ScanLimits): number {
   return Math.min(SCAN_MAX_PHOTOS, limits.max_photos ?? 1);
 }
 
-/** Most bytes of all photos of one scan. A server that does not say allows one photo's size. */
 export function scanMaxTotalBytes(limits: ScanLimits): number {
   return Math.max(limits.max_image_bytes, limits.max_total_image_bytes ?? limits.max_image_bytes);
 }
 
 /**
- * The photos exactly as a server scan sends them. The attachment pipeline turns each photo
- * upright, makes it smaller, and strips every metadata block (place, time, camera) before anything
- * leaves the device; the viewer shows these same pictures. Each photo must fit `max_image_bytes`,
- * and all together `max_total_image_bytes`: the side of every photo shrinks step by step until
- * both hold. `shrunk` is true when several photos went below the usual target side, so the app
- * can say so (one photo works as it always did, with no notice). Throws `ImageError`, `too-large`
- * when no readable size fits.
+ * The photos exactly as a server scan sends them: upright, smaller, every metadata block stripped
+ * before anything leaves the device. The side of every photo shrinks step by step until each fits
+ * `max_image_bytes` and all fit `max_total_image_bytes`. Throws `ImageError` `too-large`.
  */
 export async function sentImages(
   files: readonly Blob[],
@@ -137,7 +117,10 @@ export async function sentImages(
     const uploads: SentImage[] = [];
     let total = 0;
     for (const file of files) {
-      const out = await prepareOrNull(file, side, prepare);
+      const out = await prepare(file, { maxSide: side }).catch((error: unknown) => {
+        if (error instanceof ImageError && error.code === 'output-too-large') return null;
+        throw error;
+      });
       if (out === null || out.bytes > limits.max_image_bytes) break;
       total += out.bytes;
       uploads.push({ blob: out.blob, mime: out.mime, width: out.width, height: out.height });
@@ -150,21 +133,6 @@ export async function sentImages(
   }
 }
 
-/** One photo at this side, or null when the pipeline's output is too big for an attachment. */
-async function prepareOrNull(
-  file: Blob,
-  maxSide: number,
-  prepare: NonNullable<ScanRunDeps['prepare']>,
-): Promise<PreparedImage | null> {
-  try {
-    return await prepare(file, { maxSide });
-  } catch (error) {
-    if (error instanceof ImageError && error.code === 'output-too-large') return null;
-    throw error;
-  }
-}
-
-/** Ends a run early with this outcome. Thrown by a step, caught by `runScan`. */
 class RunEnd {
   constructor(readonly outcome: ScanOutcome) {}
 }
@@ -173,7 +141,6 @@ const fail = (failure: ScanFailure): never => {
   throw new RunEnd({ kind: 'failed', failure });
 };
 
-/** Runs one step. An abort is thrown on to the runner; any other error ends the run. */
 async function step<T>(
   signal: AbortSignal,
   work: () => Promise<T>,
@@ -188,14 +155,11 @@ async function step<T>(
 }
 
 /**
- * One scan from picked files to a draft: resize, `POST` the photos (one raw image, or one
- * multipart form), then read the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed.
- * The caller aborts the signal to cancel: the run then ends as `cancelled`. A finished job answers
- * once, so the caller must keep the draft it gets. Never throws.
+ * One scan: resize, `POST` the photos, then poll the job until it is done or failed. A finished
+ * job answers once, so the caller must keep the draft it gets. Never throws.
  */
 export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Promise<ScanOutcome> {
   const { signal, limits, files } = input;
-  // Several photos that are too big together get their own words.
   const sized = (failure: ScanFailure): ScanFailure =>
     files.length > 1 && failure.kind === 'too_large' ? { kind: 'photos_too_large' } : failure;
   const apiFailure = (error: unknown) => failureFromApiError(error, limits.scans_per_group_per_day);
@@ -238,7 +202,6 @@ export async function runScan(input: ScanRunInput, deps: ScanRunDeps = {}): Prom
 
 type Job = Awaited<ReturnType<typeof readScanJob>>;
 
-/** One read of the job: the job, or `silent` when there was no answer (offline). */
 async function readOnce(
   input: ScanRunInput,
   read: typeof readScanJob,
@@ -256,10 +219,6 @@ async function readOnce(
   }
 }
 
-/**
- * Reads the job every `SCAN_POLL_INTERVAL_MS` until it is done or failed. Gives up after
- * `SCAN_POLL_GIVE_UP_MS`, or after `SCAN_POLL_MAX_NETWORK_FAILURES` reads in a row with no answer.
- */
 async function pollJob(
   input: ScanRunInput,
   deps: ScanRunDeps,

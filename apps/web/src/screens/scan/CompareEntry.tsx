@@ -3,18 +3,14 @@ import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 
 interface CompareEntryProps {
-  /** Which reading the member would add: the server's, or the one on this device. */
   toward: 'server' | 'device';
-  /** True when the photos are still in memory. After a reload they are not. */
+  /** After a reload the photos are not in memory. */
   hasPhotos: boolean;
-  /** True when the other reading is already in memory, so no new read is needed. */
   ready: boolean;
   onStart: () => void;
-  /** Photos chosen again after a reload. */
   onPick: (files: File[]) => void;
 }
 
-/** "Compare with the server reading" or "Compare with the reading on this device". */
 export function CompareEntry({ toward, hasPhotos, ready, onStart, onPick }: CompareEntryProps) {
   const e = t.scan.compare.entry;
   const [gone, setGone] = useState(false);

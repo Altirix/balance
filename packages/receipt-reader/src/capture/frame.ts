@@ -1,14 +1,5 @@
 /*
- * What the guided receipt camera sees in one small camera picture (02 Architecture 13.3). Pure:
- * typed arrays in, plain numbers out, no DOM, no clock. The app draws the live video into a small
- * canvas about `ANALYSIS_WIDTH` pixels wide, a few times a second, and hands the RGBA pixels here.
- *
- * The paper is found with `findPaperEdges` of the reader (paper.ts): the same coarse map of
- * bright cells and the same robust line fit, so the camera and the reader agree on where the
- * paper is. From the two edges come the fill (how much of the width the paper takes), the
- * keystone (the paper wider at one end: the phone is tilted), and the skew (the paper turned).
- * The rest is cheap statistics: the variance of the Laplacian for sharpness, a tiny grey picture
- * compared between looks for motion, and a map of cells for light, glare, and fingers.
+ * What the guided receipt camera sees in one small camera picture (02 Architecture 13.3).
  */
 
 import type { GreyImage } from '../text/image';
@@ -29,33 +20,22 @@ export interface SharePoint {
 }
 
 export interface PaperView {
-  /** Top left, top right, bottom right, bottom left, as shares of the picture. */
   readonly corners: readonly [SharePoint, SharePoint, SharePoint, SharePoint];
-  /** The two edges in pixels of the picture. */
   readonly edges: PaperEdges;
-  /** Width of the paper in the middle of the rows seen, as a share of the picture width. */
   readonly fill: number;
-  /** True when an edge of the paper is at a side of the picture (the paper may go on past it). */
   readonly touchesSides: boolean;
-  /** How much wider the paper is at one end than at the other, as a share of its mean width. */
   readonly keystone: number;
-  /** Angle in degrees of the middle line of the paper against the vertical. */
   readonly skewDegrees: number;
 }
 
 /** Light, glare, and cover of a picture. */
 export interface Exposure {
-  /** Grey level (0 to 255) that a tenth of the picture is brighter than. */
   readonly brightness: number;
-  /** Grey level of the paper (the median of its cells), or null with no paper. */
   readonly paperLevel: number | null;
-  /** Share of the paper in glare spots (0 to 1). */
   readonly glare: number;
-  /** Share of the paper covered by something that is not paper (0 to 1). */
   readonly cover: number;
 }
 
-/** Weights of red, green, and blue for the grey value, in thousandths (as image.ts). */
 const R = 299;
 const G = 587;
 const B = 114;
@@ -119,8 +99,7 @@ export function paperView(frame: RgbaFrame, config: CaptureConfig): PaperView | 
 
 /**
  * Sharpness of a grey picture: the variance of its Laplacian divided by the variance of its grey
- * values, so dim light does not read as blur. Null when the picture has too little contrast to
- * judge (blank paper), which the guidance takes as sharp.
+ * values, so dim light does not read as blur.
  */
 export function sharpness(grey: GreyImage, config: CaptureConfig): number | null {
   const { width, height, data } = grey;
@@ -186,7 +165,6 @@ export function frameMotion(a: Float32Array, b: Float32Array): number | null {
   return s / a.length;
 }
 
-/** The value with `share` of the values below it, from a histogram of 256 levels. */
 function histogramLevel(hist: Uint32Array, total: number, share: number): number {
   const target = total * share;
   let seen = 0;
@@ -198,11 +176,8 @@ function histogramLevel(hist: Uint32Array, total: number, share: number): number
 }
 
 /**
- * Light, glare spots, and cover of a picture. Each cell of a coarse map gets its mean grey and
- * the bright part (80th percentile) of its darkest colour channel. White paper is bright in every
- * channel between the letters; a finger, a shadow, or a pen holder is not. A glare spot is a cell
- * near white and clearly brighter than the paper around it. Only cells well inside the paper
- * count for glare and cover.
+ * Light, glare spots, and cover of a picture. Each cell of a coarse map gets its mean grey and the
+ * bright part (80th percentile) of its darkest colour channel.
  */
 export function exposure(
   frame: RgbaFrame,
@@ -232,13 +207,11 @@ export function exposure(
   };
 }
 
-/** The mean grey and the paper level (bright part of the darkest channel) of one cell. */
 interface CellLight {
   readonly mean: number;
   readonly level: number;
 }
 
-/** The cells well inside the paper: one cell in from each end and each edge. */
 function innerCells(
   frame: RgbaFrame,
   grey: GreyImage,
@@ -263,7 +236,6 @@ function innerCells(
   return out;
 }
 
-/** The light of the cell at (x0, top): every pixel for the mean, every second for the level. */
 function cellLight(
   frame: RgbaFrame,
   grey: GreyImage,

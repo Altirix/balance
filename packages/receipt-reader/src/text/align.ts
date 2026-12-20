@@ -2,32 +2,17 @@ import { at } from '@balance/core';
 import { LINE_MATCH_MIN } from './similarity';
 
 /*
- * The sequence alignment of the page merge (04 Algorithms 3.14). The merge keeps one list of
- * receipt lines, the consensus, each with the readings that the photos gave of it. A photo is
- * placed on the consensus by an alignment of its lines with the consensus lines: a matched pair
- * scores how alike the two lines are, a line that one side has inside the shared part costs
- * `GAP`. The photo may land anywhere: above the consensus, below it, across one end, or wholly
- * inside it (a repeated photo, a step back, a photo two places back). Its lines above and below
- * the shared part either extend the consensus (at its ends) or are copies cut at the edge of a
- * photo (inside it), at a small cost each.
- *
- * Pure. Bounded: the table is consensus lines times photo lines, and only the best few ends are
- * traced back.
+ * The sequence alignment of the page merge (04 Algorithms 3.14).
  */
 
-/** Penalty of a line that one side has inside the shared part and the other has not. */
 const GAP = 1.5;
-/** Penalty of a line cut at the edge of a photo (a copy of a line the other side has). */
 const EDGE = 0.5;
-/** Penalty of a line that extends the consensus past its end: tiny, to prefer a match. */
 const EXTEND = 0.05;
-/** Most lines at one end that may be cut copies. */
 const EDGE_ROWS = 5;
 /** Lines this close to the top or bottom of a photo lie at its edge, where print is least sharp. */
 export const EDGE_LINES = 2;
 const MIN_MATCHED = 2;
 const MIN_SCORE = 6;
-/** Placements traced back at most, best first, when looking for alternatives. */
 const MAX_TRACES = 40;
 
 /** One reading of a line: the photo and the index of the line in it. */
@@ -42,26 +27,11 @@ export interface ConsensusNode {
   readonly doubtful: boolean;
 }
 
-/** What happens to the lines at one end of a placement. */
-type EndKind =
-  /** No line of the photo past the shared part. */
-  | 'none'
-  /** The photo's lines go past the end of the consensus: new lines. */
-  | 'extend'
-  /** The photo's lines past the shared part are copies cut at its edge: left out. */
-  | 'dropPhoto'
-  /**
-   * The consensus lines past the shared part, up to the end or to a seam no photo spans, are cut
-   * at their photo's edge: the photo's lines win.
-   */
-  | 'dropNodes';
+type EndKind = 'none' | 'extend' | 'dropPhoto' | 'dropNodes';
 
-/** One step inside the shared part. */
 type AlignStep =
   | { readonly kind: 'match'; readonly node: number; readonly line: number }
-  /** A consensus line that the photo has not; `line` is the photo line that comes next. */
   | { readonly kind: 'skip'; readonly node: number; readonly line: number }
-  /** A photo line that the consensus has not; `node` is the consensus line that comes next. */
   | { readonly kind: 'insert'; readonly node: number; readonly line: number };
 
 /** One way to place a photo on the consensus. */
@@ -69,19 +39,14 @@ export interface Placement {
   readonly score: number;
   readonly steps: readonly AlignStep[];
   readonly matched: number;
-  /** First matched node and line. */
   readonly first: readonly [number, number];
-  /** One past the last matched node and line. */
   readonly last: readonly [number, number];
   readonly head: EndKind;
   readonly tail: EndKind;
-  /** With `dropNodes`: the first node dropped above the shared part (an open seam or 0). */
   readonly headFrom: number;
-  /** With `dropNodes`: one past the last node dropped under it (an open seam or the end). */
   readonly tailTo: number;
 }
 
-/** Best cost of an end and its kind: `inner` lines of the photo, `outer` consensus lines. */
 function endCost(
   photoLines: number,
   nodeLines: number,
@@ -100,13 +65,9 @@ function endCost(
 
 const NEG = Number.NEGATIVE_INFINITY;
 
-/** The open seams and the nodes that more than one photo read, for the end costs. */
 class Seams {
-  /** The nearest open seam at or above each node (the top is open). */
   readonly above: Int32Array;
-  /** The nearest open seam at or below each node (the end is open). */
   readonly below: Int32Array;
-  /** A running count of nodes that more than one photo read. */
   private readonly shared: Int32Array;
 
   constructor(
@@ -127,34 +88,26 @@ class Seams {
     }
   }
 
-  /** Only one photo read each node from `a` to `b`. */
   private allSingle(a: number, b: number): boolean {
     return this.shared[b] === this.shared[a];
   }
 
-  /** The cost of the photo lines above line `j` when the shared part starts at node `i`. */
   head(i: number, j: number): { cost: number; kind: EndKind } {
     const from = at(this.above, i);
     return endCost(j, i - from, this.allSingle(from, i));
   }
 
-  /** The cost of the photo lines from line `j` on when the shared part ends at node `i`. */
   tail(i: number, j: number): { cost: number; kind: EndKind } {
     const to = at(this.below, i);
     return endCost(this.m - j, to - i, this.allSingle(i, to));
   }
 }
 
-/** The alignment tables of a photo on the consensus (a local alignment with open ends). */
 class AlignTable {
   private readonly w: number;
-  /** Best score of an alignment ending at a cell. */
   private readonly S: Float64Array;
-  /** Best score of an alignment ending with a match at a cell. */
   readonly M: Float64Array;
-  /** How S was reached: 0 a match, 1 a skipped node, 2 an inserted line. */
   private readonly sFrom: Uint8Array;
-  /** How a match was reached: 0 after the alignment so far, 1 as the first match. */
   private readonly mFrom: Uint8Array;
   private readonly sim: Float64Array;
 
@@ -178,7 +131,6 @@ class AlignTable {
     for (let i = 1; i <= n; i += 1) for (let j = 1; j <= m; j += 1) this.fill(i, j);
   }
 
-  /** The score of a match at cell (i, j): after the alignment so far, or as its first match. */
   private matchAt(i: number, j: number, slot: number): number {
     const s = at(this.sim, (i - 1) * this.m + (j - 1));
     if (s < LINE_MATCH_MIN) return NEG;
@@ -216,7 +168,6 @@ class AlignTable {
     this.sFrom[slot] = from;
   }
 
-  /** Match cells whose alignment with its ends scores at least `least`, best first. */
   ends(least: number): { i: number; j: number; score: number }[] {
     const ends: { i: number; j: number; score: number }[] = [];
     for (let i = 1; i <= this.n; i += 1) {
@@ -230,7 +181,6 @@ class AlignTable {
     return ends.sort((a, b) => b.score - a.score || b.i - a.i || b.j - a.j);
   }
 
-  /** The steps of the alignment that ends with a match at cell (i, j), and its first match. */
   trace(endI: number, endJ: number): { steps: AlignStep[]; first: [number, number] } {
     const steps: AlignStep[] = [];
     let i = endI;
@@ -259,13 +209,8 @@ class AlignTable {
 }
 
 /**
- * The placements of a photo of `m` lines on a consensus of `n` nodes, best first: the best one
- * and the others within `margin` of it that place the photo differently, at most `max`.
- * `similar(node, line)` is how alike a consensus line and a photo line are. `single(node)` is
- * true when only one photo read the node (only such nodes may be dropped as cut copies). Empty
- * when no placement holds `MIN_MATCHED` lines and `MIN_SCORE`. `open(i)` is true when no
- * photo spans the seam right above node i (two parts joined in capture order): there the photo's
- * lines may come in as new lines, like at the ends of the consensus.
+ * The placements of a photo of `m` lines on a consensus of `n` nodes, best first: the best one and
+ * the others within `margin` of it that place the photo differently, at most `max`.
  */
 export function placePhoto(
   n: number,

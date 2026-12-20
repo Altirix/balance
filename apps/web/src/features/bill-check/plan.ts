@@ -9,14 +9,9 @@ import {
 } from '@balance/core';
 import type { ExpenseCreatedPayload } from '@balance/schema';
 
-/*
- * What a supplier's bill does to the runs of a recurring bill (17 Dec, Check the bill): the lines
- * as read (or fixed by hand) are spread over the runs by days (`spreadBill`), and each run that
- * changes gets its new expense. A run the bill brings to nothing is deleted, as an expense cannot
- * be 0. Pure: the screen shows the plan, `saveBillCheck` makes the edits.
- */
+// A supplier's bill spread over the runs of a recurring bill by days (17 Dec, Check the bill). A
+// run the bill brings to nothing is deleted, as an expense cannot be 0. Pure.
 
-/** A line of the bill on the check screen. */
 export interface CheckLine extends BillLine {
   readonly label: string;
 }
@@ -26,11 +21,9 @@ type RunProblem = 'item_split' | 'other_currency' | 'invalid';
 export interface RunPlan {
   readonly run: BillCheckRun;
   readonly after: number;
-  /** True when the bill replaces the run's estimate. */
   readonly replacesEstimate: boolean;
-  /** The new expense; null when the run is deleted or cannot change. */
+  /** Null when the run is deleted or cannot change. */
   readonly payload: ExpenseCreatedPayload | null;
-  /** Why the run cannot change, or null. */
   readonly problem: RunProblem | null;
 }
 
@@ -38,12 +31,10 @@ export interface CheckPlan {
   readonly runs: readonly RunPlan[];
   /** Part of the lines (signed) on days no run pays for. */
   readonly outside: number;
-  /** Charges less credits. */
   readonly net: number;
   readonly charges: number;
 }
 
-/** Charges less credits, and the charges alone. */
 function lineSums(lines: readonly BillLine[]): { net: number; charges: number } {
   let net = 0;
   let charges = 0;
@@ -54,14 +45,13 @@ function lineSums(lines: readonly BillLine[]): { net: number; charges: number } 
   return { net, charges };
 }
 
-/** True when the lines make the bill's total, as the reader checked it (net or charges alone). */
+/** Net or charges alone, as the reader checked it. */
 export function addsUp(lines: readonly BillLine[], total: number | null): boolean {
   if (total === null) return false;
   const { net, charges } = lineSums(lines);
   return net === total || charges === total;
 }
 
-/** The last day the bill covers: the end of its period, else of its latest line. */
 function billEnd(period: { to: string } | null, lines: readonly BillLine[]): string | null {
   if (period !== null) return period.to;
   return lines.reduce<string | null>((end, l) => (end === null || l.to > end ? l.to : end), null);
@@ -99,7 +89,6 @@ export function planBillCheck(input: {
   };
 }
 
-/** The runs Save changes: every run with a new expense or deleted, none with a problem. */
 export function savedRuns(plan: CheckPlan): RunPlan[] {
   return plan.runs.filter((r) => r.problem === null);
 }

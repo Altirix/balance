@@ -13,8 +13,7 @@ import {
   type RowChoice,
 } from '@balance/receipt-reader';
 import type { ScanDraft, ScanWarning } from '@balance/schema';
-import type { ScanOcr } from './ocr-lines';
-import type { DeviceReviewInfo, ScanPlaces } from './stitch/draft';
+import type { DeviceReviewInfo, ScanOcr, ScanPlaces } from './stitch/draft';
 import {
   reviewFromScan,
   scanLineFields,
@@ -23,35 +22,27 @@ import {
   type ReviewState,
 } from './review';
 
-/*
- * The compare of the two readings of one receipt (the reader on the device is side `a`, the
- * reader on the server is side `b`). The state here lives in memory with the review draft: it
- * holds drafts and choices, never a photo, and it is not stored with the expense. The core
- * functions do the alignment, the checks and the merge; this file only maps them onto the review.
- */
+// The compare of the two readings of one receipt: the device reader is side `a`, the server
+// reader side `b`. In memory only. The reader package aligns, checks and merges; this file maps
+// that onto the review.
 
-/** Id of the totals block and the tax table in the list of marks. */
 export const TOTALS_ID = 'totals';
 
-/** One reading of the receipt, kept in memory while the review is open. */
+const LINE_FIELDS = ['name', 'quantity', 'price', 'coupon', 'taxCode'] as const;
+
 export interface Reading {
   draft: ScanDraft;
   warnings: ScanWarning[];
   info?: DeviceReviewInfo;
   merge?: ReviewMerge | null;
   serverPhotos?: number;
-  /**
-   * Where the reading found each item. A server reading has them only when it named the OCR
-   * lines of the device reading of the same photos.
-   */
+  /** A server reading has them only when it named the OCR lines of the device reading. */
   places?: ScanPlaces;
-  /** The OCR lines of a device reading, for the server reading that follows it. */
   ocr?: ScanOcr;
   /** Which photos this reading is of, so a reading of other photos is never compared. */
   key: string;
 }
 
-/** The two readings of the photos in memory. */
 export interface Readings {
   device: Reading | null;
   server: Reading | null;
@@ -59,7 +50,6 @@ export interface Readings {
 
 export const noReadings: Readings = { device: null, server: null };
 
-/** Identity of a list of photos: a change of the photos gives another key. */
 export function filesKey(files: readonly Blob[]): string {
   return files
     .map((f) =>
@@ -68,7 +58,6 @@ export function filesKey(files: readonly Blob[]): string {
     .join('|');
 }
 
-/** Records a reading. A reading of other photos makes the other one stale, so it is dropped. */
 export function withReading(
   readings: Readings,
   path: 'device' | 'server',
@@ -79,19 +68,16 @@ export function withReading(
   return path === 'device' ? { device: reading, server: kept } : { device: kept, server: reading };
 }
 
-/** The compare in progress. */
 export interface CompareSession {
   device: Reading;
   server: Reading;
   result: CompareResult;
   choices: MergeChoices;
-  /** Marks the member settled with "Looks right", or by editing the line by hand. */
   settled: readonly string[];
-  /** True once the choices are in the review. Only then do the lines carry marks. */
   applied: boolean;
 }
 
-/** Starts a compare. Null when the two readings are in different currencies. */
+/** Null when the two readings are in different currencies. */
 export function startSession(readings: Readings, current: CompareSide): CompareSession | null {
   const { device, server } = readings;
   if (device === null || server === null) return null;
@@ -111,7 +97,6 @@ function isResolved(session: CompareSession, id: string): boolean {
   return id in session.choices.rows || session.settled.includes(id);
 }
 
-/** Marks not dealt with yet, in receipt order, the totals last. */
 export function unresolvedIds(session: CompareSession): string[] {
   const ids = session.result.rows
     .filter((r) => r.kind !== 'equal' && !isResolved(session, r.id))
@@ -120,7 +105,6 @@ export function unresolvedIds(session: CompareSession): string[] {
   return ids;
 }
 
-/** The merged draft of the choices, or null when no valid draft comes out (no line left). */
 export function mergedDraft(session: CompareSession, choices = session.choices): ScanDraft | null {
   try {
     return mergeScanDrafts(session.device.draft, session.server.draft, choices, session.result);
@@ -129,29 +113,21 @@ export function mergedDraft(session: CompareSession, choices = session.choices):
   }
 }
 
-/** Choices that take every differing row and the totals from one side, all as decisions. */
 export function chooseAll(result: CompareResult, side: CompareSide): MergeChoices {
   const rows: Record<string, RowChoice> = {};
   for (const r of result.rows) if (r.kind !== 'equal') rows[r.id] = side;
   return { rows, totals: side, fallback: side };
 }
 
-/**
- * Where the device reading saw the line of a row: lines read only by the server have no position
- * of their own, so a row takes the position of its device item through the alignment. Null when
- * the row has no device item or it has no position.
- */
+/** Where the device reading saw the line of a row (server-only lines have no position). */
 function rowPosition(session: CompareSession, row: CompareRow): ItemPosition | null {
   if (row.aIndex === null || row.aIndex === undefined) return null;
   return session.device.places?.items[row.aIndex] ?? null;
 }
 
 /**
- * Gives the lines of the review their compare rows as soon as the second reading is in memory
- * (not only when the member uses a result), so the marks show on the review after the compare
- * view is closed either way. A line of the scan finds its row by its scan index on the side that
- * made the review; the discount line of the scan belongs to the totals. A line read only by the
- * server takes the position of its device item. Lines added by hand stay as they are.
+ * Gives the scanned lines their compare rows (by scan index on the side that made the review) as
+ * soon as the second reading is in memory, so the marks show after the compare closes either way.
  */
 export function attachRows(state: ReviewState, session: CompareSession): ReviewState {
   const side: CompareSide = state.source === 'server' ? 'b' : 'a';
@@ -169,31 +145,20 @@ export function attachRows(state: ReviewState, session: CompareSession): ReviewS
   return { ...state, lines };
 }
 
-/**
- * True when the line of a row was changed by hand: it differs from the reading the row shows now.
- * Taking a reader's side would then overwrite the change, so the review asks first.
- */
+/** True when the line of a row differs from the reading the row shows now (a hand edit). */
 export function lineEdited(session: CompareSession, state: ReviewState, rowId: string): boolean {
   const line = state.lines.find((l) => l.rowId === rowId);
   return line !== undefined && differsFromRow(session, line, state.currency);
 }
 
-/** True when the line's fields differ from the reading its row shows now. */
 function differsFromRow(session: CompareSession, line: ReviewLine, currency: string): boolean {
   const row = session.result.rows.find((r) => r.id === line.rowId);
   const item = row === undefined ? null : chosenItem(row, choiceOf(session.choices, row.id));
   if (item === null) return false;
   const fields = scanLineFields(item, currency);
-  return (
-    fields.name !== line.name ||
-    fields.quantity !== line.quantity ||
-    fields.price !== line.price ||
-    fields.coupon !== line.coupon ||
-    fields.taxCode !== line.taxCode
-  );
+  return LINE_FIELDS.some((k) => fields[k] !== line[k]);
 }
 
-/** The fields of the totals block and the tax table: what a side of the totals replaces. */
 const TOTALS_FIELDS = [
   'currency',
   'tax',
@@ -207,7 +172,6 @@ const TOTALS_FIELDS = [
   'total',
 ] as const satisfies readonly (keyof ReviewState)[];
 
-/** The totals block and the tax table of `fresh` (a review of one draft) put into `state`. */
 function withTotalsOf(state: ReviewState, fresh: ReviewState): ReviewState {
   return { ...state, ...Object.fromEntries(TOTALS_FIELDS.map((k) => [k, fresh[k]])) };
 }
@@ -215,11 +179,7 @@ function withTotalsOf(state: ReviewState, fresh: ReviewState): ReviewState {
 const sideReading = (session: CompareSession, side: CompareSide): Reading =>
   side === 'a' ? session.device : session.server;
 
-/**
- * The review of the choices, for "Use this result". The description, date, category, payer, and
- * the photo facts of `base` stay; the lines, the tax table, and the totals are replaced. Every
- * item line carries the id of its row, so the review can show a mark on it.
- */
+/** "Use this result": the lines and totals of the choices, the rest of `base` as it was. */
 export function reviewFromSession(
   session: CompareSession,
   base: ReviewState,
@@ -265,7 +225,6 @@ export function reviewFromSession(
   };
 }
 
-/** Puts the reading chosen for one row into the review: changes, adds, or removes its line. */
 export function applyRow(state: ReviewState, session: CompareSession, rowId: string): ReviewState {
   const row = session.result.rows.find((r) => r.id === rowId);
   if (row === undefined) return state;
@@ -277,7 +236,6 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
   const fields = scanLineFields(item, state.currency);
   const position = rowPosition(session, row);
   if (at >= 0) {
-    // The line keeps its position; a line with none takes the row's.
     const lines = state.lines.map((l, i) =>
       i === at
         ? {
@@ -310,7 +268,6 @@ export function applyRow(state: ReviewState, session: CompareSession, rowId: str
   return { ...state, lines, nextKey: state.nextKey + 1 };
 }
 
-/** Puts the totals block and the tax table of the chosen side into the review. */
 export function applyTotals(state: ReviewState, session: CompareSession): ReviewState {
   const reading = sideReading(session, session.choices.totals);
   const fresh = reviewFromScan(reading.draft, reading.warnings, state);
@@ -340,27 +297,21 @@ export function chooseRow(
   };
 }
 
-/** Settles a mark with "Looks right": what the review shows now stays. */
 export function settle(session: CompareSession, id: string): CompareSession {
   return session.settled.includes(id) ? session : { ...session, settled: [...session.settled, id] };
 }
 
-/** Sets the side of the totals block and the tax table. */
 export function chooseTotals(session: CompareSession, side: CompareSide): CompareSession {
   return settle({ ...session, choices: { ...session.choices, totals: side } }, TOTALS_ID);
 }
 
-/** The totals as typed, to tell whether the member edited them. */
 function totalsPrint(state: ReviewState): string {
   const { tax, taxIncluded, service, tip, total, taxGroups } = state;
   const groups = taxGroups.map((g) => [g.code, g.rate, g.tax]);
   return JSON.stringify({ tax, taxIncluded, service, tip, total, groups });
 }
 
-/**
- * What a hand edit of the review does to the marks. A line the member changed or removed is
- * settled (the member decided); a change of the totals or the tax table settles the totals mark.
- */
+/** A hand edit settles the marks of the lines it changed or removed, and of the totals. */
 export function syncAfterEdit(
   session: CompareSession,
   before: ReviewState,
@@ -383,24 +334,19 @@ export function syncAfterEdit(
   return next;
 }
 
-/** A mark of the review: one differing row and where the member stands on it. */
 interface MarkInfo {
   row: CompareRow;
   resolved: boolean;
   /** True when the member chose a side or dropped the line (not just a default or a hand edit). */
   explicit: boolean;
-  /** True when the review has a line for the row. */
   present: boolean;
   choice: RowChoice;
 }
 
-/** What the review needs to draw the marks. */
 export interface ReviewMarks {
-  /** By row id: the differing rows. */
   marks: ReadonlyMap<string, MarkInfo>;
   /** Marks of rows that have no line on the screen, by the key of the line above ('' for none). */
   ghosts: Readonly<Record<string, readonly MarkInfo[]>>;
-  /** Ids to visit, in order: lines, then the totals. */
   unresolved: readonly string[];
   unresolvedLines: number;
   totals: {
@@ -413,7 +359,6 @@ export interface ReviewMarks {
   server: ScanDraft;
 }
 
-/** The marks for the review as it is now. */
 export function reviewMarks(session: CompareSession, state: ReviewState): ReviewMarks {
   const marks = new Map<string, MarkInfo>();
   const ghosts: Record<string, MarkInfo[]> = {};

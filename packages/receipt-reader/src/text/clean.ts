@@ -6,11 +6,9 @@ import { MAX_ITEM_LABEL_LENGTH, hasForbiddenChars, normalizeLabel } from '@balan
  * white space as single spaces, NFC. One pass over the text, so the time is linear.
  */
 
-/** Invisible filler letters that the schema text rules also refuse. */
 const INVISIBLE_LETTERS = new Set([0x034f, 0x115f, 0x1160, 0x3164, 0xffa0]);
 const FORMAT_CHAR = /^\p{Cf}$/u;
 
-/** Dash and minus signs that OCR gives for `-`. */
 const DASHES = new Set([0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2212, 0xfe63, 0xff0d]);
 
 /**

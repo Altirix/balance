@@ -7,11 +7,8 @@ export const ASSIGNMENT_SESSION_GAP_MS = 10 * 60 * 1000;
 /** What changed for one member between two versions of a receipt. */
 export interface MemberAssignmentChange {
   readonly member_id: MemberId;
-  /** Lines the member is now on and was not on before, in receipt order. */
   readonly added: readonly ItemId[];
-  /** Lines the member was on and is not on now, in receipt order. */
   readonly removed: readonly ItemId[];
-  /** Lines where the member stays with another weight, in receipt order. */
   readonly reweighted: readonly ItemId[];
 }
 
@@ -22,11 +19,8 @@ function linesOf(data: ExpenseCreatedPayload | undefined): Lines {
 }
 
 /**
- * Who got or lost which lines between two versions of an expense, one entry for each
- * member with a change, in member ID order. Use the record before the first and after the last
- * event of a session (`assignmentSessions`) for one activity line per session, or the records
- * around one event for one line per event. Lines that exist in only one version are ignored: the
- * edit that added or removed them has its own entry.
+ * Who got or lost which lines between two versions of an expense, one entry for each member with a
+ * change, in member ID order.
  */
 export function diffItemAssignments(
   before: ExpenseCreatedPayload | undefined,
@@ -67,7 +61,6 @@ export interface AssignmentEventLike {
   readonly type: string;
   readonly entity_id: string;
   readonly author_member_id: string | null;
-  /** Server time when stored, else the client time. ISO 8601. */
   readonly server_ts?: string | null;
   readonly client_ts: string;
 }
@@ -77,11 +70,8 @@ function timeOf(e: AssignmentEventLike): number {
 }
 
 /**
- * Groups activity entries for the log: `expense.items_assigned` events by the same author
- * on the same expense, each at most `maxGapMs` after that author's previous one, form one session.
- * Any other event on that expense ends every session on it. Events on other entities and taps by
- * other members do not, because several members tap at the same time. Every other event is a
- * group of one. Groups come in the order of their first event; events keep their order.
+ * Groups activity entries for the log: `expense.items_assigned` events by the same author on the
+ * same expense, each at most `maxGapMs` after that author's previous one, form one session.
  */
 export function assignmentSessions<T extends AssignmentEventLike>(
   events: readonly T[],

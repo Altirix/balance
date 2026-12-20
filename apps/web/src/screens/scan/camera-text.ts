@@ -3,16 +3,10 @@ import type { CameraPiece } from '../../features/scan/camera/preview';
 import type { ScannerView } from '../../features/scan/camera/useCameraScanner';
 import { t } from '../../i18n';
 
-/*
- * What the receipt camera (`CameraView`) says, and how its list of photos changes. Plain
- * functions of the scanner state, so the view stays a layout.
- */
-
 const c = t.scan.camera;
 
 type Guidance = NonNullable<ScannerView['guidance']>;
 
-/** True when the paper sits well in the picture for the current guidance. */
 export function framingOk(g: ScannerView['guidance']): boolean {
   return g === null || g === 'hold' || g === 'pan';
 }
@@ -26,7 +20,6 @@ function sweepGuidance(scanner: ScannerView, g: Guidance): string {
   return framingOk(g) || g === 'still' ? c.sweep.going : c.guidance[g];
 }
 
-/** The guidance line under the live view. */
 export function guidanceText(scanner: ScannerView, sweeping: boolean, auto: boolean): string {
   const g = scanner.guidance;
   if (scanner.status === 'paused') return c.paused;
@@ -35,7 +28,7 @@ export function guidanceText(scanner: ScannerView, sweeping: boolean, auto: bool
   return !auto && g === 'hold' ? c.manual : c.guidance[g];
 }
 
-/** A stable code for the guidance line, for tests and styles. */
+/** For tests and styles. */
 export function guidanceCode(scanner: ScannerView, sweeping: boolean): string {
   if (!sweeping) return scanner.guidance ?? '';
   const { phase, lost, pace } = scanner.sweep;
@@ -43,21 +36,19 @@ export function guidanceCode(scanner: ScannerView, sweeping: boolean): string {
   return lost ? 'sweep-lost' : `sweep-${pace}`;
 }
 
-/** What a screen reader hears after a photo. */
 export function eventText(event: ScannerView['event']): string {
   if (event === null) return '';
   if (event.kind === 'failed') return c.stillFailed;
   return event.retake ? c.retaken(event.n) : c.taken(event.n);
 }
 
-/** The travel from one photo to the next, measured again after a change of the list. */
+/** Each change of the list measures the travel to the next photo again. */
 function linkAdvance(before: CameraPiece | undefined, piece: CameraPiece): number | null {
   if (before?.profile == null || piece.profile === null) return null;
   const match = trackTravel(before.profile, piece.profile, null, CAPTURE_CONFIG);
   return match === null ? null : match.shift / piece.profile.rows;
 }
 
-/** The list with one photo taken again, and the travel to the photo after it measured again. */
 export function replacePiece(
   list: readonly CameraPiece[],
   index: number,
@@ -69,7 +60,6 @@ export function replacePiece(
   return next;
 }
 
-/** The list with the photos of a sweep added, the first one linked to the last photo before. */
 export function appendPieces(
   list: readonly CameraPiece[],
   added: readonly CameraPiece[],
@@ -82,7 +72,6 @@ export function appendPieces(
   return [...list, ...joined];
 }
 
-/** The list without one photo, the photo after it linked to the one before. */
 export function removePiece(list: readonly CameraPiece[], index: number): CameraPiece[] {
   const next = list.filter((_, i) => i !== index);
   const after = next[index];

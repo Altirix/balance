@@ -8,17 +8,14 @@ import { cleanLine } from './clean';
 import type { OcrBox, OcrPage } from './types';
 
 /*
- * From the OCR input to visual rows. With a box on every line, lines that overlap in height and
- * sit side by side are one row (a name on the left and its price on the right, read by the OCR
- * as two lines). Lines that share their width are one over the other, so two rows, even when
- * their boxes share height (the box of a sloped line is tall). Without boxes, each line is a
- * row, in text order.
+ * From the OCR input to visual rows. With a box on every line, lines that overlap in height and sit
+ * side by side are one row (a name on the left and its price on the right, read by the OCR as two
+ * lines).
  */
 
 export interface SourceLine {
   readonly index: number;
   readonly text: string;
-  /** Whole number 0 to 100, or null. */
   readonly confidence: number | null;
   readonly box: OcrBox | null;
 }
@@ -26,11 +23,8 @@ export interface SourceLine {
 /** One visual row: one or more input lines. */
 export interface Row {
   readonly text: string;
-  /** Input line indexes, left to right. */
   readonly lines: readonly number[];
-  /** Lowest confidence of its lines, or null. */
   readonly confidence: number | null;
-  /** Left edge and height of the row, when boxes are known. */
   readonly x0: number | null;
   readonly height: number | null;
 }
@@ -68,7 +62,6 @@ export function readSource(input: OcrPage | string): SourceText {
   return Array.isArray(lines) ? readOcrLines(lines) : { lines: [], truncated: false };
 }
 
-/** Plain text split on line breaks (`\n`, `\r\n` or `\r`), within the caps. */
 function readText(input: string): SourceText {
   const out: SourceLine[] = [];
   let truncated = input.length > SCAN_TEXT_MAX_CHARS;
@@ -118,10 +111,8 @@ function lowest(values: readonly (number | null)[]): number | null {
   return low;
 }
 
-/** Share of the narrower box that two boxes may share across and still sit side by side. */
 const SIDE_OVERLAP = 0.25;
 
-/** True when two boxes share more than a little of their width (one is over the other). */
 function overlapsAcross(a: OcrBox, b: OcrBox): boolean {
   const shared = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
   const narrow = Math.min(a.x1 - a.x0, b.x1 - b.x0);
@@ -131,8 +122,7 @@ function overlapsAcross(a: OcrBox, b: OcrBox): boolean {
 /**
  * Builds the visual rows. When every line with text has a box, the lines are sorted by the middle
  * of their box (top to bottom) and a line joins the current row when the height they share is at
- * least half the height of the lower of the two (the row's first line and the new line). Inside a
- * row, lines go left to right. Otherwise, each line with text is a row, in order.
+ * least half the height of the lower of the two (the row's first line and the new line).
  */
 export function buildRows(source: readonly SourceLine[]): Row[] {
   const used = source.filter((l) => l.text !== '');

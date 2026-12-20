@@ -8,23 +8,17 @@ interface TotalsProps {
   view: ReceiptAssignView;
   currency: string;
   nameOf: (memberId: string) => string;
-  /** Avatar tones by member, in join order. */
   tones: ReadonlyMap<string, number>;
   /** Members shown even with a total of 0. */
   listed: ReadonlySet<string>;
 }
 
-/** Net and tax of a part, as the core view gives them (04 section 3.11). */
 interface TaxParts {
   net: number;
   tax: number;
 }
 
-/**
- * Parts of one member total that are not the items: "Tax 1.00, Tip 2.00". With `taxed` (the
- * receipt has tax codes, or its prices include tax) the tax is the exact tax of the member, which
- * can be 0: "Net 11.70, Tax 0.00".
- */
+/** "Tax 1.00, Tip 2.00"; with `taxed` the exact net and tax, even 0: "Net 11.70, Tax 0.00". */
 function partsText(
   part: { discount: number; tax: number; service: number; tip: number },
   currency: string,
@@ -46,7 +40,6 @@ function partsText(
     .join(', ');
 }
 
-/** Each member total, the part nobody has yet, and the receipt total. All from core. */
 export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
   const s = t.receipt.assign;
   const rows = view.members.filter((m) => listed.has(m.member_id) || m.total !== 0);

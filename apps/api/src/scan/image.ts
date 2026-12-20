@@ -6,26 +6,18 @@ import {
   type ScanImageMime,
 } from '@balance/schema';
 
-/**
- * Checks of a scan image: the type by magic bytes, the declared size, and a scan for
- * parts that are not picture data. Pure functions on bytes, no decoding of pixels. The WebP and
- * JPEG rules are the ones of the attachment upload (`image-file.ts` of the schema package); PNG has its own
- * allowlist here. A file that carries EXIF, XMP, an ICC profile, text chunks, or bytes after its
- * end is refused, like an attachment: the web app strips them before it uploads.
- */
+// The type by magic bytes, the declared size, and parts that are not picture data, with no pixel
+// decode. JPEG and WebP follow the attachment rules of the schema package; PNG has its allowlist.
 
 export interface ScanImageReport {
   mime: ScanImageMime;
-  /** Declared size in pixels. 0 when the file has none that can be read. */
+  /** 0 when the file has none that can be read. */
   width: number;
   height: number;
-  /** Names of parts that are not picture data. */
   metadata: string[];
-  /** True when the file is cut off, has no size, or is otherwise not well formed. */
   malformed: boolean;
 }
 
-/** The MIME type that a `Content-Type` header names, or null. Only the exact accepted types. */
 export function scanMimeOfHeader(header: string | undefined): ScanImageMime | null {
   const type = (header ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
   return SCAN_IMAGE_MIME_TYPES.find((m) => m === type) ?? null;
@@ -33,19 +25,18 @@ export function scanMimeOfHeader(header: string | undefined): ScanImageMime | nu
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** True when the bytes start with the PNG signature. */
 function isPng(bytes: Uint8Array): boolean {
   return bytes.length >= 8 && PNG_SIGNATURE.every((b, i) => bytes[i] === b);
 }
 
-/** The type that the first bytes show, or null. The `Content-Type` header is not trusted. */
+/** The `Content-Type` header is not trusted. */
 export function sniffScanImage(bytes: Uint8Array): ScanImageMime | null {
   if (isPng(bytes)) return 'image/png';
   const format = sniffImage(bytes);
   return format === null ? null : mimeOf(format);
 }
 
-/** PNG chunks that hold picture data or plain colour information. Every other chunk is reported. */
+/** Picture data or plain colour information. Every other chunk is reported. */
 const PNG_ALLOWED_CHUNKS = new Set([
   'IHDR',
   'PLTE',
@@ -79,7 +70,7 @@ interface PngWalk {
   first: boolean;
 }
 
-/** Reads one chunk that fits in the file. False when the walk must stop: a wrong first chunk. */
+/** False when the walk must stop: a wrong first chunk. */
 function readPngChunk(
   walk: PngWalk,
   bytes: Uint8Array,
@@ -135,10 +126,7 @@ function inspectPng(bytes: Uint8Array): ScanImageReport {
   return { mime: 'image/png', width, height, metadata, malformed };
 }
 
-/**
- * Reads the structure of a scan image once. The type must come from `sniffScanImage` and must
- * equal the declared type. Returns null when the first bytes are none of the accepted types.
- */
+/** Null when the first bytes are none of the accepted types. */
 export function inspectScanImage(bytes: Uint8Array): ScanImageReport | null {
   if (isPng(bytes)) return inspectPng(bytes);
   const report = readImageFile(bytes);

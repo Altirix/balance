@@ -15,7 +15,6 @@ import { PeekCanvas, type PeekTarget } from './LinePeek';
 import { ReceiptViewer } from './ReceiptViewer';
 import { useStoredPictures, type StoredPicture } from './useStoredPictures';
 
-/** The peek of a saved line, or null when it has no position or its picture is not available. */
 export function storedPeekTarget(
   pictures: readonly StoredPicture[],
   position: ReceiptLinePosition | null | undefined,
@@ -26,17 +25,13 @@ export function storedPeekTarget(
   return { picture, index: position.picture, ...positionBoxes(position) };
 }
 
-/** Where a saved expense's kept receipt pictures come from. */
 export interface StoredSource {
   groupId: string;
   state: ProjectionState;
   pictures: readonly ReceiptPicture[];
 }
 
-/**
- * The places of a saved line on its item sheet: the cut-out of each place it was read, swiped
- * through like a scan's combined item. Null when the line has no place.
- */
+/** The places of a saved line on its item sheet, swiped through like a scan's combined item. */
 export function StoredPlaces(props: {
   source: StoredSource;
   line: { position?: ReceiptLinePosition; positions?: readonly ReceiptLinePosition[] };
@@ -62,17 +57,13 @@ export function StoredPlaces(props: {
   );
 }
 
-/** One saved line for the joined viewer. */
 export interface StoredLine {
   id: string;
   label: string;
   position: ReceiptLinePosition | null;
 }
 
-/**
- * "See the receipt picture" on a saved expense: the kept processed pictures joined in receipt
- * order, with the read lines outlined. Shown only when at least one picture is here.
- */
+/** "See the receipt picture": shown only when at least one picture is here. */
 export function StoredReceiptViewer({
   pictures,
   tops,

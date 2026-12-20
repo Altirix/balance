@@ -1,12 +1,8 @@
 import { OCR_CACHE_PREFIX, type OcrAssetFile } from './paddle-constants';
 
-/*
- * The files of a device reader: whether this device has them, and the first download with
- * progress. They are fetched from the app's own origin, checked against their pinned SHA-256, put
- * in Cache Storage, and served from there later (also by the service worker's `CacheFirst` route).
- */
+// The files of a device reader: fetched from the app's own origin, checked against their pinned
+// SHA-256, put in Cache Storage, and served from there later.
 
-/** One reader's files: their URLs and pins, and the cache they go in. */
 export interface ReaderFileSet {
   readonly cacheName: string;
   readonly files: readonly { readonly url: string; readonly pin: OcrAssetFile }[];
@@ -16,7 +12,6 @@ export function fileSetBytes(set: ReaderFileSet): number {
   return set.files.reduce((n, f) => n + f.pin.bytes, 0);
 }
 
-/** WebAssembly module that only validates when the device runs SIMD. */
 const SIMD_PROBE = new Uint8Array([
   0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15,
   253, 98, 11,
@@ -30,7 +25,6 @@ export function supportsSimd(): boolean {
   }
 }
 
-/** Seams for Cache Storage, `fetch`, and the page origin. Production defaults. */
 export interface ReaderDeps {
   caches?: CacheStorage | undefined;
   fetch?: typeof fetch;
@@ -42,7 +36,6 @@ function cachesOf(deps: ReaderDeps): CacheStorage | undefined {
   return typeof caches === 'undefined' ? undefined : caches;
 }
 
-/** True when every file of the set is in its cache. False when not, or with no cache. */
 export async function isFileSetCached(set: ReaderFileSet, deps: ReaderDeps = {}): Promise<boolean> {
   const cache = await openCache(set.cacheName, deps);
   if (cache === undefined) return false;
@@ -54,7 +47,6 @@ export async function isFileSetCached(set: ReaderFileSet, deps: ReaderDeps = {})
   }
 }
 
-/** Removes the reader caches other than `keep` (old versions, or a reader no longer used). */
 export async function pruneReaderCaches(keep: string, deps: ReaderDeps = {}): Promise<void> {
   const storage = cachesOf(deps);
   if (storage === undefined) return;
@@ -77,7 +69,6 @@ export class ReaderDownloadError extends Error {
   }
 }
 
-/** SHA-256 of the bytes as lower case hex. */
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -109,7 +100,7 @@ async function readBody(
   return new Blob(chunks);
 }
 
-/** Whether the bytes sit on a plain `ArrayBuffer` (a stream chunk always does), not a shared one. */
+/** A stream chunk always sits on a plain `ArrayBuffer`, not a shared one. */
 const onArrayBuffer = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
   bytes.buffer instanceof ArrayBuffer;
 
@@ -118,7 +109,6 @@ export interface DownloadOptions {
   onProgress?: (share: number) => void;
 }
 
-/** The cache of a set, or undefined when this browser has none or refuses to open it. */
 async function openCache(name: string, deps: ReaderDeps): Promise<Cache | undefined> {
   const storage = cachesOf(deps);
   try {
@@ -128,7 +118,6 @@ async function openCache(name: string, deps: ReaderDeps): Promise<Cache | undefi
   }
 }
 
-/** Fetches one file and reads its body, counting bytes as they come. Throws `ReaderDownloadError`. */
 async function fetchFile(
   url: string,
   options: DownloadOptions,
@@ -154,13 +143,11 @@ async function fetchFile(
   }
 }
 
-/** The header a cross-origin isolated page asks of a worker script. */
 const EMBEDDER_POLICY = 'Cross-Origin-Embedder-Policy';
 
 /**
- * The copy of a reader file kept in Cache Storage. It carries the page's embedder policy:
- * ONNX Runtime starts its thread workers from the runtime file, and a cross-origin isolated page
- * refuses a worker script without that header (the reading would never start).
+ * The kept copy carries the page's embedder policy: ONNX Runtime starts its thread workers from
+ * the runtime file, and a cross-origin isolated page refuses a worker script without it.
  */
 function keptCopy(blob: Blob, type: string): Response {
   return new Response(blob, {
@@ -169,11 +156,7 @@ function keptCopy(blob: Blob, type: string): Response {
   });
 }
 
-/**
- * Gets the files of a set that are not in its cache yet, and calls `onProgress` with a share
- * from 0 to 1. A file that is cached counts as done. Throws `ReaderDownloadError`. The files are
- * fetched with the browser `fetch` from the same origin: no other request is made.
- */
+/** Gets the files not in the cache yet, with progress. Throws `ReaderDownloadError`. */
 export async function downloadFileSet(
   set: ReaderFileSet,
   options: DownloadOptions,

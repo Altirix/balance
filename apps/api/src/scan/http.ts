@@ -1,38 +1,33 @@
 import { isRecord } from '@balance/core';
 import { SCAN_MAX_PHOTOS, SCAN_MAX_RESPONSE_BYTES, type ScanOcrLines } from '@balance/schema';
-import { isPlainUrl, parseInteger, type Get } from '../env';
+import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
 import {
+  readerFromAnswers,
   readText,
   ScanRuntimeError,
+  type ScanConfig,
   type ScanFailureDetail,
   type ScanImage,
+  type ScanProvider,
   type ScanRuntime,
+  type ScanSharedSettings,
 } from './provider';
 
-/*
- * The HTTP call that every hosted scan provider makes: one POST of a JSON body to a fixed address,
- * with one retry on a busy or failing provider. The provider modules build the body and read the
- * answer; this file holds the rules that keep the photos and the key safe on the way.
- */
+// The one POST of every hosted provider, with the rules that keep the photos and the key safe.
 
-/** Wait before the one retry when the provider sends no usable `retry-after`. */
 const RETRY_BASE_MS = 1_000;
-
-/** Longest `retry-after` that a provider may ask for. A longer one fails the job at once. */
+/** A longer `retry-after` fails the job at once. */
 const MAX_RETRY_WAIT_MS = 10_000;
 
-/** Status codes that get the one retry: rate limit, server errors, and overloaded (529). */
 function retryable(status: number): boolean {
   return status === 429 || (status >= 500 && status <= 599);
 }
 
-/** Milliseconds of a `retry-after` header in whole seconds, or null. */
 function retryAfterMs(header: string | null): number | null {
   if (header === null || !/^\d{1,6}$/.test(header.trim())) return null;
   return Number(header.trim()) * 1000;
 }
 
-/** Operator detail of a failed status. */
 function statusDetail(status: number): ScanFailureDetail {
   if (status === 401) return 'auth';
   if (status === 403) return 'forbidden';
@@ -60,28 +55,23 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** What tests inject into a hosted provider. Each has a default for production. */
+/** What tests inject into a hosted provider. */
 export interface ScanHttpOptions {
-  /** The fetch function. Default: the global `fetch`. */
   fetch?: typeof fetch;
-  /** Most bytes read from the response. Default: `SCAN_MAX_RESPONSE_BYTES`. */
   maxResponseBytes?: number;
-  /** Waits `ms`, or rejects when `signal` aborts. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
-  /** A number from 0 to 1 for the jitter of the retry wait. */
   random?: () => number;
 }
 
-/** One POST of a provider: the fixed address, its headers (with the key), and the body. */
-export interface ScanPost {
+interface ScanPost {
   url: string;
   headers: Record<string, string>;
   body: string;
-  /** Most milliseconds for one try, from the request to the end of the answer. */
+  /** Each try, from the request to the end of the answer. */
   requestTimeoutMs: number;
 }
 
-/** What one try got: the status, the `retry-after` header, and the body of a 2xx only. */
+/** The body of a 2xx only. */
 interface Outcome {
   status: number;
   retryAfter: string | null;
@@ -89,15 +79,9 @@ interface Outcome {
 }
 
 /**
- * Sends `post` and returns the body of the 2xx answer. The rules:
- * - Redirects are refused, so the photos cannot be sent on to another address.
- * - The body of an error status is never read: it is cancelled, so no provider text is kept. An
- *   error holds a reason code and a fixed detail word only, never a header value or the key.
- * - 429, 5xx, and 529 (overloaded) get at most one retry, after `retry-after` (at most 10 s) or a
- *   short wait with jitter. Any other 4xx gets none.
- * - Each try has its own time limit (`requestTimeoutMs`). The job's signal aborts it at once and
- *   is rethrown as it is.
- * - The answer is read up to a byte cap.
+ * Redirects are refused, so the photos cannot go elsewhere. An error body is cancelled unread, and
+ * an error holds a reason code and a fixed detail word only. 429 and 5xx get one retry. The answer
+ * is read up to a byte cap.
  */
 async function postWithRetry(
   post: ScanPost,
@@ -165,11 +149,7 @@ async function postWithRetry(
   return outcome.text;
 }
 
-/**
- * The runtime of a hosted provider: one JSON POST for each job (`postWithRetry`), with the body
- * that `body` builds from the photos, and the answer text that `answer` reads from the parsed
- * 2xx body. A body that is not JSON is `bad_output`.
- */
+/** One JSON POST a job; `answer` reads the text from the parsed 2xx body. */
 export function jsonPostRuntime(
   post: Omit<ScanPost, 'body'>,
   body: (images: readonly ScanImage[], ocr: ScanOcrLines | null) => string,
@@ -194,7 +174,6 @@ export function jsonPostRuntime(
   };
 }
 
-/** Keywords of the JSON Schema that the structured output of hosted providers does not take. */
 const UNSUPPORTED_SCHEMA_KEYS = new Set([
   '$schema',
   'minLength',
@@ -209,11 +188,7 @@ const UNSUPPORTED_SCHEMA_KEYS = new Set([
   'pattern',
 ]);
 
-/**
- * A JSON Schema without the length and range keywords that structured output of hosted providers
- * does not take. Those limits still hold: `parseModelOutput` checks the answer with the full Zod
- * schema, whatever the provider promised.
- */
+/** Without the keywords structured output does not take: `parseModelOutput` still checks them. */
 export function stripSchemaObject(
   value: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -240,11 +215,10 @@ function hasControlChar(text: string): boolean {
   return false;
 }
 
-/** Most characters of a model name and of a key. */
 const MAX_MODEL_LENGTH = 200;
 const MAX_API_KEY_LENGTH = 512;
 
-/** Checks the form of a key. No problem text holds the key or any part of it. */
+/** No problem text holds the key or any part of it. */
 export function checkApiKey(name: string, key: string, issues: string[]): void {
   if (key.length > MAX_API_KEY_LENGTH || !/^[\x21-\x7e]+$/.test(key)) {
     issues.push(
@@ -253,32 +227,52 @@ export function checkApiKey(name: string, key: string, issues: string[]): void {
   }
 }
 
-/** Checks the form of a model name. */
 export function checkModel(name: string, model: string, issues: string[]): void {
   if (model.length > MAX_MODEL_LENGTH || hasControlChar(model) || /\s/.test(model)) {
     issues.push(`${name} must be a plain name of at most ${MAX_MODEL_LENGTH} characters`);
   }
 }
 
-/** A provider base URL without its closing slashes, or null with a problem that names `name`. */
 export function readBaseUrl(name: string, raw: string, issues: string[]): string | null {
   if (isPlainUrl(raw, true)) return raw.replace(/\/+$/, '');
   issues.push(`${name} must be an http or https URL with no user, password, query, or fragment`);
   return null;
 }
 
-/** Seconds of one provider request: 1 to the job limit, by default `fallback` or that limit. */
-export function readRequestSeconds(
+/**
+ * `<prefix>_MAX_TOKENS` (1024 to 32000, default 16000) and `<prefix>_TIMEOUT_SECONDS` (1 to the
+ * job limit, default 60 or that limit) of a hosted provider.
+ */
+export function readHostedLimits(
   get: Get,
-  name: string,
-  fallback: number,
+  prefix: string,
   jobTimeoutMs: number,
   issues: string[],
-): number | undefined {
+): { maxTokens: number; requestTimeoutMs: number } | null {
+  const maxTokens = readInt(get, issues, `${prefix}_MAX_TOKENS`, 16_000, 1_024, 32_000);
+  const name = `${prefix}_TIMEOUT_SECONDS`;
   const jobSeconds = jobTimeoutMs / 1000;
-  const seconds = parseInteger(get(name) ?? String(Math.min(fallback, jobSeconds)), 1, jobSeconds);
+  const seconds = parseInteger(get(name) ?? String(Math.min(60, jobSeconds)), 1, jobSeconds);
   if (seconds === undefined) {
     issues.push(`${name} must be an integer from 1 to SCAN_TIMEOUT_SECONDS (${jobSeconds})`);
   }
-  return seconds;
+  if (maxTokens === undefined || seconds === undefined) return null;
+  return { maxTokens, requestTimeoutMs: seconds * 1000 };
+}
+
+/** A provider whose config `configure` made with a key and a token cap, opened by `create`. */
+export function hostedProvider<C extends ScanConfig>(
+  provider: Omit<ScanProvider, 'open' | 'runtime' | 'configure'> & {
+    configure: (get: Get, shared: ScanSharedSettings, issues: string[]) => C | null;
+    create: (config: C) => ScanRuntime;
+  },
+): ScanProvider {
+  const { create, ...rest } = provider;
+  const mine = (config: ScanConfig): config is C =>
+    config.provider === rest.id && 'apiKey' in config && 'maxTokens' in config;
+  const runtime = (config: ScanConfig): ScanRuntime => {
+    if (!mine(config)) throw new TypeError(`Not a ${rest.id} scan config`);
+    return create(config);
+  };
+  return { ...rest, runtime, open: (config) => readerFromAnswers(runtime(config)) };
 }

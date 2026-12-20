@@ -14,10 +14,8 @@ import { at } from '@balance/core';
 
 /** A picture a page draws: its size in pixels and where it lands, in PDF points. */
 export interface PdfPagePicture {
-  /** The picture's own size in pixels. */
   readonly pixelWidth: number;
   readonly pixelHeight: number;
-  /** The drawn rectangle on the page, in points: left, bottom, width and height. */
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -26,9 +24,7 @@ export interface PdfPagePicture {
 
 /** What the app knows of one page before it reads it. */
 export interface PdfPageFacts {
-  /** Characters other than spaces in the text layer. */
   readonly chars: number;
-  /** Size of the page in points. */
   readonly width: number;
   readonly height: number;
   readonly pictures: readonly PdfPagePicture[];
@@ -37,18 +33,13 @@ export interface PdfPageFacts {
 /** How a page is read. */
 export type PdfPageKind = 'text' | 'picture' | 'empty';
 
-/** A text layer needs at least this many characters to be read on its own. */
 const PDF_TEXT_MIN_CHARS = 20;
-/** And at least this many characters per square inch of page (72 by 72 points). */
 const PDF_TEXT_MIN_DENSITY = 0.5;
-/** A picture that covers this share of the page makes a page with little text a scanned page. */
 const PDF_PICTURE_MIN_SHARE = 0.25;
-/** A picture drawn this many page heights tall or more runs over the page: a slid picture. */
 const SLID_MIN_PAGES = 1.5;
 
 const POINTS_PER_INCH = 72;
 
-/** The share of the page that a picture covers (clipped to the page). */
 function pictureShare(picture: PdfPagePicture, width: number, height: number): number {
   if (!(width > 0 && height > 0)) return 0;
   const x0 = Math.max(0, Math.min(picture.x, picture.x + picture.width));
@@ -69,7 +60,6 @@ export function pdfPageKind(page: PdfPageFacts): PdfPageKind {
   return page.chars > 0 ? 'text' : 'empty';
 }
 
-/** The largest picture of a page by drawn area, or null. */
 function largest(page: PdfPageFacts): PdfPagePicture | null {
   let best: PdfPagePicture | null = null;
   for (const p of page.pictures) {
@@ -102,7 +92,6 @@ export function paginatedImage(pages: readonly PdfPageFacts[]): boolean {
   return tops.size === pages.length;
 }
 
-/** Pixel formats of the PDF library's decoded pictures. */
 const PDF_IMAGE_KIND = { grey1: 1, rgb24: 2, rgba32: 3 } as const;
 
 /**
@@ -137,7 +126,6 @@ export function pdfImageRgba(
   return null;
 }
 
-/** Opaque RGBA pixels from the value of each colour channel (0 to 2) of each pixel. */
 function fillRgba(pixels: number, value: (p: number, c: number) => number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(pixels * 4);
   for (let p = 0, o = 0; p < pixels; p += 1, o += 4) {

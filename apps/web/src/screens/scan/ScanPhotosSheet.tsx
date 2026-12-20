@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useObjectUrl } from '../../components/useObjectUrl';
 import { PhotosSheet } from '../../components/PhotosSheet';
 import {
   addPhotos,
@@ -7,25 +8,21 @@ import {
   type ScanPhoto,
 } from '../../features/scan/stitch/photos';
 import { t } from '../../i18n';
-import { maxPhotosOn } from './scan-flow';
-import { useScanScreen } from './scan-screen';
+import { maxPhotosOn, useScanScreen } from './scan-screen';
 import { Notice } from '../../components/Notice';
 
 /**
- * The photos of a scan in the shared Photos sheet (board ScanItemsPhotos): one photo per page,
- * a tap on it opens what the reader sees, then Retake photo N, Remove and Add a photo. A change reads the receipt again on its path. When the
- * member edited the items, it waits for a yes first, as the old photo list did.
+ * Board ScanItemsPhotos. A change reads the receipt again on its path; after edits of the items,
+ * it waits for a yes first.
  */
 export function ScanPhotosSheet({
   onEnlarge,
 }: {
-  /** A tap on the photo: what the reader sees, from this photo. Absent: nothing to show yet. */
   onEnlarge?: ((index: number) => void) | undefined;
 }) {
   const s = t.scan.stitch;
   const { flow, setPhotosOpen } = useScanScreen();
   const { session, snapshot, reader } = flow;
-  // The sheet opens on the Scanned receipt, so there is a review.
   const source = snapshot.review?.source ?? 'device';
   const onClose = () => setPhotosOpen(false);
   const { list } = snapshot;
@@ -94,7 +91,6 @@ export function ScanPhotosSheet({
   );
 }
 
-/** "Reading again replaces your edits" with Read again and Keep my edits, in place of the buttons. */
 function EditsConfirm({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   const s = t.scan.stitch;
   return (
@@ -110,13 +106,7 @@ function EditsConfirm({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
   );
 }
 
-/** The whole photo as it was taken, from memory. */
 function PhotoPage({ photo, n, count }: { photo: ScanPhoto; n: number; count: number }) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    const made = URL.createObjectURL(photo.file);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [photo.file]);
+  const url = useObjectUrl(photo.file);
   return url === null ? null : <img src={url} alt={t.pictures.viewer.counter(n, count)} />;
 }

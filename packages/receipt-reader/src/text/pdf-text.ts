@@ -1,7 +1,6 @@
 import { at } from '@balance/core';
 import type { OcrLine, OcrPage } from './types';
 
-/** Rotations of a page, by quarter turn. */
 const QUARTER_TURNS = [0, 90, 180, 270] as const;
 
 /*
@@ -32,52 +31,35 @@ export type PdfMatrix = readonly [number, number, number, number, number, number
 
 /** One text item of a PDF page, as the PDF library gives it. */
 export interface PdfTextItem {
-  /** The text of the run. */
   readonly str: string;
-  /** The text matrix of the run, in PDF user space. */
   readonly transform: readonly number[];
-  /** Advance of the run along its baseline, in PDF user space. */
   readonly width: number;
-  /** Height of the run in PDF user space (unused when the matrix gives the font size). */
   readonly height?: number;
-  /** Writing direction the library found. Order on the page is taken from positions anyway. */
   readonly dir?: string;
 }
 
 /** Options of `ocrPageFromTextItems`. */
 export interface PdfTextPageOptions {
-  /** The view matrix of the rendering: PDF user space to rendered pixels. */
   readonly viewport: PdfMatrix;
-  /** Size of the rendered page in pixels. */
   readonly width: number;
   readonly height: number;
 }
 
 /** The OCR page of a text layer, and how much text it held. */
 export interface PdfTextPage extends OcrPage {
-  /** Characters other than spaces in the items kept. */
   readonly chars: number;
-  /** Items left out because they run in another direction than the main text. */
   readonly skipped: number;
 }
 
-/** A gap of this many font heights or more between two runs starts a new column segment. */
 const PDF_COLUMN_GAP = 1.6;
-/** Baselines closer than this share of the smaller font height are one line. */
 const BASELINE_SHARE = 0.4;
-/** A gap under this share of the font height is no space (glyphs of one word). */
 const LETTER_GAP = 0.12;
-/** Extra gap over the measured letter gap that makes a space, in font heights. */
 const SPACE_OVER_LETTER = 0.12;
-/** Items within this angle (degrees) of the main direction are kept. */
 const ANGLE_TOLERANCE = 20;
-/** The box of a line: ascent and descent in font heights. */
 const ASCENT = 0.8;
 const DESCENT = 0.22;
-/** Fewest glyph gaps that tell the letter spacing of a line. */
 const MIN_LETTER_GAPS = 3;
 
-/** Ligature characters and the letters they stand for. */
 const LIGATURES: Readonly<Record<string, string>> = {
   ﬀ: 'ff',
   ﬁ: 'fi',
@@ -88,7 +70,6 @@ const LIGATURES: Readonly<Record<string, string>> = {
   ﬆ: 'st',
 };
 
-/** Characters that print nothing: soft hyphen, zero width spaces and joiners, byte order mark. */
 const INVISIBLE = new Set(['­', '​', '‌', '‍', '⁠', '﻿']);
 
 /** The text of an item: ligatures spelled out, invisible characters out, spaces made plain. */
@@ -104,7 +85,6 @@ export function pdfItemText(str: string): string {
   return out;
 }
 
-/** `m1` times `m2`, as PDF composes matrices (`m2` is applied first). */
 function multiplyMatrix(m1: readonly number[], m2: readonly number[]): PdfMatrix {
   const [a1 = 0, b1 = 0, c1 = 0, d1 = 0, e1 = 0, f1 = 0] = m1;
   const [a2 = 0, b2 = 0, c2 = 0, d2 = 0, e2 = 0, f2 = 0] = m2;
@@ -120,8 +100,7 @@ function multiplyMatrix(m1: readonly number[], m2: readonly number[]): PdfMatrix
 
 /**
  * The view matrix of a page as the PDF library makes it (`PageViewport`): the view box scaled,
- * turned clockwise by `rotation` (0, 90, 180, 270), and flipped so y grows down. For tests and
- * callers that have no library at hand.
+ * turned clockwise by `rotation` (0, 90, 180, 270), and flipped so y grows down.
  */
 export function viewportMatrix(
   viewBox: readonly [number, number, number, number],
@@ -165,43 +144,31 @@ export function viewportMatrix(
   };
 }
 
-/** One item placed on the rendered page. */
 interface Run {
   readonly text: string;
-  /** Baseline start and end along x after the turn to the main direction. */
   readonly x0: number;
   readonly x1: number;
-  /** Baseline height. */
   readonly base: number;
-  /** Font height in pixels. */
   readonly size: number;
-  /** Order in the file: keeps equal positions stable. */
   readonly order: number;
 }
 
-/** Characters other than spaces. */
 function solidChars(text: string): number {
   let n = 0;
   for (const ch of text) if (ch.trim() !== '') n += 1;
   return n;
 }
 
-/** Angle in whole degrees, 0 to 359, of a run on the rendered page (y down, clockwise). */
 function angleOf(m: PdfMatrix): number {
   const deg = (Math.atan2(m[1], m[0]) * 180) / Math.PI;
   return ((deg % 360) + 360) % 360;
 }
 
-/** Distance between two angles in degrees, 0 to 180. */
 function angleGap(a: number, b: number): number {
   const d = Math.abs(a - b) % 360;
   return d > 180 ? 360 - d : d;
 }
 
-/**
- * The main direction of the text on the rendered page, snapped to a quarter turn, by characters.
- * 0 when there is no text.
- */
 function mainAngle(items: readonly PdfTextItem[], viewport: PdfMatrix): 0 | 90 | 180 | 270 {
   const weight = [0, 0, 0, 0];
   for (const item of items) {
@@ -217,9 +184,8 @@ function mainAngle(items: readonly PdfTextItem[], viewport: PdfMatrix): 0 | 90 |
 }
 
 /**
- * The quarter turn (clockwise, in degrees) to add to the rendering of a page so that its main
- * text runs left to right: 0 for an upright page. A page drawn sideways (a landscape slip on a
- * portrait page, or a page with a wrong rotation flag) gets 90 or 270, a page upside down 180.
+ * The quarter turn (clockwise, in degrees) to add to the rendering of a page so that its main text
+ * runs left to right: 0 for an upright page.
  */
 export function textRotation(items: readonly PdfTextItem[], viewport: PdfMatrix): number {
   return (360 - mainAngle(items, viewport)) % 360;
@@ -232,13 +198,11 @@ export function pdfTextChars(items: readonly PdfTextItem[]): number {
   return n;
 }
 
-/** Median of a non-empty list. */
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((x, y) => x - y);
   return at(sorted, Math.floor(sorted.length / 2));
 }
 
-/** The runs of the items on the rendered page, turned so the main direction is left to right. */
 function runsOf(
   items: readonly PdfTextItem[],
   viewport: PdfMatrix,
@@ -281,7 +245,6 @@ function runsOf(
   return { runs, skipped };
 }
 
-/** Runs that share a baseline, left to right. */
 function groupLines(runs: readonly Run[]): Run[][] {
   const sorted = [...runs].sort((a, b) => a.base - b.base || a.x0 - b.x0 || a.order - b.order);
   const lines: { base: number; size: number; runs: Run[] }[] = [];
@@ -302,7 +265,6 @@ function groupLines(runs: readonly Run[]): Run[][] {
   return lines.map((l) => [...l.runs].sort((a, b) => a.x0 - b.x0 || a.order - b.order));
 }
 
-/** The segments of one line: runs joined into words and words into column cells. */
 function segmentsOf(runs: readonly Run[]): OcrLine[] {
   const size = median(runs.map((r) => r.size));
   // The letter spacing of the line, from gaps between single glyphs (a word drawn glyph by glyph,
@@ -354,9 +316,8 @@ function segmentsOf(runs: readonly Run[]): OcrLine[] {
 }
 
 /**
- * The OCR page of a text layer: one line for each column cell of each printed line, with its box
- * on the rendering, top to bottom, left to right. The caller renders the page with the same
- * `viewport`, so the boxes match the picture (the peek and the kept receipt picture).
+ * The OCR page of a text layer: one line for each column cell of each printed line, with its box on
+ * the rendering, top to bottom, left to right.
  */
 export function ocrPageFromTextItems(
   items: readonly PdfTextItem[],

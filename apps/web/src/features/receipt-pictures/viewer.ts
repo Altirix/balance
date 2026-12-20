@@ -6,13 +6,9 @@ import {
 } from '@balance/receipt-reader';
 import type { PeekPicture } from './peek';
 
-/*
- * The geometry of the receipt viewer (02 Architecture 13.5): the part of the picture in view (an
- * SVG view box, so zoom and pan need no style attribute), and the joined view of the processed
- * strips. Pure.
- */
+// The viewer's view box (SVG, so zoom and pan need no style attribute) and joined view. Pure.
 
-/** The part of the content in view, in content units. */
+/** In content units. */
 export interface ViewBox {
   x: number;
   y: number;
@@ -20,15 +16,12 @@ export interface ViewBox {
   h: number;
 }
 
-/** Closest zoom: the whole content. Farthest: this many times larger. */
 const MAX_ZOOM = 8;
 
-/** The whole content in view. */
 export function fitView(content: { width: number; height: number }): ViewBox {
   return { x: 0, y: 0, w: content.width, h: content.height };
 }
 
-/** The view kept inside the content and between the whole content and `MAX_ZOOM`. */
 export function clampView(view: ViewBox, content: { width: number; height: number }): ViewBox {
   const scale = Math.min(1, Math.max(1 / MAX_ZOOM, view.w / content.width));
   const w = content.width * scale;
@@ -38,7 +31,7 @@ export function clampView(view: ViewBox, content: { width: number; height: numbe
   return { x, y, w, h };
 }
 
-/** The view zoomed by `factor` (above 1: closer) about its centre. */
+/** Above 1: closer, about the centre. */
 export function zoomView(
   view: ViewBox,
   content: { width: number; height: number },
@@ -52,7 +45,6 @@ export function zoomView(
   return clampView({ x: cx - w / 2, y: cy - h / 2, w, h }, content);
 }
 
-/** The view moved by `dx`, `dy` content units. */
 export function panView(
   view: ViewBox,
   content: { width: number; height: number },
@@ -62,14 +54,10 @@ export function panView(
   return clampView({ ...view, x: view.x + dx, y: view.y + dy }, content);
 }
 
-/** Width of every strip in the joined view, in SVG units. */
 export const JOINED_WIDTH = 1000;
-
-/** Zoom factor of one step of the buttons and keys, and of one wheel step. */
 export const ZOOM_STEP = 1.5;
 export const WHEEL_ZOOM_STEP = 1.25;
 
-/** A normalised box as a rectangle on an area of `width` by `height` units that starts at `top`. */
 export function boxRect(
   box: NormBox,
   width: number,
@@ -84,7 +72,6 @@ export function boxRect(
   };
 }
 
-/** One strip of the joined view, in units where every strip is `JOINED_WIDTH` wide. */
 export interface JoinedStrip {
   page: number;
   picture: PeekPicture;
@@ -92,11 +79,6 @@ export interface JoinedStrip {
   height: number;
 }
 
-/**
- * The joined view of the photos: the processed picture of each that is made, laid out down the
- * receipt by `joinedLayout`. `processedOf` says what is made of a photo: null for nothing to show,
- * 'loading' while it is made.
- */
 export function joinedOf(
   photos: readonly ViewerPhoto[],
   processedOf: (photo: ViewerPhoto) => ViewerProcessed | null | 'loading',
@@ -112,10 +94,8 @@ export function joinedOf(
 }
 
 /**
- * The joined view of the processed strips: each strip `JOINED_WIDTH` units wide, at the top the merge gave
- * it (in strip widths), drawn in receipt order, a later strip over the one before (no blending).
- * Strips with no placement go under the last one. With no placements at all they are stacked in
- * list order.
+ * Each strip at the top the merge gave it, a later strip over the one before (no blending).
+ * Strips with no placement go under the last one.
  */
 export function joinedLayout(
   strips: readonly ({ page: number; picture: PeekPicture; aspect: number } | null)[],
@@ -148,29 +128,25 @@ export function joinedLayout(
   return { strips: out, height };
 }
 
-/** A processed picture with what the viewer shows beside it. */
 export interface ViewerProcessed {
   picture: PeekPicture;
   /** Where the paper was found on the original (pixels of `photoWidth` by `photoHeight`). */
   outline: readonly OutlinePoint[] | null;
   photoWidth: number;
   photoHeight: number;
-  /** The preparation steps, as core names them. Empty for a photo sent as it is. */
+  /** As core names them. Empty for a photo sent as it is. */
   steps: readonly string[];
 }
 
-/** One photo of the viewer. */
 export interface ViewerPhoto {
   key: string;
-  /** The original photo, or null where it is not at hand (a saved expense). */
+  /** Null where it is not at hand (a saved expense). */
   original: Blob | null;
-  /** The processed picture when it is known. */
   processed: ViewerProcessed | null;
   /** Makes the processed picture on demand (before reading). */
   make?: () => Promise<ViewerProcessed | null>;
 }
 
-/** One line the reader found, on the photo `page`. */
 export interface ViewerLine {
   key: string;
   name: string;
@@ -179,7 +155,6 @@ export interface ViewerLine {
   coupon?: NormBox;
 }
 
-/** A processed picture of the scan for the viewer. */
 export function viewerProcessed(prepared: {
   image: Blob;
   width: number;

@@ -26,16 +26,11 @@ export {
   type PaddleToWorker,
 } from './paddle-messages';
 
-/*
- * The PaddleOCR reader of the device: PP-OCRv4 mobile models in ONNX Runtime Web, run in a module
- * worker so the page stays responsive. The messages between page and worker, and the files, are
- * in paddle-messages.ts.
- */
+// The PaddleOCR engine: one module worker at a time, made at the first picture and kept for the
+// next ones, ended after a short idle time, a cancel or a timeout so its memory goes back.
 
-/** A run is stopped after this long (worker start and reading). */
 const RUN_TIMEOUT_MS = 120_000;
 
-/** The worker is ended after this long idle, so its memory goes back. */
 const IDLE_TERMINATE_MS = 30_000;
 
 export function paddleFileSet(origin: string): ReaderFileSet {
@@ -46,12 +41,6 @@ export function paddleFileSet(origin: string): ReaderFileSet {
   };
 }
 
-/*
- * The engine: one worker at a time, made at the first picture, its runtime and model sessions kept
- * for the next photos, ended after a short idle time so its memory goes back. A cancel or a
- * timeout ends the worker at once. The worker reads the picture from memory.
- */
-
 export interface PaddleWorkerLike {
   onmessage: ((event: MessageEvent<PaddleFromWorker>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
@@ -59,7 +48,6 @@ export interface PaddleWorkerLike {
   terminate(): void;
 }
 
-/** Seams. Production defaults start the real worker. */
 interface PaddleEngineDeps {
   makeWorker?: () => PaddleWorkerLike;
   threads?: () => number;
@@ -81,7 +69,6 @@ export function paddleThreads(isolated: boolean, cores: number | undefined): num
   return Math.max(1, Math.min(PADDLE_MAX_THREADS, cores ?? 1));
 }
 
-/** Threads for this page. */
 function pageThreads(): number {
   return paddleThreads(
     typeof crossOriginIsolated === 'boolean' && crossOriginIsolated,
@@ -130,7 +117,6 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         else if (m.type === 'done') resolve({ lines: m.lines });
         else reject(new OcrError(m.code, { cause: new Error(m.message) }));
       };
-      // A worker that cannot start at all (its script, or a crash) is a load failure.
       w.onerror = (event) => {
         event.preventDefault?.();
         reject(new OcrError('load', { cause: new Error(event.message) }));
@@ -180,7 +166,6 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
         stopped.catch(() => undefined);
         let w = worker;
         if (w === null) {
-          // A new worker loads the runtime and the models first: the progress starts after.
           options.onLoading?.();
           try {
             w = (deps.makeWorker ?? makeRealWorker)();
@@ -209,10 +194,7 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
   };
 }
 
-/**
- * The detector side for a device, or null when it cannot run this reader: ONNX Runtime Web needs
- * WebAssembly SIMD. There is no plan below the low memory one (see paddle-constants.ts).
- */
+/** Null when the device cannot run this reader: ONNX Runtime Web needs WebAssembly SIMD. */
 export function paddleDetLimit(facts: DeviceFacts): number | null {
   if (!facts.simd) return null;
   const memory = facts.deviceMemory;

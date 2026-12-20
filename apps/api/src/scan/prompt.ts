@@ -1,21 +1,9 @@
 /**
- * The fixed instructions of the receipt scan (D20).
- *
- * Rules that keep a hostile receipt from steering the model:
- * - The instructions are in the system message only. The user message holds the photos and,
- *   when the app sent them, its OCR lines of the photos as a JSON array, so no text of ours sits
- *   next to the text of the receipt. The OCR lines are as untrusted as the photos.
- * - The prompt says that everything in the image is data. Text on a receipt that looks like an
- *   instruction is a thing to ignore, not a thing to obey or to copy into the answer.
- * - This is a help, not a control. A model can still be fooled. The real controls are outside the
- *   model: the answer must pass a strict schema, every amount is read by integer maths, and the
- *   result is only a draft that the user reviews and edits before anything is saved. The answer
- *   never becomes an instruction, a request to another server, or an event.
- *
- * Change the text only with a new `SCAN_PROMPT_VERSION`, and run the evaluation (tests/eval).
+ * The fixed instructions of the receipt scan (D20), in the system message only: nothing from a
+ * request goes into them. They help, but the controls sit outside the model: a strict schema,
+ * integer maths, and a draft the member reviews. Change the text only with a new
+ * `SCAN_PROMPT_VERSION`, and run the eval (tests/eval).
  */
-
-/** The system message. Plain English, no template slots: nothing from a request is put into it. */
 export const SCAN_SYSTEM_PROMPT = `You read the photos of one shop or restaurant receipt and return the lines of the receipt as JSON. There is one photo, or several photos of the same long receipt.
 
 Photo rules

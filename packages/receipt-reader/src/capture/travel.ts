@@ -1,12 +1,5 @@
 /*
- * How far the phone moved down a receipt since the last photo (02 Architecture 13.3). Pure.
- *
- * Each picture gets a row profile: for every row, the mean darkness of a few strips across the
- * paper. The strips follow the paper edges, so moving the phone sideways does not change them,
- * and several strips tell apart rows of print that would look the same as one mean. A move down
- * the receipt shifts the profile up; the shift with the best normalised correlation between the
- * profile of the last photo and the live one is the travel. What is left in common is the
- * overlap. Print rows repeat, so a guess near the last one is tried first.
+ * How far the phone moved down a receipt since the last photo (02 Architecture 13.3).
  */
 
 import type { GreyImage } from '../text/image';
@@ -18,27 +11,19 @@ import { edgeAt } from './frame';
 export interface RowProfile {
   readonly rows: number;
   readonly strips: number;
-  /** Row by row: `data[y * strips + k]`. */
   readonly data: Float32Array;
 }
 
 /** One measured travel between a photo and a live picture. */
 export interface TravelMatch {
-  /**
-   * Rows that the print moved up from the photo to the live picture: the phone moved down the
-   * receipt. Negative when the phone moved up.
-   */
   readonly shift: number;
-  /** Share of the picture height that the two have in common (0 to 1). */
   readonly overlap: number;
-  /** Normalised correlation of the match (up to 1). */
   readonly score: number;
 }
 
 /**
- * The row profile of a grey picture between the paper edges (the whole width with no paper),
- * into `out` when it has the right size. Each strip of each row is the mean darkness of its
- * pixels.
+ * The row profile of a grey picture between the paper edges (the whole width with no paper), into
+ * `out` when it has the right size.
  */
 export function rowProfile(
   grey: GreyImage,
@@ -81,11 +66,6 @@ export function rowProfile(
   return { rows: height, strips, data: profile };
 }
 
-/**
- * Normalised correlation of the photo and the live profile at one shift, or null when the rows in
- * common have nothing to match on. Each strip is centred on its own mean over those rows, so a
- * light that falls off across the paper does not match at every shift.
- */
 function correlation(
   photo: RowProfile,
   live: RowProfile,
@@ -124,11 +104,9 @@ function correlation(
 }
 
 /**
- * The travel from a photo to a live picture, with shifts from `range.from` to `range.to` rows
- * (both included), or null when no shift leaves `travelMinOverlap` in common with a correlation
- * of at least `travelMinScore`. With a `guess`, the best shift within `travelStepMax` of the
- * height of it wins unless a shift further away scores clearly better (`travelGuessMargin`):
- * rows of print repeat, and the phone moves little between two looks.
+ * The travel from a photo to a live picture, with shifts from `range.from` to `range.to` rows (both
+ * included), or null when no shift leaves `travelMinOverlap` in common with a correlation of at
+ * least `travelMinScore`.
  */
 export function estimateTravel(
   photo: RowProfile,

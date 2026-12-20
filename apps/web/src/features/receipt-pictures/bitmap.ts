@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-/*
- * Decoded receipt pictures for the peek and the viewer. One decode for each picture while someone
- * holds it: the scan flow holds the pictures of its photos, the saved expense holds its kept
- * pictures, and the peek and the viewer hold what they draw. When the last holder lets go, the
- * bitmap is closed at once, so its pixel memory does not wait for a garbage collection.
- */
+// One decode per picture while someone holds it. The last release closes the bitmap at once, so
+// its pixel memory does not wait for a garbage collection.
 
 interface Entry {
   job: Promise<ImageBitmap | null>;
@@ -20,10 +16,7 @@ function decode(image: Blob): Promise<ImageBitmap | null> {
     : Promise.resolve(null);
 }
 
-/**
- * Holds a picture: its decode stays while it is held. Returns the release. A release after the
- * last one closes the bitmap; releasing twice does nothing more.
- */
+/** Returns the release; releasing twice does nothing more. */
 export function holdPicture(image: Blob): () => void {
   const entry = decoded.get(image);
   if (entry === undefined) decoded.set(image, { job: decode(image), holders: 1 });
@@ -37,7 +30,6 @@ export function holdPicture(image: Blob): () => void {
     held.holders -= 1;
     if (held.holders > 0) return;
     decoded.delete(image);
-    // The job never rejects: a picture that does not decode is null.
     held.job.then(
       (bitmap) => bitmap?.close(),
       () => undefined,
@@ -45,16 +37,12 @@ export function holdPicture(image: Blob): () => void {
   };
 }
 
-/**
- * The picture decoded, or null when this browser cannot decode it (no `createImageBitmap`). Call
- * it while holding the picture (`holdPicture`): the bitmap is closed when the last holder lets go.
- * A picture nobody holds is decoded for this call only, and the caller must close it.
- */
+/** Call it while holding the picture; one nobody holds is decoded once and the caller closes it. */
 export function pictureBitmap(image: Blob): Promise<ImageBitmap | null> {
   return decoded.get(image)?.job ?? decode(image);
 }
 
-/** How many pictures are decoded and held now. For tests. */
+/** For tests. */
 export function heldPictureCount(): number {
   return decoded.size;
 }
@@ -71,10 +59,7 @@ function idOf(image: Blob): number {
   return id;
 }
 
-/**
- * Holds each picture of the list while the component shows it. A picture that leaves the list is
- * let go at once; one that stays keeps its decode. All are let go when the component unmounts.
- */
+/** Holds each picture of the list while the component shows it. */
 export function useHeldPictures(images: readonly (Blob | null | undefined)[]): void {
   const held = useRef(new Map<Blob, () => void>());
   const live = images.filter((b): b is Blob => b !== null && b !== undefined);
@@ -101,7 +86,6 @@ export function useHeldPictures(images: readonly (Blob | null | undefined)[]): v
   }, []);
 }
 
-/** A CSS custom property of an element (a colour token), or the fallback. */
 export function tokenOf(el: Element, name: string, fallback: string): string {
   try {
     const value = getComputedStyle(el).getPropertyValue(name).trim();

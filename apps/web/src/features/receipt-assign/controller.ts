@@ -8,14 +8,12 @@ import { TapQueue, type QueueClock } from './tap-queue';
 
 export interface AssignControllerOptions {
   groupId: string;
-  /** The member this device is: the author of every event. */
   authorId: string;
   expenseId: string;
-  /** Lines in the state now (confirmed log and outbox), or null when the receipt is not ready. */
+  /** Null when the receipt is not ready. */
   inputs: ItemInputs | null;
-  /** `pendingEventIds` of the state. */
   pendingEventIds: readonly string[];
-  /** False when the expense is deleted or no longer an item split: taps are off. */
+  /** False when the expense is deleted or no longer an item split. */
   enabled: boolean;
   windowMs?: number;
   clock?: QueueClock;
@@ -24,29 +22,20 @@ export interface AssignControllerOptions {
 export interface AssignController {
   /** Lines with the taps that the state does not hold yet. */
   inputs: ItemInputs | null;
-  /** Tap on a line: add the member, or remove them. */
   toggle: (itemId: ItemId, memberId: string) => void;
-  /** Set one weight (0 removes the member). */
+  /** 0 removes the member. */
   setWeight: (itemId: ItemId, memberId: string, weight: number) => void;
-  /** Remove a member from every line. Returns how many lines. */
+  /** Returns how many lines. */
   clearMember: (memberId: string) => number;
-  /** One member on each line that has none. Returns how many lines. */
+  /** Returns how many lines. */
   splitRest: (memberIds: readonly string[]) => number;
-  /**
-   * Why the last tap did not go through, or null. `failed`: the database refused it.
-   * `too_large`: it was not sent, as the receipt would hold more than
-   * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries (M5 review, U1). Reset by the next tap that is
-   * sent.
-   */
+  /** `failed`: the database refused it; `too_large`: not sent (M5 review, U1). */
   problem: TapProblem;
 }
 
 export type TapProblem = 'failed' | 'too_large' | null;
 
-/**
- * Taps of the assign screen. The screen reads `inputs`: the state with the taps that wait
- * on top. Taps are batched by `TapQueue` and saved as `expense.items_assigned` events.
- */
+/** The state with the taps that wait on top, batched by `TapQueue`. */
 export function useAssignController(options: AssignControllerOptions): AssignController {
   const { groupId, authorId, expenseId, enabled, windowMs, clock } = options;
   const [problem, setProblem] = useState<TapProblem>(null);
@@ -64,9 +53,7 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
     [groupId, authorId, expenseId, windowMs, clock],
   );
 
-  // Re-renders each time the rows of the queue change.
   useSyncExternalStore(queue.subscribe, queue.getVersion, queue.getVersion);
-  // The stored taps are written when the screen goes away or the expense changes.
   useEffect(
     () => () => {
       queue.dispose().catch(reportError);
@@ -94,7 +81,6 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
     if (!enabled) queue.discard();
   }, [queue, enabled]);
 
-  /** The lines right now, including taps made in this same moment. */
   const current = (): ItemInputs | null => {
     const b = base.current;
     return b === null ? null : applyRowsToInputs(b, queue.rows());
@@ -103,7 +89,6 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
   const send = (rows: readonly ItemAssignmentChange[]) => {
     if (!enabled || rows.length === 0) return;
     const now = current();
-    // Every device and the server refuse a receipt over the entry limit: never queue such taps.
     if (now !== null && overReceiptLimit(now, rows)) {
       setProblem('too_large');
       return;

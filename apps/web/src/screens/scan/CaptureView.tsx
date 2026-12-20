@@ -1,4 +1,5 @@
-import { useRef, type ChangeEvent } from 'react';
+import { useRef, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { browserCamera } from '../../features/scan/camera/browser';
 import { PageHeader } from '../../components/PageHeader';
 import { Segments } from '../../components/Segments';
 import { t } from '../../i18n';
@@ -12,79 +13,61 @@ import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/ico
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
 import { ProgressBar } from '../../components/ProgressBar';
-import { focusTitle } from './scan-screen';
+import { focusTitle, useScanScreen } from './scan-screen';
 
-/** Which reader the member chose. */
+const c = t.scan.capture;
+
 export type ScanMode = 'device' | 'server';
 
-/** The guided camera entry. */
+/** The reader the capture screen reads with, and whether both read to compare. */
+export interface CaptureChoice {
+  mode: ScanMode;
+  both: boolean;
+}
+
+/** What the capture screen and the camera share with the flow. */
+export interface Capture {
+  choice: CaptureChoice;
+  setChoice: Dispatch<SetStateAction<CaptureChoice>>;
+  /** Why the guided camera could not start, shown above the photo inputs. */
+  problem: CameraErrorCode | null;
+  setProblem: (problem: CameraErrorCode | null) => void;
+  onPick: (files: File[]) => void;
+  /** Checked once when the screen opens. */
+  reader: ReaderState;
+}
+
 interface CameraEntry {
-  /** False when this browser cannot open the camera from a page. */
   available: boolean;
-  /** Why the camera did not start last time, or null. */
   problem: CameraErrorCode | null;
   onOpen: () => void;
 }
 
-interface CaptureViewProps {
-  camera: CameraEntry;
-  /** True when the server scan is on and this device is online: then the member can choose. */
-  serverAvailable: boolean;
-  /** Where the server sends the photos on to (`sentToOf`). Null: the server reads them. */
-  sentTo?: string | null;
-  /** Photos of one receipt that the server reads in one scan. 1 or absent: one photo. */
-  serverMaxPhotos?: number;
-  mode: ScanMode;
-  onModeChange: (mode: ScanMode) => void;
-  reader: ReaderState;
-  online: boolean;
-  /** One photo from the camera, or one or more from the gallery. */
-  onPick: (files: File[]) => void;
-  onByHand: () => void;
-  /**
-   * Both readers on: read on this device, then ask, then the server, then compare. Off by
-   * default. Only when the server scan is on.
-   */
-  both?: boolean;
-  onBothChange?: (both: boolean) => void;
-  /** A short line under the intro, for example why the server reader is not offered. */
-  note?: string | null;
-}
-
 /** First view: take or choose a photo of the receipt, or enter the items by hand. */
-export function CaptureView({
-  camera: cameraEntry,
-  serverAvailable,
-  sentTo = null,
-  serverMaxPhotos = 1,
-  mode,
-  onModeChange,
-  reader,
-  online,
-  onPick,
-  onByHand,
-  both = false,
-  onBothChange,
-  note = null,
-}: CaptureViewProps) {
-  const c = t.scan.capture;
+export function CaptureView({ capture }: { capture: Capture }) {
+  const { session, reader: server, online } = useScanScreen().flow;
+  const { choice, setChoice, onPick, reader } = capture;
+  const serverAvailable = server.limits !== null;
+  const { sentTo, serverMax: serverMaxPhotos } = server;
+  const cameraEntry: CameraEntry = {
+    available: browserCamera.available(),
+    problem: capture.problem,
+    onOpen: () => {
+      capture.setProblem(null);
+      session.openCamera();
+    },
+  };
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
-  const { bothWays, active, deviceOn, serverOn } = readersOn(serverAvailable, both, mode);
-  const toggle = (reader: ScanMode) => {
-    const on = reader === 'device' ? deviceOn : serverOn;
-    const other: ScanMode = reader === 'device' ? 'server' : 'device';
-    if (on && bothWays) {
-      onBothChange?.(false);
-      onModeChange(other);
-    } else if (!on) {
-      onBothChange?.(true);
-    }
+  const { bothWays, active, deviceOn, serverOn } = readersOn(serverAvailable, choice);
+  const toggle = (pressed: ScanMode) => {
+    const on = pressed === 'device' ? deviceOn : serverOn;
+    const other: ScanMode = pressed === 'device' ? 'server' : 'device';
+    if (on && bothWays) setChoice({ mode: other, both: false });
+    else if (!on) setChoice((now) => ({ ...now, both: true }));
   };
-  // Reading on the server takes several photos when the server says so.
   const manyOnServer = active === 'server' && serverMaxPhotos > 1;
   const several = active === 'device' || manyOnServer;
-  // On this device with no reader and no connection, a photo cannot be read.
   const blocked = active === 'device' && reader === 'missing' && !online;
 
   const picked = (event: ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +87,7 @@ export function CaptureView({
         {c.intro} <span data-testid="scan-privacy">{privacyHint(bothWays, active, sentTo)}</span>
       </p>
       <div className="stack">
-        {note === null ? null : <Notice role="status">{note}</Notice>}
+        {server.note === null ? null : <Notice role="status">{server.note}</Notice>}
         {serverAvailable ? (
           <div data-testid="scan-mode">
             <p className="field__label" aria-hidden="true">
@@ -160,7 +143,11 @@ export function CaptureView({
         />
       </div>
       <div className="form-actions">
-        <button type="button" className="button button--secondary button--block" onClick={onByHand}>
+        <button
+          type="button"
+          className="button button--secondary button--block"
+          onClick={session.byHand}
+        >
           <PencilIcon className="icon" />
           {c.byHand}
         </button>
@@ -169,10 +156,7 @@ export function CaptureView({
   );
 }
 
-/**
- * Whether the reader is on this device. While it is missing it comes now, with a bar: "Reader 13
- * of 21 MB" (board ScanReceipt).
- */
+/** While the reader is missing it comes now, with a bar (board ScanReceipt). */
 function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }) {
   const download = useReaderDownload(reader, online);
   const state = download.done ? 'ready' : reader;
@@ -182,12 +166,12 @@ function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }
     return (
       <div className="scan__reader" data-testid="scan-reader-state">
         <ProgressBar
-          label={capture.readerProgress(done, total)}
+          label={c.readerProgress(done, total)}
           value={Math.round(download.share * 100)}
           size="thin"
           className="scan__reader-bar"
         />
-        <span role="status">{capture.readerProgress(done, total)}</span>
+        <span role="status">{c.readerProgress(done, total)}</span>
       </div>
     );
   }
@@ -198,12 +182,9 @@ function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }
   );
 }
 
-const capture = t.scan.capture;
-
-/** Which readers are on. Never none: the last one on stays on when it is pressed. */
-function readersOn(serverAvailable: boolean, both: boolean, mode: ScanMode) {
+/** Never none: the last one on stays on when it is pressed. Both ways starts on this device. */
+function readersOn(serverAvailable: boolean, { mode, both }: CaptureChoice) {
   const bothWays = serverAvailable && both;
-  // Reading both ways starts on this device.
   const active: ScanMode = serverAvailable && !bothWays ? mode : 'device';
   return {
     bothWays,
@@ -213,43 +194,38 @@ function readersOn(serverAvailable: boolean, both: boolean, mode: ScanMode) {
   };
 }
 
-/** Where the photos go, for the readers that are on. */
 function privacyHint(bothWays: boolean, active: ScanMode, sentTo: string | null): string {
-  if (bothWays) return sentTo !== null ? capture.modeBothHintHosted(sentTo) : capture.modeBothHint;
-  if (active === 'device') return capture.modeDeviceHint;
-  return sentTo !== null ? capture.modeServerHintHosted(sentTo) : capture.modeServerHint;
+  if (bothWays) return sentTo !== null ? c.modeBothHintHosted(sentTo) : c.modeBothHint;
+  if (active === 'device') return c.modeDeviceHint;
+  return sentTo !== null ? c.modeServerHintHosted(sentTo) : c.modeServerHint;
 }
 
 function stitchTip(active: ScanMode, manyOnServer: boolean, serverMaxPhotos: number): string {
-  if (active === 'device') return `${capture.longReceipt} ${t.scan.stitch.tip}`;
+  if (active === 'device') return `${c.longReceipt} ${t.scan.stitch.tip}`;
   return manyOnServer ? t.scan.stitch.serverMany(serverMaxPhotos) : t.scan.stitch.serverOne;
 }
 
 function readerText(reader: ReaderState): string {
-  if (reader === 'ready') return capture.readerReady;
-  if (reader === 'missing') return capture.readerDownload(readerDownloadMb());
-  return reader === 'unsupported' ? capture.readerUnsupported : capture.readerChecking;
+  if (reader === 'ready') return c.readerReady;
+  if (reader === 'missing') return c.readerDownload(readerDownloadMb());
+  return reader === 'unsupported' ? c.readerUnsupported : c.readerChecking;
 }
 
 function cameraProblemText(problem: CameraErrorCode): string {
-  if (problem === 'refused') return capture.cameraRefused;
-  return problem === 'missing' ? capture.cameraMissing : capture.cameraFailed;
+  if (problem === 'refused') return c.cameraRefused;
+  return problem === 'missing' ? c.cameraMissing : c.cameraFailed;
 }
 
 interface PickRowsProps {
-  /** True when a receipt can take several photos: the guided camera is offered then. */
+  /** The guided camera is offered only then. */
   several: boolean;
   camera: CameraEntry;
   onTake: () => void;
   onChoose: () => void;
 }
 
-/**
- * The ways to scan, as rows of one card (board ScanReceipt): the guided camera, one photo, or
- * photos and PDFs from the device. The first row's tile is filled.
- */
+/** The ways to scan as rows of one card (board ScanReceipt); the first row's tile is filled. */
 function PickRows({ several, camera, onTake, onChoose }: PickRowsProps) {
-  const c = capture;
   const guided = several && camera.available;
   return (
     <>

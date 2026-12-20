@@ -2,31 +2,14 @@ import { scaleGrey, type GreyImage } from './image';
 
 /*
  * Receipts that were never paper (04 Algorithms section 3.13): a screenshot of a shop app's
- * receipt, the picture inside a PDF, or a rendered PDF page. They need no paper search, no
- * straightening, no pen removal and no row levelling, and those steps can hurt them (a white
- * app screen has no paper edge; levelling bends straight rows). Such a picture is told by its
- * background: a large share of pixels that are white (253 to 255 in each channel), and almost
- * no pixels that are nearly white (235 to 252). A camera photo of white paper is never white
- * over large areas: sensor noise, shade and compression spread it over many near values.
- * Anything else, a dark mode app screen included, fails safe to the photo path.
- *
- * Pure.
+ * receipt, the picture inside a PDF, or a rendered PDF page.
  */
 
-/** Share of sampled pixels that must be white (or fully transparent). */
 const DIGITAL_WHITE_SHARE = 0.45;
-/** Most share of sampled pixels that may be nearly white. */
 const DIGITAL_NEAR_WHITE_SHARE = 0.03;
-/** Fewest pixels sampled for the test; a smaller picture is not judged digital. */
 const DIGITAL_MIN_SAMPLES = 2_000;
-/** Most pixels sampled (on a grid), so the test stays cheap on a tall screenshot. */
 const DIGITAL_MAX_SAMPLES = 60_000;
-/** Lowest channel value that counts as nearly white. */
 const NEAR_WHITE = 235;
-/**
- * Lowest channel value that counts as white. Screens and screenshot tools leave pixels one step
- * off white (254) in spread patterns; a camera's paper is never that flat.
- */
 const WHITE = 253;
 
 /** True when the RGBA picture looks born digital: a screenshot or a rendered document. */
@@ -58,7 +41,6 @@ export function looksDigital(rgba: ArrayLike<number>, width: number, height: num
   return white >= DIGITAL_WHITE_SHARE * samples && near <= DIGITAL_NEAR_WHITE_SHARE * samples;
 }
 
-/** Grey weights of red, green and blue, in thousandths (as `greyFromRgba`). */
 const WEIGHTS = [299, 587, 114] as const;
 
 /**
@@ -93,14 +75,12 @@ export interface TallStrip {
   readonly y1: number;
 }
 
-/** Most spread of grey values in a row that still counts as a blank row. */
 const BLANK_ROW_SPREAD = 10;
 
 /**
- * Strips of a tall picture that follow one another with no overlap, each at most `maxHeight`
- * rows: every cut is made where `blank(y)` holds, in the middle of the blank band nearest the
- * strip's end, so no printed row is cut. Only when the lower half of a strip has no blank row is
- * it cut at `maxHeight` (the page join repairs a row cut that way, `stackReceiptPages`).
+ * Strips of a tall picture that follow one another with no overlap, each at most `maxHeight` rows:
+ * every cut is made where `blank(y)` holds, in the middle of the blank band nearest the strip's
+ * end, so no printed row is cut.
  */
 export function gapStrips(
   height: number,
@@ -129,13 +109,8 @@ export function gapStrips(
   return strips;
 }
 
-/** Most rows sampled for the usual value of each column. */
 const BACKGROUND_SAMPLE_ROWS = 4_000;
 
-/**
- * The value that each column holds in most rows: white on a plain screen, and the colour of a
- * frame or a side band where the picture has one (a line down each side of an app's receipt).
- */
 function columnBackground(grey: GreyImage): Uint8Array {
   const { width, height, data } = grey;
   const out = new Uint8Array(width).fill(255);

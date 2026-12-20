@@ -16,12 +16,9 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 
 interface LineRowProps {
   line: ReceiptLineView;
-  /** Avatar tones by member, in join order. */
   tones: ReadonlyMap<string, number>;
-  /** The handle that peeks at where the line was read on the kept receipt picture. Null: none. */
   peek?: ReactNode;
   currency: string;
-  /** The member that a tap adds or removes. */
   chosen: AssignMember;
   members: readonly AssignMember[];
   open: boolean;
@@ -31,18 +28,13 @@ interface LineRowProps {
   onWeight: (memberId: string, weight: number) => void;
 }
 
-/**
- * One receipt line: a large toggle button for the chosen member, and a Shares button that opens
- * the weights. A long press on the line opens the weights too. The label says who is on the line
- * in words, so colour is never the only sign.
- */
+/** A toggle for the chosen member and the weights (Shares, or a long press). Never colour alone. */
 export function LineRow(props: LineRowProps) {
   const { line, currency, chosen, members, open, disabled } = props;
   const s = t.receipt.assign;
   const press = useLongPress(() => props.onOpenChange(true));
   // The name is typed text: isolate it so right to left letters cannot reorder the sentence.
   const item = isolateRtl(line.label);
-  // What the taker pays: with tax on top and a tax code this includes the tax of the line.
   const price = formatAmount(line.gross, currency);
   const taxText = lineTaxText(line, currency);
   const couponText = lineCouponText(line, currency);
@@ -151,7 +143,6 @@ export function LineRow(props: LineRowProps) {
   );
 }
 
-/** The tax code and rate of a line, when the receipt printed one. */
 function TaxMark({ line, title }: { line: ReceiptLineView; title: string | null }) {
   if (line.taxCode === null) return null;
   return (
@@ -162,7 +153,6 @@ function TaxMark({ line, title }: { line: ReceiptLineView; title: string | null 
   );
 }
 
-/** Up to three avatars and "+N", or the empty mark of a line nobody has. */
 function LineAvatars({
   line,
   tones,

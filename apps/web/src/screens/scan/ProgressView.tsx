@@ -8,13 +8,11 @@ import { focusTitle } from './scan-screen';
 
 interface ProgressViewProps {
   stage: ScanStage | DeviceStage;
-  /** `device` for the on-device reader, else the server scan. */
   path?: 'device' | 'server';
-  /** Share from 0 to 1 of the download or the reading, when known. */
   share?: number | null;
-  /** Which photo of several is being read (1-based), or null for one photo. */
+  /** 1-based; null for one photo. */
   photo?: { index: number; count: number } | null;
-  /** Photos of this scan on the server path. More than 1 changes the words of two stages. */
+  /** On the server path. More than 1 changes the words of two stages. */
   photos?: number;
   onCancel: () => void;
 }
@@ -35,7 +33,6 @@ function stageText(stage: ScanStage | DeviceStage, percent: number | null, photo
   }
 }
 
-/** The scan is running. A bar and the stage in words. The member can cancel. */
 export function ProgressView({
   stage,
   path = 'server',

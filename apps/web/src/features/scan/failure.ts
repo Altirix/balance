@@ -8,10 +8,10 @@ import {
 import { ApiError } from '../../api/client';
 import { ImageError } from '../attachments/image';
 
-/** A device reading that stopped. Here, so the lazy reader module can throw it without a cycle. */
+/** Here, so the lazy reader module can throw it without a cycle. */
 export class OcrError extends Error {
   constructor(
-    /** Why a reading stopped. `load` and `memory` mean the reader cannot run on this device now. */
+    /** `load` and `memory`: the reader cannot run on this device now. */
     readonly code: 'aborted' | 'timeout' | 'memory' | 'load' | 'failed',
     options?: ErrorOptions,
   ) {
@@ -20,15 +20,11 @@ export class OcrError extends Error {
   }
 }
 
-/**
- * Every kind of failure. Each has its own message in `en.scan.ts`, and each message ends with a
- * way forward (usually "Enter the items by hand").
- */
+/** Each kind has its own message in `en.scan.ts`, ending with a way forward. */
 export const SCAN_FAILURE_KINDS = [
   'quota',
   'busy',
   'too_large',
-  /** Several photos that do not fit the server limits together, even smaller. */
   'photos_too_large',
   'too_many_photos',
   'not_image',
@@ -41,32 +37,25 @@ export const SCAN_FAILURE_KINDS = [
   'access',
   'reader_download',
   'reader_offline',
-  /** The reader cannot run on this device (no support, no load, no memory). */
   'reader_unavailable',
   'reader_no_text',
   'reader_timeout',
-  /** Over `PDF_MAX_BYTES`. */
   'pdf_too_large',
   'pdf_too_many_pages',
-  /** Asks for a password or is encrypted. */
   'pdf_locked',
   'pdf_damaged',
-  /** No text and no picture to read. */
   'pdf_empty',
-  /** A PDF with photos, or two PDFs. */
   'pdf_mixed',
   'unknown',
 ] as const;
 
 export type ScanFailureKind = (typeof SCAN_FAILURE_KINDS)[number];
 
-/** Why a scan did not give a draft. Only the server limits carry data. */
 export type ScanFailure =
   | { kind: 'quota'; retryAfterSeconds: number | null; limit: number | null }
   | { kind: 'busy'; retryAfterSeconds: number | null }
   | { kind: Exclude<ScanFailureKind, 'quota' | 'busy'> };
 
-/** The reason code of a failed server job. */
 const REASON_FAILURES = {
   timeout: 'timeout',
   bad_output: 'bad_output',
@@ -76,7 +65,6 @@ const REASON_FAILURES = {
   internal: 'runtime_unavailable',
 } as const satisfies Record<ScanFailureReason, ScanFailureKind>;
 
-/** The code of an image that the attachment pipeline refused. */
 const IMAGE_FAILURES = {
   'too-large': 'too_large',
   dimensions: 'too_large',
@@ -92,10 +80,9 @@ const IMAGE_FAILURES = {
   'pdf-damaged': 'not_image',
 } as const satisfies Record<ImageError['code'], ScanFailureKind>;
 
-/** By the error code of a refused call (`other` for any other code). */
 type ByCode = { other: ScanFailureKind } & Partial<Record<string, ScanFailureKind>>;
 
-/** The HTTP status of a refused call to the scan routes. Any other 5xx: the runtime is down. */
+/** Any other 5xx: the runtime is down. */
 const STATUS_FAILURES: Partial<Record<number, ScanFailureKind | ByCode>> = {
   401: 'access',
   403: 'access',
@@ -127,10 +114,7 @@ function statusKind(error: ApiError): ScanFailureKind {
   return entry[error.code] ?? entry.other;
 }
 
-/**
- * The failure of a refused or lost call to the scan routes. `limit` is the scans a group may make
- * in a day (from the status answer), for the quota text.
- */
+/** `limit`: the scans a group may make in a day, for the quota text. */
 export function failureFromApiError(error: unknown, limit: number | null = null): ScanFailure {
   if (error instanceof ImageError) return failureFromImageError(error);
   if (!(error instanceof ApiError) || error.kind === 'response') return { kind: 'unknown' };

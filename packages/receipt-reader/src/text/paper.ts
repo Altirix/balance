@@ -66,31 +66,20 @@ export interface EdgeLine {
 export interface PaperEdges {
   readonly left: EdgeLine;
   readonly right: EdgeLine;
-  /** First and last pixel row with paper (included, excluded). */
   readonly y0: number;
   readonly y1: number;
 }
 
-/** The side of a cell of the paper map, in pixels. */
 const EDGE_CELL = 16;
-/** A cell is paper when this share of its pixels is bright in all channels. */
 const EDGE_PERCENTILE = 0.8;
-/** A run of paper cells may hold this many cells that are not paper (print, a speck). */
 const RUN_GAP_CELLS = 1;
-/** A row of cells counts when its run is at least this share of the picture width. */
 const MIN_RUN_SHARE = 0.12;
-/** The paper must be seen on at least this many rows of cells. */
 const MIN_EDGE_ROWS = 6;
-/** Rounds of the robust line fit. */
 const FIT_ROUNDS = 4;
-/** Points further than this many robust deviations from the line are dropped. */
 const FIT_DEVIATIONS = 2.5;
-/** The cell of the light and shade map, in pixels. */
 const BALANCE_CELL = 32;
-/** The paper colour of a cell is this percentile of each channel. */
 const BALANCE_PERCENTILE = 0.9;
 
-/** Least squares line `x = a + b * y` through weighted points. Null when degenerate. */
 function fitLine(ys: readonly number[], xs: readonly number[]): EdgeLine | null {
   const n = ys.length;
   if (n < 2) return null;
@@ -121,11 +110,6 @@ function median(values: readonly number[]): number {
   return s.length % 2 === 1 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
 }
 
-/**
- * A line through points with outliers: least squares, then the points far from the line (more
- * than `FIT_DEVIATIONS` robust deviations, and more than `floor` pixels) are dropped, a few
- * rounds. Exported for the tests.
- */
 function robustLine(ys: readonly number[], xs: readonly number[], floor: number): EdgeLine | null {
   let keepY = [...ys];
   let keepX = [...xs];
@@ -152,11 +136,8 @@ function robustLine(ys: readonly number[], xs: readonly number[], floor: number)
 }
 
 /**
- * The left and right edges of the receipt paper in RGBA pixels, as two straight lines, or null
- * when no paper is seen. White paper is bright in all three channels; a wooden table, skin and
- * coloured cloth are dark in at least one. Each cell of a coarse map gets the 80th percentile of
- * the smallest channel of its pixels (the paper between the letters), an Otsu threshold splits
- * paper from the rest, and in each row of cells the longest run of paper gives two edge points.
+ * The left and right edges of the receipt paper in RGBA pixels, as two straight lines, or null when
+ * no paper is seen.
  */
 export function findPaperEdges(
   rgba: ArrayLike<number>,
@@ -196,14 +177,12 @@ interface CellGrid {
   readonly cols: number;
   readonly rows: number;
   readonly cell: number;
-  /** The percentile of its samples that each cell gets. */
   readonly percentile: number;
 }
 
 /**
  * Each cell of a coarse map: the percentile of the smallest channel of its pixels (every second
- * pixel on each axis). White paper is bright in all three channels, so this is the paper between
- * the letters.
+ * pixel on each axis).
  */
 export function cellLevels(rgba: ArrayLike<number>, width: number, grid: CellGrid): Float64Array {
   const { cols, rows, cell, percentile } = grid;
@@ -225,10 +204,6 @@ export function cellLevels(rgba: ArrayLike<number>, width: number, grid: CellGri
   return level;
 }
 
-/**
- * The longest run of paper cells in a row of `cols`, with gaps of up to `RUN_GAP_CELLS` inside
- * it; its first and last cell, or null when the row has no paper.
- */
 function longestRun(
   paper: (cx: number) => boolean,
   cols: number,
@@ -248,16 +223,12 @@ function longestRun(
 
 /** Options of `balancedGrey`. */
 export interface BalancedGreyOptions {
-  /** Remove ball pen strokes (blue). Default true. */
   readonly removeInk?: boolean;
-  /** How much bluer than red (after the white balance, 0 to 1) a pen pixel is. */
   readonly inkBlue?: number;
 }
 
-/** Default of `BalancedGreyOptions.inkBlue`. */
 const INK_BLUE = 0.05;
 
-/** The paper colour of each channel on a coarse grid (90th percentile of each cell). */
 function paperColour(
   rgba: ArrayLike<number>,
   width: number,
@@ -297,7 +268,6 @@ function paperColour(
   return { cols, rows, level };
 }
 
-/** A coarse map read between its cells (bilinear), for each pixel of one row. */
 function mapRow(
   map: { cols: number; rows: number; level: Float64Array },
   cell: number,
@@ -325,10 +295,9 @@ function mapRow(
 
 /**
  * Grey from RGBA pixels with the light and shade evened out per channel (each channel divided by
- * the paper colour around the pixel, so the paper is white everywhere and the print dark), and
- * the strokes of a ball pen removed: a pixel darker than the paper whose blue, after the white
- * balance, is more than `inkBlue` above its red becomes paper. Thermal print is neutral or warm,
- * so it stays.
+ * the paper colour around the pixel, so the paper is white everywhere and the print dark), and the
+ * strokes of a ball pen removed: a pixel darker than the paper whose blue, after the white balance,
+ * is more than `inkBlue` above its red becomes paper.
  */
 export function balancedGrey(
   rgba: ArrayLike<number>,
@@ -364,17 +333,9 @@ export function balancedGrey(
   return { width, height, data };
 }
 
-/** Grey at or under this (0 to 255) is print, never pen: thermal print is darker than ink. */
 const PRINT_DARK = 70;
-/** Grey over this is paper. */
 const PAPER_LIGHT = 235;
 
-/**
- * Removes pen strokes in place. A pixel is surely pen when its blue is `inkBlue` above its red;
- * the stroke grows from there into neighbours whose blue is at least half that (the soft edge
- * of the stroke, blurred by the photo's colour compression). Very dark pixels are print and stay.
- * The pen pixels become paper.
- */
 function removePen(
   data: Uint8Array,
   blue: Int8Array,
@@ -403,7 +364,6 @@ function removePen(
   for (let k = 0; k < data.length; k += 1) if (mark[k] === 1) data[k] = 255;
 }
 
-/** Marks the unmarked neighbours of pixel `k` that pass `take`, and puts them on the stack. */
 function markAround(
   k: number,
   mark: Uint8Array,
@@ -426,25 +386,16 @@ function markAround(
 
 /** Options of `rectifyPaper`. */
 export interface RectifyOptions {
-  /** Width of the paper in the result, in pixels. */
   readonly width: number;
-  /** Share of the paper width cut off at each edge (the dark edge of the paper). Default 0.01. */
   readonly inset?: number;
-  /** White border added on each side, in pixels. Default 16. */
   readonly border?: number;
-  /** Most pixels in the result. The width is made smaller to stay under it. */
   readonly maxPixels?: number;
-  /**
-   * How the rows are spaced. 2 (default): a tilted plane, whose rows shrink with the square of
-   * its width (the projective foreshortening); 1: rows shrink as the width does.
-   */
   readonly power?: 1 | 2;
 }
 
 /** The result of `rectifyPaper`. */
 export interface RectifiedPaper {
   readonly image: GreyImage;
-  /** Scale of the print at the top and at the bottom of the result, against the photo. */
   readonly scaleTop: number;
   readonly scaleBottom: number;
 }
@@ -553,11 +504,6 @@ export function rectifyPaper(
   };
 }
 
-/**
- * The slope of the printed rows (dy/dx, small), by the projection profile: the dark pixels are
- * summed per row after a shear by each candidate slope, and the slope whose row sums vary most
- * (sharp rows of print and clean gaps) wins. Searches `-max..max` in `steps` steps.
- */
 function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
   const { width, height, data } = image;
   // Dark pixels, every second column, for speed.
@@ -596,13 +542,11 @@ function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): numb
   return best;
 }
 
-/** Height of a band for the local row slope, in text-free terms: pixels of the result. */
 const BAND = 240;
 
 /**
- * The slope of the printed rows in each band of rows (`band` pixels high, half overlapping),
- * as one slope for each pixel row, read between the band middles. A receipt that bends or a
- * photo that is not flat has rows that slope differently at the top and at the bottom.
+ * The slope of the printed rows in each band of rows (`band` pixels high, half overlapping), as one
+ * slope for each pixel row, read between the band middles.
  */
 export function rowSlopes(image: GreyImage, band = BAND, max = 0.06): Float64Array {
   const { width, height } = image;

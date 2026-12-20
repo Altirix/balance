@@ -14,11 +14,7 @@ import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 
-/**
- * Receipt part of the expense detail: who had what, the extras, the state of the receipt,
- * what each member owes so far while it is open, and the Assign items button. It renders nothing
- * for an expense that does not use the item split.
- */
+/** Receipt part of the expense detail; nothing for an expense not split by item. */
 export function ReceiptSummary(props: {
   state: ProjectionState;
   record: ExpenseRecord;
@@ -127,21 +123,16 @@ export function ReceiptSummary(props: {
   );
 }
 
-/** The peek handle of a line read from a kept picture, or null. */
 function peekOf(target: PeekTarget | null) {
   if (target === null) return null;
   return (row: RefObject<HTMLLIElement | null>) => <LinePeek target={target} holdTarget={row} />;
 }
 
-/**
- * One saved receipt line. Rows here are not edited, so holding the row itself peeks at where it
- * was read; the handle at the row start is the way for a keyboard and a screen reader.
- */
+/** Rows here are not edited, so holding the row peeks; the handle is the keyboard's way. */
 function ItemRow({
   peek,
   children,
 }: {
-  /** The peek handle, held by the row. Null: the line was not read from a kept picture. */
   peek: ((row: RefObject<HTMLLIElement | null>) => ReactNode) | null;
   children: ReactNode;
 }) {

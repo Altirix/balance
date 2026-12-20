@@ -13,11 +13,7 @@ import type { OcrPage, ReceiptTextOptions, ReceiptTextResult, ReceiptTextWarning
 
 /**
  * Reads a receipt from OCR text (D33). `input` is an OCR page (lines with an optional confidence
- * and box) or plain text (split on line breaks). Returns the draft in the shape of the server
- * scan draft, warnings, a confidence summary, and the input lines of each item.
- *
- * Throws ReceiptError `RECEIPT_CURRENCY_UNKNOWN` only for an unknown `options.currency`: that is
- * a bug of the caller, not bad text. Any text, of any length, gives a result.
+ * and box) or plain text (split on line breaks).
  */
 export function parseReceiptText(
   input: OcrPage | string,

@@ -17,31 +17,20 @@ import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState }
 /** A reading, handed to the expense form: the draft opens on Items with no one on the lines. */
 export interface ScanHandOff {
   draft: ExpenseDraft;
-  /** Currency of the receipt, the currency of the expense. */
   currency: string;
-  /** Total printed on the receipt in minor units, or null when none was read. */
   printedTotal: number | null;
-  /**
-   * The review line each draft line came from, by `ItemLineDraft.id` (of the part, for a combined
-   * line), so the reader's flags of a line follow it into the form. A line made from no single
-   * review line has no entry.
-   */
+  /** The review line of each draft line (of the part, for a combined line), so flags follow it. */
   lineKeys: Record<string, string>;
-  /** What the save keeps of the photos: the switches of the receipt card. */
   keep: KeepChoices;
-  /** Copied runs the person kept with "Keep both" (`DuplicateGroup.id`): not flagged again. */
+  /** Copied runs kept with "Keep both" (`DuplicateGroup.id`): not flagged again. */
   keptCopies?: string[];
 }
 
-/** "Keep the scanned lines", "Keep the whole redacted receipt", "Keep the original photos". */
 export type KeepChoices = Pick<ReviewState, 'keepPicture' | 'keepWhole' | 'keepOriginals'>;
 
 /**
- * The expense form's draft of a reading (Scan into Items): the title, date, category and payer of
- * the review, and its lines on the Items split with no one on them. When every field of the review
- * reads, core makes the lines exactly as a save would (coupons, quantities, tax codes, service);
- * otherwise each line keeps its text, so the person fixes it in the form. The same item read on
- * several places becomes one line (scan/combine); each place keeps its review line in `lineKeys`.
+ * The expense form's draft of a reading, its lines on the Items split with no one on them. When
+ * every field reads, core makes the lines as a save would; otherwise each line keeps its text.
  */
 export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff {
   const evaluation = evaluateReview(state, ctx);
@@ -77,7 +66,6 @@ export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff
   };
 }
 
-/** The Items of a review whose fields do not all read: each line and amount as typed. */
 function textItems(state: ReviewState): SplitDraft['items'] {
   return {
     lines: state.lines.map((line) => ({
@@ -91,17 +79,13 @@ function textItems(state: ReviewState): SplitDraft['items'] {
     tax: state.tax,
     taxIncluded: state.taxIncluded,
     tip: state.tip,
-    // The reading's service charge is the form's one fee, unnamed.
     fees: hasServiceCharge(state.service, state.currency)
       ? [{ id: newId(), name: '', amount: state.service, split: state.serviceSplit }]
       : [],
   };
 }
 
-/**
- * Pairs the draft lines with the review lines in order. Core folds discount lines into the
- * receipt discount, so the pairing holds only while both lists are as long; else it is empty.
- */
+/** Pairs the draft lines with the review lines in order (core folds discount lines away). */
 function lineKeysOf(
   review: readonly ReviewLine[],
   lines: readonly ItemLineDraft[],
@@ -116,19 +100,12 @@ function lineKeysOf(
   );
 }
 
-/*
- * The total check of a reading in the form: the printed total against what the items add up to
- * (`receiptTotal` of the form's split evaluation, null while a line does not read). A gap offers
- * two fixes: a line for the difference, so the items reach the printed total, or the sum of the
- * items as the amount, which sets the printed total aside.
- */
-
-/** How the items stand against the printed total; `even` when either is unknown. */
+/** The printed total against what the items add up to; `even` when either is unknown. */
 export function printedTotalGap(form: ScanHandOff, receiptTotal: number | null): ItemsGap {
   return itemsGap(form.printedTotal, receiptTotal);
 }
 
-/** Adds a line named `name` for the difference, negative when the items are over the total. */
+/** Adds a line for the difference, negative when the items are over the total. */
 export function addDifferenceLine(
   form: ScanHandOff,
   receiptTotal: number | null,
@@ -150,7 +127,6 @@ export function addDifferenceLine(
   };
 }
 
-/** Takes the sum of the items as the amount and sets the printed total aside. */
 export function itemsSumAsAmount(form: ScanHandOff, receiptTotal: number | null): ScanHandOff {
   if (receiptTotal === null) return form;
   return {

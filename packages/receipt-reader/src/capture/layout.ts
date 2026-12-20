@@ -1,17 +1,11 @@
 import { at } from '@balance/core';
 /*
- * Where each photo of a receipt goes in the joined preview (02 Architecture 13.3). Pure. The
- * preview is for the member only: it places the photos one under another by the travel that the
- * camera measured, with no blending. The reader still reads each photo on its own.
+ * Where each photo of a receipt goes in the joined preview (02 Architecture 13.3).
  */
 
 /** One photo of the preview: its height in the preview, and how far it is below the one before. */
 export interface PreviewPiece {
   readonly height: number;
-  /**
-   * Travel from the photo before, as a share of that photo's height, or null when it was not
-   * measured (a photo taken by hand after the overlap was lost).
-   */
   readonly advance: number | null;
 }
 

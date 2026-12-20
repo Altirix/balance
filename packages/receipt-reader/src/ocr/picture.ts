@@ -26,8 +26,7 @@ export function rgbFromRgba(rgba: ArrayLike<number>, width: number, height: numb
 
 /**
  * Adds the bilinear sample at (x, y), the edges clamped, of every channel to `acc` (one entry per
- * channel). The four neighbours and their weights are worked out once for all channels: the
- * detector input and the recogniser strips call this for every pixel they make.
+ * channel).
  */
 export function addBilinear(pic: OcrPicture, x: number, y: number, acc: Float64Array): void {
   const { width, height, channels, data } = pic;

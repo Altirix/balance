@@ -3,30 +3,18 @@ import { TrashIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { ReceiptViewer, type ViewerLine } from '../receipt-pictures/ReceiptViewer';
-import type { ReviewPictures } from './scan-flow';
-import { useScanScreen } from './scan-screen';
+import { type ReviewPictures, useScanScreen } from './scan-screen';
 import { ScanPhotosSheet } from './ScanPhotosSheet';
 
-/** "Clear all": how many items go, and what they add up to. */
-export interface Clearing {
-  count: number;
-  total: number | null;
-  currency: string;
-}
-
-/**
- * The sheets over the Scanned receipt, when open: the Photos sheet, what the reader sees (a tap
- * on the receipt or a photo), and "Clear the scanned receipt?" (board ScanItemsClear). A tap on
- * a line of the receipt opens its item.
- */
+/** The Photos sheet, what the reader sees, and "Clear the scanned receipt?" (ScanItemsClear). */
 export function ScannedSheets(props: {
   viewer: ReviewPictures['viewer'];
-  /** What the reader sees, open at this photo; null when closed. */
+  /** Open at this photo; null when closed. */
   viewerAt: number | null;
   setViewerAt: (at: number | null) => void;
   lines: ViewerLine[];
-  /** The "Clear all" ask, or null when it is closed. */
-  clearing: Clearing | null;
+  /** How many items "Clear all" removes, and their total; null when closed. */
+  clearing: { count: number; total: number | null; currency: string } | null;
   setClearing: (open: boolean) => void;
   setOpenId: (id: string) => void;
 }) {

@@ -2,13 +2,8 @@ import type { CompareField, CompareTotalsField } from '@balance/receipt-reader';
 import type { ScanDraft, ScanDraftItem } from '@balance/schema';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
-import { totalsValue } from './compare-format';
 
-/*
- * Small parts that the compare view and the marks of the review share: a line of one reading with
- * its differing fields marked, and the totals of the two readings side by side. A difference is
- * shown with an icon and its name, never by colour alone.
- */
+// A difference shows with an icon and its name, never by colour alone.
 
 function Piece({
   field,
@@ -35,7 +30,6 @@ function Piece({
   );
 }
 
-/** One reading of a line, short: name, price, quantity, code, coupon. Differing fields are marked. */
 export function ReadingText({
   item,
   fields,
@@ -75,7 +69,6 @@ export function ReadingText({
   );
 }
 
-/** The parts of the totals block that differ, one row each, the device reading beside the server's. */
 export function TotalsTable({
   device,
   server,
@@ -113,4 +106,42 @@ export function TotalsTable({
       </tbody>
     </table>
   );
+}
+
+function totalsValue(draft: ScanDraft, field: CompareTotalsField): string {
+  const c = t.scan.compare;
+  const money = (n: number | null | undefined) =>
+    n === null || n === undefined ? t.common.none : formatAmount(n, draft.currency);
+  switch (field) {
+    case 'currency':
+      return draft.currency;
+    case 'tax':
+      return money(draft.tax_minor);
+    case 'tax_included':
+      return draft.tax_included === true ? c.yes : c.no;
+    case 'service':
+      return money(draft.service_minor ?? 0);
+    case 'tip':
+      return money(draft.tip_minor);
+    case 'discount':
+      return money(draft.discount_minor);
+    case 'total':
+      return money(draft.total_minor);
+    case 'item_count':
+      return draft.item_count === undefined ? t.common.none : String(draft.item_count);
+    case 'savings':
+      return draft.savings_minor === undefined ? t.common.none : money(draft.savings_minor);
+    case 'tax_groups': {
+      const groups = draft.tax_groups ?? [];
+      if (groups.length === 0) return t.common.none;
+      return groups
+        .map((g) => {
+          const rate = g.rate === undefined ? '' : ` ${g.rate}%`;
+          const tax =
+            g.tax_minor === undefined ? '' : ` ${formatAmount(g.tax_minor, draft.currency)}`;
+          return `${g.code}${rate}${tax}`;
+        })
+        .join(', ');
+    }
+  }
 }

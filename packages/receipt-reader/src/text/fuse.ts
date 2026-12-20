@@ -6,27 +6,15 @@ import { amountReadings, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
 /*
  * Readings of one photo combined (D33). OCR of a receipt photo in an unusual font misreads a
- * different few characters each time the picture is prepared a little differently (another
- * scale, another threshold). The reader can read the same photo two or three ways and let the
- * readings vote, field by field: the amount, the item number, the name, the code. The same vote
- * joins the two readings of a line that two overlapping photos share (merge.ts). The app reads
- * each photo once, so only the merge uses the vote there. The eval package uses `fuseReadings` to
- * measure readings that vote.
- *
- * The vote never makes up a value: every value it picks was read at least once, and a value
- * that two readings agree on beats one that only one reading has. Each line keeps the runner-up
- * amount as its second reading, for the checks.
- *
- * Pure. Bounded: an alignment of two readings is a table of their lines.
+ * different few characters each time the picture is prepared a little differently (another scale,
+ * another threshold).
  */
 
-/** A line of one reading in a group of readings of the same printed line. */
 interface Member {
   readonly line: LayoutLine;
   readonly reading: number;
 }
 
-/** Similarity of two readings of one photo: a lost minus sign does not part them. */
 function readingSimilarity(a: LayoutLine, b: LayoutLine): number {
   if (a.lineMinor < 0 === b.lineMinor < 0) return lineSimilarity(a, b);
   const flip = (l: LayoutLine): LayoutLine => ({
@@ -38,7 +26,6 @@ function readingSimilarity(a: LayoutLine, b: LayoutLine): number {
   return lineSimilarity(a, flip(b)) - 1;
 }
 
-/** Counts of values; the most counted, ties to the earliest seen with the best weight. */
 function vote<T>(values: readonly { value: T; weight: number }[], same: (a: T, b: T) => boolean) {
   const tally: { value: T; count: number; weight: number }[] = [];
   for (const v of values) {
@@ -53,7 +40,6 @@ function vote<T>(values: readonly { value: T; weight: number }[], same: (a: T, b
   return tally;
 }
 
-/** The votes of one field over the readings that have it, weighted by OCR confidence. */
 function voteField<T extends string | number>(
   lines: readonly LayoutLine[],
   field: (l: LayoutLine) => T | null,
@@ -67,7 +53,6 @@ function voteField<T extends string | number>(
   );
 }
 
-/** The name most like the others (the medoid), ties to the longer one; else `fallback`. */
 function medoidName(lines: readonly LayoutLine[], fallback: string): string {
   const names = lines.map((l) => l.name).filter((n) => key(n) !== '');
   let name = fallback;
@@ -85,9 +70,8 @@ function medoidName(lines: readonly LayoutLine[], fallback: string): string {
 
 /**
  * One line from several readings of it, field by field. The amount: every reading gives its line
- * amount and its quantity times unit price; the value given most often wins, the runner-up is
- * the second reading. The other fields: the value most readings gave, ties to the reading with
- * the higher OCR confidence. A name is the one most like the others.
+ * amount and its quantity times unit price; the value given most often wins, the runner-up is the
+ * second reading.
  */
 export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   const first = lines[0];
@@ -142,10 +126,6 @@ export function voteLines(lines: readonly LayoutLine[]): LayoutLine {
   };
 }
 
-/**
- * Best monotonic pairing of the lines of `a` with the lines of `b` (each pair alike enough).
- * Returns for each line of `b` the index in `a` it pairs with, or -1.
- */
 function pairLines(a: readonly LayoutLine[], b: readonly LayoutLine[]): number[] {
   const n = a.length;
   const m = b.length;
@@ -179,20 +159,11 @@ function pairLines(a: readonly LayoutLine[], b: readonly LayoutLine[]): number[]
 
 /** Options of `fuseReadings`. */
 export interface FuseOptions {
-  /**
-   * With three readings or more, a line that only one reading has is dropped when it has no item
-   * number (noise read as a line). Default true.
-   */
   readonly dropLonely?: boolean;
 }
 
-/** Most combinations of cell readings tried for one column of the tax table. */
 const MAX_COLUMN_TRIES = 64;
 
-/**
- * One value for each cell of a column (each cell's readings, most voted first): the most voted,
- * unless they do not add up to `sum` and exactly one combination of the readings does.
- */
 function settleColumn(
   cells: readonly (readonly number[])[],
   sum: number | null,
@@ -212,7 +183,6 @@ function settleColumn(
   return fits.length === 1 ? at(fits, 0) : top;
 }
 
-/** The field values most readings of the totals block gave. */
 function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
   const pick = (get: (t: LayoutTotals) => number | null): number | null =>
     vote(
@@ -226,7 +196,6 @@ function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
   for (const t of all) {
     for (const g of t.taxGroups) if (g.code !== null && !codes.includes(g.code)) codes.push(g.code);
   }
-  /** The values of a field of each table row, most voted first. */
   const choices = codes.map((code) => {
     const rows = all.flatMap((t) => t.taxGroups.filter((g) => g.code === code));
     const field = (get: (g: LayoutTaxGroup) => number | null): number[] =>
@@ -272,10 +241,9 @@ function voteTotals(all: readonly LayoutTotals[]): LayoutTotals {
 }
 
 /**
- * Combines several readings of one photo (the layout reader's result for each) into one page:
- * the lines are paired across the readings, and each paired line gets the values most readings
- * gave (`voteLines`). With one reading, returns it. Each line keeps the `sourceLines` of its
- * reading with the highest OCR confidence.
+ * Combines several readings of one photo (the layout reader's result for each) into one page: the
+ * lines are paired across the readings, and each paired line gets the values most readings gave
+ * (`voteLines`).
  */
 export function fuseReadings(
   readings: readonly ReceiptLayoutPage[],

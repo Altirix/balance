@@ -1,3 +1,4 @@
+import { inferTaxCodes, scanTaxWarnings } from '@balance/core';
 import type { CompareRow } from '@balance/receipt-reader';
 import { newId, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
@@ -6,56 +7,39 @@ import { partsOf } from './combine';
 import type { CompareSession } from './compare';
 import { copyRuns, type DuplicateGroup } from './duplicates';
 import { printedTotalGap, type ScanHandOff } from './hand-off';
-import { scanLineFields, type ReviewLine, type ReviewState } from './review';
-import { formTaxChecks } from './tax-checks';
+import { LIVE_TAX_WARNINGS, scanLineFields, type ReviewLine, type ReviewState } from './review';
 
-/*
- * Why a line of a reading needs a look, in the form (Scan into Items, board ScanItemsFlags): each
- * reason has its own colour, and tapping the line shows what each reader found. The device
- * reader (OCR) is side `a` of a compare, the server reader (LLM) side `b`. Lines are found by
- * `ItemLineDraft.id` of the place (a part of a combined line has its own); `flagsOfLine` gathers
- * the flags of every place of a line.
- */
+// Why a line of a reading needs a look, in the form (board ScanItemsFlags). The device reader is
+// side `a` of a compare, the server reader side `b`. Flags are by `ItemLineDraft.id` of the place.
 
 export type Reader = 'device' | 'server';
 
-/** What one reader found on a line, as the form's fields hold it. */
 export interface ReadValue {
   name: string;
   price: string;
-  /** Units on the line, 1 when none was printed. */
   quantity: number;
 }
 
 export type LineFlag =
-  /** The items do not reach the printed total and this line may be why; `guess` would fix it. */
+  /** The items miss the printed total and this line may be why; `guess` would fix it. */
   | { reason: 'total'; guess: string }
-  /** A reader could not read the line clearly. */
   | { reason: 'unsure' }
-  /** The line looks like a second copy of an earlier one (a long receipt read twice). */
   | { reason: 'twice'; run: DuplicateGroup }
-  /** The two readers read the line differently. */
   | { reason: 'differ'; reads: Record<Reader, ReadValue> }
-  /** Only one reader found the line. */
   | { reason: 'only'; reader: Reader; value: ReadValue }
-  /** The tax table does not add up, and moving the line to the group `code` fixes it. */
+  /** Moving the line to the tax group `code` makes the tax table add up. */
   | { reason: 'tax'; code: string };
 
-/** A line only one reader found and the form does not have: shown dashed, with Add. */
 export interface GhostLine {
-  /** The compare row of the line, so Add takes it once. */
   rowId: string;
   reader: Reader;
   value: ReadValue;
-  /** The form line it shows under, or null for the top of the list. */
   afterId: string | null;
 }
 
 export interface ScanFlags {
-  /** By `ItemLineDraft.id` (of the place): the reasons of the line. */
   lines: Readonly<Record<string, readonly LineFlag[]>>;
   ghosts: readonly GhostLine[];
-  /** The tax table, item count and savings checks of the lines now (`formTaxChecks`). */
   checks: readonly ScanWarning[];
 }
 
@@ -69,7 +53,6 @@ function readValue(item: ScanDraft['items'][number], currency: string): ReadValu
   return { name: fields.name, price: fields.price, quantity: item.quantity };
 }
 
-/** What each reader found on a row; null for a side that did not find it. */
 function readsOf(row: CompareRow, currency: string): Record<Reader, ReadValue | null> {
   return {
     device: row.a === null ? null : readValue(row.a, currency),
@@ -77,10 +60,6 @@ function readsOf(row: CompareRow, currency: string): Record<Reader, ReadValue | 
   };
 }
 
-/**
- * The flags of the form's lines. `receiptTotal` is what the items add up to now (the form's split
- * evaluation), for the total check. `compare` is the compare of the two readings, when both read.
- */
 export function scanFlags(
   form: ScanHandOff,
   review: ReviewState,
@@ -113,7 +92,6 @@ export function scanFlags(
   return { lines, ghosts: ghostsOf(form, compare, places, rowOf), checks: tax.checks };
 }
 
-/** The flags of one place, from its review line and its compare row. */
 function placeFlags(
   line: ReviewLine | undefined,
   row: CompareRow | undefined,
@@ -139,9 +117,8 @@ function placeFlags(
 }
 
 /**
- * The lines that may be why the items miss the printed total, each with the price that would
- * close the gap. First the lines the readers read differently, where the other reading closes it;
- * when none does, the one line read with doubt, if there is exactly one.
+ * The lines that may be why the items miss the printed total, with the price that closes the gap:
+ * a line read differently whose other reading closes it, else the one line read with doubt.
  */
 function totalSuspects(
   form: ScanHandOff,
@@ -173,7 +150,6 @@ function totalSuspects(
   return [[only.id, text(now + needed)]];
 }
 
-/** The rows only one reader found whose line is in neither the review nor the form. */
 function ghostsOf(
   form: ScanHandOff,
   compare: CompareSession | null,
@@ -195,12 +171,10 @@ function ghostsOf(
   return ghosts;
 }
 
-/** The flags of a line and of each of its places. */
 export function flagsOfLine(flags: ScanFlags, line: ItemLineDraft): LineFlag[] {
   return partsOf(line).flatMap((p) => flags.lines[p.id] ?? []);
 }
 
-/** Puts what one reader found into the line ("Use" under What each reader found). */
 export function useRead(items: ItemsDraft, lineId: string, value: ReadValue): ItemsDraft {
   const patch = {
     name: value.name,
@@ -211,7 +185,6 @@ export function useRead(items: ItemsDraft, lineId: string, value: ReadValue): It
   return { ...items, lines };
 }
 
-/** Adds a ghost line to the form, under the line it showed under. */
 export function addGhost(form: ScanHandOff, ghost: GhostLine): ScanHandOff {
   const id = newId();
   const line: ItemLineDraft = {
@@ -229,4 +202,83 @@ export function addGhost(form: ScanHandOff, ghost: GhostLine): ScanHandOff {
     draft: { ...form.draft, split: { ...form.draft.split, items: { ...items, lines } } },
     lineKeys: { ...form.lineKeys, [id]: `${ROW}${ghost.rowId}` },
   };
+}
+
+interface TaxChecks {
+  checks: ScanWarning[];
+  causes: Record<string, string>;
+}
+
+function scanOf(form: ScanHandOff, review: ReviewState) {
+  const { currency } = form;
+  const minor = (text: string) => {
+    const parsed = parseAmountText(text, currency, { allowNegative: true, emptyIsZero: true });
+    return parsed.ok ? parsed.amount : null;
+  };
+  const { items: draft } = form.draft.split;
+  const prices = draft.lines.map((line) => minor(line.price));
+  const tax = minor(draft.tax);
+  const discount = minor(draft.discount);
+  const tip = minor(draft.tip);
+  if (prices.includes(null) || tax === null || discount === null || tip === null) return null;
+  const lines = draft.lines.filter((_, i) => (prices[i] ?? 0) > 0);
+  const off = prices.reduce<number>((n, p) => n + Math.min(p ?? 0, 0), 0);
+  const items = lines.map((line) => {
+    const price = minor(line.price) ?? 0;
+    return {
+      name: line.name,
+      quantity: line.quantity ?? 1,
+      unit_minor: null,
+      line_minor: price + (line.coupon ?? 0),
+      ...(line.taxCode === undefined ? {} : { tax_code: line.taxCode }),
+      ...(line.coupon === undefined ? {} : { coupon_minor: line.coupon }),
+    };
+  });
+  const amounts = new Map(draft.taxGroups?.map((g) => [g.code, g.amount]));
+  const groups = review.taxGroups.map((g) => ({
+    code: g.code,
+    ...(g.rate === '' ? {} : { rate: g.rate }),
+    ...(g.printedNet === null ? {} : { net_minor: g.printedNet }),
+    ...(amounts.has(g.code) ? { tax_minor: amounts.get(g.code) } : {}),
+  }));
+  const scan: ScanDraft = {
+    currency,
+    items,
+    tax_minor: tax,
+    tax_included: draft.taxIncluded,
+    tip_minor: tip,
+    discount_minor: discount - off,
+    total_minor: form.printedTotal,
+    ...(groups.length === 0 ? {} : { tax_groups: groups }),
+    ...(review.printedItemCount === null ? {} : { item_count: review.printedItemCount }),
+    ...(review.printedSavings === null ? {} : { savings_minor: review.printedSavings }),
+  };
+  return { scan, lines };
+}
+
+const live = (scan: ScanDraft) =>
+  scanTaxWarnings(scan).filter((w) => LIVE_TAX_WARNINGS.includes(w.code));
+
+const groupProblem = (w: ScanWarning) =>
+  w.code === 'tax_group_net_mismatch' || w.code === 'tax_group_empty';
+
+export function formTaxChecks(form: ScanHandOff, review: ReviewState): TaxChecks {
+  const made = scanOf(form, review);
+  if (made === null) return { checks: [], causes: {} };
+  const { scan, lines } = made;
+  const checks = live(scan);
+  if (!checks.some(groupProblem)) return { checks, causes: {} };
+  const groups = scan.tax_groups ?? [];
+  const causes: Record<string, string> = {};
+  scan.items.forEach((item, i) => {
+    const open = scan.items.map((it, k) => (k === i ? { ...it, tax_code: null } : it));
+    const code = inferTaxCodes(open, groups, scan.tax_included === true).codes[i];
+    if (code === null || code === undefined || code === item.tax_code) return;
+    const moved = scan.items.map((it, k) => (k === i ? { ...it, tax_code: code } : it));
+    if (live({ ...scan, items: moved }).some(groupProblem)) return;
+    const line = lines[i];
+    if (line === undefined) return;
+    causes[(partsOf(line)[0] ?? line).id] = code;
+  });
+  return { checks, causes };
 }

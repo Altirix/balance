@@ -1,105 +1,173 @@
-import { RECEIPT_TEXT_EN } from './locale-en';
 import type { ReceiptTextLocale } from './types';
+import { foldWords, withinOneEdit } from './words';
 
 /*
- * Shape of a keyword table. One table file for each language (`locale-<code>.ts`). Adding a
- * language is a data change: a new file, a new value of `ReceiptTextLocale`, and tests.
+ * The keyword tables of the receipt reader (D33, 04 Algorithms 3.10 R5), and their matcher.
  */
 
-/** What a keyword row means. */
 export type RowKeyword =
-  /** Text with an amount that is neither an item nor part of the bill ("Total items 5"). */
-  | 'info'
-  /** Header or footer text such as a VAT number. Never an item. */
-  | 'noise'
-  /** A payment or change row. Not an item. Closes the item list. */
-  | 'payment'
+  | 'info' // text with an amount that is no part of the bill ("Total items 5")
+  | 'noise' // header or footer text such as a VAT number
+  | 'payment' // closes the item list
   | 'subtotal'
-  /** Starts a block of suggested tips, which are not part of the bill. */
-  | 'suggest'
+  | 'suggest' // starts a block of suggested tips, no part of the bill
   | 'tip'
   | 'service'
   | 'tax'
   | 'discount'
-  /** A sum of the discounts above. Ignored when a discount row was already read. */
-  | 'discount_summary'
-  /** A total. The parser keeps the largest one, the last of equals. */
+  | 'discount_summary' // a sum of the discounts above, ignored when a discount row was read
   | 'total'
-  /**
-   * A note about the line above, never an item or part of a name: the end date of an offer on a
-   * bill ("Offer end date: 29th August 2027").
-   */
-  | 'note'
-  /** The account balance before this bill ("Balance brought forward -£49.88"). Not a payment. */
-  | 'balance_open'
-  /** The account balance after this bill ("Balance Credit £24.88"). Not a payment. */
-  | 'balance_close';
+  | 'note' // B3: a note under a bill line ("Offer end date: 29th August 2027")
+  | 'balance_open' // B1: the account balance before the bill, not a payment
+  | 'balance_close'; // B1: the account balance after the bill
 
-/** One rule: the first rule (in table order) with a matching phrase sets the row kind. */
-interface KeywordRule {
-  readonly kind: RowKeyword;
-  /** Phrases in plain lower case, words split by spaces, as printed on receipts. */
-  readonly phrases: readonly string[];
-}
-
-/** The language data of the parser. */
-export interface ReceiptTextLocaleTable {
-  readonly locale: ReceiptTextLocale;
-  /**
-   * Decimal marks that the parser accepts, the preferred one first. The other mark is read as a
-   * thousands separator when it groups 3 digits. A mark that is not listed is never decimal.
-   */
+interface LocaleWords {
   readonly decimalMarks: readonly ('.' | ',')[];
-  /** Ordered keyword rules. */
-  readonly rules: readonly KeywordRule[];
-  /** Words that mark a tax row as included in the prices ("VAT incl."). */
-  readonly includedWords: readonly string[];
-  /** Words of a column header row of the item list ("Qty Description Price"). */
-  readonly columnHeaderWords: readonly string[];
-  /** Words at the start of a modifier row of the item above ("with", "no", "extra"). */
-  readonly modifierWords: readonly string[];
-  /** Header and footer words: a row with one of them never joins an item name. */
-  readonly noiseWords: readonly string[];
-  /** Words after a unit price ("each", "ea"). */
-  readonly eachWords: readonly string[];
-  /** Weight units ("kg", "lb"). */
-  readonly weightUnits: readonly string[];
-  /** Words of the coded item layout reader (layout.ts). */
-  readonly layout: ReceiptLayoutWords;
+  /** R5: the first rule in this order with a phrase in the first 3 words of the label wins. */
+  readonly keywords: readonly (readonly [RowKeyword, string])[];
+  readonly included: string;
+  readonly columnHeader: string;
+  readonly modifier: string;
+  readonly noise: string;
+  readonly each: string;
+  readonly weightUnits: string;
+  /** Card slip rows: one closes the item list and nothing of it is kept (card numbers). */
+  readonly paymentBlock: string;
+  readonly markers: string;
+  readonly itemCount: string;
+  readonly savings: string;
+  readonly coupons: string;
+  /** Two of these, one of `taxWords`, make a tax table header. */
+  readonly taxTableHeader: string;
+  readonly taxWords: string;
+  readonly exclWords: string;
 }
 
-/**
- * Phrases of the coded item layout (layout.ts): receipts that print a tax code after each line
- * amount, often with an item number row under the name. Phrases are matched on folded words
- * (as the keyword rules). A leading `^` anchors a phrase at the first word of the row.
- */
-export interface ReceiptLayoutWords {
-  /**
-   * Phrases of the card slip. A row with one closes the item list, and nothing of it is kept
-   * (it may hold card, merchant, or terminal numbers).
-   */
-  readonly paymentBlock: readonly string[];
-  /** Marker rows printed between items ("bottom of basket"). Never an item, never a name. */
-  readonly markers: readonly string[];
-  /** The printed count of items ("items sold"). */
-  readonly itemCount: readonly string[];
-  /** The printed savings ("savings", "you saved"). */
-  readonly savings: readonly string[];
-  /** The coupon count word after the savings ("11 coupons"). */
-  readonly coupons: readonly string[];
-  /** Words of a tax table header ("VAT code", "Excl VAT"). Two are needed, one of `taxWords`. */
-  readonly taxTableHeader: readonly string[];
-  /** Words that name the tax ("vat", "tax"). */
-  readonly taxWords: readonly string[];
-  /** Words of a total that excludes the tax ("excl", "net", "subtotal"). */
-  readonly exclWords: readonly string[];
-}
-
-const TABLES: Readonly<Record<ReceiptTextLocale, ReceiptTextLocaleTable>> = {
-  en: RECEIPT_TEXT_EN,
+const EN: LocaleWords = {
+  decimalMarks: ['.', ','],
+  keywords: [
+    [
+      'info',
+      'total items, total item, items sold, item count, number of items, no of items, total savings, total saving, total saved, you saved, you save, your savings, points, rewards',
+    ],
+    [
+      'noise',
+      'vat no, vat number, vat reg, gst no, gst reg, tax id, tax no, abn, tel, phone, auth, terminal, merchant',
+    ],
+    ['total', 'total incl, total inc, total including, total to pay, balance due'],
+    // B1: balances come before the payment words: "Balance Credit £24.88" is no card payment.
+    [
+      'balance_open',
+      'balance brought forward, brought forward, previous balance, opening balance, balance from last bill, balance from your last bill',
+    ],
+    [
+      'balance_close',
+      'balance carried forward, carried forward, closing balance, new balance, account balance, your balance, ^balance',
+    ],
+    ['note', 'offer end date, offer ends, offer end, valid until, credit goes towards'],
+    [
+      'payment',
+      'amount tendered, tendered, ^cash, ^change, ^card, card payment, credit card, debit card, gift card, visa, mastercard, master card, amex, american express, maestro, debit, credit, contactless, eftpos, apple pay, google pay, ^paid, amount paid, payment',
+    ],
+    ['subtotal', 'subtotal, sub total, total before tax, total excl, net total'],
+    ['suggest', 'suggested, tip guide, gratuity guide, tip suggestions'],
+    ['tip', 'tip, tips, gratuity, gratuities'],
+    // D2: fees of delivery and booking apps are shared like a service charge.
+    [
+      'service',
+      'service charge, service, svc chg, svc, serv chg, delivery fee, delivery charge, marketplace fee, booking fee, small order fee, platform fee, packaging fee',
+    ],
+    ['tax', 'sales tax, tax, taxes, vat, gst, hst, pst, qst'],
+    ['discount_summary', 'total discount, total discounts, discount total, discounts total'],
+    [
+      'discount',
+      'discount, discounts, ^disc, coupon, savings, saving, promo, voucher, reduction, markdown, promotion, promotions, price cut',
+    ],
+    ['total', 'grand total, total, total due, amount due, to pay, amount payable, total amount'],
+  ],
+  included: 'incl, inc, included, including',
+  columnHeader:
+    'qty, detail, details, quantity, description, item, items, price, amount, each, unit, total',
+  modifier: 'with, w, no, add, extra, without, sub, side',
+  noise:
+    'tel, phone, fax, www, http, https, com, street, st, road, rd, ave, avenue, date, time, table, server, cashier, till, store, receipt, invoice, order, check, guests, covers, thank, thanks, welcome, visit, reg, ref, auth, terminal, merchant',
+  each: 'each, ea',
+  weightUnits: 'kg, lb, lbs, g',
+  paymentBlock:
+    'approved, declined, approval code, auth code, authorisation code, authorization code, merchant id, merchant, terminal id, tran id, transaction id, ^aid, ^pan, no cvm, cvm, please keep, card number, expiry, pin verified',
+  markers:
+    'start of retrieval, end of retrieval, retrieval number, bottom of basket, bob count, items in basket',
+  // `number items`: the reader may drop the short `of` (`TOTAL NUMBER ITEMS`).
+  itemCount: 'items sold, number of items, number items, item count, total items, no of items',
+  savings: 'savings, saving, you saved, total saved, you save, total discount, total discounts',
+  coupons: 'coupon, coupons',
+  taxTableHeader: 'vat, tax, code, rate, net, gross, excl, incl, amount',
+  taxWords: 'vat, tax, gst',
+  // `EXC` and `EX` as Costco prints them (`TOTAL(EXC.VAT`, `TOTAL EX VAT`).
+  exclWords: 'excl, exc, ex, exclusive, excluding, net, subtotal, sub',
 };
 
-/** The table of a locale. An unknown value falls back to English. */
-export function localeTable(locale: ReceiptTextLocale): ReceiptTextLocaleTable {
-  return Object.prototype.hasOwnProperty.call(TABLES, locale) ? TABLES[locale] : TABLES.en;
+export interface Phrase {
+  readonly words: readonly string[];
+  readonly anchored: boolean;
 }
+
+const list = (text: string): string[] => text.split(', ');
+const phrases = (text: string): Phrase[] =>
+  list(text).map((p) => ({ words: foldWords(p.replace('^', '')), anchored: p.startsWith('^') }));
+const folded = (text: string): Set<string> => new Set(list(text).flatMap(foldWords));
+
+function lexicon(words: LocaleWords) {
+  return {
+    marks: words.decimalMarks,
+    keywords: words.keywords.flatMap(([kind, text]) => phrases(text).map((p) => ({ ...p, kind }))),
+    included: new Set(list(words.included)),
+    columnHeader: new Set(list(words.columnHeader)),
+    modifier: new Set(list(words.modifier)),
+    noise: new Set(list(words.noise)),
+    each: new Set(list(words.each)),
+    weightUnits: list(words.weightUnits),
+    paymentBlock: phrases(words.paymentBlock),
+    markers: phrases(words.markers),
+    itemCount: phrases(words.itemCount),
+    savings: phrases(words.savings),
+    coupons: phrases(words.coupons),
+    taxTableHeader: folded(words.taxTableHeader),
+    taxWords: folded(words.taxWords),
+    exclWords: folded(words.exclWords),
+  };
+}
+
+export type Lexicon = ReturnType<typeof lexicon>;
+
+/** What reading a row needs: the decimals of the currency and the words of the locale. */
+export interface RowContext {
+  readonly exponent: number;
+  readonly lex: Lexicon;
+}
+
+const LEXICONS: Readonly<Record<ReceiptTextLocale, Lexicon>> = { en: lexicon(EN) };
+
+/** The table of a locale. An unknown value falls back to English. */
+export function lexiconOf(locale: ReceiptTextLocale): Lexicon {
+  return Object.prototype.hasOwnProperty.call(LEXICONS, locale) ? LEXICONS[locale] : LEXICONS.en;
+}
+
+const wordMatches = (keyword: string, word: string): boolean =>
+  keyword === word || (keyword.length >= 6 && word.length >= 6 && withinOneEdit(keyword, word));
+
+/** True when the phrase starts at a word up to `lastStart`. */
+function phraseAt(folded: readonly string[], phrase: Phrase, lastStart: number): boolean {
+  const last = phrase.anchored ? 0 : lastStart;
+  for (let at = 0; at <= last && at + phrase.words.length <= folded.length; at += 1) {
+    if (phrase.words.every((word, k) => wordMatches(word, folded[at + k] ?? ''))) return true;
+  }
+  return false;
+}
+
+export const hasPhrase = (folded: readonly string[], list: readonly Phrase[]): boolean =>
+  list.some((p) => phraseAt(folded, p, folded.length - p.words.length));
+
+/** R5: the first keyword rule with a phrase in the first 3 words of the label, or null. */
+export const matchKeyword = (folded: readonly string[], lex: Lexicon): RowKeyword | null =>
+  lex.keywords.find((p) => phraseAt(folded, p, 2))?.kind ?? null;

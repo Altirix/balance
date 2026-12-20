@@ -1,11 +1,10 @@
 import type { ScanFailure } from '../failure';
-import { decodeWithCanvas, type PreparedPhoto } from '../stitch/read-page';
+import type { PreparedPhoto } from '../stitch/read-page';
 import type { PhotoList, PhotoRead } from '../stitch/photos';
 import type { StitchPieces } from '../stitch/draft';
-import { rgbaPng } from '../canvas';
+import { decodeWithCanvas, rgbaPng } from '../canvas';
 import { browserPdf } from './lib';
-import { readPdf, type PdfDeps } from './read';
-import { splitTallFile, type TallDeps } from './tall';
+import { readPdf, splitTallFile, type PdfDeps, type TallDeps } from './read';
 
 type PickedPlan =
   | { kind: 'photos' }
@@ -13,14 +12,12 @@ type PickedPlan =
   | { kind: 'cancelled' }
   | {
       kind: 'pieces';
-      /** The parts as a photo list: text pages come already read. */
       list: PhotoList;
       pieces: StitchPieces;
-      /** The rendering of each text page, by its file, for the viewer and the kept picture. */
       prepared: readonly (readonly [File, PreparedPhoto])[];
     };
 
-/** True for a PDF file. Some pickers give no type: then the name says it. */
+/** Some pickers give no type: then the name says it. */
 export function isPdfFile(file: File): boolean {
   return file.type === 'application/pdf' || (file.type === '' && /\.pdf$/i.test(file.name));
 }
@@ -28,9 +25,8 @@ export function isPdfFile(file: File): boolean {
 const browserTall: TallDeps = { decode: decodeWithCanvas, encode: rgbaPng };
 
 /**
- * What the scan does with the picked files before any photo is read: one PDF becomes its parts,
- * one long screenshot its strips, anything else stays photos. A PDF is never mixed with photos or
- * with another PDF. Never throws.
+ * One PDF becomes its parts, one long screenshot its strips, anything else stays photos. A PDF is
+ * never mixed with photos or with another PDF. Never throws.
  */
 export async function planPicked(
   files: readonly File[],

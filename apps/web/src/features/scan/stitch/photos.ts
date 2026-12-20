@@ -1,25 +1,19 @@
 import type { OcrPage, ReceiptLayoutPage } from '@balance/receipt-reader';
 import type { ScanFailure } from '../failure';
 
-/*
- * The photos of one receipt that the member stitches. They live in memory of the scan
- * screen only: never in storage, never sent anywhere on this path. What a read leaves is text.
- */
+// The photos of one receipt, in memory of the scan screen only. What a read leaves is text.
 
-/** What reading one photo left: its text lines, or why it failed. The picture is not kept in it. */
+/** The picture is not kept in it. */
 export type PhotoRead =
   { kind: 'ok'; ocr: OcrPage; layout: ReceiptLayoutPage } | { kind: 'bad'; failure: ScanFailure };
 
-/** One photo in the list, in the order the member sees it. */
 export interface ScanPhoto {
-  /** Stable key of the list and of its small picture. A retake gives a new one. */
+  /** A retake gives a new one. */
   id: string;
   file: File;
-  /** Null until the photo is read. */
   read: PhotoRead | null;
 }
 
-/** The list and the counter of the next key. */
 export interface PhotoList {
   photos: readonly ScanPhoto[];
   nextId: number;
@@ -27,7 +21,7 @@ export interface PhotoList {
 
 export const emptyPhotoList: PhotoList = { photos: [], nextId: 1 };
 
-/** A list of these files, not read. Files over the cap are left out; `dropped` counts them. */
+/** Files over the cap are left out; `dropped` counts them. */
 export function addPhotos(
   list: PhotoList,
   files: readonly File[],
@@ -46,12 +40,10 @@ export function addPhotos(
   };
 }
 
-/** The list without one photo. */
 export function removePhoto(list: PhotoList, id: string): PhotoList {
   return { ...list, photos: list.photos.filter((p) => p.id !== id) };
 }
 
-/** One photo replaced by a new file in the same place. The new photo is not read. */
 export function retakePhoto(list: PhotoList, id: string, file: File): PhotoList {
   return {
     photos: list.photos.map((p) => (p.id === id ? { id: `p${list.nextId}`, file, read: null } : p)),
@@ -59,7 +51,6 @@ export function retakePhoto(list: PhotoList, id: string, file: File): PhotoList 
   };
 }
 
-/** Keeps what a read left on the photo with this ID. A photo that is gone is ignored. */
 export function withRead(list: PhotoList, id: string, read: PhotoRead): PhotoList {
   return { ...list, photos: list.photos.map((p) => (p.id === id ? { ...p, read } : p)) };
 }

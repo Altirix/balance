@@ -111,12 +111,7 @@ export function choiceOf(choices: MergeChoices, id: string): RowChoice {
   return choices.rows[id] ?? choices.fallback;
 }
 
-/**
- * One draft from per-row choices. Lines come in receipt order. The totals block, the tax table,
- * and the printed counts come from `choices.totals`. The result is validated like any draft:
- * the scan schema, then the receipt draft rules of core. Throws `ReceiptError` when it is not
- * valid (for example no line is left).
- */
+/** One draft from per-row choices. Lines come in receipt order. */
 export function mergeScanDrafts(
   a: ScanDraft,
   b: ScanDraft,

@@ -4,27 +4,19 @@ import { partsOf, withParts } from './combine';
 import type { ScanHandOff } from './hand-off';
 import type { ReviewState } from './review';
 
-/*
- * The duplicate check of a reading. A long receipt read from several photos can list a stretch of
- * lines twice. Core finds runs of two or more lines that repeat an earlier run line for line
- * (`findRepeatedRuns`); one repeated line is not marked, as the same item is often bought twice.
- * The form flags each copy as read twice (scan/flags); nothing is removed without a tap. It works
- * the same for camera photos and photos from the gallery: it looks only at the lines.
- */
+// A long receipt read from several photos can list a stretch of lines twice. Core finds runs of
+// two or more lines that repeat an earlier run; nothing is removed without a tap.
 
-/** A run of lines that looks like a second copy of an earlier run. */
 export interface DuplicateGroup {
-  /** Stable id: the key of the first copied line. */
+  /** The key of the first copied line. */
   readonly id: string;
-  /** Keys of the earlier lines and of their copies, in order. */
   readonly firstKeys: readonly string[];
   readonly copyKeys: readonly string[];
-  /** Positions (1-based) of the first line of each run, for the message. */
+  /** 1-based, for the message. */
   readonly firstAt: number;
   readonly copyAt: number;
 }
 
-/** The runs of the review's lines that repeat an earlier run. */
 function duplicateGroups(state: ReviewState): DuplicateGroup[] {
   const lines = state.lines.map((line, i): RepeatLine => {
     const price = parseAmountText(line.price, state.currency);
@@ -47,31 +39,25 @@ function duplicateGroups(state: ReviewState): DuplicateGroup[] {
 
 /** What removing a copied run changes, for the person to judge which list is right. */
 export interface CopyFacts {
-  /** Items on the list (the sum of quantities), before and after. */
   itemsBefore: number;
   itemsAfter: number;
-  /** What the items add up to, before and after, in minor units. */
   totalBefore: number;
   totalAfter: number;
-  /** The receipt's own figures: the printed item count and total, or null when none was read. */
   printedItems: number | null;
   printedTotal: number | null;
 }
 
-/** The runs of the reading that repeat an earlier run, without those the person kept. */
 export function copyRuns(form: ScanHandOff, review: ReviewState): DuplicateGroup[] {
   const kept = new Set(form.keptCopies);
   return duplicateGroups(review).filter((g) => !kept.has(g.id));
 }
 
-/** The form's places of the copy of `run`. */
 function copyPlaceIds(form: ScanHandOff, run: DuplicateGroup): Set<string> {
   const keys = new Set(run.copyKeys);
   const places = form.draft.split.items.lines.flatMap(partsOf);
   return new Set(places.filter((p) => keys.has(form.lineKeys[p.id] ?? '')).map((p) => p.id));
 }
 
-/** "Remove the copy": the places of the copied run leave the form, and their quantities go. */
 export function removeCopy(form: ScanHandOff, run: DuplicateGroup): ScanHandOff {
   const gone = copyPlaceIds(form, run);
   const { items } = form.draft.split;
@@ -87,16 +73,11 @@ export function removeCopy(form: ScanHandOff, run: DuplicateGroup): ScanHandOff 
   return { ...form, draft: { ...form.draft, split } };
 }
 
-/** "Keep both": the copy stays and is not flagged again. */
 export function keepBoth(form: ScanHandOff, run: DuplicateGroup): ScanHandOff {
   return { ...form, keptCopies: [...(form.keptCopies ?? []), run.id] };
 }
 
-/**
- * The item count and total before and after "Remove the copy". `receiptTotal` is what the items
- * add up to now (the form's split evaluation); the copy's prices come off it. Null while it or a
- * price of the copy does not read.
- */
+/** Count and total before and after "Remove the copy"; null while a price does not read. */
 export function copyFacts(
   form: ScanHandOff,
   review: ReviewState,

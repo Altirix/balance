@@ -6,7 +6,7 @@ import { joinPreview } from '../src/features/scan/camera/preview';
 import { en } from '../src/i18n/en';
 import { usePhotoFile } from '../src/screens/attachments/usePhotoFile';
 import { CameraReview } from '../src/screens/scan/CameraReview';
-import { keyed, textKey } from '../src/screens/scan/keyed';
+import { keyed, textKey } from '../src/screens/scan/scan-screen';
 import { resetAll } from './helpers';
 
 /*

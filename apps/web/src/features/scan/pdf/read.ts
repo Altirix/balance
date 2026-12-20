@@ -1,6 +1,9 @@
 import {
+  blankStrips,
   boxStrips,
+  digitalGrey,
   gapStrips,
+  looksDigital,
   ocrPageFromTextItems,
   paginatedImage,
   pdfPageKind,
@@ -26,19 +29,14 @@ import {
   PDF_MIN_SCALE,
   PDF_RENDER_WIDTH,
   PDF_STRIP_ASPECT,
+  TALL_MAX_STRIPS,
+  TALL_PICTURE_ASPECT,
+  TALL_STRIP_ASPECT,
 } from './constants';
-import { stripFiles, tallPictureStrips, type RgbaPicture, type TallDeps } from './tall';
 
-/*
- * A receipt PDF to the parts the stitch reads. Text pages are read from their own text layer
- * (confidence 100, no OCR); scanned pages are rendered and read like photos. No canvas is larger
- * than `PDF_MAX_STRIP_PIXELS`. A PDF that slides one tall picture across its pages
- * (`paginatedImage`) gives that picture whole, cut at blank rows. The parts follow one another
- * with no overlap. DOM-free: the library and the canvas come in through `PdfDeps` (`lib.ts` in
- * the app, the Node build in the eval package).
- */
+// A receipt PDF to the parts the stitch reads: text pages from their own text layer (no OCR),
+// scanned pages rendered and read like photos, one tall slid picture cut at blank rows. DOM-free.
 
-/** Thrown by `PdfDeps.open` when the library cannot give a document. */
 export class PdfReadError extends Error {
   constructor(readonly code: 'locked' | 'damaged') {
     super(code);
@@ -46,49 +44,37 @@ export class PdfReadError extends Error {
   }
 }
 
-/** One page as the PDF library gives it. */
 export interface PdfPageData {
-  /** Text, size (points, turned by the page's own rotation) and pictures of the page. */
   facts: PdfPageFacts;
   items: readonly PdfTextItem[];
-  /** The page's own rotation (0, 90, 180, 270). */
   rotate: number;
-  /** The view matrix and size in pixels at this scale and clockwise rotation (`PageViewport`). */
   viewport: (
     scale: number,
     rotation: number,
   ) => { transform: PdfMatrix; width: number; height: number };
 }
 
-/** An open PDF. `close` lets the document and its worker memory go. */
+/** `close` lets the document and its worker memory go. */
 export interface PdfDocument {
   readonly pageCount: number;
   page(index: number): Promise<PdfPageData>;
-  /** A PNG of rows `top` to `top + height` of the page's view. The canvas is let go before it returns. */
   render(
     index: number,
     view: { scale: number; rotation: number; top: number; height: number },
   ): Promise<Blob>;
-  /** Pixels of the page's largest picture, or null when the library gives none. */
   picture(index: number): Promise<RgbaPicture | null>;
   close(): Promise<void>;
 }
 
 export interface PdfDeps {
-  /** Opens the bytes; an abort of `signal` stops the library's work at once. */
   open: (bytes: Uint8Array, signal?: AbortSignal) => Promise<PdfDocument>;
-  /** PNG of RGBA pixels: the strips of a slid picture. */
   encode: TallDeps['encode'];
-  /** Height over width of a strip of a slid picture. Default `TALL_STRIP_ASPECT`; for the eval. */
   stripAspect?: number;
 }
 
-/** One part of a PDF for the stitch: a picture file, and its lines when they are known. */
 export interface PdfPiece {
   file: File;
-  /** The lines of a text page; null for a picture page, which the stitch reads. */
   read: PhotoRead | null;
-  /** The rendering as the viewer shows it; null for a picture page (the stitch makes it). */
   prepared: PreparedPhoto | null;
 }
 
@@ -103,13 +89,11 @@ interface ReadPdfInput {
   signal: AbortSignal;
 }
 
-/** The scale of a page `width` points wide, so it renders `PDF_RENDER_WIDTH` pixels wide. */
 function renderScale(width: number): number {
   if (!(width > 0)) return PDF_MIN_SCALE;
   return Math.min(PDF_MAX_SCALE, Math.max(PDF_MIN_SCALE, PDF_RENDER_WIDTH / width));
 }
 
-/** Most rows of one strip of a rendering `width` pixels wide. */
 function stripHeight(width: number, aspect: number): number {
   return Math.max(
     1,
@@ -117,10 +101,7 @@ function stripHeight(width: number, aspect: number): number {
   );
 }
 
-/**
- * The lines of one strip of a text page: those whose box centre is in the strip, their boxes
- * moved into the strip.
- */
+/** The lines of one strip of a text page, their boxes moved into the strip. */
 export function stripPage(page: OcrPage, strip: TallStrip): OcrPage {
   const lines: OcrLine[] = [];
   for (const line of page.lines) {
@@ -142,7 +123,6 @@ const fail = (failure: ScanFailure): PdfOutcome => ({ kind: 'failed', failure })
 
 const CANCELLED: PdfOutcome = { kind: 'cancelled' };
 
-/** Opens a receipt PDF and makes its parts. Never throws. */
 export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOutcome> {
   const { file, signal } = input;
   if (file.size > PDF_MAX_BYTES) return fail({ kind: 'pdf_too_large' });
@@ -161,7 +141,6 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
     const image = paginatedImage(pages.map((p) => p.facts))
       ? await imagePieces(doc, pages.length, deps, signal)
       : null;
-    // No picture from the library: the pages are rendered and read one by one.
     return image ?? (await pagePieces(doc, pages, input));
   } catch (error) {
     if (signal.aborted) return CANCELLED;
@@ -172,7 +151,6 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
   }
 }
 
-/** One tall picture split over pages: its strips, or null when the library gives no picture. */
 async function imagePieces(
   doc: PdfDocument,
   count: number,
@@ -195,9 +173,8 @@ async function imagePieces(
 }
 
 /**
- * How a page is cut for rendering. A text page is turned so its main text runs left to right (a
- * sideways slip reads upright) and cut between lines, each strip with its own lines. A scanned
- * page is cut at the strip limit, its strips left for the reader (`ocr` null).
+ * A text page is turned so its main text runs left to right and cut between lines.
+ * A scanned page is cut at the strip limit, its strips left for the reader (`ocr` null).
  */
 function cutPage(
   page: PdfPageData,
@@ -211,8 +188,8 @@ function cutPage(
   const view = page.viewport(scale, rotation);
   const width = Math.round(view.width);
   const most = stripHeight(width, PDF_STRIP_ASPECT);
-  // No more than `PDF_MAX_STRIPS` strips are ever drawn, so the page is planned no further down:
-  // a crafted page box millions of points tall must not make millions of strips (review IP-3).
+  // No more than `PDF_MAX_STRIPS` strips are ever drawn: a crafted page box millions of points
+  // tall must not make millions of strips (review IP-3).
   const height = Math.min(Math.round(view.height), most * PDF_MAX_STRIPS);
   if (!text) {
     const strips = gapStrips(height, most, () => false);
@@ -233,7 +210,6 @@ function cutPage(
   };
 }
 
-/** A rendered strip of a text page, read at once from its own lines. */
 function textRead(
   ocr: OcrPage,
   image: Blob,
@@ -256,10 +232,6 @@ function textRead(
   };
 }
 
-/**
- * The parts of each page, rendered strip by strip: a text page read from its text layer, a
- * scanned page left for the reader, an empty page skipped.
- */
 async function pagePieces(
   doc: PdfDocument,
   pages: readonly PdfPageData[],
@@ -291,4 +263,73 @@ async function pagePieces(
     pieces,
     review: { kind: 'pdf', pages: pages.length, pictured, image: false },
   };
+}
+
+export interface RgbaPicture {
+  readonly rgba: ArrayLike<number>;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Null when it is not tall or does not look digital. `force` skips the digital test (a slid PDF). */
+export function tallPictureStrips(
+  picture: RgbaPicture,
+  force = false,
+  aspect = TALL_STRIP_ASPECT,
+): TallStrip[] | null {
+  const { rgba, width, height } = picture;
+  if (!(width > 0 && height > TALL_PICTURE_ASPECT * width)) return null;
+  if (!force && !looksDigital(rgba, width, height)) return null;
+  const grey = digitalGrey(rgba, width, height, null);
+  const most = Math.max(width * aspect, (height / TALL_MAX_STRIPS) * 1.1);
+  const strips = blankStrips(grey, most);
+  return strips.length > 1 ? strips : null;
+}
+
+/** Transparent pixels put on white. */
+export function cropOnWhite(picture: RgbaPicture, strip: TallStrip): Uint8ClampedArray {
+  const { rgba, width } = picture;
+  const out = new Uint8ClampedArray(width * (strip.y1 - strip.y0) * 4);
+  for (let o = 0, i = strip.y0 * width * 4; o < out.length; o += 4, i += 4) {
+    const a = (rgba[i + 3] ?? 255) / 255;
+    out[o] = Math.round((rgba[i] ?? 0) * a + 255 * (1 - a));
+    out[o + 1] = Math.round((rgba[i + 1] ?? 0) * a + 255 * (1 - a));
+    out[o + 2] = Math.round((rgba[i + 2] ?? 0) * a + 255 * (1 - a));
+    out[o + 3] = 255;
+  }
+  return out;
+}
+
+export interface TallDeps {
+  decode: (file: Blob) => Promise<RgbaPicture & { release?: () => void }>;
+  encode: (rgba: Uint8ClampedArray, width: number, height: number) => Promise<Blob>;
+}
+
+/** PNG only: a lossy file is not judged digital. Never throws. */
+export async function splitTallFile(file: File, deps: TallDeps): Promise<File[] | null> {
+  if (file.type !== 'image/png') return null;
+  let decoded: (RgbaPicture & { release?: () => void }) | null = null;
+  try {
+    decoded = await deps.decode(file);
+    return await stripFiles(decoded, tallPictureStrips(decoded), deps, 'screenshot');
+  } catch {
+    return null;
+  } finally {
+    decoded?.release?.();
+  }
+}
+
+export async function stripFiles(
+  picture: RgbaPicture,
+  strips: readonly TallStrip[] | null,
+  deps: Pick<TallDeps, 'encode'>,
+  stem: string,
+): Promise<File[] | null> {
+  if (strips === null) return null;
+  const files: File[] = [];
+  for (const [k, strip] of strips.entries()) {
+    const blob = await deps.encode(cropOnWhite(picture, strip), picture.width, strip.y1 - strip.y0);
+    files.push(new File([blob], `${stem}-${k + 1}.png`, { type: 'image/png' }));
+  }
+  return files;
 }
