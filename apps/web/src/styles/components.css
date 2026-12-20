@@ -1142,13 +1142,6 @@ details[open] > summary::after {
   --size-nav-space: 0px;
 }
 
-/* The chevron at the end of a whole-row link (D47). */
-.row-chevron {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
 /* A day head in a dated list (Expenses, Activity): the date in accent text, in Maple Mono capitals,
    with an optional total at the end. */
 .day-head {
