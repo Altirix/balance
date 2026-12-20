@@ -408,13 +408,12 @@ describe('Pay screen', () => {
       })
       .save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
-    const energy = await screen.findByRole('button', { name: /^Energy/ });
-    expect(energy).toHaveTextContent(en.common.suggested);
-    // The suggested account comes first, though it was saved second.
-    const rows = within(energy.closest('ul')!).getAllByRole('button');
-    expect(rows[0]).toBe(energy);
-    const main = screen.getByRole('button', { name: /^UK bank transfer/ });
-    expect(main).not.toHaveTextContent(en.common.suggested);
+    // The suggested account has its own section above the others, though it was saved second.
+    const suggested = await screen.findByRole('region', { name: en.common.suggested });
+    const energy = within(suggested).getByRole('button', { name: /^Energy/ });
+    const others = screen.getByRole('region', { name: s.otherWays });
+    expect(within(others).getByRole('button', { name: /^UK bank transfer/ })).toBeInTheDocument();
+    expect(within(suggested).getAllByRole('button')).toEqual([energy]);
     await user.click(energy);
     const sheet = await screen.findByRole('dialog', { name: 'Energy' });
     await user.click(within(sheet).getByRole('button', { name: u.copyRow(u.account) }));
@@ -436,11 +435,14 @@ describe('Pay screen', () => {
       })
       .save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
-    const paypal = await screen.findByRole('link', { name: s.open(p.providers.paypal) });
-    const rows = within(paypal.closest('ul')!).getAllByRole('link');
-    expect(rows[0]).toBe(paypal);
-    expect(paypal).toHaveTextContent(en.common.suggested);
-    expect(rows[1]).not.toHaveTextContent(en.common.suggested);
+    const suggested = await screen.findByRole('region', { name: en.common.suggested });
+    expect(within(suggested).getAllByRole('link')).toEqual([
+      within(suggested).getByRole('link', { name: s.open(p.providers.paypal) }),
+    ]);
+    const others = screen.getByRole('region', { name: s.otherWays });
+    expect(
+      within(others).getByRole('link', { name: s.open(p.providers.monzo) }),
+    ).toBeInTheDocument();
   });
 
   it('shows a notice when the payee has no details, and still lets you mark as paid', async () => {

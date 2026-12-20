@@ -42,95 +42,6 @@
   font-size: var(--text-label);
 }
 
-/* Rows reach 8px past the text column, so the hover tint has room around the avatar. */
-.who__list {
-  margin: var(--space-2) calc(var(--space-2) * -1) 0;
-}
-
-.who__none + .who__list {
-  margin-top: 0;
-}
-
-.who-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 60px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-lg);
-  font: inherit;
-  text-align: start;
-}
-
-.who-row:hover {
-  background: var(--color-accent-tint);
-}
-
-.who-row--add {
-  width: calc(100% + 2 * var(--space-2));
-  margin-inline: calc(var(--space-2) * -1);
-  color: var(--color-text-muted);
-}
-
-.who-row__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.who-row__name {
-  display: block;
-  font-weight: 500;
-  overflow-wrap: break-word;
-}
-
-.who-row__sub {
-  display: block;
-  margin-top: 1px;
-  font-size: var(--text-xs);
-}
-
-.who-row:not(.who-row--add) .who-row__sub {
-  color: var(--color-text-muted);
-}
-
-.who-row__chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--color-text-muted);
-  stroke-width: 2.2;
-}
-
-.who-row__tag {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 26px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-row);
-  background: var(--color-accent-tint);
-  color: var(--color-avatar-3-text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.who-row__add-tile {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border: 1.5px dashed var(--color-border-dashed);
-  border-radius: 50%;
-}
-
-.who-row__add-icon {
-  width: 16px;
-  height: 16px;
-}
-
 /* The add-me card opens in place of the "I'm not listed" row. */
 .add-me {
   margin: var(--space-1) calc(var(--space-2) * -1) 0;
@@ -204,4 +115,8 @@
 
 .add-me__submit {
   flex: 1;
+}
+
+.who__none + .person-list {
+  margin-top: 0;
 }

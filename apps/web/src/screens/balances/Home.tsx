@@ -4,7 +4,7 @@ import { partOnUse } from '../../app/lazy';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BalanceRow } from '../../components/BalanceRow';
-import { Card, Rows } from '../../components/Card';
+import { List, Rows } from '../../components/Card';
 import { GreetingHero } from '../../components/GreetingHero';
 import { HeaderButton } from '../../components/HeaderButton';
 import { ScreenBar, Side } from '../../components/HeaderSlot';
@@ -14,6 +14,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { MainActions } from '../../components/MainActions';
 import { ChildLink } from '../../components/ChildLink';
 import { TabBack } from '../../components/TabBack';
+import { GroupName } from '../../components/GroupName';
 import { OtherTransfer, TransferCard, TransferRow } from '../../components/TransferCard';
 import { formatAmount, formatSigned } from '../../components/money';
 import { useIsDemoGroup } from '../../features/demo';
@@ -115,9 +116,7 @@ function HomeBody({ g }: { g: GroupView }) {
     <section aria-labelledby="screen-title" className="balances">
       <ScreenBar>
         <TabBack />
-        <p className="app-brand">
-          <span className="app-brand__name">{group.name}</span>
-        </p>
+        <GroupName name={group.name} />
         {wide ? <p className="page-header__title">{t.common.balances}</p> : null}
         <HeaderButton label={s.shareGroupLink} Icon={LinkIcon} onClick={share} />
       </ScreenBar>
@@ -218,7 +217,7 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
   const state = { owed: s.isOwed, owes: s.owes, settled: s.settled };
   return (
     <>
-      <Card id="balances-title" title={t.common.balances}>
+      <List id="balances-title" title={t.common.balances}>
         <Rows>
           {(big && !all ? ordered.slice(0, SHOWN_ROWS) : ordered).map((row) => (
             <BalanceRow
@@ -233,7 +232,7 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
             />
           ))}
         </Rows>
-      </Card>
+      </List>
       {big ? (
         <button
           type="button"

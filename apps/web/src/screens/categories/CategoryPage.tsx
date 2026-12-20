@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from '../../app/router';
 import type { ProjectionState } from '@balance/core';
 import { categoryById, isSeedCategory, seedSubcategories } from '@balance/schema';
-import { CategoryTile } from '../../components/CategoryTile';
+import { CategoryTile, IconTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { PencilIcon, PlusIcon } from '../../components/icons';
+import { PencilIcon, PlusIcon, WalletIcon } from '../../components/icons';
 import { liveSubcategories, type Who } from '../../features/categories';
 import {
   budgetRowMeta,
@@ -182,6 +182,7 @@ function CategoryDetail({
       <SectionLabel id="category-budget">{p.budgetHeading}</SectionLabel>
       <RowCard labelledBy="category-budget">
         <CatRow
+          lead={<IconTile Icon={WalletIcon} size="sheet" />}
           name={p.monthlyBudget}
           meta={budgetRowMeta(line, budgets.currency)}
           onClick={() => setSheet(true)}
@@ -189,7 +190,7 @@ function CategoryDetail({
       </RowCard>
 
       <SectionLabel id="category-subs">{p.subsHeading}</SectionLabel>
-      <div className="cat-page__card cat-page__card--subs">
+      <div className="plain-list">
         {seeds.length + yours.length === 0 ? null : (
           <ul className="cat-page__rows" aria-labelledby="category-subs">
             {seeds.map((sub) => (

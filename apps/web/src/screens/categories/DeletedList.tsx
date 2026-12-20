@@ -43,7 +43,7 @@ export function DeletedList({
   return (
     <section aria-labelledby="categories-deleted">
       <SectionLabel id="categories-deleted">{p.deletedHeading(rows.length)}</SectionLabel>
-      <ul className="cat-page__card" aria-labelledby="categories-deleted">
+      <ul className="plain-list cat-page__rows" aria-labelledby="categories-deleted">
         {rows.map((row) => (
           <li key={row.id}>
             <div className="cat-page__row" data-faded="true">

@@ -8,9 +8,12 @@ import {
   Card,
   FieldRow as IconFieldRow,
   InfoRow,
+  LinkRow,
+  List,
   NavRow,
   OpenRow,
   PickRow,
+  PlainRows,
   Row,
   Rows,
   SectionLabel,
@@ -18,7 +21,7 @@ import {
   Tabs,
 } from '../../components/Card';
 import { Segments } from '../../components/Segments';
-import { CategoryTile, type TileSize } from '../../components/CategoryTile';
+import { CategoryTile, IconTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
 import { SearchBar } from '../../components/SearchBar';
 import { EmptyState } from '../../components/EmptyState';
@@ -28,6 +31,8 @@ import { FieldProblems, FieldRow } from '../../components/FieldRow';
 import { SheetActions } from '../../components/SheetActions';
 import {
   AlertCircleIcon,
+  ArchiveIcon,
+  BookmarkIcon,
   CalendarIcon,
   CheckIcon,
   ChipCloseIcon,
@@ -42,6 +47,7 @@ import {
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { PersonAddTile, PersonRow } from '../../components/PersonRow';
 import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
@@ -162,6 +168,49 @@ function CardPart() {
   );
 }
 
+function PlainListPart() {
+  return (
+    <Part id="list" title="List: List, PlainRows, IconTile">
+      <State name="Plain rows led by tiles, add row last">
+        <List id="parts-list" title="Presets">
+          <Rows>
+            <LinkRow
+              to="/presets/1"
+              lead={<IconTile Icon={BookmarkIcon} />}
+              label="Everyone equally"
+              sub="Ana 1, Ben 1, Chloe 1"
+              value="Shares"
+            />
+            <LinkRow
+              to="/presets/2"
+              lead={<CategoryTile visual={{ tone: 'blue', icon: 'house' }} />}
+              label="Rent"
+              sub="Monthly · 1st"
+              value="£ 1,200.00"
+            />
+            <li>
+              <AddRow label="New preset" onClick={noop} />
+            </li>
+          </Rows>
+        </List>
+      </State>
+      <State name="Rows with no name above them">
+        <PlainRows>
+          <li>
+            <ActionRow
+              Icon={ArchiveIcon}
+              label="Archive this member"
+              sub="Gone for good"
+              danger
+              onClick={noop}
+            />
+          </li>
+        </PlainRows>
+      </State>
+    </Part>
+  );
+}
+
 function RowsPart() {
   return (
     <Part id="rows" title="Rows: Row, OpenRow, SelectRow, FieldRow, SwitchRow, AddRow">
@@ -219,8 +268,8 @@ function RowsPart() {
 function NavRowsPart() {
   return (
     <Part id="nav-rows" title="Icon rows: NavRow, ActionRow, InfoRow, PickRow">
-      <State name="Icon rows (no dividers)">
-        <Card id="parts-navrows" title="Group">
+      <State name="Icon rows in a list">
+        <List id="parts-navrows" title="Group">
           <Rows>
             <li>
               <NavRow
@@ -264,7 +313,7 @@ function NavRowsPart() {
               </IconFieldRow>
             </li>
           </Rows>
-        </Card>
+        </List>
       </State>
       <State name="Disabled and danger">
         <Card id="parts-navrows-states" title="States">
@@ -492,6 +541,37 @@ function AvatarsPart() {
             <CategoryTile key={s} visual={FOOD} size={s} />
           ))}
         </div>
+      </State>
+    </Part>
+  );
+}
+
+function PersonRowsPart() {
+  return (
+    <Part id="person-rows" title="People list: PersonRow">
+      <State name="PersonRow: a plain list of people (Members, Who are you)">
+        <ul className="person-list">
+          {MEMBERS.slice(0, 2).map((m, i) => (
+            <li key={m}>
+              <PersonRow
+                lead={<MemberAvatar name={m} index={i} />}
+                name={m}
+                sub="Active"
+                tag={i === 0 ? 'This device' : undefined}
+                chevron
+                label={m}
+                onClick={() => undefined}
+              />
+            </li>
+          ))}
+        </ul>
+        <PersonRow
+          add
+          lead={<PersonAddTile />}
+          name="Add a member"
+          label="Add a member"
+          onClick={() => undefined}
+        />
       </State>
     </Part>
   );
@@ -1107,6 +1187,7 @@ function CheckMarkPart() {
 
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
+  list: PlainListPart,
   rows: RowsPart,
   'nav-rows': NavRowsPart,
   tabs: TabsPart,
@@ -1116,6 +1197,7 @@ const PARTS: Record<string, () => ReactNode> = {
   chips: ChipsPart,
   flags: FlagsPart,
   avatars: AvatarsPart,
+  'person-rows': PersonRowsPart,
   fields: FieldsPart,
   'field-block': FieldBlockPart,
   amounts: AmountsPart,

@@ -18,26 +18,13 @@
   margin-top: 0;
 }
 
-.cat-page__card,
 .cat-page__rows {
-  margin: 0;
-  padding: 0;
+  margin-block: 0;
+  padding-block: 0;
   list-style: none;
 }
 
-.cat-page__card {
-  padding: var(--space-1) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.cat-page__card--subs {
-  padding-bottom: var(--space-2);
-}
-
-.cat-page__card li + li .cat-page__row,
-.cat-page__rows li + li .cat-page__row {
+.cat-page__row {
   border-top: 1px solid var(--color-track);
 }
 

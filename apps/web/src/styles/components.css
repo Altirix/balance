@@ -82,6 +82,18 @@ a.app-brand:hover {
   overflow-wrap: break-word;
 }
 
+/* After the group name: arrows that say the name switches group (a link to "Your groups"). */
+.app-brand__switch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+a.app-brand:hover .app-brand__switch {
+  color: var(--color-accent-text);
+}
+
 .app-brand__mark {
   flex: none;
   width: 20px;
