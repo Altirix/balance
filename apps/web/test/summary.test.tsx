@@ -204,7 +204,10 @@ describe('summary screen', () => {
       'href',
       '/expenses',
     );
-    expect(screen.queryByRole('region', { name: s.byCategory })).not.toBeInTheDocument();
+    // By category stays on a single day: the day's spending by category.
+    const categories = screen.getByRole('region', { name: s.byCategory });
+    expect(within(categories).getByText('Pets')).toBeInTheDocument();
+    expect(within(categories).getByText('Trips')).toBeInTheDocument();
     // The path is how you got here: × Jun › the week › the day (gap 98).
     const crumbs = screen.getByRole('navigation', { name: s.crumbs });
     const steps = within(crumbs)

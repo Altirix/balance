@@ -105,7 +105,7 @@
  * as data-nav). Names are set only while a move runs: a named element is its own stacking
  * context, which would trap a sheet drawn inside the page under the tab bar.
  */
-:root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-main {
+:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .app-main {
   view-transition-name: screen;
 }
 
@@ -113,23 +113,19 @@
   view-transition-name: tab-bar;
 }
 
-/* The periods of a swap stay where they are while what is under them changes (the Activity
-   filters do the same, activity.css). */
-:root[data-nav='swap'] .period-control {
-  view-transition-name: swap-controls;
-}
-
 /* A new pick on a wide window changes only the side column. */
 :root[data-nav='side'] .app-side {
   view-transition-name: side;
 }
 
-/* Wide window: the page, and the panel beside it (app/panels.ts). */
-:root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-desk__main {
+/* Wide window: the page, and the panel beside it (app/panels.ts). A swap names neither: it moves
+   each block of the screen on its own (app/screen-move.ts), and the blocks that show the same
+   after it carry the class stays. */
+:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .app-desk__main {
   view-transition-name: desk-page;
 }
 
-:root[data-nav]:not([data-nav='page'], [data-nav='side']) .desk-panel {
+:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .desk-panel {
   view-transition-name: desk-panel;
 }
 
@@ -202,19 +198,20 @@
 }
 
 /*
- * The parts that stay (the same before and after): the tab bar, the controls over a swapped
- * list, the page when it shows the same, and the rest of the page around the named parts. They show their new picture all through, and only move (step 2).
+ * The parts that stay (the same before and after): the tab bar, the blocks of a swap that did
+ * not change, the page when it shows the same, and the rest of the page around the named parts.
+ * They show their new picture all through, and only move (step 2).
  */
 :root:not([data-nav='theme'], [data-nav='page'])::view-transition-old(root),
 :root:not([data-nav='theme'])::view-transition-old(tab-bar),
-:root:not([data-nav='theme'])::view-transition-old(swap-controls),
+:root:not([data-nav='theme'])::view-transition-old(*.stays),
 :root[data-nav-stays]::view-transition-old(desk-page) {
   display: none;
 }
 
 :root:not([data-nav='theme'], [data-nav='page'])::view-transition-new(root),
 :root:not([data-nav='theme'])::view-transition-new(tab-bar),
-:root:not([data-nav='theme'])::view-transition-new(swap-controls),
+:root:not([data-nav='theme'])::view-transition-new(*.stays),
 :root[data-nav-stays]::view-transition-new(desk-page) {
   animation: none;
 }

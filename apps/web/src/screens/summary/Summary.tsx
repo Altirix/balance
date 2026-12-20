@@ -120,7 +120,11 @@ export function Summary() {
       {result?.count === 0 ? <NothingInRange preset={preset} onPick={pick} /> : null}
 
       {state && result && result.count > 0 ? (
-        <Report {...{ state, result, view, range, today, open }} memberId={g?.memberId ?? ''} />
+        <Report
+          {...{ state, result, view, range, today, open }}
+          memberId={g?.memberId ?? ''}
+          tones={g?.tones ?? new Map()}
+        />
       ) : null}
     </section>
   );
@@ -161,11 +165,13 @@ interface ReportProps {
   range: SummaryRange;
   today: string;
   memberId: string;
+  /** Avatar tones by member (as on Balances). */
+  tones: ReadonlyMap<string, number>;
   open: (view: SummaryView) => void;
 }
 
 /** The total and the white cards of a view with spending. */
-function Report({ state, result, view, range, today, memberId, open }: ReportProps) {
+function Report({ state, result, view, range, today, memberId, tones, open }: ReportProps) {
   const s = t.summary;
   const wide = useWide();
   const shape = shapeOf(view);
@@ -231,16 +237,14 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
       )}
 
       <SideOnWide wide={wide}>
-        {shape === 'day' ? null : (
-          <Card id="summary-category" title={s.byCategory} className="split-card--even">
-            <CategoryBars
-              rows={categoryRows(state, result, scope, whole)}
-              group={groupBudgetRow(state, result, scope, whole)}
-            />
-          </Card>
-        )}
+        <Card id="summary-category" title={s.byCategory} className="split-card--even">
+          <CategoryBars
+            rows={categoryRows(state, result, scope, whole)}
+            group={groupBudgetRow(state, result, scope, whole)}
+          />
+        </Card>
         <Card id="summary-member" title={s.byMember} className="split-card--even">
-          <MemberRows rows={result.byMember} currency={result.currency} />
+          <MemberRows rows={result.byMember} currency={result.currency} tones={tones} />
         </Card>
       </SideOnWide>
     </>

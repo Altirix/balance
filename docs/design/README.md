@@ -80,7 +80,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Categories](#categories) (4)
 - [Category](#category) (5)
 - [Recurring](#recurring) (6)
-- [Settings](#settings) (6)
+- [Settings](#settings) (7)
 - [Export](#export) (1)
 - [Drop](#drop) (2)
 - [Print](#print) (1)
@@ -940,8 +940,8 @@ Route `/more/link` · a desktop window: the More list 40%, Group link 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.3%</td></tr>
 </table>
 
 ### more-leave-desktop
@@ -1044,8 +1044,8 @@ Route `/summaries` · This year picked: months as bars
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryYear.png" width="320" alt="Board SummaryYear"></td><td><img src="app/light/mobile/summary-year.webp" width="320" alt="App, summary-year, light"></td><td>2.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryYearDark.png" width="320" alt="Board SummaryYearDark"></td><td><img src="app/dark/mobile/summary-year.webp" width="320" alt="App, summary-year, dark"></td><td>2.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryYear.png" width="320" alt="Board SummaryYear"></td><td><img src="app/light/mobile/summary-year.webp" width="320" alt="App, summary-year, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryYearDark.png" width="320" alt="Board SummaryYearDark"></td><td><img src="app/dark/mobile/summary-year.webp" width="320" alt="App, summary-year, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-month-opened
@@ -1054,8 +1054,8 @@ Route `/summaries` · a month opened from By month
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryMonthOpened.png" width="320" alt="Board SummaryMonthOpened"></td><td><img src="app/light/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, light"></td><td>2.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryMonthOpenedDark.png" width="320" alt="Board SummaryMonthOpenedDark"></td><td><img src="app/dark/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, dark"></td><td>2.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryMonthOpened.png" width="320" alt="Board SummaryMonthOpened"></td><td><img src="app/light/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryMonthOpenedDark.png" width="320" alt="Board SummaryMonthOpenedDark"></td><td><img src="app/dark/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-week-opened
@@ -1064,8 +1064,8 @@ Route `/summaries` · a week opened from the Week column
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryWeekOpened.png" width="320" alt="Board SummaryWeekOpened"></td><td><img src="app/light/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, light"></td><td>2.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryWeekOpenedDark.png" width="320" alt="Board SummaryWeekOpenedDark"></td><td><img src="app/dark/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, dark"></td><td>2.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryWeekOpened.png" width="320" alt="Board SummaryWeekOpened"></td><td><img src="app/light/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryWeekOpenedDark.png" width="320" alt="Board SummaryWeekOpenedDark"></td><td><img src="app/dark/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-day-opened
@@ -1074,8 +1074,8 @@ Route `/summaries` · a day opened from the day grid
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryDayOpened.png" width="320" alt="Board SummaryDayOpened"></td><td><img src="app/light/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, light"></td><td>2.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryDayOpenedDark.png" width="320" alt="Board SummaryDayOpenedDark"></td><td><img src="app/dark/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, dark"></td><td>2.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryDayOpened.png" width="320" alt="Board SummaryDayOpened"></td><td><img src="app/light/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryDayOpenedDark.png" width="320" alt="Board SummaryDayOpenedDark"></td><td><img src="app/dark/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-custom
@@ -1084,8 +1084,8 @@ Route `/summaries` · Custom picked: From and To
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryCustom.png" width="320" alt="Board SummaryCustom"></td><td><img src="app/light/mobile/summary-custom.webp" width="320" alt="App, summary-custom, light"></td><td>3.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryCustomDark.png" width="320" alt="Board SummaryCustomDark"></td><td><img src="app/dark/mobile/summary-custom.webp" width="320" alt="App, summary-custom, dark"></td><td>3.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryCustom.png" width="320" alt="Board SummaryCustom"></td><td><img src="app/light/mobile/summary-custom.webp" width="320" alt="App, summary-custom, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryCustomDark.png" width="320" alt="Board SummaryCustomDark"></td><td><img src="app/dark/mobile/summary-custom.webp" width="320" alt="App, summary-custom, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### summary-empty
@@ -1324,8 +1324,8 @@ Route `/summaries`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Summaries.png" width="320" alt="Board Summaries"></td><td><img src="app/light/mobile/summaries.webp" width="320" alt="App, summaries, light"></td><td>3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummariesDark.png" width="320" alt="Board SummariesDark"></td><td><img src="app/dark/mobile/summaries.webp" width="320" alt="App, summaries, dark"></td><td>3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Summaries.png" width="320" alt="Board Summaries"></td><td><img src="app/light/mobile/summaries.webp" width="320" alt="App, summaries, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummariesDark.png" width="320" alt="Board SummariesDark"></td><td><img src="app/dark/mobile/summaries.webp" width="320" alt="App, summaries, dark"></td><td>0.1%</td></tr>
 </table>
 
 ## Who
@@ -1794,12 +1794,22 @@ Route `/more` · the Group PIN row on More: the PIN sheet, no PIN yet
 
 ### settings-link
 
-Route `/more` · the Group link row on More: the new link sheet
+Route `/more` · the Group link row on More: the link as a QR code to scan and a pill to copy
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>1.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>2.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>0.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>0.6%</td></tr>
+</table>
+
+### settings-link-new
+
+Route `/more` · Get a new link on the Group link sheet: the new link sheet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLinkNew.png" width="320" alt="Board SettingsLinkNew"></td><td><img src="app/light/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkNewDark.png" width="320" alt="Board SettingsLinkNewDark"></td><td><img src="app/dark/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### settings-leave
