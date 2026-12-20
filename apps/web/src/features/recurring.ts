@@ -11,6 +11,12 @@ import {
   type RecurringRecord,
   recentRunAmounts,
   termsOn,
+  type AmountCheck,
+  checkAmount,
+  checkExpenseFields,
+  newPayersDraft,
+  parseAmountText,
+  type TitleError,
 } from '@balance/core';
 import {
   categoryById,
@@ -22,15 +28,12 @@ import {
 } from '@balance/schema';
 import { amountToInputText } from '../components/money';
 import {
-  type AmountError,
   draftFromSplit,
   evaluateSplit,
   newSplitDraft,
-  parseAmountText,
   type SplitDraft,
   type SplitEvaluation,
 } from './expenses/split';
-import { type TitleError, titleErrorOf } from './expenses/form';
 import { memberTones } from '../group/local';
 import { selectableMembers } from './expenses/data';
 import { queueEvents, type Who } from '../group/queue';
@@ -157,10 +160,7 @@ export type StepsError = 'amount' | 'before' | 'twice';
 /** The schedule part of a bill, as core reads it. */
 type BillRule = Parameters<typeof dueOccurrencesOn>[0]['rule'];
 
-export interface RecurringEvaluation {
-  /** Minor units, or null while the amount is not valid. */
-  total: number | null;
-  amountError: { error: AmountError; digits: number } | null;
+export interface RecurringEvaluation extends AmountCheck {
   titleError: TitleError | null;
   payerError: boolean;
   anchorError: boolean;
@@ -237,11 +237,14 @@ export function evaluateRecurring(
   draft: RecurringDraft,
   ctx: { groupMemberIds: readonly string[]; livePresetIds: readonly string[] },
 ): RecurringEvaluation {
-  const parsed = parseAmountText(draft.amount, draft.currency);
-  const total = parsed.ok ? parsed.amount : null;
-  const titleError = titleErrorOf(draft.title);
-  const payerError = !ctx.groupMemberIds.includes(draft.payerId);
-  const anchorError = !IsoDate.safeParse(draft.anchor).success;
+  const { total, amountError } = checkAmount(draft.amount, draft.currency);
+  // The shared checks: a bill has one payer, and its first date is the expense date.
+  const checks = checkExpenseFields(
+    { title: draft.title, date: draft.anchor, payerId: draft.payerId, payers: newPayersDraft() },
+    total,
+    { currency: draft.currency, groupMemberIds: ctx.groupMemberIds },
+  );
+  const { titleError, payerError, dateError: anchorError } = checks;
   const day = draft.frequency === 'weekly' ? null : parseDay(draft.dayOfMonth);
   const dayError = day === 'invalid' ? 'invalid' : null;
   const end = draft.endDate.trim();
@@ -296,7 +299,7 @@ export function evaluateRecurring(
   }
   return {
     total,
-    amountError: parsed.ok ? null : { error: parsed.error, digits: parsed.digits },
+    amountError,
     titleError,
     payerError,
     anchorError,

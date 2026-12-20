@@ -1,3 +1,4 @@
+import { nameProblem } from '@balance/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,6 @@ import { App } from '../src/app/App';
 import { ErrorBoundary } from '../src/app/ErrorBoundary';
 import { routes } from '../src/app/routes';
 import { dateInZone, deviceTimeZone } from '../src/group/events';
-import { nameProblem } from '../src/group/name-check';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
 

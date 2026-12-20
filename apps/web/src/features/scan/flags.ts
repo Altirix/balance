@@ -1,8 +1,8 @@
-import { inferTaxCodes, scanTaxWarnings } from '@balance/core';
+import { inferTaxCodes, scanTaxWarnings, parseAmountText } from '@balance/core';
 import type { CompareRow } from '@balance/receipt-reader';
 import { newId, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
-import { type ItemLineDraft, type ItemsDraft, parseAmountText } from '../expenses/split';
+import { type ItemLineDraft, type ItemsDraft } from '../expenses/split';
 import { partsOf } from './combine';
 import type { CompareSession } from './compare';
 import { copyRuns, type DuplicateGroup } from './duplicates';

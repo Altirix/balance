@@ -1,6 +1,7 @@
+import { parseAmountText } from '@balance/core';
 import { newId } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
-import { type ItemLineDraft, type ItemsDraft, parseAmountText } from '../expenses/split';
+import { type ItemLineDraft, type ItemsDraft } from '../expenses/split';
 
 // The same name and price printed on several places of a receipt become one line, "Tea ×3",
 // that keeps each place as a part. A part split off stays apart and is never combined again.

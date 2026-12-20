@@ -1,3 +1,4 @@
+import { nameProblem } from '@balance/core';
 import {
   currencyByCode,
   GroupCreatedPayload,
@@ -10,7 +11,6 @@ import { getDeviceId } from '../../db/identity';
 import { buildCreateGroupEvents, type CreateGroupEvents } from '../../group/events';
 import { buildGroupLink, newGroupToken } from '../../group/link';
 import { cleanMemberName, saveGroup, toStoredEvent } from '../../group/local';
-import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
 import { COMMON_CHOICES, OTHER_CHOICES } from '../../components/money';
 

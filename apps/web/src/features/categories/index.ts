@@ -3,6 +3,8 @@ import {
   compareMemberIds,
   type CategoryRecord,
   type ProjectionState,
+  nameProblem,
+  type NameProblem,
 } from '@balance/core';
 import {
   categoryById,
@@ -19,7 +21,6 @@ import {
 import { useRef } from 'react';
 import type { CategoryGroup } from '../../components/category-groups';
 import { useOwned } from '../../state/store';
-import { nameProblem, type NameProblem } from '../../group/name-check';
 import { queueEvents, type Who } from '../../group/queue';
 
 export type { Who };

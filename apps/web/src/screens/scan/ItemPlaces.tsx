@@ -1,8 +1,9 @@
+import { parseAmountText } from '@balance/core';
 import { useState, type ReactNode } from 'react';
 import { Row } from '../../components/Card';
 import { ChevronRightIcon, CloseIcon, PlusIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
-import { type ItemLineDraft, parseAmountText } from '../../features/expenses/split';
+import { type ItemLineDraft } from '../../features/expenses/split';
 import { partsOf } from '../../features/scan/combine';
 import { t } from '../../i18n';
 import { PLACES_CONTEXT } from '../../features/receipt-pictures/peek';

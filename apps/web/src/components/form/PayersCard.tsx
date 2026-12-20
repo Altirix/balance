@@ -1,13 +1,9 @@
+import { type PayersDraft, type PayersEvaluation } from '@balance/core';
 import { useState } from 'react';
 import { AlertCircleIcon, CloseIcon } from '../icons';
 import { amountToInputText, cleanAmountText, currencySymbol, formatAmount } from '../money';
 import type { MemberOption } from '../../features/expenses/data';
-import type {
-  PaidBy,
-  PayersDraft,
-  PayersEdit,
-  PayersEvaluation,
-} from '../../features/expenses/form';
+import type { PaidBy, PayersEdit } from '../../features/expenses/form';
 import { t } from '../../i18n';
 import { AbsentWho } from './absent';
 import { AddChips, personChips } from './AddChips';

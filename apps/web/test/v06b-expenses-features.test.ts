@@ -1,3 +1,4 @@
+import { optionalMinor } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import {
   addFee,
@@ -10,7 +11,6 @@ import {
   type ItemsDraft,
   itemsValue,
   linePrice,
-  optionalMinor,
   patchedLine,
   pickedExtra,
   pricesSum,

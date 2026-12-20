@@ -1,5 +1,6 @@
+import { parseAmountText } from '@balance/core';
 import type { ReactNode } from 'react';
-import { parseAmountText, type ItemsGap } from '../../features/expenses/split';
+import { type ItemsGap } from '../../features/expenses/split';
 import {
   addDifferenceLine,
   itemsSumAsAmount,

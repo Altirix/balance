@@ -1,3 +1,4 @@
+import { type AmountError, type PayersEvaluation, type TitleError } from '@balance/core';
 import type { SplitErrorCode } from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -8,18 +9,11 @@ import {
 import { t } from '../../i18n';
 import { formatAmount, formatScaled } from '../money';
 import type {
-  AmountError,
   ItemLineProblems,
   SplitBalance,
   SplitEvaluation,
 } from '../../features/expenses/split';
-import type {
-  ExpenseDraft,
-  ExpenseEvaluation,
-  PayersEvaluation,
-  RefundView,
-  TitleError,
-} from '../../features/expenses/form';
+import type { ExpenseDraft, ExpenseEvaluation, RefundView } from '../../features/expenses/form';
 import type { RecurringDraft, RecurringEvaluation } from '../../features/recurring';
 import type { presetNameProblem } from '../../features/presets';
 

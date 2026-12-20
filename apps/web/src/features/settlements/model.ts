@@ -10,9 +10,9 @@ import {
   type SettlementRecord,
   type SimplifyMethod,
   type Transfer,
+  parseAmountText,
 } from '@balance/core';
 import { cleanAmountText } from '../../components/money';
-import { parseAmountText } from '../expenses/split';
 
 // What the balances, member, settle up and pay screens show. Money maths stays in core; this
 // file only arranges its results.

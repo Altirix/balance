@@ -16,12 +16,13 @@ import {
   type PresetWarning,
   type ProjectionState,
   validatePreset,
+  nameProblem,
+  type NameProblem,
 } from '@balance/core';
 import { queueEvents, type Who } from '../group/queue';
 import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
 import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
-import { nameProblem, type NameProblem } from '../group/name-check';
 import { formatScaled } from '../components/money';
 import { t } from '../i18n';
 

@@ -1,3 +1,4 @@
+import { newPayersDraft } from '@balance/core';
 import { BillActions } from './BillActions';
 import { NotFound } from '../presets/PresetActions';
 import { SaveRow } from '../../components/SaveRow';
@@ -20,7 +21,7 @@ import {
   selectableMembers,
   useExpenseScreenContext,
 } from '../../features/expenses/data';
-import { newPayersDraft, payersCard } from '../../features/expenses/form';
+import { payersCard } from '../../features/expenses/form';
 import { draftFromSplit } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
 import {

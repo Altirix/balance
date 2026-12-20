@@ -1,3 +1,4 @@
+import { parseAmountText } from '@balance/core';
 import { type ItemTaxGroup, stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,7 +12,6 @@ import {
   itemLineProblems,
   itemNumbers,
   MAX_QUANTITY,
-  parseAmountText,
   withDiscount,
   withEach,
   withQuantity,

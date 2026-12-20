@@ -2,22 +2,26 @@ import {
   allocate,
   chargeSplitInput,
   computeShares,
-  currencyExponent,
+  gapBalance,
   itemShareOutcome,
   itemSplitMemberIds,
   itemSplitPreview,
   type ItemSplitPreview,
   money,
+  nameProblem,
+  type NameProblem,
   negate,
+  optionalMinor,
+  parseAmountText,
   readDecimal,
   type PresetRecord,
   type ProjectionState,
   receiptFees,
   type ShareLine,
   SPLIT_SERVICE_DEFAULT,
-  SplitError,
+  splitErrorCode,
   type SplitErrorCode,
-  sum,
+  sumMinor,
 } from '@balance/core';
 import {
   amountToInputText,
@@ -41,51 +45,16 @@ import {
   Split,
   type SplitMethod,
 } from '@balance/schema';
-import { nameProblem, type NameProblem } from '../../group/name-check';
 import { inactiveOnDate, type MemberOption } from './data';
 import { sharesText, totalShares } from '../../components/form/split-card-model';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-
-/** Why an amount field is not valid. */
-export type AmountError = 'empty' | 'invalid' | 'negative' | 'zero' | 'range' | 'precision';
-
-export type AmountResult =
-  { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
-
-const AMOUNT_ERRORS = { invalid: 'invalid', precision: 'precision', range: 'range' } as const;
-
-/** A money field as typed ("12." and ".5" too) into minor units, with core `readDecimal`. */
-export function parseAmountText(
-  raw: string,
-  currency: string,
-  options: { allowZero?: boolean; emptyIsZero?: boolean; allowNegative?: boolean } = {},
-): AmountResult {
-  const digits = currencyExponent(currency);
-  const text = raw.trim();
-  if (text === '') {
-    return options.emptyIsZero ? { ok: true, amount: 0 } : { ok: false, error: 'empty', digits };
-  }
-  if (text.startsWith('-') && options.allowNegative !== true) {
-    return { ok: false, error: 'negative', digits };
-  }
-  const read = readDecimal(text, digits, { loose: true });
-  if (!read.ok) return { ok: false, error: AMOUNT_ERRORS[read.problem], digits };
-  if (read.value === 0 && options.allowZero !== true) return { ok: false, error: 'zero', digits };
-  return { ok: true, amount: read.value };
-}
 
 /** "12.5" with 2 decimals gives 1250, without floats; null when not valid or above `max`. */
 export function parseScaled(raw: string, decimals: number, max: number): number | null {
   const text = cleanAmountText(raw);
   const read = readDecimal(text, decimals, { loose: true });
   return read.ok && !text.startsWith('-') && read.value <= max ? read.value : null;
-}
-
-/** An optional amount field: empty is 0, null while it does not read. */
-export function optionalMinor(text: string, currency: string): number | null {
-  const parsed = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
-  return parsed.ok ? parsed.amount : null;
 }
 
 /** One receipt line in the item editor; text fields hold what the person typed. */
@@ -225,13 +194,6 @@ export interface SplitBalance {
   gap: number;
 }
 
-/** How `sum` stands against `target`. */
-export function gapBalance(target: number, sum: number) {
-  const gap = target - sum;
-  if (gap === 0) return { kind: 'balanced' as const, gap: 0 };
-  return { kind: gap > 0 ? ('short' as const) : ('over' as const), gap: Math.abs(gap) };
-}
-
 /** A line's price in minor units (a negative price is a discount line), or null. */
 export function linePrice(line: ItemLineDraft, currency: string): number | null {
   const parsed = parseAmountText(line.price, currency, { allowNegative: true });
@@ -289,23 +251,6 @@ const PENDING: SplitBalance = { kind: 'pending', unit: 'none', gap: 0 };
 const BALANCED: SplitBalance = { kind: 'balanced', unit: 'none', gap: 0 };
 /** Lets core check inputs that do not depend on the amount. */
 const PROBE_TOTAL = 100;
-
-/** The sum of minor amounts, or null when core refuses one of them. */
-export function sumMinor(values: readonly number[], currency: string): number | null {
-  try {
-    return sum(
-      values.map((v) => money(v, currency)),
-      currency,
-    ).amount;
-  } catch {
-    return null;
-  }
-}
-
-export function splitErrorCode(error: unknown): SplitErrorCode {
-  if (error instanceof SplitError) return error.code;
-  throw error;
-}
 
 /** Percent and Shares fields: scaled numbers, an empty one is 0. */
 const SCALED = {

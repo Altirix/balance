@@ -7,27 +7,26 @@ import {
   scanTaxWarnings,
   type ReceiptDraft,
   type ReceiptScanInput,
+  nameProblem,
+  checkExpenseFields,
+  type ExpenseFields,
+  expenseFieldsOk,
+  newPayersDraft,
+  type AmountError,
+  parseAmountText,
 } from '@balance/core';
 import { type ItemPosition } from '@balance/receipt-reader';
 import {
   MAX_ITEM_LABEL_LENGTH,
   categoryById,
-  IsoDate,
   newId,
   type ScanDraft,
   type ScanWarning,
   type ServiceSplit,
 } from '@balance/schema';
-import { nameProblem } from '../../group/name-check';
-import { evaluatePayers, newPayersDraft, type PayersDraft, titleErrorOf } from '../expenses/form';
 import { t } from '../../i18n';
 import { amountToInputText } from '../../components/money';
-import {
-  type AmountError,
-  defaultServiceSplit,
-  parseAmountText,
-  serviceSplitProblem,
-} from '../expenses/split';
+import { defaultServiceSplit, serviceSplitProblem } from '../expenses/split';
 
 export type LineKind = 'item' | 'discount';
 
@@ -120,7 +119,8 @@ export interface ReviewDefaults {
   currency: string;
 }
 
-export interface ReviewState {
+/** The receipt as read, and the expense fields of the form it becomes (as on Add expense). */
+export interface ReviewState extends ExpenseFields {
   lines: ReviewLine[];
   nextKey: number;
   currency: string;
@@ -149,12 +149,7 @@ export interface ReviewState {
   /** "Keep the whole redacted receipt": no crop to the items and totals. */
   keepWhole: boolean;
   keepOriginals: boolean;
-  title: string;
-  date: string;
-  categoryId: string;
   categoryTouched: boolean;
-  payerId: string;
-  payers: PayersDraft;
 }
 
 /** The review for "Enter the items by hand": no lines and no scan values. */
@@ -542,25 +537,17 @@ function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
   }
 }
 
+/** The expense fields, checked as on Add expense, and who pays the service charge. */
 function expenseChecks(
   state: ReviewState,
   ctx: ReviewContext,
   service: number,
   computed: number | null,
 ) {
-  const several = state.payers.several;
+  const fieldCtx = { currency: state.currency, groupMemberIds: ctx.groupMemberIds };
   return {
-    titleError: titleErrorOf(state.title),
-    dateError: !IsoDate.safeParse(state.date).success,
-    payerError: !several && !ctx.groupMemberIds.includes(state.payerId),
+    ...checkExpenseFields(state, computed, fieldCtx),
     serviceSplitError: serviceSplitProblem(state.serviceSplit, service, ctx.groupMemberIds),
-    payers: several
-      ? evaluatePayers(state.payers, {
-          total: computed,
-          currency: state.currency,
-          groupMemberIds: ctx.groupMemberIds,
-        })
-      : null,
   };
 }
 
@@ -586,11 +573,8 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
     ok &&
     check.kind !== 'mismatch' &&
     check.computed > 0 &&
-    expense.titleError === null &&
-    !expense.dateError &&
-    !expense.payerError &&
-    !expense.serviceSplitError &&
-    (expense.payers?.valid ?? true);
+    expenseFieldsOk(expense) &&
+    !expense.serviceSplitError;
   return {
     lineIssues: lines.issues,
     groupIssues: groups.issues,

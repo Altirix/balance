@@ -1,3 +1,4 @@
+import { parseAmountText } from '@balance/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
@@ -9,7 +10,6 @@ import {
   evaluateSplit,
   newItemLine,
   newSplitDraft,
-  parseAmountText,
 } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
