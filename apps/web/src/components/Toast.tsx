@@ -32,7 +32,13 @@ export function useToast(): {
   clear: () => void;
 } {
   const arrived = useArrivalNotice();
-  const [message, setMessage] = useState(arrived);
-  const [clear] = useState(() => () => setMessage(null));
-  return { message, show: setMessage, clear };
+  const [shown, setShown] = useState({
+    message: arrived?.notice ?? null,
+    arrival: arrived?.key ?? null,
+  });
+  if (arrived !== null && arrived.key !== shown.arrival) {
+    setShown({ message: arrived.notice, arrival: arrived.key });
+  }
+  const [set] = useState(() => (message: string | null) => setShown((s) => ({ ...s, message })));
+  return { message: shown.message, show: set, clear: () => set(null) };
 }
