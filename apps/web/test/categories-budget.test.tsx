@@ -13,7 +13,6 @@ import {
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { findCategoryRow } from './category-row-support';
-import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
 import { world } from './world';
@@ -227,23 +226,11 @@ describe('monthly budget', () => {
   });
 
   it('shows budget events in the activity log', () => {
-    const log = new LogBuilder();
-    log.createGroup(['Ana']);
+    const log = world({ on: '2025-11-20', members: ['Ana'] });
     const id = budgetEntityId(log.groupId, null);
-    log.add({
-      type: 'budget.set',
-      entity_type: 'budget',
-      entity_id: id,
-      payload: { category_id: null, amount: 50_000 },
-      base_version: 0,
-    });
-    log.add({
-      type: 'budget.set',
-      entity_type: 'budget',
-      entity_id: id,
-      payload: { category_id: null, amount: 60_000 },
-    });
-    log.add({ type: 'budget.cleared', entity_type: 'budget', entity_id: id, payload: {} });
+    log.add(id, 'budget.set', 'budget', { category_id: null, amount: 50_000 }, { base: 0 });
+    log.add(id, 'budget.set', 'budget', { category_id: null, amount: 60_000 });
+    log.add(id, 'budget.cleared', 'budget', {});
     const model = buildActivity({ groupId: log.groupId, events: log.events, outbox: [] });
     const sentences = model.entries.map((e) => e.sentence);
     expect(sentences).toContain(b.activity.set('Ana', en.common.wholeGroup));

@@ -2,25 +2,20 @@ import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, isolateRtl, type LooseEvent } from '../src/features/activity/build';
 import type { OutboxRow } from '../src/db/store';
-import { LogBuilder } from './activity-seed';
 import { DINNER_SCAN, receiptPayload } from './receipt-support';
 import type { ReceiptScanInput } from '@balance/core';
+import { world } from './world';
 
 /** A group, and an open receipt "Dinner" made by Ana. */
 function dinner(scan?: ReceiptScanInput) {
-  const log = new LogBuilder();
-  log.createGroup();
+  const log = world({ on: '2025-11-20' });
   const built = receiptPayload({
     payer: log.ids.Ana as string,
     date: '2025-11-20',
     ...(scan === undefined ? {} : { scan }),
   });
   const expenseId = newId();
-  log.add({
-    type: 'expense.created',
-    entity_type: 'expense',
-    entity_id: expenseId,
-    payload: built.payload,
+  log.add(expenseId, 'expense.created', 'expense', built.payload, {
     ts: '2025-11-20T18:00:00.000Z',
   });
   return { log, expenseId, lines: built.lineIds, payload: built.payload };
@@ -34,20 +29,19 @@ function tap(
   rows: [item: string, member: string, weight?: number][],
 ) {
   const time = new Date(Date.UTC(2025, 10, 20, 18, at)).toISOString();
-  return d.log.add({
-    type: 'expense.items_assigned',
-    entity_type: 'expense',
-    entity_id: d.expenseId,
-    author: d.log.ids[by] as string,
-    ts: time,
-    payload: {
+  return d.log.add(
+    d.expenseId,
+    'expense.items_assigned',
+    'expense',
+    {
       assignments: rows.map(([item, member, weight]) => ({
         item_id: d.lines[item],
-        member_id: d.log.ids[member],
+        member_id: d.log.id(member),
         weight: weight ?? 1,
       })),
     },
-  });
+    { author: by, ts: time },
+  );
 }
 
 function model(d: ReturnType<typeof dinner>, outbox: OutboxRow[] = []) {
@@ -131,13 +125,13 @@ describe('activity: tapping sessions', () => {
   it('another change to the expense ends the session', () => {
     const d = dinner();
     tap(d, 'Ana', 1, [['Pizza', 'Ana']]);
-    d.log.add({
-      type: 'expense.updated',
-      entity_type: 'expense',
-      entity_id: d.expenseId,
-      payload: { ...d.payload, note: 'Shared pizza night' },
-      ts: new Date(Date.UTC(2025, 10, 20, 18, 2)).toISOString(),
-    });
+    d.log.add(
+      d.expenseId,
+      'expense.updated',
+      'expense',
+      { ...d.payload, note: 'Shared pizza night' },
+      { ts: new Date(Date.UTC(2025, 10, 20, 18, 2)).toISOString() },
+    );
     tap(d, 'Ana', 3, [['Beer', 'Ana']]);
     expect(sentences(d).slice(0, 3)).toEqual([
       'Ana chose 1 item on Dinner',

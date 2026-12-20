@@ -5,9 +5,9 @@ import { getDeviceId } from '../src/db/identity';
 import { clockOf } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { activityRows } from './activity-support';
-import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Every Activity row writes its time with clockOf, once per render. Counting its calls counts row
@@ -22,10 +22,13 @@ const a = en.activity;
 const rowRenders = vi.mocked(clockOf);
 
 beforeEach(async () => {
-  const log = new LogBuilder();
-  log.createGroup();
+  const log = world({ on: '2025-11-20' });
   for (let i = 0; i < 60; i += 1) {
-    log.expense(`Bill ${i}`, 1000, 'Ana', ['Ana', 'Ben'], {
+    log.expense({
+      title: `Bill ${i}`,
+      amount: 1000,
+      paidBy: 'Ana',
+      split: ['Ana', 'Ben'],
       ts: new Date(Date.UTC(2025, 10, 25, 10, 0, i)).toISOString(),
     });
   }

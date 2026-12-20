@@ -2,47 +2,34 @@ import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
 import type { OutboxRow } from '../src/db/store';
-import { LogBuilder } from './activity-seed';
+import { world, type World } from './world';
 
 /** A group, and a batch with one member and one expense. The commit is not added. */
 function openBatch() {
-  const log = new LogBuilder();
-  log.createGroup();
+  const log = world({ on: '2025-11-20' });
   const batch = newId();
-  const eve = newId();
-  log.add({
-    type: 'member.added',
-    entity_type: 'member',
-    entity_id: eve,
-    batch,
-    payload: {
-      name: 'Eve',
-      periods: [{ join_date: '2025-11-01', leave_date: null }],
-      payment_handles: [],
-    },
-  });
-  log.ids.Eve = eve;
-  log.add({
-    type: 'expense.created',
-    entity_type: 'expense',
-    entity_id: newId(),
-    batch,
-    payload: log.expensePayload('Old rent', 80000, 'Eve', ['Ana', 'Eve'], 40000),
-  });
+  log.member('Eve', { joined: '2025-11-01', batchId: batch }).id('Eve');
+  log.add(
+    newId(),
+    'expense.created',
+    'expense',
+    log.expensePayload({ title: 'Old rent', amount: 80000, paidBy: 'Eve', split: ['Ana', 'Eve'] }),
+    { batchId: batch },
+  );
   return { log, batch };
 }
 
-function commit(log: LogBuilder, batch: string) {
-  return log.add({
-    type: 'import.committed',
-    entity_type: 'batch',
-    entity_id: batch,
-    base_version: 0,
-    payload: { source: 'splitwise', file_sha256: 'b'.repeat(64), event_count: 2 },
-  });
+function commit(log: World<string>, batch: string) {
+  return log.add(
+    batch,
+    'import.committed',
+    'batch',
+    { source: 'splitwise', file_sha256: 'b'.repeat(64), event_count: 2 },
+    { base: 0 },
+  );
 }
 
-function feed(log: LogBuilder, outbox: OutboxRow[] = []): string[] {
+function feed(log: World<string>, outbox: OutboxRow[] = []): string[] {
   const model = buildActivity({
     groupId: log.groupId,
     events: log.events as unknown as LooseEvent[],
@@ -83,13 +70,7 @@ describe('activity feed and import batches', () => {
 
   it('shows a rolled back open batch as one cancelled import, not as an undone import', () => {
     const { log, batch } = openBatch();
-    log.add({
-      type: 'batch.rolled_back',
-      entity_type: 'batch',
-      entity_id: batch,
-      base_version: 0,
-      payload: { target_batch_id: batch },
-    });
+    log.add(batch, 'batch.rolled_back', 'batch', { target_batch_id: batch }, { base: 0 });
     const sentences = feed(log);
     expect(sentences).toEqual(['Ana cancelled an import', 'Ana created the group Flat 12']);
   });
@@ -97,12 +78,7 @@ describe('activity feed and import batches', () => {
   it('still shows a committed batch that was rolled back as an undone import', () => {
     const { log, batch } = openBatch();
     commit(log, batch);
-    log.add({
-      type: 'batch.rolled_back',
-      entity_type: 'batch',
-      entity_id: batch,
-      payload: { target_batch_id: batch },
-    });
+    log.add(batch, 'batch.rolled_back', 'batch', { target_batch_id: batch });
     const sentences = feed(log);
     expect(sentences).toContain('Ana imported 1 expense from Splitwise');
     expect(sentences).toContain('Ana rolled back an import');
@@ -111,13 +87,7 @@ describe('activity feed and import batches', () => {
 
   it('offers no undo for a batch that is not committed', () => {
     const { log, batch } = openBatch();
-    log.add({
-      type: 'batch.rolled_back',
-      entity_type: 'batch',
-      entity_id: batch,
-      base_version: 0,
-      payload: { target_batch_id: batch },
-    });
+    log.add(batch, 'batch.rolled_back', 'batch', { target_batch_id: batch }, { base: 0 });
     const model = buildActivity({
       groupId: log.groupId,
       events: log.events as unknown as LooseEvent[],

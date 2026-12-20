@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
-import { LogBuilder } from './activity-seed';
+import { world, type World } from './world';
 
-function amounts(log: LogBuilder): Record<string, string | null> {
+function amounts(log: World<string>): Record<string, string | null> {
   const model = buildActivity({
     groupId: log.groupId,
     events: log.events as unknown as LooseEvent[],
@@ -13,18 +13,27 @@ function amounts(log: LogBuilder): Record<string, string | null> {
 
 describe('activity entry amount', () => {
   it('holds the amount of an expense for created, edited, deleted and restored', () => {
-    const log = new LogBuilder();
-    log.createGroup(['Ana', 'Ben']);
-    const created = log.expense('Groceries', 4800, 'Ana', ['Ana', 'Ben']);
+    const log = world({ on: '2025-11-20', members: ['Ana', 'Ben'] });
+    const created = log.expense({
+      title: 'Groceries',
+      amount: 4800,
+      paidBy: 'Ana',
+      split: ['Ana', 'Ben'],
+    }).last;
     const id = created.entity_id;
-    log.add({
-      type: 'expense.updated',
-      entity_type: 'expense',
-      entity_id: id,
-      payload: log.expensePayload('Groceries', 5000, 'Ana', ['Ana', 'Ben'], 2500),
-    });
-    log.add({ type: 'expense.deleted', entity_type: 'expense', entity_id: id, payload: {} });
-    log.add({ type: 'expense.restored', entity_type: 'expense', entity_id: id, payload: {} });
+    log.add(
+      id,
+      'expense.updated',
+      'expense',
+      log.expensePayload({
+        title: 'Groceries',
+        amount: 5000,
+        paidBy: 'Ana',
+        split: ['Ana', 'Ben'],
+      }),
+    );
+    log.add(id, 'expense.deleted', 'expense', {});
+    log.add(id, 'expense.restored', 'expense', {});
     const model = buildActivity({
       groupId: log.groupId,
       events: log.events as unknown as LooseEvent[],
@@ -40,9 +49,8 @@ describe('activity entry amount', () => {
   });
 
   it('holds the amount of a payment and none for other entries', () => {
-    const log = new LogBuilder();
-    log.createGroup(['Ana', 'Ben']);
-    log.settlement('Ben', 'Ana', 2000);
+    const log = world({ on: '2025-11-20', members: ['Ana', 'Ben'] });
+    log.settlement({ from: 'Ben', to: 'Ana', amount: 2000 });
     const found = amounts(log);
     expect(found['Ana recorded a payment']).toBe('£\u202f20.00');
     expect(found['Ana created the group Flat 12']).toBeNull();

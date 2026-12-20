@@ -42,6 +42,8 @@ export interface By {
   batchId?: string | null;
   /** The client time; the server time is the same. */
   ts?: string;
+  /** The version the change starts from. Default: the current one (no conflict). */
+  base?: number;
 }
 
 export interface ExpenseInput extends By {
@@ -89,9 +91,9 @@ export interface WorldOptions<N extends string> {
   name?: string;
   currency?: string;
   timeZone?: string;
-  /** The day the group was made (at 10:00 UTC). The clock of later events starts a day later. */
+  /** The day the group was made, at 10:00 UTC. The clock of later events starts then. */
   on?: string;
-  /** The clock of the events after the group was made. */
+  /** Where the clock of the events after the group was made starts instead. */
   at?: string;
 }
 
@@ -116,9 +118,6 @@ export type Saved<N extends string> = {
 } & (string extends N ? unknown : { readonly [K in N as Lowercase<K>]: string });
 
 const day = (iso: string) => iso.slice(0, 10);
-const nextDay = (date: string) =>
-  new Date(Date.parse(`${date}T00:00:00.000Z`) + 1440 * MINUTE).toISOString().slice(0, 10);
-
 export class World<N extends string> {
   readonly groupId = newId();
   readonly events: StoredEvent[] = [];
@@ -135,7 +134,7 @@ export class World<N extends string> {
     const on = options.on ?? '2025-09-01';
     // The group and its first members are one creation, at one time.
     const made = { ts: `${on}T10:00:00.000Z` };
-    this.clock = options.at ?? `${nextDay(on)}T10:00:00.000Z`;
+    this.clock = options.at ?? made.ts;
     const group = {
       name: options.name ?? 'Flat 12',
       base_currency: options.currency ?? 'GBP',
@@ -189,7 +188,7 @@ export class World<N extends string> {
       id: newId(),
       group_id: this.groupId,
       entity_id: entityId,
-      base_version: currentEntityVersion(this.state, key),
+      base_version: by.base ?? currentEntityVersion(this.state, key),
       author_kind: system ? 'system' : 'member',
       author_member_id: system
         ? null
@@ -254,8 +253,14 @@ export class World<N extends string> {
     return this;
   }
 
-  /** An expense. Group-currency lines come from core, so the fold accepts the event. */
+  /** An expense. */
   expense(input: ExpenseInput): this {
+    this.add(input.id ?? newId(), 'expense.created', 'expense', this.expensePayload(input), input);
+    return this;
+  }
+
+  /** The payload of an expense. Group-currency lines come from core, so the fold accepts it. */
+  expensePayload(input: ExpenseInput) {
     const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
     const currency = input.currency ?? baseCurrency;
     const rate = input.rate ?? '1';
@@ -273,38 +278,31 @@ export class World<N extends string> {
       payers: lines(paid),
       shares: shares ?? lines(input.shares ?? {}),
     });
-    this.add(
-      input.id ?? newId(),
-      'expense.created',
-      'expense',
-      {
-        title: input.title,
-        expense_date: input.date ?? day(input.ts ?? this.clock),
-        category_id: input.categoryId ?? FOOD,
-        amount,
-        currency,
-        rate,
-        rate_source: input.rateSource ?? (currency === baseCurrency ? 'provider' : 'manual'),
-        base_amount: converted.base_amount,
-        payers: converted.payers,
-        split:
-          equal === undefined
-            ? { method: 'exact', inputs: { participants: lines(input.shares ?? {}) } }
-            : {
-                method: 'equal',
-                inputs: { participants: equal.map((member_id) => ({ member_id })) },
-              },
-        shares: converted.shares,
-        items: [],
-        preset_id: null,
-        recurring_bill_id: input.recurring?.billId ?? null,
-        occurrence_date: input.recurring?.date ?? null,
-        note: input.note ?? null,
-        ...input.with,
-      },
-      input,
-    );
-    return this;
+    return {
+      title: input.title,
+      expense_date: input.date ?? day(input.ts ?? this.clock),
+      category_id: input.categoryId ?? FOOD,
+      amount,
+      currency,
+      rate,
+      rate_source: input.rateSource ?? (currency === baseCurrency ? 'provider' : 'manual'),
+      base_amount: converted.base_amount,
+      payers: converted.payers,
+      split:
+        equal === undefined
+          ? { method: 'exact', inputs: { participants: lines(input.shares ?? {}) } }
+          : {
+              method: 'equal',
+              inputs: { participants: equal.map((member_id) => ({ member_id })) },
+            },
+      shares: converted.shares,
+      items: [],
+      preset_id: null,
+      recurring_bill_id: input.recurring?.billId ?? null,
+      occurrence_date: input.recurring?.date ?? null,
+      note: input.note ?? null,
+      ...input.with,
+    };
   }
 
   /** `expense.updated` with the stored expense and a patch of payload fields. */
@@ -317,31 +315,30 @@ export class World<N extends string> {
 
   /** A settlement, in the group currency unless `currency` is given. */
   settlement(input: SettlementInput): this {
+    const id = newId();
+    this.settlementIds.push(id);
+    this.add(id, 'settlement.created', 'settlement', this.settlementPayload(input), input);
+    return this;
+  }
+
+  /** The payload of a settlement. */
+  settlementPayload(input: SettlementInput) {
     const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
     const currency = input.currency ?? baseCurrency;
     const rate = input.rate ?? '1';
-    const id = newId();
-    this.settlementIds.push(id);
-    this.add(
-      id,
-      'settlement.created',
-      'settlement',
-      {
-        from_member_id: this.id(input.from),
-        to_member_id: this.id(input.to),
-        amount: input.amount,
-        currency,
-        rate,
-        base_amount:
-          input.baseAmount ?? convertMinor(input.amount, parseRate(rate), currency, baseCurrency),
-        ...(currency === baseCurrency ? {} : { rate_source: 'manual' }),
-        settled_date: input.date ?? day(input.ts ?? this.clock),
-        method: 'manual',
-        note: input.note ?? null,
-      },
-      input,
-    );
-    return this;
+    return {
+      from_member_id: this.id(input.from),
+      to_member_id: this.id(input.to),
+      amount: input.amount,
+      currency,
+      rate,
+      base_amount:
+        input.baseAmount ?? convertMinor(input.amount, parseRate(rate), currency, baseCurrency),
+      ...(currency === baseCurrency ? {} : { rate_source: 'manual' }),
+      settled_date: input.date ?? day(input.ts ?? this.clock),
+      method: 'manual',
+      note: input.note ?? null,
+    };
   }
 
   remove(type: 'expense' | 'settlement', id: string, by: By = {}): this {

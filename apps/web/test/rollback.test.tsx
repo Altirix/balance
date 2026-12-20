@@ -8,10 +8,10 @@ import { prepareRollback, prepareRestoreOther } from '../src/features/activity/r
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { SyncNotices } from '../src/app/SyncNotices';
-import { LogBuilder } from './activity-seed';
 import { entriesOf, entryOf as rowOf } from './activity-support';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const a = en.activity;
 const u = a.undo;
@@ -30,18 +30,21 @@ afterEach(async () => {
 
 /** Dinner 60.00 (Ana pays, Ana and Ben share), then Ana edits it to 64.00. */
 function dinnerLog() {
-  const log = new LogBuilder();
-  log.createGroup();
-  const dinner = log.expense('Dinner', 6000, 'Ana', ['Ana', 'Ben'], {
+  const log = world({ on: '2025-11-20' });
+  const dinner = log.expense({
+    title: 'Dinner',
+    amount: 6000,
+    paidBy: 'Ana',
+    split: ['Ana', 'Ben'],
     ts: '2025-11-22T11:00:00.000Z',
-  });
-  const edit = log.add({
-    type: 'expense.updated',
-    entity_type: 'expense',
-    entity_id: dinner.entity_id,
-    payload: log.expensePayload('Dinner', 6400, 'Ana', ['Ana', 'Ben'], 3200),
-    ts: '2025-11-23T09:00:00.000Z',
-  });
+  }).last;
+  const edit = log.add(
+    dinner.entity_id,
+    'expense.updated',
+    'expense',
+    log.expensePayload({ title: 'Dinner', amount: 6400, paidBy: 'Ana', split: ['Ana', 'Ben'] }),
+    { ts: '2025-11-23T09:00:00.000Z' },
+  );
   return { log, dinner, edit, id: dinner.entity_id };
 }
 
@@ -83,13 +86,13 @@ async function confirmUndo(sentence: string) {
 describe('restore before an older change', () => {
   it('uses a clearer label and warns that later changes are removed', async () => {
     const { log, dinner } = dinnerLog();
-    log.add({
-      type: 'expense.updated',
-      entity_type: 'expense',
-      entity_id: dinner.entity_id,
-      payload: log.expensePayload('Dinner', 7000, 'Ana', ['Ana', 'Ben'], 3500),
-      ts: '2025-11-24T09:00:00.000Z',
-    });
+    log.add(
+      dinner.entity_id,
+      'expense.updated',
+      'expense',
+      log.expensePayload({ title: 'Dinner', amount: 7000, paidBy: 'Ana', split: ['Ana', 'Ben'] }),
+      { ts: '2025-11-24T09:00:00.000Z' },
+    );
     await log.save();
     renderAt('/activity');
 
@@ -205,13 +208,7 @@ describe('undo in the activity log', () => {
 
   it('undoes a delete: the item comes back and the effect shows who is owed', async () => {
     const { log, id } = dinnerLog();
-    log.add({
-      type: 'expense.deleted',
-      entity_type: 'expense',
-      entity_id: id,
-      payload: {},
-      ts: '2025-11-24T09:00:00.000Z',
-    });
+    log.add(id, 'expense.deleted', 'expense', {}, { ts: '2025-11-24T09:00:00.000Z' });
     await log.save();
     renderAt('/activity');
 
@@ -320,9 +317,14 @@ describe('undo a new expense, payment or recurring bill', () => {
   }
 
   it('deletes an expense a recurring bill added, and shows the balances after', async () => {
-    const log = new LogBuilder();
-    log.createGroup();
-    const water = log.expense('Water', 3000, 'Ana', ['Ana', 'Ben'], { author: null });
+    const log = world({ on: '2025-11-20' });
+    const water = log.expense({
+      title: 'Water',
+      amount: 3000,
+      paidBy: 'Ana',
+      split: ['Ana', 'Ben'],
+      author: 'system',
+    }).last;
     await log.save();
     renderAt('/activity');
 
@@ -343,16 +345,21 @@ describe('undo a new expense, payment or recurring bill', () => {
 
   it('deletes the refunds of an expense with it, refunds first', async () => {
     const { log, id } = dinnerLog();
-    const refund = log.add({
-      type: 'expense.created',
-      entity_type: 'expense',
-      entity_id: '00000000-0000-7000-8000-0000000000bb',
-      payload: {
-        ...log.expensePayload('Dinner refund', -1000, 'Ana', ['Ana', 'Ben'], -500),
+    const refund = log.add(
+      '00000000-0000-7000-8000-0000000000bb',
+      'expense.created',
+      'expense',
+      {
+        ...log.expensePayload({
+          title: 'Dinner refund',
+          amount: -1000,
+          paidBy: 'Ana',
+          split: ['Ana', 'Ben'],
+        }),
         refund_of: id,
       },
-      ts: '2025-11-24T09:00:00.000Z',
-    });
+      { ts: '2025-11-24T09:00:00.000Z' },
+    );
     await log.save();
     renderAt('/activity');
 
@@ -370,9 +377,8 @@ describe('undo a new expense, payment or recurring bill', () => {
   });
 
   it('deletes a new payment', async () => {
-    const log = new LogBuilder();
-    log.createGroup();
-    const paid = log.settlement('Ben', 'Ana', 1500);
+    const log = world({ on: '2025-11-20' });
+    const paid = log.settlement({ from: 'Ben', to: 'Ana', amount: 1500 }).last;
     await log.save();
     renderAt('/activity');
     await confirmRemove('You recorded a payment', r.title.settlement);
@@ -384,21 +390,25 @@ describe('blocked undo', () => {
   it('has no undo on group entries or on the items of an import batch', async () => {
     const { log } = dinnerLog();
     const batch = 'b0000000-0000-7000-8000-000000000001';
-    log.add({
-      type: 'expense.created',
-      entity_type: 'expense',
-      entity_id: '00000000-0000-7000-8000-0000000000aa',
+    log.add(
+      '00000000-0000-7000-8000-0000000000aa',
+      'expense.created',
+      'expense',
+      log.expensePayload({
+        title: 'Old rent',
+        amount: 80000,
+        paidBy: 'Ana',
+        split: ['Ana', 'Ben'],
+      }),
+      { batchId: batch, ts: '2025-11-25T09:00:00.000Z' },
+    );
+    log.add(
       batch,
-      payload: log.expensePayload('Old rent', 80000, 'Ana', ['Ana', 'Ben'], 40000),
-      ts: '2025-11-25T09:00:00.000Z',
-    });
-    log.add({
-      type: 'import.committed',
-      entity_type: 'batch',
-      entity_id: batch,
-      payload: { source: 'splitwise', file_sha256: 'b'.repeat(64), event_count: 1 },
-      ts: '2025-11-25T09:00:00.000Z',
-    });
+      'import.committed',
+      'batch',
+      { source: 'splitwise', file_sha256: 'b'.repeat(64), event_count: 1 },
+      { ts: '2025-11-25T09:00:00.000Z' },
+    );
     await log.save();
     renderAt('/activity');
     expect(await undoButton('You imported 1 expense from Splitwise')).toBeNull();
@@ -449,13 +459,13 @@ describe('blocked undo', () => {
 
   it('shows "Already undone" for an entry whose change was undone by a later entry', async () => {
     const { log, id, dinner } = dinnerLog();
-    log.add({
-      type: 'entity.rolled_back',
-      entity_type: 'expense',
-      entity_id: id,
-      payload: { target_event_id: dinner.id },
-      ts: '2025-11-24T09:00:00.000Z',
-    });
+    log.add(
+      id,
+      'entity.rolled_back',
+      'expense',
+      { target_event_id: dinner.id },
+      { ts: '2025-11-24T09:00:00.000Z' },
+    );
     await log.save();
     renderAt('/activity');
     await waitFor(() => entryOf('You restored Dinner to the version from 22 Nov'));
@@ -468,16 +478,13 @@ describe('Restore other version in the conflict notice', () => {
   async function conflictLog() {
     const { log, id } = dinnerLog();
     // Ben edited from version 1 while Ana's version 2 was on the server: a conflict (D07).
-    const ben = log.add({
-      type: 'expense.updated',
-      entity_type: 'expense',
-      entity_id: id,
-      payload: log.expensePayload('Dinner', 5000, 'Ben', ['Ana', 'Ben'], 2500),
-      base_version: 1,
-      author: log.id('Ben'),
-      device: 'device-of-ben',
-      ts: '2025-11-23T10:00:00.000Z',
-    });
+    const ben = log.add(
+      id,
+      'expense.updated',
+      'expense',
+      log.expensePayload({ title: 'Dinner', amount: 5000, paidBy: 'Ben', split: ['Ana', 'Ben'] }),
+      { base: 1, author: log.id('Ben'), device: 'device-of-ben', ts: '2025-11-23T10:00:00.000Z' },
+    );
     expect(ben.conflict).toBe(true);
     await log.save();
     // This device made Ana's replaced version, so it gets the notice with the restore (D07).
