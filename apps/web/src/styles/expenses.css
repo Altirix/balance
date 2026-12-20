@@ -130,7 +130,6 @@
 .expense-list__count {
   margin: var(--space-4) 0 0;
   color: var(--color-text);
-  font-family: var(--font-mono);
   font-size: var(--text-label);
 }
 
@@ -198,7 +197,6 @@
 
 .expense-search__code {
   color: var(--color-accent-text);
-  font-family: var(--font-mono);
 }
 
 .expense-search__hints + .search-row {
@@ -363,7 +361,6 @@
 
 .detail-list dd {
   margin: 0;
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
   text-align: right;
 }

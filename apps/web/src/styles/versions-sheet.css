@@ -26,7 +26,6 @@
 .versions-sheet__table thead th {
   border-top: 0;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: var(--text-2xs);
   font-weight: 400;
   text-transform: uppercase;
@@ -35,10 +34,6 @@
 .versions-sheet__table tbody th {
   color: var(--color-text-muted);
   font-weight: 400;
-}
-
-.versions-sheet__table td {
-  font-family: var(--font-mono);
 }
 
 .versions-sheet__actions {

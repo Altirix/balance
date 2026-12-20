@@ -23,10 +23,6 @@
   white-space: nowrap;
 }
 
-.delete-sheet__name--mono {
-  font-family: var(--font-mono);
-}
-
 .delete-sheet__amount {
   flex: none;
 }

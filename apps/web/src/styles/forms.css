@@ -345,7 +345,6 @@ input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobo
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;

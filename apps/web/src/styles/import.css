@@ -62,7 +62,6 @@
 .import-repeat__steps {
   display: grid;
   gap: var(--space-1);
-  font-family: var(--font-mono);
   font-size: var(--text-label);
   font-variant-numeric: tabular-nums;
 }

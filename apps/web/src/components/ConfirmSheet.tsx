@@ -11,8 +11,6 @@ interface ConfirmSheetProps {
   closeLabel: string;
   /** What the step is about, in a card: a name, a line under it, and an amount on the right. */
   name?: string;
-  /** The name in mono, as a code or a pair ("Ana → Ben"). */
-  mono?: boolean;
   meta?: string;
   amount?: string;
   /** What happens, and what stays. */
@@ -64,15 +62,7 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
       {props.name === undefined ? null : (
         <div className="delete-sheet__card">
           <span className="delete-sheet__text">
-            <span
-              className={
-                props.mono === true
-                  ? 'delete-sheet__name delete-sheet__name--mono'
-                  : 'delete-sheet__name'
-              }
-            >
-              {props.name}
-            </span>
+            <span className="delete-sheet__name">{props.name}</span>
             {props.meta === undefined ? null : <span className="text-meta">{props.meta}</span>}
           </span>
           {props.amount === undefined ? null : (

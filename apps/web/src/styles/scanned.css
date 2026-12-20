@@ -12,7 +12,6 @@
 
 .scanned__price,
 .scanned__sum {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

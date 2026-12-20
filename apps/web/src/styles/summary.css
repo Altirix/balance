@@ -128,7 +128,6 @@
 }
 
 .cat-bar__amount {
-  font-family: var(--font-mono);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -211,7 +210,6 @@
   width: 100%;
   margin: 0;
   align-items: center;
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -369,7 +367,6 @@
 }
 
 .member-rows .member-rows__share {
-  font-family: var(--font-mono);
   font-weight: 700;
   text-align: end;
 }

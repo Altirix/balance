@@ -388,7 +388,6 @@ function OverSheet({
       title={s.overSheetTitle}
       closeLabel={s.overSheetClose}
       name={s.arrow(view.nameOf(pair.from), view.nameOf(pair.to))}
-      mono
       amount={amount}
       yes={s.overSheetYes(amount)}
       yesIcon={<CheckIcon className="icon" />}

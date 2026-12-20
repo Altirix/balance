@@ -96,7 +96,6 @@
   content: '';
 }
 .settle__arrow::after {
-  font-family: var(--font-mono);
   line-height: var(--leading-none);
   content: '→';
 }
@@ -168,7 +167,6 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-  font-family: var(--font-mono);
   font-size: var(--text-label);
 }
 .settle-after__transfer {

@@ -115,7 +115,6 @@
   align-items: center;
   height: 50px;
   padding: 0 var(--space-4);
-  font-family: var(--font-mono);
   font-size: var(--text-title);
 }
 
@@ -132,7 +131,6 @@
 
 .budget-sheet__unit {
   color: var(--color-text-muted);
-  font-family: var(--font-sans);
   font-size: var(--text-sm);
 }
 

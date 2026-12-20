@@ -97,7 +97,6 @@
 
 /* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
 .search-chip[data-raw='true'] {
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 

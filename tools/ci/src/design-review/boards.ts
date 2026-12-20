@@ -163,30 +163,17 @@ async function drawBoard(page: Page, name: string, sources: Map<string, Source>)
   if (left) throw new Error(`${name}: a {{ }} value was left unfilled`);
 }
 
-const INTER_CSS = [400, 500, 600]
-  .map(
-    (w) =>
-      `@font-face{font-family:Inter;font-weight:${w};font-style:normal;src:url(https://board.local/_font/inter-${w}.woff2) format("woff2")}`,
-  )
-  .join('\n');
-
-/** Answers the board page's requests from the repository: its assets and the Inter font. */
+/** Answers the board page's requests from the repository: its assets. */
 async function serveFromRepo(page: Page, assetsDir: string): Promise<void> {
   const assets = new Map(readdirSync(assetsDir).map((f) => [f.slice(0, f.indexOf('.')), f]));
-  const fonts = join(REPO_ROOT, 'apps/web/src/assets/fonts');
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     const blob = /^\/_blob\/([0-9a-f]+)$/.exec(url.pathname)?.[1];
-    const font = /^\/_font\/(inter-\d+\.woff2)$/.exec(url.pathname)?.[1];
     if (blob !== undefined) {
       const file = assets.get(blob);
       if (file === undefined) throw new Error(`no asset ${blob} in ${assetsDir}`);
       await route.fulfill({ body: readFileSync(join(assetsDir, file)) });
-    } else if (url.hostname === 'fonts.googleapis.com')
-      await route.fulfill({ body: INTER_CSS, contentType: 'text/css' });
-    else if (font !== undefined)
-      await route.fulfill({ body: readFileSync(join(fonts, font)), contentType: 'font/woff2' });
-    else if (url.hostname === 'board.local' && url.pathname === '/')
+    } else if (url.hostname === 'board.local' && url.pathname === '/')
       await route.fulfill({
         body: '<!doctype html><title>board</title>',
         contentType: 'text/html',
