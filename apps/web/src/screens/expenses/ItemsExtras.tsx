@@ -1,7 +1,7 @@
 import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
 import { useCallback, useId, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Card, Row, Rows } from '../../components/Card';
+import { Card, OpenRow, Row, Rows } from '../../components/Card';
 import { DropdownPanel } from '../../components/Dropdown';
 import { TextRow } from '../../components/form/DetailsCard';
 import { PlusIcon, TrashIcon } from '../../components/icons';
@@ -151,15 +151,13 @@ function feeSub(props: ExtrasProps, fee: FeeDraft, amount: number): string {
 /** A closed row: its name, how it is shared, and its amount. A tap opens it. */
 function ClosedRow(props: { label: string; sub: string; amount: string; onOpen: () => void }) {
   return (
-    <li className="split-line">
-      <button type="button" className="open-row" aria-expanded={false} onClick={props.onOpen}>
-        <span className="split-line__who">
-          <span className="items-extra__label">{props.label}</span>
-          <span className="items-extra__sub">{props.sub}</span>
-        </span>
-        <span className="items-extra__amount">{props.amount}</span>
-      </button>
-    </li>
+    <OpenRow
+      label={<span className="items-extra__label">{props.label}</span>}
+      sub={<span className="items-extra__sub">{props.sub}</span>}
+      value={<span className="items-extra__amount">{props.amount}</span>}
+      expanded={false}
+      onClick={props.onOpen}
+    />
   );
 }
 
