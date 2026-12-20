@@ -24,7 +24,8 @@ import {
 import { loadState } from '../src/group/local';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll } from './helpers';
-import { outboxEvents, outboxRows, seedWithDan } from './expenses-support';
+import { outboxEvents, outboxRows } from './expenses-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -41,7 +42,7 @@ function base(ids: string[], payer: string, patch: Partial<ExpenseDraft> = {}): 
 
 describe('default participants (D15)', () => {
   it('lists only members active on the expense date', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const state = await loadState(g.groupId);
     const names = (date: string) =>
       defaultParticipantIds(state, date).map((id) => state.members[id]?.data.name);
@@ -76,7 +77,7 @@ describe('each split method makes shares that equal core computeShares', () => {
 
   for (const [name, make] of Object.entries(methods)) {
     it(`${name}: event shares equal computeShares and the event validates`, async () => {
-      const g = await seedWithDan();
+      const g = await world().member('Dan', { joined: '2025-10-15' }).save();
       const ids = [g.ana, g.ben, g.chloe];
       const draft = base(ids, g.ana, { split: make(ids) });
       const ev = evaluateExpense(draft, CTX([...ids, g.dan]));
@@ -104,7 +105,7 @@ describe('each split method makes shares that equal core computeShares', () => {
   }
 
   it('shares of 100.00 split three ways add up with the largest remainder rule', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const ev = evaluateExpense(base(ids, g.ana, { amount: '100' }), CTX(ids));
     expect(ev.split.shares?.map((s) => s.amount).sort()).toEqual([3333, 3333, 3334]);
@@ -113,7 +114,7 @@ describe('each split method makes shares that equal core computeShares', () => {
 
 describe('item split: wireframe case', () => {
   it('Ana 14.58, Ben 16.50, Chloe 5.22 and it saves', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const line = (name: string, price: string, assignees: string[]) => ({
       ...newItemLine(name),
@@ -329,7 +330,7 @@ describe('selectMethod and validation', () => {
   });
 
   it('a refund is negative with negative shares (D31) and cannot use the item method', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben];
     const draft = base(ids, g.ana, { amount: '10.00', refund: true });
     const payload = buildExpensePayload(draft, CTX([...ids]));
@@ -354,7 +355,7 @@ describe('selectMethod and validation', () => {
 
 describe('save, edit, delete write events to the outbox', () => {
   it('edit writes expense.updated with the right base_version; delete writes expense.deleted', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const who = { groupId: g.groupId, memberId: g.ana };
     const created = await addExpense(who, buildExpensePayload(base(ids, g.ana), CTX(ids)));
@@ -398,7 +399,7 @@ describe('save, edit, delete write events to the outbox', () => {
   });
 
   it('refuses an event the group cannot take (unknown member)', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben];
     const payload = buildExpensePayload(base(ids, g.ana), CTX(ids));
     await expect(

@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { buildExportFile } from '../src/features/export';
 import { backupIdMap, planNewGroup, prepareImport } from '../src/features/import';
 import { FakeServer } from './sync/fake-server';
-import { LogMaker, prng, subcategoryLog } from './export-support';
+import { prng, subcategoryLog } from './export-support';
+import { world, type World } from './world';
 
 /** Names with characters that spreadsheets and parsers dislike. */
 const NAMES = [
@@ -35,17 +36,16 @@ const RATES: Record<string, string> = {
 };
 
 /** A random valid group log: expenses, refunds, payments, edits, deletes, restores, rollbacks. */
-function randomLog(seed: number): LogMaker {
+function randomLog(seed: number): World<string> {
   const rnd = prng(seed);
   const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
   const pick = <T>(list: readonly T[]): T => list[int(0, list.length - 1)] as T;
 
-  const log = new LogMaker();
-  log.group(`Group ${seed}`);
+  const log = world({ name: `Group ${seed}`, members: [] });
   const count = int(2, 6);
   const members: string[] = [];
   for (let i = 0; i < count; i += 1)
-    members.push(log.member(NAMES[(seed + i) % NAMES.length] as string));
+    members.push(log.member(NAMES[(seed + i) % NAMES.length] as string).last.entity_id);
 
   /** Random lines that sum to `total`, over a random subset of members. */
   const lines = (total: number, subset: readonly string[]): Record<string, number> => {
@@ -80,7 +80,7 @@ function randomLog(seed: number): LogMaker {
         date: `2026-0${int(1, 9)}-${String(int(10, 28))}`,
         author: rnd() < 0.15 ? 'system' : members[int(0, members.length - 1)],
         note: rnd() < 0.3 ? `note ${i}` : null,
-      });
+      }).last.entity_id;
       live.push(id);
     } else if (roll < 0.65) {
       const from = pick(members);
@@ -94,7 +94,7 @@ function randomLog(seed: number): LogMaker {
             amount: int(1, 100_000),
             currency,
             rate: RATES[currency] as string,
-          }),
+          }).last.entity_id,
         );
       }
     } else if (roll < 0.75 && live.length > 0) {

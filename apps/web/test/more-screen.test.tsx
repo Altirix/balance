@@ -1,28 +1,22 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, MemoryRouter } from '../src/app/router';
+import { MemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { PageHeader } from '../src/components/PageHeader';
 import { UpdateBanner } from '../src/components/UpdateBanner';
 import { en } from '../src/i18n/en';
 import { pwaState } from '../src/state/pwa';
-import { buildCreateGroupEvents } from '../src/group/events';
-import { toStoredEvent } from '../src/group/local';
-import { resetAll, seedGroup, expectHeading } from './helpers';
+import { resetAll, expectHeading } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(async () => {
   pwaState.set(() => ({ updateReady: false }));
   await resetAll();
 });
 
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
-
 describe('More screen', () => {
   it('shows the group name and grouped rows that are whole-row links', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/more');
     await expectHeading({ level: 1, name: en.common.moreText });
     const m = en.screens.more;
@@ -65,24 +59,13 @@ describe('More screen', () => {
   });
 
   it('sends an old settings link to More', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/more/settings');
     await expectHeading({ level: 1, name: en.common.moreText });
   });
 
   it('stacks the first four avatars and a +N circle for the rest (board MoreAvatarsPlusN)', async () => {
-    const built = buildCreateGroupEvents({
-      name: 'Flat 12',
-      baseCurrency: 'GBP',
-      timeZone: 'Europe/London',
-      creatorName: 'Ana',
-      otherNames: ['Ben', 'Chloe', 'Dan', 'Eve', 'Finn'],
-      deviceId: 'device-of-ana',
-      now: new Date('2025-09-01T10:00:00Z'),
-    });
-    await seedGroup({
-      log: { ...built, stored: built.events.map((e, i) => toStoredEvent(e, i + 1)) },
-    });
+    await world({ members: ['Ana', 'Ben', 'Chloe', 'Dan', 'Eve', 'Finn'] }).save();
     renderAt('/more');
     const more = await screen.findByText(en.screens.more.moreMembers(2));
     const stack = more.closest('.more-group__avatars');

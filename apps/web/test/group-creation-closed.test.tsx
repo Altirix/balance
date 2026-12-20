@@ -1,23 +1,15 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getPublic } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { json, resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const landing = en.screens.landing;
 const create = en.screens.createGroup;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Stubs fetch: `/v1/instance` answers `instance`, a create answers `create`. */
 function stub(instance: () => Response, createAnswer: () => Response = () => json({}, 500)) {

@@ -7,13 +7,12 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/f
 import { buildAttachmentAdded } from '../src/features/attachments/photos';
 import { getDb } from '../src/db/store';
 import { toStoredEvent } from '../src/group/local';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
+import { type WithDan } from './world';
 
 // fake-indexeddb cannot store the Blob of jsdom (it comes back as an empty object), but it keeps a
 // Node Blob whole. Tests of the photo files therefore use the Node class. Real browsers keep both.
 globalThis.Blob = NodeBlob as unknown as typeof Blob;
-
-export type World = Awaited<ReturnType<typeof seedWithDan>>;
 
 /** Bytes of a fake photo. The real pipeline needs a browser; tests inject this instead. */
 export async function fakePrepared(
@@ -36,7 +35,7 @@ export async function fakePrepared(
   };
 }
 
-function payloadFor(g: World, title: string) {
+function payloadFor(g: WithDan, title: string) {
   const ids = [g.ana, g.ben, g.chloe];
   const draft = {
     ...newExpenseDraft({ date: '2025-11-01', payerId: g.ben, participantIds: ids }),
@@ -47,14 +46,14 @@ function payloadFor(g: World, title: string) {
 }
 
 /** An expense that is only in the outbox (made on this device, not pushed). Returns its ID. */
-export async function pendingExpense(g: World, title = 'Groceries'): Promise<string> {
+export async function pendingExpense(g: WithDan, title = 'Groceries'): Promise<string> {
   const event = await addExpense({ groupId: g.groupId, memberId: g.ana }, payloadFor(g, title));
   return event.entity_id;
 }
 
 /** An expense that is in the confirmed log, with an optional photo that another device added. */
 export async function storedExpenseWithPhoto(
-  g: World,
+  g: WithDan,
   photo: PreparedImage | null,
   title = 'Groceries',
 ): Promise<{ expenseId: string; attachmentId: string }> {

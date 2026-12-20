@@ -1,10 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb, type BalanceDb } from '../src/db/store';
 import { saveLastCurrency, loadLastCurrency } from '../src/features/currency/last';
@@ -27,6 +24,7 @@ import {
   type Device,
   type World,
 } from './sync/support';
+import { renderAt } from './render-at';
 
 const d = en.groupDelete;
 const GONE = { status: 410, code: 'group_deleted' } as const;
@@ -181,12 +179,6 @@ describe('a 410 group_deleted removes the group from the device', () => {
 });
 
 describe('a deleted group with unsent changes (T7)', () => {
-  function renderAt(path: string) {
-    const router = createMemoryRouter(routes, { initialEntries: [path] });
-    render(<App router={router} />);
-    return router;
-  }
-
   /** The shared database with an active group, member Ben, one unsent expense, and a 410. */
   async function held(unsent = 1): Promise<BalanceDb> {
     const db = getDb();
@@ -305,12 +297,6 @@ describe('deleteGroup', () => {
 });
 
 describe('screens', () => {
-  function renderAt(path: string) {
-    const router = createMemoryRouter(routes, { initialEntries: [path] });
-    render(<App router={router} />);
-    return router;
-  }
-
   /** The active group on the shared database, member Ana. */
   async function activeGroup(): Promise<BalanceDb> {
     const db = getDb();

@@ -13,19 +13,20 @@ import {
   until,
   type FakeCamera,
 } from './camera-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { itemRowNames } from './scanned-support';
 import {
   deviceOcr,
-  HOSTED,
   installBrowserPictures,
   receiptPage,
   scanServer,
   TEA_ROOM,
+  HOSTED,
 } from './scan-edges';
-import { readOnServerOnly, renderScan } from './scan-screen-support';
+import { readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * The guided receipt camera on the scan screen. The edges are fakes: a camera that shows a drawn
@@ -59,7 +60,7 @@ let camera: FakeCamera;
 const shown = new Map<string, Blob>();
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.sessionStorage.clear();
   scanServer.reset({ enabled: false });
@@ -146,7 +147,7 @@ const END = receiptPage('Eggs 3.00', 'Cheese 4.50', 'Butter 2.00', 'Total 12.20'
 
 describe('entry', () => {
   it('offers the guided camera beside the existing inputs, which stay', async () => {
-    renderScan();
+    renderAt('/group/scan');
     expect(await screen.findByRole('button', { name: en.common.scanWithCamera })).toBeVisible();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
     expect(screen.getByRole('button', { name: en.scan.pdf.choose })).toBeVisible();
@@ -156,7 +157,7 @@ describe('entry', () => {
 
   it('says so and keeps the inputs when the browser has no camera access', async () => {
     camera.present = false;
-    renderScan();
+    renderAt('/group/scan');
     expect(await screen.findByText(cap.cameraMissing)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.common.scanWithCamera })).toBeNull();
     expect(screen.getByRole('button', { name: cap.take })).toBeVisible();
@@ -169,7 +170,7 @@ describe('entry', () => {
     'goes back to the inputs with a message when the camera is %s',
     async (code, text) => {
       camera.failWith = code;
-      renderScan();
+      renderAt('/group/scan');
       await userEvent.click(await screen.findByRole('button', { name: en.common.scanWithCamera }));
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
       expect(screen.getByRole('heading', { level: 1, name: en.scan.capture.title })).toBeVisible();
@@ -183,7 +184,7 @@ describe('guided capture for the server scan', () => {
   it('sends its stills to the server as ordinary photos, and counts to the server limit', async () => {
     scanServer.reset({ ...HOSTED, max_photos: 5 });
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByText(cap.cameraHint)).toBeVisible();
     await openCamera();
@@ -203,7 +204,7 @@ describe('guided capture for the server scan', () => {
 describe('guided capture', () => {
   it('takes the first photo by itself, guides down the receipt, warns when the overlap is lost, and reads the photos as one receipt', async () => {
     deviceOcr.reads(TOP, MIDDLE, END);
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     // Photo 1 at the top, taken by itself.
     await taken(1);
@@ -248,7 +249,7 @@ describe('guided capture', () => {
   });
 
   it('takes a photo anyway once the place has been lost for a while', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     await taken(1);
     await panTo(0, 290);
@@ -261,7 +262,7 @@ describe('guided capture', () => {
 
   it('reads one camera photo the single photo way, with no joining', async () => {
     deviceOcr.reads(TEA_ROOM);
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     await taken(1);
     await done();
@@ -271,7 +272,7 @@ describe('guided capture', () => {
   });
 
   it('takes no photo by itself with auto capture off; the shutter always works', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     tap(screen.getByRole('checkbox', { name: c.auto }));
     await until(() => guidance(c.manual));
@@ -284,7 +285,7 @@ describe('guided capture', () => {
   });
 
   it('retakes one photo from the check, in place', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     await taken(1);
     await panTo(0, 290);
@@ -303,7 +304,7 @@ describe('guided capture', () => {
 
   it('turns the camera light on and off when the camera has one', async () => {
     camera.hasTorch = true;
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     await until(() => screen.getByRole('button', { name: c.torch }));
     const torch = screen.getByRole('button', { name: c.torch });
@@ -316,7 +317,7 @@ describe('guided capture', () => {
   });
 
   it('has labelled controls reachable by keyboard', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await openCamera('sweep');
     expect(screen.getByRole('button', { name: c.sweep.start })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: c.details.toggle })).toHaveAttribute(
@@ -348,7 +349,7 @@ describe('sweep', () => {
   }
 
   it('records a sweep down the receipt and reads the chosen frames', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await startSweep();
     await until(() => guidance(c.sweep.going));
     // Down the whole receipt, steadily.
@@ -371,7 +372,7 @@ describe('sweep', () => {
     // A copy of a frame takes a moment, as on a phone: the sweep ends on the look that kept the
     // bottom frame, before its copy is made.
     camera.holdDelayMs = 30;
-    renderScan();
+    renderAt('/group/scan');
     await startSweep();
     await panTo(0, BOTTOM);
     // Held still at the bottom: the sweep ends by itself.
@@ -385,7 +386,7 @@ describe('sweep', () => {
 
   it('goes to photos and says why when the phone looks too slowly', async () => {
     camera.frameDelayMs = 400;
-    renderScan();
+    renderAt('/group/scan');
     await startSweep();
     await until(() => screen.getByText(c.sweep.slow), 8_000);
     expect(screen.getByRole('radio', { name: c.modes.photos })).toBeChecked();
@@ -411,7 +412,7 @@ describe('camera details', () => {
       return Promise.resolve();
     };
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     expect(panel()).toBeNull();
     tap(screen.getByRole('button', { name: c.details.toggle }));
@@ -433,7 +434,7 @@ describe('camera details', () => {
   it('warns when the camera picture is small', async () => {
     camera.streamWidth = 480;
     camera.streamHeight = 640;
-    renderScan();
+    renderAt('/group/scan');
     await openCamera();
     await until(() => expect(screen.getByText(c.lowResolution)).toBeVisible());
   });
@@ -441,7 +442,7 @@ describe('camera details', () => {
 
 describe('the camera turns off', () => {
   it('on cancel, on leaving the route, and while the tab is hidden', async () => {
-    const router = renderScan();
+    const router = renderAt('/group/scan');
     await openCamera();
     await until(() => expect(camera.opened).toBe(1));
     // Hidden tab: off. Visible again: on.

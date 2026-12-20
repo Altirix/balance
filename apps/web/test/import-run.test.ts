@@ -17,15 +17,13 @@ import {
 import { loadOutbox, loadState } from '../src/group/local';
 import { leaveGroupOnDevice } from '../src/group/security';
 import { resetAll } from './helpers';
-import { bigCsv, fixtureText, planOf, seedWorld } from './import-support';
+import { bigCsv, fixtureText, planOf, groupOnServer, type OnServer } from './import-support';
 import { expenseEvent } from './sync/support';
-
-type World = Awaited<ReturnType<typeof seedWorld>>;
 
 const COMMIT = 'import.committed';
 
 /** The fake server through a network that fails on demand. */
-function network(w: World) {
+function network(w: OnServer) {
   const gate = {
     /** Fails every push whose body has this text. */
     failWhen: null as string | null,
@@ -49,7 +47,7 @@ function network(w: World) {
   return gate;
 }
 
-async function balancesOf(w: World): Promise<ReadonlyMap<string, number>> {
+async function balancesOf(w: OnServer): Promise<ReadonlyMap<string, number>> {
   return computeBalances(w.server.state);
 }
 
@@ -69,7 +67,7 @@ afterEach(() => {
 
 describe('a small import', () => {
   it('sends the batch, then the commit event last, and gives the balances of the file', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const before = await balancesOf(w);
     const plan = await planOf(w, fixtureText('payments'), {
@@ -98,7 +96,7 @@ describe('a small import', () => {
   });
 
   it('refuses a plan that is not ready, and writes nothing', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('multi-currency'));
     await expect(startImport(plan)).rejects.toBeInstanceOf(NotReadyError);
     expect(await getDb().outbox.count()).toBe(0);
@@ -106,7 +104,7 @@ describe('a small import', () => {
   });
 
   it('shows the import as one row in the activity log, with Undo import', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const plan = await planOf(w, fixtureText('payments'));
     await startImport(plan);
@@ -135,7 +133,7 @@ describe('history from before the members joined', () => {
     state.members[id]?.data.periods.map((p) => p.join_date).sort()[0];
 
   it('moves the join dates back to the first imported row, so no row shows them as not active', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const plan = await planOf(w, OLD_HISTORY);
 
@@ -150,7 +148,7 @@ describe('history from before the members joined', () => {
   });
 
   it('reports a join date it could not save, and the import stands', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const plan = await planOf(w, OLD_HISTORY);
     const reported = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
@@ -177,7 +175,7 @@ describe('history from before the members joined', () => {
   });
 
   it('sends the new join dates to the group on the next sync, outside the import batch', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     await startImport(await planOf(w, OLD_HISTORY));
 
@@ -191,7 +189,7 @@ describe('history from before the members joined', () => {
 
 describe('a large import', () => {
   it('goes in pushes of at most 200 events, in order, with the commit event last', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const before = await balancesOf(w);
     const plan = await planOf(w, bigCsv(450));
@@ -224,7 +222,7 @@ describe('a large import', () => {
 
 describe('failure and resume', () => {
   it('stops with the batch hidden when the connection fails in the middle, then continues', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const gate = network(w);
     const before = await balancesOf(w);
     const plan = await planOf(w, bigCsv(450));
@@ -273,7 +271,7 @@ describe('failure and resume', () => {
   });
 
   it('never says done while the commit event is not accepted', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const gate = network(w);
     const plan = await planOf(w, fixtureText('payments'));
     gate.failWhen = COMMIT;
@@ -290,7 +288,7 @@ describe('failure and resume', () => {
   });
 
   it('a batch row that left the outbox unsent breaks the batch: no commit event', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const gate = network(w);
     const plan = await planOf(w, fixtureText('payments'));
     gate.failAfter = 0;
@@ -305,7 +303,7 @@ describe('failure and resume', () => {
   });
 
   it('survives a lost answer: the same IDs come again and the server skips them', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const plan = await planOf(w, fixtureText('payments'));
     w.server.script = ['lose'];
@@ -320,7 +318,7 @@ describe('failure and resume', () => {
   });
 
   it('does not send the commit event when the server refuses an event, and cancels cleanly', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const before = await balancesOf(w);
     const plan = await planOf(w, fixtureText('payments'));
@@ -342,7 +340,7 @@ describe('failure and resume', () => {
   });
 
   it('forgets the job of a group that leaves the device', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     await saveJob({
       groupId: w.groupId,
@@ -359,7 +357,7 @@ describe('failure and resume', () => {
   });
 
   it('ignores a job row that is not a job', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     await getDb().meta.put({ key: `import_job:${w.groupId}`, value: { groupId: w.groupId } });
     expect(await loadJob(w.groupId)).toBeNull();
     await clearJob(w.groupId);
@@ -368,7 +366,7 @@ describe('failure and resume', () => {
 
 describe('undo of an import', () => {
   it('rolls the whole import back with one event, on every device', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     network(w);
     const before = await balancesOf(w);
     const plan = await planOf(w, fixtureText('payments'));

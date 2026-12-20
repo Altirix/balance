@@ -1,35 +1,23 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const s = en.pay.screen;
 
 /** Ana paid 120.00 for the flat, shared by three. Ben (this device) owes Ana 40.00. */
 function seed(me = 'Ben') {
-  return seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    me,
-    expenses: [
-      {
-        title: 'Groceries',
-        payers: { Ana: 12000 },
-        shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
-      },
-    ],
-    handles: {
-      Ana: [{ provider: 'monzo', value: 'anna-lee' }],
-      Ben: [{ provider: 'monzo', value: 'ben' }],
-    },
-  });
-}
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+  return world()
+    .handles('Ana', [{ provider: 'monzo', value: 'anna-lee' }])
+    .handles('Ben', [{ provider: 'monzo', value: 'ben' }])
+    .expense({
+      title: 'Groceries',
+      payers: { Ana: 12000 },
+      shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+    })
+    .save({ me: me });
 }
 
 beforeEach(resetAll);

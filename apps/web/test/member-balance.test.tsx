@@ -1,14 +1,12 @@
 import type { ExpenseRecord } from '@balance/core';
-import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { sharedExpenses, type BalanceView } from '../src/features/settlements/model';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const m = en.member;
 
@@ -61,23 +59,21 @@ describe('what an expense moved between two members', () => {
   });
 });
 
-const GROUP: SeedOptions = {
-  names: ['Ana', 'Ben', 'Chloe'],
-  me: 'Ben',
-  expenses: [
-    { title: 'Groceries', payers: { Ana: 12000 }, shares: { Ana: 4000, Ben: 4000, Chloe: 4000 } },
-    { title: 'Taxi', payers: { Ben: 3000 }, shares: { Ben: 1500, Chloe: 1500 } },
-  ],
-  handles: { Ana: [{ provider: 'paypal', value: 'AnaLee' }] },
-};
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
+/** Ana paid the groceries for three, Ben a taxi with Chloe. Ben is this device. */
+const shared = () =>
+  world()
+    .expense({
+      title: 'Groceries',
+      payers: { Ana: 12000 },
+      shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+    })
+    .expense({ title: 'Taxi', payers: { Ben: 3000 }, shares: { Ben: 1500, Chloe: 1500 } });
+/** The same, and Ana's PayPal handle. */
+const group = () => shared().handles('Ana', [{ provider: 'paypal', value: 'AnaLee' }]);
 
 describe('member screen', () => {
   it('shows the balance, Pay, the transfers and the expenses shared with the member', async () => {
-    const seeded = await seedBalancesGroup(GROUP);
+    const seeded = await group().save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ana}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
     expect(screen.getByText(m.isOwed, { exact: false })).toBeInTheDocument();
@@ -95,7 +91,7 @@ describe('member screen', () => {
   });
 
   it('opens Settle up, not Pay, when the member saved no payment details (gap 70)', async () => {
-    const seeded = await seedBalancesGroup({ ...GROUP, handles: {} });
+    const seeded = await shared().save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ana}`);
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
     for (const link of screen.queryAllByRole('link', { name: /^Pay / })) {
@@ -104,7 +100,7 @@ describe('member screen', () => {
   });
 
   it('shows my own transfers in the transfer card, each one link to Settle up (D47)', async () => {
-    const seeded = await seedBalancesGroup(GROUP);
+    const seeded = await group().save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ben}`);
     const card = await screen.findByRole('region', { name: m.transfersTitle });
     const links = within(card).getAllByRole('link');
@@ -115,7 +111,7 @@ describe('member screen', () => {
   });
 
   it('says so for an unknown member', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save({ me: 'Ben' });
     renderAt('/group/member/nobody');
     expect(await screen.findByText(m.notFound)).toBeInTheDocument();
   });

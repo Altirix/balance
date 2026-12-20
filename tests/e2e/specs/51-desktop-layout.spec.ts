@@ -1,16 +1,39 @@
+import type { Page } from '@playwright/test';
 import { activityEntry, addExpense, createGroup, openTab } from '../support/app.ts';
-import { expect, test } from '../support/fixtures.ts';
+import { expect, test as base } from '../support/fixtures.ts';
 
 type Box = { x: number; y: number; width: number; height: number };
 
+const WIDE = { width: 1280, height: 900 };
+
+/** Every test starts on device A with a new group of Ana and Ben, on a phone-sized window. */
+const test = base.extend<{ page: Page }>({
+  page: async ({ newDevice, watch }, use) => {
+    const a = await newDevice('A');
+    await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
+    await use(a.page);
+  },
+});
+
+/** Adds the expenses Shop 1 (1.00) to Shop `count` from the Expenses tab, oldest first. */
+async function addShops(page: Page, count: number): Promise<void> {
+  await openTab(page, 'Expenses');
+  for (let i = 1; i <= count; i += 1)
+    await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+}
+
+/** The list stays in reach beside the open panel, with no scrim over it. */
+async function expectListBesidePanel(page: Page): Promise<void> {
+  const listBox = await page.locator('.app-desk__main').boundingBox();
+  const panelBox = await page.locator('.desk-panel').boundingBox();
+  expect(listBox && panelBox && listBox.x + listBox.width <= panelBox.x).toBe(true);
+  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
+}
+
 test('a new group on a wide window keeps its side cards inside the side column', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/group');
   // A new group's side column holds the invite card, whose link is far longer than the column.
   await expect(page.getByRole('button', { name: /^Copy group link/ })).toBeVisible();
@@ -32,15 +55,9 @@ test('a new group on a wide window keeps its side cards inside the side column',
 });
 
 test('opening expenses beside the list on a wide window keeps the list where it was', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await openTab(page, 'Expenses');
-  for (let i = 1; i <= 10; i += 1)
-    await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await addShops(page, 10);
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/expenses');
   const oldest = page.getByRole('link', { name: /^Shop 1\b/ });
@@ -71,15 +88,9 @@ test('opening expenses beside the list on a wide window keeps the list where it 
 });
 
 test('an expense opened from Activity is brought into view in the list beside it, and marked', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await openTab(page, 'Expenses');
-  for (let i = 1; i <= 10; i += 1)
-    await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await addShops(page, 10);
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/activity');
   // The oldest expense is last in the list, far below a short window.
@@ -103,16 +114,12 @@ test('an expense opened from Activity is brought into view in the list beside it
 });
 
 test('a long expense title beside the list wraps clear of the edit and close buttons', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
   await openTab(page, 'Expenses');
   const title = 'Energy · 26th Oct. 2026 - 25th Nov. 2026 electricity and gas';
   await addExpense(page, { title, amount: '354.88' });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/expenses');
   await page.getByRole('link', { name: /^Energy\b/ }).click();
   const heading = page.getByRole('heading', { level: 1, name: title });
@@ -139,13 +146,10 @@ test('a long expense title beside the list wraps clear of the edit and close but
   expect(titleBox.height).toBeGreaterThan(30);
 });
 
-test('an expense open beside the list never scrolls sideways', async ({ newDevice, watch }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
+test('an expense open beside the list never scrolls sideways', async ({ page }) => {
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Rent', amount: '1395.00' });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/expenses');
   await page.getByRole('link', { name: /^Rent\b/ }).click();
   await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
@@ -156,12 +160,8 @@ test('an expense open beside the list never scrolls sideways', async ({ newDevic
 });
 
 test('a payment in the Expenses list opens as a form beside it on a wide window, and × closes it', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Taxi', amount: '20.00', paidBy: 'Ben' });
   await openTab(page, 'Balances');
@@ -169,7 +169,7 @@ test('a payment in the Expenses list opens as a form beside it on a wide window,
   await page.getByRole('button', { name: 'Mark as paid' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Hi, / })).toBeVisible();
 
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/expenses');
   await page.getByRole('link', { name: /^Ana paid Ben/ }).click();
   await expect(page).toHaveURL(/\/expenses\/payments\//);
@@ -178,10 +178,7 @@ test('a payment in the Expenses list opens as a form beside it on a wide window,
   await expect(page.getByText('Ana paid Ben £ 10.00')).toBeVisible();
   const form = page.locator('.desk-panel');
   await expect(form.getByRole('button', { name: 'Save changes' })).toBeInViewport();
-  const listBox = await page.locator('.app-desk__main').boundingBox();
-  const formBox = await form.boundingBox();
-  expect(listBox && formBox && listBox.x + listBox.width <= formBox.x).toBe(true);
-  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
+  await expectListBesidePanel(page);
 
   await page.getByRole('link', { name: 'Close' }).click();
   await expect(page).toHaveURL(/\/expenses$/);
@@ -201,10 +198,7 @@ function overflowingCards() {
   return out;
 }
 
-test('large amounts stay inside the Summary cards, on one line', async ({ newDevice, watch }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
+test('large amounts stay inside the Summary cards, on one line', async ({ page }) => {
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Deposit', amount: '17551.28' });
   await addExpense(page, { title: 'Sofa', amount: '2274.32' });
@@ -238,15 +232,11 @@ test('large amounts stay inside the Summary cards, on one line', async ({ newDev
 });
 
 test('a large total on the group card keeps clear of the expense count beside it', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
   await openTab(page, 'Expenses');
   await addExpense(page, { title: 'Deposit', amount: '1234567.89' });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/group');
   const stats = page.getByRole('region', { name: 'The group' }).locator('dd');
   await expect(stats.first()).toContainText('1,234,567.89');
@@ -266,13 +256,9 @@ test('a large total on the group card keeps clear of the expense count beside it
 });
 
 test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/group/scan');
   await page.getByRole('button', { name: 'Enter the items by hand' }).click();
   const item = page.getByRole('region', { name: 'Item', exact: true });
@@ -299,14 +285,8 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await expect(item).toHaveCount(0);
 });
 
-test('a new item beside the receipt on a wide window is saved into the list', async ({
-  newDevice,
-  watch,
-}) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('a new item beside the receipt on a wide window is saved into the list', async ({ page }) => {
+  await page.setViewportSize(WIDE);
   await page.goto('/group/scan');
   await page.getByRole('button', { name: 'Enter the items by hand' }).click();
   // On a wide window the item is a column beside the list, not a sheet over it.
@@ -320,14 +300,8 @@ test('a new item beside the receipt on a wide window is saved into the list', as
   await expect(page.getByText('Tea', { exact: true })).toBeVisible();
 });
 
-test('the header tabs stay in the same place on every tab of a wide window', async ({
-  newDevice,
-  watch,
-}) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('the header tabs stay in the same place on every tab of a wide window', async ({ page }) => {
+  await page.setViewportSize(WIDE);
   await page.goto('/group');
   const tabs = page.getByRole('navigation', { name: 'Group' });
   const places = new Set<number>();
@@ -342,12 +316,8 @@ test('the header tabs stay in the same place on every tab of a wide window', asy
 });
 
 test('a form footer ends at the bottom edge, with no space under it, on a short screen', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
   const footerEdge = () =>
     page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight);
@@ -373,12 +343,8 @@ test('a form footer ends at the bottom edge, with no space under it, on a short 
 });
 
 test('on a wide window Back leads the header in one slot, and the group name stays put', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
   await page.setViewportSize({ width: 1280, height: 720 });
   // A page of its own with Back: the print summary (More's pages and the details open in a panel
   // beside their list instead).
@@ -434,14 +400,9 @@ test('on a wide window Back leads the header in one slot, and the group name sta
 });
 
 test('Edit expense opens beside a narrower list on a wide window, with Save in view', async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await openTab(page, 'Expenses');
-  for (let i = 1; i <= 8; i += 1) await addExpense(page, { title: `Shop ${i}`, amount: `${i}.00` });
+  await addShops(page, 8);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/expenses');
   const list = page.locator('.app-desk__main');
@@ -454,24 +415,15 @@ test('Edit expense opens beside a narrower list on a wide window, with Save in v
   const form = page.locator('.desk-panel');
   await expect(form.getByRole('button', { name: 'Save changes' })).toBeInViewport();
   // The list stays beside the form, narrower than beside an open expense, and in reach.
-  const listBox = await list.boundingBox();
-  const formBox = await form.boundingBox();
-  expect(listBox && formBox && listBox.x + listBox.width <= formBox.x).toBe(true);
-  expect(listBox?.width ?? 0).toBeLessThan(listBeside);
-  await expect(page.locator('.desk-panel__scrim')).toHaveCount(0);
+  await expectListBesidePanel(page);
+  expect((await list.boundingBox())?.width ?? 0).toBeLessThan(listBeside);
 
   // Opening another expense from the list leaves the untouched form.
   await page.getByRole('link', { name: /^Shop 5\b/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shop 5' })).toBeVisible();
 });
 
-test('the split card stays in place when the Items tab hides the Preset pill', async ({
-  newDevice,
-  watch,
-}) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
+test('the split card stays in place when the Items tab hides the Preset pill', async ({ page }) => {
   await page.goto('/group/add');
   await expect(page.getByRole('button', { name: /^Preset/ })).toBeVisible();
   const top = async () => (await page.getByRole('tab', { name: 'Equal' }).boundingBox())?.y;
@@ -482,13 +434,9 @@ test('the split card stays in place when the Items tab hides the Preset pill', a
 });
 
 test("More's pages open beside the More list on a wide window, and × closes them", async ({
-  newDevice,
-  watch,
+  page,
 }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(WIDE);
   await page.goto('/more');
   const list = page.locator('.app-desk__main');
   const panel = page.locator('.desk-panel');
@@ -501,9 +449,7 @@ test("More's pages open beside the More list on a wide window, and × closes the
     'true',
   );
   await expect(list.getByRole('link', { name: 'Members' })).not.toHaveAttribute('aria-current');
-  const listBox = await list.boundingBox();
-  const panelBox = await panel.boundingBox();
-  expect(listBox && panelBox && listBox.x + listBox.width <= panelBox.x).toBe(true);
+  await expectListBesidePanel(page);
 
   // A page of a page stays in the panel, and Back goes to its list, not out of the panel.
   await panel.getByRole('link', { name: 'New category' }).first().click();
@@ -520,11 +466,8 @@ test("More's pages open beside the More list on a wide window, and × closes the
   await expect(page.getByRole('heading', { level: 1, name: 'More' })).toBeVisible();
 });
 
-test('a member opens beside Balances on a wide window', async ({ newDevice, watch }) => {
-  const a = await newDevice('A');
-  await createGroup(a, { group: 'Flat 12', you: 'Ana', others: ['Ben'] }, watch);
-  const page = a.page;
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('a member opens beside Balances on a wide window', async ({ page }) => {
+  await page.setViewportSize(WIDE);
   const panel = page.locator('.desk-panel');
   await page.goto('/group');
   await page

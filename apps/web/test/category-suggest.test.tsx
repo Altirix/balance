@@ -1,15 +1,13 @@
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
-import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Category suggestion in the expense form (D41): the category follows the description until the
@@ -18,12 +16,6 @@ import { addEveryoneToSplit, resetAll } from './helpers';
 
 const pk = en.categories.picker;
 const e = en.expenses;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** The Category row, once it shows `name` ("Utilities › Water"). */
 const chosen = chosenCategory;
@@ -58,7 +50,7 @@ async function savedCategory(): Promise<string> {
 
 describe('category suggestion in the expense form', () => {
   it('follows the description with a mark, and goes back to Other with no suggestion', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
@@ -98,18 +90,15 @@ describe('category suggestion in the expense form', () => {
 
   it("prefers the group's own earlier choice, a custom category too", async () => {
     const pets = newId();
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: [{ id: pets, name: 'Pets', icon: '🐶' }],
-      expenses: [
-        {
-          title: 'Dog food',
-          categoryId: pets,
-          payers: { Ana: 1000 },
-          shares: { Ana: 500, Ben: 500 },
-        },
-      ],
-    });
+    await world({ members: ['Ana', 'Ben'] })
+      .category({ id: pets, name: 'Pets', icon: '🐶' })
+      .expense({
+        title: 'Dog food',
+        categoryId: pets,
+        payers: { Ana: 1000 },
+        shares: { Ana: 500, Ben: 500 },
+      })
+      .save();
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'dog food');
@@ -118,7 +107,7 @@ describe('category suggestion in the expense form', () => {
   });
 
   it('stops for the form once a category is picked by hand', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
@@ -141,7 +130,7 @@ describe('category suggestion in the expense form', () => {
   });
 
   it('a pick of the suggested category itself also counts as by hand', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Uber');
@@ -155,7 +144,7 @@ describe('category suggestion in the expense form', () => {
   });
 
   it('opening and closing the sheet without a pick keeps the suggestion', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
     await userEvent.type(description(), 'Tesco');
@@ -182,17 +171,14 @@ describe('category suggestion in the expense form', () => {
   });
 
   it('editing a saved expense never changes its category', async () => {
-    const seeded = await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      expenses: [
-        {
-          title: 'Bits',
-          categoryId: categoryById('gifts').entityId,
-          payers: { Ana: 1000 },
-          shares: { Ana: 500, Ben: 500 },
-        },
-      ],
-    });
+    const seeded = await world({ members: ['Ana', 'Ben'] })
+      .expense({
+        title: 'Bits',
+        categoryId: categoryById('gifts').entityId,
+        payers: { Ana: 1000 },
+        shares: { Ana: 500, Ben: 500 },
+      })
+      .save();
     const expense = seeded.events.find((x) => x.type === 'expense.created');
     if (expense === undefined) throw new Error('expected a seeded expense');
     renderAt(`/expenses/${expense.entity_id}/edit`);

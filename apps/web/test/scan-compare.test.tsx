@@ -8,7 +8,6 @@ import { reviewFromScan } from '../src/features/scan/review';
 import type { ScanLimits } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import {
   deviceOcr,
@@ -20,7 +19,7 @@ import {
   TEA_ROOM,
   useScanClock,
 } from './scan-edges';
-import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import {
   backToScanned,
@@ -32,6 +31,8 @@ import {
   sc,
   useItems,
 } from './scanned-support';
+import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 /*
  * Compare of the two readings (device and server): the entry in both directions, the missing
@@ -69,10 +70,10 @@ const SERVER: ScanDraft = gbpDraft({
   ],
 });
 
-let world: Awaited<ReturnType<typeof seedWithDan>>;
+let flat: WithDan;
 
 beforeEach(async () => {
-  world = await seedWithDan();
+  flat = await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -97,7 +98,7 @@ async function review() {
 /** The review of a device reading, with the server scan on. */
 async function openDeviceReview() {
   deviceOcr.reads(DEVICE_PAGE);
-  const router = renderScan();
+  const router = renderAt('/group/scan');
   await choosePhotos(photo());
   await review();
   return router;
@@ -107,7 +108,7 @@ async function openDeviceReview() {
 async function openServerReview() {
   scanServer.reset(LOCAL);
   scanServer.reads(SERVER);
-  renderScan();
+  renderAt('/group/scan');
   await readOnServerOnly();
   await choosePhotos(photo());
   await serverAnswers();
@@ -221,7 +222,7 @@ describe('before the photos go to the server', () => {
   it('says so when the server takes fewer photos than were taken', async () => {
     scanServer.reset({ ...HOSTED, max_photos: 2 });
     deviceOcr.reads(DEVICE_PAGE, DEVICE_PAGE, DEVICE_PAGE);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'), photo('b.jpg'), photo('c.jpg'));
     await review();
     scanServer.reads(SERVER);
@@ -281,8 +282,8 @@ describe('photos that are gone after a reload', () => {
         suggestServer: false,
       },
     );
-    saveReviewDraft(world.groupId, state);
-    renderScan();
+    saveReviewDraft(flat.groupId, state);
+    renderAt('/group/scan');
     await review();
     await userEvent.click(await screen.findByRole('button', { name: c.entry.toServer }));
     expect(await screen.findByText(c.entry.gone)).toBeVisible();
@@ -530,7 +531,7 @@ describe('both readers on: read both ways and compare', () => {
     screen.getByRole('button', { name }).getAttribute('aria-pressed');
 
   it('starts with on-device OCR only, and is shown only when the server scan is on', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await screen.findByRole('button', { name: en.common.externalLlm });
     expect(pressed(en.common.onDeviceOcr)).toBe('true');
     expect(pressed(en.common.externalLlm)).toBe('false');
@@ -539,13 +540,13 @@ describe('both readers on: read both ways and compare', () => {
 
   it('is not shown when the server scan is off', async () => {
     scanServer.reset({ enabled: false });
-    renderScan();
+    renderAt('/group/scan');
     expect(await screen.findByText(s.capture.modeDeviceHint)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.common.externalLlm })).toBeNull();
   });
 
   it('never has no reader: the last one on stays on when pressed', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: en.common.onDeviceOcr }));
     expect(pressed(en.common.onDeviceOcr)).toBe('true');
     expect(pressed(en.common.externalLlm)).toBe('false');
@@ -560,7 +561,7 @@ describe('both readers on: read both ways and compare', () => {
   });
 
   it('says what happens for each selection in one line', async () => {
-    renderScan();
+    renderAt('/group/scan');
     const server = await screen.findByRole('button', { name: en.common.externalLlm });
     expect(screen.getByText(s.capture.modeDeviceHint)).toBeVisible();
     await userEvent.click(server);
@@ -572,7 +573,7 @@ describe('both readers on: read both ways and compare', () => {
 
   it('uses the generic words for both on when the server reads the photos itself', async () => {
     scanServer.reset(ONE_PHOTO);
-    renderScan();
+    renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
     expect(screen.getByText(s.capture.modeBothHint)).toBeVisible();
     expect(screen.queryByText(/Anthropic/)).toBeNull();
@@ -581,7 +582,7 @@ describe('both readers on: read both ways and compare', () => {
   it('reads on the device first, asks after the same words, then opens the compare view', async () => {
     deviceOcr.reads(DEVICE_PAGE);
     scanServer.reads(SERVER);
-    renderScan();
+    renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
     await choosePhotos(photo());
     const consent = await screen.findByRole('region', { name: c.consent.title });
@@ -598,7 +599,7 @@ describe('both readers on: read both ways and compare', () => {
 
   it('keeps the device reading when the member says not now', async () => {
     deviceOcr.reads(DEVICE_PAGE);
-    renderScan();
+    renderAt('/group/scan');
     await userEvent.click(await screen.findByRole('button', { name: en.common.externalLlm }));
     await choosePhotos(photo());
     await userEvent.click(await screen.findByRole('button', { name: en.common.notNow }));

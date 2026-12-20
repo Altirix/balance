@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter, matchPath } from '../src/app/router';
-import { routes } from '../src/app/routes';
+import { matchPath } from '../src/app/router';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 beforeEach(resetAll);
 afterEach(resetAll);
@@ -19,8 +18,7 @@ describe('an address with a broken percent-escape (UI-11)', () => {
   });
 
   it('shows Not found instead of the crash screen', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/expenses/%'] });
-    render(<App router={router} />);
+    renderAt('/expenses/%');
 
     expect(await screen.findByText(en.screens.notFound.title)).toBeInTheDocument();
     expect(screen.queryByText(en.crash.message)).not.toBeInTheDocument();

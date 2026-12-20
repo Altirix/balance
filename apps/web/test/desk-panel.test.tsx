@@ -1,13 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world, type Saved } from './world';
 
 /** A window as wide as the desktop boards: every media query matches. */
 function wideWindow() {
@@ -33,7 +31,7 @@ afterEach(() => {
 });
 
 /** The id of the seeded expense with this title. */
-function expenseId(seeded: Seeded, title: string): string {
+function expenseId(seeded: Saved<string>, title: string): string {
   const event = seeded.events.find(
     (e) => e.type === 'expense.created' && e.payload.title === title,
   );
@@ -41,26 +39,17 @@ function expenseId(seeded: Seeded, title: string): string {
   return event.entity_id;
 }
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
-
-let seeded: Seeded;
+let seeded: Saved<string>;
 beforeEach(async () => {
   wideWindow();
-  seeded = await seedBalancesGroup({
-    names: ['Ana', 'Ben'],
-    expenses: [
-      {
-        title: 'Taxi',
-        date: dateInZone('Europe/London'),
-        payers: { Ana: 2000 },
-        shares: { Ana: 1000, Ben: 1000 },
-      },
-    ],
-  });
+  seeded = await world({ members: ['Ana', 'Ben'] })
+    .expense({
+      title: 'Taxi',
+      date: dateInZone('Europe/London'),
+      payers: { Ana: 2000 },
+      shares: { Ana: 1000, Ben: 1000 },
+    })
+    .save();
 });
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -104,14 +93,17 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
 
   it('draws the list down to an old expense opened beside it, past the first page', async () => {
     await resetAll();
-    const many = Array.from({ length: 70 }, (_, i) => ({
-      title: `Shop ${i + 1}`,
-      // Shop 1 is the oldest, last in the list.
-      date: `2025-10-${String(Math.floor(i / 3) + 1).padStart(2, '0')}`,
-      payers: { Ana: 1000 },
-      shares: { Ana: 500, Ben: 500 },
-    }));
-    seeded = await seedBalancesGroup({ names: ['Ana', 'Ben'], expenses: many });
+    const shops = world({ members: ['Ana', 'Ben'] });
+    for (let i = 0; i < 70; i += 1) {
+      shops.expense({
+        title: `Shop ${i + 1}`,
+        // Shop 1 is the oldest, last in the list.
+        date: `2025-10-${String(Math.floor(i / 3) + 1).padStart(2, '0')}`,
+        payers: { Ana: 1000 },
+        shares: { Ana: 500, Ben: 500 },
+      });
+    }
+    seeded = await shops.save();
     renderAt(`/expenses/${expenseId(seeded, 'Shop 1')}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop 1' })).toBeInTheDocument();
     const row = await screen.findByRole('link', { name: /^Shop 1\b/ });

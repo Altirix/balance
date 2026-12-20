@@ -26,18 +26,17 @@ import {
 } from '../src/features/expenses/form';
 import { loadState } from '../src/group/local';
 import { resetAll } from './helpers';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
+import { type WithDan, world } from './world';
 
 afterEach(resetAll);
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
-
-const ctxOf = (g: Seeded) => ({
+const ctxOf = (g: WithDan) => ({
   currency: 'GBP',
   groupMemberIds: [g.ana, g.ben, g.chloe, g.dan],
 });
 
-function draftOf(g: Seeded, patch: Partial<ExpenseDraft>, payers: Partial<PayersDraft>) {
+function draftOf(g: WithDan, patch: Partial<ExpenseDraft>, payers: Partial<PayersDraft>) {
   const base = newExpenseDraft({
     date: '2025-11-01',
     payerId: g.ana,
@@ -53,14 +52,14 @@ function draftOf(g: Seeded, patch: Partial<ExpenseDraft>, payers: Partial<Payers
 }
 
 /** Ana and Ben pay, both pinned to a typed amount. */
-const exact = (g: Seeded, ana: string, ben: string): Partial<PayersDraft> => ({
+const exact = (g: WithDan, ana: string, ben: string): Partial<PayersDraft> => ({
   included: [g.ana, g.ben],
   amounts: { [g.ana]: ana, [g.ben]: ben },
 });
 
 describe('several payers: the saved event', () => {
   it('validates against the schema and the core invariants, and keeps both lines', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const draft = draftOf(g, {}, exact(g, '40.00', '20.00'));
     const payload = buildExpensePayload(draft, ctxOf(g));
     await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
@@ -76,7 +75,7 @@ describe('several payers: the saved event', () => {
   });
 
   it('gives Ana +20.00, Ben 0.00, Chloe -20.00 in core balances', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const payload = buildExpensePayload(draftOf(g, {}, exact(g, '40.00', '20.00')), ctxOf(g));
     await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
     const balances = computeBalances(await loadState(g.groupId));
@@ -89,7 +88,7 @@ describe('several payers: the saved event', () => {
 
 describe('several payers: paid equally uses core rounding', () => {
   it('100.00 among three payers equals core splitAmongPayers', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const draft = draftOf(g, { amount: '100.00' }, { included: ids });
     const evaluation = evaluateExpense(draft, ctxOf(g));
@@ -109,7 +108,7 @@ describe('several payers: paid equally uses core rounding', () => {
 
 describe('several payers: save is blocked until the lines add up', () => {
   it('reports the gap, and the build refuses', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const draft = draftOf(g, {}, exact(g, '40.00', '10.00'));
     const evaluation = evaluateExpense(draft, ctxOf(g));
     expect(evaluation.valid).toBe(false);
@@ -121,7 +120,7 @@ describe('several payers: save is blocked until the lines add up', () => {
 
 describe('several payers: editing and switching back', () => {
   it('opens a saved exact expense with every amount pinned and all payer lines intact', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const saved = buildExpensePayload(draftOf(g, {}, exact(g, '40.00', '20.00')), ctxOf(g));
     const draft = draftFromExpense(saved, 'GBP');
     expect(draft.payers.several).toBe(true);
@@ -131,7 +130,7 @@ describe('several payers: editing and switching back', () => {
   });
 
   it('opens a saved equal expense unpinned, and it shares again when the total changes', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const saved = buildExpensePayload(
       draftOf(g, { amount: '100.00' }, { included: ids }),
@@ -146,7 +145,7 @@ describe('several payers: editing and switching back', () => {
   });
 
   it('opens a one-payer expense in the single control', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const saved = buildExpensePayload(
       {
         ...draftOf(g, {}, {}),
@@ -162,7 +161,7 @@ describe('several payers: editing and switching back', () => {
   });
 
   it('going back to one payer gives that payer the whole amount', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const several = draftOf(g, {}, exact(g, '15.00', '45.00'));
     const lead = leadPayer(buildExpensePayload(several, ctxOf(g)).payers);
     expect(lead).toBe(g.ben);
@@ -183,7 +182,7 @@ describe('several payers: editing and switching back', () => {
 
 describe('several payers: refunds', () => {
   it('payer amounts are typed positive and stored negative', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const draft = draftOf(g, { refund: true, amount: '60.00' }, exact(g, '40.00', '20.00'));
     const payload = buildExpensePayload(draft, ctxOf(g));
     expect(payload.amount).toBe(-6000);

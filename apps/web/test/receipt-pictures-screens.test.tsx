@@ -8,7 +8,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
 import { KeepNotices } from '../src/screens/scan/ScanChecks';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import {
   backToScanned,
@@ -23,7 +23,6 @@ import {
 import {
   canvasDraws,
   deviceOcr,
-  HOSTED,
   installBrowserPictures,
   photosShowPaper,
   receiptPage,
@@ -31,9 +30,12 @@ import {
   serverAnswers,
   TEA_ROOM,
   useScanClock,
+  HOSTED,
 } from './scan-edges';
-import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * The receipt pictures on the screens (02 Architecture 13.5): the peek of a line (hold, hover,
@@ -61,7 +63,7 @@ const p = en.pictures;
 const r = en.scan.review;
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -88,7 +90,7 @@ async function openViewer() {
 
 async function openReview(page = TEA_ROOM) {
   deviceOcr.reads(page);
-  const router = renderScan();
+  const router = renderAt('/group/scan');
   await choosePhotos(photo('a.jpg'));
   await screen.findByRole('heading', { name: en.scan.scanned.title });
   return router;
@@ -207,7 +209,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     useScanClock();
     scanServer.reset({ ...HOSTED, max_photos: 1 });
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'));
     await serverAnswers();
@@ -352,7 +354,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
       receiptPage('Cheese 1.20', 'Dates 1.30', 'Eggs 1.40'),
       receiptPage('Dates 1.30', 'Eggs 1.40', 'Figs 1.50'),
     );
-    const router = renderScan();
+    const router = renderAt('/group/scan');
     await choosePhotos(
       photo('a.jpg'),
       photo('b.jpg'),

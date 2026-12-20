@@ -2,27 +2,32 @@ import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
 import type { FilterKey } from '../src/features/activity/types';
-import { LogBuilder } from './activity-seed';
+import { world, type World } from './world';
 
 /** A group, then a committed Settle Up import of one expense and one payment, then a payment. */
 function importedGroup() {
-  const log = new LogBuilder();
-  log.createGroup();
+  const log = world({ on: '2025-11-20' });
   const batch = newId();
-  log.expense('Old rent', 80000, 'Ana', ['Ana', 'Ben'], { batch });
-  log.settlement('Ben', 'Ana', 40000, { batch });
-  log.add({
-    type: 'import.committed',
-    entity_type: 'batch',
-    entity_id: batch,
-    base_version: 0,
-    payload: { source: 'settleup', file_sha256: 'c'.repeat(64), event_count: 2 },
+  log.expense({
+    title: 'Old rent',
+    amount: 80000,
+    paidBy: 'Ana',
+    split: ['Ana', 'Ben'],
+    batchId: batch,
   });
-  log.settlement('Chloe', 'Ana', 1500);
+  log.settlement({ from: 'Ben', to: 'Ana', amount: 40000, date: '2025-11-30', batchId: batch });
+  log.add(
+    batch,
+    'import.committed',
+    'batch',
+    { source: 'settleup', file_sha256: 'c'.repeat(64), event_count: 2 },
+    { base: 0 },
+  );
+  log.settlement({ from: 'Chloe', to: 'Ana', amount: 1500 });
   return log;
 }
 
-function sentencesIn(log: LogBuilder, filter: FilterKey): string[] {
+function sentencesIn(log: World<string>, filter: FilterKey): string[] {
   const model = buildActivity({
     groupId: log.groupId,
     events: log.events as unknown as LooseEvent[],

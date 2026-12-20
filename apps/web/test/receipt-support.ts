@@ -11,7 +11,7 @@ import {
   type ServiceSplit,
 } from '@balance/schema';
 import { addExpense } from '../src/features/expenses/data';
-import { seedWithDan } from './expenses-support';
+import { world } from './world';
 
 /** A dinner: four lines, tax, service, and a tip. 29.00 of items, 33.50 in all. */
 export const DINNER_SCAN: ReceiptScanInput = {
@@ -111,7 +111,7 @@ export async function seedReceipt(
       | ((g: { ana: string; ben: string; chloe: string; dan: string }) => ServiceSplit);
   } = {},
 ) {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const { assigned, serviceSplit, ...rest } = options;
   const built = receiptPayload({
     payer: g.ana,

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ImportSession } from '../src/features/import';
 import { loadState } from '../src/group/local';
 import { resetAll } from './helpers';
-import { fixtureFile, seedWorld } from './import-support';
+import { fixtureFile, groupOnServer } from './import-support';
 
 /*
  * ImportSession (features/import/session.ts): one visit of the import screen as a store. These
@@ -14,7 +14,7 @@ import { fixtureFile, seedWorld } from './import-support';
 beforeEach(resetAll);
 
 async function openSession() {
-  const w = await seedWorld();
+  const w = await groupOnServer();
   const state = await loadState(w.groupId);
   const session = new ImportSession({
     groupId: w.groupId,

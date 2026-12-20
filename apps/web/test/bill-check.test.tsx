@@ -1,15 +1,14 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { updateRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
-import { postRun, saveBill, seedFlat, type Flat } from './recurring-support';
+import { postRun, saveBill, type Flat } from './recurring-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Check the bill (17 Dec): a supplier's bill read from a PDF and put on the runs of a varying
@@ -90,8 +89,7 @@ const BILL_OF_DECEMBER = [
 ];
 
 async function openWithBill(runId: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [`/expenses/${runId}/bill`] });
-  render(<App router={router} />);
+  const router = renderAt(`/expenses/${runId}/bill`);
   const input = await screen.findByLabelText(s.fileLabel, { selector: 'input' });
   await userEvent.upload(input, new File(['%PDF'], 'bill-dec.pdf', { type: 'application/pdf' }));
   return router;
@@ -99,7 +97,7 @@ async function openWithBill(runId: string) {
 
 describe('Check the bill', () => {
   it('replaces the estimate, spreads a credit onto the month it is for, and saves the runs', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     pdf.lines = BILL_OF_DECEMBER;
     const router = await openWithBill(runId);
@@ -120,7 +118,7 @@ describe('Check the bill', () => {
   });
 
   it('holds Save while a fixed line no longer adds up, unless Save anyway', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     pdf.lines = BILL_OF_DECEMBER;
     await openWithBill(runId);
@@ -135,7 +133,7 @@ describe('Check the bill', () => {
   });
 
   it('says when a PDF has no lines to read', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     await openWithBill(runId);
     expect(await screen.findByText(s.failed.no_text)).toBeVisible();

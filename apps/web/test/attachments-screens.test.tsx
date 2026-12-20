@@ -1,9 +1,6 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { MAX_ATTACHMENTS_PER_OWNER, PDF_MIME } from '@balance/schema';
@@ -17,11 +14,12 @@ import {
   outboxTypes,
   pendingExpense,
   storedExpenseWithPhoto,
-  type World,
 } from './attachments-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { fileServer } from './file-server';
 import { addEveryoneToSplit, resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -43,11 +41,11 @@ vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fi
 const a = en.attachments;
 const e = en.expenses;
 const prepare = vi.mocked(prepareImage);
-let g: World;
+let g: WithDan;
 let urls = 0;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
   prepare.mockReset();
   fileServer.reset();
   urls = 0;
@@ -58,12 +56,6 @@ afterEach(async () => {
   cancelUploadRetry(g.groupId);
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function pick(label = 'one') {
   prepare.mockResolvedValueOnce(await fakePrepared(label));

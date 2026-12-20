@@ -1,9 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import {
   currentStep,
   draftFromRecurring,
@@ -17,7 +14,9 @@ import { en } from '../src/i18n/en';
 import { pickInSheet } from './date-sheet-support';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
-import { postRun, rentPayload, saveBill, seedFlat, type Flat } from './recurring-support';
+import { postRun, rentPayload, saveBill, type Flat } from './recurring-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Amount steps and varying bills (16 Dec, "Steps + Varies"): the form logic, the Amount card of
@@ -36,12 +35,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 function draftOf(g: Flat, over: Partial<RecurringDraft> = {}): RecurringDraft {
   return {
@@ -72,7 +65,7 @@ async function varyingBill(g: Flat): Promise<string> {
 
 describe('amount steps and varying bills in the form', () => {
   it('saves steps with the payer and split of the bill, and only in the Steps mode', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const steps = [{ from: '2026-06-01', amount: '950.00' }];
     const out = evaluateRecurring(draftOf(g, { amountMode: 'steps', steps }), ctxOf(g));
     expect(out.valid).toBe(true);
@@ -92,7 +85,7 @@ describe('amount steps and varying bills in the form', () => {
   });
 
   it('names each problem of the steps', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const error = (steps: RecurringDraft['steps']) =>
       evaluateRecurring(draftOf(g, { amountMode: 'steps', steps }), ctxOf(g)).stepsError;
     expect(error([{ from: '2026-06-01', amount: '' }])).toBe('amount');
@@ -109,7 +102,7 @@ describe('amount steps and varying bills in the form', () => {
   });
 
   it('saves a varying bill, and reads modes and steps back from a saved bill', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const varies = evaluateRecurring(draftOf(g, { amountMode: 'varies' }), ctxOf(g));
     expect(varies.payload?.varies).toBe(true);
     expect(draftFromRecurring(rentPayload(g, { varies: true }) as never).amountMode).toBe('varies');
@@ -153,7 +146,7 @@ describe('amount steps and varying bills in the form', () => {
 
 describe('the Amount card of the bill editor', () => {
   it('adds a step from today that the big amount edits, moves it, and saves it', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-01-15' });
     renderAt(`/more/recurring/${id}`);
     await userEvent.click(await screen.findByRole('tab', { name: a.modes.steps }));
@@ -177,7 +170,7 @@ describe('the Amount card of the bill editor', () => {
   });
 
   it('shows the estimate of a varying bill from its last real bills', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await varyingBill(g);
     renderAt(`/more/recurring/${id}`);
     expect(await screen.findByRole('tab', { name: a.modes.varies })).toHaveAttribute(
@@ -190,7 +183,7 @@ describe('the Amount card of the bill editor', () => {
   });
 
   it('counts a set amount, such as a Direct Debit, when the estimate comes from it', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await varyingBill(g);
     renderAt(`/more/recurring/${id}`);
     await userEvent.click(await screen.findByRole('tab', { name: a.sources.amount }));
@@ -213,7 +206,7 @@ describe('the Amount card of the bill editor', () => {
 
 describe('bills and runs that vary', () => {
   it('lists a varying bill with ≈, its runs, and a stepped bill at today’s amount', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await varyingBill(g);
     await saveBill(g, {
       title: 'Water',
@@ -238,7 +231,7 @@ describe('bills and runs that vary', () => {
   });
 
   it('shows an estimate run in Expenses and asks for the real bill on its detail', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await varyingBill(g);
     await postRun(g, id, '2026-12-15');
     const router = renderAt('/expenses');

@@ -22,15 +22,13 @@ import { en } from '../src/i18n/en';
 import { PreviewStep } from '../src/screens/import/PreviewStep';
 import { RunStep } from '../src/screens/import/RunStep';
 import { resetAll } from './helpers';
-import { fixtureText, planOf, seedWorld } from './import-support';
-
-type World = Awaited<ReturnType<typeof seedWorld>>;
+import { fixtureText, planOf, groupOnServer, type OnServer } from './import-support';
 
 /**
  * The fake server, plus `GET /v1/groups/{id}` with a head seq. `head` null answers 404, like a
  * server that cannot be read, so the app falls back to its own cursor.
  */
-function serve(w: World, head: number | null) {
+function serve(w: OnServer, head: number | null) {
   const posts: string[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input), 'http://local');
@@ -62,7 +60,7 @@ afterEach(() => {
 
 describe('room in the group before the first push', () => {
   it('stops with a clear result when head_seq plus the plan exceeds the limit', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const posts = serve(w, MAX_EXPORT_EVENTS - 3);
     const plan = await planOf(w, fixtureText('payments'));
     const before = w.server.log.length;
@@ -84,7 +82,7 @@ describe('room in the group before the first push', () => {
   });
 
   it('allows an import that fills the group to exactly the limit', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     serve(w, MAX_EXPORT_EVENTS - plan.events.length);
     expect(await checkImportCapacity(w.groupId, plan.events.length)).toMatchObject({ fits: true });
@@ -95,7 +93,7 @@ describe('room in the group before the first push', () => {
   });
 
   it('counts the events that wait in the outbox, and uses the local cursor when offline', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     serve(w, null);
     await getDb().groups.update(w.groupId, { cursor_seq: MAX_EXPORT_EVENTS - 2 });
@@ -105,7 +103,7 @@ describe('room in the group before the first push', () => {
   });
 
   it('imports normally when there is room', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     serve(w, 40);
     const plan = await planOf(w, fixtureText('payments'));
     const result = await startImport(plan);
@@ -115,7 +113,7 @@ describe('room in the group before the first push', () => {
 
 describe('BATCH_OPEN_LIMIT and a refused part', () => {
   it('closes nothing that the server does not hold, and plans again with a new batch ID', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     serve(w, 40);
     w.server.rejectWhen = (e) => (e.batch_id !== null ? 'BATCH_OPEN_LIMIT' : null);
     const first = await planOf(w, fixtureText('payments'));
@@ -138,7 +136,7 @@ describe('BATCH_OPEN_LIMIT and a refused part', () => {
   });
 
   it('closes a part that the server holds with base_version 0, then imports with a new batch ID', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     serve(w, 40);
     const first = await planOf(w, fixtureText('payments'));
     // The last event before the commit. One event per push, so the server stores the events
@@ -245,7 +243,7 @@ describe('batch byte cap before the first push', () => {
   });
 
   it('leaves the commit event out of the sum', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     const body = plan.events.slice(0, -1).reduce((n, e) => n + countedEventBytes(e.payload), 0);
     expect(countedPlanBytes(plan)).toBe(body);
@@ -255,7 +253,7 @@ describe('batch byte cap before the first push', () => {
   });
 
   it('flags a batch over the cap and fits one at exactly the cap', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     serve(w, 40);
     expect(
       await checkImportCapacity(w.groupId, 10, getDb(), DEFAULT_MAX_BATCH_BYTES),
@@ -266,7 +264,7 @@ describe('batch byte cap before the first push', () => {
   });
 
   it('stops startImport before anything is saved or sent when the batch is too large', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const posts = serve(w, 40);
     const plan = await planOf(w, fixtureText('payments'));
     // Make one payload huge so the counted bytes pass the cap.
@@ -285,7 +283,7 @@ describe('batch byte cap before the first push', () => {
 
 describe('preview of a plan that is too large', () => {
   it('shows the message early, and not for a plan that fits', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     const session = new ImportSession({
       groupId: w.groupId,

@@ -4,15 +4,15 @@ import { getDb } from '../src/db/store';
 import { addPhoto } from '../src/features/attachments/photos';
 import { asPhotoRow } from '../src/features/attachments/photos';
 import { startSync } from '../src/sync/runtime';
-import { fakePrepared, pendingExpense, type World } from './attachments-support';
-import { seedWithDan } from './expenses-support';
+import { fakePrepared, pendingExpense } from './attachments-support';
 import { resetAll } from './helpers';
+import { type WithDan, world } from './world';
 
-let g: World;
+let g: WithDan;
 let stop: () => void = () => {};
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
   // Every request fails, so no pull ends and the after-pull hook never runs.
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
 });

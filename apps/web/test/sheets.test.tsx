@@ -1,19 +1,12 @@
-import { act, render, screen } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
+import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { isSheetPath } from '../src/app/AppShell';
 import { en } from '../src/i18n/en';
-import { resetAll, seedGroup } from './helpers';
+import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(resetAll);
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 describe('full-screen sheets', () => {
   it('are Add expense, the expense detail, Edit expense and Settle up, and no other group screen', () => {
@@ -34,7 +27,7 @@ describe('full-screen sheets', () => {
   });
 
   it('Add expense has no tab bar and a summary line above Save', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/group/add');
     const save = await screen.findByRole('button', { name: en.expenses.form.save });
     expect(screen.queryByRole('navigation', { name: en.common.group })).not.toBeInTheDocument();
@@ -44,7 +37,7 @@ describe('full-screen sheets', () => {
   });
 
   it('the group home keeps the tab bar', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/group');
     expect(await screen.findByRole('navigation', { name: en.common.group })).toBeVisible();
   });
@@ -60,7 +53,7 @@ describe('sheet summary strings', () => {
 
 describe('moving to another screen', () => {
   it('focuses the content without scrolling, so a long screen opens at its top', async () => {
-    await seedGroup();
+    await world().save();
     const router = renderAt('/group');
     await screen.findByRole('navigation', { name: en.common.group });
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');

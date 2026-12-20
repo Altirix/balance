@@ -7,7 +7,7 @@ import {
 import { categoryById, newId, type ScanDraft, type ScanDraftItem } from '@balance/schema';
 import truth from '../../../packages/core/test/receipt/fixtures/uk-warehouse.truth.json';
 import { addExpense } from '../src/features/expenses/data';
-import { seedWithDan } from './expenses-support';
+import { type WithDan, world } from './world';
 
 /**
  * The item data of the receipt fixture of core (`costco-uk.ts` reads this same file with node:fs,
@@ -90,8 +90,8 @@ export type Taker = (line: { index: number; name: string; code: string | null })
  * Saves the Costco receipt as an item split expense through the outbox. `taker` says who is on
  * each line; a line with no one stays open (I21).
  */
-export async function seedCostco(taker: (g: Awaited<ReturnType<typeof seedWithDan>>) => Taker) {
-  const g = await seedWithDan();
+export async function seedCostco(taker: (g: WithDan) => Taker) {
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const base = costcoReceiptDraft();
   const take = taker(g);
   const draft: ReceiptDraft = {

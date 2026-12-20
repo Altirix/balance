@@ -1,27 +1,19 @@
 import { computeBalances, formatMoney, money, project, simplifyDebts } from '@balance/core';
 import { ClientEvent } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const s = en.balances;
 const g = en.balances.settle;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function outboxEvents(): Promise<ClientEvent[]> {
   const rows = (await getDb().outbox.toArray()).sort((a, b) => a.local_order - b.local_order);
@@ -29,30 +21,20 @@ async function outboxEvents(): Promise<ClientEvent[]> {
 }
 
 /** Ana paid 120.00 for Ana, Ben and Chloe. Ben and Chloe owe Ana 40.00 each. */
-const FLAT: SeedOptions = {
-  names: ['Ana', 'Ben', 'Chloe'],
-  me: 'Ben',
-  expenses: [
-    {
-      title: 'Groceries',
-      payers: { Ana: 12000 },
-      shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
-    },
-  ],
-};
+const flat = () =>
+  world().expense({
+    title: 'Groceries',
+    payers: { Ana: 12000 },
+    shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+  });
 
 /** Docs 04 section 7.5: A +40.00, B +60.00, C -40.00, D -30.00, E -30.00. */
-const SECTION_7_5: SeedOptions = {
-  names: ['A', 'B', 'C', 'D', 'E'],
-  me: 'A',
-  expenses: [
-    {
-      title: 'Trip',
-      payers: { A: 4000, B: 6000 },
-      shares: { C: 4000, D: 3000, E: 3000 },
-    },
-  ],
-};
+const section75 = () =>
+  world({ members: ['A', 'B', 'C', 'D', 'E'] }).expense({
+    title: 'Trip',
+    payers: { A: 4000, B: 6000 },
+    shares: { C: 4000, D: 3000, E: 3000 },
+  });
 
 beforeEach(resetAll);
 afterEach(resetAll);
@@ -74,7 +56,7 @@ async function cardLines(): Promise<string[]> {
 
 describe('balances screen', () => {
   it('shows balances that match core computeBalances', async () => {
-    const seeded = await seedBalancesGroup(FLAT);
+    const seeded = await flat().save({ me: 'Ben' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
     const expected = computeBalances(state);
@@ -90,7 +72,7 @@ describe('balances screen', () => {
   });
 
   it('greets me and says what I owe the group (board Main)', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     renderAt('/group');
     await expectHeading({ level: 1, name: 'Hi, Ben' });
     expect(screen.getByText(s.heroOwes)).toBeInTheDocument();
@@ -102,7 +84,7 @@ describe('balances screen', () => {
   });
 
   it('says the group owes me and lists what I get (board BalancesOwed)', async () => {
-    await seedBalancesGroup({ ...FLAT, me: 'Ana' });
+    await flat().save({ me: 'Ana' });
     renderAt('/group');
     expect(await screen.findByText(s.heroOwed)).toBeInTheDocument();
     expect(screen.getAllByText('+£ 80.00').length).toBeGreaterThan(0);
@@ -113,15 +95,11 @@ describe('balances screen', () => {
   });
 
   it('lists my transfers, then up to two others and "and N more" (boards Main, BalancesSquare)', async () => {
-    const seeded = await seedBalancesGroup({
-      names: ['Ana', 'Ben', 'Chloe', 'Dan', 'Eve', 'Fay'],
-      me: 'Dan',
-      expenses: [
-        { title: 'Dinner', payers: { Ana: 6000 }, shares: { Ben: 3000, Chloe: 3000 } },
-        { title: 'Taxi', payers: { Eve: 2000 }, shares: { Fay: 2000 } },
-        { title: 'Cake', payers: { Ana: 1000 }, shares: { Dan: 1000 } },
-      ],
-    });
+    const seeded = await world({ members: ['Ana', 'Ben', 'Chloe', 'Dan', 'Eve', 'Fay'] })
+      .expense({ title: 'Dinner', payers: { Ana: 6000 }, shares: { Ben: 3000, Chloe: 3000 } })
+      .expense({ title: 'Taxi', payers: { Eve: 2000 }, shares: { Fay: 2000 } })
+      .expense({ title: 'Cake', payers: { Ana: 1000 }, shares: { Dan: 1000 } })
+      .save({ me: 'Dan' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
     const core = simplifyDebts(computeBalances(state));
@@ -135,11 +113,9 @@ describe('balances screen', () => {
   });
 
   it('says nothing for me to pay when I am square and others are not', async () => {
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben', 'Chloe'],
-      me: 'Chloe',
-      expenses: [{ title: 'Taxi', payers: { Ana: 2000 }, shares: { Ben: 2000 } }],
-    });
+    await world()
+      .expense({ title: 'Taxi', payers: { Ana: 2000 }, shares: { Ben: 2000 } })
+      .save({ me: 'Chloe' });
     renderAt('/group');
     expect(await screen.findByText(s.heroSquare)).toBeInTheDocument();
     expect(screen.getByText(s.nothingForYou)).toBeInTheDocument();
@@ -148,22 +124,19 @@ describe('balances screen', () => {
 
   it('notes when the greedy method is in use', async () => {
     const names = Array.from({ length: 22 }, (_, i) => `M${i + 1}`);
-    await seedBalancesGroup({
-      names,
-      expenses: [
-        {
-          title: 'Big party',
-          payers: { M1: 2100 },
-          shares: Object.fromEntries(names.slice(1).map((n) => [n, 100])),
-        },
-      ],
-    });
+    await world({ members: names })
+      .expense({
+        title: 'Big party',
+        payers: { M1: 2100 },
+        shares: Object.fromEntries(names.slice(1).map((n) => [n, 100])),
+      })
+      .save();
     renderAt('/group');
     expect(await screen.findByText(s.greedyNote(20))).toBeInTheDocument();
   });
 
   it('invites the others in a new group (board NewGroup)', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group');
     expect(await screen.findByText(s.heroEmpty)).toBeInTheDocument();
     expect(screen.getByText(s.inviteTitle)).toBeInTheDocument();
@@ -178,13 +151,10 @@ describe('balances screen', () => {
   });
 
   it('shows nothing to settle when payments cancel every balance (board Settled)', async () => {
-    await seedBalancesGroup({
-      ...FLAT,
-      settlements: [
-        { from: 'Ben', to: 'Ana', amount: 4000, date: '2025-09-02' },
-        { from: 'Chloe', to: 'Ana', amount: 4000, date: '2025-09-03' },
-      ],
-    });
+    await flat()
+      .settlement({ from: 'Ben', to: 'Ana', amount: 4000, date: '2025-09-02' })
+      .settlement({ from: 'Chloe', to: 'Ana', amount: 4000, date: '2025-09-03' })
+      .save({ me: 'Ben' });
     renderAt('/group');
     expect(await screen.findByText(s.heroAllSquare)).toBeInTheDocument();
     expect(screen.getByText(s.nothingToSettle)).toBeInTheDocument();
@@ -196,10 +166,9 @@ describe('balances screen', () => {
   });
 
   it('starts each balance and payment row with its member avatar, one tone per member', async () => {
-    await seedBalancesGroup({
-      ...FLAT,
-      settlements: [{ from: 'Chloe', to: 'Ana', amount: 1000, date: '2025-09-03' }],
-    });
+    await flat()
+      .settlement({ from: 'Chloe', to: 'Ana', amount: 1000, date: '2025-09-03' })
+      .save({ me: 'Ben' });
     renderAt('/group');
     // The tone of the decorative avatar in the row that holds `text`.
     const toneIn = (scope: HTMLElement, text: RegExp) =>
@@ -221,7 +190,7 @@ describe('balances screen', () => {
   });
 
   it('shows the latest expenses in the Recently card, not a loose line', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     renderAt('/group');
     const recent = await screen.findByRole('region', { name: en.summary.desk.recently });
     expect(within(recent).getByText('Groceries')).toBeInTheDocument();
@@ -238,7 +207,7 @@ function afterOf(preview: HTMLElement, name: string): string | null | undefined 
 
 describe('settle up', () => {
   it('opens from a transfer card with from, to and amount filled in', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }));
@@ -252,7 +221,7 @@ describe('settle up', () => {
   });
 
   it('records a partial payment and leaves a smaller transfer', async () => {
-    const seeded = await seedBalancesGroup(FLAT);
+    const seeded = await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     const router = renderAt('/group');
     await user.click(await screen.findByRole('link', { name: s.payLabel('Ana', '£\u202f40.00') }));
@@ -300,7 +269,7 @@ describe('settle up', () => {
   });
 
   it('warns about over-payment and needs a confirm', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     const router = renderAt('/group/settle');
     // The Settle up button without a card starts from my first transfer.
@@ -333,7 +302,7 @@ describe('settle up', () => {
   });
 
   it('lets me choose payer and receiver', async () => {
-    const seeded = await seedBalancesGroup(FLAT);
+    const seeded = await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     const router = renderAt('/group/settle');
     await screen.findByLabelText(g.amountLabel);
@@ -360,7 +329,7 @@ describe('settle up', () => {
   });
 
   it('shows a message beside the amount and keeps the typed text', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group/settle');
     const field = await screen.findByLabelText(g.amountLabel);
@@ -375,13 +344,11 @@ describe('settle up', () => {
 });
 
 describe('payments', () => {
-  const withPayment: SeedOptions = {
-    ...FLAT,
-    settlements: [{ from: 'Ben', to: 'Ana', amount: 2500, date: '2025-09-03' }],
-  };
+  const withPayment = () =>
+    flat().settlement({ from: 'Ben', to: 'Ana', amount: 2500, date: '2025-09-03' });
 
   it('lists settlements with who paid whom, amount and date', async () => {
-    await seedBalancesGroup(withPayment);
+    await withPayment().save({ me: 'Ben' });
     renderAt('/group');
     const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
@@ -394,7 +361,7 @@ describe('payments', () => {
   });
 
   it('shows payments in the Expenses list as mirrored rows that open the payment', async () => {
-    await seedBalancesGroup(withPayment);
+    await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/expenses');
     const l = en.expenses.list;
@@ -411,7 +378,7 @@ describe('payments', () => {
   });
 
   it('edits the amount with the right base version', async () => {
-    const seeded = await seedBalancesGroup(withPayment);
+    const seeded = await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
@@ -436,7 +403,7 @@ describe('payments', () => {
   });
 
   it('deletes a payment after a confirm', async () => {
-    const seeded = await seedBalancesGroup(withPayment);
+    const seeded = await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
@@ -468,7 +435,7 @@ describe('payments', () => {
   });
 
   it('moves a payment to another day, keeping its amount', async () => {
-    const seeded = await seedBalancesGroup(withPayment);
+    const seeded = await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
@@ -486,7 +453,7 @@ describe('payments', () => {
   });
 
   it('saves nothing when nothing changed', async () => {
-    await seedBalancesGroup(withPayment);
+    await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
@@ -497,7 +464,7 @@ describe('payments', () => {
   });
 
   it('keeps an empty amount from saving and says why', async () => {
-    await seedBalancesGroup(withPayment);
+    await withPayment().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
@@ -511,18 +478,17 @@ describe('payments', () => {
   });
 
   it('shows the day of a payment in another currency without a way to move it', async () => {
-    await seedBalancesGroup({
-      ...FLAT,
-      settlements: [
-        {
-          from: 'Ben',
-          to: 'Ana',
-          amount: 3000,
-          date: '2025-09-03',
-          foreign: { currency: 'EUR', rate: '0.85', baseAmount: 2550 },
-        },
-      ],
-    });
+    await flat()
+      .settlement({
+        from: 'Ben',
+        to: 'Ana',
+        amount: 3000,
+        date: '2025-09-03',
+        currency: 'EUR',
+        rate: '0.85',
+        baseAmount: 2550,
+      })
+      .save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
     await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana / }));
@@ -536,21 +502,16 @@ describe('payments', () => {
 });
 
 /** M1 paid 70.00. M4 (this device) owes 5.00. Eight members, so lists collapse. */
-const BIG: SeedOptions = {
-  names: ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8'],
-  me: 'M4',
-  expenses: [
-    {
-      title: 'Cabin',
-      payers: { M1: 7000 },
-      shares: { M2: 1000, M3: 2000, M4: 500, M5: 500, M6: 1500, M7: 1000, M8: 500 },
-    },
-  ],
-};
+const big = () =>
+  world({ members: ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8'] }).expense({
+    title: 'Cabin',
+    payers: { M1: 7000 },
+    shares: { M2: 1000, M3: 2000, M4: 500, M5: 500, M6: 1500, M7: 1000, M8: 500 },
+  });
 
 describe('big groups', () => {
   it('shows the five largest balances, the rest behind Show all', async () => {
-    await seedBalancesGroup(BIG);
+    await big().save({ me: 'M4' });
     const user = userEvent.setup();
     renderAt('/group');
     const section = await balancesSection();
@@ -567,7 +528,7 @@ describe('big groups', () => {
   });
 
   it('lists my transfer, two others and "and N more" in the card', async () => {
-    await seedBalancesGroup(BIG);
+    await big().save({ me: 'M4' });
     renderAt('/group');
     expect(await screen.findByText(s.youPay(1))).toBeInTheDocument();
     const lines = await cardLines();
@@ -577,7 +538,7 @@ describe('big groups', () => {
   });
 
   it('shows no Show all button for a group of five or fewer', async () => {
-    await seedBalancesGroup(SECTION_7_5);
+    await section75().save({ me: 'A' });
     renderAt('/group');
     await balancesSection();
     expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
@@ -585,18 +546,20 @@ describe('big groups', () => {
 });
 
 describe('payments list', () => {
-  const settlements = ['01', '02', '03', '04', '05'].map((day) => ({
-    from: 'Ben',
-    to: 'Ana',
-    amount: 100 * Number(day),
-    date: `2025-09-${day}`,
-  }));
+  /** The flat, and Ben paid Ana 1.00 on 1 Sep, 2.00 on 2 Sep, and so on for `days` days. */
+  const paidOn = (days: number) => {
+    const w = flat();
+    for (let day = 1; day <= days; day += 1) {
+      w.settlement({ from: 'Ben', to: 'Ana', amount: 100 * day, date: `2025-09-0${day}` });
+    }
+    return w.save({ me: 'Ben' });
+  };
 
   /** The Expenses rows of payments: "Ben paid Ana £1.00, 1 Sept". */
   const paymentRows = () => screen.queryAllByRole('link', { name: /^Ben paid Ana .*, / });
 
   it('shows the latest three and a link to all of them in Expenses', async () => {
-    await seedBalancesGroup({ ...FLAT, settlements });
+    await paidOn(5);
     const user = userEvent.setup();
     renderAt('/group');
     const heading = await screen.findByRole('heading', { name: en.common.payments });
@@ -614,14 +577,14 @@ describe('payments list', () => {
   });
 
   it('has no All payments link for three payments or fewer', async () => {
-    await seedBalancesGroup({ ...FLAT, settlements: settlements.slice(0, 3) });
+    await paidOn(3);
     renderAt('/group');
     await screen.findByRole('heading', { name: en.common.payments });
     expect(screen.queryByRole('link', { name: /^All payments/ })).not.toBeInTheDocument();
   });
 
   it('opens one payment from Expenses and goes back to the payments search', async () => {
-    await seedBalancesGroup({ ...FLAT, settlements });
+    await paidOn(5);
     const user = userEvent.setup();
     renderAt('/group');
     await user.click(await screen.findByRole('link', { name: s.allPayments(5) }));
@@ -637,7 +600,7 @@ describe('payments list', () => {
   });
 
   it('deletes a payment opened from Expenses and goes back there', async () => {
-    await seedBalancesGroup({ ...FLAT, settlements });
+    await paidOn(5);
     const user = userEvent.setup();
     renderAt('/expenses');
     await user.click(await screen.findByRole('link', { name: /^Ben paid Ana £\u202f1.00, / }));
@@ -650,13 +613,10 @@ describe('payments list', () => {
 
 describe('settle up when everyone is settled', () => {
   it('shows one positive state and a link to payments, with no form', async () => {
-    await seedBalancesGroup({
-      ...FLAT,
-      settlements: [
-        { from: 'Ben', to: 'Ana', amount: 4000, date: '2025-11-02' },
-        { from: 'Chloe', to: 'Ana', amount: 4000, date: '2025-11-05' },
-      ],
-    });
+    await flat()
+      .settlement({ from: 'Ben', to: 'Ana', amount: 4000, date: '2025-11-02' })
+      .settlement({ from: 'Chloe', to: 'Ana', amount: 4000, date: '2025-11-05' })
+      .save({ me: 'Ben' });
     renderAt('/group/settle');
     expect(await screen.findByText(g.settledTitle)).toBeInTheDocument();
     // The newest payment (board SettleUpSettled).
@@ -672,7 +632,7 @@ describe('settle up when everyone is settled', () => {
   });
 
   it('has a back control and an action bar on the form', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     renderAt('/group/settle');
     await screen.findByLabelText(g.amountLabel);
     expect(screen.getByRole('link', { name: en.common.backToBalances })).toHaveAttribute(
@@ -686,7 +646,7 @@ describe('settle up when everyone is settled', () => {
 
 describe('settle up with no amount (board SettleUpNoAmount)', () => {
   it('says to enter an amount, leaves the preview empty and turns Mark as paid off', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group/settle');
     const field = await screen.findByLabelText(g.amountLabel);
@@ -701,7 +661,7 @@ describe('settle up with no amount (board SettleUpNoAmount)', () => {
 
 describe('settle up when the save fails (board SettleUpFailed)', () => {
   it('keeps the amount, says why and turns the button into Try again', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group/settle');
     const field = await screen.findByLabelText(g.amountLabel);

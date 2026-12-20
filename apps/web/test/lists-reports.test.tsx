@@ -1,10 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { emptyState, type ProjectionState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import {
@@ -25,8 +22,9 @@ import { formatWholePercent } from '../src/features/summary/view';
 import { PAGE_SIZE } from '../src/features/day-list';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
-import { seedWithDan } from './expenses-support';
 import { fakeScreenWatch } from './near-view-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -148,7 +146,7 @@ describe('expense list model', () => {
 });
 
 async function seedMany(count: number) {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const ids = [g.ana, g.ben, g.chloe];
   for (let i = 0; i < count; i += 1) {
     const month = String(1 + (i % 4)).padStart(2, '0');
@@ -164,12 +162,6 @@ async function seedMany(count: number) {
     );
   }
   return g;
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 /** A day list is named by its day head: "Mon 8 Dec 2025£ 10.00". */
@@ -262,7 +254,7 @@ describe('expenses list screen', () => {
   });
 
   it('marks skipped days with a gap line, except while searching', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben];
     for (const [title, date] of [
       ['Dinner', '2025-12-08'],

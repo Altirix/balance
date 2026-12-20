@@ -1,8 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, type RouteObject } from '../src/app/router';
+import { type RouteObject } from '../src/app/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { deleteExpense, updateExpense } from '../src/features/expenses/data';
 import { ASSIGN_ROUTE_PATTERN } from '../src/features/receipt-assign/constants';
@@ -12,6 +11,7 @@ import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
+import { renderAt } from './render-at';
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -33,11 +33,7 @@ function withTapWindow(list: readonly RouteObject[], ms: number): RouteObject[] 
 
 function renderAssign(expenseId: string, tapWindowMs?: number) {
   const list = tapWindowMs === undefined ? routes : withTapWindow(routes, tapWindowMs);
-  const router = createMemoryRouter(list, {
-    initialEntries: [`/expenses/${expenseId}/assign`],
-  });
-  const view = render(<App router={router} />);
-  return Object.assign(router, { unmount: view.unmount });
+  return renderAt(`/expenses/${expenseId}/assign`, undefined, list);
 }
 
 /**
@@ -247,9 +243,7 @@ describe('assign screen: tapping', () => {
         ],
       }),
     });
-    render(
-      <App router={createMemoryRouter(routes, { initialEntries: [`/expenses/${g.expenseId}`] })} />,
-    );
+    renderAt(`/expenses/${g.expenseId}`);
     const label = await screen.findByRole('heading', { name: en.receipt.detail.totalsOpenHeading });
     const rows = within(label.nextElementSibling as HTMLElement).getAllByRole('listitem');
     const tone = (name: RegExp) =>

@@ -1,11 +1,8 @@
 import { budgetEntityId, type ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { buildActivity } from '../src/features/activity/build';
 import { wholeMonthOf } from '../src/features/summary';
 import {
@@ -16,19 +13,13 @@ import {
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { findCategoryRow } from './category-row-support';
-import { LogBuilder } from './activity-seed';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const c = en.categories;
 const b = en.budget;
 const TODAY = dateInZone('Europe/London');
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** A custom category record, as the fold makes it. */
 function record(id: string, name: string, archived: boolean) {
@@ -83,7 +74,7 @@ describe('category helpers', () => {
 describe('categories screen', () => {
   it('adds, renames, deletes and restores a custom category; the expense form follows', async () => {
     const e = c.editor;
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     const router = renderAt('/more/categories');
     expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
@@ -161,20 +152,22 @@ describe('categories screen', () => {
 describe('monthly budget', () => {
   const PETS = newId();
   const seed = () =>
-    seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: [{ id: PETS, name: 'Pets', icon: '🐶' }],
-      expenses: [
-        {
-          title: 'Vet',
-          date: TODAY,
-          categoryId: PETS,
-          payers: { Ana: 9000 },
-          shares: { Ana: 4500, Ben: 4500 },
-        },
-        { title: 'Bus', date: TODAY, payers: { Ben: 3000 }, shares: { Ana: 1000, Ben: 2000 } },
-      ],
-    });
+    world({ members: ['Ana', 'Ben'] })
+      .category({ id: PETS, name: 'Pets', icon: '🐶' })
+      .expense({
+        title: 'Vet',
+        date: TODAY,
+        categoryId: PETS,
+        payers: { Ana: 9000 },
+        shares: { Ana: 4500, Ben: 4500 },
+      })
+      .expense({
+        title: 'Bus',
+        date: TODAY,
+        payers: { Ben: 3000 },
+        shares: { Ana: 1000, Ben: 2000 },
+      })
+      .save();
 
   it('budgets set on the category pages show in By category on Summary, and clear', async () => {
     await seed();
@@ -233,23 +226,11 @@ describe('monthly budget', () => {
   });
 
   it('shows budget events in the activity log', () => {
-    const log = new LogBuilder();
-    log.createGroup(['Ana']);
+    const log = world({ on: '2025-11-20', members: ['Ana'] });
     const id = budgetEntityId(log.groupId, null);
-    log.add({
-      type: 'budget.set',
-      entity_type: 'budget',
-      entity_id: id,
-      payload: { category_id: null, amount: 50_000 },
-      base_version: 0,
-    });
-    log.add({
-      type: 'budget.set',
-      entity_type: 'budget',
-      entity_id: id,
-      payload: { category_id: null, amount: 60_000 },
-    });
-    log.add({ type: 'budget.cleared', entity_type: 'budget', entity_id: id, payload: {} });
+    log.add(id, 'budget.set', 'budget', { category_id: null, amount: 50_000 }, { base: 0 });
+    log.add(id, 'budget.set', 'budget', { category_id: null, amount: 60_000 });
+    log.add(id, 'budget.cleared', 'budget', {});
     const model = buildActivity({ groupId: log.groupId, events: log.events, outbox: [] });
     const sentences = model.entries.map((e) => e.sentence);
     expect(sentences).toContain(b.activity.set('Ana', en.common.wholeGroup));

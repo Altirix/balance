@@ -8,13 +8,13 @@ import {
   toExportEvent,
 } from '../src/features/export';
 import { planNewGroup, prepareFile, prepareImport } from '../src/features/import';
-import { LogMaker } from './export-support';
+import { world, type World } from './world';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const DEVICE = 'device-of-restore';
 
 interface Built {
-  readonly log: LogMaker;
+  readonly log: World<string>;
   readonly ana: string;
   readonly ben: string;
   /** Batch that committed. */
@@ -29,10 +29,9 @@ interface Built {
 
 /** A group with one committed batch, one cancelled open batch, and one batch that is still open. */
 function build(): Built {
-  const log = new LogMaker();
-  log.group('Flat');
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+  const log = world({ name: 'Flat', members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   log.expense({
     title: 'Rent',
     amount: 5000,
@@ -64,7 +63,7 @@ function build(): Built {
     payers: { [ana]: 900 },
     shares: { [ana]: 450, [ben]: 450 },
     batchId: cancelled,
-  });
+  }).last.entity_id;
   hidden.add(log.events.find((e) => e.entity_id === first)?.id as string);
   hidden.add(log.add(cancelled, 'batch.rolled_back', 'batch', { target_batch_id: cancelled }).id);
 
@@ -75,7 +74,7 @@ function build(): Built {
     payers: { [ben]: 700 },
     shares: { [ana]: 350, [ben]: 350 },
     batchId: open,
-  });
+  }).last.entity_id;
   hidden.add(log.events.find((e) => e.entity_id === second)?.id as string);
 
   log.expense({
@@ -178,9 +177,7 @@ describe('restore from an older file that holds such batches', () => {
 
 describe('keepCommittedBatches', () => {
   it('keeps every event of a log with no batches, in order', () => {
-    const log = new LogMaker();
-    log.group('Flat');
-    log.member('Ana');
+    const log = world({ name: 'Flat', members: ['Ana'] });
     const kept = keepCommittedBatches(log.events as StoredEvent[]);
     expect(kept.map((e) => e.id)).toEqual(log.events.map((e) => e.id));
   });

@@ -21,7 +21,7 @@ import { finishDueResets } from '../../src/accounts/reset-worker';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import { accountPasskeys, accountSessions, memberLinks } from '../../src/db/schema/index';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
-import { createGroup, makeApp, socket, type Group } from '../security/helpers';
+import { createGroup, makeApp, post, socket, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { FakePasskey } from './fake-passkey';
 
@@ -50,18 +50,6 @@ const randomCode = (length: number) =>
 const recoveryCode = () => randomCode(RECOVERY_CODE_LENGTH);
 const signInCode = () => randomCode(SIGN_IN_CODE_LENGTH);
 
-function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return app.request(
-    `/v1${path}`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-    },
-    socket(IP),
-  );
-}
-
 function get(path: string, headers: Record<string, string> = {}) {
   return app.request(`/v1${path}`, { headers }, socket(IP));
 }
@@ -69,7 +57,7 @@ function get(path: string, headers: Record<string, string> = {}) {
 const sessionHeader = (session: string) => ({ 'x-account-session': session });
 
 async function options(path: string, headers: Record<string, string> = {}, body: unknown = {}) {
-  const res = await post(path, body, headers);
+  const res = await post(app, path, body, headers);
   expect(res.status).toBe(200);
   return PasskeyOptionsResponse.parse(await res.json());
 }
@@ -87,7 +75,7 @@ async function createAccount(): Promise<Signed> {
   const opts = await options('/accounts/options/create', {}, { name: 'Ana' });
   const session = newGroupToken();
   const recovery = recoveryCode();
-  const res = await post('/accounts', {
+  const res = await post(app, '/accounts', {
     challenge_id: opts.challenge_id,
     answer: passkey.register(opts.options),
     label: 'Phone',
@@ -144,16 +132,17 @@ describe('accounts with passkeys (D52)', () => {
       recovery_code: recoveryCode(),
     });
     const wrong = await post(
+      app,
       '/accounts',
       body(passkey.register(opts.options, 'https://evil.example')),
     );
     expect(wrong.status).toBe(403);
     // The challenge was used by the refused answer: a good answer to it is refused too.
-    const again = await post('/accounts', body(passkey.register(opts.options)));
+    const again = await post(app, '/accounts', body(passkey.register(opts.options)));
     expect(again.status).toBe(403);
     const opts2 = await options('/accounts/options/create');
     passkey.verified = false;
-    const noUv = await post('/accounts', {
+    const noUv = await post(app, '/accounts', {
       ...body(passkey.register(opts2.options)),
       challenge_id: opts2.challenge_id,
     });
@@ -164,7 +153,7 @@ describe('accounts with passkeys (D52)', () => {
     const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
     const opts = await options('/accounts/options/create');
     clock += 301_000;
-    const res = await post('/accounts', {
+    const res = await post(app, '/accounts', {
       challenge_id: opts.challenge_id,
       answer: passkey.register(opts.options),
       label: 'Phone',
@@ -178,7 +167,7 @@ describe('accounts with passkeys (D52)', () => {
     const a = await createAccount();
     const opts = await options('/accounts/options/sign-in');
     const session = newGroupToken();
-    const res = await post('/accounts/sign-in', {
+    const res = await post(app, '/accounts/sign-in', {
       challenge_id: opts.challenge_id,
       answer: a.passkey.signIn(opts.options),
       session,
@@ -188,7 +177,7 @@ describe('accounts with passkeys (D52)', () => {
     const [stored] = await t.db.select().from(accountPasskeys);
     expect(stored?.counter).toBe(1);
     // A replayed answer: the challenge is gone.
-    const replay = await post('/accounts/sign-in', {
+    const replay = await post(app, '/accounts/sign-in', {
       challenge_id: opts.challenge_id,
       answer: a.passkey.signIn(opts.options),
       session: newGroupToken(),
@@ -200,7 +189,7 @@ describe('accounts with passkeys (D52)', () => {
     await createAccount();
     const stranger = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
     const opts = await options('/accounts/options/sign-in');
-    const res = await post('/accounts/sign-in', {
+    const res = await post(app, '/accounts/sign-in', {
       challenge_id: opts.challenge_id,
       answer: stranger.signIn(opts.options),
       session: newGroupToken(),
@@ -212,7 +201,7 @@ describe('accounts with passkeys (D52)', () => {
     const a = await createAccount();
     const next = recoveryCode();
     const session = newGroupToken();
-    const res = await post('/accounts/recover', {
+    const res = await post(app, '/accounts/recover', {
       recovery_code: a.recovery,
       new_recovery_code: next,
       session,
@@ -220,7 +209,7 @@ describe('accounts with passkeys (D52)', () => {
     expect(res.status).toBe(200);
     expect((await get('/accounts/me', sessionHeader(a.session))).status).toBe(401);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
-    const old = await post('/accounts/recover', {
+    const old = await post(app, '/accounts/recover', {
       recovery_code: a.recovery,
       new_recovery_code: recoveryCode(),
       session: newGroupToken(),
@@ -232,28 +221,29 @@ describe('accounts with passkeys (D52)', () => {
     const a = await createAccount();
     // Someone with the session mints a pairing code and approves a device code of their own.
     const pair = signInCode();
-    expect((await post('/accounts/me/pair', { code: pair }, sessionHeader(a.session))).status).toBe(
-      200,
-    );
+    expect(
+      (await post(app, '/accounts/me/pair', { code: pair }, sessionHeader(a.session))).status,
+    ).toBe(200);
     const code = signInCode();
     const secret = newGroupToken();
-    expect((await post('/accounts/device-code', { code, secret, label: 'Phone' })).status).toBe(
-      200,
-    );
     expect(
-      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+      (await post(app, '/accounts/device-code', { code, secret, label: 'Phone' })).status,
     ).toBe(200);
-    const recovered = await post('/accounts/recover', {
+    expect(
+      (await post(app, '/accounts/me/device-code/approve', { code }, sessionHeader(a.session)))
+        .status,
+    ).toBe(200);
+    const recovered = await post(app, '/accounts/recover', {
       recovery_code: a.recovery,
       new_recovery_code: recoveryCode(),
       session: newGroupToken(),
     });
     expect(recovered.status).toBe(200);
     // Neither gives a session any more.
-    expect((await post('/accounts/pair', { code: pair, session: newGroupToken() })).status).toBe(
-      403,
-    );
-    const claim = await post('/accounts/device-code/claim', {
+    expect(
+      (await post(app, '/accounts/pair', { code: pair, session: newGroupToken() })).status,
+    ).toBe(403);
+    const claim = await post(app, '/accounts/device-code/claim', {
       code,
       secret,
       session: newGroupToken(),
@@ -264,18 +254,22 @@ describe('accounts with passkeys (D52)', () => {
   it('adds a device with a one-use pairing code that runs out', async () => {
     const a = await createAccount();
     const code = signInCode();
-    expect((await post('/accounts/me/pair', { code }, sessionHeader(a.session))).status).toBe(200);
+    expect((await post(app, '/accounts/me/pair', { code }, sessionHeader(a.session))).status).toBe(
+      200,
+    );
     const session = newGroupToken();
-    expect((await post('/accounts/pair', { code, session })).status).toBe(200);
+    expect((await post(app, '/accounts/pair', { code, session })).status).toBe(200);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
     // One use only.
-    expect((await post('/accounts/pair', { code, session: newGroupToken() })).status).toBe(403);
-    const late = signInCode();
-    await post('/accounts/me/pair', { code: late }, sessionHeader(a.session));
-    clock += 301_000;
-    expect((await post('/accounts/pair', { code: late, session: newGroupToken() })).status).toBe(
+    expect((await post(app, '/accounts/pair', { code, session: newGroupToken() })).status).toBe(
       403,
     );
+    const late = signInCode();
+    await post(app, '/accounts/me/pair', { code: late }, sessionHeader(a.session));
+    clock += 301_000;
+    expect(
+      (await post(app, '/accounts/pair', { code: late, session: newGroupToken() })).status,
+    ).toBe(403);
   });
 
   it('adds a device that shows a code, once a signed-in device approves it', async () => {
@@ -284,19 +278,20 @@ describe('accounts with passkeys (D52)', () => {
     const secret = newGroupToken();
     const session = newGroupToken();
     const label = 'Firefox on Linux';
-    expect((await post('/accounts/device-code', { code, secret, label })).status).toBe(200);
+    expect((await post(app, '/accounts/device-code', { code, secret, label })).status).toBe(200);
     // The same code again: the new device makes another one.
     expect(
-      (await post('/accounts/device-code', { code, secret: newGroupToken(), label })).status,
+      (await post(app, '/accounts/device-code', { code, secret: newGroupToken(), label })).status,
     ).toBe(409);
     // Waits until approved.
-    const waiting = await post('/accounts/device-code/claim', { code, secret, session });
+    const waiting = await post(app, '/accounts/device-code/claim', { code, secret, session });
     expect(waiting.status).toBe(202);
     // Only a signed-in device approves, and only a code that waits.
-    expect((await post('/accounts/me/device-code/approve', { code })).status).toBe(401);
+    expect((await post(app, '/accounts/me/device-code/approve', { code })).status).toBe(401);
     expect(
       (
         await post(
+          app,
           '/accounts/me/device-code/approve',
           { code: signInCode() },
           sessionHeader(a.session),
@@ -304,22 +299,30 @@ describe('accounts with passkeys (D52)', () => {
       ).status,
     ).toBe(403);
     // The approving device sees what the new device calls itself.
-    const peek = await post('/accounts/me/device-code/peek', { code }, sessionHeader(a.session));
+    const peek = await post(
+      app,
+      '/accounts/me/device-code/peek',
+      { code },
+      sessionHeader(a.session),
+    );
     expect(await peek.json()).toEqual({ label });
     expect(
-      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+      (await post(app, '/accounts/me/device-code/approve', { code }, sessionHeader(a.session)))
+        .status,
     ).toBe(200);
     // A wrong secret gets nothing, and does not use the code up.
     expect(
-      (await post('/accounts/device-code/claim', { code, secret: newGroupToken(), session }))
+      (await post(app, '/accounts/device-code/claim', { code, secret: newGroupToken(), session }))
         .status,
     ).toBe(403);
-    const done = await post('/accounts/device-code/claim', { code, secret, session });
+    const done = await post(app, '/accounts/device-code/claim', { code, secret, session });
     expect(done.status).toBe(200);
     expect(DeviceCodeClaimed.parse(await done.json()).account_id).toBe(a.accountId);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
     // One use only.
-    expect((await post('/accounts/device-code/claim', { code, secret, session })).status).toBe(403);
+    expect((await post(app, '/accounts/device-code/claim', { code, secret, session })).status).toBe(
+      403,
+    );
   });
 
   /** Offers a device code, approves it as `approver`, and claims it: both answers. */
@@ -327,14 +330,15 @@ describe('accounts with passkeys (D52)', () => {
     const code = signInCode();
     const secret = newGroupToken();
     const session = newGroupToken();
-    await post('/accounts/device-code', { code, secret, label: 'Firefox on Linux' });
+    await post(app, '/accounts/device-code', { code, secret, label: 'Firefox on Linux' });
     const approve = await post(
+      app,
       '/accounts/me/device-code/approve',
       { code },
       sessionHeader(approver.session),
     );
     expect(approve.status).toBe(200);
-    const claim = await post('/accounts/device-code/claim', { code, secret, session });
+    const claim = await post(app, '/accounts/device-code/claim', { code, secret, session });
     expect(claim.status).toBe(200);
     return {
       session,
@@ -358,13 +362,14 @@ describe('accounts with passkeys (D52)', () => {
       const secret = newGroupToken();
       const checks: string[] = [];
       for (const approver of [ana, eve]) {
-        await post('/accounts/device-code', { code, secret, label: 'Phone' });
+        await post(app, '/accounts/device-code', { code, secret, label: 'Phone' });
         const res = await post(
+          app,
           '/accounts/me/device-code/approve',
           { code },
           sessionHeader(approver.session),
         );
-        const claim = await post('/accounts/device-code/claim', {
+        const claim = await post(app, '/accounts/device-code/claim', {
           code,
           secret,
           session: newGroupToken(),
@@ -382,7 +387,7 @@ describe('accounts with passkeys (D52)', () => {
     const ana = await createAccount();
     const { session } = await approveAndClaim(ana);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
-    expect((await post('/accounts/me/sign-out', {}, sessionHeader(session))).status).toBe(200);
+    expect((await post(app, '/accounts/me/sign-out', {}, sessionHeader(session))).status).toBe(200);
     expect((await get('/accounts/me', sessionHeader(session))).status).toBe(401);
     // The approving device stays signed in.
     const me = AccountResponse.parse(
@@ -395,19 +400,20 @@ describe('accounts with passkeys (D52)', () => {
     const a = await createAccount();
     const code = signInCode();
     const secret = newGroupToken();
-    await post('/accounts/device-code', { code, secret, label: 'Phone' });
+    await post(app, '/accounts/device-code', { code, secret, label: 'Phone' });
     clock += 301_000;
     expect(
-      (await post('/accounts/me/device-code/approve', { code }, sessionHeader(a.session))).status,
+      (await post(app, '/accounts/me/device-code/approve', { code }, sessionHeader(a.session)))
+        .status,
     ).toBe(403);
     expect(
-      (await post('/accounts/device-code/claim', { code, secret, session: newGroupToken() }))
+      (await post(app, '/accounts/device-code/claim', { code, secret, session: newGroupToken() }))
         .status,
     ).toBe(403);
     // An expired code is dropped on the next insert, so the code is free again.
-    expect((await post('/accounts/device-code', { code, secret, label: 'Phone' })).status).toBe(
-      200,
-    );
+    expect(
+      (await post(app, '/accounts/device-code', { code, secret, label: 'Phone' })).status,
+    ).toBe(200);
   });
 
   it('adds a second passkey, and never removes the last one', async () => {
@@ -415,6 +421,7 @@ describe('accounts with passkeys (D52)', () => {
     const opts = await options('/accounts/me/options/passkey', sessionHeader(a.session));
     const laptop = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
     const added = await post(
+      app,
       '/accounts/me/passkeys',
       { challenge_id: opts.challenge_id, answer: laptop.register(opts.options), label: 'Laptop' },
       sessionHeader(a.session),
@@ -425,13 +432,15 @@ describe('accounts with passkeys (D52)', () => {
     const first = passkeys[0]?.id ?? 0;
     const second = passkeys[1]?.id ?? 0;
     const head = sessionHeader(a.session);
-    expect((await post(`/accounts/me/passkeys/${first}/remove`, {}, head)).status).toBe(200);
-    expect((await post(`/accounts/me/passkeys/${second}/remove`, {}, head)).status).toBe(409);
+    expect((await post(app, `/accounts/me/passkeys/${first}/remove`, {}, head)).status).toBe(200);
+    expect((await post(app, `/accounts/me/passkeys/${second}/remove`, {}, head)).status).toBe(409);
   });
 
   it('signs out one device', async () => {
     const a = await createAccount();
-    expect((await post('/accounts/me/sign-out', {}, sessionHeader(a.session))).status).toBe(200);
+    expect((await post(app, '/accounts/me/sign-out', {}, sessionHeader(a.session))).status).toBe(
+      200,
+    );
     expect((await get('/accounts/me', sessionHeader(a.session))).status).toBe(401);
   });
 });
@@ -586,7 +595,7 @@ describe('member links lock a member (D52)', () => {
 
   it('unlinks every member when the account is deleted', async () => {
     await link(g, CREATOR, ana.session);
-    const res = await post('/accounts/me/delete', {}, sessionHeader(ana.session));
+    const res = await post(app, '/accounts/me/delete', {}, sessionHeader(ana.session));
     expect(res.status).toBe(200);
     expect(await t.db.select().from(memberLinks).where(eq(memberLinks.groupId, g.id))).toEqual([]);
     expect((await pushAs(g, [memberUpdated(g, CREATOR, bob, 1, 'bob')])).status).toBe(200);

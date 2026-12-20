@@ -12,9 +12,10 @@ import {
 } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -55,7 +56,7 @@ describe('item split draft', () => {
   });
 
   it('weights, quantity, and service of a saved receipt stay when it is edited', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const built = receiptPayload({
       payer: g.ana,
       assigned: {

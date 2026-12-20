@@ -1,35 +1,25 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(resetAll);
 
 const m = en.members;
 
-function renderMembers() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/more/members'] });
-  render(<App router={router} />);
-}
-
 async function seed() {
-  return seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    expenses: [
-      {
-        title: 'Dinner',
-        date: '2025-11-20',
-        payers: { Ana: 6000 },
-        shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
-      },
-    ],
-  });
+  return world()
+    .expense({
+      title: 'Dinner',
+      date: '2025-11-20',
+      payers: { Ana: 6000 },
+      shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
+    })
+    .save();
 }
 
 async function manage(name: string) {
@@ -52,7 +42,7 @@ async function archive(name: string) {
 describe('archive and restore a member', () => {
   it('shows what happens, queues member.archived, and lists the member as archived', async () => {
     await seed();
-    renderMembers();
+    renderAt('/more/members');
     await manage('Ben');
     const sheet = await openSheet();
     expect(within(sheet).getByText(m.archive.keepsBalance)).toBeVisible();
@@ -81,7 +71,7 @@ describe('archive and restore a member', () => {
 
   it('closing the confirm sheet queues nothing', async () => {
     await seed();
-    renderMembers();
+    renderAt('/more/members');
     await manage('Ben');
     const sheet = await openSheet();
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.keepIt }));
@@ -92,7 +82,7 @@ describe('archive and restore a member', () => {
 
   it('does not offer to archive yourself', async () => {
     await seed();
-    renderMembers();
+    renderAt('/more/members');
     await manage('Ana');
     expect(await screen.findByRole('button', { name: en.common.archiveMember })).toBeDisabled();
     expect(screen.getByText(m.archive.self)).toBeVisible();
@@ -100,7 +90,7 @@ describe('archive and restore a member', () => {
 
   it('restores an archived member from the Archived list', async () => {
     await seed();
-    renderMembers();
+    renderAt('/more/members');
     await archive('Chloe');
 
     await userEvent.click(screen.getByRole('button', { name: m.archive.restoreShort('Chloe') }));
@@ -117,7 +107,7 @@ describe('archive and restore a member', () => {
 
   it('restores from the member screen', async () => {
     await seed();
-    renderMembers();
+    renderAt('/more/members');
     await archive('Ben');
     await manage('Ben');
     await userEvent.click(await screen.findByRole('button', { name: m.archive.restore }));
