@@ -12,7 +12,7 @@ import {
   type SplitDraft,
 } from '../expenses/split';
 import { combineSameItems } from './combine';
-import { evaluateReview, type ReviewContext, type ReviewLine, type ReviewState } from './review';
+import { evaluateReview, type ReviewLine, type ReviewState } from './review';
 
 /** A reading, handed to the expense form: the draft opens on Items with no one on the lines. */
 export interface ScanHandOff {
@@ -32,8 +32,8 @@ export type KeepChoices = Pick<ReviewState, 'keepPicture' | 'keepWhole' | 'keepO
  * The expense form's draft of a reading, its lines on the Items split with no one on them. When
  * every field reads, core makes the lines as a save would; otherwise each line keeps its text.
  */
-export function scanDraftOf(state: ReviewState, ctx: ReviewContext): ScanHandOff {
-  const evaluation = evaluateReview(state, ctx);
+export function scanDraftOf(state: ReviewState): ScanHandOff {
+  const evaluation = evaluateReview(state);
   const base = newExpenseDraft({ date: state.date, payerId: state.payerId, participantIds: [] });
   const { draft: receipt, check } = evaluation;
   const fromCore = receipt !== null && check !== null;

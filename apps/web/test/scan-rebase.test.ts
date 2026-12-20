@@ -19,7 +19,6 @@ import { reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { gbpDraft } from './scan-support';
 
 const ana = MemberId.parse(newId());
-const ctx = { groupMemberIds: [ana] };
 const item = (name: string, line_minor: number) => ({
   name,
   quantity: 1,
@@ -43,10 +42,10 @@ function start() {
   ) as CompareSession;
   const plain = reviewFromScan(device, [], { date: '2026-12-15', payerId: ana, currency: 'GBP' });
   const review: ReviewState = attachRows({ ...plain, source: 'device' }, session);
-  return { session, review, form: scanDraftOf(review, ctx) };
+  return { session, review, form: scanDraftOf(review) };
 }
 
-const base = (review: ReviewState) => ({ review, form: scanDraftOf(review, ctx) });
+const base = (review: ReviewState) => ({ review, form: scanDraftOf(review) });
 const rowOf = (session: CompareSession, name: string) =>
   session.result.rows.find((r) => r.b?.name === name || r.a?.name === name)?.id as string;
 const shown = (form: ScanHandOff) => form.draft.split.items.lines.map((l) => [l.name, l.price]);

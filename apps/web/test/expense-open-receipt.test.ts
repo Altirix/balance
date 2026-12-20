@@ -16,7 +16,7 @@ function scanned(...who: string[][]) {
     payerId: ana,
     currency: 'GBP',
   });
-  const { draft } = scanDraftOf({ ...review, title: 'Corner cafe' }, { groupMemberIds });
+  const { draft } = scanDraftOf({ ...review, title: 'Corner cafe' });
   const lines = draft.split.items.lines.map((l, i) => ({ ...l, assignees: who[i] ?? [] }));
   return { ...draft, split: { ...draft.split, items: { ...draft.split.items, lines } } };
 }

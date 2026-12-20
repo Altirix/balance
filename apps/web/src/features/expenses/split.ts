@@ -697,15 +697,6 @@ export function chooseServiceMember(memberId: string): ServiceSplit {
   return ServiceSplit.parse({ mode: 'member', member_id: memberId });
 }
 
-/** True when the fee goes to one member who is not in the group (an archived or removed one). */
-export function serviceSplitProblem(
-  rule: ServiceSplit,
-  service: number,
-  groupMemberIds: readonly string[],
-): boolean {
-  return service > 0 && rule.mode === 'member' && !groupMemberIds.includes(rule.member_id);
-}
-
 /** From a kept draft: anything not valid reads as the default. */
 export function restoreServiceSplit(value: unknown): ServiceSplit {
   const parsed = ServiceSplit.safeParse(value);

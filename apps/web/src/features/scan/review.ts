@@ -4,13 +4,10 @@ import {
   normalizeTaxCode,
   normalizeTaxRate,
   receiptDraftFromScan,
-  scanTaxWarnings,
   type ReceiptDraft,
   type ReceiptScanInput,
   nameProblem,
-  checkExpenseFields,
   type ExpenseFields,
-  expenseFieldsOk,
   newPayersDraft,
   type AmountError,
   parseAmountText,
@@ -26,7 +23,7 @@ import {
 } from '@balance/schema';
 import { t } from '../../i18n';
 import { amountToInputText } from '../../components/money';
-import { defaultServiceSplit, serviceSplitProblem } from '../expenses/split';
+import { defaultServiceSplit } from '../expenses/split';
 
 export type LineKind = 'item' | 'discount';
 
@@ -292,10 +289,6 @@ interface FieldIssue {
   digits: number;
 }
 
-export interface ReviewContext {
-  groupMemberIds: readonly string[];
-}
-
 /** A coupon of more than its price is `true`. */
 interface LineIssue {
   name?: true;
@@ -311,19 +304,6 @@ interface GroupIssue {
   tax?: FieldIssue;
 }
 
-export interface ReviewTotals {
-  items: number;
-  itemCount: number;
-  coupons: number;
-  discount: number;
-  tax: number;
-  taxIncluded: boolean;
-  service: number;
-  tip: number;
-  toPay: number;
-  groups: { code: string; rate: string | null; net: number; tax: number }[];
-}
-
 type ScanItem = ReceiptScanInput['items'][number];
 type ScanGroup = NonNullable<ScanDraft['tax_groups']>[number];
 
@@ -335,68 +315,6 @@ const issueOf = (failed: FieldIssue): FieldIssue => ({
 function optionalAmount(text: string, currency: string): { amount: number; issue?: FieldIssue } {
   const parsed = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
   return parsed.ok ? { amount: parsed.amount } : { amount: 0, issue: issueOf(parsed) };
-}
-
-/** Core's tax and count checks on the lines now, less `tax_code_unknown` (the chip offers only codes of the table). */
-function liveTaxWarnings(
-  input: ReceiptScanInput,
-  draft: ReceiptDraft,
-  groups: readonly ScanGroup[],
-  tax: number,
-): ScanWarning[] {
-  const scan: ScanDraft = {
-    currency: input.currency,
-    items: draft.lines.map((l) => ({
-      name: l.name,
-      quantity: l.quantity ?? 1,
-      unit_minor: null,
-      line_minor: l.price + (l.coupon ?? 0),
-      ...(l.tax_code === null || l.tax_code === undefined ? {} : { tax_code: l.tax_code }),
-      ...(l.coupon === undefined ? {} : { coupon_minor: l.coupon }),
-    })),
-    tax_minor: tax,
-    tax_included: draft.tax_included,
-    tip_minor: draft.tip,
-    discount_minor: draft.discount,
-    total_minor: draft.statedTotal,
-    ...(groups.length === 0 ? {} : { tax_groups: [...groups] }),
-    ...(draft.printedItemCount === undefined || draft.printedItemCount === null
-      ? {}
-      : { item_count: draft.printedItemCount }),
-    ...(draft.printedSavings === undefined || draft.printedSavings === null
-      ? {}
-      : { savings_minor: draft.printedSavings }),
-  };
-  return scanTaxWarnings(scan).filter((w) => w.code !== 'tax_code_unknown');
-}
-
-function totalsOf(draft: ReceiptDraft, toPay: number): ReviewTotals {
-  let items = 0;
-  let coupons = 0;
-  let itemCount = 0;
-  for (const l of draft.lines) {
-    items += l.price + (l.coupon ?? 0);
-    coupons += l.coupon ?? 0;
-    itemCount += l.quantity ?? 1;
-  }
-  const groups = (draft.tax_groups ?? []).map((g) => ({
-    code: g.code,
-    rate: g.rate,
-    net: draft.lines.reduce((n, l) => n + (l.tax_code === g.code ? l.price : 0), 0),
-    tax: g.amount,
-  }));
-  return {
-    items,
-    itemCount,
-    coupons,
-    discount: draft.discount,
-    tax: draft.tax,
-    taxIncluded: draft.tax_included,
-    service: draft.service,
-    tip: draft.tip,
-    toPay,
-    groups,
-  };
 }
 
 function checkLine(
@@ -537,25 +455,12 @@ function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
   }
 }
 
-/** The expense fields, checked as on Add expense, and who pays the service charge. */
-function expenseChecks(
-  state: ReviewState,
-  ctx: ReviewContext,
-  service: number,
-  computed: number | null,
-) {
-  const fieldCtx = { currency: state.currency, groupMemberIds: ctx.groupMemberIds };
-  return {
-    ...checkExpenseFields(state, computed, fieldCtx),
-    serviceSplitError: serviceSplitProblem(state.serviceSplit, service, ctx.groupMemberIds),
-  };
-}
-
 /**
- * Checks every field of the review; money maths is core's. `input`, `draft`, `check`, `computed`
- * and `totals` are null while a field has a problem; `structure` is why core refuses the draft.
+ * Checks the receipt fields of the review and makes core's receipt draft of them; money maths is
+ * core's. `input`, `draft`, `check` and `computed` are null while a field has a problem;
+ * `structure` is why core refuses the draft. The expense fields are checked by the expense form.
  */
-export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
+export function evaluateReview(state: ReviewState) {
   const codes = new Set(state.taxGroups.map((g) => g.code).filter((code) => code !== ''));
   const lines = checkRows(state.lines, (line) => checkLine(line, codes, state.currency));
   const seen = new Set<string>();
@@ -566,28 +471,15 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
   );
   const input = amountsOk ? scanInputOf(state, lines.values, groups.values, fields) : null;
   const { draft, check, structure } = coreDraftOf(input, state);
-  const computed = check === null ? null : check.computed;
-  const ok = input !== null && draft !== null && check !== null;
-  const expense = expenseChecks(state, ctx, fields.service, computed);
-  const ready =
-    ok &&
-    check.kind !== 'mismatch' &&
-    check.computed > 0 &&
-    expenseFieldsOk(expense) &&
-    !expense.serviceSplitError;
   return {
     lineIssues: lines.issues,
     groupIssues: groups.issues,
     fieldIssues: fields.fieldIssues,
-    taxWarnings: ok ? liveTaxWarnings(input, draft, groups.values, fields.tax) : [],
-    totals: ok ? totalsOf(draft, check.computed) : null,
     input,
     draft,
     structure,
     check,
-    computed,
-    ...expense,
-    ready,
+    computed: check === null ? null : check.computed,
   };
 }
 
