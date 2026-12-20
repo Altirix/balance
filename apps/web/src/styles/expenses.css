@@ -275,18 +275,8 @@ select.input {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
-  --row-reach: var(--space-2);
   min-height: 62px;
-  margin-inline: calc(-1 * var(--row-reach));
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--radius-row);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-a.expense-row:hover {
-  background: var(--color-accent-tint);
-  color: var(--color-text);
+  padding-block: var(--space-3);
 }
 
 /* The row open in the panel beside the list (screens/expenses/found-row.ts) flashes the accent

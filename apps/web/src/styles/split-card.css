@@ -101,32 +101,13 @@
  * over the card's padding; a row that already sticks out past the text (--row-reach) reaches
  * that much less.
  */
-.split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button,
-    .items-view__item
-  ) {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item) {
   position: relative;
   isolation: isolate;
 }
 
 .split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button,
-    .items-view__item
-  )::before {
+  :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item)::before {
   --row-reach-x: calc(var(--card-pad-x) - var(--row-reach, 0px));
   content: '';
   position: absolute;
@@ -141,16 +122,7 @@
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button
-  ):active::before {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button):active::before {
   opacity: 1;
   transition: none;
 }
