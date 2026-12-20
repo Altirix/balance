@@ -359,8 +359,8 @@ describe('photos on the expense detail', () => {
     renderAt(`/expenses/${expenseId}`);
     await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
-    const page = within(sheet).getByRole('group', { name: a.pdf.alt(1, 3) });
+    // The counter shows before the page is drawn: wait for the picture itself.
+    const page = await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) });
 
     // jsdom has no PointerEvent: one with the finger's type and place.
     class FingerEvent extends MouseEvent {
