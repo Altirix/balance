@@ -12,7 +12,7 @@
       "globs": [
         "apps/web/src/screens/{receipt-assign,presets,recurring,categories}/**",
         "apps/web/src/features/{receipt-assign,categories,budget}/**",
-        "apps/web/src/features/{presets,recurring,entity-change}.ts"
+        "apps/web/src/features/{presets,recurring}.ts"
       ]
     },
     {
@@ -37,7 +37,7 @@
       "globs": [
         "apps/web/src/screens/{members,who-are-you,account,security,settings,join,create-group,landing}/**",
         "apps/web/src/screens/{More,index,RecordPage,NotFound}.tsx",
-        "apps/web/src/features/{account,navigation,layout,retention,instance,demo,theme,security}/**",
+        "apps/web/src/features/{account,layout,retention,instance,demo,theme,security}/**",
         "apps/web/src/features/roster.ts"
       ]
     },
