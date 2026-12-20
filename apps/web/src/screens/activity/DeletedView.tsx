@@ -22,6 +22,7 @@ import { payerNamesOf } from '../../features/expenses/list';
 import { navigateUp } from '../../app/up';
 import { t } from '../../i18n';
 import { Fields, Hero, Rows } from '../expenses/detail-parts';
+import { NotFound } from '../RecordPage';
 import { RollbackDialog } from './UndoDialog';
 
 const d = t.activity.deleted;
@@ -35,15 +36,13 @@ export function DeletedView() {
   const navigate = useNavigate();
   const { model } = useGroupActivity();
   if (model === undefined) return null;
-  const type = deletedItemOf(model, entityId)?.type ?? null;
+  const type = deletedItemOf(model, entityId)?.type;
+  if (type === undefined) {
+    const back = { to: '/activity', label: d.back };
+    return <NotFound title={d.notFoundTitle} body={d.notFoundBody} back={back} />;
+  }
   const title =
-    type === null
-      ? d.notFoundTitle
-      : type === 'expense'
-        ? d.kindExpense
-        : type === 'settlement'
-          ? d.kindPayment
-          : d.kindOther;
+    type === 'expense' ? d.kindExpense : type === 'settlement' ? d.kindPayment : d.kindOther;
   return (
     <section aria-labelledby="deleted-title" className="expense-detail">
       <PageHeader title={title} plainTitle backTo="/activity" backLabel={d.back} />

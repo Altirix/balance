@@ -7,15 +7,26 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../components/money';
 import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../components/TransferCard';
 import { originState } from '../../app/up';
-import { useGroupView, type GroupView } from '../../features/settlements/group-view';
+import type { GroupView } from '../../features/settlements/group-view';
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import { useRecord } from '../RecordPage';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/reach-row.css';
 import '../../styles/balances.css';
 
 const m = t.member;
+const BALANCES_GONE = {
+  title: t.common.balances,
+  body: m.notFound,
+  back: { to: '/group', label: t.common.backToBalances },
+};
+const LOADING = (
+  <section aria-labelledby="screen-title">
+    <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
+  </section>
+);
 
 /**
  * One member, opened from a balance row (D46): their balance, the transfers that involve them
@@ -24,16 +35,9 @@ const m = t.member;
  */
 export function MemberBalance() {
   const { memberId: otherId = '' } = useParams();
-  const g = useGroupView();
-  const member = g?.state.members[otherId];
-  if (g === null || member === undefined) {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.balances} backTo="/group" backLabel={t.common.backToBalances} />
-        {g === null ? null : <p>{m.notFound}</p>}
-      </section>
-    );
-  }
+  const found = useRecord((g) => g.state.members[otherId], BALANCES_GONE, LOADING);
+  if (found.page !== undefined) return found.page;
+  const { g, record: member } = found;
   const { view } = g;
   const isMe = otherId === g.who.memberId;
   const amount = view.balances.get(otherId) ?? 0;

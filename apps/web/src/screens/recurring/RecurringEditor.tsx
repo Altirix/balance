@@ -1,6 +1,6 @@
 import { newPayersDraft } from '@balance/core';
 import { BillActions } from './BillActions';
-import { NotFound } from '../presets/PresetActions';
+import { live, useRecord } from '../RecordPage';
 import { SaveRow } from '../../components/SaveRow';
 import { BillSplit } from './BillSplit';
 import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
@@ -58,17 +58,16 @@ const IDS = {
 
 /** Routes "/more/recurring/new" and "/more/recurring/:billId". */
 export function RecurringEditor() {
-  const { billId } = useParams();
-  const ctx = useGroupView();
-  if (ctx === null) return null;
-  if (billId === undefined || billId === 'new') return <EditorForm ctx={ctx} />;
-  const record = ctx.state.recurring[billId];
-  if (record === undefined || record.deleted) {
-    const { form, back } = t.recurring;
-    return (
-      <NotFound title={form.titleEdit} back={['/more/recurring', back]} text={form.notFound} />
-    );
-  }
+  const { billId = 'new' } = useParams();
+  const { form, back } = t.recurring;
+  const found = useRecord((g) => (billId === 'new' ? 'new' : live(g.state.recurring[billId])), {
+    title: form.titleEdit,
+    body: form.notFound,
+    back: { to: '/more/recurring', label: back },
+  });
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
+  if (record === 'new') return <EditorForm ctx={ctx} />;
   return <EditorForm key={record.id} ctx={ctx} bill={record} />;
 }
 

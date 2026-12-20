@@ -19,6 +19,7 @@ import {
 import { categoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
 import { useGroupView } from '../../features/settlements/group-view';
+import { NotFound } from '../RecordPage';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
@@ -93,12 +94,8 @@ export function CategoryPage() {
   const route = routeOf(state, categoryId, edit, parentId);
 
   if (route.kind === 'missing') {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.categories} backTo={LIST} />
-        <p className="field__hint">{c.pages.notFound}</p>
-      </section>
-    );
+    const back = { to: LIST, label: t.common.back };
+    return <NotFound title={t.common.categories} body={c.pages.notFound} back={back} />;
   }
   if (route.kind === 'detail') {
     return <CategoryDetail state={state} who={who} budgets={budgets} {...route} />;

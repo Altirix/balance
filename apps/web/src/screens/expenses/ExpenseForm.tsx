@@ -25,7 +25,7 @@ import { FIELD_IDS } from '../../components/form/field-ids';
 import { ExpenseFormPage } from './ExpenseFormPage';
 import { useSubmit } from '../../components/useSubmit';
 import { firstProblemId, useFormFacts } from './form-model';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import type { ScanStep } from './scan-step';
 
 // Assign items (board ScanManual) loads when first opened.
@@ -50,10 +50,9 @@ export function AddExpense() {
 /** Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): its detail shows. */
 export function EditExpense() {
   const { expenseId = '' } = useParams();
-  const ctx = useGroupView();
-  if (ctx === null) return null;
-  const record = ctx.state.expenses[expenseId];
-  if (record === undefined || record.deleted) return <NotFound />;
+  const found = useRecord((g) => live(g.state.expenses[expenseId]), EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
   if (record.data.refund_of !== undefined) {
     return <Navigate to={`/expenses/${record.id}`} replace />;
   }

@@ -13,7 +13,6 @@ import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
 import { Panel } from '../../components/Panel';
 import { inactiveOnDate, memberName } from '../../features/expenses/data';
-import { useGroupView } from '../../features/settlements/group-view';
 import { payerNamesOf } from '../../features/expenses/list';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
@@ -23,7 +22,7 @@ import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import { Fields, Hero, Rows, type MoneyLine } from './detail-parts';
 import '../../styles/card.css';
 
@@ -39,11 +38,10 @@ export function ExpenseDetail() {
 }
 
 function DetailScreen({ expenseId }: { expenseId: string }) {
-  const ctx = useGroupView();
-  if (ctx === null) return null;
+  const found = useRecord((g) => live(g.state.expenses[expenseId]), EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
   const { state, memberId, groupId } = ctx;
-  const record = state.expenses[expenseId];
-  if (record === undefined || record.deleted) return <NotFound />;
 
   const d = t.expenses.detail;
   const { data } = record;

@@ -18,16 +18,16 @@ import {
 import { saveBillCheck } from '../../features/bill-check/save';
 import { formatAmount } from '../../components/money';
 import { CheckMark } from '../../components/CheckMark';
-import { useGroupView } from '../../features/settlements/group-view';
+import type { GroupView } from '../../features/settlements/group-view';
 import { navigateUp } from '../../app/up';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { BillLineSheet } from './BillLineSheet';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import '../../styles/bill-check.css';
 
-type Ctx = NonNullable<ReturnType<typeof useGroupView>>;
+type Ctx = GroupView;
 
 /** A line of the bill, with an ID while it is on the screen. */
 type Line = CheckLine & { id: string };
@@ -43,13 +43,12 @@ type Editing = { id: string | null } | null;
  */
 export function BillCheck() {
   const { expenseId = '' } = useParams();
-  const ctx = useGroupView();
-  if (ctx === null) return null;
-  const record = ctx.state.expenses[expenseId];
-  if (record === undefined || record.deleted || record.data.recurring_bill_id === null) {
-    return <NotFound />;
-  }
-  return <BillCheckStep key={record.id} ctx={ctx} expenseId={record.id} />;
+  const found = useRecord((g) => {
+    const record = live(g.state.expenses[expenseId]);
+    return record?.data.recurring_bill_id === null ? null : record;
+  }, EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  return <BillCheckStep key={found.record.id} ctx={found.g} expenseId={found.record.id} />;
 }
 
 interface Read {

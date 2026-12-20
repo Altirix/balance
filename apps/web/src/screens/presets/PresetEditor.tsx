@@ -1,4 +1,5 @@
-import { ManageCard, NotFound } from './PresetActions';
+import { ManageCard } from './PresetActions';
+import { live, useRecord } from '../RecordPage';
 import { SaveRow } from '../../components/SaveRow';
 import { useSubmit } from '../../components/useSubmit';
 import { useRef, useState } from 'react';
@@ -48,15 +49,16 @@ const NAME_ID = 'preset-name';
 
 /** Routes "/more/presets/new" and "/more/presets/:presetId". */
 export function PresetEditor() {
-  const { presetId } = useParams();
-  const ctx = useGroupView();
-  if (ctx === null) return null;
-  if (presetId === undefined || presetId === 'new') return <EditorForm ctx={ctx} />;
-  const record = ctx.state.presets[presetId];
-  if (record === undefined || record.deleted) {
-    const { form, back } = t.presets;
-    return <NotFound title={form.titleEdit} back={['/more/presets', back]} text={form.notFound} />;
-  }
+  const { presetId = 'new' } = useParams();
+  const { form, back } = t.presets;
+  const found = useRecord((g) => (presetId === 'new' ? 'new' : live(g.state.presets[presetId])), {
+    title: form.titleEdit,
+    body: form.notFound,
+    back: { to: '/more/presets', label: back },
+  });
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
+  if (record === 'new') return <EditorForm ctx={ctx} />;
   return (
     <EditorForm
       key={record.id}

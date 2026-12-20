@@ -3,8 +3,6 @@ import { AddRow, Card } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { TrashIcon } from '../../components/icons';
 import { t } from '../../i18n';
-import { PageHeader } from '../../components/PageHeader';
-import { Notice } from '../../components/Notice';
 
 interface ManageCardProps {
   id: string;
@@ -51,17 +49,5 @@ export function ManageCard(props: ManageCardProps) {
         </ConfirmSheet>
       ) : null}
     </Card>
-  );
-}
-
-/** An editor whose preset or bill is gone. */
-export function NotFound(props: { title: string; back: [string, string]; text: string }) {
-  return (
-    <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={props.title} backTo={props.back[0]} backLabel={props.back[1]} />
-      <Notice tone="warning" role="alert">
-        {props.text}
-      </Notice>
-    </section>
   );
 }

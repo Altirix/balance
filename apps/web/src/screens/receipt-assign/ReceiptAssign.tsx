@@ -3,6 +3,7 @@ import { useParams } from '../../app/router';
 import { receiptFees, type ReceiptAssignView } from '@balance/core';
 import type { ItemFee } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
+import { NotFound } from '../RecordPage';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 import { memberName } from '../../features/expenses/data';
@@ -63,20 +64,23 @@ function GoneScreen({
   expenseId: string;
 }) {
   const s = t.receipt.assign;
-  const gone = {
-    missing: { title: t.common.expenseNotFound, body: s.notFoundBody, alert: false },
-    deleted: { title: s.deletedTitle, body: s.deletedBody, alert: true },
-    not_item: { title: s.notItemTitle, body: s.notItemBody, alert: false },
-  }[kind];
-  const back =
-    kind === 'not_item'
-      ? { to: `/expenses/${expenseId}`, label: s.notItemLink }
-      : { to: '/expenses', label: t.common.backToExpenses };
-  return (
-    <section aria-labelledby="screen-title">
-      <PageHeader title={gone.title} backTo={back.to} backLabel={back.label} />
-      <p role={gone.alert ? 'alert' : undefined}>{gone.body}</p>
-    </section>
+  if (kind === 'not_item') {
+    return (
+      <section aria-labelledby="screen-title">
+        <PageHeader
+          title={s.notItemTitle}
+          backTo={`/expenses/${expenseId}`}
+          backLabel={s.notItemLink}
+        />
+        <p>{s.notItemBody}</p>
+      </section>
+    );
+  }
+  const back = { to: '/expenses', label: t.common.backToExpenses };
+  return kind === 'missing' ? (
+    <NotFound title={t.common.expenseNotFound} body={s.notFoundBody} back={back} />
+  ) : (
+    <NotFound title={s.deletedTitle} body={s.deletedBody} back={back} alert />
   );
 }
 

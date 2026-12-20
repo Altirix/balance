@@ -36,7 +36,7 @@
       "owner": "P-E people & group",
       "globs": [
         "apps/web/src/screens/{members,who-are-you,account,security,settings,join,create-group,landing}/**",
-        "apps/web/src/screens/{More,index}.tsx",
+        "apps/web/src/screens/{More,index,RecordPage}.tsx",
         "apps/web/src/features/{account,navigation,layout,retention,instance,demo,theme,security}/**",
         "apps/web/src/features/roster.ts"
       ]
