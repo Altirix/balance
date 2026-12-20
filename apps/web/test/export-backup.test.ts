@@ -26,11 +26,10 @@ import {
   type PreparedImport,
 } from '../src/features/import';
 import { looksLikeZip } from '../src/features/data-file';
-import { saveGroup } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
 import { t } from '../src/i18n';
 import { ImportServer } from './export-server';
-import { resetAll, TOKEN } from './helpers';
+import { resetAll } from './helpers';
 import { world, type World } from './world';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
@@ -110,18 +109,6 @@ async function flatWithPhotos() {
   return { log, ana, ben, kept };
 }
 
-async function saveLog(log: World<string>): Promise<void> {
-  await saveGroup({
-    groupId: log.groupId,
-    token: TOKEN,
-    name: 'Test flat',
-    baseCurrency: 'GBP',
-    events: log.events,
-    cursorSeq: log.events.length,
-    selectedMemberId: null,
-  });
-}
-
 /**
  * The files of photos on this device. fake-indexeddb does not keep a Blob under jsdom, so the
  * blob store is read through this map instead of the table.
@@ -144,7 +131,7 @@ function keepLocally(photos: readonly Photo[]): void {
 
 /** A backup zip of a flat whose photo files are all on this device. */
 async function backupOf(log: World<string>, kept: readonly Photo[]) {
-  await saveLog(log);
+  await log.save({ me: null });
   keepLocally(kept);
   const backup = await buildBackupZip(log.groupId, { now: NOW });
   vi.restoreAllMocks();
@@ -166,7 +153,7 @@ afterEach(() => {
 describe('backup zip export', () => {
   it('holds the JSON with mode files and the file of every photo the group shows', async () => {
     const { log, kept } = await flatWithPhotos();
-    await saveLog(log);
+    await log.save({ me: null });
     const [first, second, third] = kept as [Photo, Photo, Photo];
     keepLocally([first]);
     // The other two are only on the server.
@@ -202,7 +189,7 @@ describe('backup zip export', () => {
 
   it('leaves out a photo whose file it cannot get, or whose bytes do not match', async () => {
     const { log, kept } = await flatWithPhotos();
-    await saveLog(log);
+    await log.save({ me: null });
     const [first, second] = kept as [Photo, Photo];
     // A local copy that was changed: the hash no longer matches the event.
     keepLocally([{ id: first.id, bytes: fakeFile(99) }]);

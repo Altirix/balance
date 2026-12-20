@@ -26,7 +26,7 @@ import {
   fixtureBytes,
   fixtureText,
   planOf,
-  seedWorld,
+  groupOnServer,
   settleUpBytes,
   settleUpFile,
   settleUpText,
@@ -128,7 +128,7 @@ describe('Settle Up rates and steps', () => {
 
 describe('Settle Up plan through the worker path', () => {
   it('plans a ready import with balances from the rows and no total row', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const out = await parseBytes(settleUpBytes('transfers'));
     if (!out.ok) throw new Error('cannot parse');
     const state = await loadState(w.groupId);
@@ -160,7 +160,7 @@ describe('Settle Up plan through the worker path', () => {
   });
 
   it('turns off file rates: every foreign currency then needs a manual rate', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const out = await parseBytes(settleUpBytes('multi-currency'));
     if (!out.ok) throw new Error('cannot parse');
     const state = await loadState(w.groupId);
@@ -206,7 +206,7 @@ describe('Settle Up in the wizard', () => {
   };
 
   it('says which app it detected', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
@@ -216,7 +216,7 @@ describe('Settle Up in the wizard', () => {
   });
 
   it('lets the member choose the app when the header is not known', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick(new File(['a,b\n1,2\n'], 'odd.csv', { type: 'text/csv' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.file.unknownSource);
@@ -227,7 +227,7 @@ describe('Settle Up in the wizard', () => {
   });
 
   it('imports a Settle Up file, shows balances from the rows, and the log can undo it', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     vi.stubGlobal('fetch', w.server.fetch);
     const before = computeBalances(w.server.state);
     renderAt('/more/import');
@@ -265,7 +265,7 @@ describe('Settle Up in the wizard', () => {
   });
 
   it('keeps the rate step for a file with other currencies and lets the member use own rates', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick(settleUpFile('multi-currency'));
     await screen.findByRole('heading', { name: s.members.title });
@@ -282,7 +282,7 @@ describe('Settle Up in the wizard', () => {
   });
 
   it('shows the receipt count with its own text in the preview', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     renderAt('/more/import');
     await pick(settleUpFile('multi-currency'));
     await screen.findByRole('heading', { name: s.members.title });
@@ -313,7 +313,7 @@ describe('Settle Up repeat bills', () => {
   }
 
   async function toRepeats() {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await userEvent.upload(await screen.findByLabelText(s.file.label), houseFile());
     await screen.findByRole('heading', { name: s.members.title });
@@ -354,7 +354,7 @@ describe('Settle Up repeat bills', () => {
 
 describe('logic helpers keep working for Splitwise text', () => {
   it('still plans a Splitwise file with no source in the input', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'));
     expect(plan.ready).toBe(true);
     expect(settleUpText('transfers')).toContain('Who paid');

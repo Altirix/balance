@@ -1,12 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDb } from '../src/db/store';
 import type { ItemInputs } from '../src/features/receipt-assign/model';
 import { extraRows } from '../src/features/receipt-assign/extras';
-import { buildMemberAdded } from '@balance/core';
-import { toStoredEvent } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';
 import { outboxEvents } from './expenses-support';
@@ -35,8 +31,8 @@ beforeEach(() => {
 
 /** The seeded four members, and eight more: twelve in all, one with a very long name. */
 async function seedTwelve() {
-  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
-  const names = [
+  const twelve = world().member('Dan', { joined: '2025-10-15' });
+  for (const name of [
     'Marta',
     'Tiago',
     'Ines',
@@ -45,22 +41,10 @@ async function seedTwelve() {
     'Rui',
     'Beatriz',
     'Carla',
-  ];
-  let seq = g.lastSeq;
-  for (const name of names) {
-    seq += 1;
-    const event = buildMemberAdded({
-      groupId: g.groupId,
-      deviceId: 'device-of-ana',
-      authorMemberId: g.ana,
-      now: new Date('2025-10-16T10:00:00Z'),
-      memberId: newId(),
-      name,
-      joinDate: '2025-10-16',
-    });
-    await getDb().events.put(toStoredEvent(event, seq));
+  ]) {
+    twelve.member(name, { joined: '2025-10-16' });
   }
-  return g;
+  return twelve.save();
 }
 
 /** A receipt of `count` lines priced 1.00 up, saved open by Ana. */

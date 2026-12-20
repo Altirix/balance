@@ -17,7 +17,7 @@ import { OpenBatchNotice } from '../src/screens/import/OpenBatchNotice';
 import { resetAll } from './helpers';
 import type { ProjectionState } from '@balance/core';
 import type { ReactNode } from 'react';
-import { fixtureText, planOf, seedWorld } from './import-support';
+import { fixtureText, planOf, groupOnServer } from './import-support';
 
 /** The import session of the screen around a notice, as the import screen gives it. */
 function WithImport(props: {
@@ -40,7 +40,7 @@ afterEach(() => {
 
 /** The server holds the batch events of Ana's device but never gets the commit event. */
 async function openBatchOnServer() {
-  const w = await seedWorld();
+  const w = await groupOnServer();
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
     w.server.fetch(input, init),
   );
@@ -116,7 +116,7 @@ describe('open batches of other devices', () => {
   });
 
   it('shows nothing when no batch is open', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     render(
       <WithImport groupId={w.groupId} memberId={w.ana} state={await loadState(w.groupId)}>
         <OpenBatchNotice

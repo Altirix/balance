@@ -7,7 +7,7 @@ import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
-import { fixtureFile, seedWorld } from './import-support';
+import { fixtureFile, groupOnServer } from './import-support';
 import { richLog } from './export-support';
 import { renderAt } from './render-at';
 
@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe('entry points', () => {
   it('opens the file picker on Your data and goes straight to the members', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/export');
     expect(
       await screen.findByRole('heading', { level: 2, name: en.common.importFromAnotherApp }),
@@ -62,7 +62,7 @@ describe('entry points', () => {
   });
 
   it.each(['/more', '/more/export'])('opens the import for a CSV dropped on %s', async (path) => {
-    await seedWorld();
+    await groupOnServer();
     renderAt(path);
     await screen.findByRole('heading', { level: 1 });
 
@@ -73,7 +73,7 @@ describe('entry points', () => {
   });
 
   it('opens the receipt scan for a photo dropped on Expenses, and ignores a CSV there', async () => {
-    await seedWorld();
+    await groupOnServer();
     const router = renderAt('/expenses');
     await screen.findByRole('heading', { level: 1 });
 
@@ -88,7 +88,7 @@ describe('entry points', () => {
   });
 
   it('opens nothing for a file dropped on Activity', async () => {
-    await seedWorld();
+    await groupOnServer();
     const router = renderAt('/activity');
     await screen.findByRole('heading', { level: 1 });
 
@@ -99,7 +99,7 @@ describe('entry points', () => {
   });
 
   it('shows the file step with the app choice when the CSV cannot be told apart', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/export');
     const unknown = new File(['Name,Amount\nA,1\n'], 'other.csv', { type: 'text/csv' });
     await userEvent.upload(await screen.findByLabelText(en.exportData.screen.importRow), unknown);
@@ -110,7 +110,7 @@ describe('entry points', () => {
   });
 
   it('keeps "How to get the file" on Your data', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/export');
     await userEvent.click(
       await screen.findByRole('button', { name: new RegExp(`^${s.file.howTitle}`) }),
@@ -127,7 +127,7 @@ describe('entry points', () => {
 
 describe('step 1, the file', () => {
   it('refuses a file over the size limit before it reads it', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     const file = fixtureFile('simple-3-members');
     const read = vi.spyOn(file, 'arrayBuffer');
@@ -138,7 +138,7 @@ describe('step 1, the file', () => {
   });
 
   it('shows the fixed message of the parser and the line for a broken file', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('broken-quote');
     const alert = await screen.findByRole('alert');
@@ -150,7 +150,7 @@ describe('step 1, the file', () => {
 
 describe('step 2, the members', () => {
   it('starts from the suggestion and changes a choice', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('payments');
     await expectHeading({ name: s.members.title });
@@ -164,7 +164,7 @@ describe('step 2, the members', () => {
   });
 
   it('blocks two columns on one member, and a skip of a column with amounts', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('payments');
     const cleo = await screen.findByLabelText(s.members.choiceLabel('Cleo'));
@@ -181,7 +181,7 @@ describe('step 2, the members', () => {
 
 describe('step 3, the rates', () => {
   it('appears for a foreign currency and gates the next step on valid rates', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('multi-currency');
     await screen.findByRole('heading', { name: s.members.title });
@@ -200,7 +200,7 @@ describe('step 3, the rates', () => {
   });
 
   it('is skipped when the file has only the group currency', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('simple-3-members');
     await screen.findByRole('heading', { name: s.members.title });
@@ -211,7 +211,7 @@ describe('step 3, the rates', () => {
 
 describe('step 4, the preview', () => {
   it('shows counts, dates, a balance card with a text mark, and writes nothing', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('payments');
     await chooseOption(await screen.findByLabelText(s.members.choiceLabel('Cleo')), 'Chloe');
@@ -236,7 +236,7 @@ describe('step 4, the preview', () => {
   });
 
   it('lists blockers with their line numbers and disables Import', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('malformed-rows');
     await screen.findByRole('heading', { name: s.members.title });
@@ -248,7 +248,7 @@ describe('step 4, the preview', () => {
   });
 
   it('shows hostile text as text only', async () => {
-    await seedWorld();
+    await groupOnServer();
     renderAt('/more/import');
     await pick('names-and-formulas');
     await screen.findByRole('heading', { name: s.members.title });
@@ -271,7 +271,7 @@ describe('steps 5 and 6, import and done', () => {
   }
 
   it('imports, shows done only after the commit, and the log can undo the import', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     vi.stubGlobal('fetch', w.server.fetch);
     const before = computeBalances(w.server.state);
     await toPreview();
@@ -302,7 +302,7 @@ describe('steps 5 and 6, import and done', () => {
   });
 
   it('says the import stopped, never done, when the connection fails; then continues', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     let online = false;
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       if (!online && (init?.method ?? 'GET') === 'POST') throw new TypeError('offline');
@@ -323,7 +323,7 @@ describe('steps 5 and 6, import and done', () => {
   });
 
   it('shows a refused batch and cancels it', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     vi.stubGlobal('fetch', w.server.fetch);
     await toPreview();
     // Make the server refuse one event: it cannot store it.
@@ -348,7 +348,7 @@ describe('steps 5 and 6, import and done', () => {
   });
 
   it('goes on with an unfinished import when the wizard opens', async () => {
-    const w = await seedWorld();
+    const w = await groupOnServer();
     let online = false;
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       if (!online && (init?.method ?? 'GET') === 'POST') throw new TypeError('offline');

@@ -9,11 +9,12 @@ import {
   type SplitwiseFile,
 } from '@balance/core';
 import { newId } from '@balance/schema';
-import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { existingMembersOf, planInputFor } from '../src/features/import';
 import { loadState } from '../src/group/local';
-import { makeDevice, makeWorld, type World } from './sync/support';
+import { FakeServer } from './sync/fake-server';
+import { SYNC_TOKEN } from './sync/support';
+import { world } from './world';
 
 const FIXTURES = resolve(import.meta.dirname, '../../../tests/fixtures/splitwise');
 
@@ -49,13 +50,20 @@ export function fixtureFile(name: string): File {
   return new File([fixtureBytes(name) as BlobPart], `${name}.csv`, { type: 'text/csv' });
 }
 
-/** The world of the sync tests on this device (Ana is selected), with the app's database. */
-export async function seedWorld(): Promise<World & { deviceId: string }> {
-  const w = makeWorld();
+/** The default group, and Dinner (60.00, Ana paid, Ana and Ben share), as it is on the server. */
+export type OnServer = Awaited<ReturnType<typeof groupOnServer>>;
+
+/**
+ * The default group with Dinner, saved on this device as the importer's (Ana is selected), and
+ * the same log on a fake server.
+ */
+export async function groupOnServer() {
   const deviceId = 'device-of-importer';
-  await makeDevice(w, w.ana, deviceId, getDb());
-  await setActiveGroupId(w.groupId);
-  return { ...w, deviceId };
+  await getDb().meta.put({ key: 'device_id', value: deviceId });
+  const g = await world()
+    .expense({ title: 'Dinner', payers: { Ana: 6000 }, shares: { Ana: 3000, Ben: 3000 } })
+    .save({ token: SYNC_TOKEN });
+  return { ...g, deviceId, server: new FakeServer(g.groupId, SYNC_TOKEN, g.events) };
 }
 
 /** Parses CSV text, failing the test when the file cannot be read. */
@@ -70,7 +78,7 @@ export function parsed(text: string): SplitwiseFile {
  * member, others are new. `mapping` can override a column. `rates` are the manual rates.
  */
 export async function planOf(
-  w: World & { deviceId: string },
+  w: OnServer,
   text: string,
   options: {
     mapping?: Record<number, MemberMapping>;
