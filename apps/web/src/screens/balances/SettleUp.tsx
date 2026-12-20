@@ -553,7 +553,9 @@ function SettlePick(props: {
                   onChange={() => props.onPick({ ...pick, chosen: i })}
                 />
                 {text(s.arrow(view.nameOf(x.from), view.nameOf(x.to)), role(x))}
-                <span className="text-amount settle-pick__amount">{formatAmount(x.amount, view.currency)}</span>
+                <span className="text-amount settle-pick__amount">
+                  {formatAmount(x.amount, view.currency)}
+                </span>
               </label>
             ))}
           </div>
