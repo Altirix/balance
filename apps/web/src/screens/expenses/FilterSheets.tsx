@@ -8,7 +8,7 @@ import { Segments } from '../../components/Segments';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../components/category-visual';
-import { memberTones } from '../../group/local';
+import { memberTones } from '../../features/expenses/data';
 import {
   DATE_MODES,
   dateOperatorOf,

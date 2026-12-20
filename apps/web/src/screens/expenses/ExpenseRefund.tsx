@@ -1,4 +1,3 @@
-import { memberTones } from '../../group/local';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import { Card, Row, Rows } from '../../components/Card';
@@ -11,7 +10,12 @@ import {
 } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { memberName, refundExpense, selectableMembers } from '../../features/expenses/data';
+import {
+  memberName,
+  memberTones,
+  refundExpense,
+  selectableMembers,
+} from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
 import { currencySymbol, formatAmount } from '../../components/money';
 import {

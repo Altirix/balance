@@ -32,6 +32,9 @@ export function useGroupState(groupId: string | undefined): ProjectionState | un
   );
 }
 
+/** Avatar tones of the members (screens may not read group/ directly). */
+export { memberTones } from '../../group/local';
+
 export interface MemberOption {
   id: string;
   name: string;
