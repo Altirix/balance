@@ -13,7 +13,7 @@ import {
 } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
 import { defaultParticipantIds } from '../../features/expenses/data';
-import { type GroupView, useGroupView } from '../../features/settlements/group-view';
+import type { GroupView } from '../../features/settlements/group-view';
 import {
   addableMembers,
   draftFromSplit,
@@ -32,7 +32,6 @@ import {
   presetSplitOf,
   savePreset,
 } from '../../features/presets';
-import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
@@ -75,7 +74,7 @@ interface EditorFormProps {
 
 function initialSplit(ctx: GroupView, preset: EditorFormProps['preset']): SplitDraft {
   if (preset) return draftFromSplit(preset.data.split, ctx.currency, {});
-  const ids = defaultParticipantIds(ctx.state, dateInZone(ctx.timeZone));
+  const ids = defaultParticipantIds(ctx.state, ctx.today);
   // New presets are Shares, one each (D50). A saved percent preset opens as Shares too.
   return selectMethod(newSplitDraft(ids), 'weight', { total: null, currency: ctx.currency });
 }
@@ -111,7 +110,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
     return async () => {
       const [issue] = validatePreset(payload, { memberIds: groupMemberIds });
       if (issue !== undefined) return presetIssueMessage(issue);
-      await savePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, opened.current, payload);
+      await savePreset(ctx.who, opened.current, payload);
       await navigate('/more/presets', {
         replace: true,
         state: { notice: t.presets.saved(payload.name) },
@@ -178,7 +177,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             body: t.presets.confirmBody,
           }}
           onDelete={async () => {
-            await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, stored);
+            await deletePreset(ctx.who, stored);
             const notice = t.presets.deleted(stored.data.name);
             await navigate('/more/presets', { replace: true, state: { notice } });
           }}

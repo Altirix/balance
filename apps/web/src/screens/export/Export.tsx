@@ -10,7 +10,6 @@ import {
   useYourDataFacts,
   type YourDataView,
 } from '../../features/export';
-import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor } from '../../features/summary';
 import {
   ActionRow,
@@ -75,7 +74,7 @@ export function Export() {
       />
     );
   }
-  const part = { ctx, data, view, today: todayOf(ctx.state) };
+  const part = { ctx, data, view, today: ctx.today };
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader title={t.common.yourData} backTo="/more" />

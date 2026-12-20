@@ -2,7 +2,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { monthBudgets } from '../../features/categories/pages';
 import type { GroupView } from '../../features/settlements/group-view';
-import { todayOf } from '../../group/events';
 import { CategoryEditor } from '../categories/CategoryEditor';
 import '../../styles/categories.css';
 
@@ -27,8 +26,8 @@ export function NewCategoryView({ ctx, name, onBack, onCreated }: NewCategoryVie
       <PageHeader title={t.common.newCategory} backLabel={t.common.back} onBack={onBack} />
       <CategoryEditor
         state={state}
-        who={{ groupId: ctx.groupId, memberId: ctx.memberId }}
-        budgets={monthBudgets(state, todayOf(state))}
+        who={ctx.who}
+        budgets={monthBudgets(state, ctx.today)}
         editing={{ kind: 'new', parentId: null, name }}
         onDone={(_notice, _deleted, id) => (id === undefined ? onBack() : onCreated(id))}
       />

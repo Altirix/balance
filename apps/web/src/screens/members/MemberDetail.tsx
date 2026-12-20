@@ -48,7 +48,6 @@ import {
   statusText,
   type PeriodChange,
 } from '../../features/roster';
-import { dateInZone } from '../../group/events';
 import { formatDateTime, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { DateRow } from '../../components/form/DetailsCard';
@@ -137,7 +136,7 @@ type DetailsProps = MemberDetailProps & {
 };
 
 function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProps) {
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const { periods } = member.data;
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);

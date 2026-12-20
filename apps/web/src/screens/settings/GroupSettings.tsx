@@ -27,7 +27,6 @@ import { useWide } from '../../features/layout/wide';
 import { billSchedule, liveBills } from '../../features/recurring';
 import { activeMembers } from '../../features/roster';
 import { usePinSet } from '../../features/security';
-import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet } from '../security';
 import type { WhoAreYouState } from '../who-are-you';
@@ -77,7 +76,7 @@ interface Row {
  */
 export function More() {
   const ctx = useGroupView();
-  const today = ctx ? dateInZone(ctx.timeZone) : null;
+  const today = ctx?.today;
   const accounts = useAccountsAvailable();
   const rows: Row[] = [
     { to: '/more/members', label: t.common.members, Icon: UsersIcon },

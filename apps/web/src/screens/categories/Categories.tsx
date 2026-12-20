@@ -17,7 +17,6 @@ import {
 import { liveCategories } from '../../features/categories';
 import { categoryVisual } from '../../components/category-visual';
 import { useGroupView } from '../../features/settlements/group-view';
-import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
 import { BudgetSheet } from './BudgetSheet';
@@ -39,12 +38,11 @@ export function Categories() {
   if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo="/more" text={c.loading} />;
   }
-  const state = ctx.state;
-  const budgets = monthBudgets(state, todayOf(state));
+  const { state, who } = ctx;
+  const budgets = monthBudgets(state, ctx.today);
 
   const count = liveCategories(state).length;
   const full = count >= MAX_CUSTOM_CATEGORIES;
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const own = ownRows(state, budgets);
   const tile = (id: string) => <CategoryTile visual={categoryVisual(state, id)} size="sheet" />;
 

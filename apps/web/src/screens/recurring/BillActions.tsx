@@ -6,7 +6,6 @@ import { PauseIcon, RepeatIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';
 import type { GroupView } from '../../features/settlements/group-view';
-import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
@@ -22,8 +21,7 @@ export function BillActions({ ctx, bill }: { ctx: GroupView; bill: RecurringReco
   const navigate = useNavigate();
   const [resuming, setResuming] = useState(false);
   const action = useTask(notSaved);
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-  const today = dateInZone(ctx.timeZone);
+  const { who, today } = ctx;
   const title = bill.data.title;
 
   const done = (notice: string) =>

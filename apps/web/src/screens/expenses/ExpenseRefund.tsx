@@ -11,7 +11,6 @@ import {
 } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { dateInZone } from '../../group/events';
 import { memberName, refundExpense, selectableMembers } from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
 import { currencySymbol, formatAmount } from '../../components/money';
@@ -89,7 +88,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
   const { data } = record;
   const { currency } = data;
   const s = t.refunds.step;
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const [draft, setDraft] = useState(() => newRefundDraft(remaining, currency, today));
   const patch = (change: Partial<RefundDraft>) => setDraft((d) => ({ ...d, ...change }));
   const view = refundView(state, record, remaining, draft);
@@ -100,7 +99,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
     const request = view.request;
     if (request === null) return view.value === null ? FIELD_IDS.amount : null;
     return async () => {
-      await refundExpense({ groupId: ctx.groupId, memberId: ctx.memberId }, record.id, request);
+      await refundExpense(ctx.who, record.id, request);
       navigateUp(navigate, back);
     };
   });

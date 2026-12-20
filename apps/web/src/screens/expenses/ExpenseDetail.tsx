@@ -15,7 +15,6 @@ import { Panel } from '../../components/Panel';
 import { inactiveOnDate, memberName } from '../../features/expenses/data';
 import { payerNamesOf } from '../../features/expenses/list';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
-import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
@@ -45,8 +44,8 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
 
   const d = t.expenses.detail;
   const { data } = record;
-  const today = dateInZone(ctx.timeZone);
-  const base = state.group?.data.base_currency ?? data.currency;
+  const today = ctx.today;
+  const base = ctx.currency;
   const foreign = data.currency !== base;
   // Original amount, then the group currency amount in brackets where it differs.
   const both = (n: number, baseN: number) => formatWithBase(n, data.currency, baseN, base);

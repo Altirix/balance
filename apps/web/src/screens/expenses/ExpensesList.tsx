@@ -6,7 +6,6 @@ import { DayGap } from '../../components/DayGap';
 import { useMoreOnScroll } from '../../components/useNearView';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
-import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../components/money';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
@@ -59,7 +58,7 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
   // panel opened from another screen (Balances' Recently) starts a fresh list.
   const behindPanel = location.pathname !== '/expenses';
   const popped = useNavigationType() === 'POP';
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const { rows, payments, ctx: queryCtx, rowsFor } = expenseList(ctx.state, ctx.memberId, today);
   const list = useListModel({
     key: ctx.groupId,

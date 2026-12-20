@@ -50,7 +50,6 @@ import {
 } from '../../features/roster';
 import { shareGroup } from '../../features/security';
 import type { GroupRow } from '../../db/store';
-import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
@@ -179,7 +178,7 @@ interface MemberListsProps {
 
 /** The members, the add row (or the add form in its place), then the archived members. */
 function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsProps) {
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   // What was typed stays when the form is closed and opened again; a member added clears it.
@@ -429,7 +428,7 @@ function impactOf(state: ProjectionState, memberId: string, change: PeriodChange
  */
 function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   const i = t.members.impact;
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const saving = useTask<string>(() => t.common.changeNotSaved);
   const busy = saving.busy || saving.state.kind === 'done';
   const name = member.data.name;

@@ -19,7 +19,6 @@ import {
 import type { GroupView } from '../../features/settlements/group-view';
 import type { SplitDraft } from '../../features/expenses/split';
 import { applyPresetToExpense, livePresets } from '../../features/presets';
-import { dateInZone } from '../../group/events';
 import { useFormDesk } from '../scan/form-desk';
 import type { ScanStep } from './scan-step';
 
@@ -68,7 +67,7 @@ export function useFormFacts(
     categoryHistory,
     recentCategories: recentCategories(categoryHistory, 3),
     evaluation,
-    today: dateInZone(ctx.timeZone),
+    today: ctx.today,
     rate,
     rateReady,
     rateBlocked: rateBlocks(currency, ctx.currency, rateReady, evaluation.total),

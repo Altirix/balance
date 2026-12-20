@@ -20,7 +20,6 @@ import { categoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
 import { useGroupView } from '../../features/settlements/group-view';
 import { NotFound } from '../RecordPage';
-import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
@@ -87,9 +86,8 @@ export function CategoryPage() {
   if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo={LIST} text={c.loading} />;
   }
-  const state = ctx.state;
-  const budgets = monthBudgets(state, todayOf(state));
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
+  const { state, who } = ctx;
+  const budgets = monthBudgets(state, ctx.today);
   const parentId = parentIdOf(location.state);
   const route = routeOf(state, categoryId, edit, parentId);
 

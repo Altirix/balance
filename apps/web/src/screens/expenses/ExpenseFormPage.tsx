@@ -375,7 +375,7 @@ async function savePreset(
   const problem = presetNameProblem(name, ctx.state, null);
   if (problem !== null) return presetNameMessage(problem);
   try {
-    await createPreset({ groupId: ctx.groupId, memberId: ctx.memberId }, { name, split });
+    await createPreset(ctx.who, { name, split });
     return null;
   } catch (error) {
     return error instanceof PresetInvalidError

@@ -2,7 +2,6 @@ import { useSearchParams } from '../../app/router';
 import { IsoDate } from '@balance/schema';
 import { useGroupView } from '../../features/settlements/group-view';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
-import { todayOf } from '../../group/events';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { TableScroll } from '../../components/TableScroll';
@@ -44,7 +43,7 @@ export function PrintView() {
   const model = buildPrintModel(
     ctx.state,
     from !== null && to !== null && from > to ? { from: null, to: null } : { from, to },
-    todayOf(ctx.state),
+    ctx.today,
   );
 
   return (
