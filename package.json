@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "style:check": "vitest run --project @balance/web test/style/",
+    "ci:dev": "pnpm --silent --filter @balance/tools-ci dev-check",
     "ci:red-vs-main": "pnpm --silent --filter @balance/tools-ci red-vs-main",
     "design:review": "pnpm --filter @balance/tools-ci design-review",
     "design:docs": "pnpm --filter @balance/tools-ci design-review docs",
