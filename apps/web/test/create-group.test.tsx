@@ -1,24 +1,16 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CreateGroupRequest, GroupToken, StoredEvent } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { deviceTimeZone } from '../src/group/events';
 import { loadEvents } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { json, resetAll, GROUP_HOME_TITLE, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
 
 const s = en.screens.createGroup;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Mock the create route. It answers like the server: one inserted result for each event. */
 function mockCreate(status = 201) {

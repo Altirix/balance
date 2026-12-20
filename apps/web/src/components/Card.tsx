@@ -41,7 +41,7 @@ export function SectionLabel({
   children: ReactNode;
 }) {
   const label = (
-    <h2 id={id} className="section-label">
+    <h2 id={id} className="text-meta text-caps section-label">
       {children}
     </h2>
   );

@@ -1,10 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { newId, type ItemAssignmentChange, type ItemId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { changeOf, eventOf } from '../src/group/events';
@@ -25,6 +22,7 @@ import {
   type Device,
   type World,
 } from './sync/support';
+import { renderAt } from './render-at';
 
 const s = en.receipt.assign;
 
@@ -59,13 +57,6 @@ afterEach(() => {
   b.db.close();
 });
 
-function renderAssign() {
-  const router = createMemoryRouter(routes, {
-    initialEntries: [`/expenses/${expenseId}/assign`],
-  });
-  render(<App router={router} />);
-}
-
 const row = (item: string, member: string, weight = 1): ItemAssignmentChange => ({
   item_id: item as ItemId,
   member_id: member as ItemAssignmentChange['member_id'],
@@ -81,7 +72,7 @@ async function benTaps(...rows: ItemAssignmentChange[]) {
 
 describe('assign screen with a second phone', () => {
   it('taps of another member appear with no reload, and local pending taps stay', async () => {
-    renderAssign();
+    renderAt(`/expenses/${expenseId}/assign`);
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     // Ana taps Pizza. It waits in her outbox: this phone is not synced yet.
     await userEvent.click(line('Pizza'));
@@ -100,7 +91,7 @@ describe('assign screen with a second phone', () => {
   });
 
   it('a pending tap stays on top while a live update arrives', async () => {
-    renderAssign();
+    renderAt(`/expenses/${expenseId}/assign`);
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     await userEvent.click(line('Pizza'));
     await waitFor(async () => expect(await getDb().outbox.count()).toBe(1));
@@ -116,7 +107,7 @@ describe('assign screen with a second phone', () => {
   });
 
   it('two phones tap different lines and the same shared line: both end with the same state', async () => {
-    renderAssign();
+    renderAt(`/expenses/${expenseId}/assign`);
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     // At the same time, neither phone has synced.
     await userEvent.click(line('Pizza'));
@@ -162,7 +153,7 @@ describe('assign screen with a second phone', () => {
     const engine = engineFor(w, a, { stream: stream.fn });
     engine.start();
     await until(() => engine.status.get().live);
-    renderAssign();
+    renderAt(`/expenses/${expenseId}/assign`);
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     await benTaps(row(ids.Pizza as string, w.ben));
     await engineFor(w, b).syncNow();
@@ -171,7 +162,7 @@ describe('assign screen with a second phone', () => {
   });
 
   it('an expense that another phone deletes shows the deleted state with no reload', async () => {
-    renderAssign();
+    renderAt(`/expenses/${expenseId}/assign`);
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     const state = await loadState(w.groupId, b.db);
     const version = state.expenses[expenseId]?.version ?? 1;

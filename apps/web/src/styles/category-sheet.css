@@ -44,11 +44,6 @@
 
 .cat-sheet__eyebrow {
   margin: var(--space-2) 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
 }
 
 .cat-sheet__body > .cat-chips__row {

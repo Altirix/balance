@@ -1,14 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { categoryById, type PaymentHandle } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type SeedOptions } from './balances-seed';
+import { type By, world } from './world';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const p = en.pay;
 const h = en.members.handles;
@@ -24,30 +22,18 @@ const HANDLES: PaymentHandle[] = [
   { provider: 'bank', value: 'Sort code 12-34-56, account 12345678' },
 ];
 
-/** Ana paid 120.00 for the flat. Ben (this device) owes Ana 40.00. */
-function flat(handles: PaymentHandle[] | null = HANDLES): SeedOptions {
-  return {
-    names: ['Ana', 'Ben', 'Chloe'],
-    me: 'Ben',
-    expenses: [
-      {
-        title: 'Groceries',
-        payers: { Ana: 12000 },
-        shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
-      },
-    ],
-    ...(handles === null ? {} : { handles: { Ana: handles } }),
-  };
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
+/** Ana paid 120.00 for the flat; Ben owes Ana 40.00. Ana's payment handles are `handles`. */
+function flat(handles: PaymentHandle[] | null = HANDLES, by: By = {}) {
+  const w = world().expense({
+    title: 'Groceries',
+    payers: { Ana: 12000 },
+    shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+  });
+  return handles === null ? w : w.handles('Ana', handles, by);
 }
 
 async function payPath(): Promise<string> {
-  const seeded = await seedBalancesGroup(flat());
+  const seeded = await flat().save({ me: 'Ben' });
   return `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`;
 }
 
@@ -73,7 +59,7 @@ async function openHandle(user: User, provider: PaymentHandle['provider']) {
 
 describe('payment details card (F11-A1, board MemberDetail)', () => {
   async function openBen() {
-    await seedBalancesGroup(flat(null));
+    await flat(null).save({ me: 'Ben' });
     const router = renderAt('/more/members');
     await userEvent.click(await screen.findByRole('button', { name: en.members.manage('Ben') }));
     return router;
@@ -186,7 +172,7 @@ describe('payment details card (F11-A1, board MemberDetail)', () => {
   });
 
   it('removes a handle from its sheet', async () => {
-    await seedBalancesGroup(flat());
+    await flat().save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/more/members');
     await user.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
@@ -208,7 +194,7 @@ describe('payment details card (F11-A1, board MemberDetail)', () => {
 describe('editing the details of another member (T2)', () => {
   it('warns, asks to confirm, and saves only after the confirm', async () => {
     const user = userEvent.setup();
-    await seedBalancesGroup(flat());
+    await flat().save({ me: 'Ben' });
     renderAt('/more/members');
     await user.click(await screen.findByRole('button', { name: en.members.manage('Ana') }));
     const sheet = await openHandle(user, 'paypal');
@@ -233,7 +219,7 @@ describe('editing the details of another member (T2)', () => {
 
   it('does not warn or ask when a member edits their own details', async () => {
     const user = userEvent.setup();
-    await seedBalancesGroup(flat(null));
+    await flat(null).save({ me: 'Ben' });
     renderAt('/more/members');
     await user.click(await screen.findByRole('button', { name: en.members.manage('Ben') }));
     await addHandle(user, 'paypal', 'BenB');
@@ -243,14 +229,14 @@ describe('editing the details of another member (T2)', () => {
 });
 
 describe('payment details notice on the Pay screen (T2)', () => {
-  async function payPathWith(extra: Partial<SeedOptions>): Promise<string> {
-    const seeded = await seedBalancesGroup({ ...flat(), ...extra });
+  async function payPathWith(handles: PaymentHandle[] | null, by: By): Promise<string> {
+    const seeded = await flat(handles, by).save({ me: 'Ben' });
     return `/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`;
   }
   const notice = (author: string, date: string) => s.handlesChanged(author, date, 'Ana');
 
   it('shows a notice that a screen reader announces when another member set the handle', async () => {
-    renderAt(await payPathWith({ handlesBy: 'Chloe', handlesAt: '2025-09-02T10:00:00.000Z' }));
+    renderAt(await payPathWith(HANDLES, { author: 'Chloe', ts: '2025-09-02T10:00:00.000Z' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(notice('Chloe', '2 Sept 2025'));
     expect(alert).toHaveTextContent(s.handlesChangedLabel);
@@ -259,7 +245,7 @@ describe('payment details notice on the Pay screen (T2)', () => {
 
   it('shows a notice for a recent change by the payee', async () => {
     const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    renderAt(await payPathWith({ handlesBy: 'Ana', handlesAt: recent }));
+    renderAt(await payPathWith(HANDLES, { author: 'Ana', ts: recent }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Payment details changed by Ana on');
     expect(alert).toHaveTextContent('Check them with Ana before you pay.');
@@ -273,7 +259,7 @@ describe('payment details notice on the Pay screen (T2)', () => {
   });
 
   it('shows no notice when the payee has no details', async () => {
-    renderAt(await payPathWith({ handles: {}, handlesBy: 'Chloe' }));
+    renderAt(await payPathWith(null, { author: 'Chloe' }));
     await screen.findByText(s.noHandles('Ana'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -281,7 +267,7 @@ describe('payment details notice on the Pay screen (T2)', () => {
 
 describe('Pay on the member screen (D47)', () => {
   it('shows on the payee screen for the payer', async () => {
-    const seeded = await seedBalancesGroup(flat());
+    const seeded = await flat().save({ me: 'Ben' });
     renderAt('/group');
     const heading = await screen.findByRole('heading', {
       level: 2,
@@ -297,7 +283,7 @@ describe('Pay on the member screen (D47)', () => {
   });
 
   it('opens Settle up instead when the payee has no details (gap 70)', async () => {
-    const seeded = await seedBalancesGroup(flat(null));
+    const seeded = await flat(null).save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ana}`);
     await screen.findByRole('heading', { level: 1, name: 'Ana' });
     const link = screen.getByRole('link', { name: /^Pay Ana / });
@@ -305,7 +291,7 @@ describe('Pay on the member screen (D47)', () => {
   });
 
   it('is hidden for a member who is not the payer', async () => {
-    const seeded = await seedBalancesGroup({ ...flat(), me: 'Ana' });
+    const seeded = await flat().save({ me: 'Ana' });
     renderAt(`/group/member/${seeded.ids.Ben}`);
     await screen.findByRole('heading', { level: 1, name: 'Ben' });
     expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
@@ -379,12 +365,10 @@ describe('Pay screen', () => {
 
   it('copies each part of a UK bank account from its sheet, or all of them with the IBAN', async () => {
     const user = userEvent.setup();
-    const seeded = await seedBalancesGroup(
-      flat([
-        { provider: 'uk_bank', value: '00-00-00 12345678 Alex Sample' },
-        { provider: 'iban', value: 'GB29NWBK60161331926819' },
-      ]),
-    );
+    const seeded = await flat([
+      { provider: 'uk_bank', value: '00-00-00 12345678 Alex Sample' },
+      { provider: 'iban', value: 'GB29NWBK60161331926819' },
+    ]).save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     // The account is a row like on the member screen; it opens the copy sheet.
     await user.click(
@@ -406,8 +390,8 @@ describe('Pay screen', () => {
   it('lists every named UK account and suggests the one for what is owed', async () => {
     const user = userEvent.setup();
     const utilities = categoryById('utilities').entityId as PaymentHandle['use_for'];
-    const seeded = await seedBalancesGroup({
-      ...flat([
+    const seeded = await world()
+      .handles('Ana', [
         { provider: 'uk_bank', value: '00-00-00 00000001 Alex Sample' },
         {
           provider: 'uk_bank',
@@ -415,16 +399,14 @@ describe('Pay screen', () => {
           label: 'Energy',
           use_for: utilities,
         },
-      ]),
-      expenses: [
-        {
-          title: 'Electricity',
-          categoryId: categoryById('electricity').entityId,
-          payers: { Ana: 9000 },
-          shares: { Ana: 3000, Ben: 3000, Chloe: 3000 },
-        },
-      ],
-    });
+      ])
+      .expense({
+        title: 'Electricity',
+        categoryId: categoryById('electricity').entityId,
+        payers: { Ana: 9000 },
+        shares: { Ana: 3000, Ben: 3000, Chloe: 3000 },
+      })
+      .save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     const energy = await screen.findByRole('button', { name: /^Energy/ });
     expect(energy).toHaveTextContent(en.common.suggested);
@@ -441,20 +423,18 @@ describe('Pay screen', () => {
 
   it('suggests any kind of detail by its "Use for" category and puts it first', async () => {
     const food = categoryById('food').entityId as PaymentHandle['use_for'];
-    const seeded = await seedBalancesGroup({
-      ...flat([
+    const seeded = await world()
+      .handles('Ana', [
         { provider: 'monzo', value: 'anna-lee' },
         { provider: 'paypal', value: 'AnnaLee', use_for: food },
-      ]),
-      expenses: [
-        {
-          title: 'Groceries',
-          categoryId: categoryById('food').entityId,
-          payers: { Ana: 12000 },
-          shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
-        },
-      ],
-    });
+      ])
+      .expense({
+        title: 'Groceries',
+        categoryId: categoryById('food').entityId,
+        payers: { Ana: 12000 },
+        shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+      })
+      .save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     const paypal = await screen.findByRole('link', { name: s.open(p.providers.paypal) });
     const rows = within(paypal.closest('ul')!).getAllByRole('link');
@@ -464,14 +444,14 @@ describe('Pay screen', () => {
   });
 
   it('shows a notice when the payee has no details, and still lets you mark as paid', async () => {
-    const seeded = await seedBalancesGroup(flat(null));
+    const seeded = await flat(null).save({ me: 'Ben' });
     renderAt(`/group/pay?from=${seeded.ids.Ben}&to=${seeded.ids.Ana}`);
     expect(await screen.findByText(s.noHandles('Ana'))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: en.common.markAsPaid })).toBeInTheDocument();
   });
 
   it('shows nothing to pay for an unknown pair', async () => {
-    await seedBalancesGroup(flat());
+    await flat().save({ me: 'Ben' });
     renderAt('/group/pay?from=x&to=y');
     expect(await screen.findByText(s.noTransfer)).toBeInTheDocument();
   });

@@ -1,9 +1,6 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { pauseRecurring, resumeRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -11,7 +8,9 @@ import { pickFormDate, pickInSheet } from './date-sheet-support';
 import { outboxEvents } from './expenses-support';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
-import { postRun, saveBill, seedFlat } from './recurring-support';
+import { postRun, saveBill } from './recurring-support';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const r = en.recurring;
 const f = r.form;
@@ -25,12 +24,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 const setDate = (label: string, value: string) => pickFormDate(value, label);
 
@@ -57,7 +50,7 @@ async function row(title: string) {
 
 describe('recurring bill list', () => {
   it('is linked from More and offers New recurring bill as a row', async () => {
-    await seedFlat();
+    await world().save();
     const router = renderAt('/more');
     await userEvent.click(await screen.findByRole('link', { name: r.title }));
     await expectHeading({ level: 1, name: r.title });
@@ -67,7 +60,7 @@ describe('recurring bill list', () => {
   });
 
   it('shows title, amount, next run and status in one short row', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt('/more/recurring');
     const li = await row('Rent');
@@ -80,7 +73,7 @@ describe('recurring bill list', () => {
   });
 
   it('computes the next run from the posted expenses, offline', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     await postRun(g, id, '2026-09-15');
     await postRun(g, id, '2026-10-15');
@@ -92,7 +85,7 @@ describe('recurring bill list', () => {
   });
 
   it('shows ended and paused bills', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const oldId = await saveBill(g, {
       title: 'Old',
       anchor_date: '2026-10-01',
@@ -112,7 +105,7 @@ describe('recurring bill list', () => {
   });
 
   it('pauses a bill with one tap', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt('/more/recurring');
     await openBill('Rent');
@@ -126,7 +119,7 @@ describe('recurring bill list', () => {
   });
 
   it('resumes from a date and says that earlier runs are skipped', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     const state = await loadState(g.groupId);
     const bill = state.recurring[id];
@@ -149,7 +142,7 @@ describe('recurring bill list', () => {
   });
 
   it('deletes a bill after a confirm step', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await saveBill(g);
     renderAt('/more/recurring');
     await openBill('Rent');
@@ -169,7 +162,7 @@ describe('recurring bill list', () => {
 
 describe('recurring bill form', () => {
   it('shows the saved notice once, not again after leaving and coming back', async () => {
-    await seedFlat();
+    await world().save();
     const router = renderAt('/more/recurring/new');
     await fillBasics();
     await userEvent.click(screen.getByRole('button', { name: f.save }));
@@ -181,7 +174,7 @@ describe('recurring bill form', () => {
   });
 
   it('starts a new bill with nobody in the split and asks for someone on save', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await userEvent.type(await screen.findByLabelText(en.common.description), 'Rent');
     await userEvent.type(screen.getByLabelText(en.common.amount, { selector: 'input' }), '900.00');
@@ -198,7 +191,7 @@ describe('recurring bill form', () => {
   });
 
   it('creates a monthly bill and warns about past runs', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await fillBasics();
     await setDate(f.anchor, '2026-09-15');
@@ -232,7 +225,7 @@ describe('recurring bill form', () => {
   });
 
   it('offers the currency picker, hides the foreign hint for the group currency, and offers no item split', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     expect(
       await screen.findByRole('button', {
@@ -252,7 +245,7 @@ describe('recurring bill form', () => {
   });
 
   it('saves a Shares split and drops Exact when pro-rata is on', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await fillBasics();
     await userEvent.click(screen.getByRole('switch', { name: f.proRata }));
@@ -279,7 +272,7 @@ describe('recurring bill form', () => {
   });
 
   it('shows clear messages for bad fields and saves nothing', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await userEvent.click(await screen.findByRole('button', { name: f.save }));
     expect(await screen.findByText(en.expenses.form.errors.title)).toBeVisible();
@@ -296,7 +289,7 @@ describe('recurring bill form', () => {
   });
 
   it('saves a day of month and an end date, and Never clears the end', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await fillBasics();
     await chooseOption(screen.getByLabelText(f.dayOfMonth), '31');
@@ -322,7 +315,7 @@ describe('recurring bill form', () => {
   });
 
   it('explains an exact split with pro-rata', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await fillBasics();
     await userEvent.click(await screen.findByRole('tab', { name: 'Exact' }));
@@ -333,7 +326,7 @@ describe('recurring bill form', () => {
   });
 
   it('uses a preset as the split', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { createPreset } = await import('../src/features/presets');
     await createPreset(g.who, {
       name: 'Rent 50/30/20',
@@ -367,7 +360,7 @@ describe('recurring bill form', () => {
   });
 
   it('makes the split its own when a preset split is changed', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { createPreset } = await import('../src/features/presets');
     const presetId = await createPreset(g.who, {
       name: 'Halves',
@@ -395,7 +388,7 @@ describe('recurring bill form', () => {
   });
 
   it('edits a bill and sends recurring.updated', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2027-01-01' });
     renderAt(`/more/recurring/${id}`);
     const title = await screen.findByLabelText(en.common.description);
@@ -415,7 +408,7 @@ describe('recurring bill form', () => {
   });
 
   it('says so for a bill that does not exist', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/00000000-0000-7000-8000-0000000000ff');
     expect(await screen.findByText(f.notFound)).toBeVisible();
   });
@@ -423,7 +416,7 @@ describe('recurring bill form', () => {
 
 describe('recurring bill in another currency', () => {
   it('saves a EUR bill in a GBP group with a one-line hint and no rate section', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/recurring/new');
     await fillBasics('Gym', '40.00');
     await userEvent.click(
@@ -456,7 +449,7 @@ describe('recurring bill in another currency', () => {
   });
 
   it('shows the amount of a saved EUR bill in euros and keeps the currency on edit', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { title: 'Gym', amount: 4000, currency: 'EUR' });
     renderAt(`/more/recurring/${id}`);
     expect(await screen.findByLabelText(en.common.amount, { selector: 'input' })).toHaveValue(
@@ -471,7 +464,7 @@ describe('recurring bill in another currency', () => {
 
 describe('expenses made by a bill', () => {
   it('shows a Recurring mark in the list and a link on the detail screen', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-10-01' });
     await postRun(g, id, '2026-10-01');
     const router = renderAt('/expenses');
@@ -489,7 +482,7 @@ describe('expenses made by a bill', () => {
   });
 
   it('shows a plain mark when the bill is deleted', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-10-01' });
     await postRun(g, id, '2026-10-01');
     const bill = (await loadState(g.groupId)).recurring[id];
@@ -503,7 +496,7 @@ describe('expenses made by a bill', () => {
   });
 
   it('reads well in the activity log', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-10-01' });
     await postRun(g, id, '2026-10-01');
     const bill = (await loadState(g.groupId)).recurring[id];

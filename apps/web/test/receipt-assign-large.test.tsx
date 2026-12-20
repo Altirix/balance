@@ -1,21 +1,16 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
-import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
-import { getDb } from '../src/db/store';
 import type { ItemInputs } from '../src/features/receipt-assign/model';
 import { extraRows } from '../src/features/receipt-assign/extras';
-import { buildMemberAdded } from '@balance/core';
-import { toStoredEvent } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
 import { addExpense } from '../src/features/expenses/data';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -34,17 +29,10 @@ beforeEach(() => {
   });
 });
 
-function renderAssign(expenseId: string) {
-  const router = createMemoryRouter(routes, {
-    initialEntries: [`/expenses/${expenseId}/assign`],
-  });
-  render(<App router={router} />);
-}
-
 /** The seeded four members, and eight more: twelve in all, one with a very long name. */
 async function seedTwelve() {
-  const g = await seedWithDan();
-  const names = [
+  const twelve = world().member('Dan', { joined: '2025-10-15' });
+  for (const name of [
     'Marta',
     'Tiago',
     'Ines',
@@ -53,22 +41,10 @@ async function seedTwelve() {
     'Rui',
     'Beatriz',
     'Carla',
-  ];
-  let seq = g.lastSeq;
-  for (const name of names) {
-    seq += 1;
-    const event = buildMemberAdded({
-      groupId: g.groupId,
-      deviceId: 'device-of-ana',
-      authorMemberId: g.ana,
-      now: new Date('2025-10-16T10:00:00Z'),
-      memberId: newId(),
-      name,
-      joinDate: '2025-10-16',
-    });
-    await getDb().events.put(toStoredEvent(event, seq));
+  ]) {
+    twelve.member(name, { joined: '2025-10-16' });
   }
-  return g;
+  return twelve.save();
 }
 
 /** A receipt of `count` lines priced 1.00 up, saved open by Ana. */
@@ -91,7 +67,7 @@ async function seedLines(count: number) {
 describe('assign screen with twelve members and 56 lines', () => {
   it('keeps the members in one sideways strip and names each member in full', async () => {
     const g = await seedLines(12);
-    renderAssign(g.expenseId);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     const strip = await screen.findByTestId('assign-strip');
     const chips = within(strip).getAllByRole('button');
     expect(chips).toHaveLength(12);
@@ -109,7 +85,7 @@ describe('assign screen with twelve members and 56 lines', () => {
 
   it('scrolls the strip to the member that is chosen', async () => {
     const g = await seedLines(12);
-    renderAssign(g.expenseId);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     const strip = await screen.findByTestId('assign-strip');
     scrolls.length = 0;
     await userEvent.click(within(strip).getByRole('button', { name: 'Rui' }));
@@ -122,7 +98,7 @@ describe('assign screen with twelve members and 56 lines', () => {
 
   it('lists 56 lines as 56 rows, none of them an alert box, and counts what is left', async () => {
     const g = await seedLines(56);
-    renderAssign(g.expenseId);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     const list = await screen.findByRole('list', { name: en.common.receiptItems });
     expect(within(list).getAllByRole('listitem')).toHaveLength(56);
     expect(screen.getByTestId('assign-left')).toHaveTextContent(
@@ -132,7 +108,7 @@ describe('assign screen with twelve members and 56 lines', () => {
 
   it('"Split the rest" in the bar gives every open line to every member', async () => {
     const g = await seedLines(12);
-    renderAssign(g.expenseId);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     expect(await screen.findByTestId('assign-left')).toHaveTextContent(
       '0 of 12 items assigned. 12 to go.',
     );
@@ -163,7 +139,7 @@ describe('assign screen with twelve members and 56 lines', () => {
 describe('extras of a receipt with tax groups', () => {
   it('shows one row for each tax group, with its code, rate, and amount', async () => {
     const g = await seedCostco((ids) => () => [ids.ana]);
-    renderAssign(g.expenseId);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     const extras = await screen.findByRole('region', { name: s.extrasHeading });
     const items = within(extras).getAllByRole('listitem');
     const text = items.map((li) => li.textContent ?? '');

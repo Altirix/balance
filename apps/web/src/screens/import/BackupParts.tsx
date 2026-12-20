@@ -79,7 +79,9 @@ export function BalancesAfterCard({ title, currency, rows }: BalancesAfterProps)
             lead={<MemberAvatar name={row.name} index={row.tone} size="row" />}
             label={row.name}
           >
-            <span className="split-line__amount">{formatSigned(row.amount, currency)}</span>
+            <span className="text-amount split-line__amount">
+              {formatSigned(row.amount, currency)}
+            </span>
           </Row>
         ))}
       </Rows>

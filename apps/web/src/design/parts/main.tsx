@@ -1,3 +1,5 @@
+// First, as in the app (src/main.tsx).
+import '../../styles/text.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from '../../app/router';

@@ -153,7 +153,7 @@ export function MemberRows({ rows, currency }: { rows: readonly MemberSpend[]; c
         {rows.map((row) => (
           <tr key={row.memberId}>
             <th scope="row">{row.name}</th>
-            <td className="member-rows__paid">{s.paid(formatAmount(row.paid, currency))}</td>
+            <td className="text-meta">{s.paid(formatAmount(row.paid, currency))}</td>
             <td className="member-rows__share">{formatAmount(row.share, currency)}</td>
           </tr>
         ))}

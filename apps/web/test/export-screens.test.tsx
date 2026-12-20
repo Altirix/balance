@@ -1,26 +1,19 @@
 import { computeBalances } from '@balance/core';
 import { ExportFile, StoredEvent } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, zipSync } from 'fflate';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
-import { blobText, LogMaker, richLog, seedLog } from './export-support';
+import { blobText, richLog } from './export-support';
 import { resetAll, TOKEN, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
+import { world, type World } from './world';
 
 const s = en.exportData;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Collects what the screen hands to the browser as a download. */
 function captureDownloads() {
@@ -48,7 +41,7 @@ afterEach(() => {
 describe('More entry point', () => {
   it('has a Your data row that opens Your data', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     renderAt('/more');
     await userEvent.click(
       await screen.findByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
@@ -60,7 +53,7 @@ describe('More entry point', () => {
 describe('export screen', () => {
   it('downloads the expenses CSV with a BOM and the right name', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     const files = captureDownloads();
     renderAt('/more/export');
     await userEvent.click(await screen.findByRole('button', { name: s.screen.csvExpensesName }));
@@ -78,7 +71,7 @@ describe('export screen', () => {
 
   it('downloads the balances CSV', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     const files = captureDownloads();
     renderAt('/more/export');
     await userEvent.click(await screen.findByRole('button', { name: s.screen.csvBalancesName }));
@@ -90,7 +83,7 @@ describe('export screen', () => {
 
   it('downloads the JSON copy with no token, and says that photos are not in it', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     const files = captureDownloads();
     renderAt('/more/export');
     expect(await screen.findByText(s.screen.jsonPhotos)).toBeVisible();
@@ -107,7 +100,7 @@ describe('export screen', () => {
 
   it('says how many waiting changes are in the JSON file', async () => {
     const { log, ana, ben } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     const db = getDb();
     await db.outbox.add({
       id: 'e1',
@@ -152,7 +145,7 @@ describe('export screen', () => {
 
   it('links to the print view with the chosen range', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     renderAt('/more/export');
     const open = await screen.findByRole('link', { name: new RegExp(`^${s.screen.pdfOpen}`) });
     expect(open).toHaveAttribute('href', '/more/export/print');
@@ -173,7 +166,7 @@ describe('export screen', () => {
 describe('print view', () => {
   it('shows the summary document and prints on the button', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     renderAt('/more/export/print');
     await expectHeading({ level: 1, name: 'Rich flat 2026' });
@@ -194,7 +187,7 @@ describe('print view', () => {
 
   it('follows the range in the address and ignores a bad range', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     renderAt('/more/export/print?from=2026-01-05&to=2026-01-05');
     const expenses = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(expenses).getByText('Dinner with ' + ana)).toBeVisible();
@@ -203,17 +196,16 @@ describe('print view', () => {
   });
 
   it('keeps hostile text as plain text', async () => {
-    const log = new LogMaker();
-    log.group('<script>x</script>');
-    const a = log.member('=Ana');
-    const b = log.member('<b>Ben</b>');
+    const log = world({ name: '<script>x</script>', members: ['=Ana', '<b>Ben</b>'] });
+    const a = log.id('=Ana');
+    const b = log.id('<b>Ben</b>');
     log.expense({
       title: '<img src=x onerror=alert(1)>',
       amount: 1000,
       payers: { [a]: 1000 },
       shares: { [a]: 500, [b]: 500 },
     });
-    await seedLog(log, a);
+    await log.save({ me: a });
     renderAt('/more/export/print');
     // The group name is the title in the header pill and the printed title.
     expect((await screen.findAllByText('<script>x</script>'))[0]).toBeVisible();
@@ -224,7 +216,7 @@ describe('print view', () => {
 });
 
 describe('restore screen', () => {
-  function fileOf(log: LogMaker, name = 'copy.json'): File {
+  function fileOf(log: World<string>, name = 'copy.json'): File {
     const text = JSON.stringify(
       buildExportFile({
         confirmed: log.events,

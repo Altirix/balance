@@ -17,10 +17,11 @@ import * as f from '../attachments/fixtures';
 import { openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,
+  errorCode,
   limitsWith,
   makeApp,
-  push,
   oneMember,
+  push,
   socket,
   type Group,
 } from '../security/helpers';
@@ -84,10 +85,6 @@ function get(
   const headers: Record<string, string> = { authorization: `Bearer ${o.token ?? g.token}` };
   if (o.grant !== undefined) headers['x-pin-grant'] = o.grant;
   return a.request(`/v1/groups/${o.groupInPath ?? g.id}/attachments/${attId}`, { headers });
-}
-
-async function code(res: Response): Promise<string> {
-  return ((await res.json()) as { error: { code: string } }).error.code;
 }
 
 async function rows(groupId?: string) {
@@ -173,7 +170,7 @@ describe('upload: validation', () => {
     ]) {
       const res = await put(app, g, newId(), f.webp(), { type });
       expect(res.status, String(type)).toBe(415);
-      expect(await code(res)).toBe('unsupported_media_type');
+      expect(await errorCode(res)).toBe('unsupported_media_type');
     }
     expect(storage.keys()).toEqual([]);
     expect(await rows()).toEqual([]);
@@ -191,7 +188,7 @@ describe('upload: validation', () => {
     for (const [bytes, type] of cases) {
       const res = await put(app, g, newId(), bytes, { type });
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('attachment_invalid');
+      expect(await errorCode(res)).toBe('attachment_invalid');
     }
     expect(storage.keys()).toEqual([]);
   });
@@ -201,18 +198,18 @@ describe('upload: validation', () => {
     const file = f.webp();
     const res = await put(app, g, newId(), file.subarray(0, file.length - 8));
     expect(res.status).toBe(422);
-    expect(await code(res)).toBe('attachment_invalid');
+    expect(await errorCode(res)).toBe('attachment_invalid');
   });
 
   it('refuses a hash that is not the one declared, and a missing or bad hash header', async () => {
     const g = await createGroup(app);
     const res = await put(app, g, newId(), f.webp(), { sha: 'a'.repeat(64) });
     expect(res.status).toBe(422);
-    expect(await code(res)).toBe('attachment_hash_mismatch');
+    expect(await errorCode(res)).toBe('attachment_hash_mismatch');
     for (const sha of [null, 'A'.repeat(64), 'abc', 'g'.repeat(64)]) {
       const bad = await put(app, g, newId(), f.webp(), { sha });
       expect(bad.status).toBe(400);
-      expect(await code(bad)).toBe('invalid_request');
+      expect(await errorCode(bad)).toBe('invalid_request');
     }
     expect(await rows()).toEqual([]);
   });
@@ -247,7 +244,7 @@ describe('upload: validation', () => {
     const g = await createGroup(app);
     const res = await put(app, g, newId(), bytes, { type });
     expect(res.status).toBe(422);
-    expect(await code(res)).toBe('attachment_has_metadata');
+    expect(await errorCode(res)).toBe('attachment_has_metadata');
     expect(storage.keys()).toEqual([]);
     expect(await rows()).toEqual([]);
   });
@@ -265,7 +262,7 @@ describe('upload: validation', () => {
     ] as const) {
       const res = await put(app, g, newId(), bytes, { type });
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('attachment_dimensions');
+      expect(await errorCode(res)).toBe('attachment_dimensions');
     }
     expect((await put(app, g, newId(), f.webp(1600, 1600))).status).toBe(201);
     // A long receipt kept as one picture.
@@ -278,7 +275,7 @@ describe('upload: validation', () => {
     // A zero size is a broken file, not a big one.
     const zero = await put(app, g, newId(), f.jpeg(0, 10), { type: 'image/jpeg' });
     expect(zero.status).toBe(422);
-    expect(await code(zero)).toBe('attachment_invalid');
+    expect(await errorCode(zero)).toBe('attachment_invalid');
   });
 });
 
@@ -289,7 +286,7 @@ describe('upload: size is enforced while streaming', () => {
     const g = await createGroup(app);
     const res = await put(app, g, newId(), oversized(over));
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('attachment_too_large');
+    expect(await errorCode(res)).toBe('attachment_too_large');
     expect(storage.keys()).toEqual([]);
   });
 
@@ -299,7 +296,7 @@ describe('upload: size is enforced while streaming', () => {
       headers: { 'content-length': '200' },
     });
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('attachment_too_large');
+    expect(await errorCode(res)).toBe('attachment_too_large');
   });
 
   it('refuses a streamed body with no Content-Length, and stops reading early', async () => {
@@ -315,7 +312,7 @@ describe('upload: size is enforced while streaming', () => {
     });
     const res = await put(app, g, newId(), chunk, { body, sha: 'a'.repeat(64) });
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('attachment_too_large');
+    expect(await errorCode(res)).toBe('attachment_too_large');
     // Reading stopped soon after the limit: the limit plus a few chunks of read-ahead.
     expect(pulled).toBeLessThan(MAX_ATTACHMENT_BYTES + 8 * chunk.length);
   });
@@ -365,7 +362,7 @@ describe('upload: idempotence and conflict', () => {
     expect((await put(app, g, id, first)).status).toBe(201);
     const res = await put(app, g, id, second);
     expect(res.status).toBe(409);
-    expect(await code(res)).toBe('attachment_conflict');
+    expect(await errorCode(res)).toBe('attachment_conflict');
     const dl = await get(app, g, id);
     expect(new Uint8Array(await dl.arrayBuffer())).toEqual(first);
     expect(await rows(g.id)).toHaveLength(1);
@@ -399,7 +396,7 @@ describe('quota', () => {
     expect((await put(small, g, ids[1]!, f.webp(10, 10, 40))).status).toBe(201);
     const full = await put(small, g, ids[2]!, f.webp(10, 10, 50));
     expect(full.status).toBe(413);
-    expect(await code(full)).toBe('quota_exceeded');
+    expect(await errorCode(full)).toBe('quota_exceeded');
     expect((await put(small, g, ids[0]!, f.webp(10, 10, 30))).status).toBe(200);
     expect(await rows(g.id)).toHaveLength(2);
     // Another group is not affected.
@@ -413,7 +410,7 @@ describe('quota', () => {
     expect((await put(small, g, newId(), bigWebp(3000))).status).toBe(201);
     const res = await put(small, g, newId(), bigWebp(2500));
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('quota_exceeded');
+    expect(await errorCode(res)).toBe('quota_exceeded');
     expect(storage.keys()).toHaveLength(1);
   });
 
@@ -434,7 +431,7 @@ describe('quota', () => {
     const tight = build(limitsWith({}, { maxInstanceAttachmentBytes: 20_000 }));
     const res = await put(tight, g0, newId(), bigWebp(30_000));
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('instance_full');
+    expect(await errorCode(res)).toBe('instance_full');
     expect(await rows(g0.id)).toHaveLength(1);
     // A repeat of a stored file and a download still work.
     expect((await put(tight, g0, keep, f.webp())).status).toBe(200);
@@ -462,7 +459,7 @@ describe('quota', () => {
       bigWebp(15_000).map((b, i) => (i === 101 ? b ^ 1 : b)),
     );
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('instance_full');
+    expect(await errorCode(res)).toBe('instance_full');
   });
 });
 
@@ -478,7 +475,7 @@ describe('separate instance caps for files and events (M3 security review, S2)',
       bigWebp(15_000).map((b, i) => (i === 101 ? b ^ 1 : b)),
     );
     expect(refused.status).toBe(413);
-    expect(await code(refused)).toBe('instance_full');
+    expect(await errorCode(refused)).toBe('instance_full');
     // The file store is full, the event store is not: a push still works.
     expect((await push(tight, g, [oneMember(g, 'Bo')])).status).toBe(200);
   });
@@ -489,7 +486,7 @@ describe('separate instance caps for files and events (M3 security review, S2)',
     expect((await put(tight, g, newId(), bigWebp(15_000))).status).toBe(201);
     const full = await push(tight, g, [oneMember(g, 'Bo')]);
     expect(full.status).toBe(413);
-    expect(await code(full)).toBe('instance_full');
+    expect(await errorCode(full)).toBe('instance_full');
   });
 
   async function createGroupBeforeCap(): Promise<Group> {
@@ -558,7 +555,7 @@ describe('auth', () => {
 
     const noGrant = await put(app, g, newId(), file);
     expect(noGrant.status).toBe(403);
-    expect(await code(noGrant)).toBe('pin_required');
+    expect(await errorCode(noGrant)).toBe('pin_required');
     expect((await get(app, g, id)).status).toBe(403);
     expect((await get(app, g, id, { grant: newGroupToken() })).status).toBe(403);
 
@@ -693,7 +690,7 @@ describe('rate limits and storage failure', () => {
     const file = f.webp();
     const res = await put(small, g, id, file);
     expect(res.status).toBe(503);
-    expect(await code(res)).toBe('storage_unavailable');
+    expect(await errorCode(res)).toBe('storage_unavailable');
     expect(await rows(g.id)).toEqual([]);
     fail = false;
     expect((await put(small, g, id, file)).status).toBe(201);
@@ -808,7 +805,7 @@ describe('upload memory: body slots and deadline (S1)', () => {
     const refused = await putFrom(a, g, newId(), file, '198.51.100.9', third.body);
     expect(refused.status).toBe(429);
     expect(refused.headers.get('retry-after')).toBe('7');
-    expect(await code(refused)).toBe('rate_limited');
+    expect(await errorCode(refused)).toBe('rate_limited');
     expect(third.reads()).toBe(0);
 
     // The slots come back when the stalled uploads end.
@@ -852,7 +849,7 @@ describe('upload memory: body slots and deadline (S1)', () => {
 
     vi.useRealTimers();
     expect(res.status).toBe(408);
-    expect(await code(res)).toBe('attachment_timeout');
+    expect(await errorCode(res)).toBe('attachment_timeout');
     expect(await rows(g.id)).toEqual([]);
     expect(storage.keys()).toEqual([]);
     expect((await put(a, g, newId(), file)).status).toBe(201);
@@ -964,7 +961,7 @@ describe('PDF attachments (bill PDFs of recurring runs)', () => {
     const over = pdf(undefined, MAX_PDF_ATTACHMENT_BYTES);
     const res = await put(app, g, newId(), over, { type: 'application/pdf' });
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('attachment_too_large');
+    expect(await errorCode(res)).toBe('attachment_too_large');
     // A photo keeps its own, smaller limit.
     const photo = await put(app, g, newId(), oversized(MAX_ATTACHMENT_BYTES + 2));
     expect(photo.status).toBe(413);
@@ -981,15 +978,15 @@ describe('PDF attachments (bill PDFs of recurring runs)', () => {
     ]) {
       const res = await put(app, g, newId(), pdf(body), { type: 'application/pdf' });
       expect(res.status, body).toBe(422);
-      expect(await code(res), body).toBe('attachment_active_content');
+      expect(await errorCode(res), body).toBe('attachment_active_content');
     }
     const cut = pdf().slice(0, 40);
     const res = await put(app, g, newId(), cut, { type: 'application/pdf' });
-    expect(await code(res)).toBe('attachment_invalid');
+    expect(await errorCode(res)).toBe('attachment_invalid');
     const photo = await put(app, g, newId(), f.webp(), { type: 'application/pdf' });
-    expect(await code(photo)).toBe('attachment_invalid');
+    expect(await errorCode(photo)).toBe('attachment_invalid');
     const asPhoto = await put(app, g, newId(), pdf(), { type: 'image/jpeg' });
-    expect(await code(asPhoto)).toBe('attachment_invalid');
+    expect(await errorCode(asPhoto)).toBe('attachment_invalid');
     expect(await rows()).toEqual([]);
   });
 });

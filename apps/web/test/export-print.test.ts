@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { buildPrintModel, downloadText, REVOKE_DELAY_MS } from '../src/features/export';
-import { LogMaker, blobBytes, budgetLog, richLog } from './export-support';
+import { blobBytes, budgetLog, richLog } from './export-support';
+import { world } from './world';
 
 describe('print model budgets', () => {
   it('compares spending with each budget when the period is one whole month', () => {
@@ -115,9 +116,7 @@ describe('print model', () => {
     );
     const open = buildPrintModel(log.state, { from: null, to: null }, 'x').periodText;
     expect(open).toMatch(/^\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$/);
-    const empty = new LogMaker();
-    empty.group('Empty');
-    empty.member('Ana');
+    const empty = world({ name: 'Empty', members: ['Ana'] });
     const none = buildPrintModel(empty.state, { from: null, to: null }, 'x');
     expect(none.periodText).toBe('All dates');
     expect(none.expenses).toEqual([]);
@@ -126,10 +125,9 @@ describe('print model', () => {
   });
 
   it('keeps hostile names as plain text', () => {
-    const log = new LogMaker();
-    log.group('=Group');
-    const a = log.member('=Ana');
-    const b = log.member('<b>Ben</b>');
+    const log = world({ name: '=Group', members: ['=Ana', '<b>Ben</b>'] });
+    const a = log.id('=Ana');
+    const b = log.id('<b>Ben</b>');
     log.expense({
       title: '<img src=x>',
       amount: 1000,

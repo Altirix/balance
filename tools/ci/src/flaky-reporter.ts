@@ -16,6 +16,8 @@ export interface FlakyTest {
   file: string;
   name: string;
   retries: number;
+  /** The first line of the error of the first failed attempt, to find the cause from CI. */
+  error: string;
 }
 
 export const KNOWN_FLAKY_FILE = 'tools/ci/known-flaky.json';
@@ -38,16 +40,17 @@ export const newlyFlaky = (tests: readonly FlakyTest[], known: readonly string[]
 /** The step summary section for the flaky tests, or null when there are none. */
 export function flakyMarkdown(tests: readonly FlakyTest[]): string | null {
   if (tests.length === 0) return null;
+  const cell = (text: string) => text.replaceAll('|', '\\|');
   const rows = tests.map(
-    (t) => `| ${t.project} | \`${t.file}\` | ${t.name.replaceAll('|', '\\|')} | ${t.retries} |`,
+    (t) => `| ${t.project} | \`${t.file}\` | ${cell(t.name)} | ${t.retries} | ${cell(t.error)} |`,
   );
   return [
     `### Flaky tests: ${tests.length}`,
     '',
     'These failed at first and passed on a retry. Fix them: each one is a bug in the test or the code.',
     '',
-    '| Project | File | Test | Retries |',
-    '| --- | --- | --- | --- |',
+    '| Project | File | Test | Retries | First error |',
+    '| --- | --- | --- | --- | --- |',
     ...rows,
     '',
   ].join('\n');
@@ -81,6 +84,7 @@ export default class FlakyReporter implements Reporter {
       file: path.relative(this.root, testCase.module.moduleId),
       name: testCase.fullName,
       retries: diagnostic.retryCount,
+      error: (testCase.result().errors?.[0]?.message ?? '').split('\n')[0]?.slice(0, 300) ?? '',
     });
   }
 

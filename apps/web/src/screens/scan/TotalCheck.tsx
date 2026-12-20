@@ -51,7 +51,7 @@ export function TotalCheck(props: TotalCheckProps) {
   const diff = money(gap.gap);
   return (
     <details className="total-check" open={!props.folded} key={String(props.folded)}>
-      <summary className="total-check__head">
+      <summary className="text-meta total-check__head">
         {s.head(money(props.items), money(props.printed))}
       </summary>
       <p role="status" className="total-check__text">

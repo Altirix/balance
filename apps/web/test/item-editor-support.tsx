@@ -4,7 +4,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
-import { seedWithDan } from './expenses-support';
+import { world } from './world';
 
 const items = en.sheets.items;
 
@@ -14,7 +14,7 @@ const items = en.sheets.items;
  * Saving gives an `expense.created`.
  */
 export async function openEmptyItemEditor(user = userEvent.setup()) {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const router = createMemoryRouter(routes, { initialEntries: ['/group/add'] });
   // Awaited: on a wide window the panel's code loads first, and React retries only in an awaited act.
   await act(async () => {

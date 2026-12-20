@@ -25,17 +25,18 @@ import {
 } from '../src/features/import';
 import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
-import { LogMaker, richLog, subcategoryLog } from './export-support';
+import { richLog, subcategoryLog } from './export-support';
 import { resetAll } from './helpers';
+import { world, type World } from './world';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const DEVICE = 'device-of-importer';
 
-function exported(log: LogMaker): string {
+function exported(log: World<string>): string {
   return JSON.stringify(buildExportFile({ confirmed: log.events, pending: [], now: NOW }));
 }
 
-function prepared(log: LogMaker): PreparedImport {
+function prepared(log: World<string>): PreparedImport {
   const text = exported(log);
   const result = prepareImport(text, DEVICE);
   if (!result.ok) throw new Error(`refused: ${result.code}`);
@@ -200,10 +201,9 @@ describe('prepareImport', () => {
   });
 
   it('keeps import.committed counts right when a photo event leaves a batch', () => {
-    const log = new LogMaker();
-    log.group('Flat');
-    const ana = log.member('Ana');
-    const ben = log.member('Ben');
+    const log = world({ name: 'Flat', members: ['Ana', 'Ben'] });
+    const ana = log.id('Ana');
+    const ben = log.id('Ben');
     const batch = newId();
     const expense = log.expense({
       title: 'Imported',
@@ -211,7 +211,7 @@ describe('prepareImport', () => {
       payers: { [ana]: 1000 },
       shares: { [ana]: 500, [ben]: 500 },
       batchId: batch,
-    });
+    }).last.entity_id;
     log.add(
       newId(),
       'attachment.added',
@@ -404,10 +404,9 @@ describe('restoreNewGroup', () => {
   });
 
   it('makes a new group, pushes the rest in batches, and ends with equal balances', async () => {
-    const log = new LogMaker();
-    log.group('Big flat');
-    const ana = log.member('Ana');
-    const ben = log.member('Ben');
+    const log = world({ name: 'Big flat', members: ['Ana', 'Ben'] });
+    const ana = log.id('Ana');
+    const ben = log.id('Ben');
     for (let i = 0; i < 450; i += 1) {
       log.expense({
         title: `Item ${i}`,
@@ -449,10 +448,9 @@ describe('restoreNewGroup', () => {
   });
 
   it('keeps every join date of the backup, so old expenses do not show members as not active', async () => {
-    const log = new LogMaker();
-    log.group('Old flat');
-    const ana = log.member('Ana', '2023-08-01');
-    const ben = log.member('Ben', '2023-08-14');
+    const log = world({ name: 'Old flat', members: [], at: '2026-01-05T10:00:00.000Z' });
+    const ana = log.member('Ana', { joined: '2023-08-01' }).id('Ana');
+    const ben = log.member('Ben', { joined: '2023-08-14' }).id('Ben');
     log.expense({
       title: 'First shop',
       date: '2023-08-14',

@@ -1,13 +1,11 @@
 import { nameProblem } from '@balance/core';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
 import { ErrorBoundary } from '../src/app/ErrorBoundary';
-import { routes } from '../src/app/routes';
 import { dateInZone, deviceTimeZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 beforeEach(resetAll);
 afterEach(() => {
@@ -68,8 +66,7 @@ describe('error boundary', () => {
 describe('create group name errors', () => {
   it('drops hidden characters from the names as they are typed', async () => {
     const s = en.screens.createGroup;
-    const router = createMemoryRouter(routes, { initialEntries: ['/new'] });
-    render(<App router={router} />);
+    renderAt('/new');
     fireEvent.change(await screen.findByLabelText(en.common.groupName), {
       target: { value: 'Flat‮12' },
     });

@@ -1,14 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { sentenceParts } from '../src/screens/activity/ActivityRow';
 import { activityRows, entryOf, feedList } from './activity-support';
-import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const a = en.activity;
 
@@ -22,41 +20,61 @@ afterEach(async () => {
   await resetAll();
 });
 
-function renderActivity() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/activity'] })} />);
-}
-
 /** Groceries by Ben for Ana and Ben, a payment Chloe recorded, one Ben recorded for her,
  * an edit of Dinner and a deleted Taxi. */
 async function rowsLog() {
-  const log = new LogBuilder();
-  log.createGroup();
-  log.expense('Groceries', 4800, 'Ben', ['Ana', 'Ben'], {
+  const log = world({ on: '2025-11-20' });
+  log.expense({
+    title: 'Groceries',
+    amount: 4800,
+    paidBy: 'Ben',
+    split: ['Ana', 'Ben'],
     author: log.id('Ben'),
     ts: '2025-11-22T10:00:00.000Z',
   });
-  log.expense('Lunch', 3000, 'Ana', ['Ana', 'Ben', 'Chloe'], { ts: '2025-11-22T10:30:00.000Z' });
-  log.settlement('Chloe', 'Ana', 2000, { author: log.id('Chloe'), ts: '2025-11-23T10:00:00.000Z' });
-  log.settlement('Chloe', 'Ben', 1500, { author: log.id('Ben'), ts: '2025-11-23T11:00:00.000Z' });
-  const dinner = log.expense('Dinner', 6000, 'Ana', ['Ana', 'Ben'], {
-    ts: '2025-11-24T09:00:00.000Z',
+  log.expense({
+    title: 'Lunch',
+    amount: 3000,
+    paidBy: 'Ana',
+    split: ['Ana', 'Ben', 'Chloe'],
+    ts: '2025-11-22T10:30:00.000Z',
   });
-  log.add({
-    type: 'expense.updated',
-    entity_type: 'expense',
-    entity_id: dinner.entity_id,
+  log.settlement({
+    from: 'Chloe',
+    to: 'Ana',
+    amount: 2000,
+    author: log.id('Chloe'),
+    ts: '2025-11-23T10:00:00.000Z',
+  });
+  log.settlement({
+    from: 'Chloe',
+    to: 'Ben',
+    amount: 1500,
     author: log.id('Ben'),
-    payload: log.expensePayload('Dinner', 6400, 'Ana', ['Ana', 'Ben'], 3200),
-    ts: '2025-11-24T10:00:00.000Z',
+    ts: '2025-11-23T11:00:00.000Z',
   });
-  const taxi = log.expense('Taxi', 2000, 'Ana', ['Ana', 'Ben'], { ts: '2025-11-25T09:00:00.000Z' });
-  log.add({
-    type: 'expense.deleted',
-    entity_type: 'expense',
-    entity_id: taxi.entity_id,
-    payload: {},
-    ts: '2025-11-25T10:00:00.000Z',
-  });
+  const dinner = log.expense({
+    title: 'Dinner',
+    amount: 6000,
+    paidBy: 'Ana',
+    split: ['Ana', 'Ben'],
+    ts: '2025-11-24T09:00:00.000Z',
+  }).last;
+  log.add(
+    dinner.entity_id,
+    'expense.updated',
+    'expense',
+    log.expensePayload({ title: 'Dinner', amount: 6400, paidBy: 'Ana', split: ['Ana', 'Ben'] }),
+    { author: log.id('Ben'), ts: '2025-11-24T10:00:00.000Z' },
+  );
+  const taxi = log.expense({
+    title: 'Taxi',
+    amount: 2000,
+    paidBy: 'Ana',
+    split: ['Ana', 'Ben'],
+    ts: '2025-11-25T09:00:00.000Z',
+  }).last;
+  log.add(taxi.entity_id, 'expense.deleted', 'expense', {}, { ts: '2025-11-25T10:00:00.000Z' });
   await log.save();
 }
 
@@ -85,7 +103,7 @@ describe('activity sentence', () => {
 describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => {
   it('shows the facts of a new expense and payment on one line, the amount at the end', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const list = await feedList();
     const facts = (sentence: string) =>
       entryOf(list, sentence).querySelector('.activity-row__meta')?.textContent;
@@ -109,7 +127,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('previews an edit as the old value struck through, then the new one', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const row = entryOf(await feedList(), 'Ben edited Dinner');
     expect(row.querySelector('s')).toHaveTextContent('£ 60.00');
     expect(row).toHaveTextContent('£ 60.00 → £ 64.00 · 10:00');
@@ -128,7 +146,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('offers Undo on the row of a delete, without opening it', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const row = entryOf(await feedList(), 'You deleted Taxi');
     // A round icon button (gap 90).
     const undo = within(row).getByRole('button', { name: a.undo.deleteLabel });
@@ -138,7 +156,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('leads with the tile of the expense or payment, else the author avatar', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const list = await feedList();
     const lead = (sentence: string) =>
       entryOf(list, sentence).firstElementChild?.nextElementSibling;
@@ -154,7 +172,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('filters to the changes I made with Mine', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     await feedList();
     await userEvent.click(screen.getByRole('button', { name: a.filters.mine }));
     const rows = activityRows(await feedList());

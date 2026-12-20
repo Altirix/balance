@@ -5,8 +5,8 @@ import { draftFromExpense, buildExpensePayload } from '../src/features/expenses/
 import { evaluateSplit } from '../src/features/expenses/split';
 import { buildExportFile, buildExpensesCsv, buildPrintModel } from '../src/features/export';
 import { prepareImport } from '../src/features/import';
-import { LogMaker } from './export-support';
 import { receiptPayload } from './receipt-support';
+import { world } from './world';
 
 /*
  * The receipt pictures and line positions of an item split (03 Data model, I24) through the
@@ -21,10 +21,9 @@ const NOW = new Date('2026-12-05T10:00:00.000Z');
  * line has two places.
  */
 function receiptLog() {
-  const log = new LogMaker();
-  log.group('Flat');
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+  const log = world({ name: 'Flat', members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   const built = receiptPayload({
     payer: ana,
     assigned: { Pizza: [[ben, 1]], Beer: [[ana, 1]], Salad: [[ben, 1]], Water: [[ana, 1]] },

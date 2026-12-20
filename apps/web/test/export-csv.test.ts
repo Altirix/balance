@@ -10,7 +10,8 @@ import {
   fileNamePart,
   guardText,
 } from '../src/features/export';
-import { LogMaker, budgetLog, subcategoryLog } from './export-support';
+import { budgetLog, subcategoryLog } from './export-support';
+import { world } from './world';
 
 /** Reads RFC 4180 text back into rows, so a test sees exactly what a spreadsheet would. */
 function parseCsv(text: string): string[][] {
@@ -74,10 +75,9 @@ describe('csv cells', () => {
   });
 
   it('writes a BOM, CRLF line ends, and amounts as plain decimals that are never guarded', () => {
-    const log = new LogMaker();
-    log.group('Flat');
-    const ana = log.member('Ana');
-    const ben = log.member('Ben');
+    const log = world({ name: 'Flat', members: ['Ana', 'Ben'] });
+    const ana = log.id('Ana');
+    const ben = log.id('Ben');
     log.expense({ title: 'Tea', amount: 2500, payers: { [ana]: 2500 }, shares: { [ben]: 2500 } });
     const { text } = buildBalancesCsv(log.state);
     expect(text).toBe(
@@ -100,12 +100,14 @@ describe('csv cells', () => {
 
 /** A group with hostile names, three currencies, a refund, a payment, and edited entries. */
 function scenario() {
-  const log = new LogMaker();
-  log.group('Flat "12", =cmd');
-  const ana = log.member('Ana');
-  const ben = log.member('=SUM(1+1)');
-  const chloe = log.member('+Chloe, "Jr"');
-  const dan = log.member('@Dan');
+  const log = world({
+    name: 'Flat "12", =cmd',
+    members: ['Ana', '=SUM(1+1)', '+Chloe, "Jr"', '@Dan'],
+  });
+  const ana = log.id('Ana');
+  const ben = log.id('=SUM(1+1)');
+  const chloe = log.id('+Chloe, "Jr"');
+  const dan = log.id('@Dan');
 
   const dinner = log.expense({
     title: '=HYPERLINK("http://evil","x")',
@@ -114,7 +116,7 @@ function scenario() {
     shares: { [ana]: 1500, [ben]: 1500, [chloe]: 1500, [dan]: 1500 },
     note: '-1+1\nsecond line',
     date: '2026-01-05',
-  });
+  }).last.entity_id;
   const jpy = log.expense({
     title: 'Ramen',
     amount: 10000,
@@ -123,7 +125,7 @@ function scenario() {
     payers: { [ben]: 10000 },
     shares: { [ana]: 5000, [ben]: 5000 },
     date: '2026-01-06',
-  });
+  }).last.entity_id;
   const kwd = log.expense({
     title: 'Taxi',
     amount: 12345,
@@ -132,7 +134,7 @@ function scenario() {
     payers: { [chloe]: 12345 },
     shares: { [ana]: 4115, [chloe]: 4115, [ben]: 4115 },
     date: '2026-01-07',
-  });
+  }).last.entity_id;
   log.expense({
     title: 'Refund',
     amount: -2000,
@@ -145,7 +147,7 @@ function scenario() {
     amount: 900,
     payers: { [ana]: 900 },
     shares: { [ana]: 450, [ben]: 450 },
-  });
+  }).last.entity_id;
   log.remove('expense', gone);
   const edited = log.expense({
     title: 'Original title',
@@ -153,12 +155,12 @@ function scenario() {
     payers: { [dan]: 3000 },
     shares: { [ana]: 1000, [ben]: 1000, [dan]: 1000 },
     date: '2026-01-09',
-  });
+  }).last.entity_id;
   const created = log.events[log.events.length - 1];
   log.editExpense(edited, { title: 'Changed title' });
   log.rollback('expense', edited, created?.id as string);
   log.settlement({ from: ben, to: ana, amount: 1000, note: '=cash' });
-  const deletedPayment = log.settlement({ from: chloe, to: ana, amount: 500 });
+  const deletedPayment = log.settlement({ from: chloe, to: ana, amount: 500 }).last.entity_id;
   log.remove('settlement', deletedPayment);
   return { log, ids: { ana, ben, chloe, dan, dinner, jpy, kwd } };
 }
@@ -266,28 +268,22 @@ describe('expenses and settlements CSV', () => {
   });
 
   it('numbers a repeated member name so headers stay unique', () => {
-    const log = new LogMaker();
-    log.group('Twins');
-    log.member('Sam');
-    log.member('Sam');
+    const log = world({ name: 'Twins', members: ['Sam', 'Sam'] });
     const header = parseCsv(buildExpensesCsv(log.state).text)[0] as string[];
     expect(header.slice(9, -1)).toEqual(['Sam', 'Sam (2)']);
   });
 
   it('exports a group with no entries as a header and a zero balance row', () => {
-    const log = new LogMaker();
-    log.group('Empty');
-    log.member('Ana');
+    const log = world({ name: 'Empty', members: ['Ana'] });
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows).toHaveLength(2);
     expect(rows[1]?.slice(9, -1)).toEqual(['0.00']);
   });
 
   it('writes a 3 decimal base currency with 3 decimals', () => {
-    const log = new LogMaker();
-    log.group('Kuwait', 'KWD');
-    const a = log.member('Ana');
-    const b = log.member('Ben');
+    const log = world({ name: 'Kuwait', currency: 'KWD', members: ['Ana', 'Ben'] });
+    const a = log.id('Ana');
+    const b = log.id('Ben');
     log.expense({
       title: 'Tea',
       amount: 1001,
@@ -300,10 +296,9 @@ describe('expenses and settlements CSV', () => {
   });
 
   it('writes a 0 decimal base currency with no fraction', () => {
-    const log = new LogMaker();
-    log.group('Tokyo', 'JPY');
-    const a = log.member('Ana');
-    const b = log.member('Ben');
+    const log = world({ name: 'Tokyo', currency: 'JPY', members: ['Ana', 'Ben'] });
+    const a = log.id('Ana');
+    const b = log.id('Ben');
     log.expense({
       title: 'Sushi',
       amount: 3001,
@@ -347,10 +342,8 @@ describe('balances CSV', () => {
   });
 
   it('leaves out an archived member with no balance', () => {
-    const log = new LogMaker();
-    log.group('Flat');
-    log.member('Ana');
-    const left = log.member('Left');
+    const log = world({ name: 'Flat', members: ['Ana', 'Left'] });
+    const left = log.id('Left');
     log.add(left, 'member.archived', 'member', { reason: 'manual' });
     const rows = parseCsv(buildBalancesCsv(log.state).text);
     expect(rows.map((r) => r[0])).toEqual(['Member', 'Ana']);
@@ -373,9 +366,7 @@ describe('budgets CSV', () => {
     const { log } = budgetLog();
     const quiet = parseCsv(buildBudgetsCsv(log.state, '2026-05-01').text);
     expect(quiet[1]).toEqual(['Whole group', '60.00', '2026-05', '0.00', '60.00', 'Within budget']);
-    const none = new LogMaker();
-    none.group('Empty');
-    none.member('Ana');
+    const none = world({ name: 'Empty', members: ['Ana'] });
     expect(parseCsv(buildBudgetsCsv(none.state, '2026-05-01').text)).toHaveLength(1);
   });
 });

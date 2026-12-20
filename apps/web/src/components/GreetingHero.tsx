@@ -17,7 +17,7 @@ interface GreetingHeroProps {
 export function GreetingHero({ meta, title, children }: GreetingHeroProps) {
   return (
     <div className="greeting-hero">
-      {meta === null ? null : <p className="greeting-hero__meta">{meta}</p>}
+      {meta === null ? null : <p className="text-meta text-caps greeting-hero__meta">{meta}</p>}
       <h1 id="screen-title" className="greeting-hero__title">
         {title}
       </h1>

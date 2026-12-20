@@ -335,7 +335,7 @@ function PickLine(props: {
         <CategoryTile visual={visual} />
         <span className="cat-page__text">
           <span className="cat-page__title">{title}</span>
-          {meta === null ? null : <span className="cat-page__meta">{meta}</span>}
+          {meta === null ? null : <span className="text-meta cat-page__meta">{meta}</span>}
         </span>
         {props.own?.locked === true ? null : <ChevronRightIcon className="cat-page__chevron" />}
       </button>

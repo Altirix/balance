@@ -9,7 +9,8 @@ import {
 } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildExportFile, buildExportResult, toExportEvent } from '../src/features/export';
-import { LogMaker, richLog } from './export-support';
+import { richLog } from './export-support';
+import { world } from './world';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 
@@ -89,10 +90,9 @@ describe('JSON export', () => {
   });
 
   it('adds waiting events that apply and leaves out waiting events that do not', () => {
-    const log = new LogMaker();
-    log.group('Flat');
-    const ana = log.member('Ana');
-    const ben = log.member('Ben');
+    const log = world({ name: 'Flat', members: ['Ana', 'Ben'] });
+    const ana = log.id('Ana');
+    const ben = log.id('Ben');
     const base = {
       group_id: log.groupId,
       author_kind: 'member',

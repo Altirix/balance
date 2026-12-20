@@ -1,0 +1,26 @@
+/* Text roles: the type sets the screens share. A rule next to an element sets only what differs
+   (weight, line height, layout). main.tsx loads this file first, so every screen rule of the
+   same weight still wins over a role. */
+.text-meta {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.text-fine {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+/* Caps label: with .text-meta or .text-fine. */
+.text-caps {
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.text-amount {
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  font-weight: 600;
+}

@@ -1,16 +1,14 @@
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { MAX_RECEIPT_ASSIGNEE_ENTRIES, newId, type ItemId, type MemberId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { useAssignController } from '../src/features/receipt-assign/controller';
 import { overReceiptLimit, type ItemInputs } from '../src/features/receipt-assign/model';
 import { en } from '../src/i18n/en';
 import { isolateRtl } from '../src/i18n/rtl';
 import { resetAll } from './helpers';
 import { seedReceipt } from './receipt-support';
+import { renderAt } from './render-at';
 
 afterEach(() => {
   return resetAll();
@@ -119,10 +117,7 @@ describe('assign screen and right to left names', () => {
         ],
       },
     });
-    const router = createMemoryRouter(routes, {
-      initialEntries: [`/expenses/${g.expenseId}/assign`],
-    });
-    render(<App router={router} />);
+    renderAt(`/expenses/${g.expenseId}/assign`);
     expect(
       await screen.findByRole('button', { name: s.lineLabel(isolated, '£\u202f12.00', s.whoNone) }),
     ).toBeVisible();

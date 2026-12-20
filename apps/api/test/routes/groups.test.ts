@@ -9,6 +9,7 @@ import {
 } from '@balance/schema';
 import type { Hono } from 'hono';
 import { createApp } from '../../src/app';
+import { post } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { toStoredEventJson } from '../../src/db/event-store';
@@ -90,21 +91,13 @@ function createBody(extra: string[] = []) {
 }
 
 /** Posts a create request with `token` in the Authorization header (null: no header). */
-function post(body: unknown, token: string | null = newGroupToken()): Promise<Response> {
-  const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (token !== null) headers.authorization = `Bearer ${token}`;
-  return Promise.resolve(
-    app.request('/v1/groups', {
-      method: 'POST',
-      headers,
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    }),
-  );
+function postGroup(body: unknown, token: string | null = newGroupToken()) {
+  return post(app, '/groups', body, token === null ? {} : { authorization: `Bearer ${token}` });
 }
 
 async function create(extra: string[] = []) {
   const token = newGroupToken();
-  const res = await post(createBody(extra).body, token);
+  const res = await postGroup(createBody(extra).body, token);
   expect(res.status).toBe(201);
   return { ...CreateGroupResponse.parse(await res.json()), token };
 }
@@ -127,7 +120,7 @@ async function allRowsText(): Promise<string> {
 describe('POST /v1/groups', () => {
   it('creates the group with the client token and never echoes the token', async () => {
     const token = newGroupToken();
-    const res = await post(createBody(['Ben']).body, token);
+    const res = await postGroup(createBody(['Ben']).body, token);
     expect(res.status).toBe(201);
     const text = await res.text();
     expect(text).not.toContain(token);
@@ -184,11 +177,11 @@ describe('POST /v1/groups', () => {
     const systemDevice = createBody();
     for (const e of systemDevice.body.events) e.device_id = 'system';
     for (const bad of [wrongFirst, badZone, otherAuthor, onlyGroup, systemDevice]) {
-      const res = await post(bad.body);
+      const res = await postGroup(bad.body);
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: { code: 'invalid_request' } });
     }
-    const res = await post('{not json');
+    const res = await postGroup('{not json');
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: 'invalid_json' } });
     expect(await t.db.select().from(groups)).toHaveLength(0);
@@ -206,7 +199,7 @@ describe('POST /v1/groups', () => {
       newId(),
     ];
     for (const value of bad) {
-      const res = await post(createBody().body, value);
+      const res = await postGroup(createBody().body, value);
       expect(res.status).toBe(400);
       const text = await res.text();
       expect(JSON.parse(text)).toMatchObject({ error: { code: 'invalid_token' } });
@@ -225,7 +218,7 @@ describe('POST /v1/groups', () => {
   it('returns the same 201 for a retry with the same ID, token, and events', async () => {
     const first = createBody(['Ben']);
     const token = newGroupToken();
-    const a = await post(first.body, token);
+    const a = await postGroup(first.body, token);
     expect(a.status).toBe(201);
     const original = await a.json();
     // Another device joins before the retry arrives: the replay still matches the first answer.
@@ -238,7 +231,7 @@ describe('POST /v1/groups', () => {
     });
     expect(ben.status).toBe(200);
     for (let i = 0; i < 2; i += 1) {
-      const retry = await post(first.body, token);
+      const retry = await postGroup(first.body, token);
       expect(retry.status).toBe(201);
       expect(await retry.json()).toEqual(original);
     }
@@ -251,7 +244,7 @@ describe('POST /v1/groups', () => {
   it('returns one uniform 409 for the same group ID with another token or other events', async () => {
     const first = createBody();
     const token = newGroupToken();
-    expect((await post(first.body, token)).status).toBe(201);
+    expect((await postGroup(first.body, token)).status).toBe(201);
     const otherEvents = createBody();
     otherEvents.body.events = otherEvents.body.events.map((e) => ({
       ...e,
@@ -263,10 +256,10 @@ describe('POST /v1/groups', () => {
     const more = structuredClone(first.body);
     more.events.push({ ...more.events[1]!, id: newId(), entity_id: newId() });
     const attempts = [
-      await post(first.body, newGroupToken()),
-      await post(otherEvents.body, token),
-      await post(changed, token),
-      await post(more, token),
+      await postGroup(first.body, newGroupToken()),
+      await postGroup(otherEvents.body, token),
+      await postGroup(changed, token),
+      await postGroup(more, token),
     ];
     const bodies = [];
     for (const res of attempts) {
@@ -285,18 +278,18 @@ describe('POST /v1/groups', () => {
 
   it('returns 409 when the token already opens another group', async () => {
     const token = newGroupToken();
-    expect((await post(createBody().body, token)).status).toBe(201);
-    const res = await post(createBody().body, token);
+    expect((await postGroup(createBody().body, token)).status).toBe(201);
+    const res = await postGroup(createBody().body, token);
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: 'group_exists' } });
   });
 
   it('returns 422 for a reused event ID or an invalid initial event and rolls back', async () => {
     const first = createBody();
-    expect((await post(first.body)).status).toBe(201);
+    expect((await postGroup(first.body)).status).toBe(201);
     const reuse = createBody();
     reuse.body.events[1]!.id = first.body.events[1]!.id;
-    const res = await post(reuse.body);
+    const res = await postGroup(reuse.body);
     expect(res.status).toBe(422);
     const body = PushRejectedResponse.parse(await res.json());
     expect(body.error.code).toBe('events_rejected');
@@ -308,7 +301,7 @@ describe('POST /v1/groups', () => {
       { join_date: '2026-01-01', leave_date: null },
       { join_date: '2026-02-01', leave_date: null },
     ];
-    const bad = await post(overlap.body);
+    const bad = await postGroup(overlap.body);
     expect(bad.status).toBe(422);
     const badBody = PushRejectedResponse.parse(await bad.json());
     expect(badBody.results[1]).toMatchObject({ status: 'invalid', code: 'INVARIANT_VIOLATION' });
@@ -371,7 +364,7 @@ describe('GET /v1/groups/:id and group auth', () => {
     const res = await get(`/v1/groups/${group_id}`, { authorization: `Bearer ${token}` });
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain(token);
-    const created = await post(createBody().body);
+    const created = await postGroup(createBody().body);
     expect(created.status).toBe(500);
     expect(await created.json()).not.toHaveProperty('token');
     expect(unhandled.length).toBeGreaterThanOrEqual(2);

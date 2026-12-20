@@ -4,17 +4,17 @@ import { downloadAttachment, uploadAttachment } from '../src/api/attachments';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { fetchPhoto } from '../src/features/attachments/photos';
-import { fakePrepared, storedExpenseWithPhoto, type World } from './attachments-support';
-import { seedWithDan } from './expenses-support';
+import { fakePrepared, storedExpenseWithPhoto } from './attachments-support';
 import { json, resetAll, TOKEN } from './helpers';
+import { type WithDan, world } from './world';
 
 const fetchMock = vi.fn<typeof fetch>();
-let g: World;
+let g: WithDan;
 
 beforeEach(async () => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
 });
 afterEach(async () => {
   vi.unstubAllGlobals();

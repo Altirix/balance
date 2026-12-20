@@ -112,7 +112,7 @@ function AutoRate(props: RateSectionProps & { direction: RateDirection }) {
   return (
     <>
       <ConvertedRow {...props} approx={provisional} />
-      <div className="rate-box__line">
+      <div className="text-meta rate-box__line">
         {line === null ? <span /> : <RatePair text={line} />}
         <button
           type="button"

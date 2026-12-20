@@ -86,13 +86,6 @@
   white-space: nowrap;
 }
 
-.filter-sheet__n,
-.filter-sheet__count {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 .filter-sheet__box {
   display: flex;
   flex: none;
@@ -142,8 +135,6 @@
   display: block;
   margin-top: var(--space-0-5);
   color: var(--color-accent-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 .filter-sheet__count--none {

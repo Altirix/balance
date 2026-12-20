@@ -1,18 +1,17 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGroup } from '../src/api/client';
 import { getPublic } from '../src/api/client';
-import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { formatDateTime } from '../src/group/format';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { TOKEN, json, resetAll, seedGroup, expectHeading } from './helpers';
+import { TOKEN, json, resetAll, expectHeading } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 const d = en.demo;
 const landing = en.screens.landing;
@@ -20,12 +19,6 @@ const DEMO = { resets_at: '2026-12-07T18:00:00.000Z', reset_hours: 6 };
 const DEMO_GROUP = '0193b2f0-7c1e-7d3a-9b4e-2f6a8c1d5e70';
 /** A token in the canonical form of the server (22 base64url characters). */
 const DEMO_TOKEN = 'Dm0x'.padEnd(22, 'A');
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Stubs fetch: `/v1/instance` answers `instance`, `/v1/demo` answers `demo`, others 404. */
 function stub(instance: unknown, demo: () => Response = () => json({}, 404)) {
@@ -105,7 +98,7 @@ describe('inside the demo group (D36)', () => {
 
   it('shows the permanent notice with the reset interval and the next reset', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/group');
     const notice = await screen.findByTestId('demo-notice');
     expect(notice).toHaveTextContent(d.notice.body(6, formatDateTime(DEMO.resets_at)));
@@ -114,7 +107,7 @@ describe('inside the demo group (D36)', () => {
 
   it('shows no notice in a normal group', async () => {
     stub({});
-    await seedGroup();
+    await world().save();
     renderAt('/group');
     expect(await screen.findByRole('navigation', { name: en.common.group })).toBeVisible();
     expect(screen.queryByTestId('demo-notice')).toBeNull();
@@ -122,7 +115,7 @@ describe('inside the demo group (D36)', () => {
 
   it('More offers no PIN, new link or delete, and says why', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more');
     // The PIN and link rows both say why, and none of the three rows opens anything.
     expect(await screen.findAllByText(d.refused.security)).toHaveLength(2);
@@ -134,7 +127,7 @@ describe('inside the demo group (D36)', () => {
 
   it('Your data offers no import, and says why', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more/export');
     expect(await screen.findByText(d.refused.import)).toBeVisible();
     expect(
@@ -144,7 +137,7 @@ describe('inside the demo group (D36)', () => {
 
   it('the photo row has no add tile, and says why in its place', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/group/add');
     expect(await screen.findByText(d.refused.photos)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.attachments.section.add })).toBeNull();
@@ -152,14 +145,14 @@ describe('inside the demo group (D36)', () => {
 
   it('the import screen says why it does not run', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more/import');
     expect(await screen.findByText(d.refused.import)).toBeVisible();
   });
 
   it('a reset wipes the demo group at once, unsent changes too, and says it was reset', async () => {
     stub({});
-    const log = await seedGroup({ demo: DEMO });
+    const log = await world().save({ demo: DEMO });
     await addMeToGroup(log.groupId, 'Dot');
     const db = getDb();
     expect(await db.outbox.count()).toBe(1);

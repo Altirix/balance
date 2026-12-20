@@ -14,7 +14,8 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
-import { postRun, rentPayload, saveBill, seedFlat } from './recurring-support';
+import { postRun, rentPayload, saveBill } from './recurring-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -46,7 +47,7 @@ describe('extra rows of a receipt', () => {
 
 describe('estimate of a varying bill', () => {
   it('counts the set amount when the estimate comes from it', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const state = await loadState(g.groupId);
 
     expect(billEstimate(state, undefined, 'amount', 4200, TODAY)).toEqual({
@@ -56,7 +57,7 @@ describe('estimate of a varying bill', () => {
   });
 
   it('falls back to the amount while a bill has no runs', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     const state = await loadState(g.groupId);
 
@@ -69,14 +70,14 @@ describe('estimate of a varying bill', () => {
 
 describe('run preview of the bill editor', () => {
   it('shows nothing while the schedule is not valid', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const state = await loadState(g.groupId);
 
     expect(runPreview(state, null, undefined, TODAY)).toEqual({ past: null, dates: [] });
   });
 
   it('counts the runs after the last posted one of a saved bill', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     await postRun(g, id, '2026-10-15');
     const state = await loadState(g.groupId);
@@ -93,7 +94,7 @@ describe('run preview of the bill editor', () => {
 
 describe('save of the bill editor', () => {
   it('creates a bill when it opened with none, and edits the one it opened with', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     const state = await loadState(g.groupId);
     const bill = state.recurring[id];

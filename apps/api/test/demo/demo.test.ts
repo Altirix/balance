@@ -28,6 +28,7 @@ import { png } from '../scan/png';
 import {
   createGroup,
   createGroupRaw,
+  errorCode,
   makeApp,
   pull,
   push,
@@ -104,10 +105,6 @@ async function openDemo(app: Hono): Promise<Group> {
 
 function auth(g: Group, extra: Record<string, string> = {}) {
   return { authorization: `Bearer ${g.token}`, ...extra };
-}
-
-async function errorCode(res: Response): Promise<string | undefined> {
-  return ((await res.json()) as { error?: { code?: string } }).error?.code;
 }
 
 describe('demo seed', () => {

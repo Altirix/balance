@@ -86,7 +86,7 @@ export function Summary() {
           <span className="app-brand__name">{state?.group?.data.name}</span>
         </p>
         {wide ? <p className="page-header__title">{t.nav.summaries}</p> : null}
-        <p className="summary__period">{headerOf(view, today)}</p>
+        <p className="text-meta summary__period">{headerOf(view, today)}</p>
       </ScreenBar>
       <h1 id="screen-title" className="sr-only">
         {t.screens.summaries.title}

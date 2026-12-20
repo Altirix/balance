@@ -30,11 +30,15 @@ import {
 } from '../db/helpers';
 import {
   createGroup,
+  deviceHeaders,
+  expectCode,
   expectRateLimited,
   limitsWith,
   makeApp,
   oneMember,
+  postAs,
   socket,
+  type Creds,
   type Group,
 } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -54,52 +58,20 @@ beforeEach(async () => {
   app = makeApp(t, PERMISSIVE_TEST_LIMITS, { storage });
 });
 
-interface Creds {
-  token: string;
-  grant?: string;
-}
-
-function headers(c: Creds): Record<string, string> {
-  const h: Record<string, string> = {
-    'content-type': 'application/json',
-    authorization: `Bearer ${c.token}`,
-  };
-  if (c.grant !== undefined) h['x-pin-grant'] = c.grant;
-  return h;
-}
-
-function post(a: Hono, path: string, c: Creds, body?: unknown) {
-  return a.request(
-    `/v1${path}`,
-    {
-      method: 'POST',
-      headers: headers(c),
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
-    socket(IP),
-  );
-}
-
 function del(g: Group, c: Creds = g, name = NAME, a: Hono = app) {
-  return post(a, `/groups/${g.id}/delete`, c, { confirm_name: name });
+  return postAs(a, `/groups/${g.id}/delete`, c, { confirm_name: name });
 }
 
 function get(g: Group, c: Creds = g, a: Hono = app) {
-  return a.request(`/v1/groups/${g.id}`, { headers: headers(c) }, socket(IP));
+  return a.request(`/v1/groups/${g.id}`, { headers: deviceHeaders(c) }, socket(IP));
 }
 
 function pull(g: Group, c: Creds = g) {
-  return app.request(`/v1/groups/${g.id}/events`, { headers: headers(c) }, socket(IP));
+  return app.request(`/v1/groups/${g.id}/events`, { headers: deviceHeaders(c) }, socket(IP));
 }
 
 function push(g: Group, evs: ClientEvent[], c: Creds = g) {
-  return post(app, `/groups/${g.id}/events`, c, { events: evs });
-}
-
-async function expectCode(res: Response, status: number, code: string): Promise<void> {
-  expect(res.status).toBe(status);
-  const body = (await res.json()) as { error: { code: string } };
-  expect(body.error.code).toBe(code);
+  return postAs(app, `/groups/${g.id}/events`, c, { events: evs });
 }
 
 /** Each upload gets other bytes, so no two pictures are the same file. */
@@ -111,7 +83,7 @@ async function upload(g: Group, c: Creds = g) {
   const res = await app.request(`/v1/groups/${g.id}/attachments/${id}`, {
     method: 'PUT',
     headers: {
-      ...headers(c),
+      ...deviceHeaders(c),
       'content-type': 'image/webp',
       'x-attachment-sha256': f.sha256(bytes),
     },
@@ -192,7 +164,7 @@ async function fullGroup(): Promise<Group> {
 }
 
 async function setPin(g: Group, grant: string) {
-  const res = await post(app, `/groups/${g.id}/pin`, g, {
+  const res = await postAs(app, `/groups/${g.id}/pin`, g, {
     current_pin: null,
     new_pin: PIN,
     grant,
@@ -240,8 +212,8 @@ describe('POST /groups/:id/delete', () => {
     const before = await rowCounts(g.id);
     await expectCode(await del(g, g, 'Flat 4'), 422, 'confirmation_mismatch');
     await expectCode(await del(g, g, ''), 422, 'confirmation_mismatch');
-    expect((await post(app, `/groups/${g.id}/delete`, g, {})).status).toBe(400);
-    expect((await post(app, `/groups/${g.id}/delete`, g, { confirm_name: 3 })).status).toBe(400);
+    expect((await postAs(app, `/groups/${g.id}/delete`, g, {})).status).toBe(400);
+    expect((await postAs(app, `/groups/${g.id}/delete`, g, { confirm_name: 3 })).status).toBe(400);
     expect(await rowCounts(g.id)).toEqual(before);
     expect(storage.keys().filter((k) => k.startsWith(`${g.id}/`))).toHaveLength(2);
     expect((await pull(g)).status).toBe(200);
@@ -270,7 +242,7 @@ describe('POST /groups/:id/delete', () => {
   it('refuses the old token after a link rotation, with 401 before and after the delete', async () => {
     const g = await createGroup(app);
     const fresh = newGroupToken();
-    const rot = await post(app, `/groups/${g.id}/link`, g, {
+    const rot = await postAs(app, `/groups/${g.id}/link`, g, {
       token: fresh,
       grant: newGroupToken(),
       device_id: 'device-a-0001',
@@ -291,9 +263,9 @@ describe('POST /groups/:id/delete', () => {
     await expectCode(await pull(g), 410, 'group_deleted');
     await expectCode(await get(g), 410, 'group_deleted');
     await expectCode((await upload(g)).res, 410, 'group_deleted');
-    await expectCode(await post(app, `/groups/${g.id}/keep`, g), 410, 'group_deleted');
+    await expectCode(await postAs(app, `/groups/${g.id}/keep`, g), 410, 'group_deleted');
     await expectCode(
-      await post(app, `/groups/${g.id}/pin`, g, {
+      await postAs(app, `/groups/${g.id}/pin`, g, {
         current_pin: null,
         new_pin: PIN,
         grant: newGroupToken(),
@@ -342,7 +314,7 @@ describe('POST /groups/:id/delete', () => {
     const g = await createGroup(app);
     const other = await createGroup(app);
     expect((await del(g)).status).toBe(200);
-    const rot = await post(app, `/groups/${other.id}/link`, other, {
+    const rot = await postAs(app, `/groups/${other.id}/link`, other, {
       token: g.token,
       grant: newGroupToken(),
       device_id: 'device-a-0001',
@@ -397,8 +369,13 @@ describe('POST /groups/:id/delete', () => {
     expect((await rowCounts(g.id)).groups).toBe(1);
     // Sync is not affected.
     expect(
-      (await limited.request(`/v1/groups/${g.id}/events`, { headers: headers(g) }, socket(IP)))
-        .status,
+      (
+        await limited.request(
+          `/v1/groups/${g.id}/events`,
+          { headers: deviceHeaders(g) },
+          socket(IP),
+        )
+      ).status,
     ).toBe(200);
   });
 });
@@ -592,7 +569,7 @@ describe('retention date and "Keep group" (O3)', () => {
     const g = await createGroup(app);
     await idle(g, 720);
     await t.db.execute(sql`update groups set retention_warned_at = now() where id = ${g.id}`);
-    const res = await post(app, `/groups/${g.id}/keep`, g);
+    const res = await postAs(app, `/groups/${g.id}/keep`, g);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ deletion_planned_on: null });
     expect(await planned(g)).toBeNull();
@@ -608,7 +585,7 @@ describe('retention date and "Keep group" (O3)', () => {
     const g = await createGroup(app);
     await idle(g, 100);
     const before = await lastActivity(g);
-    const res = await post(app, `/groups/${g.id}/keep`, g);
+    const res = await postAs(app, `/groups/${g.id}/keep`, g);
     expect(res.status).toBe(200);
     expect(await lastActivity(g)).toEqual(before);
   });
@@ -616,12 +593,12 @@ describe('retention date and "Keep group" (O3)', () => {
   it('"Keep group" needs the token and the PIN grant', async () => {
     const g = await createGroup(app);
     await expectCode(
-      await post(app, `/groups/${g.id}/keep`, { token: newGroupToken() }),
+      await postAs(app, `/groups/${g.id}/keep`, { token: newGroupToken() }),
       401,
       'unauthorized',
     );
     await setPin(g, newGroupToken());
-    await expectCode(await post(app, `/groups/${g.id}/keep`, g), 403, 'pin_required');
+    await expectCode(await postAs(app, `/groups/${g.id}/keep`, g), 403, 'pin_required');
   });
 
   it('a member event ends the warning', async () => {

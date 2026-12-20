@@ -1,18 +1,16 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRecoveryCode } from '@balance/schema';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { keepClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
 import { codeLink } from '../src/features/account/account';
 import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world, type Saved } from './world';
 
 const getPasskey = vi.fn(async () => ({ id: 'credential' }));
 
@@ -26,16 +24,10 @@ const a = en.account;
 const SESSION = 'AAAAAAAAAAAAAAAAAAAAAA';
 const CODE = '4F7K9TQ2';
 let server: AccountServer;
-let seeded: Seeded;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
+let seeded: Saved<string>;
 
 async function seed() {
-  seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'], me: 'Ben' });
+  seeded = await world().save({ me: 'Ben' });
   server = new AccountServer(seeded.groupId);
   vi.stubGlobal('fetch', server.fetch);
 }
@@ -433,10 +425,7 @@ describe('members list, claims, and Who are you (D52)', () => {
 
   it('blocks picking a member of another account on Who are you', async () => {
     server.links.set(seeded.ids.Ana as string, { owner: 'other', linked_on: '2026-12-01' });
-    const router = createMemoryRouter(routes, {
-      initialEntries: [{ pathname: '/who', state: { change: true } }],
-    });
-    render(<App router={router} />);
+    renderAt('/who', { change: true });
     const locked = await screen.findByRole('button', {
       name: en.screens.whoAreYou.memberLocked('Ana'),
     });

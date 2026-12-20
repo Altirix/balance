@@ -9,15 +9,14 @@ import {
   warningPlace,
   type ReviewState,
 } from '../src/features/scan/review';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { gbpDraft, restaurantDraft, withLine } from './scan-support';
+import { type WithDan, world } from './world';
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
-let g: Seeded;
+let g: WithDan;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
 });
 afterEach(async () => {
   window.sessionStorage.clear();

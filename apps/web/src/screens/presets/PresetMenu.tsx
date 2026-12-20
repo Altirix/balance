@@ -40,7 +40,7 @@ export default function PresetMenu(props: PresetMenuProps) {
   }
   return (
     <>
-      <p className="dropdown__title" aria-hidden="true">
+      <p className="text-fine text-caps dropdown__title" aria-hidden="true">
         {t.common.presets}
       </p>
       <div role="group" aria-label={t.common.presets} className="preset-menu__list">
@@ -57,7 +57,7 @@ export default function PresetMenu(props: PresetMenuProps) {
               onClick={() => props.onChoose(chosen ? null : preset.id)}
             >
               <span className="preset-menu__name">{preset.data.name}</span>
-              <span id={`preset-line-${preset.id}`} className="preset-menu__line">
+              <span id={`preset-line-${preset.id}`} className="text-fine preset-menu__line">
                 {props.lineOf(preset)}
               </span>
               {chosen ? (

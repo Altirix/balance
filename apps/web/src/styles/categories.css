@@ -80,9 +80,6 @@
 
 .cat-page__meta {
   margin-top: var(--space-0-5);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 .cat-page__chevron {

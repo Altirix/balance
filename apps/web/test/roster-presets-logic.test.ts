@@ -10,22 +10,19 @@ import {
 } from '../src/features/presets';
 import { lastDayOf, memberStatus, planPeriods } from '../src/features/roster';
 import { loadState } from '../src/group/local';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { world } from './world';
 afterEach(resetAll);
 
 async function flat() {
-  const g = await seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    expenses: [
-      {
-        title: 'Dinner',
-        date: '2025-11-20',
-        payers: { Ana: 3000 },
-        shares: { Ana: 1000, Ben: 1000, Chloe: 1000 },
-      },
-    ],
-  });
+  const g = await world()
+    .expense({
+      title: 'Dinner',
+      date: '2025-11-20',
+      payers: { Ana: 3000 },
+      shares: { Ana: 1000, Ben: 1000, Chloe: 1000 },
+    })
+    .save();
   const who = { groupId: g.groupId, memberId: g.ids.Ana as string };
   return { ...g, who, state: await loadState(g.groupId) };
 }

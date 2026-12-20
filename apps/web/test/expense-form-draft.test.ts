@@ -15,8 +15,8 @@ import {
 } from '../src/features/expenses/form';
 import { createPreset } from '../src/features/presets';
 import { loadState } from '../src/group/local';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { world } from './world';
 
 afterEach(async () => {
   clearParkedAdd();
@@ -25,19 +25,16 @@ afterEach(async () => {
 
 /** Ana, Ben and Chloe, members from 2025-09-01; Ana is this device. */
 async function flat() {
-  const g = await seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    expenses: [
-      {
-        title: 'Groceries',
-        date: '2025-11-20',
-        payers: { Ana: 3000 },
-        shares: { Ana: 1000, Ben: 1000, Chloe: 1000 },
-      },
-    ],
-  });
+  const g = await world()
+    .expense({
+      title: 'Groceries',
+      date: '2025-11-20',
+      payers: { Ana: 3000 },
+      shares: { Ana: 1000, Ben: 1000, Chloe: 1000 },
+    })
+    .save();
   const state = await loadState(g.groupId);
-  const id = (name: string) => g.ids[name] as string;
+  const id = (name: keyof typeof g.ids) => g.ids[name];
   const rules: DraftRules = {
     state,
     currency: 'GBP',

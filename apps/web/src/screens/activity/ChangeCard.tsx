@@ -83,7 +83,7 @@ export function ChangeCard({
         </dl>
       )}
       <section className="card-section" aria-labelledby={sectionId}>
-        <h3 id={sectionId} className="section-label">
+        <h3 id={sectionId} className="text-meta text-caps section-label">
           {c.section}
         </h3>
         <dl className="detail-list">

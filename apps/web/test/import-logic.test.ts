@@ -24,7 +24,7 @@ import {
 } from '../src/features/import';
 import { loadState } from '../src/group/local';
 import { resetAll } from './helpers';
-import { fixtureBytes, fixtureText, parsed, planOf, seedWorld } from './import-support';
+import { fixtureBytes, fixtureText, parsed, planOf, groupOnServer } from './import-support';
 
 function loaded(name: string, mapping: WizardState['mapping'], needed: string[]): WizardState {
   const file = parsed(fixtureText(name));
@@ -215,7 +215,7 @@ describe('work of the worker (parse and plan)', () => {
 
   it('plans a file against the group: counts, balances that match, a commit event last', async () => {
     await resetAll();
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('payments'), {
       mapping: { 2: { kind: 'existing', memberId: w.chloe } },
     });
@@ -236,7 +236,7 @@ describe('work of the worker (parse and plan)', () => {
 
   it('makes a plan with blockers, and no events, when a rate is missing', async () => {
     await resetAll();
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('multi-currency'));
     expect(plan.ready).toBe(false);
     expect(plan.events).toEqual([]);
@@ -249,7 +249,7 @@ describe('work of the worker (parse and plan)', () => {
     expect(first.ok).toBe(true);
     if (!first.ok) return;
     await resetAll();
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const state = await loadState(w.groupId);
     const plan = await runner.plan(first.file, {
       groupId: w.groupId,
@@ -268,7 +268,7 @@ describe('work of the worker (parse and plan)', () => {
 
   it('keeps hostile names and titles as plain text in the plan', async () => {
     await resetAll();
-    const w = await seedWorld();
+    const w = await groupOnServer();
     const plan = await planOf(w, fixtureText('names-and-formulas'));
     const names = plan.members.map((m) => m.sourceName);
     expect(names.some((n) => /^[=+@-]/.test(n))).toBe(true);

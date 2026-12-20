@@ -73,12 +73,10 @@ export function ConfirmSheet(props: ConfirmSheetProps) {
             >
               {props.name}
             </span>
-            {props.meta === undefined ? null : (
-              <span className="delete-sheet__meta">{props.meta}</span>
-            )}
+            {props.meta === undefined ? null : <span className="text-meta">{props.meta}</span>}
           </span>
           {props.amount === undefined ? null : (
-            <span className="delete-sheet__amount">{props.amount}</span>
+            <span className="text-amount delete-sheet__amount">{props.amount}</span>
           )}
         </div>
       )}

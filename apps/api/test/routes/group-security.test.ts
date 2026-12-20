@@ -8,11 +8,15 @@ import { groups, pinGrants } from '../../src/db/schema/index';
 import { openTestDb, type TestDb } from '../db/helpers';
 import {
   createGroup,
+  deviceHeaders,
+  expectCode,
   expectRateLimited,
   limitsWith,
   makeApp,
   oneMember,
+  postAs,
   socket,
+  type Creds,
   type Group,
 } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -32,46 +36,16 @@ beforeEach(async () => {
 });
 
 /** Credentials of one device: the group token and, when the group has a PIN, a grant. */
-interface Creds {
-  token: string;
-  grant?: string;
-}
-
-function headers(c: Creds): Record<string, string> {
-  const h: Record<string, string> = {
-    'content-type': 'application/json',
-    authorization: `Bearer ${c.token}`,
-  };
-  if (c.grant !== undefined) h['x-pin-grant'] = c.grant;
-  return h;
-}
-
-function post(a: Hono, path: string, c: Creds, body: unknown, ip = IP) {
-  return a.request(
-    `/v1${path}`,
-    { method: 'POST', headers: headers(c), body: JSON.stringify(body) },
-    socket(ip),
-  );
-}
-
 function getGroup(a: Hono, g: Group, c: Creds, ip = IP) {
-  return a.request(`/v1/groups/${g.id}`, { headers: headers(c) }, socket(ip));
+  return a.request(`/v1/groups/${g.id}`, { headers: deviceHeaders(c) }, socket(ip));
 }
 
 function pullAs(a: Hono, g: Group, c: Creds, ip = IP) {
-  return a.request(`/v1/groups/${g.id}/events`, { headers: headers(c) }, socket(ip));
+  return a.request(`/v1/groups/${g.id}/events`, { headers: deviceHeaders(c) }, socket(ip));
 }
 
 function pushAs(a: Hono, g: Group, c: Creds, name: string, ip = IP) {
-  return a.request(
-    `/v1/groups/${g.id}/events`,
-    {
-      method: 'POST',
-      headers: headers(c),
-      body: JSON.stringify({ events: [oneMember(g, name)] }),
-    },
-    socket(ip),
-  );
+  return postAs(a, `/groups/${g.id}/events`, c, { events: [oneMember(g, name)] }, ip);
 }
 
 function setPin(
@@ -81,7 +55,7 @@ function setPin(
   body: { current_pin: string | null; new_pin: string; grant: string; device_id?: string },
   ip = IP,
 ) {
-  return post(a, `/groups/${g.id}/pin`, c, { device_id: DEVICE_A, ...body }, ip);
+  return postAs(a, `/groups/${g.id}/pin`, c, { device_id: DEVICE_A, ...body }, ip);
 }
 
 function unlock(
@@ -93,17 +67,11 @@ function unlock(
   device = DEVICE_B,
   ip = IP,
 ) {
-  return post(a, `/groups/${g.id}/unlock`, { token }, { pin, grant, device_id: device }, ip);
+  return postAs(a, `/groups/${g.id}/unlock`, { token }, { pin, grant, device_id: device }, ip);
 }
 
 function rotate(a: Hono, g: Group, c: Creds, newToken: string, grant: string, ip = IP) {
-  return post(a, `/groups/${g.id}/link`, c, { token: newToken, grant, device_id: DEVICE_A }, ip);
-}
-
-async function expectCode(res: Response, status: number, code: string): Promise<void> {
-  expect(res.status).toBe(status);
-  const body = (await res.json()) as { error: { code: string } };
-  expect(body.error.code).toBe(code);
+  return postAs(a, `/groups/${g.id}/link`, c, { token: newToken, grant, device_id: DEVICE_A }, ip);
 }
 
 /** A group with a PIN set by device A. Returns A's grant. */
@@ -272,7 +240,7 @@ describe('group PIN', () => {
     const { g, grantA } = await groupWithPin();
     const a = { token: g.token, grant: grantA };
     const remove = (pin: string) =>
-      post(app, `/groups/${g.id}/pin/remove`, a, { current_pin: pin });
+      postAs(app, `/groups/${g.id}/pin/remove`, a, { current_pin: pin });
     await expectCode(await remove('999999'), 403, 'pin_incorrect');
     const res = await remove(PIN);
     expect(res.status).toBe(200);
@@ -293,7 +261,7 @@ describe('group PIN', () => {
       { current_pin: null, new_pin: PIN, grant: newGroupToken(), device_id: DEVICE_A, x: 1 },
     ];
     for (const body of bad) {
-      const res = await post(app, `/groups/${g.id}/pin`, { token: g.token }, body);
+      const res = await postAs(app, `/groups/${g.id}/pin`, { token: g.token }, body);
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({
         error: { code: 'invalid_request', message: 'Request body is invalid.' },
@@ -448,13 +416,13 @@ describe('link rotation', () => {
     const grantA2 = newGroupToken();
     const body = { token: newToken, grant: grantA2, device_id: DEVICE_A };
     expect(
-      (await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body)).status,
+      (await postAs(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body)).status,
     ).toBe(200);
     // Device B unlocks with the new link before the retry arrives.
     const grantB = newGroupToken();
     expect((await unlock(app, g, newToken, PIN, grantB, DEVICE_B)).status).toBe(200);
     // The response was lost. The device retries with what it saved before the call.
-    const retry = await post(
+    const retry = await postAs(
       app,
       `/groups/${g.id}/link`,
       { token: newToken, grant: grantA2 },
@@ -467,7 +435,7 @@ describe('link rotation', () => {
     expect((await pullAs(app, g, { token: newToken, grant: grantB })).status).toBe(200);
     // A retry with the old credentials cannot undo or redo it.
     await expectCode(
-      await post(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body),
+      await postAs(app, `/groups/${g.id}/link`, { token: g.token, grant: grantA }, body),
       401,
       'unauthorized',
     );
@@ -540,7 +508,7 @@ describe('link rotation', () => {
 
   it('refuses a path ID that is not the group of the token', async () => {
     const g = await createGroup(app);
-    const res = await post(
+    const res = await postAs(
       app,
       `/groups/${newId()}/link`,
       { token: g.token },
@@ -590,7 +558,7 @@ describe('secrets', () => {
           { current_pin: PIN2, new_pin: PIN, grant: grantA },
         ),
       );
-      await keep(await post(a2, `/groups/${g.id}/pin`, { token: newToken }, { new_pin: PIN }));
+      await keep(await postAs(a2, `/groups/${g.id}/pin`, { token: newToken }, { new_pin: PIN }));
       const all = [...seen, ...texts].join('\n');
       for (const secret of [PIN, PIN2, g.token, newToken, grantA, grantB, grantA2]) {
         expect(all).not.toContain(secret);
@@ -634,7 +602,11 @@ function stalledPush(a: Hono, g: Group, c: Creds, name: string) {
   );
   const init = {
     method: 'POST',
-    headers: { ...headers(c), 'content-length': String(payload.length) },
+    headers: {
+      ...deviceHeaders(c),
+      'content-type': 'application/json',
+      'content-length': String(payload.length),
+    },
     body,
     duplex: 'half',
   } as RequestInit;

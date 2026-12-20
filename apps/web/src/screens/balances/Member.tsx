@@ -206,7 +206,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
                 >
                   <span className="shared-row__main">
                     <span className="shared-row__title">{data.title}</span>
-                    <span className="shared-row__meta">
+                    <span className="text-meta">
                       {m.paidLine(
                         payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
                         formatAmount(data.amount, data.currency),

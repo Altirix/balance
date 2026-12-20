@@ -185,7 +185,7 @@ function DayBlock({
   return (
     <div className="expense-day">
       {gap ? <DayGap /> : null}
-      <h2 className="day-head expense-day__head" id={id}>
+      <h2 className="text-meta day-head expense-day__head" id={id}>
         <span>{formatDayHeading(day.date, today)}</span>
         {day.hasExpense ? (
           <span className="day-head__total">{totalText(day.total, day.all, currency)}</span>

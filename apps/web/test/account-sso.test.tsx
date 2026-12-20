@@ -1,15 +1,13 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { keepSession, signedIn } from '../src/features/account/session';
 import { startSsoSignIn } from '../src/features/account/account';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 vi.mock('@simplewebauthn/browser', () => ({
   browserSupportsWebAuthn: () => true,
@@ -24,12 +22,6 @@ const s = en.account.sso;
 const SESSION = 'AAAAAAAAAAAAAAAAAAAAAA';
 let server: AccountServer;
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
-
 async function signInHere() {
   server.sessions.add(SESSION);
   await keepSession(SESSION);
@@ -37,7 +29,7 @@ async function signInHere() {
 
 beforeEach(async () => {
   await resetAll();
-  const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben'], me: 'Ben' });
+  const seeded = await world({ members: ['Ana', 'Ben'] }).save({ me: 'Ben' });
   server = new AccountServer(seeded.groupId);
   server.sso = { name: 'Kanidm', only: false };
   vi.stubGlobal('fetch', server.fetch);

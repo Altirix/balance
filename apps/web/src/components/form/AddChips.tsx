@@ -68,7 +68,7 @@ export function AddChips(props: AddChipsProps) {
   const many = props.people.length > CHIPS;
   return (
     <div className="split-card__adding" role="group" aria-label={props.label}>
-      <span className="split-card__adding-label" aria-hidden="true">
+      <span className="text-meta" aria-hidden="true">
         {props.lead}
       </span>
       {props.everyoneChip === true && props.people.length > 1 ? (

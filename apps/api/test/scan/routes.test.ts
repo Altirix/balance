@@ -16,7 +16,7 @@ import { readerFromAnswers, ScanRuntimeError, type ScanRuntime } from '../../src
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
 import * as f from '../attachments/fixtures';
-import { createGroup, makeApp, socket, type Group } from '../security/helpers';
+import { createGroup, errorCode, makeApp, socket, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { modelFixture, RECEIPTS_DIR } from './fixtures';
 import { png } from './png';
@@ -216,9 +216,6 @@ function getJob(
   );
 }
 
-const code = async (res: Response): Promise<string | undefined> =>
-  ((await res.json()) as { error?: { code?: string } }).error?.code;
-
 /** Posts a good image and returns the job ID. */
 async function start(a: Hono, g: Group, o: PostOptions = {}): Promise<string> {
   const res = await post(a, g, png(), o);
@@ -313,7 +310,7 @@ describe('scan off', () => {
       await getJob(app, g, id, { token: 'nope' }),
     ]) {
       expect(res.status).toBe(404);
-      expect(await code(res)).toBe('not_found');
+      expect(await errorCode(res)).toBe('not_found');
     }
   });
 
@@ -354,7 +351,7 @@ describe('auth matrix', () => {
       await bare(`/v1/groups/${g.id}/scan/${id}?token=${g.token}`),
     ]) {
       expect(res.status).toBe(401);
-      expect(await code(res)).toBe('unauthorized');
+      expect(await errorCode(res)).toBe('unauthorized');
     }
   });
 
@@ -392,7 +389,7 @@ describe('auth matrix', () => {
       await getJob(app, g, 'A'.repeat(SCAN_JOB_ID_LENGTH), { grant: newGroupToken() }),
     ]) {
       expect(res.status).toBe(403);
-      expect(await code(res)).toBe('pin_required');
+      expect(await errorCode(res)).toBe('pin_required');
     }
     const id = await start(app, g, { grant });
     const done = await (async () => {
@@ -418,7 +415,7 @@ describe('auth matrix', () => {
     expect(del.status).toBe(200);
     const res = await post(app, g, png());
     expect(res.status).toBe(410);
-    expect(await code(res)).toBe('group_deleted');
+    expect(await errorCode(res)).toBe('group_deleted');
   });
 });
 
@@ -536,7 +533,7 @@ describe('image checks', () => {
     ]) {
       const res = await post(app, g, png(), { type });
       expect(res.status, String(type)).toBe(415);
-      expect(await code(res)).toBe('unsupported_media_type');
+      expect(await errorCode(res)).toBe('unsupported_media_type');
     }
   });
 
@@ -557,7 +554,7 @@ describe('image checks', () => {
     ] as const) {
       const res = await post(app, g, bytes, { type });
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('scan_image_invalid');
+      expect(await errorCode(res)).toBe('scan_image_invalid');
     }
   });
 
@@ -572,7 +569,7 @@ describe('image checks', () => {
     ] as const) {
       const res = await post(app, g, bytes, { type });
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('scan_image_invalid');
+      expect(await errorCode(res)).toBe('scan_image_invalid');
     }
   });
 
@@ -584,7 +581,7 @@ describe('image checks', () => {
     for (const bytes of [png(2001, 100), png(100, 2001), png(1500, 1500), png(0, 100)]) {
       const res = await post(app, g, bytes);
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('scan_image_dimensions');
+      expect(await errorCode(res)).toBe('scan_image_dimensions');
     }
     expect((await post(app, g, png(1000, 1000))).status).toBe(202);
   });
@@ -595,7 +592,7 @@ describe('image checks', () => {
     const big = f.webp(800, 600, 6_000);
     const res = await post(app, g, big, { type: 'image/webp' });
     expect(res.status).toBe(413);
-    expect(await code(res)).toBe('scan_image_too_large');
+    expect(await errorCode(res)).toBe('scan_image_too_large');
 
     // No Content-Length: the stream is cut at the limit. A lying small header does not help.
     let sent = 0;
@@ -631,7 +628,7 @@ describe('image checks', () => {
     const res = await answer;
 
     expect(res.status).toBe(408);
-    expect(await code(res)).toBe('scan_image_timeout');
+    expect(await errorCode(res)).toBe('scan_image_timeout');
   });
 
   it('refuses a file that is a valid picture but arrives with metadata in a jpeg', async () => {
@@ -696,7 +693,7 @@ describe('budget', () => {
     expect((await post(app, g, png())).status).toBe(202);
     const over = await post(app, g, png());
     expect(over.status).toBe(429);
-    expect(await code(over)).toBe('rate_limited');
+    expect(await errorCode(over)).toBe('rate_limited');
     expect(Number(over.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
     // Another IP is not touched.
     expect((await post(app, g, png(), { ip: '198.51.100.60' })).status).toBe(202);
@@ -710,7 +707,7 @@ describe('budget', () => {
     expect((await post(app, a, png())).status).toBe(202);
     const over = await post(app, a, png());
     expect(over.status).toBe(429);
-    expect(await code(over)).toBe('scan_quota_exceeded');
+    expect(await errorCode(over)).toBe('scan_quota_exceeded');
     expect(Number(over.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
     // The refusal came before the body was read, and used no scan. Another group is fine.
     expect((await post(app, b, png(), { ip: '198.51.100.3' })).status).toBe(202);
@@ -727,7 +724,7 @@ describe('budget', () => {
     expect((await post(app, g, png())).status).toBe(202); // waits
     const full = await post(app, g, png());
     expect(full.status).toBe(503);
-    expect(await code(full)).toBe('scan_busy');
+    expect(await errorCode(full)).toBe('scan_busy');
     expect(full.headers.get('retry-after')).toBe('21');
     open();
   });
@@ -766,7 +763,7 @@ describe('fair share (M5 review, U2)', () => {
     const second = await post(app, b, png(), { body: unread.body });
 
     expect(second.status).toBe(429);
-    expect(await code(second)).toBe('rate_limited');
+    expect(await errorCode(second)).toBe('rate_limited');
     expect(Number(second.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
     expect(unread.pulled()).toBe(false);
     // Another IP key is not touched.
@@ -785,7 +782,7 @@ describe('fair share (M5 review, U2)', () => {
     await start(app, g, { ip: '198.51.100.72' });
     const over = await post(app, g, png(), { ip: '198.51.100.73' });
     expect(over.status).toBe(429);
-    expect(await code(over)).toBe('rate_limited');
+    expect(await errorCode(over)).toBe('rate_limited');
     open();
   });
 
@@ -816,7 +813,7 @@ describe('fair share (M5 review, U2)', () => {
     // Another /64 of the same /56 is the same client.
     const same = await post(app, g, png(), { ip: '2001:db8:5:1ff::2' });
     expect(same.status).toBe(429);
-    expect(await code(same)).toBe('rate_limited');
+    expect(await errorCode(same)).toBe('rate_limited');
     // The next /56 is another client.
     await start(app, g, { ip: '2001:db8:5:200::1' });
     open();

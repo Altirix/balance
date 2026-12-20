@@ -1,15 +1,13 @@
 import { categoryById, MAX_CUSTOM_CATEGORIES, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { deletedMeta } from '../src/features/categories/pages';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
+import { world } from './world';
 
 /* The category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget). */
 
@@ -20,26 +18,17 @@ const TRANSPORT = categoryById('transport').entityId;
 const FUEL = categoryById('fuel').entityId;
 const PETS = newId();
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
-
 const seed = () =>
-  seedBalancesGroup({
-    names: ['Ana', 'Ben'],
-    categories: [{ id: PETS, name: 'Pets', icon: 'paw-print' }],
-    expenses: [
-      {
-        title: 'Diesel',
-        date: TODAY,
-        categoryId: FUEL,
-        payers: { Ana: 1560 },
-        shares: { Ana: 780, Ben: 780 },
-      },
-    ],
-  });
+  world({ members: ['Ana', 'Ben'] })
+    .category({ id: PETS, name: 'Pets', icon: 'paw-print' })
+    .expense({
+      title: 'Diesel',
+      date: TODAY,
+      categoryId: FUEL,
+      payers: { Ana: 1560 },
+      shares: { Ana: 780, Ben: 780 },
+    })
+    .save();
 
 beforeEach(resetAll);
 afterEach(resetAll);
@@ -107,14 +96,11 @@ describe('category pages', () => {
 
 describe('category limit and deleted lines (gaps 103, 104, 107)', () => {
   it('greys New at the limit and says why', async () => {
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: Array.from({ length: MAX_CUSTOM_CATEGORIES }, (_, i) => ({
-        id: newId(),
-        name: `Cat ${i + 1}`,
-        icon: 'tag',
-      })),
-    });
+    const full = world({ members: ['Ana', 'Ben'] });
+    for (let i = 1; i <= MAX_CUSTOM_CATEGORIES; i += 1) {
+      full.category({ name: `Cat ${i}`, icon: 'tag' });
+    }
+    await full.save();
     renderAt('/more/categories');
     const heading = p.limitHeading(MAX_CUSTOM_CATEGORIES, MAX_CUSTOM_CATEGORIES);
     const own = await screen.findByRole('list', { name: heading });

@@ -26,12 +26,11 @@ import {
   type PreparedImport,
 } from '../src/features/import';
 import { looksLikeZip } from '../src/features/data-file';
-import { saveGroup } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
 import { t } from '../src/i18n';
 import { ImportServer } from './export-server';
-import { LogMaker } from './export-support';
-import { resetAll, TOKEN } from './helpers';
+import { resetAll } from './helpers';
+import { world, type World } from './world';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 const DEVICE = 'device-of-importer';
@@ -51,23 +50,22 @@ interface Photo {
  * removed, and one on a deleted expense.
  */
 async function flatWithPhotos() {
-  const log = new LogMaker();
-  log.group('Test flat');
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+  const log = world({ name: 'Test flat', members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   const dinner = log.expense({
     title: 'Dinner',
     amount: 4000,
     payers: { [ana]: 4000 },
     shares: { [ana]: 2000, [ben]: 2000 },
-  });
+  }).last.entity_id;
   const taxi = log.expense({
     title: 'Taxi',
     amount: 1200,
     payers: { [ben]: 1200 },
     shares: { [ana]: 600, [ben]: 600 },
-  });
-  const paid = log.settlement({ from: ben, to: ana, amount: 1000 });
+  }).last.entity_id;
+  const paid = log.settlement({ from: ben, to: ana, amount: 1000 }).last.entity_id;
   const add = async (
     owner: string,
     seed: number,
@@ -105,22 +103,10 @@ async function flatWithPhotos() {
     amount: 500,
     payers: { [ana]: 500 },
     shares: { [ana]: 500 },
-  });
+  }).last.entity_id;
   await add(gone, 6, ana);
   log.remove('expense', gone);
   return { log, ana, ben, kept };
-}
-
-async function saveLog(log: LogMaker): Promise<void> {
-  await saveGroup({
-    groupId: log.groupId,
-    token: TOKEN,
-    name: 'Test flat',
-    baseCurrency: 'GBP',
-    events: log.events,
-    cursorSeq: log.events.length,
-    selectedMemberId: null,
-  });
 }
 
 /**
@@ -144,8 +130,8 @@ function keepLocally(photos: readonly Photo[]): void {
 }
 
 /** A backup zip of a flat whose photo files are all on this device. */
-async function backupOf(log: LogMaker, kept: readonly Photo[]) {
-  await saveLog(log);
+async function backupOf(log: World<string>, kept: readonly Photo[]) {
+  await log.save({ me: null });
   keepLocally(kept);
   const backup = await buildBackupZip(log.groupId, { now: NOW });
   vi.restoreAllMocks();
@@ -167,7 +153,7 @@ afterEach(() => {
 describe('backup zip export', () => {
   it('holds the JSON with mode files and the file of every photo the group shows', async () => {
     const { log, kept } = await flatWithPhotos();
-    await saveLog(log);
+    await log.save({ me: null });
     const [first, second, third] = kept as [Photo, Photo, Photo];
     keepLocally([first]);
     // The other two are only on the server.
@@ -203,7 +189,7 @@ describe('backup zip export', () => {
 
   it('leaves out a photo whose file it cannot get, or whose bytes do not match', async () => {
     const { log, kept } = await flatWithPhotos();
-    await saveLog(log);
+    await log.save({ me: null });
     const [first, second] = kept as [Photo, Photo];
     // A local copy that was changed: the hash no longer matches the event.
     keepLocally([{ id: first.id, bytes: fakeFile(99) }]);

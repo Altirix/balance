@@ -1,10 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { ExpenseCreatedPayload, SCAN_BUSY_CODE, SCAN_QUOTA_CODE } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
@@ -14,7 +11,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { loadScanForm } from '../src/features/scan/draft-store';
 import { en } from '../src/i18n/en';
 import { FailureView } from '../src/screens/scan/FailureView';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import {
   browserCaches,
@@ -42,6 +39,8 @@ import {
   totalCheckSentence,
   useItems,
 } from './scanned-support';
+import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 /*
  * The scan screen from the entry on Add expense to a saved expense. Only the edges are fakes:
@@ -65,10 +64,10 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
 const s = en.scan;
 const r = s.review;
 
-let world: Awaited<ReturnType<typeof seedWithDan>>;
+let flat: WithDan;
 
 beforeEach(async () => {
-  world = await seedWithDan();
+  flat = await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -83,15 +82,9 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  cancelUploadRetry(world.groupId);
+  cancelUploadRetry(flat.groupId);
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Picks a photo for the server (the radio shows when the server scans). */
 async function pickForServer(file = photo()) {
@@ -181,7 +174,7 @@ describe('the entry on the add expense screen', () => {
 
   it('is not on the edit screen', async () => {
     const { pendingExpense } = await import('./attachments-support');
-    const id = await pendingExpense(world);
+    const id = await pendingExpense(flat);
     renderAt(`/expenses/${id}/edit`);
     await screen.findByLabelText(en.common.amount);
     expect(screen.queryByRole('link', { name: en.common.scanReceipt })).toBeNull();
@@ -532,7 +525,7 @@ describe('the Scanned receipt screen', () => {
     expect(charges).toHaveTextContent(en.sheets.items.unnamedFee);
     expect(charges).toHaveTextContent('0.60');
     await waitFor(() =>
-      expect(loadScanForm(world.groupId)?.draft.split.items.fees?.map((f) => f.amount)).toEqual([
+      expect(loadScanForm(flat.groupId)?.draft.split.items.fees?.map((f) => f.amount)).toEqual([
         '0.60',
       ]),
     );
@@ -704,7 +697,7 @@ describe('the Scanned receipt screen', () => {
     // No attachment: the photo is not kept unless the member asks.
     expect(await getDb().attachments.count()).toBe(0);
     // The scan is over: what it kept for a reload is gone.
-    expect(loadScanForm(world.groupId)).toBeNull();
+    expect(loadScanForm(flat.groupId)).toBeNull();
   });
 
   it('saves an open receipt when nobody has the items yet, to assign later', async () => {
@@ -794,7 +787,7 @@ describe('the Scanned receipt screen', () => {
     await user.click(screen.getByRole('button', { name: sc.clearAll }));
     await user.click(screen.getByRole('button', { name: sc.clearYes }));
     await expectHeading({ name: en.scan.capture.title });
-    expect(loadScanForm(world.groupId)).toBeNull();
+    expect(loadScanForm(flat.groupId)).toBeNull();
   });
 });
 
