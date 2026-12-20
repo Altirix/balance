@@ -18,6 +18,7 @@ import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount, formatWithBase } from '../../components/money';
+import { Panel } from '../../components/Panel';
 import { navigateUp } from '../../app/up';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { handleKey, shownValue } from '../../features/settlements/handle-text';
@@ -112,7 +113,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
 
   return (
     <>
-      <div className="card stack">
+      <Panel className="stack">
         <div>
           <h2 className="settle__pair">
             {t.balances.transferText(view.nameOf(from), view.nameOf(to))}
@@ -144,8 +145,8 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
             }}
           />
         </div>
-      </div>
-      <section aria-labelledby="pay-ways-title" className="card stack">
+      </Panel>
+      <Panel as="section" aria-labelledby="pay-ways-title" className="stack">
         <h2 id="pay-ways-title">{s.waysTitle(view.nameOf(to))}</h2>
         {handles.length > 0 ? (
           <ChangeNotice g={g} payeeId={to} change={change ?? null} />
@@ -160,7 +161,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           />
         ) : null}
         {visit.opened ? <p className="field__hint">{s.afterOpen}</p> : null}
-      </section>
+      </Panel>
       {visit.asking ? (
         <PayPrompt
           form={form}
@@ -205,7 +206,7 @@ function PayPrompt({
   const ok = form.amount.minor !== null;
   return (
     <form
-      className="card stack pay__prompt"
+      className="stack pay__prompt"
       noValidate
       aria-labelledby="pay-prompt-title"
       onSubmit={(e) => {

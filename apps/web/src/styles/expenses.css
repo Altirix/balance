@@ -171,14 +171,6 @@ select.input {
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 
-.card {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
 .card__title {
   margin: 0;
   font-size: var(--text-md);
@@ -760,7 +752,6 @@ select.input {
 
 .detail-shares {
   margin: 0 0 var(--space-6);
-  padding: 0 var(--space-4);
 }
 
 .detail-shares > .card__row {

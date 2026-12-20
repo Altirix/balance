@@ -19,6 +19,7 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { RatePair } from '../../components/form/RatePair';
+import { Panel } from '../../components/Panel';
 
 /*
  * The parts of an expense shown read-only: the hero, the card of fields and the cards of members
@@ -176,7 +177,7 @@ export function Rows(props: {
   return (
     <section className="card-section">
       <SectionLabel>{props.title}</SectionLabel>
-      <ul className="card__rows card detail-shares">
+      <Panel as="ul" look="rows" className="card__rows detail-shares">
         {props.rows.map((row) => (
           <li key={row.id} className="card__row">
             <span className="card__who">
@@ -186,7 +187,7 @@ export function Rows(props: {
             <span className="detail-shares__amount">{row.amount}</span>
           </li>
         ))}
-      </ul>
+      </Panel>
     </section>
   );
 }

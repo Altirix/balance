@@ -11,6 +11,7 @@ import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
+import { Panel } from '../../components/Panel';
 import {
   inactiveOnDate,
   memberName,
@@ -109,7 +110,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
       {refunds === null || refunds.refunds.length === 0 ? null : (
         <section className="card-section">
           <SectionLabel>{t.refunds.listTitle}</SectionLabel>
-          <ul className="card__rows card detail-shares">
+          <Panel as="ul" look="rows" className="card__rows detail-shares">
             {refunds.refunds.map((refund) => (
               <li key={refund.id} className="card__row">
                 <Link to={`/expenses/${refund.id}`}>
@@ -121,7 +122,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
                 </Link>
               </li>
             ))}
-          </ul>
+          </Panel>
         </section>
       )}
       {data.split.method === 'item' ? (
