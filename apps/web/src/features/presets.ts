@@ -18,6 +18,7 @@ import {
   validatePreset,
 } from '@balance/core';
 import { queueEvents, type Who } from '../group/queue';
+import { changeOf } from '../group/events';
 import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
 import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
@@ -31,20 +32,18 @@ export class PresetInvalidError extends Error {
   }
 }
 
-type PresetEvent = 'created' | 'updated' | 'deleted';
-
 /** Queues a preset event; a new or edited preset is checked against the members of the group. */
 async function queuePreset(
   who: Who,
-  { id, version }: { id: string; version: number },
-  type: PresetEvent,
+  preset: { id: string; version: number },
+  type: 'created' | 'updated' | 'deleted',
   payload: PresetCreatedPayload | null,
 ): Promise<void> {
   await queueEvents(who, (state) => {
     const [issue] =
       payload === null ? [] : validatePreset(payload, { memberIds: Object.keys(state.members) });
     if (issue !== undefined) throw new PresetInvalidError(issue);
-    return { entity_type: 'preset', type: `preset.${type}`, id, version, payload: payload ?? {} };
+    return changeOf('preset', type, preset, payload ?? {});
   });
 }
 

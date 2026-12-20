@@ -1,7 +1,7 @@
-import { ClientEvent, newId } from '@balance/schema';
+import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeConflict } from '../../src/sync/conflict-analysis';
-import { buildEnvelope } from '../../src/group/events';
+import { changeOf, eventOf } from '../../src/group/events';
 import { loadConfirmedState } from '../../src/group/local';
 import { saveAssignments } from '../../src/features/receipt-assign/actions';
 import { loadSyncNotices } from '../../src/sync/notices';
@@ -32,17 +32,9 @@ beforeEach(async () => {
   const built = receiptPayload({ payer: w.ana, date: '2026-01-05' });
   lines = built.lineIds;
   expenseId = newId();
-  w.server.pushDirect([
-    ClientEvent.parse({
-      ...buildEnvelope(
-        { groupId: w.groupId, deviceId: 'device-a', authorMemberId: w.ana },
-        expenseId,
-      ),
-      type: 'expense.created',
-      entity_type: 'expense',
-      payload: built.payload,
-    }),
-  ]);
+  const author = { groupId: w.groupId, deviceId: 'device-a', authorMemberId: w.ana };
+  const change = changeOf('expense', 'created', { id: expenseId, version: 0 }, built.payload);
+  w.server.pushDirect([eventOf(author, change)]);
 });
 
 afterEach(() => {

@@ -52,14 +52,7 @@ export async function saveAssignments(
   const ids: string[] = [];
   let current = state;
   for (const body of bodies) {
-    const { type, entity_type, payload } = body;
-    const event = eventOf(author, {
-      type,
-      entity_type,
-      payload,
-      id: expenseId,
-      version: body.base_version,
-    });
+    const event = eventOf(author, { ...body, id: expenseId, version: body.base_version });
     const result = applyPending(current, [event]);
     if (result.failed.length > 0) {
       throw new ReceiptAssignError('rejected', 'The taps do not fit the group state');

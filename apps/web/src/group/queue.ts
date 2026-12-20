@@ -5,7 +5,7 @@ import {
   type MemberRecord,
   type ProjectionState,
 } from '@balance/core';
-import { eventOf, type EntityChange } from './events';
+import { changeOf, eventOf, type EntityChange } from './events';
 import {
   type ClientEvent,
   newId,
@@ -54,6 +54,11 @@ export async function queueEvents(
   for (const event of events) last = await saveEvent(event, db);
   if (last === null) throw new EventRejectedError('Nothing to queue');
   return last;
+}
+
+/** Queues one change; resolves to nothing, so a form's submit can take it. */
+export async function queueChange(who: Who, ...change: Parameters<typeof changeOf>): Promise<void> {
+  await queueEvents(who, changeOf(...change));
 }
 
 export type MemberChange =
