@@ -1,7 +1,8 @@
 import { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { computeBalances, project, validateStateInvariants } from '../../src/index';
+import { computeBalances, project } from '../../src/index';
+import { validateStateInvariants } from './state-invariants';
 import { fcParams } from './fc-config';
 import { buildHistory, groupHistory, historyPlan, type GroupHistory } from './group-history';
 

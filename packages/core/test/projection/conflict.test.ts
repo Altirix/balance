@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyEvents, emptyState, entityHistory, recordContent } from '../../src/index';
+import { applyEvents, emptyState, recordContent } from '../../src/index';
+import { entityHistory } from '../support/entity-history';
 import { body, expensePayload, flatGroup, KIND, rollbackBody, uid } from './builders';
 
 describe('conflict: two devices edit the same expense offline (02 section 5d, D07)', () => {

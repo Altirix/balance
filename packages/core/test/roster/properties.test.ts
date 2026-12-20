@@ -15,9 +15,9 @@ import {
   RecurrenceError,
   sortPeriods,
   validateExpenseInvariants,
-  validateStateInvariants,
   allocate,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { KIND, uid } from '../projection/builders';
 import { runProgram, steps } from '../projection/program';
 import { codeOf } from '../support/errors';

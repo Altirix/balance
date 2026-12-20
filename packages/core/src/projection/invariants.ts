@@ -20,16 +20,10 @@ import {
 } from '../fx';
 import { at, ownEntry } from '../lookup';
 import { isCurrencyCode } from '../money/currency';
-import { stateRefundViolations } from '../refund/rules';
 import { computeShares, itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { SplitError, type SplitErrorCode } from '../split/errors';
-import {
-  itemAssignmentIssue,
-  itemSplitMemberIds,
-  openReceiptError,
-  receiptFees,
-} from '../split/item';
-import type { InvariantId, InvariantViolation } from './errors';
+import { itemAssignmentIssue, itemSplitMemberIds, receiptFees } from '../split/item';
+import type { InvariantViolation } from './errors';
 import { PERCENT_SPLIT_TOTAL, type ProjectionState } from './state';
 
 /**
@@ -269,15 +263,6 @@ export function isOpenReceipt(split: Split): boolean {
   }
 }
 
-/**
- * I21: an open receipt keeps the receipt rules that do not depend on the assignment, and its
- * shares are its payer lines, so it adds 0 to every balance until every line has a member.
- */
-export function validateOpenReceipt(expense: ExpenseCreatedPayload): InvariantViolation[] {
-  if (expense.split.method !== 'item') return [];
-  return openReceiptViolations(expense, openReceiptError(expense.amount, expense.split.inputs));
-}
-
 function openReceiptViolations(
   expense: ExpenseCreatedPayload,
   code: SplitErrorCode | null,
@@ -492,62 +477,4 @@ export function categoryParentProblem(
     if (parent.data.parent_id !== undefined) return 'parent-is-sub';
   }
   return hasChildren(id) ? 'has-children' : null;
-}
-
-/**
- * The invariants of a whole state: those of each record, I17 (base balances of live expenses sum
- * to 0; a settlement moves the same amount both ways), I22 (one budget per scope, amount above
- * 0), I27 and I29.
- */
-export function validateStateInvariants(state: ProjectionState): InvariantViolation[] {
-  const baseCurrency = state.group?.data.base_currency;
-  const options = baseCurrency === undefined ? {} : { baseCurrency };
-  const out: InvariantViolation[] = [];
-  const add = (invariant: InvariantId, message: string) => out.push({ invariant, message });
-  const missing = (ids: readonly string[]) =>
-    ids.filter((id) => ownEntry(state.members, id) === undefined);
-  for (const member of Object.values(state.members)) {
-    out.push(...validateMemberPeriods(member.data.periods));
-  }
-  let balanceSum = 0n;
-  for (const { id, data, deleted } of Object.values(state.expenses)) {
-    out.push(...validateExpenseInvariants(data, options));
-    for (const m of missing(expenseMemberIds(data)))
-      add('I06', `expense ${id} names unknown member ${m}`);
-    if (deleted) continue;
-    balanceSum += total(data.payers.map((p) => p.base_amount));
-    balanceSum -= total(data.shares.map((p) => p.base_amount));
-  }
-  for (const { id, data } of Object.values(state.settlements)) {
-    const { from_member_id: from, to_member_id: to } = data;
-    if (data.amount <= 0 || from === to) add('I08', `settlement ${id} amount or members`);
-    for (const m of missing([from, to])) add('I06', `settlement ${id} names unknown ${m}`);
-  }
-  for (const { id, data } of Object.values(state.presets)) {
-    for (const m of missing(splitMemberIds(data.split)))
-      add('I06', `preset ${id} names unknown member ${m}`);
-  }
-  out.push(...budgetAndCategoryViolations(state));
-  out.push(...stateRefundViolations(state));
-  if (balanceSum !== 0n) add('I17', `balances sum to ${balanceSum}`);
-  return out;
-}
-
-function budgetAndCategoryViolations(state: ProjectionState): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
-  const scopes = new Set<string | null>();
-  for (const { id, data } of Object.values(state.budgets)) {
-    if (scopes.has(data.category_id))
-      out.push({ invariant: 'I22', message: `budget ${id} shares its scope` });
-    scopes.add(data.category_id);
-    if (!Number.isSafeInteger(data.amount) || data.amount <= 0) {
-      out.push({ invariant: 'I22', message: `budget ${id} amount is not above 0` });
-    }
-  }
-  for (const { id, data } of Object.values(state.categories)) {
-    const problem = categoryParentProblem(state, id, data.parent_id);
-    if (problem !== null)
-      out.push({ invariant: 'I27', message: `category ${id} parent: ${problem}` });
-  }
-  return out;
 }

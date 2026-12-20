@@ -39,7 +39,7 @@ export function refundedByMember(
  * The amount rules of I29 for an original and its live refunds: same currency, the refunds sum
  * to at most its amount, and no member gets back more of their share than the share.
  */
-function capViolations(
+export function capViolations(
   original: ExpenseRecord,
   refunds: readonly ExpenseRecord[],
 ): InvariantViolation[] {
@@ -133,32 +133,4 @@ function refundViolations(
   countRefund(tally, next, 1);
   if (withinCaps(original, tally)) return [];
   return capViolations(original, liveRefunds(state, link, next));
-}
-
-/**
- * I29 on a whole state: the index holds only refunds that name the original, and an expense
- * with live refunds is not a refund, is above 0, and keeps the caps. Whether the original is live
- * is a rule of the events (`refundLinkViolations`), since an import rollback may delete it.
- */
-export function stateRefundViolations(state: ProjectionState): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
-  for (const [originalId, ids] of Object.entries(state.refunds)) {
-    if (ids.some((id) => ownEntry(state.expenses, id)?.data.refund_of !== originalId)) {
-      out.push({ invariant: 'I29', message: `the refund index of ${originalId} is wrong` });
-      continue;
-    }
-    const refunds = liveRefunds(state, originalId);
-    if (refunds.length === 0) continue;
-    const original = ownEntry(state.expenses, originalId);
-    if (
-      original === undefined ||
-      original.data.refund_of !== undefined ||
-      original.data.amount <= 0
-    ) {
-      out.push({ invariant: 'I29', message: `live refunds of ${originalId} name no expense` });
-      continue;
-    }
-    out.push(...capViolations(original, refunds));
-  }
-  return out;
 }

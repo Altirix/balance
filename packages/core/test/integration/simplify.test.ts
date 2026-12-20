@@ -6,9 +6,9 @@ import {
   greedyTransfers,
   project,
   simplifyDebts,
-  validateStateInvariants,
   type SimplifyOptions,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { GROUP_ID } from '../projection/builders';
 import { bruteForceMaxZeroSumGroups } from '../support/balances';
 import { fcParams } from '../support/fc-config';

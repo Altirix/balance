@@ -7,9 +7,9 @@ import {
   emptyState,
   project,
   simplifyDebts,
-  validateStateInvariants,
   type ProjectionState,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { GROUP_ID } from '../projection/builders';
 import { fcParams } from '../support/fc-config';
 import { groupHistory } from '../support/group-history';

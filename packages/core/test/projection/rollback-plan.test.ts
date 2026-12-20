@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   applyPending,
   computeBalances,
-  entityAtVersion,
   planRollback,
   project,
   ProjectionBuilder,
@@ -13,10 +12,11 @@ import {
   rollbackBlockReason,
   stampEvent,
   undoTarget,
-  validateStateInvariants,
   type ProjectionState,
   type RollbackPlan,
 } from '../../src/index';
+import { entityAtVersion } from '../support/entity-history';
+import { validateStateInvariants } from '../support/state-invariants';
 import { thrownBy } from '../support/errors';
 import { fcParams } from '../support/fc-config';
 import {

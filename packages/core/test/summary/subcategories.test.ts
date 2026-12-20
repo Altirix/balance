@@ -12,9 +12,9 @@ import {
   ProjectionError,
   resolveCategory,
   summarize,
-  validateStateInvariants,
   type ProjectionState,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import {
   body,
   clientEvent,
