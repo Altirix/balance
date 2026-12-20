@@ -1,6 +1,7 @@
 import { Notice } from '../../components/Notice';
 import { t } from '../../i18n';
-import { MagnifiedPicture } from './MagnifiedPicture';
+import { PDF_ZOOM_SIZE } from '../../features/attachments/pdf-view';
+import { ZOOM_UNITS, ZoomPicture } from './ZoomPicture';
 import { PdfTag } from './PhotoCard';
 import { usePdfPage } from './usePdfPage';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
@@ -47,40 +48,39 @@ export function RemoveConfirm(props: {
   );
 }
 
-/** The full photo or a page of a PDF, or why it does not show. */
+/** The full photo or a page of a PDF, to zoom in place, or why it does not show. */
 export function PhotoPage(props: { item: Item; page: number }) {
   const { item, page } = props;
   const { file, retry } = usePhotoFile(item.photo, canFetch(item));
   const pdf = isPdf(item);
-  const drawn = usePdfPage(item.photo.id, pdf && file.status === 'ready' ? file.blob : null, page);
+  const blob = pdf && file.status === 'ready' ? file.blob : null;
+  const drawn = usePdfPage(item.photo.id, blob, page);
   const { width, height } = item.photo.data;
   if (file.status === 'ready' && pdf) {
     if (drawn.status === 'error') return <p role="alert">{a.pdf.failed}</p>;
     if (drawn.status === 'loading') return <p role="status">{a.pdf.loading}</p>;
     return (
       <div className="photos__pdf">
-        <MagnifiedPicture
+        <ZoomPicture
           url={drawn.url}
           width={drawn.width}
           height={drawn.height}
-          lines={drawn.lines}
           alt={a.pdf.alt(page + 1, drawn.pages)}
-          className="photos-sheet__picture"
+          sharper={
+            <SharperPage
+              id={item.photo.id}
+              file={blob}
+              page={page}
+              height={(ZOOM_UNITS * drawn.height) / drawn.width}
+            />
+          }
         />
         <PdfTag />
       </div>
     );
   }
   if (file.status === 'ready' && width !== null && height !== null) {
-    return (
-      <MagnifiedPicture
-        url={file.url}
-        width={width}
-        height={height}
-        alt={a.viewer.alt}
-        className="photos-sheet__picture"
-      />
-    );
+    return <ZoomPicture url={file.url} width={width} height={height} alt={a.viewer.alt} />;
   }
   if (file.status === 'ready') return <img src={file.url} alt={a.viewer.alt} />;
   if (file.status === 'error') {
@@ -94,4 +94,13 @@ export function PhotoPage(props: { item: Item; page: number }) {
     );
   }
   return <p role="status">{file.status === 'loading' ? a.viewer.loading : a.viewer.unavailable}</p>;
+}
+
+/** A PDF page drawn sharper, over the sheet's drawing while zoomed in; drawn only then. */
+function SharperPage(props: { id: string; file: Blob | null; page: number; height: number }) {
+  const sharp = usePdfPage(props.id, props.file, props.page, PDF_ZOOM_SIZE);
+  if (sharp.status !== 'ready') return null;
+  return (
+    <image href={sharp.url} width={ZOOM_UNITS} height={props.height} preserveAspectRatio="none" />
+  );
 }

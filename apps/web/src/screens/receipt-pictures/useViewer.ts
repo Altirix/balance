@@ -4,6 +4,7 @@ import {
   fitView,
   panView,
   zoomView,
+  ZOOM_STEP,
   type ViewBox,
   type ViewerPhoto,
   type ViewerProcessed,
@@ -79,11 +80,20 @@ export function useMadePictures(
   return processedOf;
 }
 
+/** A point on screen, in CSS pixels. */
+interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
 export interface PanZoom {
   view: ViewBox | null;
-  zoom: (factor: number) => void;
+  /** Above 1: closer, about the screen point `at` (the centre when left out). */
+  zoom: (factor: number, at?: ScreenPoint) => void;
   pan: (dx: number, dy: number) => void;
   fit: () => void;
+  /** A double tap or click: closer about it when fitted, else back to fitted. */
+  toggle: (at: ScreenPoint) => void;
   fitted: boolean;
   pointers: {
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
@@ -92,7 +102,18 @@ export interface PanZoom {
   };
 }
 
-/** `key` names the picture: a new one starts fitted. One pointer drags, two pinch. */
+/** Zoom of one wheel event: a mouse notch (about 100px) is about 1.28; a trackpad pinch is finer. */
+function wheelFactor(event: WheelEvent): number {
+  const px = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
+  // A trackpad pinch comes as a wheel with Ctrl, in small steps.
+  return Math.exp(-px * (event.ctrlKey ? 0.01 : 0.0025));
+}
+
+/**
+ * `key` names the picture: a new one starts fitted. One pointer drags, two pinch, the wheel (or a
+ * trackpad pinch) zooms; a zoom keeps the point under the pointer or between the fingers in place.
+ * The picture is an SVG letterboxed in `bodyRef` (preserveAspectRatio meet).
+ */
 export function usePanZoom(
   content: Size | null,
   key: string,
@@ -104,14 +125,52 @@ export function usePanZoom(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts fitted, see above
   }, [key]);
 
-  const zoom = (factor: number) =>
-    setView((vb) => (vb === null || content === null ? vb : zoomView(vb, content, factor)));
+  const width = content?.width ?? 0;
+  const height = content?.height ?? 0;
+  // The point of the picture at a screen point, for the view `vb`.
+  const pictureAt = useCallback(
+    (vb: ViewBox, at: ScreenPoint) => {
+      const el = bodyRef.current;
+      if (el === null) return undefined;
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) return undefined;
+      const k = Math.min(box.width / vb.w, box.height / vb.h);
+      return {
+        x: vb.x + (at.x - box.left - (box.width - vb.w * k) / 2) / k,
+        y: vb.y + (at.y - box.top - (box.height - vb.h * k) / 2) / k,
+      };
+    },
+    [bodyRef],
+  );
+  const zoomAt = useCallback(
+    (factor: number, at?: ScreenPoint) =>
+      setView((vb) => {
+        if (vb === null || width === 0) return vb;
+        const point = at === undefined ? undefined : pictureAt(vb, at);
+        return zoomView(vb, { width, height }, factor, point);
+      }),
+    [width, height, pictureAt],
+  );
+
+  // The wheel listens outside React: React's is passive, so it could not keep the page from scrolling.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (el === null || width === 0) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomAt(wheelFactor(event), { x: event.clientX, y: event.clientY });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [bodyRef, width, zoomAt]);
+
   const pan = (dx: number, dy: number) =>
     setView((vb) => (vb === null || content === null ? vb : panView(vb, content, dx, dy)));
   const fit = () => setView(content === null ? null : fitView(content));
   const fitted = view === null || content === null || view.w >= content.width - 0.5;
+  const toggle = (at: ScreenPoint) => (fitted ? zoomAt(ZOOM_STEP * ZOOM_STEP, at) : fit());
 
-  const held = useRef(new Map<number, { x: number; y: number }>());
+  const held = useRef(new Map<number, ScreenPoint>());
   const pinch = useRef<number | null>(null);
   const unitsPerPixel = (): number => {
     const el = bodyRef.current;
@@ -124,7 +183,8 @@ export function usePanZoom(
     const [a, b] = [...held.current.values()];
     if (a === undefined || b === undefined) return;
     const distance = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch.current !== null && pinch.current > 0) zoom(distance / pinch.current);
+    const between = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (pinch.current !== null && pinch.current > 0) zoomAt(distance / pinch.current, between);
     pinch.current = distance;
   };
   const pointers: PanZoom['pointers'] = {
@@ -151,5 +211,5 @@ export function usePanZoom(
       if (held.current.size < 2) pinch.current = null;
     },
   };
-  return { view, zoom, pan, fit, fitted, pointers };
+  return { view, zoom: zoomAt, pan, fit, toggle, fitted, pointers };
 }

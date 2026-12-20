@@ -557,6 +557,16 @@ describe('peek and viewer geometry', () => {
     expect(clampView({ x: 0, y: 0, w: 1, h: 1 }, content).w).toBe(1000 / 8);
     expect(zoomView(fit, content, 0.1)).toEqual(fit);
   });
+
+  it('zooms about the point under the pointer, which stays where it was on screen', () => {
+    const content = { width: 1000, height: 1400 };
+    const at = { x: 800, y: 200 };
+
+    const zoomed = zoomView(fitView(content), content, 2, at);
+
+    expect((at.x - zoomed.x) / zoomed.w).toBeCloseTo(at.x / content.width);
+    expect((at.y - zoomed.y) / zoomed.h).toBeCloseTo(at.y / content.height);
+  });
 });
 
 describe('the expense form keeping the photos of a scan', () => {
