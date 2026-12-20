@@ -167,6 +167,8 @@ export function LinkRow({ to, lead, label, sub, value, name }: LinkRowProps) {
 
 interface AddRowProps {
   label: ReactNode;
+  /** A muted second line under the label ("I'm not listed"). */
+  sub?: ReactNode;
   /** The mark in the round tile; + by default. */
   Icon?: ComponentType<{ className?: string }>;
   disabled?: boolean;
@@ -185,6 +187,7 @@ interface AddRowProps {
  */
 export function AddRow({
   label,
+  sub,
   Icon = PlusIcon,
   disabled,
   danger,
@@ -202,7 +205,7 @@ export function AddRow({
       onClick={onClick}
     >
       <Icon className="icon" />
-      {label}
+      {sub === undefined ? label : whoLines(label, sub)}
     </button>
   );
 }
