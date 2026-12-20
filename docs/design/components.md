@@ -943,7 +943,7 @@ Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day
 
 | Spacing | Measured in the app |
 | --- | --- |
-| Day head | font-size 12px · letter-spacing 0.24px · color rgb(107, 90, 158) |
+| Day head | font-size 12px · letter-spacing normal · color rgb(107, 90, 158) |
 
 ### `DayGap`
 
