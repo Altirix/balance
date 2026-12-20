@@ -5,9 +5,9 @@ name: Mutation (changed lines)
 # mutation setup ends it after the checkout, and it counts as passed. It is not left out by a
 # `paths:` filter, because main's ruleset requires it (claude/reviews/required-checks.md) and a
 # required check that never starts blocks the merge. The whole of it runs before a release
-# (.github/workflows/release.yml). The changed lines run in three parallel parts, because a rewrite
-# changes whole files and one job could not mutate them within its time limit. The required check
-# is the last job, which passes only when every part passed.
+# (.github/workflows/release.yml). The changed lines run in five parallel parts, because a rewrite
+# changes whole files and one job could not mutate them within the pull request tier's 15 minutes.
+# The required check is the last job, which passes only when every part passed.
 
 on:
   pull_request:
@@ -22,11 +22,11 @@ concurrency:
 jobs:
   mutate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +55,7 @@ jobs:
         run: |
           {
             echo 'ranges<<RANGES_END'
-            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1 "${{ matrix.part }}/3"
+            pnpm --silent --filter @balance/tools-ci changed-mutants HEAD^1 "${{ matrix.part }}/5"
             echo 'RANGES_END'
           } >> "$GITHUB_OUTPUT"
 

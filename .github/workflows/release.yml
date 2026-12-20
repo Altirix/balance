@@ -28,6 +28,7 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.check.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
@@ -123,6 +124,7 @@ jobs:
   mutation-shards:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     outputs:
       shards: ${{ steps.read.outputs.shards }}
     steps:
@@ -146,7 +148,7 @@ jobs:
   mutation:
     needs: [version, mutation-shards]
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -184,6 +186,7 @@ jobs:
   lighthouse:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -226,6 +229,7 @@ jobs:
   images:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -294,6 +298,7 @@ jobs:
   secrets-history:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -317,6 +322,7 @@ jobs:
   links:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -339,6 +345,7 @@ jobs:
     needs: [version, ci, database, deploy-smoke, mutation, lighthouse, images, secrets-history]
     if: ${{ needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write # creates the tag and the release with its files
       id-token: write # signs the build provenance attestation (Sigstore)
@@ -399,6 +406,28 @@ jobs:
           if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
           gh release create "$TAG" "$@" assets/*
           gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
+
+  # Tier 3 of 3 (docs/guide/developer-guide.md, section 10): aim 30 minutes, limit 60, from the
+  # run's start to the release (the pictures pull request after it is not counted).
+  time:
+    needs: [release]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the run's start time
+      contents: read # the checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/tier-time.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Time against the aim
+        run: tools/ci/tier-time.sh Release 30 60
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # After a release, every design picture in docs/design (the app pictures used by the README and
   # the user guide, and the shared parts) is taken again from main. When a picture changed, a pull

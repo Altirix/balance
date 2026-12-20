@@ -1,0 +1,67 @@
+name: Dev CI
+
+# Tier 1 of 3 (docs/guide/developer-guide.md, section 10): under a minute, on every push to a work
+# branch, before any pull request. Only what the branch changed since main: format and lint of the
+# changed files, the typecheck from a cached build state, the unit tests that name or import a
+# changed file (tools/ci/src/dev-check.ts). `pnpm ci:dev` runs the same locally. Pull request CI
+# (ci.yml, tier 2) and the release (release.yml, tier 3) still run everything.
+on:
+  push:
+    branches-ignore: [main]
+  # Nightly on main, so every branch starts from a fresh typecheck cache (caches of main are shared).
+  schedule:
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    # Aim one minute; a run that needs three has a cold cache or a very wide change.
+    timeout-minutes: 3
+    permissions:
+      actions: read # the run's start time, for the tier's time check
+      contents: read # the checkout
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All commits, but file contents only for this one: enough to find the merge base with main
+          # and list the changed files, without downloading the history's files.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: ./.github/actions/setup
+
+      - name: Restore the typecheck cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/balance-dev
+          key: dev-tsc-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            dev-tsc-${{ github.ref_name }}-
+            dev-tsc-main-
+
+      - name: Changed files since main
+        run: pnpm ci:dev "$(git merge-base HEAD origin/main)"
+        env:
+          BALANCE_CHROMIUM: /usr/bin/google-chrome
+
+      - name: Save the typecheck cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/balance-dev
+          key: dev-tsc-${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Time against the aim
+        if: ${{ !cancelled() }}
+        run: tools/ci/tier-time.sh 'Dev CI' 1 3
+        env:
+          GH_TOKEN: ${{ github.token }}
