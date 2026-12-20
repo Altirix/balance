@@ -18,8 +18,8 @@ import {
 } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
 import { FieldRow } from '../../components/FieldRow';
-import { HandleLabel } from '../../components/HandleLabel';
-import { AddRow, Card, OpenRow, Row, Rows } from '../../components/Card';
+import { HandleLabel, HandleTile } from '../../components/HandleLabel';
+import { AddRow, List, OpenRow, PlainRows, Row, Rows } from '../../components/Card';
 import { Icon, WarningIcon, type IconProps } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
@@ -188,7 +188,7 @@ export function PaymentHandles(props: {
 
   return (
     <>
-      <Card id="handles-title" title={h.heading}>
+      <List id="handles-title" title={h.heading}>
         <Rows>
           {saved.map((x, i) =>
             fixed ? (
@@ -200,6 +200,7 @@ export function PaymentHandles(props: {
             ) : (
               <OpenRow
                 key={handleKey(x)}
+                lead={<HandleTile provider={x.provider} />}
                 label={<HandleLabel handle={x} />}
                 sub={<span translate="no">{shownValue(x)}</span>}
                 onClick={() => setEditing(i)}
@@ -213,7 +214,7 @@ export function PaymentHandles(props: {
             </li>
           )}
         </Rows>
-      </Card>
+      </List>
       {demo && !locked ? <DemoRefusal reason={t.demo.refused.paymentDetails} /> : null}
       <p className="field__hint">{locked ? t.account.member.other : h.hint}</p>
       {note === null ? null : (
@@ -296,17 +297,16 @@ function HandleSheet({ member, other, index, choices, onSave, onClose }: HandleS
       onClose={onClose}
     >
       {provider === null ? (
-        <div className="split-card">
-          <Rows>
-            {choices.map((p) => (
-              <OpenRow
-                key={p}
-                label={h.fields[p]}
-                onClick={() => setDraft((x) => ({ ...x, provider: p }))}
-              />
-            ))}
-          </Rows>
-        </div>
+        <PlainRows>
+          {choices.map((p) => (
+            <OpenRow
+              key={p}
+              lead={<HandleTile provider={p} />}
+              label={h.fields[p]}
+              onClick={() => setDraft((x) => ({ ...x, provider: p }))}
+            />
+          ))}
+        </PlainRows>
       ) : (
         <form
           ref={form}

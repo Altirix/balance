@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { drawShapes, Icon, UndoIcon } from './icons';
 import { LINE_ICONS, type LineIconKey } from './category-icons';
 import type { CategoryVisual } from './category-visual';
@@ -39,9 +40,23 @@ export function CategoryTile({
  * reads apart from the category tiles of expenses. Decorative.
  */
 export function PaymentTile() {
+  return <IconTile Icon={UndoIcon} />;
+}
+
+/**
+ * A round tile in the group tone with any icon, for a list row that has no category of its own
+ * (a preset). Decorative.
+ */
+export function IconTile({
+  Icon: Mark,
+  size = 'row',
+}: {
+  Icon: ComponentType<{ className?: string }>;
+  size?: TileSize;
+}) {
   return (
-    <span className="cat-tile" data-tone="group" data-size="row" aria-hidden="true">
-      <UndoIcon className="cat-tile__icon" />
+    <span className="cat-tile" data-tone="group" data-size={size} aria-hidden="true">
+      <Mark className="cat-tile__icon" />
     </span>
   );
 }

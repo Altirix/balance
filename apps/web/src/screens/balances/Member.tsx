@@ -1,7 +1,7 @@
 import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
-import { Card } from '../../components/Card';
+import { Card, List } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../components/money';
@@ -191,7 +191,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
   const shared = sharedExpenses(g.view, g.who.memberId, otherId);
   return (
     <>
-      <Card id="member-shared" title={m.sharedTitle(name, shared.length)}>
+      <List id="member-shared" title={m.sharedTitle(name, shared.length)}>
         {shared.length === 0 ? (
           <p className="empty-line">{m.noShared(name)}</p>
         ) : (
@@ -222,7 +222,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
             ))}
           </ul>
         )}
-      </Card>
+      </List>
       <p className="member-balance__note">{m.note}</p>
     </>
   );

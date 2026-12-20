@@ -4,7 +4,9 @@ import { Toast, useToast } from '../../components/Toast';
 import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
+import { AddRow, LinkRow, List, Rows } from '../../components/Card';
+import { IconTile } from '../../components/CategoryTile';
+import { BookmarkIcon } from '../../components/icons';
 import { livePresets, presetSummary, sortPresets } from '../../features/presets';
 import { t } from '../../i18n';
 
@@ -28,7 +30,7 @@ export function ListPage(props: {
     <section aria-labelledby="screen-title" className="stack">
       <PageHeader title={props.title} backTo="/more" />
 
-      <Card id={props.cardId} title={props.title}>
+      <List id={props.cardId} title={props.title}>
         <Rows label={props.listLabel}>
           {props.rows(ctx)}
           <li>
@@ -40,7 +42,7 @@ export function ListPage(props: {
             />
           </li>
         </Rows>
-      </Card>
+      </List>
       <p className="card-hint">{props.hint}</p>
       <Toast message={toast.message} onDone={toast.clear} />
     </section>
@@ -63,6 +65,7 @@ export function Presets() {
         sortPresets(livePresets(state)).map((preset) => (
           <LinkRow
             key={preset.id}
+            lead={<IconTile Icon={BookmarkIcon} />}
             to={`/more/presets/${preset.id}`}
             name={p.edit(preset.data.name)}
             label={preset.data.name}

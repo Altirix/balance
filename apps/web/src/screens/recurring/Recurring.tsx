@@ -9,6 +9,8 @@ import {
 } from '../../features/recurring';
 import { formatMonth, formatShortDate, formatWeekday } from '../../group/format';
 import { LinkRow } from '../../components/Card';
+import { CategoryTile } from '../../components/CategoryTile';
+import { categoryVisual } from '../../components/category-visual';
 import { ListPage } from '../presets/Presets';
 import { t } from '../../i18n';
 
@@ -32,6 +34,7 @@ export function Recurring() {
           return (
             <LinkRow
               key={bill.id}
+              lead={<CategoryTile visual={categoryVisual(ctx.state, bill.data.category_id)} />}
               to={`/more/recurring/${bill.id}`}
               label={bill.data.title}
               sub={<BillState state={ctx.state} bill={bill} summary={summary} today={today} />}

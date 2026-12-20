@@ -13,6 +13,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 (0 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card)
+- [List (plain rows)](#part-list)
 - [Text rows](#part-rows)
 - [Icon rows](#part-nav-rows)
 - [Tabs and Segments](#part-tabs)
@@ -50,7 +51,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 
 <a id="part-card"></a>
 
-A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).
+A section's name in mono caps above a rounded card, for something you fill in (a form), one thing and its facts (a code, an expense's details) or charts; a list of several things is a List. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).
 
 Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.section-label`, `.split-card`, `.empty-line`.
 
@@ -65,7 +66,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 42 files: components (4), screens/account (4), screens/balances (5), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members (2), screens/presets (3), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 38 files: components (4), screens/account (4), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -78,7 +79,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `SectionLabel`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/attachments, screens/categories (4), screens/expenses (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/attachments, screens/categories (4), screens/expenses (2), screens/pay.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -102,6 +103,52 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 - `styles/scan-desk.css` `.card-section`: Desktop scan: card label lines share one height so the three columns' cards start level.
 - `styles/scan-desk.css` `.section-label`: Same: every label line as tall as one with an action.
 
+## List (plain rows)
+
+<a id="part-list"></a>
+
+A list of several things of one kind (places to go, people, categories, presets, bills, ways to pay) under its section label: plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3). Every row starts with its icon, tile or avatar: `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan).
+
+Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/list.light.webp" width="300" alt="List (plain rows), light"></td><td><img src="parts/list.dark.webp" width="300" alt="List (plain rows), dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| List | margin-left -8px · padding-left 8px |
+| Add tile | width 36px · height 36px |
+
+### `List`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/account, screens/balances (3), screens/members, screens/pay, screens/presets.
+
+### `PlainRows`
+
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/members (2), screens/pay, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label?` | `string` |  |
+| `children` | `ReactNode` |  |
+
+### `IconTile`
+
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 3 files: screens/categories (2), screens/presets.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `Icon` | `ComponentType<{ className?: string }>` |  |
+| `size?` | `TileSize` |  |
+
+### `HandleTile`
+
+[components/HandleLabel.tsx](../../apps/web/src/components/HandleLabel.tsx). 2 files: screens/members, screens/pay.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `provider` | `PaymentProvider` |  |
+
 ## Text rows
 
 <a id="part-rows"></a>
@@ -123,7 +170,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -149,6 +196,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 | Prop | Type | |
 | --- | --- | --- |
+| `lead?` | `ReactNode` | The row's tile or icon before the label. |
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `to?` | `string` | A link to this path; without it the row is a button. |
@@ -165,6 +213,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | Prop | Type | |
 | --- | --- | --- |
 | `to` | `string` |  |
+| `lead?` | `ReactNode` | The row's tile or icon before the label. |
 | `label` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `value?` | `ReactNode` | The value on the right, before the ›. |
@@ -575,7 +624,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 12 files: components (3), screens/activity, screens/categories (5), screens/expenses (2), screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 14 files: components (4), screens/activity, screens/categories (5), screens/expenses (2), screens/recurring, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1260,7 +1309,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 10 files: components, screens/expenses (2), screens/members, screens/pay, screens/receipt-assign (3), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 7 files: components, screens/members, screens/pay, screens/receipt-assign (2), screens/scan (2).
 
 ## Whole-row link
 
