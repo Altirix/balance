@@ -16,7 +16,8 @@ import {
  * scan review): one table per rule, so a rule fixed here is fixed in every form.
  */
 
-const [ana, ben, cat] = [newId(), newId(), newId()].sort();
+// Sorted, so the odd cent of an equal split goes to Ana.
+const [ana = '', ben = '', cat = ''] = [newId(), newId(), newId()].sort();
 const ctx = { currency: 'EUR', groupMemberIds: [ana, ben] };
 const onePayer = newPayersDraft();
 const fields = { title: 'Dinner', date: '2026-12-20', payerId: ana, payers: onePayer };
