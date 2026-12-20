@@ -1533,14 +1533,14 @@ const BALANCES: Record<string, Reach> = {
     await search(page, 'is:payment');
   },
   payment: async (page) => {
-    // The Payments card on Balances opens the payment.
+    // A row of Payments on Balances opens the payment.
     await tab(page, 'Balances');
-    await page.getByRole('link', { name: /^Open Dan paid Chloe / }).click();
+    await page.getByRole('link', { name: /^Dan paid Chloe / }).click();
     await page.getByRole('heading', { level: 1, name: 'Payment' }).waitFor();
   },
   'payment-delete': async (page) => {
     await tab(page, 'Balances');
-    await page.getByRole('link', { name: /^Open Dan paid Chloe / }).click();
+    await page.getByRole('link', { name: /^Dan paid Chloe / }).click();
     await page.getByRole('button', { name: 'Delete payment' }).click();
     await page.getByRole('alertdialog', { name: 'Delete this payment?' }).waitFor();
   },

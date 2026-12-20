@@ -370,11 +370,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/balances/Recently.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/balances/SettleUp.tsx": {
     "no-restricted-imports": {
       "count": 1

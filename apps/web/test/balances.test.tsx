@@ -177,10 +177,8 @@ describe('balances screen', () => {
     expect(screen.queryByRole('link', { name: en.common.settleUp })).not.toBeInTheDocument();
   });
 
-  it('starts each balance and payment row with its member avatar, one tone per member', async () => {
-    await flat()
-      .settlement({ from: 'Chloe', to: 'Ana', amount: 1000, date: '2025-09-03' })
-      .save({ me: 'Ben' });
+  it('starts each balance row with its member avatar, one tone per member', async () => {
+    await flat().save({ me: 'Ben' });
     renderAt('/group');
     // The tone of the decorative avatar in the row that holds `text`.
     const toneIn = (scope: HTMLElement, text: RegExp) =>
@@ -196,9 +194,6 @@ describe('balances screen', () => {
       '1',
       '2',
     ]);
-    const payments = screen.getByRole('heading', { level: 2, name: en.common.payments });
-    // A payment shows who paid: Chloe's tone.
-    expect(toneIn(payments.closest('section')!, /Chloe paid Ana/)).toBe('2');
   });
 
   it('shows the latest expenses in the Recently card, not a loose line', async () => {
@@ -359,17 +354,17 @@ describe('payments', () => {
   const withPayment = () =>
     flat().settlement({ from: 'Ben', to: 'Ana', amount: 2500, date: '2025-09-03' });
 
-  it('lists settlements with who paid whom, amount and date', async () => {
+  it('lists payments on the home screen as the rows of the Expenses list', async () => {
     await withPayment().save({ me: 'Ben' });
     renderAt('/group');
-    const heading = await screen.findByRole('heading', { name: en.common.payments });
-    const section = heading.closest('section') as HTMLElement;
-    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£ 25.00'))).toBeInTheDocument();
+    const payments = await screen.findByRole('region', { name: en.common.payments });
+    const link = within(payments).getByRole('link', {
+      name: new RegExp(`^${s.paymentLine('Ben', 'Ana', '£.25\\.00')}, `),
+    });
+    expect(within(link).getByText(en.expenses.list.paymentTitle('Ben', 'Ana'))).toBeInTheDocument();
+    expect(within(link).getByText(en.expenses.list.paymentMeta.paid)).toBeInTheDocument();
     // A compact row: no photos, Edit or Delete here. They are on the payment.
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
-    expect(
-      within(section).getByText(formatShortDate('2025-09-03', dateInZone('Europe/London'))),
-    ).toBeInTheDocument();
+    expect(within(payments).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows payments in the Expenses list as mirrored rows that open the payment', async () => {
@@ -394,7 +389,9 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
-    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${line}, `) }),
+    );
     const field = await screen.findByLabelText(en.common.amount);
     expect(field).toHaveValue('25.00');
     await user.clear(field);
@@ -411,7 +408,10 @@ describe('payments', () => {
     });
     // The form's own summary line says the same words, so wait for the form to close first.
     await waitFor(() => expect(document.querySelector('.payment-detail')).toBeNull());
-    expect(await screen.findByText(s.paymentLine('Ben', 'Ana', '£ 30.00'))).toBeInTheDocument();
+    const moved = s.paymentLine('Ben', 'Ana', '£\u202f30.00');
+    expect(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${moved}, `) }),
+    ).toBeInTheDocument();
   });
 
   it('deletes a payment after a confirm', async () => {
@@ -419,7 +419,9 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
-    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${line}, `) }),
+    );
     await user.click(await screen.findByRole('button', { name: s.deletePayment }));
     const sheet = await screen.findByRole('alertdialog', { name: s.deleteTitle });
     expect(within(sheet).getByText(line.replace('\u202f', ' '))).toBeInTheDocument();
@@ -451,7 +453,9 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
-    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${line}, `) }),
+    );
     await screen.findByLabelText(en.common.amount);
     await pickFormDate('2025-09-01');
     await user.click(screen.getByRole('button', { name: en.expenses.form.saveChanges }));
@@ -469,7 +473,9 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
-    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${line}, `) }),
+    );
     await user.click(await screen.findByRole('button', { name: en.expenses.form.saveChanges }));
     await screen.findByRole('heading', { name: en.common.payments });
     expect(await outboxEvents()).toHaveLength(0);
@@ -480,7 +486,9 @@ describe('payments', () => {
     const user = userEvent.setup();
     renderAt('/group');
     const line = s.paymentLine('Ben', 'Ana', '£\u202f25.00');
-    await user.click(await screen.findByRole('link', { name: s.openPayment(line) }));
+    await user.click(
+      await screen.findByRole('link', { name: (name) => name.startsWith(`${line}, `) }),
+    );
     const field = await screen.findByLabelText(en.common.amount);
     await user.clear(field);
     await user.click(screen.getByRole('button', { name: en.expenses.form.saveChanges }));
@@ -503,7 +511,7 @@ describe('payments', () => {
       .save({ me: 'Ben' });
     const user = userEvent.setup();
     renderAt('/group');
-    await user.click(await screen.findByRole('link', { name: /^Open Ben paid Ana / }));
+    await user.click(await screen.findByRole('link', { name: /^Ben paid Ana / }));
     await screen.findByLabelText(en.common.amount);
     // Its rate is the one of its day, so the day is shown, not a button.
     expect(screen.queryByRole('button', { name: en.common.date })).not.toBeInTheDocument();
@@ -576,8 +584,11 @@ describe('payments list', () => {
     renderAt('/group');
     const heading = await screen.findByRole('heading', { name: en.common.payments });
     const section = heading.closest('section') as HTMLElement;
-    expect(within(section).getAllByRole('link', { name: /^Open/ })).toHaveLength(3);
-    expect(within(section).getByText(s.paymentLine('Ben', 'Ana', '£ 5.00'))).toBeInTheDocument();
+    expect(within(section).getAllByRole('link')).toHaveLength(3);
+    // The newest first: 5.00 on 5 Sep.
+    expect(within(section).getAllByRole('link')[0]).toHaveAccessibleName(
+      /^Ben paid Ana £\u202f5\.00, /,
+    );
     await user.click(screen.getByRole('link', { name: s.allPayments(5) }));
     // Expenses, searched for payments: every payment and no expense.
     await screen.findByRole('heading', { name: en.common.expenses, level: 1 });

@@ -30,7 +30,7 @@ import {
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { createStore, useOwned } from '../../state/store';
-import { PaymentDetail, PaymentList } from './Payments';
+import { PaymentDetail } from './Payments';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
 
@@ -40,7 +40,7 @@ const SHOWN_ROWS = 5;
 /** Transfers between others on the card before "and N more" (board BalancesSquare). */
 const OTHERS_SHOWN = 2;
 
-// The side column of a wide window and the Recently card, fetched with this screen so a move to
+// The side column of a wide window and the Recently and Payments lists, fetched with this screen so a move to
 // Balances draws them, not a gap where they come later. A failed fetch is tried again on draw.
 const desk = () => loadLazyCopy().then(() => import('./Desktop'));
 const DeskSide = partOnUse(async () => ({ default: (await desk()).DeskSide }));
@@ -59,7 +59,7 @@ Recently.preload().catch(() => undefined);
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
- * I stand, everyone's balance, my transfers, the Recently card and the payments. One payment
+ * I stand, everyone's balance, my transfers, then the latest expenses and payments. One payment
  * (`?payment=<id>`) opens from the query; all payments open in Expenses (`is:payment`).
  */
 export function GroupHome() {
@@ -165,7 +165,6 @@ function HomeBody({ g }: { g: GroupView }) {
       <Suspense fallback={null}>
         <Recently g={g} />
       </Suspense>
-      <PaymentList g={g} />
     </section>
   );
 }

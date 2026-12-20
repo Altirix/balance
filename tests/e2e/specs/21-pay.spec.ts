@@ -70,13 +70,13 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
 
   const expected = { Ana: 2200, Ben: -600, Chloe: -1600 };
   await expectBalances(b.page, expected);
-  await expect(b.page.getByText('Ben paid Ana £ 10.00')).toBeVisible();
+  await expect(b.page.getByRole('link', { name: /^Ben paid Ana £.10\.00, / })).toBeVisible();
 
   // The other phone shows the same balances.
   await syncByReload(a.page);
   await openTab(a.page, 'Balances');
   await expectBalances(a.page, expected);
-  await expect(a.page.getByText('Ben paid Ana £ 10.00')).toBeVisible();
+  await expect(a.page.getByRole('link', { name: /^Ben paid Ana £.10\.00, / })).toBeVisible();
 
   // Ben edits the details of Ana. The form warns and asks to confirm before it saves (T2).
   await openTab(b.page, 'More');

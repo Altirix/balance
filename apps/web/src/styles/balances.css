@@ -1,7 +1,6 @@
 /* Balances, member and payments screens. Settle up and Pay add styles/settle-up.css. */
 
 /* Shared parts: lists without bullets, surface cards, soft accent cards, money in mono. */
-.payment-list,
 .shared-list {
   display: grid;
   /* One column no wider than the card: a long name is cut, not pushed past the screen. */
@@ -48,39 +47,6 @@
 }
 .member-transfers {
   margin-top: var(--space-5);
-}
-
-/* Payments: compact rows that open the payment. */
-.payment-list > li + li {
-  border-top: 1px solid var(--color-border);
-}
-/* Whole-row links (reach-row.css). */
-.payment-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 20px;
-  align-items: center;
-  gap: 0 var(--space-3);
-  min-height: 54px;
-  padding-block: var(--space-2);
-}
-.payment-row__avatar {
-  grid-row: 1 / span 2;
-}
-.payment-row__line {
-  grid-column: 2;
-  overflow-wrap: break-word;
-}
-.payment-row__date {
-  grid-column: 2;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-.payment-row__chevron {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  width: 20px;
-  height: 20px;
-  color: var(--color-text-muted);
 }
 
 /* Member screen (D46): one member's balance, transfers, and the expenses we share. */
