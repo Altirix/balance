@@ -11,7 +11,10 @@ import type { BrowserContext, Page } from '@playwright/test';
  * - doubles up: two different pictures of one part show at once, one over the other;
  * - flickers: a part that did not change fades out and in anyway (the page beside a panel);
  * - jumps: a picture moves up or down as it comes in;
- * - fills in late: a screen moves in before its content is there, and the content pops in after.
+ * - fills in late: a screen moves in before its content is there, and the content pops in after;
+ * - out of order: every move runs leave, then move, then enter (styles/motion.css). A part comes
+ *   in while another is still going, or a part slides while another is still going or before
+ *   the new one comes in (a panel closing over the list that already slides back).
  *
  * Sampling the paused animations reads the stylesheet's timing, not the machine's speed, so the
  * result is the same on every run.
@@ -19,6 +22,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 
 interface Part {
   text: string;
+  /** Where the part sat on the page. */
+  left: number;
   width: number;
   height: number;
 }
@@ -29,6 +34,8 @@ interface Sample {
   /** Offset of the picture, in pixels. */
   x: number;
   y: number;
+  /** Width of a part's group (the box both its pictures sit in). */
+  w?: number;
 }
 
 export interface RecordedMove {
@@ -40,7 +47,8 @@ export interface RecordedMove {
   new: Record<string, Part> | null;
   /** The new parts' text a moment after the move ended. */
   later: Record<string, string> | null;
-  /** Each step: per `old:name` / `new:name`, what the picture showed. */
+  /** Each step: per `old:name` / `new:name`, what the picture showed; per `group:name`, where
+   * the part's box was. */
   samples: Record<string, Sample>[];
   skipped: boolean;
 }
@@ -72,7 +80,10 @@ function recorder(settleMs: number): void {
     Object.fromEntries(
       [...parts].map(([name, element]) => {
         const box = element.getBoundingClientRect();
-        return [name, { text: textOf(element), width: box.width, height: box.height }];
+        return [
+          name,
+          { text: textOf(element), left: box.left, width: box.width, height: box.height },
+        ];
       }),
     );
 
@@ -89,8 +100,14 @@ function recorder(settleMs: number): void {
     const names = new Set([...Object.keys(move.old), ...Object.keys(move.new ?? {})]);
     for (let t = 0; t <= end; t += 10) {
       for (const animation of animations) animation.currentTime = t;
-      const row: Record<string, { o: number; x: number; y: number }> = {};
+      const row: Record<string, { o: number; x: number; y: number; w?: number }> = {};
       for (const name of names) {
+        const group = getComputedStyle(
+          document.documentElement,
+          `::view-transition-group(${name})`,
+        );
+        const at = new DOMMatrix(group.transform === 'none' ? undefined : group.transform);
+        row[`group:${name}`] = { o: 1, x: at.m41, y: at.m42, w: parseFloat(group.width) || 0 };
         for (const side of ['old', 'new']) {
           const style = getComputedStyle(
             document.documentElement,
@@ -220,15 +237,14 @@ export function glitchesOf(move: RecordedMove): string[] {
     } else {
       const both = Math.max(
         ...pictures.map((p) =>
-          p.old !== undefined && p.new !== undefined && Math.abs(p.old.x - p.new.x) < 40
-            ? Math.min(p.old.o, p.new.o)
-            : 0,
+          p.old !== undefined && p.new !== undefined ? Math.min(p.old.o, p.new.o) : 0,
         ),
       );
       if (both > 0.2)
         found.add(`${at}: ${name} doubles up, old and new at once (${both.toFixed(2)})`);
     }
   }
+  for (const glitch of orderOf(move, at)) found.add(glitch);
   for (const [name, part] of Object.entries(move.new)) {
     if (name === 'root') continue;
     const later = move.later?.[name];
@@ -236,6 +252,64 @@ export function glitchesOf(move: RecordedMove): string[] {
       found.add(
         `${at}: ${name} fills in after it moved in (${part.text.length} then ${later.length} characters)`,
       );
+    }
+  }
+  return [...found];
+}
+
+/** A picture shows when it is drawn at more than this opacity. */
+const SHOWS = 0.05;
+
+/**
+ * Leave, then move, then enter: no part comes in while another still goes, and no part slides
+ * while another still goes or after one has started to come in.
+ */
+function orderOf(move: RecordedMove, at: string): string[] {
+  const fresh = move.new ?? {};
+  const names = [...new Set([...Object.keys(move.old), ...Object.keys(fresh)])].filter(
+    (name) => name !== 'root' || move.kind === 'page',
+  );
+  // A part that shows the same before and after neither goes nor comes: it stays (and may move,
+  // or take a new width).
+  const changes = names.filter((name) => move.old[name]?.text !== fresh[name]?.text);
+  const found = new Set<string>();
+  let last: Record<string, Sample> | undefined;
+  for (const row of move.samples) {
+    // A part with no old (or new) picture has none to show: its pseudo-element reads as default.
+    const going = changes.filter(
+      (name) => move.old[name] !== undefined && (row[`old:${name}`]?.o ?? 0) > SHOWS,
+    );
+    const coming = changes.filter(
+      (name) => fresh[name] !== undefined && (row[`new:${name}`]?.o ?? 0) > SHOWS,
+    );
+    const moving = names.filter((name) => {
+      const now = row[`group:${name}`];
+      const then = last?.[`group:${name}`];
+      return (
+        now !== undefined &&
+        then !== undefined &&
+        (Math.abs(now.x - then.x) > 0.5 ||
+          Math.abs(now.y - then.y) > 0.5 ||
+          Math.abs((now.w ?? 0) - (then.w ?? 0)) > 0.5)
+      );
+    });
+    last = row;
+    for (const comes of coming) {
+      for (const goes of going) {
+        if (goes !== comes) found.add(`${at}: ${comes} comes in before ${goes} has gone`);
+      }
+      for (const moves of moving) found.add(`${at}: ${comes} comes in while ${moves} still moves`);
+    }
+    // A part that stays but sits elsewhere after the move must hold its old place while
+    // anything still goes (an instant jump shows no motion between two steps).
+    const ahead = names.filter((name) => {
+      const before = move.old[name];
+      const box = row[`group:${name}`];
+      if (before === undefined || fresh[name] === undefined || box === undefined) return false;
+      return Math.abs((box.w ?? 0) - before.width) > 2 || Math.abs(box.x - before.left) > 2;
+    });
+    for (const moves of new Set([...moving, ...ahead])) {
+      for (const goes of going) found.add(`${at}: ${moves} moves before ${goes} has gone`);
     }
   }
   return [...found];

@@ -7,7 +7,7 @@ import {
   type RouteObject,
   type RouterOptions,
 } from '../src/app/router';
-import { swapContent, swapSide } from '../src/app/screen-move';
+import { stepsOf, swapContent, swapSide } from '../src/app/screen-move';
 import { useLiveQuery } from '../src/db/live';
 import { toggleTheme } from '../src/features/theme/theme';
 
@@ -251,5 +251,36 @@ describe('moving between screens', () => {
     await expect.poll(() => moves.length).toBe(1);
     expect(moves[0]?.direction).toBe('theme');
     expect(document.documentElement.dataset['theme']).not.toBe(before);
+  });
+});
+
+describe('the steps of a move on a wide window (leave, then move, then enter)', () => {
+  const list = 'Groceries 42.10 Pizza night 18.00';
+  const alone = { panel: false, left: 320, width: 640, text: list };
+  const besidePanel = { panel: true, left: 160, width: 560, text: list };
+
+  it('slides the page aside, with nothing to wait for, when a panel opens', () => {
+    expect(stepsOf(alone, besidePanel)).toEqual({ stays: true, shift: true, adds: true });
+  });
+
+  it('slides the page back only after the closing panel has gone', () => {
+    expect(stepsOf(besidePanel, alone)).toEqual({ stays: true, shift: true, adds: false });
+  });
+
+  it('keeps the page still when one panel replaces another of the same width', () => {
+    expect(stepsOf(besidePanel, { ...besidePanel })).toEqual({
+      stays: true,
+      shift: false,
+      adds: false,
+    });
+  });
+
+  it('lets a page that shows something else go and come instead of moving', () => {
+    const balances = { panel: false, left: 160, width: 560, text: 'Balances Ana owes 12.00' };
+    expect(stepsOf(alone, balances)).toEqual({ stays: false, shift: false, adds: false });
+  });
+
+  it('has no page to move on a phone', () => {
+    expect(stepsOf(null, null)).toEqual({ stays: false, shift: false, adds: false });
   });
 });
