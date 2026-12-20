@@ -27,17 +27,8 @@
   font-family: var(--font-mono);
 }
 
-.delete-sheet__meta {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 .delete-sheet__amount {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-body);
-  font-weight: 600;
 }
 
 .delete-sheet__body {

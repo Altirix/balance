@@ -143,7 +143,7 @@ function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pai
             action={
               <button
                 type="button"
-                className="settle__position"
+                className="text-meta settle__position"
                 aria-label={s.positionLabel(position)}
                 onClick={() => setPicking(startPick(view, ids, meId, pair))}
               >
@@ -338,10 +338,7 @@ function After({
         {people.map(([id, after]) => (
           <li key={id} className="settle-after__person">
             <span className="settle-after__name">{view.nameOf(id)}</span>
-            <del
-              className="settle-after__before"
-              aria-label={s.before(money(view.balances.get(id) ?? 0))}
-            >
+            <del className="text-meta" aria-label={s.before(money(view.balances.get(id) ?? 0))}>
               {money(view.balances.get(id) ?? 0)}
             </del>
             <span className="settle-after__after" data-sign={Math.sign(after)}>
@@ -350,7 +347,7 @@ function After({
           </li>
         ))}
       </ul>
-      <p className="settle-after__left">{s.transfersLeft(preview.remaining.length)}</p>
+      <p className="text-meta settle-after__left">{s.transfersLeft(preview.remaining.length)}</p>
       {preview.remaining.length > 0 ? (
         <ul className="settle-after__transfers">
           {preview.remaining.map((x) => (
@@ -533,7 +530,7 @@ function SettlePick(props: {
   const text = (main: ReactNode, sub: ReactNode, id?: string) => (
     <span className="settle-pick__text">
       <span id={id}>{main}</span>
-      {sub === null ? null : <span className="settle-pick__sub">{sub}</span>}
+      {sub === null ? null : <span className="text-fine">{sub}</span>}
     </span>
   );
   return (

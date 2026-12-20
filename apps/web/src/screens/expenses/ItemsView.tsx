@@ -180,7 +180,7 @@ export function ItemsView(props: ItemsViewProps) {
         title={c.title}
         backLabel={t.common.back}
         onBack={done}
-        action={<span className="items-view__count">{c.count(items.lines.length)}</span>}
+        action={<span className="text-meta items-view__count">{c.count(items.lines.length)}</span>}
       />
       <DeskFrame
         desk={desk}
@@ -213,7 +213,7 @@ function ItemsFooter(props: {
   const c = t.sheets.items;
   return (
     <div className="form-actions">
-      <p role="status" aria-label={c.summary} className="form-actions__summary">
+      <p role="status" aria-label={c.summary} className="text-meta form-actions__summary">
         {props.whose} <strong>{formatAmount(props.mine, props.currency)}</strong>
         <GapText gap={props.gap} currency={props.currency} />
       </p>
@@ -473,7 +473,7 @@ interface Person {
 function ItemsSum(props: { sum: number; gap: ItemsGap; total: number | null; currency: string }) {
   const c = t.sheets.items;
   return (
-    <p className="items-view__sum">
+    <p className="text-meta items-view__sum">
       <span className={props.gap.kind === 'over' ? 'items-view__over' : undefined}>
         {formatAmount(props.sum, props.currency)}
       </span>
@@ -498,7 +498,7 @@ function People(props: {
   const c = t.sheets.items;
   return (
     <>
-      <p id="items-view-choosing" className="items-view__choosing">
+      <p id="items-view-choosing" className="text-meta items-view__choosing">
         {c.choosing}
       </p>
       <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">

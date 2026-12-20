@@ -47,7 +47,7 @@ export function DeskSide({ g, children }: { g: GroupView; children: ReactNode })
         <dl className="group-card__stats">
           {stats.map(([label, value]) => (
             <div key={label}>
-              <dt>{label}</dt>
+              <dt className="text-meta">{label}</dt>
               <dd>{value}</dd>
             </div>
           ))}

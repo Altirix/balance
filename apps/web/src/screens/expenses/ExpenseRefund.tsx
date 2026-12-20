@@ -253,7 +253,7 @@ function DefaultReceivers({ preview, state, money, onChange }: DefaultReceiversP
       <Rows>
         {preview.map((line) => (
           <Row key={line.member_id} label={memberName(state, line.member_id)}>
-            <span className="split-line__amount">{money(-line.amount)}</span>
+            <span className="text-amount split-line__amount">{money(-line.amount)}</span>
           </Row>
         ))}
       </Rows>

@@ -69,7 +69,7 @@ export function ItemsCard(props: ItemsCardProps) {
                   <span className="split-line__sub">{extras ? c.withExtras(count) : count}</span>
                 )}
               </span>
-              <span className="split-line__amount">
+              <span className="text-amount split-line__amount">
                 {amount === undefined ? '–' : formatAmount(amount, currency)}
               </span>
             </li>

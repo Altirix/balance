@@ -765,7 +765,7 @@ function FooterPart() {
       <State name="Summary line and the action">
         <div className="parts__frame">
           <div className="form-actions">
-            <p className="form-actions__summary">Split equally between 3 people</p>
+            <p className="text-meta form-actions__summary">Split equally between 3 people</p>
             <button type="button" className="button button--block">
               Save expense
             </button>
@@ -973,7 +973,7 @@ function PanelPart() {
     <Part id="panel" title="Panel: Panel">
       <State name="Default: a heading and content that is not rows">
         <Panel as="section" aria-label="Totals">
-          <h3 className="section-label">Totals</h3>
+          <h3 className="text-meta text-caps section-label">Totals</h3>
           <p className="parts__panel-text">Ana 12.40 · Ben 8.10 · Cleo 4.00</p>
         </Panel>
       </State>
@@ -1122,7 +1122,7 @@ function ProgressPart() {
         <ProgressBar label="Making the new group" status="Making the new group." />
       </State>
       <State name="Thin, beside text (the reader download)">
-        <div className="scan__reader">
+        <div className="text-meta scan__reader">
           <ProgressBar
             label="Reader 13 of 21 MB"
             value={62}

@@ -164,7 +164,7 @@ function ReaderLine({ reader, online }: { reader: ReaderState; online: boolean }
     const total = readerDownloadMb();
     const done = Math.floor(download.share * total);
     return (
-      <div className="scan__reader" data-testid="scan-reader-state">
+      <div className="text-meta scan__reader" data-testid="scan-reader-state">
         <ProgressBar
           label={c.readerProgress(done, total)}
           value={Math.round(download.share * 100)}

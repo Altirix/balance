@@ -68,7 +68,7 @@ function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolea
   const { groups, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
-      <h1 id="screen-title" className="landing__eyebrow landing-groups__count">
+      <h1 id="screen-title" className="text-meta landing__eyebrow landing-groups__count">
         {s.yourGroups(groups.length)}
       </h1>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
@@ -115,7 +115,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
       </span>
       <span className="landing-group__text">
         <span className="landing-group__name">{group.name}</span>
-        <span className="landing-group__meta">
+        <span className="text-meta landing-group__meta">
           {when === null || when === '' ? people : s.rowMeta(people, when)}
         </span>
       </span>
@@ -129,7 +129,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
               ? formatAmount(0, group.currency)
               : formatSigned(group.amount, group.currency)}
           </span>
-          <span className="landing-group__state">
+          <span className="text-meta landing-group__state">
             {group.direction === 'owes'
               ? s.youOwe
               : group.direction === 'owed'
@@ -155,7 +155,7 @@ function FirstVisit(props: { closed: boolean; demo: boolean; wide: boolean }) {
     return (
       <div className="landing-first landing-first--wide">
         <div className="landing-first__main">
-          <p className="landing__eyebrow">{s.eyebrow}</p>
+          <p className="text-meta landing__eyebrow">{s.eyebrow}</p>
           <Title />
           <p className="landing__lead">{s.valueStatement}</p>
           <div className="landing-first__actions">
@@ -197,7 +197,7 @@ function Points() {
     <ul className="landing__points" aria-label={s.pointsLabel}>
       {s.points.map((point, i) => (
         <li key={point} className="landing__point">
-          <span className="landing__number" aria-hidden="true">
+          <span className="text-meta landing__number" aria-hidden="true">
             {number(i)}
           </span>
           <span className="landing__point-text">{point}</span>
@@ -243,7 +243,7 @@ function HowItWorks() {
       <ol className="landing-how__steps">
         {steps.map((step, i) => (
           <li key={step.title} className="landing-how__step">
-            <span className="landing__number" aria-hidden="true">
+            <span className="text-meta landing__number" aria-hidden="true">
               {number(i)}
             </span>
             <div>
@@ -264,7 +264,7 @@ function Example() {
       <div className="landing-example__card">
         <p className="landing-example__head">
           <span className="landing-example__name">{s.exampleName}</span>
-          <span className="landing-example__tag">{s.exampleTag}</span>
+          <span className="text-meta">{s.exampleTag}</span>
         </p>
         <ul className="landing-example__rows">
           {s.example.map((m) => (
@@ -279,7 +279,7 @@ function Example() {
             </li>
           ))}
         </ul>
-        <p className="landing-example__foot">{s.exampleFoot}</p>
+        <p className="text-meta landing-example__foot">{s.exampleFoot}</p>
       </div>
       <div className="landing-example__demo">
         <TryDemo />

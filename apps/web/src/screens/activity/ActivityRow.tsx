@@ -257,7 +257,7 @@ function Lead({ entry, avatar }: { entry: ActivityEntry; avatar: RowAvatar }) {
 function MetaLine({ entry, timeZone }: { entry: ActivityEntry; timeZone: string }) {
   const preview = entry.preview;
   return (
-    <p className="activity-row__meta">
+    <p className="text-meta activity-row__meta">
       {preview === null ? null : (
         <>
           <span className="sr-only">{a.meta.previewLabel(preview.from, preview.to)}</span>

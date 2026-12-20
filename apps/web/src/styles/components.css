@@ -508,9 +508,6 @@ a.app-brand:hover {
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   font-weight: 500;
 }
 
@@ -705,9 +702,6 @@ a.more__row--danger[aria-current='true'] {
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--color-sunken);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   line-height: var(--leading-none);
   white-space: nowrap;
 }
@@ -1192,9 +1186,6 @@ details[open] > summary::after {
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-2);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 .day-gap::before,

@@ -158,7 +158,7 @@ export function DropdownList<T extends string>(
           aria-label={group.label === '' ? undefined : group.label}
         >
           {group.label === '' ? null : (
-            <p className="dropdown__title" aria-hidden="true">
+            <p className="text-fine text-caps dropdown__title" aria-hidden="true">
               {group.label}
             </p>
           )}

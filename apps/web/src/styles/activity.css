@@ -124,9 +124,6 @@
 
 .activity-row__meta {
   margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 

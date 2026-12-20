@@ -203,7 +203,7 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
             {c.changeNotSaved}
           </p>
         ) : (
-          <p id="save-summary" className="form-actions__summary">
+          <p id="save-summary" className="text-meta form-actions__summary">
             {line}
           </p>
         )}

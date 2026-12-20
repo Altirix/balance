@@ -182,7 +182,7 @@ function PaidOf(props: PayersCardProps & { evaluation: PayersEvaluation }) {
     <span
       id="expense-payers-status"
       role="status"
-      className={ok ? 'payers-card__paid' : 'payers-card__paid payers-card__paid--off'}
+      className={ok ? 'text-meta' : 'text-meta payers-card__paid--off'}
     >
       {t.expenses.form.payers.cardTotal(
         formatAmount(evaluation.paid, currency),
@@ -268,7 +268,9 @@ function OnePayer(props: PayersCardProps & { id: string }) {
       </Dropdown>
       <span
         className={
-          props.total === null ? 'payer-one__amount payer-one__amount--none' : 'payer-one__amount'
+          props.total === null
+            ? 'text-amount payer-one__amount payer-one__amount--none'
+            : 'text-amount payer-one__amount'
         }
         aria-hidden="true"
       >

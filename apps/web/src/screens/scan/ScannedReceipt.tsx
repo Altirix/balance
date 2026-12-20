@@ -64,7 +64,7 @@ function UseFooter(props: ScannedReceiptProps & { total: number }) {
   return (
     <div className="form-actions">
       {props.totalCheck ?? (
-        <p role="status" className="form-actions__summary">
+        <p role="status" className="text-meta form-actions__summary">
           {s.footer} <strong>{money(props.total)}</strong>
           {props.printedTotal === null ? null : (
             <>
@@ -113,7 +113,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         titleFocusable
         backLabel={t.common.back}
         onBack={back}
-        action={<span className="items-view__count">{s.count(items.lines.length)}</span>}
+        action={<span className="text-meta items-view__count">{s.count(items.lines.length)}</span>}
       />
       {props.receipt}
       <Card

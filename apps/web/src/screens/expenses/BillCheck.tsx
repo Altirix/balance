@@ -314,8 +314,8 @@ function LinesCard(props: {
               <span
                 className={
                   line.kind === 'credit'
-                    ? 'split-line__amount bill-check__credit'
-                    : 'split-line__amount'
+                    ? 'text-amount split-line__amount bill-check__credit'
+                    : 'text-amount split-line__amount'
                 }
               >
                 {props.money(line.kind === 'credit' ? -line.amount : line.amount)}
@@ -357,7 +357,7 @@ function ChangesCard(props: {
         ) : (
           runs.map((r) => (
             <Row key={r.run.id} label={props.day(r.run.date)} sub={runMeta(r, props.money)}>
-              <span className="split-line__amount">
+              <span className="text-amount split-line__amount">
                 <s className="bill-check__was">
                   {r.run.estimate ? '≈' : ''}
                   {props.money(r.run.amount)}
@@ -389,7 +389,7 @@ function PaidCard(props: {
             label={p.amount < 0 ? s.refund : s.payment}
             sub={p.on === null ? undefined : props.day(p.on)}
           >
-            <span className="split-line__amount">{props.money(p.amount)}</span>
+            <span className="text-amount split-line__amount">{props.money(p.amount)}</span>
           </Row>
         ))}
       </Rows>

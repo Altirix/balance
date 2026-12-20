@@ -69,9 +69,6 @@
   height: 32px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-lg);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 .settle__position:hover {
   background: var(--color-sunken);
@@ -159,11 +156,6 @@
 .settle-after__name {
   flex: 1;
 }
-.settle-after__before {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
 .settle-after__after {
   min-width: 84px;
   text-align: end;
@@ -172,9 +164,6 @@
   margin: var(--space-3) 0 var(--space-1);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 .settle-after__transfer,
 .settled-last__row {
@@ -283,11 +272,6 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-}
-.settle-pick__sub {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
 }
 .settle-pick__pair {
   display: grid;

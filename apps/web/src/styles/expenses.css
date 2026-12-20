@@ -104,9 +104,6 @@
 
 .expense-row__meta {
   overflow: hidden;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -127,13 +124,6 @@
 /* An open receipt: "4 items to assign" in the accent (gap 65). */
 .expense-row__meta[data-assign='true'] {
   color: var(--color-accent-text);
-}
-
-/* Under the amount: the group amount, or the refund state (gaps 62, 63). */
-.expense-row__under {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
 }
 
 /* The expenses list: month groups with a sticky head, search and filters. Changes waiting to

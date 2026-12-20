@@ -135,7 +135,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
                 <span className="filter-sheet__label">{o.name}</span>
                 {o.sub ? <span className="filter-sheet__sub">{o.sub}</span> : null}
               </span>
-              <span className="filter-sheet__n" aria-hidden="true">
+              <span className="text-meta" aria-hidden="true">
                 {count}
               </span>
               <span className="filter-sheet__box" aria-hidden="true">
@@ -247,7 +247,7 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
         onTap={(day) => setPick(tapDay(pick, day))}
         note={
           outside.startsBefore === null && outside.endsAfter === null ? null : (
-            <p className="date-sheet__outside">
+            <p className="text-fine date-sheet__outside">
               <span>{outside.startsBefore ? d.startsOn(longDay(outside.startsBefore)) : ''}</span>
               <span>{outside.endsAfter ? d.endsOn(longDay(outside.endsAfter)) : ''}</span>
             </p>
@@ -316,11 +316,7 @@ function Foot(props: {
               <code className="filter-sheet__readback-op">{props.operator}</code>
             )}
           </span>
-          <span
-            className={
-              none ? 'filter-sheet__count filter-sheet__count--none' : 'filter-sheet__count'
-            }
-          >
+          <span className={none ? 'text-meta filter-sheet__count--none' : 'text-meta'}>
             {none ? d.noExpenses : s.count(props.total)}
           </span>
         </div>

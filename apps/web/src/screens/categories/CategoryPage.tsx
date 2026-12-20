@@ -178,7 +178,9 @@ function CategoryDetail({
         <CategoryTile visual={categoryVisual(state, id)} size="hero" />
         <span className="cat-page__text">
           <span className="cat-page__title">{name}</span>
-          <span className="cat-page__meta">{own ? p.yoursLine(shown) : p.builtInLine(shown)}</span>
+          <span className="text-meta cat-page__meta">
+            {own ? p.yoursLine(shown) : p.builtInLine(shown)}
+          </span>
         </span>
       </div>
 

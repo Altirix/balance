@@ -53,9 +53,6 @@ html:has(.app-shell--sheet .form-actions) {
 /* One line above the main action: the total and the split, or what the action records. */
 .form-actions__summary {
   margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   text-align: center;
 }
 
