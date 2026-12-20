@@ -14,9 +14,7 @@ import {
   computeShares,
   deriveReceiptShares,
   isOpenReceipt,
-  itemAssignmentIssue,
   itemSplitPreview,
-  openReceiptError,
   project,
   receiptComputedTotal,
   validateExpenseInvariants,
@@ -109,14 +107,11 @@ function inputsOf(draft: ReceiptDraft): ItemSplitInputs {
   };
 }
 
-/** A savable draft: every line assigned, no member below 0, receipt rules hold. */
-const savableDraft = anyDraft.filter((d) => {
-  const inputs = inputsOf(d);
-  return (
-    itemAssignmentIssue(inputs) === null &&
-    openReceiptError(receiptComputedTotal(d), inputs) === null
-  );
-});
+/**
+ * A savable draft: the app's own save check (`saveError` of the live preview) passes. That
+ * includes a total above 0, which a discount as big as the items breaks.
+ */
+const savableDraft = anyDraft.filter((d) => itemSplitPreview(inputsOf(d)).saveError === null);
 
 /** True when |part - total * w / W| < 1, in exact integers. */
 function withinOneUnit(part: number, total: number, w: number, sumW: number): boolean {
