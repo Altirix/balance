@@ -262,9 +262,8 @@ describe('step 4, the preview', () => {
     await screen.findByRole('heading', { name: s.members.title });
     await nextToChecks();
     await screen.findByRole('heading', { name: s.preview.countsTitle });
-    await screen
-      .findByText(/Matches|Differs|No total/, undefined, { timeout: 3000 })
-      .catch(() => {});
+    // The rows of the totals check are drawn: the asserts below look at real content.
+    expect(await screen.findAllByText(/Matches|Differs|No total/)).not.toEqual([]);
     expect(document.querySelector('img, script, iframe')).toBeNull();
     expect(document.querySelector('[style]')).toBeNull();
   });

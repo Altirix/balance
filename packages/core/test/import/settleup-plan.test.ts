@@ -126,7 +126,10 @@ describe('planSettleUpImport with the sample files', () => {
       [ben, cleo, 400],
       [cleo, ben, 200],
     ]);
-    expect(settlements(plan).every((s) => s.method === 'manual' && s.note === null)).toBe(true);
+    const made = settlements(plan);
+    expect(made.map(({ method, note }) => ({ method, note }))).toEqual(
+      made.map(() => ({ method: 'manual', note: null })),
+    );
     importSettleUp(plan, new Map([['GBP', [200, -100, -100]]]));
   });
 

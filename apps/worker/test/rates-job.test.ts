@@ -192,7 +192,8 @@ describe('rate job', () => {
     await job(noRange, 5).run(new Date('2026-12-04T09:00:00Z')); // 11-29 (Sun) .. 12-04
     const first = calls.filter((c) => c.startsWith('day:')).length;
     expect(first).toBeGreaterThan(0);
-    expect(calls.some((c) => c === 'day:2026-11-29' || c === 'day:2026-12-05')).toBe(false);
+    expect(calls).not.toContain('day:2026-11-29');
+    expect(calls).not.toContain('day:2026-12-05');
     calls.length = 0;
     await job(noRange, 5).run(new Date('2026-12-04T09:00:00Z'));
     // Stored weekdays are not fetched again.

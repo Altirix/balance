@@ -63,6 +63,7 @@ function change(
 
 beforeEach(resetAll);
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -146,6 +147,33 @@ describe('history from before the members joined', () => {
     expect(firstJoin(state, w.ben)).toBe('2024-02-01');
     const imported = Object.values(state.expenses).filter((e) => e.batchId === plan.batchId);
     expect(imported.flatMap((e) => inactiveMembersIn(state, e.data))).toEqual([]);
+  });
+
+  it('reports a join date it could not save, and the import stands', async () => {
+    const w = await seedWorld();
+    network(w);
+    const plan = await planOf(w, OLD_HISTORY);
+    const reported = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    // IndexedDB fails to store the join date changes (the browser storage is the edge).
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['put']>
+    ) {
+      if (this.name === 'outbox' && JSON.stringify(args[0]).includes('member.period_changed')) {
+        throw new DOMException('The write failed.', 'UnknownError');
+      }
+      return put.apply(this, args);
+    });
+
+    const result = await startImport(plan);
+
+    expect(result.outcome).toBe('done');
+    expect(reported.mock.calls.map(([error]) => (error as Error).name)).toEqual([
+      'UnknownError',
+      'UnknownError',
+    ]);
+    expect(firstJoin(await loadState(w.groupId), w.ana)).toBe('2025-09-01');
   });
 
   it('sends the new join dates to the group on the next sync, outside the import batch', async () => {

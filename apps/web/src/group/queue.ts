@@ -11,7 +11,7 @@ import { getDb, type BalanceDb } from '../db/store';
 import { saveEvent } from '../features/expenses/save';
 import { loadState } from './local';
 
-class EventRejectedError extends Error {}
+export class EventRejectedError extends Error {}
 
 export interface Who {
   groupId: string;

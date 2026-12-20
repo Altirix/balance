@@ -19,6 +19,23 @@ import {
   type World,
 } from './support';
 
+/**
+ * Waits until `check` passes without moving the fake clock. `vi.waitFor` advances fake time by its
+ * interval on every poll, so on a busy runner it could push the clock past the next retry and
+ * break the delay measured below. Real `setImmediate` turns let IndexedDB and the engine settle.
+ */
+async function settled(check: () => void): Promise<void> {
+  for (let turn = 0; ; turn++) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (turn >= 5000) throw error;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+}
+
 describe('backoffDelay', () => {
   it('doubles from the base, caps, and keeps jitter within half of each step', () => {
     expect(backoffDelay(1, () => 0)).toBe(500);
@@ -78,28 +95,21 @@ describe('engine retry timing (fake timers)', () => {
     expect(attempts).toBe(1);
     for (let failure = 1; failure < MAX_AUTO_RETRIES; failure++) {
       const delay = backoffDelay(failure, () => 0.5);
-      // `vi.waitFor` moves fake time a little while it polls, so measure what is left.
       const left = (engine.status.get().nextRetryAt ?? 0) - Date.now();
-      expect(left).toBeGreaterThan(delay - 100);
-      expect(left).toBeLessThanOrEqual(delay);
+      expect(left).toBe(delay);
       vi.advanceTimersByTime(left - 1);
       expect(attempts).toBe(failure);
       vi.advanceTimersByTime(1);
-      await vi.waitFor(() => expect(attempts).toBe(failure + 1), { timeout: 2000, interval: 5 });
-      await vi.waitFor(() => expect(engine.status.get().failures).toBe(failure + 1), {
-        timeout: 2000,
-        interval: 5,
-      });
+      await settled(() => expect(attempts).toBe(failure + 1));
+      await settled(() => expect(engine.status.get().failures).toBe(failure + 1));
       expect(engine.status.get().error).toBe(failure + 1 >= FAILURES_BEFORE_ERROR);
     }
     // Past the fast retries the engine keeps trying, at most the longest delay apart (WD-6).
     const left = (engine.status.get().nextRetryAt ?? Number.POSITIVE_INFINITY) - Date.now();
     expect(left).toBeLessThanOrEqual(BACKOFF_MAX_MS);
     vi.advanceTimersByTime(left);
-    await vi.waitFor(() => expect(attempts).toBe(MAX_AUTO_RETRIES + 1), {
-      timeout: 2000,
-      interval: 5,
-    });
+    await settled(() => expect(attempts).toBe(MAX_AUTO_RETRIES + 1));
+    await settled(() => expect(engine.status.get().failures).toBe(MAX_AUTO_RETRIES + 1));
     expect(engine.status.get().nextRetryAt).not.toBeNull();
 
     // A fresh trigger (the member taps Retry) starts again and succeeds.

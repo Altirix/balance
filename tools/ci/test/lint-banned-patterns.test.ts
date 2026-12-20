@@ -28,11 +28,14 @@ async function rulesHit(code: string): Promise<string[]> {
 // Stand-ins, so a snippet needs no import that is itself banned.
 const STATE = 'declare function useState<T>(initial: T): [T, (next: T) => void];\n';
 
-describe('banned patterns', () => {
-  beforeAll(async () => {
-    await rulesHit('');
-  }, 120_000);
+// The first lint builds the type program, and the first JSX snippet loads the React types: seconds
+// each, more on a busy runner. Pay both once here, for every describe in the file and any order,
+// so a single test never runs into its timeout.
+beforeAll(async () => {
+  await rulesHit('export const Warm = () => <b className="warm" />;');
+}, 120_000);
 
+describe('banned patterns', () => {
   it.each([
     ['useEffect', "import { useEffect } from 'react';"],
     ['useState', "import { useState } from 'react';"],

@@ -1,4 +1,4 @@
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -11,20 +11,13 @@ const FILE = resolve(ROOT, 'packages/core/src/probe.ts');
 const WEB_FILE = resolve(ROOT, 'apps/web/src/probe.ts');
 const READER_FILE = resolve(ROOT, 'packages/receipt-reader/src/probe.ts');
 
-// The probe files do not exist, so the type-aware rules of `src` read them in a default project.
-// typescript-eslint keeps one project service per process, so one ESLint lists every probe: a
-// second instance with its own list was ignored, and its probes failed to parse (no rule ran).
-const PROBES = [FILE, WEB_FILE, READER_FILE];
+// Only the `no-restricted-*` rules are under test, and none of them reads types. So the probes
+// are linted without the TypeScript program of the type-aware rules of `src`: building it for
+// apps/web took 2 s for each new snippet here and up to 18 s in CI, which timed tests out.
 const linter = new ESLint({
   cwd: ROOT,
-  overrideConfig: {
-    files: PROBES.map((probe) => relative(ROOT, probe)),
-    languageOptions: {
-      parserOptions: {
-        projectService: { allowDefaultProject: PROBES.map((probe) => relative(ROOT, probe)) },
-      },
-    },
-  },
+  ruleFilter: ({ ruleId }) => ruleId.startsWith('no-restricted'),
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false, project: null } } },
 });
 
 async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
@@ -38,14 +31,9 @@ async function rulesHit(code: string, filePath = FILE): Promise<string[]> {
 }
 
 describe('core purity lint rules', () => {
-  // The first lint of each package builds the TypeScript program of its type-aware rules: slow
-  // once. All are built here, so no test pays for one inside its own timeout (apps/web took 18 s
-  // in CI and timed out the last test before its retry).
-  beforeAll(async () => {
-    await rulesHit('', FILE);
-    await rulesHit('', WEB_FILE);
-    await rulesHit('', READER_FILE);
-  }, 120_000);
+  // The first lint loads the config and its plugins (about 1 s): here, not inside the timeout of
+  // whichever test the shuffle runs first.
+  beforeAll(() => rulesHit(''), 60_000);
 
   const refused: [string, string][] = [
     ['dynamic import', "export const load = () => import('node:fs');"],

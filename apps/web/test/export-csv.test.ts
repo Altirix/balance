@@ -239,7 +239,7 @@ describe('expenses and settlements CSV', () => {
     const { log } = scenario();
     const rows = parseCsv(buildExpensesCsv(log.state).text);
     expect(rows.some((r) => r[2] === 'Deleted one')).toBe(false);
-    expect(rows.some((r) => r[1] === 'Payment' && r[5] === 'GBP 5.00')).toBe(false);
+    expect(rows.filter((r) => r[1] === 'Payment' && r[5] === 'GBP 5.00')).toEqual([]);
     expect(rows.some((r) => r[2] === 'Original title')).toBe(true);
     expect(rows.some((r) => r[2] === 'Changed title')).toBe(false);
   });

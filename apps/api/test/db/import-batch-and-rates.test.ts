@@ -107,13 +107,13 @@ interface PushBody {
   results: { id: string; status: string; code: string | null }[];
 }
 
-async function pushOk(g: Group, events: ClientEvent[]): Promise<void> {
+async function expectPushOk(g: Group, events: ClientEvent[]): Promise<void> {
   const res = await push(app, g, events);
   expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
 }
 
 /** Pushes and expects a 422 with `code` on the event at `index`. */
-async function pushRefused(g: Group, events: ClientEvent[], index: number, code: string) {
+async function expectPushRefused(g: Group, events: ClientEvent[], index: number, code: string) {
   const res = await push(app, g, events);
   expect(res.status).toBe(422);
   const body = (await res.json()) as PushBody;
@@ -151,23 +151,23 @@ describe('import batch over several pushes', () => {
       memberEvent(g, imported, { batchId }),
       ...Array.from({ length: 299 }, () => settlementEvent(g, imported, CREATOR, { batchId })),
     ];
-    await pushOk(g, batch.slice(0, 200));
+    await expectPushOk(g, batch.slice(0, 200));
     // Another member writes between the pushes.
     const between = newId();
-    await pushOk(g, [memberEvent(g, between, { device: 'device-test-2' })]);
-    await pushOk(g, batch.slice(200));
+    await expectPushOk(g, [memberEvent(g, between, { device: 'device-test-2' })]);
+    await expectPushOk(g, batch.slice(200));
     const before = await serverState(g);
     expect(Object.keys(before.settlements)).toHaveLength(0);
     expect(before.members[imported]).toBeUndefined();
     expect(before.stagedBatches[batchId]).toHaveLength(300);
 
-    await pushOk(g, [commitEvent(g, batchId, 300)]);
+    await expectPushOk(g, [commitEvent(g, batchId, 300)]);
     const after = await serverState(g);
     expect(Object.keys(after.settlements)).toHaveLength(299);
     expect(after.members[imported]).toBeDefined();
 
     // The rollback of the whole batch still works.
-    await pushOk(g, [
+    await expectPushOk(g, [
       ev(g, batchId, 'batch.rolled_back', { target_batch_id: batchId }, { baseVersion: 1 }),
     ]);
     const rolled = await serverState(g);
@@ -179,9 +179,9 @@ describe('import batch over several pushes', () => {
     const g = await createGroup(app);
     const batchId = newId();
     const imported = newId();
-    await pushOk(g, [memberEvent(g, imported, { batchId })]);
-    await pushRefused(g, [commitEvent(g, batchId, 2)], 0, 'BATCH_INVALID');
-    await pushOk(g, [
+    await expectPushOk(g, [memberEvent(g, imported, { batchId })]);
+    await expectPushRefused(g, [commitEvent(g, batchId, 2)], 0, 'BATCH_INVALID');
+    await expectPushOk(g, [
       settlementEvent(g, imported, CREATOR, { batchId }),
       commitEvent(g, batchId, 2),
     ]);
@@ -191,28 +191,38 @@ describe('import batch over several pushes', () => {
     const g = await createGroup(app);
     const batchId = newId();
     const imported = newId();
-    await pushOk(g, [memberEvent(g, imported, { batchId })]);
-    await pushRefused(
+    await expectPushOk(g, [memberEvent(g, imported, { batchId })]);
+    await expectPushRefused(
       g,
       [settlementEvent(g, imported, CREATOR, { batchId, device: 'device-test-2' })],
       0,
       'BATCH_INVALID',
     );
-    await pushOk(g, [commitEvent(g, batchId, 1)]);
-    await pushRefused(g, [settlementEvent(g, imported, CREATOR, { batchId })], 0, 'BATCH_INVALID');
-    await pushRefused(g, [commitEvent(g, batchId, 1, { batchId: null })], 0, 'ENTITY_EXISTS');
+    await expectPushOk(g, [commitEvent(g, batchId, 1)]);
+    await expectPushRefused(
+      g,
+      [settlementEvent(g, imported, CREATOR, { batchId })],
+      0,
+      'BATCH_INVALID',
+    );
+    await expectPushRefused(g, [commitEvent(g, batchId, 1, { batchId: null })], 0, 'ENTITY_EXISTS');
   });
 
   it('refuses a second open batch with BATCH_OPEN_LIMIT until the first is closed', async () => {
     const g = await createGroup(app);
     const first = newId();
     const second = newId();
-    await pushOk(g, [memberEvent(g, newId(), { batchId: first })]);
-    await pushRefused(g, [memberEvent(g, newId(), { batchId: second })], 0, 'BATCH_OPEN_LIMIT');
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId: first })]);
+    await expectPushRefused(
+      g,
+      [memberEvent(g, newId(), { batchId: second })],
+      0,
+      'BATCH_OPEN_LIMIT',
+    );
     // An abandoned import: the rollback closes the open batch and frees its place.
-    await pushOk(g, [ev(g, first, 'batch.rolled_back', { target_batch_id: first })]);
-    await pushOk(g, [memberEvent(g, newId(), { batchId: second })]);
-    await pushRefused(g, [memberEvent(g, newId(), { batchId: first })], 0, 'BATCH_INVALID');
+    await expectPushOk(g, [ev(g, first, 'batch.rolled_back', { target_batch_id: first })]);
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId: second })]);
+    await expectPushRefused(g, [memberEvent(g, newId(), { batchId: first })], 0, 'BATCH_INVALID');
     const state = await serverState(g);
     expect(state.batches[first]).toMatchObject({ data: null, rolledBack: true });
   });
@@ -358,7 +368,7 @@ describe('import commit work (M4 security review, T1)', () => {
     const g = await createGroup(app);
     const batchId = newId();
     // Staging takes a settlement that names a member nobody added; the commit fails on it.
-    await pushOk(g, [settlementEvent(g, newId(), CREATOR, { batchId })]);
+    await expectPushOk(g, [settlementEvent(g, newId(), CREATOR, { batchId })]);
     const memo = new RefusedCommits();
     const loader = createFoldingStateLoader();
     const credentials = { tokenHash: hashGroupToken(g.token), grantHash: null };
@@ -385,7 +395,7 @@ describe('import commit work (M4 security review, T1)', () => {
     );
     expect(again.results[1]).toMatchObject({ code: 'UNKNOWN_REFERENCE', reason: 'from memory' });
     // A new head (a stored event) makes the memory stale: the commit runs in full again.
-    await pushOk(g, [memberEvent(g, newId())]);
+    await expectPushOk(g, [memberEvent(g, newId())]);
     const later = await appendEvents(t.db, g.id, [commitEvent(g, batchId, 1)], {
       loader,
       caller,
@@ -439,25 +449,35 @@ describe('open import batches (M4 security review, T3)', () => {
   it('does not count an open batch older than openBatchMaxAgeDays toward the cap', async () => {
     const g = await createGroup(app);
     const old = newId();
-    await pushOk(g, [memberEvent(g, newId(), { batchId: old })]);
-    await pushRefused(g, [memberEvent(g, newId(), { batchId: newId() })], 0, 'BATCH_OPEN_LIMIT');
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId: old })]);
+    await expectPushRefused(
+      g,
+      [memberEvent(g, newId(), { batchId: newId() })],
+      0,
+      'BATCH_OPEN_LIMIT',
+    );
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 8 * 86_400_000);
     const next = newId();
-    await pushOk(g, [memberEvent(g, newId(), { batchId: next })]);
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId: next })]);
     // The new batch is fresh, so it counts: a third one is refused.
-    await pushRefused(g, [memberEvent(g, newId(), { batchId: newId() })], 0, 'BATCH_OPEN_LIMIT');
+    await expectPushRefused(
+      g,
+      [memberEvent(g, newId(), { batchId: newId() })],
+      0,
+      'BATCH_OPEN_LIMIT',
+    );
     // The old batch can still commit.
-    await pushOk(g, [commitEvent(g, old, 1)]);
+    await expectPushOk(g, [commitEvent(g, old, 1)]);
   });
 
   it('lets any member on another device close an open batch', async () => {
     const g = await createGroup(app);
     const ben = newId();
-    await pushOk(g, [memberEvent(g, ben, { author: ben, device: 'device-test-2' })]);
+    await expectPushOk(g, [memberEvent(g, ben, { author: ben, device: 'device-test-2' })]);
     const batchId = newId();
-    await pushOk(g, [memberEvent(g, newId(), { batchId })]);
-    await pushOk(g, [
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId })]);
+    await expectPushOk(g, [
       ev(
         g,
         batchId,
@@ -471,7 +491,7 @@ describe('open import batches (M4 security review, T3)', () => {
     ]);
     const state = await serverState(g);
     expect(state.batches[batchId]).toMatchObject({ data: null, rolledBack: true });
-    await pushOk(g, [memberEvent(g, newId(), { batchId: newId() })]);
+    await expectPushOk(g, [memberEvent(g, newId(), { batchId: newId() })]);
   });
 });
 
@@ -556,10 +576,10 @@ describe('provider rate check (M3 security review, S3)', () => {
   it('takes a confirmation with the server rate, in any decimal form', async () => {
     const g = await createGroup(app);
     const id = newId();
-    await pushOk(g, [
+    await expectPushOk(g, [
       usdExpense(g, id, 'expense.created', { rate: '1', rate_source: 'provisional' }),
     ]);
-    await pushOk(g, [confirmation(g, id, '0.50', 1, '2026-01-09')]);
+    await expectPushOk(g, [confirmation(g, id, '0.50', 1, '2026-01-09')]);
     const state = await serverState(g);
     expect(state.expenses[id]?.data).toMatchObject({ rate: '0.50', rate_source: 'provider' });
   });
@@ -567,35 +587,35 @@ describe('provider rate check (M3 security review, S3)', () => {
   it('refuses a made-up confirmed rate with RATE_MISMATCH and stores nothing of the push', async () => {
     const g = await createGroup(app);
     const id = newId();
-    await pushOk(g, [
+    await expectPushOk(g, [
       usdExpense(g, id, 'expense.created', { rate: '1', rate_source: 'provisional' }),
     ]);
-    await pushRefused(g, [confirmation(g, id, '0.01', 1, '2026-01-09')], 0, 'RATE_MISMATCH');
+    await expectPushRefused(g, [confirmation(g, id, '0.01', 1, '2026-01-09')], 0, 'RATE_MISMATCH');
     // The right rate with another published day is refused too.
-    await pushRefused(g, [confirmation(g, id, '0.5', 1, SATURDAY)], 0, 'RATE_MISMATCH');
+    await expectPushRefused(g, [confirmation(g, id, '0.5', 1, SATURDAY)], 0, 'RATE_MISMATCH');
     expect((await serverState(g)).expenses[id]?.data.rate_source).toBe('provisional');
   });
 
   it('refuses a confirmation for a date the server has no final rate for', async () => {
     const g = await createGroup(app);
     const id = newId();
-    await pushOk(g, [
+    await expectPushOk(g, [
       usdExpense(g, id, 'expense.created', {
         rate: '1',
         rate_source: 'provisional',
         expense_date: '2026-01-13',
       }),
     ]);
-    await pushRefused(g, [confirmation(g, id, '0.25', 1)], 0, 'RATE_UNAVAILABLE');
+    await expectPushRefused(g, [confirmation(g, id, '0.25', 1)], 0, 'RATE_UNAVAILABLE');
   });
 
   it('does not check a stale confirmation, which changes nothing', async () => {
     const g = await createGroup(app);
     const id = newId();
-    await pushOk(g, [
+    await expectPushOk(g, [
       usdExpense(g, id, 'expense.created', { rate: '1', rate_source: 'provisional' }),
     ]);
-    await pushOk(g, [confirmation(g, id, '0.01', 0, '2026-01-09')]);
+    await expectPushOk(g, [confirmation(g, id, '0.01', 0, '2026-01-09')]);
     expect((await serverState(g)).expenses[id]?.data.rate_source).toBe('provisional');
   });
 
@@ -603,22 +623,22 @@ describe('provider rate check (M3 security review, S3)', () => {
     const g = await createGroup(app);
     const id = newId();
     const good = { rate: '0.5', rate_source: 'provider', rate_date: '2026-01-09' };
-    await pushRefused(
+    await expectPushRefused(
       g,
       [usdExpense(g, newId(), 'expense.created', { ...good, rate: '0.4' })],
       0,
       'RATE_MISMATCH',
     );
-    await pushOk(g, [usdExpense(g, id, 'expense.created', good)]);
-    await pushOk(g, [usdExpense(g, id, 'expense.updated', good, 1)]);
-    await pushRefused(
+    await expectPushOk(g, [usdExpense(g, id, 'expense.created', good)]);
+    await expectPushOk(g, [usdExpense(g, id, 'expense.updated', good, 1)]);
+    await expectPushRefused(
       g,
       [usdExpense(g, id, 'expense.updated', { ...good, rate: '0.4' }, 2)],
       0,
       'RATE_MISMATCH',
     );
     // A provisional or a manual rate is never checked.
-    await pushOk(g, [
+    await expectPushOk(g, [
       usdExpense(g, id, 'expense.updated', { rate: '0.4', rate_source: 'manual' }, 2),
     ]);
   });
@@ -701,7 +721,7 @@ describe('provider rate check (M3 security review, S3)', () => {
     // Friday 6 February, then nothing until 2 March: Saturday 7 February has no final rate yet.
     await t.db.insert(fxRates).values([row('2026-02-06', '2'), row('2026-03-02', '4')]);
     const g = await createGroup(app);
-    await pushRefused(
+    await expectPushRefused(
       g,
       [
         usdExpense(g, newId(), 'expense.created', {

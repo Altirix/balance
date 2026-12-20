@@ -84,7 +84,8 @@ describe('tip and discount rules in the item split draft', () => {
 
   it('writes no rule for by item value, so the receipt reads as before', () => {
     const { split } = evaluate(order(ana, ben, { tip: { mode: 'proportional' } }), ids);
-    expect(split?.method === 'item' && 'tip_split' in split.inputs).toBe(false);
+    expect(split?.method).toBe('item');
+    expect(split?.inputs).not.toHaveProperty('tip_split');
   });
 });
 

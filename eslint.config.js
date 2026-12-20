@@ -391,8 +391,6 @@ export default tseslint.config(
             'assert*',
             'fc.assert',
             '*.expect*',
-            'push*',
-            'check',
             'importAndCheck',
             '*.ended',
           ],

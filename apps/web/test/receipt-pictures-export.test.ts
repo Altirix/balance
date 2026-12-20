@@ -149,7 +149,8 @@ describe('receipt pictures when the expense is edited', () => {
     const draft = draftFromExpense(payload, 'GBP');
     const [combined, single] = draft.split.items.lines;
     expect(combined?.positions).toEqual(stored[0]?.positions);
-    expect(single !== undefined && 'positions' in single).toBe(false);
+    expect(single).toBeDefined();
+    expect(single).not.toHaveProperty('positions');
     const again = evaluateSplit(draft.split, ctx([ana, ben])).split;
     if (again?.method !== 'item') throw new Error('item');
     expect(again.inputs.items.map((i) => i.positions)).toEqual(stored.map((i) => i.positions));

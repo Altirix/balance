@@ -1,0 +1,4 @@
+{
+  "$comment": "Tests known to pass only on a retry, as `<file> > <full test name>`. CI fails when any other test passes only on a retry (tools/ci/src/flaky-reporter.ts). This list may only shrink (`pnpm rules:check`, check `flaky`): fix a flaky test, never add it here.",
+  "tests": []
+}

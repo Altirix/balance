@@ -42,6 +42,7 @@ beforeEach(async () => {
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   cancelUploadRetry(seeded.groupId);
   await resetAll();
 });
@@ -83,6 +84,26 @@ describe('photos in the settle up form', () => {
     await userEvent.click(await screen.findByRole('button', { name: a.removeN(1) }));
     await waitFor(() => expect(screen.queryByText(a.added)).toBeNull());
     expect(await getDb().attachments.count()).toBe(0);
+  });
+
+  it('reports a picked photo that the x could not remove', async () => {
+    renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
+    await screen.findByLabelText(g.amountLabel);
+    await openPhotos();
+    await pick();
+    await screen.findByRole('button', { name: a.section.open(1, 1) });
+    await usePayment();
+    const reported = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    // IndexedDB fails to delete the photo (the browser storage is the edge).
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new DOMException('The write failed.', 'UnknownError');
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: a.removeN(1) }));
+
+    await waitFor(() => expect(reported).toHaveBeenCalledOnce());
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ name: 'UnknownError' });
+    expect(screen.getByText(a.added)).toBeVisible();
   });
 
   it('keeps a picked photo as a draft, then uploads it after the payment is saved', async () => {

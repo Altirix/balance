@@ -155,7 +155,7 @@ describe('custom category payloads with a parent (D37, I27)', () => {
   it('keeps payloads without a parent valid, as before the field existed', () => {
     const parsed = CategoryCreatedPayload.safeParse({ name: 'Pets', icon: 'paw' });
     expect(parsed.success).toBe(true);
-    expect(parsed.data && 'parent_id' in parsed.data).toBe(false);
+    expect(parsed.data).not.toHaveProperty('parent_id');
   });
 
   it('takes a custom or a default category ID as the parent', () => {

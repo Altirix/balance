@@ -432,7 +432,7 @@ export class SyncEngine {
       case 'deleted':
         this.enter({ name: 'deleted' }, { error: false, problem: null });
         this.stop();
-        await this.onDeleted(this.groupId).catch(() => undefined);
+        await this.onDeleted(this.groupId).catch(reportError);
         return 'deleted';
       case 'gone':
         this.enter({ name: 'idle' });
