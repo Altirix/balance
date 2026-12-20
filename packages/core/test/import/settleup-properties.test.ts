@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   currencyExponent,
-  formatDecimalMinor,
+  formatDecimal,
   formatRate,
   invertRate,
   parseRate,
@@ -150,7 +150,7 @@ function renderSettleUp(ledger: Ledger, opts: Render): string {
   const lines = [header];
   for (const tx of ledger.txs) {
     const e = currencyExponent(tx.currency);
-    const money = (v: number) => formatDecimalMinor(v, e);
+    const money = (v: number) => formatDecimal(v, e);
     const total = tx.paid.reduce((a, b) => a + b, 0);
     let rate = '';
     let converted = '';
@@ -160,7 +160,7 @@ function renderSettleUp(ledger: Ledger, opts: Render): string {
       const c = parseRate(ours);
       const exact =
         (BigInt(Math.abs(total)) * c.mantissa * 10n ** BigInt(2)) / 10n ** BigInt(c.scale + e);
-      converted = formatDecimalMinor(Number(exact), 2);
+      converted = formatDecimal(Number(exact), 2);
     }
     const cells = [
       tx.payers.map((p) => ledger.names[p]).join(';'),

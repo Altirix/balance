@@ -1,5 +1,6 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
-import { MONEY_MAX_ABS, currencyCodes, money, type Money } from '../../src/index';
+import { currencyCodes, money, type Money } from '../../src/index';
 
 /** A member ID. Any non-empty string is valid; generated ones are short for readable failures. */
 export type MemberId = string;
@@ -76,16 +77,16 @@ const boundaryAmount: fc.Arbitrary<number> = fc.constantFrom(
   -1,
   2,
   -2,
-  MONEY_MAX_ABS,
-  -MONEY_MAX_ABS,
-  MONEY_MAX_ABS - 1,
-  -(MONEY_MAX_ABS - 1),
+  MAX_MINOR_AMOUNT,
+  -MAX_MINOR_AMOUNT,
+  MAX_MINOR_AMOUNT - 1,
+  -(MAX_MINOR_AMOUNT - 1),
 );
 
-/** Amount over the whole documented range, -MONEY_MAX_ABS to MONEY_MAX_ABS. */
+/** Amount over the whole documented range, -MAX_MINOR_AMOUNT to MAX_MINOR_AMOUNT. */
 const largeAmount: fc.Arbitrary<number> = fc.integer({
-  min: -MONEY_MAX_ABS,
-  max: MONEY_MAX_ABS,
+  min: -MAX_MINOR_AMOUNT,
+  max: MAX_MINOR_AMOUNT,
 });
 
 /** Any valid amount in minor units. Mixes small, boundary and large values, both signs. */
@@ -236,7 +237,7 @@ export const calendarDate: fc.Arbitrary<string> = fc.integer({ min: 0, max: 4500
 
 /** A zero-sum balance vector for exactly `n` members. Each value stays inside the money limit. */
 export function balanceVector(n: number): fc.Arbitrary<number[]> {
-  const bound = Math.floor(MONEY_MAX_ABS / n);
+  const bound = Math.floor(MAX_MINOR_AMOUNT / n);
   const value = fc.oneof(
     { weight: 1, arbitrary: fc.constant(0) },
     { weight: 3, arbitrary: fc.integer({ min: -1000, max: 1000 }) },

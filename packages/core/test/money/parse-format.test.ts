@@ -1,13 +1,7 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  MONEY_MAX_ABS,
-  MoneyError,
-  currencyCodes,
-  formatMoney,
-  money,
-  parseMoney,
-} from '../../src/index';
+import { MoneyError, currencyCodes, formatMoney, money, parseMoney } from '../../src/index';
 import { codeOfFor } from '../support/errors';
 
 const codeOf = codeOfFor(MoneyError);
@@ -69,7 +63,7 @@ describe('parseMoney', () => {
   });
 
   it('rejects values out of range without precision loss', () => {
-    expect(parseMoney('99999999999.99', 'GBP').amount).toBe(MONEY_MAX_ABS);
+    expect(parseMoney('99999999999.99', 'GBP').amount).toBe(MAX_MINOR_AMOUNT);
     expect(codeOf(() => parseMoney('100000000000.00', 'GBP'))).toBe('MONEY_OUT_OF_RANGE');
     expect(codeOf(() => parseMoney('99999999999999999999999', 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
   });
@@ -90,14 +84,14 @@ describe('formatMoney', () => {
   });
 
   it('uses no grouping separators', () => {
-    expect(formatMoney(money(MONEY_MAX_ABS, 'GBP'))).toBe('99999999999.99');
+    expect(formatMoney(money(MAX_MINOR_AMOUNT, 'GBP'))).toBe('99999999999.99');
   });
 });
 
 describe('round trip properties', () => {
   const codes = currencyCodes();
   const anyCurrency = fc.constantFrom(...codes);
-  const anyAmount = fc.integer({ min: -MONEY_MAX_ABS, max: MONEY_MAX_ABS });
+  const anyAmount = fc.integer({ min: -MAX_MINOR_AMOUNT, max: MAX_MINOR_AMOUNT });
 
   it('parse(format(m)) == m for every currency and amount', () => {
     fc.assert(
@@ -113,7 +107,7 @@ describe('round trip properties', () => {
     const canonical = fc
       .tuple(
         fc.boolean(),
-        fc.bigInt({ min: 0n, max: BigInt(MONEY_MAX_ABS) }),
+        fc.bigInt({ min: 0n, max: BigInt(MAX_MINOR_AMOUNT) }),
         fc.constantFrom('JPY', 'GBP', 'KWD', 'CLF'),
       )
       .map(([negative, magnitude, currency]) => {

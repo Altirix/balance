@@ -74,6 +74,13 @@ describe('money input', () => {
     expect(parseAmountText('100000000000', 'GBP')).toMatchObject({ ok: false, error: 'range' });
   });
 
+  it('reads a doubled minus as invalid, not as the positive amount', () => {
+    expect(parseAmountText('--5', 'GBP', { allowNegative: true })).toMatchObject({
+      ok: false,
+      error: 'invalid',
+    });
+  });
+
   it('allows 0 and empty where a share can be 0', () => {
     const options = { allowZero: true, emptyIsZero: true };
     expect(parseAmountText('0', 'GBP', options)).toEqual({ ok: true, amount: 0 });

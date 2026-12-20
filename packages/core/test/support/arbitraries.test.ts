@@ -1,6 +1,7 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MONEY_MAX_ABS, allocate, currencyExponent, isCurrencyCode } from '../../src/index';
+import { allocate, currencyExponent, isCurrencyCode } from '../../src/index';
 import {
   PERCENT_TOTAL_BP,
   WEIGHT_MAX,
@@ -60,7 +61,7 @@ describe('currency and amounts', () => {
   it('amountMinor is a safe integer inside the limit', () => {
     assertAll(amountMinor, (amount) => {
       expect(Number.isSafeInteger(amount)).toBe(true);
-      expect(Math.abs(amount)).toBeLessThanOrEqual(MONEY_MAX_ABS);
+      expect(Math.abs(amount)).toBeLessThanOrEqual(MAX_MINOR_AMOUNT);
       expect(Object.is(amount, -0)).toBe(false);
     });
   });
@@ -70,7 +71,7 @@ describe('currency and amounts', () => {
     expect(values.some((v) => v < 0)).toBe(true);
     expect(values.some((v) => v > 0)).toBe(true);
     expect(values).toContain(0);
-    expect(values.some((v) => Math.abs(v) === MONEY_MAX_ABS)).toBe(true);
+    expect(values.some((v) => Math.abs(v) === MAX_MINOR_AMOUNT)).toBe(true);
   });
 
   it('signed amount variants have the right sign', () => {
@@ -89,7 +90,7 @@ describe('currency and amounts', () => {
     assertAll(moneyArb, (m) => {
       expect(isCurrencyCode(m.currency)).toBe(true);
       expect(Number.isSafeInteger(m.amount)).toBe(true);
-      expect(Math.abs(m.amount)).toBeLessThanOrEqual(MONEY_MAX_ABS);
+      expect(Math.abs(m.amount)).toBeLessThanOrEqual(MAX_MINOR_AMOUNT);
       expect(Object.isFrozen(m)).toBe(true);
     });
   });
@@ -234,7 +235,7 @@ describe('balances', () => {
         expectZeroSum(v);
         for (const b of v) {
           expect(Number.isSafeInteger(b)).toBe(true);
-          expect(Math.abs(b)).toBeLessThanOrEqual(MONEY_MAX_ABS);
+          expect(Math.abs(b)).toBeLessThanOrEqual(MAX_MINOR_AMOUNT);
           expect(Object.is(b, -0)).toBe(false);
         }
       },
@@ -268,7 +269,7 @@ describe('expenseLike', () => {
           total.amount,
         );
         for (const line of side) {
-          expect(Math.abs(line.amount)).toBeLessThanOrEqual(MONEY_MAX_ABS);
+          expect(Math.abs(line.amount)).toBeLessThanOrEqual(MAX_MINOR_AMOUNT);
           expect([0, sign]).toContain(Math.sign(line.amount));
           expect(Object.is(line.amount, -0)).toBe(false);
         }

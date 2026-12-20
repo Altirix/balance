@@ -8,9 +8,8 @@ import {
   itemSplitPreview,
   type ItemSplitPreview,
   money,
-  MoneyError,
   negate,
-  parseMoney,
+  readDecimal,
   type PresetRecord,
   type ProjectionState,
   receiptFees,
@@ -54,14 +53,9 @@ export type AmountError = 'empty' | 'invalid' | 'negative' | 'zero' | 'range' | 
 export type AmountResult =
   { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
 
-function canonicalAmountText(text: string): string {
-  let out = text;
-  if (out.startsWith('.')) out = `0${out}`;
-  if (out.endsWith('.')) out = out.slice(0, -1);
-  return out;
-}
+const AMOUNT_ERRORS = { invalid: 'invalid', precision: 'precision', range: 'range' } as const;
 
-/** Parse a money field with core `parseMoney` (never a float) into minor units. */
+/** A money field as typed ("12." and ".5" too) into minor units, with core `readDecimal`. */
 export function parseAmountText(
   raw: string,
   currency: string,
@@ -72,32 +66,20 @@ export function parseAmountText(
   if (text === '') {
     return options.emptyIsZero ? { ok: true, amount: 0 } : { ok: false, error: 'empty', digits };
   }
-  const negative = text.startsWith('-');
-  if (negative && options.allowNegative !== true) return { ok: false, error: 'negative', digits };
-  try {
-    const parsed = parseMoney(canonicalAmountText(negative ? text.slice(1) : text), currency);
-    if (parsed.amount === 0 && options.allowZero !== true) {
-      return { ok: false, error: 'zero', digits };
-    }
-    return { ok: true, amount: negative && parsed.amount !== 0 ? -parsed.amount : parsed.amount };
-  } catch (error) {
-    if (error instanceof MoneyError) {
-      if (error.code === 'MONEY_TOO_PRECISE') return { ok: false, error: 'precision', digits };
-      if (error.code === 'MONEY_OUT_OF_RANGE') return { ok: false, error: 'range', digits };
-    }
-    return { ok: false, error: 'invalid', digits };
+  if (text.startsWith('-') && options.allowNegative !== true) {
+    return { ok: false, error: 'negative', digits };
   }
+  const read = readDecimal(text, digits, { loose: true });
+  if (!read.ok) return { ok: false, error: AMOUNT_ERRORS[read.problem], digits };
+  if (read.value === 0 && options.allowZero !== true) return { ok: false, error: 'zero', digits };
+  return { ok: true, amount: read.value };
 }
 
 /** "12.5" with 2 decimals gives 1250, without floats; null when not valid or above `max`. */
 export function parseScaled(raw: string, decimals: number, max: number): number | null {
-  const text = canonicalAmountText(cleanAmountText(raw));
-  const match = /^(\d{1,9})(?:\.(\d+))?$/.exec(text);
-  if (match === null) return null;
-  const fraction = match[2] ?? '';
-  if (fraction.length > decimals) return null;
-  const value = Number(`${match[1] ?? '0'}${fraction.padEnd(decimals, '0')}`);
-  return Number.isSafeInteger(value) && value <= max ? value : null;
+  const text = cleanAmountText(raw);
+  const read = readDecimal(text, decimals, { loose: true });
+  return read.ok && !text.startsWith('-') && read.value <= max ? read.value : null;
 }
 
 /** An optional amount field: empty is 0, null while it does not read. */

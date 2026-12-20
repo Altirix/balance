@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
-import { formatDecimalMinor, parseDecimalMinor } from '../../src/index';
+import { formatDecimal, parseDecimalMinor } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 
 describe('parseDecimalMinor', () => {
@@ -44,13 +44,13 @@ describe('parseDecimalMinor', () => {
     expect(parseDecimalMinor('1500.50', 0)).toEqual({ ok: false, problem: 'AMOUNT_TOO_PRECISE' });
   });
 
-  it('reads back what formatDecimalMinor writes, for exponents 0, 2 and 3', () => {
+  it('reads back what formatDecimal writes, for exponents 0, 2 and 3', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: -MAX_MINOR_AMOUNT, max: MAX_MINOR_AMOUNT }),
         fc.constantFrom(0, 2, 3),
         (value, exponent) => {
-          const result = parseDecimalMinor(formatDecimalMinor(value, exponent), exponent);
+          const result = parseDecimalMinor(formatDecimal(value, exponent), exponent);
           expect(result).toEqual({ ok: true, value: value === 0 ? 0 : value });
         },
       ),
