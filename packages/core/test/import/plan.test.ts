@@ -183,7 +183,8 @@ describe('planSplitwiseImport with the sample files', () => {
       rate_source: 'manual',
       base_amount: 17000,
     });
-    expect(eur?.type === 'expense.created' && 'rate_date' in eur.payload).toBe(false);
+    expect(eur?.type).toBe('expense.created');
+    expect(eur?.payload).not.toHaveProperty('rate_date');
     expect(plan.currencies.map((c) => [c.currency, c.rate])).toEqual([
       ['EUR', '0.85'],
       ['GBP', '1'],

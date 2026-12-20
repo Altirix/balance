@@ -227,7 +227,7 @@ describe('an on-device scan', () => {
         ),
       }),
     );
-    expect(weak.kind === 'done' && weak.info.suggestServer).toBe(false);
+    expect(weak).toMatchObject({ kind: 'done', info: { suggestServer: false } });
     // No total printed: nothing checks the line.
     const few = await runOnePhoto(
       input(),
@@ -237,6 +237,6 @@ describe('an on-device scan', () => {
         ),
       }),
     );
-    expect(few.kind === 'done' && few.info.suggestServer).toBe(true);
+    expect(few).toMatchObject({ kind: 'done', info: { suggestServer: true } });
   });
 });

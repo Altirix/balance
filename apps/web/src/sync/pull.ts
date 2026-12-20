@@ -139,7 +139,8 @@ export async function pullToHead(
     if (foldable.refused && !result.stale) throw new SyncStop('mismatch');
     if (result.stale) continue;
     if (!page.hasMore) {
-      if (stored > 0) await reviewConflicts(db, groupId).catch(() => undefined);
+      // The pull stands when the review fails; the failure is reported.
+      if (stored > 0) await reviewConflicts(db, groupId).catch(reportError);
       return;
     }
     if (result.stored === 0) invalidResponse(200);

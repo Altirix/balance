@@ -223,7 +223,7 @@ describe('primitives', () => {
     it('keeps inputs without a rule valid, as before the field existed', () => {
       const parsed = ItemSplitInputs.safeParse(base);
       expect(parsed.success).toBe(true);
-      expect(parsed.data && 'service_split' in parsed.data).toBe(false);
+      expect(parsed.data).not.toHaveProperty('service_split');
     });
 
     it('takes each mode, and a member for one person', () => {

@@ -12,7 +12,7 @@ const baseline = (lint: Record<string, number>, n: number): Baseline => ({
 describe('parseArgs', () => {
   it('runs every check when none is named', () => {
     expect(parseArgs([])).toEqual({
-      checks: ['lint', 'duplication', 'one-offs', 'boundary', 'areas'],
+      checks: ['lint', 'duplication', 'one-offs', 'boundary', 'areas', 'flaky'],
       base: undefined,
       writeBaseline: false,
     });

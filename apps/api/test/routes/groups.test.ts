@@ -211,7 +211,7 @@ describe('POST /v1/groups', () => {
       const text = await res.text();
       expect(JSON.parse(text)).toMatchObject({ error: { code: 'invalid_token' } });
       // The answer never echoes the token it refused.
-      expect(value !== null && text.includes(value)).toBe(false);
+      expect(text).not.toContain(value ?? token);
     }
     const basic = await app.request('/v1/groups', {
       method: 'POST',
