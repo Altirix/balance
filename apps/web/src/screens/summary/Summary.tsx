@@ -204,18 +204,18 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
 
       {/* By month (months), By day (a grid for a month, bars for a week) or the day's Expenses. */}
       {shape === 'months' ? (
-        <Card id="summary-month" title={s.byMonth} className="summary-card">
+        <Card id="summary-month" title={s.byMonth} className="split-card--even">
           <MonthBars
             model={monthBars(result.byMonth, range, today, result.currency)}
             onOpen={(month) => open({ kind: 'month', month })}
           />
         </Card>
       ) : view.kind === 'day' ? (
-        <Card id="summary-expenses" title={t.common.expenses} className="summary-card">
+        <Card id="summary-expenses" title={t.common.expenses} className="split-card--even">
           <DayExpenses state={state} memberId={memberId} date={view.date} />
         </Card>
       ) : (
-        <Card id="summary-day" title={s.byDay} className="summary-card">
+        <Card id="summary-day" title={s.byDay} className="split-card--even">
           {shape === 'week' ? (
             <WeekBars
               byDay={result.byDay}
@@ -238,14 +238,14 @@ function Report({ state, result, view, range, today, memberId, open }: ReportPro
 
       <SideOnWide wide={wide}>
         {shape === 'day' ? null : (
-          <Card id="summary-category" title={s.byCategory} className="summary-card">
+          <Card id="summary-category" title={s.byCategory} className="split-card--even">
             <CategoryBars
               rows={categoryRows(state, result, scope, whole)}
               group={groupBudgetRow(state, result, scope, whole)}
             />
           </Card>
         )}
-        <Card id="summary-member" title={s.byMember} className="summary-card">
+        <Card id="summary-member" title={s.byMember} className="split-card--even">
           <MemberRows rows={result.byMember} currency={result.currency} />
         </Card>
       </SideOnWide>

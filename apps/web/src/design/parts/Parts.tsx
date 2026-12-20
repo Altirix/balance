@@ -28,8 +28,10 @@ import { SheetActions } from '../../components/SheetActions';
 import {
   AlertCircleIcon,
   CalendarIcon,
+  CheckIcon,
   ChipCloseIcon,
   DownloadIcon,
+  LinkIcon,
   PencilIcon,
   PlusIcon,
   ReceiptIcon,
@@ -42,6 +44,9 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
+import { FlagPills } from '../../components/FlagPills';
+import { CopyPill, IconCard } from '../../components/IconCard';
+import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../components/TransferCard';
 import { PageHeader } from '../../components/PageHeader';
 import type { CategoryVisual } from '../../components/category-visual';
 import { MoneyField, SwitchRow } from '../../components/form/fields';
@@ -588,6 +593,77 @@ function AmountsPart() {
   );
 }
 
+function TransfersPart() {
+  return (
+    <Part id="transfers" title="Transfer card: TransferCard">
+      <State name="Mine to pay and to receive, others' as muted lines, Settle up ›">
+        <TransferCard
+          label="Your transfers"
+          title="You pay 1 · get 1"
+          total="£ 52.10"
+          action={{ to: '/group/settle', text: 'Settle up' }}
+        >
+          <TransferRow pays other="Ben" amount="£ 40.00" to="/group/settle" />
+          <TransferRow pays={false} other="Chloe" amount="£ 12.10" to="/group/settle" />
+          <OtherTransfer text="Dev → Ben · £ 8.00" to="/group/settle" />
+        </TransferCard>
+      </State>
+      <State name="RoundGo, big: pay, receive">
+        <div className="parts__line">
+          <RoundGo kind="pay" big />
+          <RoundGo kind="receive" big />
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function IconCardPart() {
+  return (
+    <Part id="icon-card" title="Icon card: IconCard">
+      <State name="Nothing to settle">
+        <IconCard
+          id="parts-icon-card-settled"
+          Icon={CheckIcon}
+          title="Nothing to settle"
+          text="Everyone is even."
+          status
+        />
+      </State>
+      <State name="Invite the others, with a CopyPill">
+        <IconCard
+          id="parts-icon-card-invite"
+          Icon={LinkIcon}
+          title="Invite the others"
+          text="Send them the group link."
+          note=""
+        >
+          <CopyPill text="balance.local/j/4F7K-9TQ2" label="Copy group link" onClick={noop} />
+        </IconCard>
+      </State>
+    </Part>
+  );
+}
+
+function FlagsPart() {
+  return (
+    <Part id="flags" title="Flag pills: FlagPills">
+      <State name="One tone per reason">
+        <FlagPills
+          flags={[
+            { key: 'total', look: 'total', text: 'Total is off by £ 1.20' },
+            { key: 'unsure', look: 'unsure', text: 'Hard to read' },
+            { key: 'twice', look: 'twice', text: 'Read twice?' },
+            { key: 'differ', look: 'differ', text: 'Readers differ' },
+            { key: 'llm', look: 'llm', text: 'Only the server found it' },
+            { key: 'ocr', look: 'ocr', text: 'Only this device found it' },
+          ]}
+        />
+      </State>
+    </Part>
+  );
+}
+
 function PillsPart() {
   return (
     <Part id="pills" title="Copy pill">
@@ -851,7 +927,10 @@ const PARTS: Record<string, () => ReactNode> = {
   'nav-rows': NavRowsPart,
   tabs: TabsPart,
   buttons: ButtonsPart,
+  transfers: TransfersPart,
+  'icon-card': IconCardPart,
   chips: ChipsPart,
+  flags: FlagsPart,
   avatars: AvatarsPart,
   fields: FieldsPart,
   'field-block': FieldBlockPart,

@@ -35,7 +35,12 @@ export function DeskSide({ g, children }: { g: GroupView; children: ReactNode })
       <Card id="balances-group" title={s.theGroup} className="group-card">
         <p className="group-card__avatars">
           {view.rows.map((row) => (
-            <MemberAvatar key={row.memberId} name={row.name} index={tones.get(row.memberId) ?? 0} />
+            <MemberAvatar
+              key={row.memberId}
+              name={row.name}
+              index={tones.get(row.memberId) ?? 0}
+              size="group"
+            />
           ))}
         </p>
         <p className="group-card__name">{group.name}</p>
@@ -51,7 +56,7 @@ export function DeskSide({ g, children }: { g: GroupView; children: ReactNode })
       </Card>
       {children}
       {month.count === 0 ? null : (
-        <Card id="balances-by-day" title={t.summary.byDay} className="summary-card">
+        <Card id="balances-by-day" title={t.summary.byDay} className="split-card--even">
           <DayHeat
             byDay={month.byDay}
             range={range}

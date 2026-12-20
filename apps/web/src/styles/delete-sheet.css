@@ -1,15 +1,5 @@
 /* Delete on Edit expense (board EditExpenseDelete): a short sheet, the expense as a card, the
    body, and one red button. */
-.sheet--tall.delete-sheet {
-  height: auto;
-  gap: var(--space-4);
-  padding: 0 var(--space-5) var(--space-5);
-}
-
-.delete-sheet .sheet__head {
-  padding: var(--space-2) 0 0;
-}
-
 .delete-sheet__card {
   display: flex;
   align-items: center;
@@ -66,8 +56,7 @@ div.delete-sheet__body > p {
   gap: var(--space-2);
 }
 
-.delete-sheet__yes .icon,
-.delete-sheet .sheet__head .icon {
+.delete-sheet__yes .icon {
   width: 16px;
   height: 16px;
 }

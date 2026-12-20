@@ -1,0 +1,94 @@
+/* A surface card with a round accent icon (components/IconCard.tsx; boards Settled, NewGroup):
+   nothing to settle, invite the others. */
+.icon-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.icon-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+}
+
+.icon-card__icon svg,
+.copy-pill__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-card__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.icon-card__text {
+  margin: var(--space-0-5) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.icon-card__note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* Empty until the link is copied: no gap under the pill. */
+.icon-card__note:empty {
+  margin: 0;
+}
+
+/* A long value (the group link) as one round pill button that copies it (CopyPill). */
+.copy-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--space-3);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  font: inherit;
+  text-align: left;
+}
+
+.copy-pill__text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.copy-pill__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-accent-text);
+}
+
+.copy-pill__icon svg {
+  stroke-width: 1.9;
+}

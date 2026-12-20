@@ -223,7 +223,7 @@ function NoResults(props: { says: NoResultsText; offered: boolean; onClear: () =
         <p className="expense-list__count" role="status">
           {t.expenses.list.resultCount(0)}
         </p>
-        <p className="expense-empty__line">{props.says.text}</p>
+        <p className="empty-line empty-line--centred">{props.says.text}</p>
       </>
     );
   }

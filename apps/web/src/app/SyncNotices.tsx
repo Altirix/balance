@@ -11,7 +11,6 @@ import { useGroupSession } from '../group/session';
 import { t } from '../i18n';
 import { NewLinkForm } from '../screens/security/NewLinkForm';
 import { createStore } from '../state/store';
-import '../styles/conflict-notice.css';
 import {
   CONFLICT_NOTICES_VISIBLE,
   DATA_REJECTED_REJECT_CODE,
@@ -210,7 +209,7 @@ function ConflictButton(props: {
   return (
     <button
       type="button"
-      className={`conflict-notice__${props.kind}`}
+      className={props.kind === 'both' ? 'notice__pill' : 'notice__ok'}
       aria-label={props.label}
       aria-haspopup={props.dialog ? 'dialog' : undefined}
       onClick={props.onClick}
@@ -238,20 +237,20 @@ function ConflictNotice({ c, memberId, onRestore, onDismiss }: ConflictNoticePro
     action();
   };
   return (
-    <li className="conflict-notice">
+    <li>
       {hidden ? null : (
-        <p className="conflict-notice__title">
+        <p className="notice__title">
           {inRouter ? <ConflictTitle c={c} title={title} /> : conflictTitle(c, title)}
         </p>
       )}
-      <p className="conflict-notice__body">
+      <p className="notice__text">
         {hidden
           ? s.editedDeleted(c.otherAuthor ?? t.common.someone, title)
           : c.kind === 'won'
             ? s.wonBody
             : s.lostBody}
       </p>
-      <div className="conflict-notice__actions">
+      <div className="notice__item-actions">
         {hidden && memberId !== undefined ? (
           <ConflictButton
             kind="both"
@@ -294,7 +293,7 @@ function ConflictsNotice(props: {
   const visible = props.conflicts.slice(0, CONFLICT_NOTICES_VISIBLE);
   const more = props.conflicts.length - visible.length;
   return (
-    <div className="conflict-box">
+    <div className="notice notice--warning notice--framed">
       <div role="status">
         <ul className="notice__list">
           {visible.map((c) => (

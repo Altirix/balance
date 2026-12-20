@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import type { LineFlag } from '../../features/scan/flags';
-import { FlagPills } from './FlagPills';
+import { LineFlags } from './FlagPills';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
 import { PageHeader } from '../../components/PageHeader';
@@ -294,7 +294,7 @@ function ItemRows(props: {
                 <span className="scanned__qty"> ×{line.quantity}</span>
               ) : null}
             </span>
-            <FlagPills flags={props.flagsOf(line)} currency={props.currency} />
+            <LineFlags flags={props.flagsOf(line)} currency={props.currency} />
           </span>
           <span className="scanned__price">{priceText(line, props.currency)}</span>
         </button>

@@ -18,6 +18,11 @@
   padding-top: var(--space-4);
 }
 
+/* A card of charts, not rows (Summary): even padding all round. */
+.split-card.split-card--even {
+  padding: 14px var(--space-4);
+}
+
 /*
  * Where a row meets the card's edge, for a tint drawn out to it (below): a row is at the
  * top when it and every box round it inside the card come first, and at the bottom when they all
@@ -171,6 +176,16 @@
   outline: 1px solid var(--color-accent-soft-border);
 }
 
+/* Plain: the preset as text on the label line, like the label (Who had it, board ScanItemsPreset). */
+.split-card__preset--plain {
+  height: auto;
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: var(--color-text-muted);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
 /* Equal / Shares / Exact: a full-width segmented row, the chosen one raised. */
 /* As much space above (to the card edge) as below (to the first row's line). */
 .split-card__methods {
@@ -218,6 +233,45 @@
 .split-card__methods button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
+}
+
+/* Pills (board Activity): separate outlined pills in a row that scrolls, the chosen one dark. */
+.segments--pills {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segments--pills > button {
+  flex: none;
+  height: 34px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: var(--text-label);
+  /* Press and pick, as the shared parts do (styles/motion.css). */
+  transition:
+    transform var(--motion-press) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.segments--pills > button:active {
+  transform: scale(var(--press-scale));
+}
+
+.segments--pills > button:hover {
+  border-color: var(--color-border-strong);
+}
+
+.segments--pills > button[aria-pressed='true'] {
+  border-color: var(--color-pill-dark-bg);
+  background: var(--color-pill-dark-bg);
+  color: var(--color-pill-dark-text);
 }
 
 .split-card__note {

@@ -4,8 +4,10 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { swapContent, swapSide } from '../../app/screen-move';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
+import { Notice } from '../../components/Notice';
 import { ActivityIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
+import { Segments } from '../../components/Segments';
 import { useMoreOnScroll } from '../../components/useNearView';
 import {
   avatarFor,
@@ -65,28 +67,24 @@ export function Activity() {
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={t.common.activity} tabBack />
       {/* A pick fades the list over to the new one. */}
-      <div className="activity-pills" role="group" aria-label={a.filtersLabel}>
-        {FILTER_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="activity-pill"
-            aria-pressed={filter === key}
-            onClick={() =>
-              swapContent(() => {
-                setFilter(key);
-                setLimit(PAGE_SIZE);
-              })
-            }
-          >
-            {a.filters[key]}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={a.filtersLabel}
+        options={FILTER_KEYS}
+        value={filter}
+        name={(key) => a.filters[key]}
+        look="pills"
+        className="activity__filters"
+        onChange={(key) =>
+          swapContent(() => {
+            setFilter(key);
+            setLimit(PAGE_SIZE);
+          })
+        }
+      />
       {undo?.kind === 'unavailable' ? (
-        <p className="activity-notice" role="alert">
+        <Notice tone="error" look="bar" role="alert" className="activity__alert">
           {a.undo.unavailable}
-        </p>
+        </Notice>
       ) : null}
       {model === undefined || rowsOf === undefined ? null : filtered.length === 0 ? (
         <EmptyState
@@ -99,7 +97,7 @@ export function Activity() {
             <li className="activity-day" key={day.key}>
               {/* A filter skips days on purpose, so the gap marker would only add noise. */}
               {filter === 'all' && day.gapBefore ? <DayGap /> : null}
-              <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
+              <h2 className="day-head day-head--sticky" id={`activity-day-${i}`}>
                 {day.label}
               </h2>
               <ul aria-labelledby={`activity-day-${i}`}>

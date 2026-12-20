@@ -1,12 +1,3 @@
-.sheet--tall.photos-sheet {
-  padding: 0 var(--space-4) var(--space-5);
-  overflow-y: auto;
-}
-
-.photos-sheet .sheet__head {
-  padding: 6px 0 0 var(--space-2);
-}
-
 .photos-sheet__page {
   display: flex;
   flex: none;
@@ -88,16 +79,6 @@
  * takes all the height the buttons leave, up to 72rem wide.
  */
 @media (min-width: 960px) {
-  .sheet--tall.photos-sheet {
-    display: flex;
-    flex-direction: column;
-    width: min(92vw, 72rem);
-    max-width: none;
-    height: 92vh;
-    height: 92dvh;
-    overflow: hidden;
-  }
-
   .photos-sheet__page {
     flex: 1;
     height: auto;

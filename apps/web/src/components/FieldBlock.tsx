@@ -11,6 +11,8 @@ interface FieldBlockProps {
    * error ("Enter a name"); the error itself is then for screen readers only, as in FieldRow.
    */
   ask?: { value: string; text: string };
+  /** A muted label of normal weight, a little further from its control (Settle up From / To). */
+  quiet?: boolean;
   /** A warning under the field that the control points to, such as a name that looks like another. */
   notice?: { id: string; text: ReactNode } | null;
   /** The control, given its `aria-invalid` and `aria-describedby`, and the ask as its placeholder. */
@@ -22,13 +24,18 @@ interface FieldBlockProps {
 }
 
 /** A labelled control with an optional hint under it, its error under the hint, then a warning. */
-export function FieldBlock({ id, label, hint, error, ask, notice, children }: FieldBlockProps) {
+export function FieldBlock(props: FieldBlockProps) {
+  const { id, label, hint, error, ask, notice, quiet, children } = props;
   const described = [hint ? `${id}-hint` : null, error ? `${id}-error` : null, notice?.id];
   const describedBy = described.filter(Boolean).join(' ');
   const asking = Boolean(error) && ask !== undefined && ask.value.trim() === '';
   return (
     <>
-      <div className={asking ? 'field field--ask' : 'field'}>
+      <div
+        className={['field', asking ? 'field--ask' : '', quiet === true ? 'field--quiet' : '']
+          .filter(Boolean)
+          .join(' ')}
+      >
         <label className="field__label" htmlFor={id}>
           {label}
         </label>

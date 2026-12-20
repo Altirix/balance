@@ -724,14 +724,6 @@ a.expense-row:hover {
   height: 16px;
 }
 
-/* With the "Filter instead?" card above: one quiet line (board SearchBOver). */
-.expense-empty__line {
-  margin: 40px var(--space-2) 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
 .expense-day__head {
   margin-top: var(--space-4);
 }
@@ -831,21 +823,6 @@ a.expense-row:hover {
   font-size: var(--text-sm);
 }
 
-/* Refund and Delete side by side in the detail's foot (board ExpenseDetail). */
-.detail-actions {
-  margin-top: auto;
-}
-
-.detail-actions__row {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.detail-actions__row > * {
-  flex: 1;
-}
-
-.detail-actions .button .icon,
 .header-delete .icon {
   width: 18px;
   height: 18px;

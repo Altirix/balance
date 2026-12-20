@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { currencySymbol } from '../money';
 import { t } from '../../i18n';
 import { FieldBlock } from '../FieldBlock';
+import '../../styles/money-hero.css';
 
 interface AmountFieldProps {
   id: string;

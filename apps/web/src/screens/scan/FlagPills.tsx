@@ -1,6 +1,7 @@
 import { formatAmount } from '../../components/money';
 import { parseAmountText } from '../../features/expenses/split';
 import { Card, Row, Rows } from '../../components/Card';
+import { FlagPills } from '../../components/FlagPills';
 import type { CopyFacts } from '../../features/scan/duplicates';
 import type { GhostLine, LineFlag, ReadValue, Reader } from '../../features/scan/flags';
 import { t } from '../../i18n';
@@ -36,18 +37,16 @@ function moneyText(price: string, currency: string): string {
   return read.ok ? formatAmount(read.amount, currency) : price;
 }
 
-/** Board ScanItemsFlags, look C. */
-export function FlagPills({ flags, currency }: { flags: readonly LineFlag[]; currency: string }) {
-  if (flags.length === 0) return null;
+/** Why a scanned line needs a look (board ScanItemsFlags, look C). */
+export function LineFlags({ flags, currency }: { flags: readonly LineFlag[]; currency: string }) {
   return (
-    <span className="flag-pills">
-      {flags.map((flag) => (
-        <span key={flag.reason} className="flag-pill" data-look={lookOf(flag)}>
-          <span className="flag-pill__dot" aria-hidden="true" />
-          {flagText(flag, currency)}
-        </span>
-      ))}
-    </span>
+    <FlagPills
+      flags={flags.map((flag) => ({
+        key: flag.reason,
+        look: lookOf(flag),
+        text: flagText(flag, currency),
+      }))}
+    />
   );
 }
 
@@ -74,7 +73,7 @@ export function GhostRow({
       >
         {s.add}
       </button>
-      <FlagPills flags={[flag]} currency={currency} />
+      <LineFlags flags={[flag]} currency={currency} />
     </li>
   );
 }

@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Dropdown } from '../../components/Dropdown';
+import { EmptyState } from '../../components/EmptyState';
 import { MoneyField } from '../../components/form/fields';
 import { usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
@@ -245,9 +246,9 @@ function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
   return (
     <div className="settle__pair-head">
       <div className="settle__avatars" aria-hidden="true">
-        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} />
+        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} size="pair" />
         <span className="settle__arrow" />
-        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} />
+        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} size="pair" />
       </div>
       <h2 className="settle__pays">
         {name(pair.from)} <span className="settle__pays-word">{s.paysWord}</span> {name(pair.to)}
@@ -299,7 +300,7 @@ function AmountBlock(props: {
           )}
         </p>
       ) : partial ? (
-        <p className="settle__amount-hint">
+        <p className="amount-hero__hint">
           {s.partOf} <strong>{money(suggested.amount)}</strong> ·{' '}
           <button
             type="button"
@@ -310,7 +311,7 @@ function AmountBlock(props: {
           </button>
         </p>
       ) : (
-        <p className="settle__amount-hint">{s.changeHint}</p>
+        <p className="amount-hero__hint">{s.changeHint}</p>
       )}
       <CurrencyPicker id="settle-currency" pill value={form.currency} onChange={form.setCurrency} />
     </div>
@@ -392,7 +393,7 @@ function OverSheet({
   const money = (n: number) => formatAmount(n, view.currency);
   return (
     <BottomSheet
-      look="cat"
+      look="confirm"
       modal={{ rootRef, onKeyDown }}
       role="alertdialog"
       titleId={`${uid}-title`}
@@ -400,7 +401,6 @@ function OverSheet({
       describedBy={`${uid}-body`}
       closeLabel={s.overSheetClose}
       closeRef={keepRef}
-      className="delete-sheet"
       busy={form.busy}
       onClose={form.cancelConfirm}
     >
@@ -435,13 +435,12 @@ function SettledState({ g }: { g: GroupView }) {
   const last = g.view.payments[0];
   return (
     <>
-      <div className="settled-hero" role="status">
-        <span className="settled-hero__icon" aria-hidden="true">
-          <CheckIcon className="icon" />
-        </span>
-        <p className="settled-hero__title">{s.settledTitle}</p>
-        <p className="settled-hero__body">{s.settledBody}</p>
-      </div>
+      <EmptyState
+        look="done"
+        icon={<CheckIcon className="icon" />}
+        title={s.settledTitle}
+        text={s.settledBody}
+      />
       {last === undefined ? null : (
         <section className="settled-last" aria-labelledby="settled-last-title">
           <h2 id="settled-last-title" className="settled-last__title">
@@ -588,7 +587,7 @@ function SettlePick(props: {
       <h2 className="settle-pick__head">{s.pickOther}</h2>
       <div className="settle-pick__pair">
         {(['from', 'to'] as const).map((side) => (
-          <FieldBlock key={side} id={`settle-${side}`} label={t.common[side]}>
+          <FieldBlock key={side} id={`settle-${side}`} label={t.common[side]} quiet>
             {() => (
               <span className="settle-pick__select">
                 <Dropdown
@@ -606,7 +605,7 @@ function SettlePick(props: {
           </FieldBlock>
         ))}
       </div>
-      <p className="field__hint">{s.pickOtherHint}</p>
+      <p className="field__hint field__hint--small">{s.pickOtherHint}</p>
       <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
       <h2 className="settle-pick__head">{s.pickWith}</h2>
       <div className="settle-pick__card">

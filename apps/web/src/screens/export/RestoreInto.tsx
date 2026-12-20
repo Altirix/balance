@@ -34,6 +34,7 @@ import {
 import { t } from '../../i18n';
 import { useOwned, useView } from '../../state/store';
 import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
+import '../../styles/import.css';
 import '../../styles/export.css';
 
 const s = t.exportData.into;

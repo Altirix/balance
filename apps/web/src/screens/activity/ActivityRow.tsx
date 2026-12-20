@@ -242,10 +242,10 @@ function Lead({ entry, avatar }: { entry: ActivityEntry; avatar: RowAvatar }) {
   if (entry.tile?.kind === 'category') return <CategoryTile visual={entry.tile.visual} />;
   if (entry.tile?.kind === 'payment') return <PaymentTile />;
   if (avatar?.kind === 'member') {
-    return <MemberAvatar name={avatar.name} index={avatar.tone} className="activity-row__avatar" />;
+    return <MemberAvatar name={avatar.name} index={avatar.tone} size="tile" />;
   }
   return (
-    <span className="activity-row__avatar activity-row__avatar--plain" aria-hidden="true">
+    <span className="activity-row__avatar--plain" aria-hidden="true">
       {avatar?.kind === 'system' ? <RepeatIcon className="icon" /> : '?'}
     </span>
   );

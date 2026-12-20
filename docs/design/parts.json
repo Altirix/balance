@@ -5,7 +5,7 @@
       "id": "card",
       "name": "Card and section label",
       "board": "PartCard",
-      "what": "A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside.",
+      "what": "A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
       "components": [
         {
           "name": "Card",
@@ -93,6 +93,10 @@
         {
           "name": "AddRow",
           "file": "apps/web/src/components/Card.tsx"
+        },
+        {
+          "name": "BalanceRow",
+          "file": "apps/web/src/components/BalanceRow.tsx"
         }
       ],
       "css": ["split-line", "open-row", "link-row", "pick-row", "add-row", "switch", "stepper"],
@@ -172,7 +176,7 @@
       "id": "tabs",
       "name": "Tabs and Segments",
       "board": "PartTabs",
-      "what": "One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on.",
+      "what": "One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on. Segments look=\"pills\" is the filter row over a list (board Activity: All / Mine / Edits): separate outlined pills that scroll, the chosen one dark.",
       "components": [
         {
           "name": "Tabs",
@@ -187,7 +191,7 @@
           "file": "apps/web/src/components/PeriodControl.tsx"
         }
       ],
-      "css": ["split-card__methods", "segments--scroll", "period-control"],
+      "css": ["split-card__methods", "segments--scroll", "segments--pills", "period-control"],
       "measure": [
         {
           "label": "Track",
@@ -205,9 +209,14 @@
       "id": "buttons",
       "name": "Buttons",
       "board": "PartButtons",
-      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.",
-      "components": [],
-      "css": ["button", "icon-button", "header-add", "card-button"],
+      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line).",
+      "components": [
+        {
+          "name": "MainActions",
+          "file": "apps/web/src/components/MainActions.tsx"
+        }
+      ],
+      "css": ["button", "icon-button", "header-add", "card-button", "main-actions"],
       "measure": [
         {
           "label": "Button",
@@ -244,6 +253,46 @@
       ]
     },
     {
+      "id": "transfers",
+      "name": "Transfer card",
+      "board": "Main",
+      "what": "The soft accent card of transfers: a mono head line (the title in the accent, the muted total, an optional link such as Settle up ›), my transfers as rows with a round button (an accent chevron to pay, a quiet tick to receive), the others' as muted lines. Every row opens the transfer. RoundGo, big, also ends a member's single transfer card.",
+      "components": [
+        {
+          "name": "TransferCard",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "TransferRow",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "OtherTransfer",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "RoundGo",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        }
+      ],
+      "css": ["transfers", "round-go"],
+      "measure": []
+    },
+    {
+      "id": "icon-card",
+      "name": "Icon card",
+      "board": "Settled",
+      "what": "A surface card with a round accent icon, a title and a muted line, for a state with nothing to list (Nothing to settle, Invite the others), with an optional CopyPill and a status line under it.",
+      "components": [
+        {
+          "name": "IconCard",
+          "file": "apps/web/src/components/IconCard.tsx"
+        }
+      ],
+      "css": ["icon-card"],
+      "measure": []
+    },
+    {
       "id": "chips",
       "name": "Chips",
       "board": "PartChips",
@@ -254,14 +303,7 @@
           "file": "apps/web/src/components/MemberChip.tsx"
         }
       ],
-      "css": [
-        "cat-chip",
-        "cat-chips",
-        "chip",
-        "member-chip",
-        "search-chip",
-        "search-add"
-      ],
+      "css": ["cat-chip", "cat-chips", "chip", "member-chip", "search-chip", "search-add"],
       "measure": [
         {
           "label": "Chip",
@@ -282,10 +324,24 @@
       "variants": []
     },
     {
+      "id": "flags",
+      "name": "Flag pills",
+      "board": "ScanItemsFlags",
+      "what": "Why something needs a look, as small tinted pills with a dot, one tone per reason (a scanned line: the numbers do not add up, the reader was unsure, read twice, the readers differ, only one reader found it). A status, not a control: a pill that adds or picks is a chip.",
+      "components": [
+        {
+          "name": "FlagPills",
+          "file": "apps/web/src/components/FlagPills.tsx"
+        }
+      ],
+      "css": ["flag-pills", "flag-pill"],
+      "measure": []
+    },
+    {
       "id": "avatars",
       "name": "Member avatars and category tiles",
       "board": "PartAvatars",
-      "what": "A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Both are decorative: the name is always written beside them.",
+      "what": "A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. Both are decorative: the name is always written beside them.",
       "components": [
         {
           "name": "MemberAvatar",
@@ -348,7 +404,7 @@
       "id": "field-block",
       "name": "Field with hint and error",
       "board": "PartFieldBlock",
-      "what": "A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name.",
+      "what": "A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name. FieldBlock quiet has a muted label of normal weight a little further from its control (Settle up From / To); `field__hint--small` is a 12px hint for a group of fields.",
       "components": [
         {
           "name": "FieldBlock",
@@ -373,7 +429,7 @@
       "id": "amounts",
       "name": "Amount field and amount hero",
       "board": "PartAmounts",
-      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint.",
+      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and \"edit\" after it, in a field box.",
       "components": [
         {
           "name": "MoneyField",
@@ -390,9 +446,13 @@
         {
           "name": "FieldRow",
           "file": "apps/web/src/components/FieldRow.tsx"
+        },
+        {
+          "name": "AmountField",
+          "file": "apps/web/src/components/form/AmountField.tsx"
         }
       ],
-      "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text"],
+      "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text", "amount-field"],
       "measure": [
         {
           "label": "Hero amount",
@@ -417,14 +477,18 @@
       "id": "pills",
       "name": "Copy pill",
       "board": "PartCopyPill",
-      "what": "Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it.",
+      "what": "Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it.",
       "components": [
         {
           "name": "LinkPill",
           "file": "apps/web/src/components/LinkPill.tsx"
+        },
+        {
+          "name": "CopyPill",
+          "file": "apps/web/src/components/IconCard.tsx"
         }
       ],
-      "css": ["link-pill"],
+      "css": ["link-pill", "copy-pill"],
       "measure": [
         {
           "label": "Pill",
@@ -437,7 +501,7 @@
       "id": "notices",
       "name": "Notices and errors",
       "board": "PartNotices",
-      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short \"done\" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices.",
+      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short \"done\" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. Looks for a place of their own: bar (Notice look=\"bar\", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).",
       "components": [
         {
           "name": "Notice",
@@ -475,7 +539,7 @@
       "id": "empty",
       "name": "Empty state",
       "board": "PartEmpty",
-      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned.",
+      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look=\"done\" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).",
       "components": [
         {
           "name": "EmptyState",
@@ -499,7 +563,7 @@
       "id": "header",
       "name": "Screen header",
       "board": "PartHeader",
-      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack).",
+      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place (\"‹ More\", board JoinFromSettings). The group home's head is GreetingHero (meta line, \"Hi, <name>\", the amount), and a framed icon button at the end of the pill is HeaderButton.",
       "components": [
         {
           "name": "PageHeader",
@@ -516,9 +580,17 @@
         {
           "name": "SyncPill",
           "file": "apps/web/src/components/SyncPill.tsx"
+        },
+        {
+          "name": "HeaderButton",
+          "file": "apps/web/src/components/HeaderButton.tsx"
+        },
+        {
+          "name": "GreetingHero",
+          "file": "apps/web/src/components/GreetingHero.tsx"
         }
       ],
-      "css": ["screen-bar", "page-header", "app-header", "header-tabs"],
+      "css": ["screen-bar", "page-header", "app-header", "header-tabs", "greeting-hero"],
       "measure": [
         {
           "label": "Bar",
@@ -533,11 +605,6 @@
           "why": "The desktop top bar: wider, with the header tabs."
         },
         {
-          "file": "src/styles/balances.css",
-          "class": "home-hero",
-          "why": "The group title block of Balances, not an amount."
-        },
-        {
           "file": "src/styles/scan-desk.css",
           "class": "app-header",
           "why": "Desktop scan: the header pill narrows to the scan's centre column."
@@ -548,7 +615,7 @@
       "id": "day-list",
       "name": "Day head and day gap",
       "board": "PartDayList",
-      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other.",
+      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Activity).",
       "components": [
         {
           "name": "DayGap",
@@ -568,7 +635,7 @@
       "id": "footer",
       "name": "Sticky form footer",
       "board": "PartFooter",
-      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec).",
+      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.",
       "components": [],
       "css": ["form-actions"],
       "measure": [
@@ -600,7 +667,7 @@
       "id": "sheet",
       "name": "Bottom sheet",
       "board": "PartSheet",
-      "what": "A modal sheet from the bottom: grab handle, title and ×, then content (usually rows). ConfirmSheet is the delete / overpay confirm built on it.",
+      "what": "A modal sheet from the bottom: grab handle, title and ×, then content (usually rows). ConfirmSheet is the delete / overpay confirm built on it. Its looks (BottomSheet look): filter, the default; the tall ones cat (a fixed height), fit (sized to its content), confirm (fit, blocks 16 apart, a 16px ×), panel (scrolls, 16px in), stack (panel, blocks 12 apart: an item, a charge) and viewer (panel, a large window on a desktop: the photos).",
       "components": [
         {
           "name": "BottomSheet",
@@ -629,7 +696,7 @@
       "id": "sheet-actions",
       "name": "Sheet button row",
       "board": "PartSheetActions",
-      "what": "The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button.",
+      "what": "The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button. `button-row--stack` puts the buttons one under the other at full width (Assign items tools); `button-row--fill` puts two side by side sharing the width (Refund and Delete at the foot of an expense).",
       "components": [
         {
           "name": "SheetActions",
@@ -649,7 +716,7 @@
       "id": "dropdown",
       "name": "Dropdown",
       "board": "PartDropdown",
-      "what": "The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel.",
+      "what": "The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel. On an .input box (`dropdown-field`), the trigger keeps a quiet frame and room for the ▾ its screen draws (Settle up From / To).",
       "components": [
         {
           "name": "Dropdown",
@@ -679,7 +746,12 @@
       "name": "Progress bar",
       "board": "PartProgress",
       "what": "The one bar for work done in steps: restoring a backup (history, then photos), the Settle Up and Splitwise import, reading a receipt, the camera's way to the next photo and the reader download. A rounded track with the primary fill; the count in words sits under it and is read out as it moves. With no total yet (making the group) a short fill sweeps the track (a still, faded bar under reduced motion).",
-      "components": [{ "name": "ProgressBar", "file": "apps/web/src/components/ProgressBar.tsx" }],
+      "components": [
+        {
+          "name": "ProgressBar",
+          "file": "apps/web/src/components/ProgressBar.tsx"
+        }
+      ],
       "css": ["progress-bar", "progress"],
       "measure": [
         {
@@ -716,233 +788,6 @@
     }
   ],
   "oneOffs": [
-    {
-      "file": "src/styles/activity.css",
-      "class": "activity-pills",
-      "part": "tabs",
-      "followUp": "Activity filter (All / Mine / Edits) is its own pill row: use Segments."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "activity-pill",
-      "part": "tabs",
-      "followUp": "Same row: one Segments option each."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "activity-notice",
-      "part": "notices",
-      "followUp": "Own notice box: use Notice."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "receipt-home-notice",
-      "part": "notices",
-      "followUp": "Own notice box on the scan home: use Notice."
-    },
-    {
-      "file": "src/styles/conflict-notice.css",
-      "class": "conflict-notice",
-      "part": "notices",
-      "followUp": "Conflict card has its own title/body/actions: build it as a Notice with actions."
-    },
-    {
-      "file": "src/styles/conflict-notice.css",
-      "class": "notice",
-      "part": "notices",
-      "followUp": "Restyles the notice list inside the conflict box."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "settled-hero",
-      "part": "empty",
-      "followUp": "\"All settled\" is its own tile + title: use EmptyState."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "home-actions",
-      "part": "buttons",
-      "followUp": "Add expense row restyles .button: use button--block."
-    },
-    {
-      "file": "src/styles/desktop.css",
-      "class": "home-actions",
-      "part": "buttons",
-      "followUp": "Desktop copy of the same row."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "share-button",
-      "part": "buttons",
-      "followUp": "Share button sizes its own icon: use icon-button--framed."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Restyles .button inside home-actions."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatar resized to 32px: give MemberAvatar a size prop (sm 32)."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatar resized to 56px on Member: MemberAvatar size lg."
-    },
-    {
-      "file": "src/styles/group-card.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatar resized to 34px: snap to sm 32."
-    },
-    {
-      "file": "src/styles/items-view.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatars resized to 32px and 22px: sizes sm and xs."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "member-avatar",
-      "part": "avatars",
-      "followUp": "Avatar resized to 48px: snap to lg."
-    },
-    {
-      "file": "src/styles/compare.css",
-      "class": "compare-footer",
-      "part": "footer",
-      "followUp": "Own sticky footer: use form-actions."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "assign-actions",
-      "part": "footer",
-      "followUp": "Assign items bottom bar: use form-actions."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "detail-actions",
-      "part": "footer",
-      "followUp": "Expense detail footer adds its own button row: use form-actions."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "expense-empty",
-      "part": "card",
-      "followUp": "Own empty line: use .empty-line."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Restyles .button for detail delete and the list: use button--danger / button--ghost."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Shares button in an Assign items row restyles .button."
-    },
-    {
-      "file": "src/styles/scan-flags.css",
-      "class": "flag-pills",
-      "part": "chips",
-      "followUp": "Scan flag pills are a fourth chip look: use the shared chip."
-    },
-    {
-      "file": "src/styles/scan-flags.css",
-      "class": "flag-pill",
-      "part": "chips",
-      "followUp": "Same."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "amount-hero",
-      "part": "amounts",
-      "followUp": "Adds a hint line inside the hero: use AmountHero sub."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "field",
-      "part": "field-block",
-      "followUp": "Settle pick restyles field label and hint."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "input",
-      "part": "fields",
-      "followUp": "Settle pick restyles the select input."
-    },
-    {
-      "file": "src/styles/summary.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Summary cards change the card padding."
-    },
-    {
-      "file": "src/styles/items-view.css",
-      "class": "card-section",
-      "part": "card",
-      "followUp": "Items view changes the gap between cards."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Preset row in the item sheet drops the card look."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "split-line",
-      "part": "rows",
-      "followUp": "Item sheet rows restyle the row label."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "day-head",
-      "part": "day-list",
-      "followUp": "Activity day head changes size."
-    },
-    {
-      "file": "src/styles/delete-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Delete sheet restyles the sheet head: use ConfirmSheet."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Item sheet restyles the sheet head and ×."
-    },
-    {
-      "file": "src/styles/photos-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Photos sheet restyles the sheet head."
-    },
-    {
-      "file": "src/styles/versions-sheet.css",
-      "class": "sheet",
-      "part": "sheet",
-      "followUp": "Versions sheet restyles the sheet head."
-    },
-    {
-      "file": "src/screens/who-are-you/who-are-you.css",
-      "class": "screen-bar",
-      "part": "header",
-      "followUp": "Text back link instead of the framed back button."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "amount-field",
-      "part": "amounts",
-      "followUp": "Pay and payment amount box (\"£ 16.00 edit\", AmountField): make it an Amount FieldRow in a card."
-    }
+
   ]
 }

@@ -85,14 +85,13 @@ export function PhotosSheet(props: PhotosSheetProps) {
 
   return (
     <BottomSheet
-      look="cat"
+      look="viewer"
       modal={{ rootRef: modal.rootRef, onKeyDown }}
       titleId={`${uid}-title`}
       title={t.attachments.section.title}
       closeLabel={t.common.done}
       closeRef={modal.keepRef}
       hideClose
-      className="photos-sheet"
       onClose={props.onClose}
     >
       <div

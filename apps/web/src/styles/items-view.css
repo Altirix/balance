@@ -8,11 +8,6 @@
   gap: var(--space-2);
 }
 
-/* A long charge line wraps its sub-line instead of widening the card (320px phones). */
-.items-view > .card-section {
-  min-width: 0;
-}
-
 .items-view__count {
   padding-inline-end: var(--space-2);
   color: var(--color-text-muted);
@@ -141,11 +136,8 @@
 }
 
 .items-view__avatars .member-avatar {
-  width: 22px;
-  height: 22px;
   margin-inline-start: -5px;
   border: 1.5px solid var(--color-surface);
-  font-size: var(--text-2xs);
 }
 
 .items-view__price {
@@ -181,12 +173,6 @@
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
-}
-
-.items-view__toggle .member-avatar {
-  width: 26px;
-  height: 26px;
-  font-size: var(--text-2xs);
 }
 
 .items-view__toggle[aria-pressed='false'] .member-avatar {

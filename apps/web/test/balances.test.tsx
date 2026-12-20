@@ -68,7 +68,7 @@ async function cardLines(): Promise<string[]> {
   const card = await screen.findByRole('region', { name: s.yourTransfers });
   return within(card)
     .getAllByRole('link')
-    .filter((l) => !l.classList.contains('your-transfers__settle'))
+    .filter((l) => l.textContent !== `${en.common.settleUp}›`)
     .map((l) => l.textContent ?? '');
 }
 

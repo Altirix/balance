@@ -1,16 +1,4 @@
 /* The item sheet (board ScanItemsSheet): peek, name, total, Details card, Delete item. */
-.sheet--tall.item-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-5);
-  overflow-y: auto;
-}
-
-.item-sheet .sheet__head {
-  padding: 6px 0 0 var(--space-2);
-}
-
 /* Phones swipe these sheets away, so the boards draw no ×: it takes no room and shows only when a
    keyboard reaches it, and screen readers still find it. Desktop keeps it. */
 @media (max-width: 639px) {
@@ -280,18 +268,8 @@
 }
 
 /* Who had it: the avatar beside the name (board ScanItemsWho). */
-.item-who .split-line__name {
+.item-who__name {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* Who had it: the preset as plain text on the label line, like the label (board ScanItemsPreset). */
-.split-card__preset--plain {
-  height: auto;
-  padding: 0 var(--space-1);
-  background: transparent;
-  color: var(--color-text-muted);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
 }

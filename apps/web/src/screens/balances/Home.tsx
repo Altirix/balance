@@ -1,15 +1,20 @@
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { partOnUse } from '../../app/lazy';
 import { Link, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
-import { Card } from '../../components/Card';
-import { ChildLink } from '../../components/ChildLink';
+import { BalanceRow } from '../../components/BalanceRow';
+import { Card, Rows } from '../../components/Card';
+import { GreetingHero } from '../../components/GreetingHero';
+import { HeaderButton } from '../../components/HeaderButton';
 import { ScreenBar, Side } from '../../components/HeaderSlot';
-import { ChevronRightIcon, CopyIcon, LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
+import { CopyPill, IconCard } from '../../components/IconCard';
+import { LinkIcon, PlusIcon, TickIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { MemberAvatar } from '../../components/MemberAvatar';
+import { MainActions } from '../../components/MainActions';
+import { ChildLink } from '../../components/ChildLink';
 import { TabBack } from '../../components/TabBack';
+import { OtherTransfer, TransferCard, TransferRow } from '../../components/TransferCard';
 import { formatAmount, formatSigned } from '../../components/money';
 import { useWide } from '../../features/layout/wide';
 import { assignPath } from '../../features/receipt-assign/constants';
@@ -23,7 +28,7 @@ import {
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { PaymentDetail, PaymentList } from './Payments';
-import { MyTransfer, OtherLine, settlePath } from './shared';
+import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
 
 const s = t.balances;
@@ -95,22 +100,15 @@ function HomeBody({ g }: { g: GroupView }) {
           <span className="app-brand__name">{group.name}</span>
         </p>
         {wide ? <p className="page-header__title">{t.common.balances}</p> : null}
-        <button
-          type="button"
-          className="icon-button icon-button--framed share-button"
-          aria-label={s.shareGroupLink}
-          onClick={share}
-        >
-          <LinkIcon />
-        </button>
+        <HeaderButton label={s.shareGroupLink} Icon={LinkIcon} onClick={share} />
       </ScreenBar>
       <Hero g={g} fresh={fresh} />
       <p role="status" className="sr-only">
         {shareNote}
       </p>
-      <div className="home-actions">
-        <ChildLink className="button home-actions__add" to="/group/add">
-          <PlusIcon className="home-actions__icon" />
+      <MainActions grow={!wide}>
+        <ChildLink className="button" to="/group/add">
+          <PlusIcon />
           {t.common.addExpense}
         </ChildLink>
         {wide ? (
@@ -118,10 +116,10 @@ function HomeBody({ g }: { g: GroupView }) {
             {t.common.scanReceipt}
           </ChildLink>
         ) : null}
-      </div>
+      </MainActions>
       {open.length > 0 ? (
         <Link
-          className="receipt-home-notice"
+          className="notice notice--error notice--link"
           to={open.length === 1 ? assignPath(open[0] ?? '') : '/expenses'}
         >
           {t.receipt.homeNotice(open.length)}
@@ -164,16 +162,15 @@ function Hero({ g: { view, today }, fresh }: { g: GroupView; fresh: boolean }) {
           ? s.heroAllSquare
           : s.heroSquare;
   return (
-    <div className="home-hero">
-      <p className="home-hero__meta">{s.meta(view.rows.length, view.currency, sinceText)}</p>
-      <h1 id="screen-title" className="home-hero__title">
-        {s.greeting}
-        <em>{me?.name ?? ''}</em>
-      </h1>
+    <GreetingHero
+      meta={s.meta(view.rows.length, view.currency, sinceText)}
+      greeting={s.greeting}
+      name={me?.name ?? ''}
+    >
       <AmountHero label={line} tone={me?.direction ?? 'settled'}>
         {fresh ? undefined : <Money text={formatSigned(me?.amount ?? 0, view.currency)} />}
       </AmountHero>
-    </div>
+    </GreetingHero>
   );
 }
 
@@ -190,28 +187,20 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
   return (
     <>
       <Card id="balances-title" title={t.common.balances}>
-        <ul className="balance-list">
+        <Rows>
           {(big && !all ? ordered.slice(0, SHOWN_ROWS) : ordered).map((row) => (
-            <li key={row.memberId} className="balance-item">
-              <ChildLink
-                to={`/group/member/${row.memberId}`}
-                className="balance-row"
-                direction={row.direction}
-              >
-                <MemberAvatar name={row.name} index={tones.get(row.memberId) ?? 0} size="row" />
-                <span className="balance-row__name">
-                  {row.name}
-                  {row.isMe ? ` (${t.common.you})` : ''}
-                </span>
-                {fresh ? null : <span className="balance-row__state">{state[row.direction]}</span>}
-                <span className="balance-row__amount">
-                  {formatSigned(row.amount, view.currency)}
-                </span>
-                <ChevronRightIcon className="icon row-chevron" />
-              </ChildLink>
-            </li>
+            <BalanceRow
+              key={row.memberId}
+              memberId={row.memberId}
+              name={row.name}
+              tone={tones.get(row.memberId) ?? 0}
+              label={row.isMe ? `${row.name} (${t.common.you})` : row.name}
+              state={fresh ? undefined : state[row.direction]}
+              amount={formatSigned(row.amount, view.currency)}
+              direction={row.direction}
+            />
           ))}
-        </ul>
+        </Rows>
       </Card>
       {big ? (
         <button
@@ -246,60 +235,26 @@ function YourTransfers({ g: { view, who } }: { g: GroupView }) {
         : s.nothingForYou;
   const money = (minor: number) => formatAmount(minor, view.currency);
   return (
-    <section aria-label={s.yourTransfers} className="your-transfers">
-      <p className="your-transfers__head">
-        <span className="your-transfers__title">{head}</span>
-        {mine.length > 0 ? (
-          <span className="your-transfers__total">
-            {money(mine.reduce((sum, x) => sum + x.amount, 0))}
-          </span>
-        ) : null}
-        <Link className="your-transfers__settle" to="/group/settle">
-          {t.common.settleUp}
-          <span aria-hidden="true">›</span>
-        </Link>
-      </p>
+    <TransferCard
+      label={s.yourTransfers}
+      title={head}
+      total={mine.length > 0 ? money(mine.reduce((sum, x) => sum + x.amount, 0)) : undefined}
+      action={{ to: '/group/settle', text: t.common.settleUp }}
+    >
       {mine.map((x) => (
-        <MyTransfer key={`${x.from}:${x.to}`} x={x} view={view} meId={meId} to={settlePath(x)} />
+        <TransferRow key={`${x.from}:${x.to}`} {...myTransfer(x, view, meId)} to={settlePath(x)} />
       ))}
       {others.slice(0, OTHERS_SHOWN).map((x) => (
-        <OtherLine
+        <OtherTransfer
           key={`${x.from}:${x.to}`}
           to={settlePath(x)}
           text={s.others(view.nameOf(x.from), view.nameOf(x.to), money(x.amount))}
         />
       ))}
       {others.length > OTHERS_SHOWN ? (
-        <OtherLine to="/group/settle" text={s.othersMore(others.length - OTHERS_SHOWN)} />
+        <OtherTransfer to="/group/settle" text={s.othersMore(others.length - OTHERS_SHOWN)} />
       ) : null}
-    </section>
-  );
-}
-
-/** A card with a round icon (boards Settled, NewGroup). */
-function HomeCard(props: {
-  id: string;
-  icon: ReactNode;
-  title: string;
-  children: ReactNode;
-  status?: boolean;
-}) {
-  return (
-    <section
-      className="home-card"
-      aria-labelledby={props.id}
-      role={props.status ? 'status' : undefined}
-    >
-      <span className="home-card__icon" aria-hidden="true">
-        {props.icon}
-      </span>
-      <div className="home-card__body">
-        <p id={props.id} className="home-card__title">
-          {props.title}
-        </p>
-        {props.children}
-      </div>
-    </section>
+    </TransferCard>
   );
 }
 
@@ -314,23 +269,15 @@ function InviteCard({ link }: { link: string }) {
     );
   };
   return (
-    <HomeCard id="invite-title" icon={<LinkIcon />} title={s.inviteTitle}>
-      <p className="home-card__text">{s.inviteBody}</p>
-      <button
-        type="button"
-        className="home-card__link"
-        aria-label={s.copyLinkLabel(shown)}
-        onClick={copy}
-      >
-        <span className="home-card__link-text">{shown}</span>
-        <span className="home-card__link-icon" aria-hidden="true">
-          <CopyIcon />
-        </span>
-      </button>
-      <p role="status" className="home-card__note">
-        {note}
-      </p>
-    </HomeCard>
+    <IconCard
+      id="invite-title"
+      Icon={LinkIcon}
+      title={s.inviteTitle}
+      text={s.inviteBody}
+      note={note}
+    >
+      <CopyPill text={shown} label={s.copyLinkLabel(shown)} onClick={copy} />
+    </IconCard>
   );
 }
 
@@ -338,18 +285,21 @@ function InviteCard({ link }: { link: string }) {
 function SettledCard({ g: { view, today } }: { g: GroupView }) {
   const last = view.payments[0];
   return (
-    <HomeCard id="settled-title" icon={<TickIcon />} title={s.nothingToSettle} status>
-      <p className="home-card__text">
-        {s.everyoneEven}
-        {last === undefined
-          ? null
-          : ` ${s.lastPayment(
+    <IconCard
+      id="settled-title"
+      Icon={TickIcon}
+      title={s.nothingToSettle}
+      status
+      text={
+        last === undefined
+          ? s.everyoneEven
+          : `${s.everyoneEven} ${s.lastPayment(
               last.fromName,
               last.toName,
               formatAmount(last.record.data.base_amount, view.currency),
               formatShortDate(last.record.data.settled_date, today),
-            )}`}
-      </p>
-    </HomeCard>
+            )}`
+      }
+    />
   );
 }

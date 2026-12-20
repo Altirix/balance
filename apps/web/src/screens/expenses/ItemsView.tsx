@@ -589,6 +589,7 @@ function ItemLine(props: {
                 key={id}
                 name={props.personOf(id).name}
                 index={props.personOf(id).tone}
+                size="stack"
               />
             ))}
           </span>
@@ -604,7 +605,7 @@ function ItemLine(props: {
                 title={m.name}
                 onClick={() => props.people?.onToggle(m.id)}
               >
-                <MemberAvatar name={m.name} index={props.personOf(m.id).tone} />
+                <MemberAvatar name={m.name} index={props.personOf(m.id).tone} size="toggle" />
               </button>
             ))}
           </span>

@@ -249,6 +249,16 @@ a.app-brand:hover {
   color: var(--color-text);
 }
 
+/* Icon: a bare icon on a row (Assign items: the shares ⚖ of a line), a 44px target with no pill of
+   its own, so the row's tint shows through, pressed or not. */
+.button.button--icon {
+  flex: none;
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  padding: 0;
+  background: transparent;
+}
+
 /* Destructive action: the error colour, filled. */
 .button--danger,
 .button--danger:hover,
@@ -298,6 +308,26 @@ a.app-brand:hover {
   background: transparent;
 }
 
+/* A screen's main actions in one row (components/MainActions.tsx, board Main): the phone's one
+   big action fills the row; on a wide window each keeps its own width. The icon keeps its own
+   stroke. */
+.main-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.main-actions > .button {
+  padding-inline: var(--space-5);
+}
+
+.main-actions--grow > :first-child {
+  flex: 1;
+}
+
+.main-actions .button > .icon {
+  stroke-width: 2;
+}
+
 /* Round 44px button that holds one icon. Its accessible name is an aria-label. */
 .icon-button {
   display: inline-flex;
@@ -334,6 +364,13 @@ a.app-brand:hover {
   flex: none;
   width: 24px;
   height: 24px;
+}
+
+/* The icon of a header button (components/HeaderButton.tsx), such as Share group link. */
+.icon-button__icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
 }
 
 /* The screen's bar in the header pill (components/HeaderSlot.tsx): back button, title in Maple
@@ -383,6 +420,27 @@ a.app-brand:hover {
 /* After Back (up to the group list) the name sits at the gap, as a title after Back does. */
 .screen-bar > .screen-bar__back + .app-brand {
   padding-inline-start: 0;
+}
+
+/* A text back link in place of the framed back button, where the way back is a place in words:
+   "‹ More" (board JoinFromSettings). */
+.screen-bar__text-back {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  padding-inline-start: var(--space-3);
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.screen-bar__text-back-icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
@@ -915,6 +973,36 @@ a.more__row--danger[aria-current='true'] {
   margin-top: var(--space-5);
 }
 
+/* Done (board SettleUpSettled): good news in place of a list, a round tint tile. */
+.empty-state--done {
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-6) 0 var(--space-2);
+}
+
+.empty-state--done .empty-state__tile {
+  margin-bottom: var(--space-5);
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-primary);
+}
+
+.empty-state--done .empty-state__tile .icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2;
+}
+
+.empty-state--done .empty-state__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.empty-state--done .empty-state__text {
+  margin: 0;
+  font-size: inherit;
+}
+
 /* A page that stands for an event (boards GroupDeleted, NotFound): mark, heading, one line,
    one full-width action. Left-aligned, unlike .empty-state. */
 .status-page {
@@ -992,6 +1080,14 @@ a.more__row--danger[aria-current='true'] {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-body);
+}
+
+/* Centred: alone under a card on a page (Expenses search: board SearchBOver). */
+.empty-line--centred {
+  margin: 40px var(--space-2) 0;
+  padding: 0;
+  line-height: inherit;
+  text-align: center;
 }
 
 .split-card > .empty-line:first-child {
@@ -1081,6 +1177,15 @@ details[open] > summary::after {
   font-variant-numeric: tabular-nums;
 }
 
+/* Sticky (Activity): the head sticks under the header pill, on the page colour. */
+.day-head--sticky {
+  position: sticky;
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  z-index: 2;
+  padding: var(--space-6) 0 var(--space-0-5);
+  background: var(--color-bg);
+}
+
 /* Days with no entries between two day heads: a dashed rule with a "···" in the middle. */
 .day-gap {
   display: flex;
@@ -1127,6 +1232,48 @@ details[open] > summary::after {
   width: 24px;
   height: 24px;
   font-size: var(--text-xs);
+}
+
+/* Who had an item, overlapping on its row (boards ScanItems…). */
+.member-avatar[data-size='stack'] {
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-2xs);
+}
+
+/* A member's toggle on an item row on a wide window (board ScanItemsDeskAssign). */
+.member-avatar[data-size='toggle'] {
+  width: 26px;
+  height: 26px;
+  font-size: var(--text-2xs);
+}
+
+/* The people of the group card on a wide window (board Desktop). */
+.member-avatar[data-size='group'] {
+  width: 34px;
+  height: 34px;
+  font-size: var(--text-sm);
+}
+
+/* As big as the category tile of a list row, so every Activity row leads with the same size. */
+.member-avatar[data-size='tile'] {
+  width: 36px;
+  height: 36px;
+  font-size: var(--text-xs);
+}
+
+/* The two people of a payment, payer → receiver (board SettleUp). */
+.member-avatar[data-size='pair'] {
+  width: 48px;
+  height: 48px;
+  font-size: var(--text-title);
+}
+
+/* The head of a member's page, beside the balance (board PersonSeveral). */
+.member-avatar[data-size='head'] {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-lg);
 }
 
 .member-avatar[data-tone='1'] {

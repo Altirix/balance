@@ -2,16 +2,16 @@ import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card, SectionLabel } from '../../components/Card';
-import { CheckIcon, ChevronRightIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../components/money';
+import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../components/TransferCard';
 import { originState } from '../../app/up';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { MyTransfer, OtherLine, settlePath } from './shared';
+import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
 
 const m = t.member;
@@ -53,11 +53,7 @@ export function MemberBalance() {
         backLabel={t.common.backToBalances}
       />
       <div className="member-balance__head">
-        <MemberAvatar
-          name={member.data.name}
-          index={g.tones.get(otherId) ?? 0}
-          className="member-balance__avatar"
-        />
+        <MemberAvatar name={member.data.name} index={g.tones.get(otherId) ?? 0} size="head" />
         <AmountHero
           label={member.data.name}
           labelKind={{ title: 'screen-title', big: true }}
@@ -145,33 +141,22 @@ function MemberTransfers({
           </span>
           {pays ? null : <span className="member-transfer__hint">{m.recordHint}</span>}
         </span>
-        <span
-          className="round-go round-go--big"
-          data-kind={pays ? 'pay' : 'receive'}
-          aria-hidden="true"
-        >
-          {pays ? <ChevronRightIcon /> : <CheckIcon />}
-        </span>
+        <RoundGo kind={pays ? 'pay' : 'receive'} big />
       </Link>
     );
   }
   if (transfers.length === 0) return null;
   return (
-    <section aria-label={m.transfersWith(name)} className="your-transfers member-transfers">
-      <p className="your-transfers__head">
-        <span className="your-transfers__title">
-          {m.transfersWithCount(name, transfers.length)}
-        </span>
-        <span className="your-transfers__total">
-          {money(transfers.reduce((sum, x) => sum + x.amount, 0))}
-        </span>
-      </p>
+    <TransferCard
+      label={m.transfersWith(name)}
+      title={m.transfersWithCount(name, transfers.length)}
+      total={money(transfers.reduce((sum, x) => sum + x.amount, 0))}
+      className="member-transfers"
+    >
       {transfers.filter(mine).map((x) => (
-        <MyTransfer
+        <TransferRow
           key={`${x.from}:${x.to}`}
-          x={x}
-          view={view}
-          meId={meId}
+          {...myTransfer(x, view, meId)}
           to={pathOf(x)}
           state={origin}
         />
@@ -179,14 +164,14 @@ function MemberTransfers({
       {transfers
         .filter((x) => !mine(x))
         .map((x) => (
-          <OtherLine
+          <OtherTransfer
             key={`${x.from}:${x.to}`}
             to={pathOf(x)}
             state={origin}
             text={m.notYours(view.nameOf(x.from), view.nameOf(x.to), money(x.amount))}
           />
         ))}
-    </section>
+    </TransferCard>
   );
 }
 
