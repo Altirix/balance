@@ -98,7 +98,9 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
                 <MemberAvatar name={m.name} index={m.tone} />
                 <span className="add-split__name">
                   {m.name}
-                  {n > 0 ? <span className="add-split__sub">{c.splitWithYou(n)}</span> : null}
+                  {n > 0 ? (
+                    <span className="text-meta add-split__sub">{c.splitWithYou(n)}</span>
+                  ) : null}
                 </span>
                 <input
                   type="checkbox"

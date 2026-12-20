@@ -108,11 +108,6 @@
   white-space: nowrap;
 }
 
-.expense-row__amount {
-  font-family: var(--font-mono);
-  font-weight: 700;
-}
-
 /* Recurring and waiting to send: 13px grey marks after the title (gap 62). */
 .expense-row__head .expense-row__mark {
   flex: none;

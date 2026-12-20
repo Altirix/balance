@@ -23,8 +23,6 @@
 }
 .settle-pick__amount,
 .settle-after__after {
-  font-family: var(--font-mono);
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -236,12 +234,10 @@
   gap: var(--space-3);
   min-height: calc(100dvh - 120px);
 }
+/* .settle h2 sets the size, so the fine size is repeated here. */
 .settle h2.settle-pick__head {
   margin: var(--space-2) 0 0;
-  font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
 }
 .settle-pick__row {
   display: flex;

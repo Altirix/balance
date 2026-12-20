@@ -146,7 +146,7 @@ export const ActivityRow = memo(function ActivityRow({
           </div>
           {entry.amount === null ? null : (
             <span className="expense-row__money activity-row__money">
-              <span className="expense-row__amount">{entry.amount}</span>
+              <span className="text-amount expense-row__amount">{entry.amount}</span>
             </span>
           )}
         </div>
@@ -294,7 +294,7 @@ function ChangePanel(props: {
   const versionsId = `${id}-versions`;
   const conflict = entry.conflict ?? [];
   const line = (text: string, key: string) => (
-    <p className="activity-panel__line" key={key}>
+    <p className="text-meta activity-panel__line" key={key}>
       {text}
     </p>
   );

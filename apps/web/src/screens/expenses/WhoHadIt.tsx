@@ -64,7 +64,7 @@ export function WhoHadIt(props: WhoHadItProps) {
         hasPresets ? (
           <button
             type="button"
-            className="split-card__preset split-card__preset--plain"
+            className="text-caps split-card__preset split-card__preset--plain"
             aria-label={t.presets.picker.trigger(live?.data.name ?? t.presets.picker.none)}
             aria-expanded={menu}
             ref={pillRef}

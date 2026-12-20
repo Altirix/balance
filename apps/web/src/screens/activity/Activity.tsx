@@ -97,7 +97,10 @@ export function Activity() {
             <li className="activity-day" key={day.key}>
               {/* A filter skips days on purpose, so the gap marker would only add noise. */}
               {filter === 'all' && day.gapBefore ? <DayGap /> : null}
-              <h2 className="text-meta day-head day-head--sticky" id={`activity-day-${i}`}>
+              <h2
+                className="text-meta text-caps day-head day-head--sticky"
+                id={`activity-day-${i}`}
+              >
                 {day.label}
               </h2>
               <ul aria-labelledby={`activity-day-${i}`}>
