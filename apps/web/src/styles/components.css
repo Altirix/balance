@@ -1164,7 +1164,7 @@ details[open] > summary::after {
    cut by its edge. */
 .day-head--sticky {
   position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--search-bar-room, 0px));
   z-index: 2;
   container-type: scroll-state;
   margin-inline: calc(-1 * var(--space-2));

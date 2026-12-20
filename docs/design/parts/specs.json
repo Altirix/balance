@@ -175,6 +175,13 @@
       "color": "rgb(107, 90, 158)"
     }
   },
+  "search": {
+    "Field": {
+      "height": "44px",
+      "border-radius": "999px",
+      "padding": "0px 4px 0px 14px"
+    }
+  },
   "footer": {
     "Footer": {
       "padding": "8px 24px",

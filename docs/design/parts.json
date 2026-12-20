@@ -638,6 +638,26 @@
       ]
     },
     {
+      "id": "search",
+      "name": "Search bar",
+      "board": "PartSearch",
+      "what": "A list's search (Expenses, Activity): a pill field with the search icon on a band that stays stuck under the header pill while the list scrolls, with what belongs to it (Expenses' suggestions and filter chips, Activity's filter pills) under the field. Day heads stick under it; while stuck, the rows fade in from under it.",
+      "components": [
+        {
+          "name": "SearchBar",
+          "file": "apps/web/src/components/SearchBar.tsx"
+        }
+      ],
+      "css": ["search-bar"],
+      "measure": [
+        {
+          "label": "Field",
+          "selector": "#part-search .search-bar__field",
+          "props": ["height", "border-radius", "padding"]
+        }
+      ]
+    },
+    {
       "id": "footer",
       "name": "Sticky form footer",
       "board": "PartFooter",

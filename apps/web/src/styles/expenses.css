@@ -139,57 +139,8 @@
   margin: 0;
 }
 
-/* Search (board Expenses with its search states, boards SearchB, SearchBApplied). */
-/* 16px under the header pill, as on the board: the page already starts 24px down. */
-.expense-search {
-  margin-top: calc(var(--space-4) - var(--space-6));
-}
-
-.expense-search__field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: var(--size-touch);
-  padding: 0 var(--space-1) 0 14px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-}
-
-.expense-search__field[data-open='true'],
-.expense-search__field:focus-within {
-  border-color: var(--color-accent-text);
-}
-
-.expense-search__field .expense-search__icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.8;
-}
-
-.expense-search__input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  outline: none;
-}
-
-/* The focus ring of the field is its accent border (board Expenses, search open). */
-.expense-search__input:focus-visible {
-  outline: none;
-}
-
-.expense-search__input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
+/* Search (board Expenses with its search states, boards SearchB, SearchBApplied): the shared
+   search bar (search-bar.css) with the Filters button, suggestions, hints and filter chips. */
 .expense-search__toggle {
   display: flex;
   flex: none;
