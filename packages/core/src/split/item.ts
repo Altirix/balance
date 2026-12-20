@@ -6,9 +6,9 @@ import {
   type MemberId,
   type ServiceSplit,
   MAX_WEIGHT_THOUSANDTHS,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
-import { MONEY_MAX_ABS } from '../money/limits';
 import { SplitError, type SplitErrorCode } from './errors';
 import type {
   ResolvedSplitContext,
@@ -160,8 +160,11 @@ function amounts(
 
 /** Throws MONEY_OUT_OF_RANGE when a bigint sum leaves the money range. */
 function assertSumInRange(sum: bigint, what: string): void {
-  if (sum > BigInt(MONEY_MAX_ABS) || sum < -BigInt(MONEY_MAX_ABS)) {
-    throw new SplitError('MONEY_OUT_OF_RANGE', `${what} sum to ${sum}, outside ${MONEY_MAX_ABS}`);
+  if (sum > BigInt(MAX_MINOR_AMOUNT) || sum < -BigInt(MAX_MINOR_AMOUNT)) {
+    throw new SplitError(
+      'MONEY_OUT_OF_RANGE',
+      `${what} sum to ${sum}, outside ${MAX_MINOR_AMOUNT}`,
+    );
   }
 }
 
@@ -697,7 +700,7 @@ export function itemSplitPreview(
   const b = breakdown(inputs, resolved);
   let saveError: SplitErrorCode | null = null;
   if (b.receipt.total === 0) saveError = 'EXPENSE_ZERO';
-  else if (b.receipt.total > MONEY_MAX_ABS) saveError = 'MONEY_OUT_OF_RANGE';
+  else if (b.receipt.total > MAX_MINOR_AMOUNT) saveError = 'MONEY_OUT_OF_RANGE';
   else {
     try {
       assertSavable(b.receipt.total, inputs, b);

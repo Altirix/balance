@@ -1,5 +1,5 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import { compareMemberIds } from '../money/allocate';
-import { MONEY_MAX_ABS } from '../money/limits';
 import { SplitError, type SplitErrorCode } from './errors';
 import type { ResolvedSplitContext, SplitContext } from './types';
 
@@ -21,10 +21,10 @@ export function assertMinorAmount(
       memberId,
     );
   }
-  if (Math.abs(amount) > MONEY_MAX_ABS) {
+  if (Math.abs(amount) > MAX_MINOR_AMOUNT) {
     throw new SplitError(
       'MONEY_OUT_OF_RANGE',
-      `${what} ${amount} exceeds ${MONEY_MAX_ABS}`,
+      `${what} ${amount} exceeds ${MAX_MINOR_AMOUNT}`,
       memberId,
     );
   }

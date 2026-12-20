@@ -1,3 +1,4 @@
+import { saveEvent } from '../../sync/outbox';
 import {
   ClientEvent,
   maxAttachmentBytes,
@@ -8,9 +9,8 @@ import { downloadAttachment, type DownloadFn } from '../../api/attachments';
 import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/store';
-import { buildEnvelope, type EventAuthor } from '../../group/events';
+import { buildEnvelope, type EventAuthor, eventOf } from '../../group/events';
 import { isRecord } from '../../workers/owner-message';
-import { saveEvent } from '../expenses/save';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
 import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
 
@@ -296,13 +296,14 @@ export async function removePhoto(
       deviceId: await getDeviceId(db),
       authorMemberId: who.memberId,
     };
-    const removed = {
-      ...buildEnvelope(author, attachmentId, record.version),
-      type: 'attachment.removed',
+    const removed = eventOf(author, {
       entity_type: 'attachment',
+      type: 'attachment.removed',
+      id: attachmentId,
+      version: record.version,
       payload: {},
-    };
-    await saveEvent(ClientEvent.parse(removed), db);
+    });
+    await saveEvent(removed, db);
   }
   if (row !== null) await deleteRows(db, [attachmentId]);
 }

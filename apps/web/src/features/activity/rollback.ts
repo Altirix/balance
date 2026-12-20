@@ -19,7 +19,7 @@ import { z } from 'zod/mini';
 import { getDb, type BalanceDb } from '../../db/store';
 import { dateInZone, buildEnvelope, type EventAuthor } from '../../group/events';
 import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
-import { queueEvent, type Who } from '../../group/queue';
+import { queueEvents, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { formatAmount, formatSigned } from '../../components/money';
@@ -313,9 +313,9 @@ async function sendUndos(
 ): Promise<ClientEvent> {
   const [first, ...rest] = bodies;
   if (first === undefined) throw new Error('Nothing to undo');
-  const sent = await queueEvent(
+  const sent = await queueEvents(
     who,
-    (deviceId) =>
+    (_state, deviceId) =>
       undoEvent({ groupId: who.groupId, deviceId, authorMemberId: who.memberId }, first),
     db,
   );

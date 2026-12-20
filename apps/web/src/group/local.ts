@@ -22,8 +22,7 @@ import {
   type GroupRow,
   type OutboxRow,
 } from '../db/store';
-import { saveEvent } from '../features/expenses/save';
-import { refreshPendingCount } from '../sync/outbox';
+import { refreshPendingCount, saveEvent } from '../sync/outbox';
 import { dateInZone, deviceTimeZone } from './events';
 
 /** Without server facts (an older server, a test log): the first version and client time. */

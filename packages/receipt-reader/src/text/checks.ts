@@ -1,7 +1,7 @@
 import {
   at,
   currencyExponent,
-  formatDecimalMinor,
+  formatDecimal,
   inferTaxCodes,
   type PrintedTaxGroup,
 } from '@balance/core';
@@ -370,7 +370,7 @@ function withMovedLine(w: ReceiptLayoutWarning, line: number | undefined): Recei
 /** A line as the warnings name it: its name (or `no name`) and its amount. */
 export function lineLabel(line: LayoutLine, exponent: number): string {
   const name = line.name === '' ? 'no name' : line.name;
-  return `${name} ${formatDecimalMinor(line.lineMinor, exponent)}`;
+  return `${name} ${formatDecimal(line.lineMinor, exponent)}`;
 }
 
 function repairLookalikes(
@@ -501,7 +501,7 @@ function choiceWarning(
   exponent: number,
   over = false,
 ): ReceiptLayoutWarning | null {
-  const money = (minor: number): string => formatDecimalMinor(minor, exponent);
+  const money = (minor: number): string => formatDecimal(minor, exponent);
   const why = over
     ? 'with it the lines add up to more than the printed total'
     : 'the printed numbers agree only without it';
@@ -688,7 +688,7 @@ function checkWarning(
   mode: boolean | null,
   exponent: number,
 ): ReceiptLayoutWarning {
-  const money = (minor: number): string => formatDecimalMinor(minor, exponent);
+  const money = (minor: number): string => formatDecimal(minor, exponent);
   const [code, message] = CHECK_WARNINGS[c.name](c, money, mode);
   const taxCode = c.name === 'tax_group' && c.taxCode !== undefined ? { taxCode: c.taxCode } : {};
   return {

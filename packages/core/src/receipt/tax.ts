@@ -7,8 +7,8 @@ import {
   type ScanDraftItem,
   type ScanDraftTaxGroup,
   type ScanWarning,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
-import { MONEY_MAX_ABS } from '../money/limits';
 
 /*
  * Tax codes and tax groups of a receipt (04 Algorithms section 3.11).
@@ -140,7 +140,7 @@ export function inferTaxMode(input: TaxModeInput): TaxMode {
   }
   if (mode === undefined) mode = input.stated ?? undefined;
   const excludes =
-    mode === false && tax > 0 && total !== null && total === base && base + tax <= MONEY_MAX_ABS;
+    mode === false && tax > 0 && total !== null && total === base && base + tax <= MAX_MINOR_AMOUNT;
   return { taxIncluded: mode, total: excludes ? base + tax : total, totalExcludesTax: excludes };
 }
 
@@ -282,7 +282,9 @@ function differenceWarning(
   code: 'tax_groups_mismatch' | 'savings_mismatch',
   difference: number,
 ): ScanWarning {
-  return Math.abs(difference) <= MONEY_MAX_ABS ? { code, difference_minor: difference } : { code };
+  return Math.abs(difference) <= MAX_MINOR_AMOUNT
+    ? { code, difference_minor: difference }
+    : { code };
 }
 
 function checkGroup(

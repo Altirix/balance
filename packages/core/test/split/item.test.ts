@@ -1,13 +1,7 @@
 import type { ItemId, Split } from '@balance/schema';
-import { MAX_WEIGHT_THOUSANDTHS } from '@balance/schema';
+import { MAX_WEIGHT_THOUSANDTHS, MAX_MINOR_AMOUNT } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import {
-  MONEY_MAX_ABS,
-  SplitError,
-  computeShares,
-  itemSplitPreview,
-  type ItemSplitInputs,
-} from '../../src/index';
+import { SplitError, computeShares, itemSplitPreview, type ItemSplitInputs } from '../../src/index';
 import { mid } from './helpers';
 import { codeOfFor } from '../support/errors';
 
@@ -238,10 +232,10 @@ describe('item split validation', () => {
   it('rejects amounts that are not valid minor units', () => {
     const frac = receipt([['Pizza', 10.5, ['A']]]);
     expect(codeOf(() => computeShares(1000, itemSplit(frac), abc))).toBe('MONEY_NOT_INTEGER');
-    const big = receipt([['Pizza', MONEY_MAX_ABS + 1, ['A']]]);
+    const big = receipt([['Pizza', MAX_MINOR_AMOUNT + 1, ['A']]]);
     expect(codeOf(() => computeShares(1000, itemSplit(big), abc))).toBe('MONEY_OUT_OF_RANGE');
     const sum = receipt([
-      ['Pizza', MONEY_MAX_ABS, ['A']],
+      ['Pizza', MAX_MINOR_AMOUNT, ['A']],
       ['Soup', 1, ['B']],
     ]);
     expect(codeOf(() => computeShares(1000, itemSplit(sum), abc))).toBe('MONEY_OUT_OF_RANGE');
@@ -304,9 +298,9 @@ describe('itemSplitPreview for the item assignment screen', () => {
     expect(
       itemSplitPreview(receipt([['Pizza', 1000, ['A']]], { discount: 1100, tip: 200 })).saveError,
     ).toBe('ITEM_DISCOUNT_EXCEEDS_ITEMS');
-    expect(itemSplitPreview(receipt([['Pizza', MONEY_MAX_ABS, ['A']]], { tip: 1 })).saveError).toBe(
-      'MONEY_OUT_OF_RANGE',
-    );
+    expect(
+      itemSplitPreview(receipt([['Pizza', MAX_MINOR_AMOUNT, ['A']]], { tip: 1 })).saveError,
+    ).toBe('MONEY_OUT_OF_RANGE');
     expect(itemSplitPreview(receipt([['Pizza', 10, [['A', 0]]]])).unassignedItemIds).toEqual([
       'Pizza',
     ]);
