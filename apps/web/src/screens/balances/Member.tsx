@@ -148,7 +148,7 @@ function MemberTransfers({
           <span className="member-transfer__line">
             {pays ? m.youPay(name) : m.paysYou(name)} <b>{amount}</b>
           </span>
-          {pays ? null : <span className="member-transfer__hint">{m.recordHint}</span>}
+          {pays ? null : <span className="text-meta member-transfer__hint">{m.recordHint}</span>}
         </span>
         <RoundGo kind={pays ? 'pay' : 'receive'} big />
       </Link>

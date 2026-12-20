@@ -68,7 +68,7 @@ function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolea
   const { groups, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
-      <h1 id="screen-title" className="text-meta landing__eyebrow landing-groups__count">
+      <h1 id="screen-title" className="text-meta text-caps landing__eyebrow landing-groups__count">
         {s.yourGroups(groups.length)}
       </h1>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
@@ -155,7 +155,7 @@ function FirstVisit(props: { closed: boolean; demo: boolean; wide: boolean }) {
     return (
       <div className="landing-first landing-first--wide">
         <div className="landing-first__main">
-          <p className="text-meta landing__eyebrow">{s.eyebrow}</p>
+          <p className="text-meta text-caps landing__eyebrow">{s.eyebrow}</p>
           <Title />
           <p className="landing__lead">{s.valueStatement}</p>
           <div className="landing-first__actions">
@@ -271,7 +271,7 @@ function Example() {
             <li key={m.name} className="landing-example__row">
               <span className="landing-example__member">{m.name}</span>
               <span
-                className="landing-example__amount"
+                className="text-amount landing-example__amount"
                 data-direction={m.amount < 0 ? 'owes' : 'owed'}
               >
                 {formatSigned(m.amount, s.exampleCurrency)}

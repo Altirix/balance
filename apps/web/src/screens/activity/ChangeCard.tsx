@@ -33,7 +33,7 @@ export function Versions({
             {version.kind === 'kept' ? t.activity.conflict.kept : t.activity.conflict.replaced}
           </h3>
           {keyedLines(version.lines).map((line) => (
-            <p className="activity-panel__line" key={line.key}>
+            <p className="text-meta activity-panel__line" key={line.key}>
               {line.text}
             </p>
           ))}

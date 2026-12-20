@@ -195,10 +195,6 @@
 
 .activity-panel__line {
   margin: 0;
-  color: var(--color-text-soft);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: var(--leading-body);
 }
 
 /* Undo, Show both versions, Open expense: the shared secondary buttons in a button row. */

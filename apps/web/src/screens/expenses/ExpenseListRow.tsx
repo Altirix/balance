@@ -142,7 +142,7 @@ function RowMoney({
   });
   return (
     <span className="expense-row__money" aria-hidden="true">
-      <span className="expense-row__amount">
+      <span className="text-amount expense-row__amount">
         {row.estimate
           ? s.rowApprox(shown(row.amount, row.currency))
           : shown(row.amount, row.currency)}

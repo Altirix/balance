@@ -120,9 +120,6 @@
 }
 .member-transfer__hint {
   margin-top: -2px;
-  color: var(--color-text-muted);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
 }
 /* A whole-row link, like the expense rows (board Person): no divider, no chevron. */
 .shared-row {

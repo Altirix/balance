@@ -341,7 +341,7 @@ function After({
             <del className="text-meta" aria-label={s.before(money(view.balances.get(id) ?? 0))}>
               {money(view.balances.get(id) ?? 0)}
             </del>
-            <span className="settle-after__after" data-sign={Math.sign(after)}>
+            <span className="text-amount settle-after__after" data-sign={Math.sign(after)}>
               {money(after)}
             </span>
           </li>
@@ -540,7 +540,7 @@ function SettlePick(props: {
       ) : null}
       {view.transfers.length > 0 ? (
         <>
-          <h2 id="pick-suggested" className="settle-pick__head">
+          <h2 id="pick-suggested" className="text-fine text-caps settle-pick__head">
             {s.pickSuggested}
           </h2>
           <div role="radiogroup" aria-labelledby="pick-suggested" className="settle-pick__card">
@@ -553,13 +553,13 @@ function SettlePick(props: {
                   onChange={() => props.onPick({ ...pick, chosen: i })}
                 />
                 {text(s.arrow(view.nameOf(x.from), view.nameOf(x.to)), role(x))}
-                <span className="settle-pick__amount">{formatAmount(x.amount, view.currency)}</span>
+                <span className="text-amount settle-pick__amount">{formatAmount(x.amount, view.currency)}</span>
               </label>
             ))}
           </div>
         </>
       ) : null}
-      <h2 className="settle-pick__head">{s.pickOther}</h2>
+      <h2 className="text-fine text-caps settle-pick__head">{s.pickOther}</h2>
       <div className="settle-pick__pair">
         {(['from', 'to'] as const).map((side) => (
           <FieldBlock key={side} id={`settle-${side}`} label={t.common[side]} quiet>
@@ -582,7 +582,7 @@ function SettlePick(props: {
       </div>
       <p className="field__hint field__hint--small">{s.pickOtherHint}</p>
       <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
-      <h2 className="settle-pick__head">{s.pickWith}</h2>
+      <h2 className="text-fine text-caps settle-pick__head">{s.pickWith}</h2>
       <div className="settle-pick__card">
         <div className="settle-pick__row">
           {text(s.otherCurrency, s.otherCurrencyHint, 'settle-pick-currency')}

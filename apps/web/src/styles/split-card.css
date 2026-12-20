@@ -149,8 +149,7 @@
   padding: 0 var(--space-1);
   background: transparent;
   color: var(--color-text-muted);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--text-2xs);
 }
 
 /* Equal / Shares / Exact: a full-width segmented row, the chosen one raised. */

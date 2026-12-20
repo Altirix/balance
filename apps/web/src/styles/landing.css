@@ -50,7 +50,6 @@
 .landing__eyebrow {
   margin: 0;
   line-height: inherit;
-  letter-spacing: var(--tracking-caps);
 }
 
 .landing__title {
@@ -393,9 +392,7 @@
 }
 
 .landing-example__amount {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
 }
 
 .landing-example__foot {
