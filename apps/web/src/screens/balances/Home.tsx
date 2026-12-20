@@ -48,11 +48,12 @@ const Recently = partOnUse<{ g: GroupView }>(() =>
     .then(() => import('./Recently'))
     .then((part) => ({ default: part.Recently })),
 );
-// The Group link sheet draws a QR code: its encoder loads on the first tap, not with the start page.
+// The Group link sheet draws a QR code: its encoder loads after the start page, not with it.
 const GroupLinkSheet = partOnUse<ComponentProps<typeof import('../security').GroupLinkSheet>>(() =>
   import('../security/GroupLinkSheet').then((part) => ({ default: part.GroupLinkSheet })),
 );
 DeskSide.preload().catch(() => undefined);
+GroupLinkSheet.preload().catch(() => undefined);
 Recently.preload().catch(() => undefined);
 
 /**
