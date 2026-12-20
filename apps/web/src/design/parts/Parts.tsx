@@ -929,7 +929,7 @@ function CodeCardPart() {
         <CodeCard
           id="parts-scan"
           title="Scan to join"
-          qr={{ link: 'https://balance.example/g#t=demo', label: 'QR code of the group link' }}
+          qr={{ link: '/g#t=demo&g=parts', label: 'QR code of the group link' }}
         />
       </State>
     </Part>
