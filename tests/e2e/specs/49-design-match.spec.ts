@@ -1118,7 +1118,7 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Open photo 1 of 2' }).click();
     await page
       .getByRole('dialog', { name: 'Photos' })
-      .getByRole('group', { name: 'Photo of the receipt or expense' })
+      .getByRole('img', { name: 'Photo of the receipt or expense' })
       .waitFor();
   },
   'expense-detail': async (page) => {
@@ -1924,16 +1924,6 @@ const RESTORED: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
     await page.getByRole('dialog', { name: 'Photos' }).getByText('Page 1 of 3').waitFor();
   },
-  'expense-photos-zoom': async (page) => {
-    await page.getByRole('button', { name: 'Enlarge' }).click();
-    const zoom = page.getByRole('dialog', { name: 'PDF' });
-    await zoom.getByText('Page 1 of 3').waitFor();
-    await zoom.getByRole('group', { name: 'PDF, page 1 of 3' }).waitFor();
-    return async () => {
-      await zoom.getByRole('button', { name: 'Close' }).click();
-      await zoom.waitFor({ state: 'detached' });
-    };
-  },
   'expense-photos-desktop': async (page) => {
     // On a wide window the Photos sheet is a large panel. The phone's sheet closes first (a
     // resize closes it too, but not at a fixed time), then the PDF opens again at desktop size.
@@ -1943,7 +1933,7 @@ const RESTORED: Record<string, Reach> = {
     await page.setViewportSize(DESKTOP);
     await page.getByRole('button', { name: 'Open PDF 2 of 2' }).click();
     await sheet.getByText('Page 1 of 3').waitFor();
-    await sheet.getByRole('group', { name: 'PDF, page 1 of 3' }).waitFor();
+    await sheet.getByRole('img', { name: 'PDF, page 1 of 3' }).waitFor();
     return async () => {
       await page.setViewportSize(PHONE);
     };

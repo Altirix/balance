@@ -1,12 +1,17 @@
 /* Activity screen (F08). */
 /* Filter pills (board Activity): one row that scrolls sideways out to the screen edge and fades
    there. */
-/* The filter row (Segments look pills) runs to the screen edges and fades out at the end, 14px
-   under the header pill, as drawn: the main area's own top padding is taken back. */
+/* The filter row (Segments look pills) sits under the search field, stuck with it
+   (search-bar.css), and runs to the screen edges and fades out at the end. */
 .activity__filters {
-  margin: calc(14px - var(--space-6)) calc(-1 * var(--space-6)) 0;
+  margin: var(--space-3) calc(-1 * var(--space-6)) 0;
   padding: 0 var(--space-6);
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+/* The day heads stick under the field and the filter row (34px pills, split-card.css). */
+.activity:has(> .search-bar) {
+  --search-bar-room: calc(var(--space-4) + var(--size-touch) + var(--space-3) + 34px);
 }
 
 .activity-day {

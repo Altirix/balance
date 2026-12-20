@@ -1,0 +1,81 @@
+/*
+ * The search of a list (components/SearchBar.tsx; Expenses, Activity). A band on the page colour,
+ * 16px under the header pill as on the board (the page already starts 24px down), that stays
+ * stuck there while the list scrolls; it reaches as far out as the rows (reach-row.css), and while
+ * stuck the rows fade in from under it, as under a day head (components.css).
+ */
+.search-bar {
+  position: sticky;
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  z-index: 3;
+  container-type: scroll-state;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-2)) 0;
+  padding: var(--space-4) var(--space-2) 0;
+  background: var(--color-bg);
+}
+
+.search-bar::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--space-4);
+  background: linear-gradient(var(--color-bg), transparent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+@container scroll-state(stuck: top) {
+  .search-bar::after {
+    opacity: 1;
+  }
+}
+
+/* Day heads stick under the bar, not under the header pill: the bar's top room and its field. */
+:has(> .search-bar) {
+  --search-bar-room: calc(var(--space-4) + var(--size-touch));
+}
+
+.search-bar__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-touch);
+  padding: 0 var(--space-1) 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.search-bar__field[data-open='true'],
+.search-bar__field:focus-within {
+  border-color: var(--color-accent-text);
+}
+
+.search-bar__field > .search-bar__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+.search-bar__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  outline: none;
+}
+
+/* The focus ring of the field is its accent border (board Expenses, search open). */
+.search-bar__input:focus-visible {
+  outline: none;
+}
+
+.search-bar__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}

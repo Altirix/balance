@@ -15,7 +15,6 @@ export type PdfPage =
       url: string;
       width: number;
       height: number;
-      lines: PdfPagePicture['lines'];
       pages: number;
     }
   | { status: 'error' };
@@ -46,6 +45,6 @@ export function usePdfPage(
   const url = useObjectUrl(drawn === null || drawn === 'error' ? null : drawn.picture);
   if (drawn === 'error') return { status: 'error' };
   if (drawn === null || url === null) return { status: 'loading' };
-  const { width, height, lines, pages } = drawn;
-  return { status: 'ready', url, width, height, lines, pages };
+  const { width, height, pages } = drawn;
+  return { status: 'ready', url, width, height, pages };
 }

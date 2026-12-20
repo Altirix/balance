@@ -5,7 +5,6 @@ import type { StripPlacement } from '@balance/receipt-reader';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
 import {
-  WHEEL_ZOOM_STEP,
   ZOOM_STEP,
   clampView,
   joinedOf,
@@ -194,7 +193,6 @@ export function ReceiptViewer({
           aria-label={altText}
           {...panZoom.pointers}
           onPointerCancel={panZoom.pointers.onPointerUp}
-          onWheel={(event) => zoom(event.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP)}
         >
           {status !== null || vb === null || content === null ? (
             <p className="zoom-view__status" role="status">

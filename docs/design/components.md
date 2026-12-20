@@ -31,6 +31,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Empty state](#part-empty)
 - [Screen header](#part-header)
 - [Day head and day gap](#part-day-list)
+- [Search bar](#part-search)
 - [Sticky form footer](#part-footer)
 - [Bottom sheet](#part-sheet)
 - [Sheet button row](#part-sheet-actions)
@@ -979,7 +980,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 <a id="part-day-list"></a>
 
-Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Activity).
+Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.
 
 Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day-gap`.
 
@@ -993,6 +994,39 @@ Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day
 ### `DayGap`
 
 [components/DayGap.tsx](../../apps/web/src/components/DayGap.tsx). 2 files: screens/activity, screens/expenses.
+
+## Search bar
+
+<a id="part-search"></a>
+
+A list's search (Expenses, Activity): a pill field with the search icon on a band that stays stuck under the header pill while the list scrolls, with what belongs to it (Expenses' suggestions and filter chips, Activity's filter pills) under the field. Day heads stick under it; while stuck, the rows fade in from under it.
+
+Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/search.light.webp" width="300" alt="Search bar, light"></td><td><img src="parts/search.dark.webp" width="300" alt="Search bar, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Field | height 44px · border-radius 999px · padding 0px 4px 0px 14px |
+
+### `SearchBar`
+
+[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 2 files: screens/activity, screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `placeholder` | `string` |  |
+| `value` | `string` |  |
+| `onChange` | `(value: string) => void` |  |
+| `onFocus?` | `() => void` |  |
+| `inputRef?` | `Ref<HTMLInputElement>` |  |
+| `id?` | `string` |  |
+| `describedBy?` | `string` |  |
+| `open?` | `boolean` | The field shows its accent border while what it controls is open. |
+| `end?` | `ReactNode` | A button at the field's end (the Expenses Filters button). |
+| `children?` | `ReactNode` | What sits under the field and stays stuck with it (suggestions, filters). |
 
 ## Sticky form footer
 

@@ -3,6 +3,7 @@ import type { ProjectionState } from '@balance/core';
 import { expenseDates } from '../../components/form/days';
 import { t } from '../../i18n';
 import '../../styles/chip.css';
+import { SearchBar } from '../../components/SearchBar';
 import {
   AlertCircleIcon,
   ChevronDownIcon,
@@ -10,7 +11,6 @@ import {
   ChipCloseIcon,
   CloseIcon,
   InfoIcon,
-  SearchIcon,
   SlidersIcon,
   SparkIcon,
 } from '../../components/icons';
@@ -98,44 +98,32 @@ export function SearchPanel(props: SearchPanelProps) {
   const sheetProps = { ...props, query: value, parsed, onSet: set, onClose: () => setSheet(null) };
 
   return (
-    <div className="expense-search" role="search">
-      <div className="expense-search__box">
-        <div className="expense-search__field" data-open={open}>
-          <SearchIcon className="icon expense-search__icon" />
-          <input
-            ref={input}
-            id={id}
-            type="search"
-            className="expense-search__input"
-            aria-label={t.expenses.list.search}
-            aria-describedby={parsed.hints.length > 0 ? `${id}-hints` : undefined}
-            placeholder={s.placeholder(example)}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            enterKeyHint="search"
-            value={value}
-            onFocus={() => setOpen(true)}
-            onChange={(e) => {
-              props.onType(e.target.value);
-              setAdding(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.preventDefault();
-            }}
-          />
-          <button
-            type="button"
-            className="expense-search__toggle"
-            aria-label={s.filters}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            <SlidersIcon className="icon" />
-          </button>
-        </div>
-        <ValueList values={values} onPick={(v) => write(replaceWordBeingTyped(value, v))} />
-      </div>
+    <SearchBar
+      label={t.expenses.list.search}
+      placeholder={s.placeholder(example)}
+      value={value}
+      inputRef={input}
+      id={id}
+      describedBy={parsed.hints.length > 0 ? `${id}-hints` : undefined}
+      open={open}
+      onFocus={() => setOpen(true)}
+      onChange={(query) => {
+        props.onType(query);
+        setAdding(false);
+      }}
+      end={
+        <button
+          type="button"
+          className="expense-search__toggle"
+          aria-label={s.filters}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <SlidersIcon className="icon" />
+        </button>
+      }
+    >
+      <ValueList values={values} onPick={(v) => write(replaceWordBeingTyped(value, v))} />
       <Hints id={`${id}-hints`} hints={parsed.hints} />
       {rows && (chips.length === 0 || adding) ? (
         <FilterRow
@@ -170,7 +158,7 @@ export function SearchPanel(props: SearchPanelProps) {
           onClose={() => props.onDismiss(value)}
         />
       )}
-    </div>
+    </SearchBar>
   );
 }
 
