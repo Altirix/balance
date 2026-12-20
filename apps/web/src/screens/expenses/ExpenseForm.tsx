@@ -27,7 +27,7 @@ import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { ExpenseFormPage } from './ExpenseFormPage';
-import { focusField } from '../../components/form/fields';
+import { useSubmit } from '../../components/useSubmit';
 import { firstProblemId, useFormFacts } from './form-model';
 import { NotFound } from './NotFound';
 import type { ScanStep } from './scan-step';
@@ -96,6 +96,17 @@ function ExpenseForm({
 
   const facts = useFormFacts(ctx, form, { expense, scan });
   const { evaluation } = facts;
+  const saving = useSubmit(saveFailureOf, () => {
+    const blocked = facts.rateBlocked && evaluation.valid;
+    if (blocked) return `${FIELD_IDS.rate}-own`;
+    if (!evaluation.valid) return firstProblemId(evaluation);
+    return async () => {
+      const { evalCtx, rateReady: rate } = facts;
+      const to = await saveExpenseForm(ctx, form, { expense, keep: scan?.keep, evalCtx, rate });
+      scan?.onSaved();
+      navigateUp(navigate, to);
+    };
+  });
   const rules: DraftRules = {
     state: ctx.state,
     currency: form.currency,
@@ -170,23 +181,7 @@ function ExpenseForm({
       onPreset={(id) => draftTo((d) => chooseDraftPreset(d, id, rules))}
       onSplit={(split) => draftTo((d) => changeDraftSplit(d, split))}
       onCurrency={(code) => setForm((f) => changeFormCurrency(f, code, rules))}
-      onSave={async (target) => {
-        setForm((f) => ({ ...f, attempted: true, save: 'idle' }));
-        const blocked = facts.rateBlocked && evaluation.valid;
-        if (blocked || !evaluation.valid) {
-          focusField(target, blocked ? `${FIELD_IDS.rate}-own` : firstProblemId(evaluation));
-          return;
-        }
-        setForm((f) => ({ ...f, save: 'saving' }));
-        try {
-          const { evalCtx, rateReady: rate } = facts;
-          const to = await saveExpenseForm(ctx, form, { expense, keep: scan?.keep, evalCtx, rate });
-          scan?.onSaved();
-          navigateUp(navigate, to);
-        } catch (error) {
-          setForm((f) => ({ ...f, save: saveFailureOf(error) }));
-        }
-      }}
+      saving={saving}
     />
   );
 }

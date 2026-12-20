@@ -909,9 +909,6 @@ export interface ExpenseForm {
   manual: string;
   manualOpen: boolean;
   view: { kind: 'form' } | { kind: 'items' } | { kind: 'category'; name: string };
-  /** After a save attempt every error shows. */
-  attempted: boolean;
-  save: 'idle' | 'saving' | SaveFailure;
   /** Photos of the saved expense removed in the form: they go when it is saved. */
   held: readonly HeldPhoto[];
   /** A new expense has its ID from the start, so photos picked in the form can name their owner. */
@@ -949,8 +946,6 @@ export function startForm(
     manual: parked?.manual ?? ownRate,
     manualOpen: false,
     view: { kind: 'form' },
-    attempted: false,
-    save: 'idle',
     held: [],
     photoOwnerId: expense?.id ?? parked?.photoOwnerId ?? newId(),
     baseVersion: expense?.version ?? 0,

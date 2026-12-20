@@ -6,6 +6,7 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ScanIcon } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
+import type { Submit } from '../../components/useSubmit';
 import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
@@ -86,16 +87,17 @@ export interface FormPageProps {
   onPreset: (presetId: string | null) => void;
   onSplit: (split: SplitDraft) => void;
   onCurrency: (code: string) => void;
-  onSave: (form: HTMLFormElement) => Promise<void>;
+  /** Save: after a try every problem shows; a failed save says why. */
+  saving: Submit<SaveFailure>;
 }
 
 /** The form itself (board AddExpense): the amount, the cards, the photos and Save. */
 export function ExpenseFormPage(props: FormPageProps) {
-  const { ctx, form, facts, expense, scan } = props;
+  const { ctx, form, facts, expense, scan, saving } = props;
   const { state } = ctx;
   const { draft, currency } = form;
   const { evaluation, today } = facts;
-  const errors = expenseErrors(draft, evaluation, form.attempted, currency);
+  const errors = expenseErrors(draft, evaluation, saving.attempted, currency);
   // Exact amounts that do not add up say so above Save and in the card, not again under the card
   // (board AddExpenseExact).
   const footer = splitFooter(
@@ -107,14 +109,7 @@ export function ExpenseFormPage(props: FormPageProps) {
   );
   const categories = useCategoryGroups(state, draft.categoryId);
   const page = (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        props.onSave(e.currentTarget).catch(reportError);
-      }}
-      noValidate
-    >
+    <form className="stack" onSubmit={saving.onSubmit} noValidate>
       {expense === undefined ? null : (
         <RefundedNote state={state} expense={expense} today={today} />
       )}
@@ -182,11 +177,11 @@ export function ExpenseFormPage(props: FormPageProps) {
       <InactiveNotice names={inactivePayerNames(state, draft)} date={draft.date} today={today} />
 
       <SaveFooter
-        attempted={form.attempted}
+        attempted={saving.attempted}
         valid={evaluation.valid}
-        failed={form.save === 'idle' || form.save === 'saving' ? null : form.save}
+        failed={saving.problem}
         rateBlocked={facts.rateBlocked}
-        busy={form.save === 'saving'}
+        busy={saving.busy}
         errors={errors}
         footer={footer}
         editing={expense !== undefined}
@@ -261,7 +256,7 @@ function PaymentCards({ page, errors }: { page: FormPageProps; errors: ExpenseEr
             onManualOpen={(manualOpen) => page.onForm((f) => ({ ...f, manualOpen }))}
             today={today}
             date={draft.date}
-            attempted={form.attempted}
+            attempted={page.saving.attempted}
           />
         </Suspense>
       )}
