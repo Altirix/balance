@@ -88,8 +88,8 @@
 }
 
 /*
- * The viewer of what the reader sees: the frame, buttons and counter are the attachments' zoom
- * view (zoom-view.css, shared secondary buttons); here only its view row, notes and marks.
+ * The viewer of what the reader sees: the frame, buttons and counter are in zoom-view.css
+ * (shared secondary buttons); here only its view row, notes and marks.
  */
 .receipt-viewer__modes {
   align-self: center;

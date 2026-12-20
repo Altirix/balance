@@ -82,7 +82,6 @@ export const attachments = {
     failed: 'We could not remove this photo. Try again.',
   },
   viewer: {
-    title: 'Photo',
     previous: 'Previous',
     retake: (n: number) => `Retake photo ${n}`,
     remove: 'Remove',
@@ -92,7 +91,7 @@ export const attachments = {
     loadFailed: 'We could not load this photo. Check your connection and try again.',
     retryLoad: 'Try loading again',
     alt: 'Photo of the receipt or expense',
-    /** The button over the page that opens it full screen to zoom. */
+    /** The button over a scan's page that opens it in the receipt viewer. */
     enlarge: 'Enlarge',
   },
   thumb: {
