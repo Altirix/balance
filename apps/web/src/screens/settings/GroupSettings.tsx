@@ -12,6 +12,7 @@ import {
   PhoneIcon,
   RepeatIcon,
   SignOutIcon,
+  SwapIcon,
   TagIcon,
   TrashIcon,
   UsersIcon,
@@ -79,6 +80,8 @@ export function More() {
   const today = ctx?.today;
   const accounts = useAccountsAvailable();
   const rows: Row[] = [
+    // The group list, to switch group: on a phone the group name is only on Balances.
+    { to: '/', label: t.common.yourGroups, Icon: SwapIcon },
     { to: '/more/members', label: t.common.members, Icon: UsersIcon },
     { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
     { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },

@@ -14,6 +14,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { MainActions } from '../../components/MainActions';
 import { ChildLink } from '../../components/ChildLink';
 import { TabBack } from '../../components/TabBack';
+import { GroupName } from '../../components/GroupName';
 import { OtherTransfer, TransferCard, TransferRow } from '../../components/TransferCard';
 import { formatAmount, formatSigned } from '../../components/money';
 import { useWide } from '../../features/layout/wide';
@@ -96,9 +97,7 @@ function HomeBody({ g }: { g: GroupView }) {
     <section aria-labelledby="screen-title" className="balances">
       <ScreenBar>
         <TabBack />
-        <p className="app-brand">
-          <span className="app-brand__name">{group.name}</span>
-        </p>
+        <GroupName name={group.name} />
         {wide ? <p className="page-header__title">{t.common.balances}</p> : null}
         <HeaderButton label={s.shareGroupLink} Icon={LinkIcon} onClick={share} />
       </ScreenBar>

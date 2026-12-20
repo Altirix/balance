@@ -187,6 +187,9 @@ const eager = {
     you: 'you',
     yourAccount: 'Your account',
     yourData: 'Your data',
+    yourGroups: 'Your groups',
+    /** The group name in the header, a link to the group list. */
+    yourGroupsFrom: (group: string) => `${group}, your groups`,
     yourName: 'Your name',
   },
   activity,
