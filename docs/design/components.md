@@ -166,7 +166,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | Row | min-height 46px · padding 0px · gap 12px |
 | Row label | font-size 15px · line-height 22.5px |
 | Second line | font-size 12px · color rgb(102, 100, 110) |
-| AddRow | min-height 0px · gap 12px · padding 0px |
+| AddRow | min-height 52px · gap 12px · padding 0px |
 | AddRow tile | width 28px · height 28px · border-radius 50% |
 
 ### `Rows`
