@@ -36,6 +36,12 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Dropdown](#part-dropdown)
 - [Progress bar](#part-progress)
 - [Code card](#part-code-card)
+- [Round tick](#part-tick)
+- [Read line](#part-read-line)
+- [Panel](#part-panel)
+- [Whole-row link](#part-reach-row)
+- [Page with a foot note](#part-foot-page)
+- [Sheet pill buttons](#part-pill-actions)
 
 ## Card and section label
 
@@ -69,7 +75,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `SectionLabel`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/attachments, screens/balances, screens/categories (4), screens/expenses (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/attachments, screens/categories (4), screens/expenses (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -782,7 +788,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 44 files: components (4), screens/account (5), screens/activity, screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/export, screens/import, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -898,7 +904,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `HeaderButton`
 
-[components/HeaderButton.tsx](../../apps/web/src/components/HeaderButton.tsx). 1 files: screens/balances.
+[components/HeaderButton.tsx](../../apps/web/src/components/HeaderButton.tsx). 2 files: screens/balances, screens/landing.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -982,7 +988,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `BottomSheet`
 
-[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 18 files: app, components (5), screens/balances, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 19 files: app, components (5), screens/activity, screens/balances, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1156,3 +1162,125 @@ Canvas board: **PartCodeCard** (page "Shared parts"). Classes: `.account-code`.
 | `code` | `string` | The code or the check digits, in large mono type; never translated. |
 | `before?` | `ReactNode` | Shown above the code, such as its QR code. |
 | `children?` | `ReactNode` | Shown under the code: how long it lasts, its rows. |
+
+## Round tick
+
+<a id="part-tick"></a>
+
+A 22px ring that fills with the accent and a check when on: the tick of an item row on Assign items and of an item or the one person in a charge sheet (ScanItemsChargeSome). The row, or an unseen input just before it, takes the tap; an input's keyboard focus rings the tick.
+
+Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.tick`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/tick.light.webp" width="300" alt="Round tick, light"></td><td><img src="parts/tick.dark.webp" width="300" alt="Round tick, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Tick | width 22px · height 22px · border-width 1px |
+
+### `Tick`
+
+[components/Tick.tsx](../../apps/web/src/components/Tick.tsx). 2 files: screens/expenses (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `on` | `boolean` |  |
+
+## Read line
+
+<a id="part-read-line"></a>
+
+A line the reader read, outlined over the receipt's picture: the receipt pane beside the scanned items (states hover, open = the open item's place filled, place = its other places dashed) and the receipt viewer. Pass svgButton(...) to make it open its item.
+
+Canvas board: **ScanItemsDesk** (page "Shared parts"). Classes: `.read-line`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/read-line.light.webp" width="300" alt="Read line, light"></td><td><img src="parts/read-line.dark.webp" width="300" alt="Read line, dark"></td></tr></table>
+
+### `ReadLine`
+
+[components/ReadLine.tsx](../../apps/web/src/components/ReadLine.tsx). 2 files: screens/receipt-pictures, screens/scan.
+
+## Panel
+
+<a id="part-panel"></a>
+
+A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the split-the-rest picker, the compare view's readings, totals panel and totals choice. look="tight" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.
+
+Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/panel.light.webp" width="300" alt="Panel, light"></td><td><img src="parts/panel.dark.webp" width="300" alt="Panel, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Panel | padding 12px 16px · border-radius 20px · border-width 1px |
+| Tight | padding 12px |
+
+### `Panel`
+
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 4 files: screens/receipt-assign (2), screens/scan (2).
+
+## Whole-row link
+
+<a id="part-reach-row"></a>
+
+A whole-row link or entry in a list (a payment, a shared expense, an Activity entry, a balance, an expense): its shape reaches 8px past the text on both sides, so a hover, press or picked tint keeps the text off its edge; --row-reach tells a card's edge tint how far it already reaches. Layout (grid or flex, height, block padding) is the row's own.
+
+Canvas board: **Main** (page "Shared parts"). Classes: `.reach-row`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/reach-row.light.webp" width="300" alt="Whole-row link, light"></td><td><img src="parts/reach-row.dark.webp" width="300" alt="Whole-row link, dark"></td></tr></table>
+
+No component yet: screens write the classes above by hand.
+
+## Page with a foot note
+
+<a id="part-foot-page"></a>
+
+A screen that fills the window with a quiet mono note at its foot under a dashed line (Open a group link…, Switching only changes this device). On a short screen the note follows the content 32px under it; wide starts the note at the left (desktop landing).
+
+Canvas board: **Landing** (page "Shared parts"). Classes: `.foot-page`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/foot-page.light.webp" width="300" alt="Page with a foot note, light"></td><td><img src="parts/foot-page.dark.webp" width="300" alt="Page with a foot note, dark"></td></tr></table>
+
+### `FootPage`
+
+[components/FootPage.tsx](../../apps/web/src/components/FootPage.tsx). 2 files: screens/landing, screens/who-are-you.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `labelledBy?` | `string` | The screen's heading id: the page is then a section named by it. |
+| `note` | `ReactNode` | The quiet note at the foot of the window, under a dashed line ("Open a group link…"). |
+| `wide?` | `boolean` | `wide`: a desktop page, whose note starts at the left and follows the content's own gap. |
+| `className?` | `string` |  |
+| `children` | `ReactNode` |  |
+
+**Variants** (part of the design):
+
+- `styles/landing.css` `.foot-page`: Desktop landing: the note under the 760px column of groups, or 56px under the first visit's columns.
+
+## Sheet pill buttons
+
+<a id="part-pill-actions"></a>
+
+The 50px pill buttons that end a filter or edit sheet: the way out (Clear, Remove, Delete, Keep it) outlined at its own width, red when it removes, then the main action filling the row (accent, or the error fill for a delete). Without a click handler the main action submits the form.
+
+Canvas board: **CategoryBudget** (page "Shared parts"). Classes: `.pill-actions`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/pill-actions.light.webp" width="300" alt="Sheet pill buttons, light"></td><td><img src="parts/pill-actions.dark.webp" width="300" alt="Sheet pill buttons, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Button | height 50px · border-radius 999px |
+
+### `PillActions`
+
+[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 2 files: screens/categories (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `main` | `PillAction` | The main action, filling the rest of the row. |
+| `way?` | `PillAction \| null` | The way out or a second step, at its own width before the main action (Clear, Remove, Keep it). |

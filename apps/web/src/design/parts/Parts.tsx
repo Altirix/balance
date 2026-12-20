@@ -48,6 +48,12 @@ import { FlagPills } from '../../components/FlagPills';
 import { CopyPill, IconCard } from '../../components/IconCard';
 import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../components/TransferCard';
 import { PageHeader } from '../../components/PageHeader';
+import { Tick } from '../../components/Tick';
+import { ReadLine } from '../../components/ReadLine';
+import { Panel } from '../../components/Panel';
+import { FootPage } from '../../components/FootPage';
+import { PillActions } from '../../components/PillActions';
+import '../../styles/reach-row.css';
 import type { CategoryVisual } from '../../components/category-visual';
 import { MoneyField, SwitchRow } from '../../components/form/fields';
 import '../../styles/split-card.css';
@@ -921,6 +927,127 @@ function CodeCardPart() {
   );
 }
 
+function TickPart() {
+  return (
+    <Part id="tick" title="Round tick: Tick">
+      <State name="Off and on (an item row on Assign items)">
+        <div className="parts__line">
+          <Tick on={false} />
+          <Tick on />
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+/** Three read lines over a stand-in for the receipt's picture. */
+const READ_LINES = [
+  { state: 'hover', y: 12 },
+  { state: 'open', y: 52 },
+  { state: 'place', y: 92 },
+] as const;
+
+function ReadLinePart() {
+  return (
+    <Part id="read-line" title="Read line: ReadLine">
+      <State name="Hover, open (its place), place (its other places)">
+        <svg className="parts__receipt" viewBox="0 0 320 132" width="320" height="132">
+          {READ_LINES.map(({ state, y }) => (
+            <ReadLine key={state} box={{ x: 16, y, w: 288, h: 28 }} state={state} />
+          ))}
+        </svg>
+      </State>
+      <State name="At rest">
+        <svg className="parts__receipt" viewBox="0 0 320 52" width="320" height="52">
+          <ReadLine box={{ x: 16, y: 12, w: 288, h: 28 }} />
+        </svg>
+      </State>
+    </Part>
+  );
+}
+
+function PanelPart() {
+  return (
+    <Part id="panel" title="Panel: Panel">
+      <State name="Default: a heading and content that is not rows">
+        <Panel as="section" aria-label="Totals">
+          <h3 className="section-label">Totals</h3>
+          <p className="parts__panel-text">Ana 12.40 · Ben 8.10 · Cleo 4.00</p>
+        </Panel>
+      </State>
+      <State name='look="tight" (the compare view&apos;s readings)'>
+        <Panel look="tight">
+          <p className="parts__panel-text">On this device: 24.50</p>
+        </Panel>
+      </State>
+      <State name="plain: the frame on the page colour">
+        <Panel plain>
+          <p className="parts__panel-text">Split the rest between everyone</p>
+        </Panel>
+      </State>
+    </Part>
+  );
+}
+
+function ReachRowPart() {
+  return (
+    <Part id="reach-row" title="Whole-row link: .reach-row">
+      <State name="Rows that reach 8px past their text (hover tints the reach)">
+        <Card id="parts-reach" title="Payments">
+          {['Ana paid Ben', 'Cleo paid Dev'].map((line, i) => (
+            <a key={line} className="reach-row parts__reach" href="#part-reach-row">
+              <span>{line}</span>
+              <span>{i === 0 ? '12.00' : '4.50'}</span>
+            </a>
+          ))}
+        </Card>
+      </State>
+    </Part>
+  );
+}
+
+function FootPagePart() {
+  return (
+    <Part id="foot-page" title="Page with a foot note: FootPage">
+      <State name="The note at the foot of the window">
+        <div className="parts__frame parts__frame--page">
+          <FootPage note="Open a group link to join it.">
+            <p className="parts__panel-text">Your groups</p>
+          </FootPage>
+        </div>
+      </State>
+    </Part>
+  );
+}
+
+function PillActionsPart() {
+  return (
+    <Part id="pill-actions" title="Sheet pill buttons: PillActions">
+      <State name="A filter sheet: Clear, then the main action">
+        <PillActions
+          way={{ label: 'Clear', onClick: noop }}
+          main={{ label: 'Show 12', onClick: noop }}
+        />
+      </State>
+      <State name="An edit sheet: the way out removes (red)">
+        <PillActions
+          way={{ label: 'Remove', danger: true, onClick: noop }}
+          main={{ label: 'Save', onClick: noop }}
+        />
+      </State>
+      <State name="A delete: the main action in the error fill; disabled">
+        <div className="parts__stack">
+          <PillActions
+            way={{ label: 'Keep it', onClick: noop }}
+            main={{ label: 'Delete', danger: true, onClick: noop }}
+          />
+          <PillActions main={{ label: 'Save', disabled: true, onClick: noop }} />
+        </div>
+      </State>
+    </Part>
+  );
+}
+
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
   rows: RowsPart,
@@ -946,6 +1073,12 @@ const PARTS: Record<string, () => ReactNode> = {
   dropdown: DropdownPart,
   progress: ProgressPart,
   'code-card': CodeCardPart,
+  tick: TickPart,
+  'read-line': ReadLinePart,
+  panel: PanelPart,
+  'reach-row': ReachRowPart,
+  'foot-page': FootPagePart,
+  'pill-actions': PillActionsPart,
 };
 
 function ProgressPart() {
