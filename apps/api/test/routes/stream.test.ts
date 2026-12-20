@@ -17,12 +17,15 @@ import {
 import { memberAdded, openTestDb, purgeGroup, type TestDb } from '../db/helpers';
 import {
   createGroup,
+  deviceHeaders,
   expectRateLimited,
   makeApp,
   oneMember,
+  postAs,
   pull,
   push,
   socket,
+  type Creds,
   type Group,
 } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -80,20 +83,9 @@ async function waitFor(check: () => boolean, ms = 2_000): Promise<void> {
   }
 }
 
-interface Creds {
-  token: string;
-  grant?: string;
-}
-
-function headers(c: Creds): Record<string, string> {
-  const h: Record<string, string> = { authorization: `Bearer ${c.token}` };
-  if (c.grant !== undefined) h['x-pin-grant'] = c.grant;
-  return h;
-}
-
 function openRaw(g: Group, c: Creds = g, ip = IP, init: RequestInit = {}): Promise<Response> {
   return Promise.resolve(
-    app.request(`/v1/groups/${g.id}/stream`, { headers: headers(c), ...init }, socket(ip)),
+    app.request(`/v1/groups/${g.id}/stream`, { headers: deviceHeaders(c), ...init }, socket(ip)),
   );
 }
 
@@ -108,22 +100,10 @@ async function open(g: Group, c: Creds = g, ip = IP): Promise<{ r: SseReader; he
   return { r, head: await r.nextHead() };
 }
 
-function post(path: string, c: Creds, body: unknown) {
-  return app.request(
-    `/v1${path}`,
-    {
-      method: 'POST',
-      headers: { ...headers(c), 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-    socket(IP),
-  );
-}
-
 /** Sets a PIN through the API. Returns the grant of the setting device. */
 async function setPin(g: Group, c: Creds, pin: string, current: string | null): Promise<string> {
   const grant = newGroupToken();
-  const res = await post(`/groups/${g.id}/pin`, c, {
+  const res = await postAs(app, `/groups/${g.id}/pin`, c, {
     current_pin: current,
     new_pin: pin,
     grant,
@@ -268,7 +248,7 @@ describe('stream revocation', () => {
     const g = await createGroup(app);
     const b = await open(g);
     const newToken = newGroupToken();
-    const res = await post(`/groups/${g.id}/link`, g, {
+    const res = await postAs(app, `/groups/${g.id}/link`, g, {
       token: newToken,
       grant: newGroupToken(),
       device_id: 'device-a-0001',
@@ -286,7 +266,7 @@ describe('stream revocation', () => {
     const g = await createGroup(app);
     const grantA = await setPin(g, g, PIN, null);
     const unlockB = newGroupToken();
-    const unlock = await post(`/groups/${g.id}/unlock`, g, {
+    const unlock = await postAs(app, `/groups/${g.id}/unlock`, g, {
       pin: PIN,
       grant: unlockB,
       device_id: 'device-b-0002',
@@ -312,7 +292,7 @@ describe('stream revocation', () => {
     setup({ recheckMs: 50 });
     const g = await createGroup(app);
     const b = await open(g);
-    const res = await post(`/groups/${g.id}/link`, g, {
+    const res = await postAs(app, `/groups/${g.id}/link`, g, {
       token: newGroupToken(),
       grant: newGroupToken(),
       device_id: 'device-a-0001',
@@ -335,7 +315,7 @@ describe('stream revocation', () => {
     await waitFor(() => hub.stats().listening);
     const g = await createGroup(app);
     const b = await open(g);
-    const res = await post(`/groups/${g.id}/delete`, g, { confirm_name: 'Flat 3' });
+    const res = await postAs(app, `/groups/${g.id}/delete`, g, { confirm_name: 'Flat 3' });
     expect(res.status).toBe(200);
     await b.r.ended(1_000);
     const again = await openRaw(g);
@@ -347,7 +327,9 @@ describe('stream revocation', () => {
     setup({ recheckMs: 50 });
     const g = await createGroup(app);
     const b = await open(g);
-    expect((await post(`/groups/${g.id}/delete`, g, { confirm_name: 'flat 3' })).status).toBe(200);
+    expect(
+      (await postAs(app, `/groups/${g.id}/delete`, g, { confirm_name: 'flat 3' })).status,
+    ).toBe(200);
     await b.r.ended(1_000);
   });
 
@@ -357,7 +339,7 @@ describe('stream revocation', () => {
     const b = await open(g);
     // A stream of another group stays open.
     await open(await createGroup(app));
-    const res = await post(`/groups/${g.id}/link`, g, {
+    const res = await postAs(app, `/groups/${g.id}/link`, g, {
       token: newGroupToken(),
       grant: newGroupToken(),
       device_id: 'device-a-0001',
@@ -373,7 +355,7 @@ describe('stream revocation', () => {
     const g = await createGroup(app);
     const grantA = await setPin(g, g, PIN, null);
     const unlockB = newGroupToken();
-    const unlock = await post(`/groups/${g.id}/unlock`, g, {
+    const unlock = await postAs(app, `/groups/${g.id}/unlock`, g, {
       pin: PIN,
       grant: unlockB,
       device_id: 'device-b-0002',
@@ -391,7 +373,7 @@ describe('stream revocation', () => {
     const grantA = await setPin(g, g, PIN, null);
     const a = await open(g, { token: g.token, grant: grantA });
     // The token and the PIN stay the same; only the oldest grant goes.
-    const unlock = await post(`/groups/${g.id}/unlock`, g, {
+    const unlock = await postAs(app, `/groups/${g.id}/unlock`, g, {
       pin: PIN,
       grant: newGroupToken(),
       device_id: 'device-b-0002',
@@ -566,7 +548,7 @@ describe('stream lifetime and memory', () => {
     const abort = new AbortController();
     try {
       const res = await fetch(`http://127.0.0.1:${port}/v1/groups/${g.id}/stream`, {
-        headers: headers(g),
+        headers: deviceHeaders(g),
         signal: abort.signal,
       });
       expect(res.status).toBe(200);

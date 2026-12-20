@@ -19,7 +19,7 @@ import { readerFromAnswers, type ScanImage, type ScanRuntime } from '../../src/s
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
 import * as f from '../attachments/fixtures';
-import { createGroup, makeApp, socket, type Group } from '../security/helpers';
+import { createGroup, errorCode, makeApp, socket, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { modelFixture, RECEIPTS_DIR } from './fixtures';
 import { png } from './png';
@@ -136,9 +136,6 @@ function postRaw(a: Hono, g: Group, bytes: Uint8Array, type = 'image/png', ip = 
   );
 }
 
-const code = async (res: Response): Promise<string | undefined> =>
-  ((await res.json()) as { error?: { code?: string } }).error?.code;
-
 async function finished(a: Hono, g: Group, id: string): Promise<ScanJobResponse> {
   for (let i = 0; i < 200; i += 1) {
     const res = await a.request(
@@ -217,7 +214,7 @@ describe('multipart upload', () => {
     expect((await postForm(app, g, form(full))).status).toBe(202);
     const over = await postForm(app, g, form([...full, photo]));
     expect(over.status).toBe(422);
-    expect(await code(over)).toBe('scan_too_many_photos');
+    expect(await errorCode(over)).toBe('scan_too_many_photos');
 
     const limited = build(recordingRuntime(SCAN_MAX_PHOTOS).runtime, {
       provider: 'anthropic',
@@ -226,7 +223,7 @@ describe('multipart upload', () => {
     const g2 = await createGroup(limited);
     const res = await postForm(limited, g2, form([photo, photo, photo]));
     expect(res.status).toBe(422);
-    expect(await code(res)).toBe('scan_too_many_photos');
+    expect(await errorCode(res)).toBe('scan_too_many_photos');
     expect(calls.length).toBeLessThanOrEqual(1);
   });
 
@@ -247,7 +244,7 @@ describe('multipart upload', () => {
     const g = await createGroup(app);
     const two = await postForm(app, g, form(three().slice(0, 2)));
     expect(two.status).toBe(422);
-    expect(await code(two)).toBe('scan_too_many_photos');
+    expect(await errorCode(two)).toBe('scan_too_many_photos');
     const one = await postForm(app, g, form(three().slice(0, 1)));
     expect(one.status).toBe(202);
     const id = ScanJobCreatedResponse.parse(await one.json()).job_id;
@@ -274,7 +271,7 @@ describe('multipart upload', () => {
       // The bad photo is second: every photo is checked, not only the first.
       const res = await postForm(app, g, form([good, bad]));
       expect(res.status, expected).toBe(422);
-      expect(await code(res)).toBe(expected);
+      expect(await errorCode(res)).toBe(expected);
     }
     expect(calls).toEqual([]);
   });
@@ -289,13 +286,13 @@ describe('multipart upload', () => {
     for (const body of [wrongName, withText, new FormData()]) {
       const res = await postForm(app, g, body);
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('scan_image_invalid');
+      expect(await errorCode(res)).toBe('scan_image_invalid');
     }
     const broken = await postForm(app, g, '--x\r\nnot a part', {
       'content-type': 'multipart/form-data; boundary=x',
     });
     expect(broken.status).toBe(422);
-    expect(await code(broken)).toBe('scan_image_invalid');
+    expect(await errorCode(broken)).toBe('scan_image_invalid');
     // A multipart type with no boundary is no accepted type.
     const noBoundary = await postForm(app, g, 'x', { 'content-type': 'multipart/form-data' });
     expect(noBoundary.status).toBe(415);
@@ -311,11 +308,11 @@ describe('multipart upload', () => {
     // One photo over the photo limit.
     const one = await postForm(app, g, form([photo(1_000), photo(11_000)]));
     expect(one.status).toBe(413);
-    expect(await code(one)).toBe('scan_image_too_large');
+    expect(await errorCode(one)).toBe('scan_image_too_large');
     // Each photo fits, all of them do not.
     const sum = await postForm(app, g, form([photo(9_000), photo(9_000), photo(9_000)]));
     expect(sum.status).toBe(413);
-    expect(await code(sum)).toBe('scan_image_too_large');
+    expect(await errorCode(sum)).toBe('scan_image_too_large');
     // A body far over the total with its form overhead is refused while it streams.
     const huge = await postForm(app, g, form([photo(9_000), photo(200_000)]));
     expect(huge.status).toBe(413);
@@ -461,7 +458,7 @@ describe('OCR lines with the photos', () => {
     for (const body of [...bodies, first, asFile]) {
       const res = await postForm(app, g, body);
       expect(res.status).toBe(422);
-      expect(await code(res)).toBe('scan_image_invalid');
+      expect(await errorCode(res)).toBe('scan_image_invalid');
     }
   });
 });
@@ -481,7 +478,7 @@ describe('photo budgets of the hosted provider', () => {
     // 2 tokens left: a job of 3 photos is refused, with Retry-After.
     const second = await postForm(app, g, form([photo, photo, photo]));
     expect(second.status).toBe(429);
-    expect(await code(second)).toBe('rate_limited');
+    expect(await errorCode(second)).toBe('rate_limited');
     expect(Number(second.headers.get('retry-after'))).toBeGreaterThan(0);
     // A job of 2 photos still fits, then the bucket is empty for any job.
     const third = await postForm(app, g, form([photo, photo]));

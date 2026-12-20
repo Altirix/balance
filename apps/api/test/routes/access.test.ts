@@ -5,13 +5,12 @@ import { ROUTES } from '../../src/routes/table';
 import { applySsoOnly } from '../../src/db/accounts';
 import { newGroupToken } from '../../src/auth/token';
 import { CREATOR, openTestDb, type TestDb } from '../db/helpers';
-import { createGroup, makeApp, type Group } from '../security/helpers';
+import { createGroup, expectCode, makeApp, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import {
   bearer,
   createAccount,
   DEVICE,
-  expectError,
   fullApp,
   PIN,
   send,
@@ -184,7 +183,7 @@ describe('public routes', () => {
   it('the demo link is not found while the demo switch is off', async () => {
     const off = fullApp(t, { demo: { enabled: () => false } });
     try {
-      await expectError(await send(off.app, 'GET', '/v1/demo'), 404, 'not_found');
+      await expectCode(await send(off.app, 'GET', '/v1/demo'), 404, 'not_found');
     } finally {
       off.scan.close();
     }
@@ -194,7 +193,7 @@ describe('public routes', () => {
 describe('group create', () => {
   it('needs a well-formed new token', async () => {
     for (const headers of [{}, bearer('short'), { authorization: `Basic ${newGroupToken()}` }]) {
-      await expectError(await hit(full, 'POST /v1/groups', '', headers), 400, 'invalid_token');
+      await expectCode(await hit(full, 'POST /v1/groups', '', headers), 400, 'invalid_token');
     }
   });
 
@@ -203,7 +202,7 @@ describe('group create', () => {
       config: { maxBodyBytes: 1_048_576, version: 'test', groupCreation: 'operator' },
     });
     const res = await send(closed, 'POST', '/v1/groups', bearer(newGroupToken()), {});
-    await expectError(res, 403, 'group_creation_closed');
+    await expectCode(res, 403, 'group_creation_closed');
   });
 });
 
@@ -290,7 +289,7 @@ describe('group routes', () => {
     }
     // The unlock route reads the body: an empty one is a 400, not a missing grant.
     for (const key of routesOf('group-token')) {
-      await expectError(await hit(full, key, g.id, bearer(g.token)), 400, 'invalid_request');
+      await expectCode(await hit(full, key, g.id, bearer(g.token)), 400, 'invalid_request');
     }
   });
 
@@ -332,7 +331,7 @@ describe('group routes', () => {
         const headers: Record<string, string> =
           session === undefined ? {} : { 'x-account-session': session };
         const res = await hit(full, key, g.id, { ...bearer(g.token), ...headers });
-        await expectError(res, 401, 'session_invalid');
+        await expectCode(res, 401, 'session_invalid');
       }
     }
   });
@@ -355,7 +354,7 @@ describe('account routes', () => {
       for (const session of [undefined, newGroupToken(), 'x', '']) {
         const headers: Record<string, string> =
           session === undefined ? {} : { 'x-account-session': session };
-        await expectError(await hit(full, key, '', headers), 401, 'session_invalid');
+        await expectCode(await hit(full, key, '', headers), 401, 'session_invalid');
       }
     }
   });
@@ -363,7 +362,7 @@ describe('account routes', () => {
   it('do not take a group token as a session', async () => {
     const g = await createGroup(full.app);
     for (const key of ACCOUNT_ROUTES) {
-      await expectError(await hit(full, key, '', bearer(g.token)), 401, 'session_invalid');
+      await expectCode(await hit(full, key, '', bearer(g.token)), 401, 'session_invalid');
     }
   });
 
@@ -374,7 +373,7 @@ describe('account routes', () => {
     try {
       const headers = { 'x-account-session': a.session };
       for (const key of routesOf('account-session')) {
-        await expectError(await hit(ssoOnly, key, '', headers), 403, 'sso_only');
+        await expectCode(await hit(ssoOnly, key, '', headers), 403, 'sso_only');
       }
       const me = await send(ssoOnly.app, 'GET', '/v1/accounts/me', headers);
       expect(me.status).toBe(200);
@@ -400,7 +399,7 @@ describe('account routes', () => {
       { 'x-account-session': a.session },
       {},
     );
-    await expectError(res, 404, 'not_found');
+    await expectCode(res, 404, 'not_found');
     const after = AccountResponse.parse(
       await (
         await send(full.app, 'GET', '/v1/accounts/me', { 'x-account-session': b.session })
@@ -424,7 +423,7 @@ describe('member links', () => {
         {},
       );
     expect((await link(a.session, 'link')).status).toBe(200);
-    await expectError(await link(b.session, 'unlink'), 404, 'not_found');
+    await expectCode(await link(b.session, 'unlink'), 404, 'not_found');
     const group = GroupResponse.parse(
       await (await send(full.app, 'GET', `/v1/groups/${g.id}`, bearer(g.token))).json(),
     );

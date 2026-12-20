@@ -92,14 +92,6 @@ export async function send(
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
-/** Expects an error answer with this status and code. */
-export async function expectError(res: Response, status: number, code: string): Promise<void> {
-  expect({
-    status: res.status,
-    code: ((await res.json()) as { error?: { code?: string } }).error?.code,
-  }).toEqual({ status, code });
-}
-
 /** Sets the first PIN of a group. Returns the grant of the device that set it. */
 export async function setFirstPin(app: Hono, g: Group): Promise<string> {
   const grant = newGroupToken();

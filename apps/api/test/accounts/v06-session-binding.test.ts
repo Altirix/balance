@@ -10,7 +10,7 @@ import {
 import type { Hono } from 'hono';
 import { newGroupToken } from '../../src/auth/token';
 import { openTestDb, type TestDb } from '../db/helpers';
-import { makeApp, socket } from '../security/helpers';
+import { makeApp, post, socket } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { FakePasskey } from './fake-passkey';
 
@@ -42,18 +42,6 @@ const code = (length: number) =>
     () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)],
   ).join('');
 
-function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return app.request(
-    `/v1${path}`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-    },
-    socket(IP),
-  );
-}
-
 async function me(session: string): Promise<string | null> {
   const res = await app.request(
     '/v1/accounts/me',
@@ -65,11 +53,11 @@ async function me(session: string): Promise<string | null> {
 
 async function createAccount(): Promise<{ session: string; recovery: string; accountId: string }> {
   const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
-  const res = await post('/accounts/options/create', { name: 'Ana' });
+  const res = await post(app, '/accounts/options/create', { name: 'Ana' });
   const opts = PasskeyOptionsResponse.parse(await res.json());
   const session = newGroupToken();
   const recovery = code(RECOVERY_CODE_LENGTH);
-  const created = await post('/accounts', {
+  const created = await post(app, '/accounts', {
     challenge_id: opts.challenge_id,
     answer: passkey.register(opts.options),
     label: 'Phone',
@@ -86,14 +74,16 @@ describe('a session token belongs to one account (v0.6)', () => {
     const a = await createAccount();
     const b = await createAccount();
     const pairCode = code(SIGN_IN_CODE_LENGTH);
-    await post('/accounts/me/pair', { code: pairCode }, { 'x-account-session': b.session });
+    await post(app, '/accounts/me/pair', { code: pairCode }, { 'x-account-session': b.session });
 
-    const reused = await post('/accounts/pair', { code: pairCode, session: a.session });
+    const reused = await post(app, '/accounts/pair', { code: pairCode, session: a.session });
 
     expect(reused.status).toBe(409);
     expect(await me(a.session)).toBe(a.accountId);
     const fresh = newGroupToken();
-    expect((await post('/accounts/pair', { code: pairCode, session: fresh })).status).toBe(200);
+    expect((await post(app, '/accounts/pair', { code: pairCode, session: fresh })).status).toBe(
+      200,
+    );
     expect(await me(fresh)).toBe(b.accountId);
   });
 
@@ -101,7 +91,7 @@ describe('a session token belongs to one account (v0.6)', () => {
     const a = await createAccount();
     const b = await createAccount();
 
-    const reused = await post('/accounts/recover', {
+    const reused = await post(app, '/accounts/recover', {
       recovery_code: b.recovery,
       new_recovery_code: code(RECOVERY_CODE_LENGTH),
       session: a.session,
@@ -110,7 +100,7 @@ describe('a session token belongs to one account (v0.6)', () => {
     expect(reused.status).toBe(409);
     expect(await me(a.session)).toBe(a.accountId);
     expect(await me(b.session)).toBe(b.accountId);
-    const retry = await post('/accounts/recover', {
+    const retry = await post(app, '/accounts/recover', {
       recovery_code: b.recovery,
       new_recovery_code: code(RECOVERY_CODE_LENGTH),
       session: newGroupToken(),
@@ -121,9 +111,9 @@ describe('a session token belongs to one account (v0.6)', () => {
   it('accepts a pairing code with a session that this account holds already', async () => {
     const b = await createAccount();
     const pairCode = code(SIGN_IN_CODE_LENGTH);
-    await post('/accounts/me/pair', { code: pairCode }, { 'x-account-session': b.session });
+    await post(app, '/accounts/me/pair', { code: pairCode }, { 'x-account-session': b.session });
 
-    const again = await post('/accounts/pair', { code: pairCode, session: b.session });
+    const again = await post(app, '/accounts/pair', { code: pairCode, session: b.session });
 
     expect(again.status).toBe(200);
     expect(await me(b.session)).toBe(b.accountId);

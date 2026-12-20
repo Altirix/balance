@@ -42,6 +42,58 @@ export function makeApp(t: TestDb, limits: LimitsConfig, extra: Partial<AppDeps>
   });
 }
 
+/** The address requests come from unless a test says otherwise. */
+export const TEST_IP = '198.51.100.1';
+
+/** POSTs `body` to `/v1<path>` as JSON (a string is sent as it is) from `ip`. */
+export function post(
+  app: Hono,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+  ip = TEST_IP,
+) {
+  return app.request(
+    `/v1${path}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      ...(body === undefined
+        ? {}
+        : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+    },
+    socket(ip),
+  );
+}
+
+/** What a group device sends: its token and, once the group has a PIN, its grant. */
+export interface Creds {
+  token: string;
+  grant?: string;
+}
+
+/** The headers of a request from a group device. */
+export function deviceHeaders(c: Creds): Record<string, string> {
+  const h: Record<string, string> = { authorization: `Bearer ${c.token}` };
+  if (c.grant !== undefined) h['x-pin-grant'] = c.grant;
+  return h;
+}
+
+/** POSTs `body` to `/v1<path>` as JSON from the device `c`. */
+export function postAs(app: Hono, path: string, c: Creds, body?: unknown, ip = TEST_IP) {
+  return post(app, path, body, deviceHeaders(c), ip);
+}
+
+/** The error code of an answer, if it has one. */
+export async function errorCode(res: Response): Promise<string | undefined> {
+  return ((await res.json()) as { error?: { code?: string } }).error?.code;
+}
+
+/** Expects an error answer with this status and code. */
+export async function expectCode(res: Response, status: number, code: string): Promise<void> {
+  expect({ status: res.status, code: await errorCode(res) }).toEqual({ status, code });
+}
+
 /** A group made through the API. */
 export interface Group {
   id: string;
