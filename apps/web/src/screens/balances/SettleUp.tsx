@@ -171,7 +171,7 @@ function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pai
           )}
           <div className="form-actions">
             {form.failed ? (
-              <p role="alert" className="form-actions__problem">
+              <p role="alert" className="text-meta form-actions__problem">
                 {s.saveFailed}
               </p>
             ) : null}

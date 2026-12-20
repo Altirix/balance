@@ -478,7 +478,7 @@ function SaveFooter(props: {
             {footer.text}
           </p>
         ) : (
-          <p id="save-summary" role="alert" className="form-actions__problem">
+          <p id="save-summary" role="alert" className="text-meta form-actions__problem">
             {problem}
           </p>
         )}

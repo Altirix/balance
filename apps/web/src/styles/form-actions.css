@@ -61,8 +61,6 @@ html:has(.app-shell--sheet .form-actions) {
 .form-actions__problem {
   margin: 0 0 var(--space-2);
   color: var(--color-error);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   text-align: center;
 }
 

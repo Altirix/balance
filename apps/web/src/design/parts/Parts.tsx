@@ -751,9 +751,9 @@ function ListPart() {
   return (
     <Part id="day-list" title="Day head and day gap">
       <State name="Dated list (Expenses, Activity)">
-        <h3 className="day-head">Today</h3>
+        <h3 className="text-meta day-head">Today</h3>
         <DayGap />
-        <h3 className="day-head">Mon 14 Dec</h3>
+        <h3 className="text-meta day-head">Mon 14 Dec</h3>
       </State>
     </Part>
   );
@@ -775,7 +775,7 @@ function FooterPart() {
       <State name="A problem replaces the summary">
         <div className="parts__frame">
           <div className="form-actions">
-            <p role="alert" className="form-actions__problem">
+            <p role="alert" className="text-meta form-actions__problem">
               Fix the fields marked in red.
             </p>
             <button type="button" className="button button--block">

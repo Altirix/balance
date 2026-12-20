@@ -297,8 +297,6 @@
   border: 1px dashed var(--color-token-dashed);
   border-radius: var(--radius-lg);
   color: var(--color-accent-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 .search-token--value {
@@ -342,8 +340,6 @@
 .search-offer__query {
   display: block;
   color: var(--color-accent-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 

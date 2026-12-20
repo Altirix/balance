@@ -313,7 +313,7 @@ function Foot(props: {
           <span className="filter-sheet__readback-text">
             <span className="filter-sheet__readback-label">{props.readback}</span>
             {props.operator === '' ? null : (
-              <code className="filter-sheet__readback-op">{props.operator}</code>
+              <code className="text-meta filter-sheet__readback-op">{props.operator}</code>
             )}
           </span>
           <span className={none ? 'text-meta filter-sheet__count--none' : 'text-meta'}>

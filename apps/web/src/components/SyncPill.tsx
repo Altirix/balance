@@ -69,7 +69,7 @@ export function SyncPill() {
           className="text-meta sync-pill sync-pill--dark"
           onClick={requestRetry}
         >
-          <span className="sync-pill__body">
+          <span className="text-meta sync-pill__body">
             <span className="sync-pill__dot" aria-hidden="true" />
             {label}
           </span>

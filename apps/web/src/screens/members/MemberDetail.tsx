@@ -298,7 +298,7 @@ function SaveChanges(props: {
   return (
     <div className="form-actions">
       {saving.problem ? (
-        <p role="alert" className="form-actions__problem">
+        <p role="alert" className="text-meta form-actions__problem">
           {t.common.changeNotSaved}
         </p>
       ) : null}

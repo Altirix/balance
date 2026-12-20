@@ -237,7 +237,7 @@ function HowItWorks() {
   const steps = s.steps.filter((step) => !('needsAccounts' in step));
   return (
     <section className="landing-how" aria-labelledby="landing-how-title">
-      <h2 id="landing-how-title" className="landing-how__title">
+      <h2 id="landing-how-title" className="text-meta landing-how__title">
         {s.howTitle}
       </h2>
       <ol className="landing-how__steps">
