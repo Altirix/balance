@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Card } from '../../components/Card';
+import { List } from '../../components/Card';
 import { listExpenseRows } from '../../features/expenses/list';
 import type { GroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
@@ -13,7 +13,7 @@ export function Recently({ g }: { g: GroupView }) {
   );
   if (rows.length === 0) return null;
   return (
-    <Card id="balances-recent" title={t.summary.desk.recently}>
+    <List id="balances-recent" title={t.summary.desk.recently}>
       <ul className="balances__recent">
         {rows.map((row) => (
           <li key={row.id}>
@@ -21,6 +21,6 @@ export function Recently({ g }: { g: GroupView }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </List>
   );
 }

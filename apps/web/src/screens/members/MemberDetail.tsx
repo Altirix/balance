@@ -7,7 +7,7 @@ import {
   type MemberLinksResponse,
   type MemberResetInfo,
 } from '@balance/schema';
-import { ActionRow, Card, NavRow, Row, Rows } from '../../components/Card';
+import { ActionRow, Card, NavRow, PlainRows, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import {
   ArchiveIcon,
@@ -326,21 +326,19 @@ function RestoreCard({ ctx, member, onDone }: StepProps) {
   return (
     <>
       <p className="notice notice--info">{d.archivedNote}</p>
-      <div className="split-card">
-        <Rows>
-          <li className="split-line">
-            <ActionRow
-              Icon={RestoreIcon}
-              label={busy ? t.common.saving : a.restore}
-              sub={a.restoreIntro}
-              name={a.restore}
-              disabled={busy}
-              End={null}
-              onClick={restore}
-            />
-          </li>
-        </Rows>
-      </div>
+      <PlainRows>
+        <li className="split-line">
+          <ActionRow
+            Icon={RestoreIcon}
+            label={busy ? t.common.saving : a.restore}
+            sub={a.restoreIntro}
+            name={a.restore}
+            disabled={busy}
+            End={null}
+            onClick={restore}
+          />
+        </li>
+      </PlainRows>
       <Notice tone="error" role="alert">
         {restoring.problem && a.restoreFailed}
       </Notice>
@@ -358,20 +356,19 @@ function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }
   const balance = memberBalance(ctx.state, member.id);
   const amount = formatAmount(Math.abs(balance), ctx.currency);
   return (
-    <div className="split-card">
-      <Rows>
-        <li className="split-line">
-          <ActionRow
-            Icon={ArchiveIcon}
-            label={a.heading}
-            sub={self ? a.self : a.intro}
-            name={t.common.archiveMember}
-            danger
-            disabled={self}
-            onClick={() => setAsking(true)}
-          />
-        </li>
-      </Rows>
+    <PlainRows>
+      <li className="split-line">
+        <ActionRow
+          Icon={ArchiveIcon}
+          label={a.heading}
+          sub={self ? a.self : a.intro}
+          name={t.common.archiveMember}
+          danger
+          disabled={self}
+          onClick={() => setAsking(true)}
+        />
+      </li>
+
       {asking ? (
         <ConfirmSheet
           title={a.title}
@@ -397,7 +394,7 @@ function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }
           )}
         </ConfirmSheet>
       ) : null}
-    </div>
+    </PlainRows>
   );
 }
 

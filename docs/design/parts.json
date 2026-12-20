@@ -5,7 +5,7 @@
       "id": "card",
       "name": "Card and section label",
       "board": "PartCard",
-      "what": "A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
+      "what": "A section's name in mono caps above a rounded card, for something you fill in (a form), one thing and its facts (a code, an expense's details) or charts; a list of several things is a List. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
       "components": [
         {
           "name": "Card",
@@ -53,6 +53,51 @@
           "file": "src/styles/scan-desk.css",
           "class": "section-label",
           "why": "Same: every label line as tall as one with an action."
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "List (plain rows)",
+      "board": "Presets",
+      "what": "A list of several things of one kind (places to go, people, categories, presets, bills, ways to pay) under its section label: plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3). Every row starts with its icon, tile or avatar: `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan).",
+      "components": [
+        {
+          "name": "List",
+          "file": "apps/web/src/components/Card.tsx"
+        },
+        {
+          "name": "PlainRows",
+          "file": "apps/web/src/components/Card.tsx"
+        },
+        {
+          "name": "IconTile",
+          "file": "apps/web/src/components/CategoryTile.tsx"
+        },
+        {
+          "name": "HandleTile",
+          "file": "apps/web/src/components/HandleLabel.tsx"
+        }
+      ],
+      "css": [
+        "plain-list"
+      ],
+      "measure": [
+        {
+          "label": "List",
+          "selector": "#part-list .plain-list",
+          "props": [
+            "margin-left",
+            "padding-left"
+          ]
+        },
+        {
+          "label": "Add tile",
+          "selector": "#part-list .add-row .icon",
+          "props": [
+            "width",
+            "height"
+          ]
         }
       ]
     },

@@ -27,25 +27,25 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | Screen | Theme | Drift |
 | --- | --- | --- |
 | [account-scan](#account-scan) | light | 32.9% |
-| [settings-delete](#settings-delete) | light | 29.1% |
-| [settings-leave](#settings-leave) | light | 26.3% |
 | [expense-photos](#expense-photos) | dark | 25.8% |
-| [settings-pin](#settings-pin) | light | 22.8% |
-| [settings-pin-set](#settings-pin-set) | light | 21% |
-| [settings-pin](#settings-pin) | dark | 19% |
+| [export](#export) | dark | 25.1% |
+| [export](#export) | light | 24.7% |
+| [account-sso-signed-in](#account-sso-signed-in) | dark | 23.8% |
+| [account-sso-signed-in](#account-sso-signed-in) | light | 23.4% |
+| [pay](#pay) | dark | 21.2% |
+| [account-sso-unlinked](#account-sso-unlinked) | dark | 20.9% |
+| [pay](#pay) | light | 20.9% |
+| [account-sso-unlinked](#account-sso-unlinked) | light | 20.8% |
+| [categories-limit](#categories-limit) | dark | 19.6% |
+| [drop-data](#drop-data) | dark | 19.1% |
+| [drop-data](#drop-data) | light | 19.1% |
+| [account-signed-in](#account-signed-in) | dark | 18.9% |
+| [account-signed-in](#account-signed-in) | light | 18.4% |
+| [categories-limit](#categories-limit) | light | 17.7% |
 | [scan-scanned-clear](#scan-scanned-clear) | light | 17.5% |
-| [settings-pin-set](#settings-pin-set) | dark | 17.5% |
 | [scan-scanned-clear](#scan-scanned-clear) | dark | 16.6% |
-| [preset-editor](#preset-editor) | dark | 15.3% |
-| [preset-editor](#preset-editor) | light | 15.2% |
-| [scan-receipt](#scan-receipt) | light | 13.2% |
-| [scan-receipt](#scan-receipt) | dark | 13.1% |
-| [categories-deleted](#categories-deleted) | dark | 12.7% |
-| [category-new](#category-new) | dark | 11.9% |
-| [categories-deleted](#categories-deleted) | light | 11.6% |
-| [category-edit](#category-edit) | dark | 11.5% |
-| [category-edit](#category-edit) | light | 11.5% |
-| [category-new](#category-new) | light | 11.3% |
+| [scan-receipt](#scan-receipt) | dark | 15.8% |
+| [scan-receipt](#scan-receipt) | light | 15.8% |
 
 ## Screens
 
@@ -148,8 +148,8 @@ Route `/group` · desktop board Desktop
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Main.png" width="320" alt="Board Main"></td><td><img src="app/light/mobile/balances.webp" width="320" alt="App, balances, light"></td><td>2.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesDark.png" width="320" alt="Board BalancesDark"></td><td><img src="app/dark/mobile/balances.webp" width="320" alt="App, balances, dark"></td><td>3.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Main.png" width="320" alt="Board Main"></td><td><img src="app/light/mobile/balances.webp" width="320" alt="App, balances, light"></td><td>11.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesDark.png" width="320" alt="Board BalancesDark"></td><td><img src="app/dark/mobile/balances.webp" width="320" alt="App, balances, dark"></td><td>12.6%</td></tr>
 </table>
 
 ### balances-desktop
@@ -158,8 +158,8 @@ Route `/group` · a desktop window: tabs in the header, the side column
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/Desktop.png" width="320" alt="Board Desktop"></td><td><img src="app/light/desktop/balances-desktop.webp" width="320" alt="App, balances-desktop, light"></td><td>1.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopDark.png" width="320" alt="Board DesktopDark"></td><td><img src="app/dark/desktop/balances-desktop.webp" width="320" alt="App, balances-desktop, dark"></td><td>1.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/Desktop.png" width="320" alt="Board Desktop"></td><td><img src="app/light/desktop/balances-desktop.webp" width="320" alt="App, balances-desktop, light"></td><td>1.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopDark.png" width="320" alt="Board DesktopDark"></td><td><img src="app/dark/desktop/balances-desktop.webp" width="320" alt="App, balances-desktop, dark"></td><td>1.8%</td></tr>
 </table>
 
 ### balances-owed
@@ -168,8 +168,8 @@ Route `/group` · the group owes you
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BalancesOwed.png" width="320" alt="Board BalancesOwed"></td><td><img src="app/light/mobile/balances-owed.webp" width="320" alt="App, balances-owed, light"></td><td>3.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesOwedDark.png" width="320" alt="Board BalancesOwedDark"></td><td><img src="app/dark/mobile/balances-owed.webp" width="320" alt="App, balances-owed, dark"></td><td>3.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BalancesOwed.png" width="320" alt="Board BalancesOwed"></td><td><img src="app/light/mobile/balances-owed.webp" width="320" alt="App, balances-owed, light"></td><td>12.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesOwedDark.png" width="320" alt="Board BalancesOwedDark"></td><td><img src="app/dark/mobile/balances-owed.webp" width="320" alt="App, balances-owed, dark"></td><td>13.4%</td></tr>
 </table>
 
 ### balances-square
@@ -178,8 +178,8 @@ Route `/group` · you are square, others are not
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/BalancesSquare.png" width="320" alt="Board BalancesSquare"></td><td><img src="app/light/mobile/balances-square.webp" width="320" alt="App, balances-square, light"></td><td>2.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesSquareDark.png" width="320" alt="Board BalancesSquareDark"></td><td><img src="app/dark/mobile/balances-square.webp" width="320" alt="App, balances-square, dark"></td><td>2.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/BalancesSquare.png" width="320" alt="Board BalancesSquare"></td><td><img src="app/light/mobile/balances-square.webp" width="320" alt="App, balances-square, light"></td><td>11.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/BalancesSquareDark.png" width="320" alt="Board BalancesSquareDark"></td><td><img src="app/dark/mobile/balances-square.webp" width="320" alt="App, balances-square, dark"></td><td>12.6%</td></tr>
 </table>
 
 ### balances-empty
@@ -188,8 +188,8 @@ Route `/group` · a new group with no expenses
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/NewGroup.png" width="320" alt="Board NewGroup"></td><td><img src="app/light/mobile/balances-empty.webp" width="320" alt="App, balances-empty, light"></td><td>2.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/NewGroupDark.png" width="320" alt="Board NewGroupDark"></td><td><img src="app/dark/mobile/balances-empty.webp" width="320" alt="App, balances-empty, dark"></td><td>2.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/NewGroup.png" width="320" alt="Board NewGroup"></td><td><img src="app/light/mobile/balances-empty.webp" width="320" alt="App, balances-empty, light"></td><td>9.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/NewGroupDark.png" width="320" alt="Board NewGroupDark"></td><td><img src="app/dark/mobile/balances-empty.webp" width="320" alt="App, balances-empty, dark"></td><td>9.2%</td></tr>
 </table>
 
 ### balances-settled
@@ -198,8 +198,8 @@ Route `/group` · everyone is square
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Settled.png" width="320" alt="Board Settled"></td><td><img src="app/light/mobile/balances-settled.webp" width="320" alt="App, balances-settled, light"></td><td>3.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettledDark.png" width="320" alt="Board SettledDark"></td><td><img src="app/dark/mobile/balances-settled.webp" width="320" alt="App, balances-settled, dark"></td><td>3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Settled.png" width="320" alt="Board Settled"></td><td><img src="app/light/mobile/balances-settled.webp" width="320" alt="App, balances-settled, light"></td><td>12%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettledDark.png" width="320" alt="Board SettledDark"></td><td><img src="app/dark/mobile/balances-settled.webp" width="320" alt="App, balances-settled, dark"></td><td>12.3%</td></tr>
 </table>
 
 ### balances-long-names
@@ -208,8 +208,8 @@ Route `/group` · long names and large amounts
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Stress.png" width="320" alt="Board Stress"></td><td><img src="app/light/mobile/balances-long-names.webp" width="320" alt="App, balances-long-names, light"></td><td>4.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/StressDark.png" width="320" alt="Board StressDark"></td><td><img src="app/dark/mobile/balances-long-names.webp" width="320" alt="App, balances-long-names, dark"></td><td>4.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Stress.png" width="320" alt="Board Stress"></td><td><img src="app/light/mobile/balances-long-names.webp" width="320" alt="App, balances-long-names, light"></td><td>11.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/StressDark.png" width="320" alt="Board StressDark"></td><td><img src="app/dark/mobile/balances-long-names.webp" width="320" alt="App, balances-long-names, dark"></td><td>12.4%</td></tr>
 </table>
 
 ## Add
@@ -220,8 +220,8 @@ Route `/group/add` · a desktop window: Balances 40%, the form 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopAddExpense.png" width="320" alt="Board DesktopAddExpense"></td><td><img src="app/light/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopAddExpenseDark.png" width="320" alt="Board DesktopAddExpenseDark"></td><td><img src="app/dark/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, dark"></td><td>0.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopAddExpense.png" width="320" alt="Board DesktopAddExpense"></td><td><img src="app/light/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, light"></td><td>2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopAddExpenseDark.png" width="320" alt="Board DesktopAddExpenseDark"></td><td><img src="app/dark/desktop/add-expense-desktop.webp" width="320" alt="App, add-expense-desktop, dark"></td><td>2%</td></tr>
 </table>
 
 ### add-expense
@@ -382,8 +382,8 @@ Route `/group/scan` · Scan from the desktop New expense panel: Read a receipt i
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopScanPanel.png" width="320" alt="Board DesktopScanPanel"></td><td><img src="app/light/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, light"></td><td>0.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopScanPanelDark.png" width="320" alt="Board DesktopScanPanelDark"></td><td><img src="app/dark/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopScanPanel.png" width="320" alt="Board DesktopScanPanel"></td><td><img src="app/light/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopScanPanelDark.png" width="320" alt="Board DesktopScanPanelDark"></td><td><img src="app/dark/desktop/scan-panel-desktop.webp" width="320" alt="App, scan-panel-desktop, dark"></td><td>5%</td></tr>
 </table>
 
 ### scan-receipt
@@ -392,8 +392,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>13.2%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>13.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>15.8%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>15.8%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset.</em></td></tr>
 </table>
 
 ### scan-scanned
@@ -472,8 +472,8 @@ Route `/group/scan` · Use these items on a desktop window: New expense in the l
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>1.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>1.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>0.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>0.5%</td></tr>
 </table>
 
 ### scan-desk-assign
@@ -482,8 +482,8 @@ Route `/group/scan` · New expense of a scan on a desktop window: the items give
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>1.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>1.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### scan-who
@@ -522,8 +522,8 @@ Route `/group/scan` · A bigger group: Add a person shows three chips and All N 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigAdd.png" width="320" alt="Board ScanItemsBigAdd"></td><td><img src="app/light/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigAdd.png" width="320" alt="Board ScanItemsBigAdd"></td><td><img src="app/light/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, light"></td><td>1.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>1.6%</td></tr>
 </table>
 
 ### scan-who-big-sheet
@@ -544,8 +544,8 @@ Route `/group/settle` · a desktop window: Balances 40%, Settle up 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopSettleUp.png" width="320" alt="Board DesktopSettleUp"></td><td><img src="app/light/desktop/settle-up-desktop.webp" width="320" alt="App, settle-up-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopSettleUpDark.png" width="320" alt="Board DesktopSettleUpDark"></td><td><img src="app/dark/desktop/settle-up-desktop.webp" width="320" alt="App, settle-up-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopSettleUp.png" width="320" alt="Board DesktopSettleUp"></td><td><img src="app/light/desktop/settle-up-desktop.webp" width="320" alt="App, settle-up-desktop, light"></td><td>1.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopSettleUpDark.png" width="320" alt="Board DesktopSettleUpDark"></td><td><img src="app/dark/desktop/settle-up-desktop.webp" width="320" alt="App, settle-up-desktop, dark"></td><td>1.8%</td></tr>
 </table>
 
 ### settle-up
@@ -858,8 +858,8 @@ Route `/expenses/:expenseId/edit` · a big group: three chips, then All N member
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersMany.png" width="320" alt="Board EditExpensePayersMany"></td><td><img src="app/light/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, light"></td><td>1.7%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="320" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, dark"></td><td>1.7%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersMany.png" width="320" alt="Board EditExpensePayersMany"></td><td><img src="app/light/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, light"></td><td>2.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="320" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, dark"></td><td>2.7%</td></tr>
 </table>
 
 ### edit-expense-payers-sheet
@@ -868,8 +868,8 @@ Route `/expenses/:expenseId/edit` · All N members… open: pick several payers
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="320" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, light"></td><td>0.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="320" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, dark"></td><td>1.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="320" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, light"></td><td>1.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="320" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, dark"></td><td>2.2%</td></tr>
 </table>
 
 ### edit-expense-payer-left
@@ -878,8 +878,8 @@ Route `/expenses/:expenseId/edit` · the payer left before the expense date
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayerLeft.png" width="320" alt="Board EditExpensePayerLeft"></td><td><img src="app/light/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="320" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayerLeft.png" width="320" alt="Board EditExpensePayerLeft"></td><td><img src="app/light/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, light"></td><td>1.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="320" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, dark"></td><td>1.2%</td></tr>
 </table>
 
 ### edit-expense-delete
@@ -900,8 +900,8 @@ Route `/more/members` · a desktop window: the More list 40%, Members 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>5.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>5.8%</td></tr>
 </table>
 
 ### more-account-desktop
@@ -910,8 +910,8 @@ Route `/more/account` · a desktop window: the More list 40%, Your account 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreAccount.png" width="320" alt="Board DesktopMoreAccount"></td><td><img src="app/light/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreAccountDark.png" width="320" alt="Board DesktopMoreAccountDark"></td><td><img src="app/dark/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreAccount.png" width="320" alt="Board DesktopMoreAccount"></td><td><img src="app/light/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, light"></td><td>8.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreAccountDark.png" width="320" alt="Board DesktopMoreAccountDark"></td><td><img src="app/dark/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, dark"></td><td>8.1%</td></tr>
 </table>
 
 ### more-who-desktop
@@ -920,8 +920,8 @@ Route `/more/who` · a desktop window: the More list 40%, You are X: who are you
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreWho.png" width="320" alt="Board DesktopMoreWho"></td><td><img src="app/light/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreWhoDark.png" width="320" alt="Board DesktopMoreWhoDark"></td><td><img src="app/dark/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreWho.png" width="320" alt="Board DesktopMoreWho"></td><td><img src="app/light/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreWhoDark.png" width="320" alt="Board DesktopMoreWhoDark"></td><td><img src="app/dark/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, dark"></td><td>5.2%</td></tr>
 </table>
 
 ### more-pin-desktop
@@ -930,8 +930,8 @@ Route `/more/pin` · a desktop window: the More list 40%, Group PIN 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>5.4%</td></tr>
 </table>
 
 ### more-link-desktop
@@ -940,8 +940,8 @@ Route `/more/link` · a desktop window: the More list 40%, Group link 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>5.3%</td></tr>
 </table>
 
 ### more-leave-desktop
@@ -950,8 +950,8 @@ Route `/more/leave` · a desktop window: the More list 40%, Leave group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>5.3%</td></tr>
 </table>
 
 ### more-delete-desktop
@@ -960,8 +960,8 @@ Route `/more/delete` · a desktop window: the More list 40%, Delete group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>5.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>5.3%</td></tr>
 </table>
 
 ### more
@@ -970,8 +970,8 @@ Route `/more`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>2.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>2.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>14.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>14.8%</td></tr>
 </table>
 
 ## Activity
@@ -1022,8 +1022,8 @@ Route `/activity` · a desktop window: a deleted expense shown read-only in the 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>6.8%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>6.9%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
 </table>
 
 ## Summary
@@ -1138,8 +1138,8 @@ Route `/expenses/:expenseId` · Delete at the foot: the delete sheet over the de
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailDelete.png" width="320" alt="Board ExpenseDetailDelete"></td><td><img src="app/light/mobile/expense-detail-delete.webp" width="320" alt="App, expense-detail-delete, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDeleteDark.png" width="320" alt="Board ExpenseDetailDeleteDark"></td><td><img src="app/dark/mobile/expense-detail-delete.webp" width="320" alt="App, expense-detail-delete, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailDelete.png" width="320" alt="Board ExpenseDetailDelete"></td><td><img src="app/light/mobile/expense-detail-delete.webp" width="320" alt="App, expense-detail-delete, light"></td><td>1.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDeleteDark.png" width="320" alt="Board ExpenseDetailDeleteDark"></td><td><img src="app/dark/mobile/expense-detail-delete.webp" width="320" alt="App, expense-detail-delete, dark"></td><td>1.7%</td></tr>
 </table>
 
 ### expense-detail
@@ -1148,8 +1148,8 @@ Route `/expenses/:expenseId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetail.png" width="320" alt="Board ExpenseDetail"></td><td><img src="app/light/mobile/expense-detail.webp" width="320" alt="App, expense-detail, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDark.png" width="320" alt="Board ExpenseDetailDark"></td><td><img src="app/dark/mobile/expense-detail.webp" width="320" alt="App, expense-detail, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetail.png" width="320" alt="Board ExpenseDetail"></td><td><img src="app/light/mobile/expense-detail.webp" width="320" alt="App, expense-detail, light"></td><td>2.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDark.png" width="320" alt="Board ExpenseDetailDark"></td><td><img src="app/dark/mobile/expense-detail.webp" width="320" alt="App, expense-detail, dark"></td><td>2.2%</td></tr>
 </table>
 
 ### expense-detail-photos
@@ -1158,8 +1158,8 @@ Route `/expenses/:expenseId` · two saved photos before the + tile
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>2.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>2.7%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>3.4%</td></tr>
 </table>
 
 ### expense-detail-files
@@ -1168,8 +1168,8 @@ Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PD
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.9%<br>accepted 5%:<br><em>The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3).</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.6%<br>accepted 5%:<br><em>The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3).</em></td></tr>
 </table>
 
 ### expense-photos-pdf
@@ -1218,8 +1218,8 @@ Route `/expenses/:expenseId` · a run that counts an estimate
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="320" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, light"></td><td>8.6%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.7%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="320" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, light"></td><td>8.5%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.6%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
 </table>
 
 ## Member
@@ -1230,7 +1230,7 @@ Route `/group/member/:memberId` · two transfers with the member, one of them yo
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/PersonSeveral.png" width="320" alt="Board PersonSeveral"></td><td><img src="app/light/mobile/member.webp" width="320" alt="App, member, light"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PersonSeveral.png" width="320" alt="Board PersonSeveral"></td><td><img src="app/light/mobile/member.webp" width="320" alt="App, member, light"></td><td>5.3%</td></tr>
 <tr><th>Dark</th><td><em>No board</em></td><td><img src="app/dark/mobile/member.webp" width="320" alt="App, member, dark"></td><td></td></tr>
 </table>
 
@@ -1240,8 +1240,8 @@ Route `/more/members` · a member opened (Ben)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberDetail.png" width="320" alt="Board MemberDetail"></td><td><img src="app/light/mobile/member-detail.webp" width="320" alt="App, member-detail, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberDetailDark.png" width="320" alt="Board MemberDetailDark"></td><td><img src="app/dark/mobile/member-detail.webp" width="320" alt="App, member-detail, dark"></td><td>0.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberDetail.png" width="320" alt="Board MemberDetail"></td><td><img src="app/light/mobile/member-detail.webp" width="320" alt="App, member-detail, light"></td><td>14.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberDetailDark.png" width="320" alt="Board MemberDetailDark"></td><td><img src="app/dark/mobile/member-detail.webp" width="320" alt="App, member-detail, dark"></td><td>14.5%</td></tr>
 </table>
 
 ### member-payment-pick
@@ -1250,8 +1250,8 @@ Route `/more/members` · Ana opened, Add a payment detail: pick the kind
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="320" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="320" alt="App, member-payment-pick, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="320" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="320" alt="App, member-payment-pick, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentPick.png" width="320" alt="Board MemberPaymentPick"></td><td><img src="app/light/mobile/member-payment-pick.webp" width="320" alt="App, member-payment-pick, light"></td><td>13.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentPickDark.png" width="320" alt="Board MemberPaymentPickDark"></td><td><img src="app/dark/mobile/member-payment-pick.webp" width="320" alt="App, member-payment-pick, dark"></td><td>10.9%</td></tr>
 </table>
 
 ### member-payment-value
@@ -1260,8 +1260,8 @@ Route `/more/members` · Ana opened, Monzo picked, called Food shop, Use for Foo
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="320" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="320" alt="App, member-payment-value, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="320" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="320" alt="App, member-payment-value, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentValue.png" width="320" alt="Board MemberPaymentValue"></td><td><img src="app/light/mobile/member-payment-value.webp" width="320" alt="App, member-payment-value, light"></td><td>2.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentValueDark.png" width="320" alt="Board MemberPaymentValueDark"></td><td><img src="app/dark/mobile/member-payment-value.webp" width="320" alt="App, member-payment-value, dark"></td><td>2.9%</td></tr>
 </table>
 
 ### member-payment-uk-bank
@@ -1280,8 +1280,8 @@ Route `/more/members` · Ben opened after saving the fixture's payment details
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentsMany.png" width="320" alt="Board MemberPaymentsMany"></td><td><img src="app/light/mobile/member-payments-many.webp" width="320" alt="App, member-payments-many, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentsManyDark.png" width="320" alt="Board MemberPaymentsManyDark"></td><td><img src="app/dark/mobile/member-payments-many.webp" width="320" alt="App, member-payments-many, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberPaymentsMany.png" width="320" alt="Board MemberPaymentsMany"></td><td><img src="app/light/mobile/member-payments-many.webp" width="320" alt="App, member-payments-many, light"></td><td>12.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberPaymentsManyDark.png" width="320" alt="Board MemberPaymentsManyDark"></td><td><img src="app/dark/mobile/member-payments-many.webp" width="320" alt="App, member-payments-many, dark"></td><td>12.2%</td></tr>
 </table>
 
 ### member-account
@@ -1290,8 +1290,8 @@ Route `/more/members` · a member opened, on a server with accounts: you are lin
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberAccount.png" width="320" alt="Board MemberAccount"></td><td><img src="app/light/mobile/member-account.webp" width="320" alt="App, member-account, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberAccountDark.png" width="320" alt="Board MemberAccountDark"></td><td><img src="app/dark/mobile/member-account.webp" width="320" alt="App, member-account, dark"></td><td>0.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberAccount.png" width="320" alt="Board MemberAccount"></td><td><img src="app/light/mobile/member-account.webp" width="320" alt="App, member-account, light"></td><td>8.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberAccountDark.png" width="320" alt="Board MemberAccountDark"></td><td><img src="app/dark/mobile/member-account.webp" width="320" alt="App, member-account, dark"></td><td>8.7%</td></tr>
 </table>
 
 ## Assign
@@ -1508,8 +1508,8 @@ Route `/group/pay` · Ben's Revolut, PayPal, two UK accounts (Food, Use for Food
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="320" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="320" alt="App, pay, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="320" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="320" alt="App, pay, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="320" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="320" alt="App, pay, light"></td><td>20.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="320" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="320" alt="App, pay, dark"></td><td>21.2%</td></tr>
 </table>
 
 ### pay-copy-sheet
@@ -1518,8 +1518,8 @@ Route `/group/pay` · Ben's Food account opened
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="320" alt="Board PayCopySheet"></td><td><img src="app/light/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="320" alt="Board PayCopySheetDark"></td><td><img src="app/dark/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="320" alt="Board PayCopySheet"></td><td><img src="app/light/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, light"></td><td>7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="320" alt="Board PayCopySheetDark"></td><td><img src="app/dark/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, dark"></td><td>7.1%</td></tr>
 </table>
 
 ## Refund
@@ -1574,8 +1574,8 @@ Route `/activity/deleted/:entityId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="320" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="320" alt="App, deleted-item, light"></td><td>7.9%<br>accepted 8%:<br><em>Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="320" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="320" alt="App, deleted-item, dark"></td><td>7.9%<br>accepted 8%:<br><em>Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DeletedItem.png" width="320" alt="Board DeletedItem"></td><td><img src="app/light/mobile/deleted-item.webp" width="320" alt="App, deleted-item, light"></td><td>8.7%<br>accepted 8%:<br><em>Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DeletedItemDark.png" width="320" alt="Board DeletedItemDark"></td><td><img src="app/dark/mobile/deleted-item.webp" width="320" alt="App, deleted-item, dark"></td><td>8%<br>accepted 8%:<br><em>Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry.</em></td></tr>
 </table>
 
 ## Members
@@ -1608,7 +1608,7 @@ Route `/more/presets`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Presets.png" width="320" alt="Board Presets"></td><td><img src="app/light/mobile/presets.webp" width="320" alt="App, presets, light"></td><td>5.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Presets.png" width="320" alt="Board Presets"></td><td><img src="app/light/mobile/presets.webp" width="320" alt="App, presets, light"></td><td>5.4%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/PresetsDark.png" width="320" alt="Board PresetsDark"></td><td><img src="app/dark/mobile/presets.webp" width="320" alt="App, presets, dark"></td><td>5.4%</td></tr>
 </table>
 
@@ -1632,8 +1632,8 @@ Route `/more/categories`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Categories.png" width="320" alt="Board Categories"></td><td><img src="app/light/mobile/categories.webp" width="320" alt="App, categories, light"></td><td>9.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesDark.png" width="320" alt="Board CategoriesDark"></td><td><img src="app/dark/mobile/categories.webp" width="320" alt="App, categories, dark"></td><td>10%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Categories.png" width="320" alt="Board Categories"></td><td><img src="app/light/mobile/categories.webp" width="320" alt="App, categories, light"></td><td>13%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesDark.png" width="320" alt="Board CategoriesDark"></td><td><img src="app/dark/mobile/categories.webp" width="320" alt="App, categories, dark"></td><td>14.5%</td></tr>
 </table>
 
 ### categories-group-budget
@@ -1642,8 +1642,8 @@ Route `/more/categories` · the Group budget sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesGroupBudget.png" width="320" alt="Board CategoriesGroupBudget"></td><td><img src="app/light/mobile/categories-group-budget.webp" width="320" alt="App, categories-group-budget, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesGroupBudgetDark.png" width="320" alt="Board CategoriesGroupBudgetDark"></td><td><img src="app/dark/mobile/categories-group-budget.webp" width="320" alt="App, categories-group-budget, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesGroupBudget.png" width="320" alt="Board CategoriesGroupBudget"></td><td><img src="app/light/mobile/categories-group-budget.webp" width="320" alt="App, categories-group-budget, light"></td><td>8.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesGroupBudgetDark.png" width="320" alt="Board CategoriesGroupBudgetDark"></td><td><img src="app/dark/mobile/categories-group-budget.webp" width="320" alt="App, categories-group-budget, dark"></td><td>8.2%</td></tr>
 </table>
 
 ### categories-deleted
@@ -1652,8 +1652,8 @@ Route `/more/categories` · a deleted category (gap 103)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesDeleted.png" width="320" alt="Board CategoriesDeleted"></td><td><img src="app/light/mobile/categories-deleted.webp" width="320" alt="App, categories-deleted, light"></td><td>11.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesDeletedDark.png" width="320" alt="Board CategoriesDeletedDark"></td><td><img src="app/dark/mobile/categories-deleted.webp" width="320" alt="App, categories-deleted, dark"></td><td>12.7%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesDeleted.png" width="320" alt="Board CategoriesDeleted"></td><td><img src="app/light/mobile/categories-deleted.webp" width="320" alt="App, categories-deleted, light"></td><td>11.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesDeletedDark.png" width="320" alt="Board CategoriesDeletedDark"></td><td><img src="app/dark/mobile/categories-deleted.webp" width="320" alt="App, categories-deleted, dark"></td><td>12.4%</td></tr>
 </table>
 
 ### categories-limit
@@ -1662,8 +1662,8 @@ Route `/more/categories` · at the limit of categories of your own (gap 104)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesLimit.png" width="320" alt="Board CategoriesLimit"></td><td><img src="app/light/mobile/categories-limit.webp" width="320" alt="App, categories-limit, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesLimitDark.png" width="320" alt="Board CategoriesLimitDark"></td><td><img src="app/dark/mobile/categories-limit.webp" width="320" alt="App, categories-limit, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoriesLimit.png" width="320" alt="Board CategoriesLimit"></td><td><img src="app/light/mobile/categories-limit.webp" width="320" alt="App, categories-limit, light"></td><td>17.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoriesLimitDark.png" width="320" alt="Board CategoriesLimitDark"></td><td><img src="app/dark/mobile/categories-limit.webp" width="320" alt="App, categories-limit, dark"></td><td>19.6%</td></tr>
 </table>
 
 ## Category
@@ -1674,8 +1674,8 @@ Route `/more/categories/:categoryId` · a built-in category
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryDetail.png" width="320" alt="Board CategoryDetail"></td><td><img src="app/light/mobile/category-detail.webp" width="320" alt="App, category-detail, light"></td><td>4.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryDetailDark.png" width="320" alt="Board CategoryDetailDark"></td><td><img src="app/dark/mobile/category-detail.webp" width="320" alt="App, category-detail, dark"></td><td>4.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryDetail.png" width="320" alt="Board CategoryDetail"></td><td><img src="app/light/mobile/category-detail.webp" width="320" alt="App, category-detail, light"></td><td>6.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryDetailDark.png" width="320" alt="Board CategoryDetailDark"></td><td><img src="app/dark/mobile/category-detail.webp" width="320" alt="App, category-detail, dark"></td><td>7%</td></tr>
 </table>
 
 ### category-budget
@@ -1684,8 +1684,8 @@ Route `/more/categories/:categoryId` · the Monthly budget sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryBudget.png" width="320" alt="Board CategoryBudget"></td><td><img src="app/light/mobile/category-budget.webp" width="320" alt="App, category-budget, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryBudgetDark.png" width="320" alt="Board CategoryBudgetDark"></td><td><img src="app/dark/mobile/category-budget.webp" width="320" alt="App, category-budget, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryBudget.png" width="320" alt="Board CategoryBudget"></td><td><img src="app/light/mobile/category-budget.webp" width="320" alt="App, category-budget, light"></td><td>6.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryBudgetDark.png" width="320" alt="Board CategoryBudgetDark"></td><td><img src="app/dark/mobile/category-budget.webp" width="320" alt="App, category-budget, dark"></td><td>6.4%</td></tr>
 </table>
 
 ### category-new
@@ -1694,8 +1694,8 @@ Route `/more/categories/:categoryId` · New category (gap 99, card-reuse sheet 1
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryNew.png" width="320" alt="Board CategoryNew"></td><td><img src="app/light/mobile/category-new.webp" width="320" alt="App, category-new, light"></td><td>11.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryNewDark.png" width="320" alt="Board CategoryNewDark"></td><td><img src="app/dark/mobile/category-new.webp" width="320" alt="App, category-new, dark"></td><td>11.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryNew.png" width="320" alt="Board CategoryNew"></td><td><img src="app/light/mobile/category-new.webp" width="320" alt="App, category-new, light"></td><td>5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryNewDark.png" width="320" alt="Board CategoryNewDark"></td><td><img src="app/dark/mobile/category-new.webp" width="320" alt="App, category-new, dark"></td><td>5.7%</td></tr>
 </table>
 
 ### category-edit
@@ -1704,8 +1704,8 @@ Route `/more/categories/:categoryId/edit` · one of yours, a sub-category (gaps 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryEdit.png" width="320" alt="Board CategoryEdit"></td><td><img src="app/light/mobile/category-edit.webp" width="320" alt="App, category-edit, light"></td><td>11.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryEditDark.png" width="320" alt="Board CategoryEditDark"></td><td><img src="app/dark/mobile/category-edit.webp" width="320" alt="App, category-edit, dark"></td><td>11.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryEdit.png" width="320" alt="Board CategoryEdit"></td><td><img src="app/light/mobile/category-edit.webp" width="320" alt="App, category-edit, light"></td><td>4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryEditDark.png" width="320" alt="Board CategoryEditDark"></td><td><img src="app/dark/mobile/category-edit.webp" width="320" alt="App, category-edit, dark"></td><td>4%</td></tr>
 </table>
 
 ### category-detail-yours
@@ -1714,8 +1714,8 @@ Route `/more/categories/:categoryId` · one of yours, top level (gap 102)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/CategoryDetailYours.png" width="320" alt="Board CategoryDetailYours"></td><td><img src="app/light/mobile/category-detail-yours.webp" width="320" alt="App, category-detail-yours, light"></td><td>3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryDetailYoursDark.png" width="320" alt="Board CategoryDetailYoursDark"></td><td><img src="app/dark/mobile/category-detail-yours.webp" width="320" alt="App, category-detail-yours, dark"></td><td>4.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/CategoryDetailYours.png" width="320" alt="Board CategoryDetailYours"></td><td><img src="app/light/mobile/category-detail-yours.webp" width="320" alt="App, category-detail-yours, light"></td><td>7.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/CategoryDetailYoursDark.png" width="320" alt="Board CategoryDetailYoursDark"></td><td><img src="app/dark/mobile/category-detail-yours.webp" width="320" alt="App, category-detail-yours, dark"></td><td>6.9%</td></tr>
 </table>
 
 ## Recurring
@@ -1726,8 +1726,8 @@ Route `/more/recurring`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Recurring.png" width="320" alt="Board Recurring"></td><td><img src="app/light/mobile/recurring.webp" width="320" alt="App, recurring, light"></td><td>4.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringDark.png" width="320" alt="Board RecurringDark"></td><td><img src="app/dark/mobile/recurring.webp" width="320" alt="App, recurring, dark"></td><td>4.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Recurring.png" width="320" alt="Board Recurring"></td><td><img src="app/light/mobile/recurring.webp" width="320" alt="App, recurring, light"></td><td>3.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringDark.png" width="320" alt="Board RecurringDark"></td><td><img src="app/dark/mobile/recurring.webp" width="320" alt="App, recurring, dark"></td><td>3.5%</td></tr>
 </table>
 
 ### recurring-editor
@@ -1746,8 +1746,8 @@ Route `/more/recurring` · bills that ran a few times, one whose amount varies
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RecurringBills.png" width="320" alt="Board RecurringBills"></td><td><img src="app/light/mobile/recurring-bills.webp" width="320" alt="App, recurring-bills, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringBillsDark.png" width="320" alt="Board RecurringBillsDark"></td><td><img src="app/dark/mobile/recurring-bills.webp" width="320" alt="App, recurring-bills, dark"></td><td>2.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringBills.png" width="320" alt="Board RecurringBills"></td><td><img src="app/light/mobile/recurring-bills.webp" width="320" alt="App, recurring-bills, light"></td><td>13.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringBillsDark.png" width="320" alt="Board RecurringBillsDark"></td><td><img src="app/dark/mobile/recurring-bills.webp" width="320" alt="App, recurring-bills, dark"></td><td>13.7%</td></tr>
 </table>
 
 ### recurring-editor-steps
@@ -1788,8 +1788,8 @@ Route `/more` · the Group PIN row on More: the PIN sheet, no PIN yet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPin.png" width="320" alt="Board SettingsPin"></td><td><img src="app/light/mobile/settings-pin.webp" width="320" alt="App, settings-pin, light"></td><td>22.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinDark.png" width="320" alt="Board SettingsPinDark"></td><td><img src="app/dark/mobile/settings-pin.webp" width="320" alt="App, settings-pin, dark"></td><td>19%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPin.png" width="320" alt="Board SettingsPin"></td><td><img src="app/light/mobile/settings-pin.webp" width="320" alt="App, settings-pin, light"></td><td>4.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinDark.png" width="320" alt="Board SettingsPinDark"></td><td><img src="app/dark/mobile/settings-pin.webp" width="320" alt="App, settings-pin, dark"></td><td>5.4%</td></tr>
 </table>
 
 ### settings-link
@@ -1798,8 +1798,8 @@ Route `/more` · the Group link row on More: the new link sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>1.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>2.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>7.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>7.8%</td></tr>
 </table>
 
 ### settings-leave
@@ -1808,8 +1808,8 @@ Route `/more` · the Leave row on More: the leave confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLeave.png" width="320" alt="Board SettingsLeave"></td><td><img src="app/light/mobile/settings-leave.webp" width="320" alt="App, settings-leave, light"></td><td>26.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLeaveDark.png" width="320" alt="Board SettingsLeaveDark"></td><td><img src="app/dark/mobile/settings-leave.webp" width="320" alt="App, settings-leave, dark"></td><td>1.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLeave.png" width="320" alt="Board SettingsLeave"></td><td><img src="app/light/mobile/settings-leave.webp" width="320" alt="App, settings-leave, light"></td><td>13.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLeaveDark.png" width="320" alt="Board SettingsLeaveDark"></td><td><img src="app/dark/mobile/settings-leave.webp" width="320" alt="App, settings-leave, dark"></td><td>13.6%</td></tr>
 </table>
 
 ### settings-delete
@@ -1818,8 +1818,8 @@ Route `/more` · the Delete row on More: the delete confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsDelete.png" width="320" alt="Board SettingsDelete"></td><td><img src="app/light/mobile/settings-delete.webp" width="320" alt="App, settings-delete, light"></td><td>29.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsDeleteDark.png" width="320" alt="Board SettingsDeleteDark"></td><td><img src="app/dark/mobile/settings-delete.webp" width="320" alt="App, settings-delete, dark"></td><td>2.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsDelete.png" width="320" alt="Board SettingsDelete"></td><td><img src="app/light/mobile/settings-delete.webp" width="320" alt="App, settings-delete, light"></td><td>10.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsDeleteDark.png" width="320" alt="Board SettingsDeleteDark"></td><td><img src="app/dark/mobile/settings-delete.webp" width="320" alt="App, settings-delete, dark"></td><td>10.5%</td></tr>
 </table>
 
 ### settings-pin-set
@@ -1828,8 +1828,8 @@ Route `/more` · the Group PIN row on More with a PIN: change it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinSet.png" width="320" alt="Board SettingsPinSet"></td><td><img src="app/light/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, light"></td><td>21%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinSetDark.png" width="320" alt="Board SettingsPinSetDark"></td><td><img src="app/dark/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, dark"></td><td>17.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinSet.png" width="320" alt="Board SettingsPinSet"></td><td><img src="app/light/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, light"></td><td>5.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinSetDark.png" width="320" alt="Board SettingsPinSetDark"></td><td><img src="app/dark/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, dark"></td><td>6.4%</td></tr>
 </table>
 
 ### settings-pin-remove
@@ -1838,8 +1838,8 @@ Route `/more` · the Group PIN row on More with a PIN: remove it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinRemove.png" width="320" alt="Board SettingsPinRemove"></td><td><img src="app/light/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, light"></td><td>1.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinRemoveDark.png" width="320" alt="Board SettingsPinRemoveDark"></td><td><img src="app/dark/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, dark"></td><td>1.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinRemove.png" width="320" alt="Board SettingsPinRemove"></td><td><img src="app/light/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, light"></td><td>8.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinRemoveDark.png" width="320" alt="Board SettingsPinRemoveDark"></td><td><img src="app/dark/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, dark"></td><td>9.1%</td></tr>
 </table>
 
 ## Export
@@ -1850,8 +1850,8 @@ Route `/more/export`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Export.png" width="320" alt="Board Export"></td><td><img src="app/light/mobile/export.webp" width="320" alt="App, export, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExportDark.png" width="320" alt="Board ExportDark"></td><td><img src="app/dark/mobile/export.webp" width="320" alt="App, export, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Export.png" width="320" alt="Board Export"></td><td><img src="app/light/mobile/export.webp" width="320" alt="App, export, light"></td><td>24.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExportDark.png" width="320" alt="Board ExportDark"></td><td><img src="app/dark/mobile/export.webp" width="320" alt="App, export, dark"></td><td>25.1%</td></tr>
 </table>
 
 ## Drop
@@ -1862,8 +1862,8 @@ Route `/more/export` · a file dragged over More's pages: the drop restores a ba
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/DropData.png" width="320" alt="Board DropData"></td><td><img src="app/light/mobile/drop-data.webp" width="320" alt="App, drop-data, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/DropDataDark.png" width="320" alt="Board DropDataDark"></td><td><img src="app/dark/mobile/drop-data.webp" width="320" alt="App, drop-data, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/DropData.png" width="320" alt="Board DropData"></td><td><img src="app/light/mobile/drop-data.webp" width="320" alt="App, drop-data, light"></td><td>19.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/DropDataDark.png" width="320" alt="Board DropDataDark"></td><td><img src="app/dark/mobile/drop-data.webp" width="320" alt="App, drop-data, dark"></td><td>19.1%</td></tr>
 </table>
 
 ### drop-receipt
@@ -1970,8 +1970,8 @@ Route `/account` · signed out
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedOut.png" width="320" alt="Board AccountSignedOut"></td><td><img src="app/light/mobile/account-signed-out.webp" width="320" alt="App, account-signed-out, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedOutDark.png" width="320" alt="Board AccountSignedOutDark"></td><td><img src="app/dark/mobile/account-signed-out.webp" width="320" alt="App, account-signed-out, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedOut.png" width="320" alt="Board AccountSignedOut"></td><td><img src="app/light/mobile/account-signed-out.webp" width="320" alt="App, account-signed-out, light"></td><td>10.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedOutDark.png" width="320" alt="Board AccountSignedOutDark"></td><td><img src="app/dark/mobile/account-signed-out.webp" width="320" alt="App, account-signed-out, dark"></td><td>10.3%</td></tr>
 </table>
 
 ### account-show-code
@@ -2000,8 +2000,8 @@ Route `/account` · signed in, two passkeys
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedIn.png" width="320" alt="Board AccountSignedIn"></td><td><img src="app/light/mobile/account-signed-in.webp" width="320" alt="App, account-signed-in, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedInDark.png" width="320" alt="Board AccountSignedInDark"></td><td><img src="app/dark/mobile/account-signed-in.webp" width="320" alt="App, account-signed-in, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSignedIn.png" width="320" alt="Board AccountSignedIn"></td><td><img src="app/light/mobile/account-signed-in.webp" width="320" alt="App, account-signed-in, light"></td><td>18.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSignedInDark.png" width="320" alt="Board AccountSignedInDark"></td><td><img src="app/dark/mobile/account-signed-in.webp" width="320" alt="App, account-signed-in, dark"></td><td>18.9%</td></tr>
 </table>
 
 ### account-device-code
@@ -2040,8 +2040,8 @@ Route `/account` · signed out, Kanidm SSO and app passkeys (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedOut.png" width="320" alt="Board AccountSsoSignedOut"></td><td><img src="app/light/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedOutDark.png" width="320" alt="Board AccountSsoSignedOutDark"></td><td><img src="app/dark/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedOut.png" width="320" alt="Board AccountSsoSignedOut"></td><td><img src="app/light/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, light"></td><td>10.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedOutDark.png" width="320" alt="Board AccountSsoSignedOutDark"></td><td><img src="app/dark/mobile/account-sso-signed-out.webp" width="320" alt="App, account-sso-signed-out, dark"></td><td>10.3%</td></tr>
 </table>
 
 ### account-sso-refused
@@ -2050,8 +2050,8 @@ Route `/account` · back from Kanidm, not allowed (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoRefused.png" width="320" alt="Board AccountSsoRefused"></td><td><img src="app/light/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoRefusedDark.png" width="320" alt="Board AccountSsoRefusedDark"></td><td><img src="app/dark/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoRefused.png" width="320" alt="Board AccountSsoRefused"></td><td><img src="app/light/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, light"></td><td>7.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoRefusedDark.png" width="320" alt="Board AccountSsoRefusedDark"></td><td><img src="app/dark/mobile/account-sso-refused.webp" width="320" alt="App, account-sso-refused, dark"></td><td>7.2%</td></tr>
 </table>
 
 ### account-sso-signed-in
@@ -2060,8 +2060,8 @@ Route `/account` · signed in, two passkeys, Kanidm linked (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedIn.png" width="320" alt="Board AccountSsoSignedIn"></td><td><img src="app/light/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedInDark.png" width="320" alt="Board AccountSsoSignedInDark"></td><td><img src="app/dark/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoSignedIn.png" width="320" alt="Board AccountSsoSignedIn"></td><td><img src="app/light/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, light"></td><td>23.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoSignedInDark.png" width="320" alt="Board AccountSsoSignedInDark"></td><td><img src="app/dark/mobile/account-sso-signed-in.webp" width="320" alt="App, account-sso-signed-in, dark"></td><td>23.8%</td></tr>
 </table>
 
 ### account-sso-move
@@ -2070,8 +2070,8 @@ Route `/account` · move to Kanidm only, confirm (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoMove.png" width="320" alt="Board AccountSsoMove"></td><td><img src="app/light/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoMoveDark.png" width="320" alt="Board AccountSsoMoveDark"></td><td><img src="app/dark/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoMove.png" width="320" alt="Board AccountSsoMove"></td><td><img src="app/light/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, light"></td><td>13%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoMoveDark.png" width="320" alt="Board AccountSsoMoveDark"></td><td><img src="app/dark/mobile/account-sso-move.webp" width="320" alt="App, account-sso-move, dark"></td><td>13.1%</td></tr>
 </table>
 
 ### account-sso-unlinked
@@ -2080,8 +2080,8 @@ Route `/account` · signed in, Kanidm not linked (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoUnlinked.png" width="320" alt="Board AccountSsoUnlinked"></td><td><img src="app/light/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoUnlinkedDark.png" width="320" alt="Board AccountSsoUnlinkedDark"></td><td><img src="app/dark/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoUnlinked.png" width="320" alt="Board AccountSsoUnlinked"></td><td><img src="app/light/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, light"></td><td>20.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoUnlinkedDark.png" width="320" alt="Board AccountSsoUnlinkedDark"></td><td><img src="app/dark/mobile/account-sso-unlinked.webp" width="320" alt="App, account-sso-unlinked, dark"></td><td>20.9%</td></tr>
 </table>
 
 ### account-sso-only-signed-out
@@ -2090,8 +2090,8 @@ Route `/account` · signed out, SSO_ONLY (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedOut.png" width="320" alt="Board AccountSsoOnlySignedOut"></td><td><img src="app/light/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedOutDark.png" width="320" alt="Board AccountSsoOnlySignedOutDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedOut.png" width="320" alt="Board AccountSsoOnlySignedOut"></td><td><img src="app/light/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, light"></td><td>5.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedOutDark.png" width="320" alt="Board AccountSsoOnlySignedOutDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-out.webp" width="320" alt="App, account-sso-only-signed-out, dark"></td><td>5.7%</td></tr>
 </table>
 
 ### account-sso-only-signed-in
@@ -2100,8 +2100,8 @@ Route `/account` · signed in, SSO_ONLY, Kanidm only (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedIn.png" width="320" alt="Board AccountSsoOnlySignedIn"></td><td><img src="app/light/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedInDark.png" width="320" alt="Board AccountSsoOnlySignedInDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoOnlySignedIn.png" width="320" alt="Board AccountSsoOnlySignedIn"></td><td><img src="app/light/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, light"></td><td>4.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoOnlySignedInDark.png" width="320" alt="Board AccountSsoOnlySignedInDark"></td><td><img src="app/dark/mobile/account-sso-only-signed-in.webp" width="320" alt="App, account-sso-only-signed-in, dark"></td><td>4.2%</td></tr>
 </table>
 
 ### account-sso-link-only
@@ -2110,6 +2110,6 @@ Route `/account` · SSO_ONLY, account made before SSO (D57)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoLinkOnly.png" width="320" alt="Board AccountSsoLinkOnly"></td><td><img src="app/light/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoLinkOnlyDark.png" width="320" alt="Board AccountSsoLinkOnlyDark"></td><td><img src="app/dark/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AccountSsoLinkOnly.png" width="320" alt="Board AccountSsoLinkOnly"></td><td><img src="app/light/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, light"></td><td>3.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AccountSsoLinkOnlyDark.png" width="320" alt="Board AccountSsoLinkOnlyDark"></td><td><img src="app/dark/mobile/account-sso-link-only.webp" width="320" alt="App, account-sso-link-only, dark"></td><td>3.9%</td></tr>
 </table>

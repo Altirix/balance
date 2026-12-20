@@ -8,7 +8,7 @@ import {
   useReaderDownload,
   type ReaderState,
 } from '../../features/scan/ocr/device';
-import { ActionRow, Rows } from '../../components/Card';
+import { ActionRow, PlainRows } from '../../components/Card';
 import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/icons';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
@@ -237,42 +237,40 @@ function PickRows({ several, camera, onTake, onChoose }: PickRowsProps) {
           {c.cameraMissing}
         </p>
       ) : null}
-      <div className="split-card">
-        <Rows>
-          {guided ? (
-            <li>
-              <ActionRow
-                label={t.common.scanWithCamera}
-                name={t.common.scanWithCamera}
-                sub={c.cameraHint}
-                Icon={ScanIcon}
-                tile="primary"
-                onClick={camera.onOpen}
-              />
-            </li>
-          ) : null}
+      <PlainRows>
+        {guided ? (
           <li>
             <ActionRow
-              label={c.take}
-              name={c.take}
-              {...(several ? { sub: c.takeSub } : {})}
-              Icon={CameraIcon}
-              tile={guided ? 'plain' : 'primary'}
-              onClick={onTake}
+              label={t.common.scanWithCamera}
+              name={t.common.scanWithCamera}
+              sub={c.cameraHint}
+              Icon={ScanIcon}
+              tile="primary"
+              onClick={camera.onOpen}
             />
           </li>
-          <li>
-            <ActionRow
-              label={t.scan.pdf.choose}
-              name={t.scan.pdf.choose}
-              sub={t.scan.pdf.chooseHint}
-              Icon={FileIcon}
-              tile="plain"
-              onClick={onChoose}
-            />
-          </li>
-        </Rows>
-      </div>
+        ) : null}
+        <li>
+          <ActionRow
+            label={c.take}
+            name={c.take}
+            {...(several ? { sub: c.takeSub } : {})}
+            Icon={CameraIcon}
+            tile={guided ? 'plain' : 'primary'}
+            onClick={onTake}
+          />
+        </li>
+        <li>
+          <ActionRow
+            label={t.scan.pdf.choose}
+            name={t.scan.pdf.choose}
+            sub={t.scan.pdf.chooseHint}
+            Icon={FileIcon}
+            tile="plain"
+            onClick={onChoose}
+          />
+        </li>
+      </PlainRows>
     </>
   );
 }

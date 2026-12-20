@@ -54,18 +54,47 @@ export function SectionLabel({
   );
 }
 
-/** A card under its name: the label line, then whatever the screen puts in it (usually `Rows`). */
-export function Card({ id, title, count, action, className, children }: CardProps) {
+/** A section's name, then its content in a box (`split-card`) or on the page (`plain-list`). */
+function NamedSection({ id, title, count, action, className, children }: CardProps) {
   return (
     <section className="card-section" aria-labelledby={id}>
       <SectionLabel id={id} action={action}>
         {title}
         {count === undefined ? null : <> · {count}</>}
       </SectionLabel>
-      <div className={className === undefined ? 'split-card' : `split-card ${className}`}>
-        {children}
-      </div>
+      <div className={className}>{children}</div>
     </section>
+  );
+}
+
+/**
+ * A card under its name, for something you fill in, one thing and its facts, or charts: the label
+ * line, then whatever the screen puts in it (usually `Rows`). A list of things is a `List`.
+ */
+export function Card({ className, ...props }: CardProps) {
+  return (
+    <NamedSection
+      {...props}
+      className={className === undefined ? 'split-card' : `split-card ${className}`}
+    />
+  );
+}
+
+/**
+ * A list of several things of one kind under its name (places to go, people, categories, bills,
+ * ways to pay): plain rows on the page, no box and no lines between them, each row led by its
+ * icon, tile or avatar.
+ */
+export function List(props: Omit<CardProps, 'className'>) {
+  return <NamedSection {...props} className="plain-list" />;
+}
+
+/** A list's rows with no name above them (the ways to start a scan, Archive this member). */
+export function PlainRows({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div className="plain-list">
+      <Rows label={label}>{children}</Rows>
+    </div>
   );
 }
 
@@ -102,6 +131,8 @@ export function Row({ Icon, lead, label, sub, className, children }: RowProps) {
 
 interface LinkRowProps {
   to: string;
+  /** The row's tile or icon before the label. */
+  lead?: ReactNode;
   label: ReactNode;
   sub?: ReactNode;
   /** The value on the right, before the ›. */
@@ -121,10 +152,11 @@ function whoLines(label: ReactNode, sub?: ReactNode) {
 }
 
 /** A row of a list in a card that opens the item (a preset, a recurring bill). */
-export function LinkRow({ to, label, sub, value, name }: LinkRowProps) {
+export function LinkRow({ to, lead, label, sub, value, name }: LinkRowProps) {
   return (
     <li>
       <Link className="split-line link-row" to={to} aria-label={name}>
+        {lead}
         {whoLines(label, sub)}
         {value === undefined ? null : <span className="link-row__value">{value}</span>}
         <ChevronRightIcon className="icon link-row__chevron" />
@@ -175,12 +207,12 @@ export function AddRow({
   );
 }
 
-/** A card of More-style rows under its name (board More). */
+/** A list of More-style rows under its name (board More). */
 export function RowGroup(props: { id: string; heading: string; children: ReactNode }) {
   return (
-    <Card id={props.id} title={props.heading}>
+    <List id={props.id} title={props.heading}>
       <Rows>{props.children}</Rows>
-    </Card>
+    </List>
   );
 }
 
@@ -356,6 +388,8 @@ export function FilePickRow(props: FilePickRowProps) {
 }
 
 interface OpenRowProps {
+  /** The row's tile or icon before the label. */
+  lead?: ReactNode;
   label: ReactNode;
   sub?: ReactNode;
   /** A link to this path; without it the row is a button. */
@@ -372,9 +406,10 @@ interface OpenRowProps {
 
 /** A card row that opens something: the label, its second line and a › (or its value). */
 export function OpenRow(props: OpenRowProps) {
-  const { label, sub, to, onClick, disabled, aside, value, expanded } = props;
+  const { lead, label, sub, to, onClick, disabled, aside, value, expanded } = props;
   const body = (
     <>
+      {lead}
       {whoLines(label, sub)}
       {aside}
       {value ?? <ChevronRightIcon className="icon more__row-chevron" />}
