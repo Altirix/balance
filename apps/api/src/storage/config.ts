@@ -1,4 +1,4 @@
-import { isPlainUrl } from '../env';
+import { isPlainUrl, PLACEHOLDER_PASSWORD_PREFIX, readChoice, type Get } from '../env';
 import { createFilesystemStorage } from './filesystem';
 import { createMemoryStorage } from './memory';
 import { createS3Storage, type S3Storage } from './s3';
@@ -9,9 +9,6 @@ const STORAGE_DRIVERS = ['s3', 'filesystem', 'memory'] as const;
 /** Default bucket and region. MinIO ignores the region but SigV4 needs one value. */
 const DEFAULT_STORAGE_BUCKET = 'balance-attachments';
 const DEFAULT_STORAGE_REGION = 'us-east-1';
-
-/** Prefix of every placeholder secret in config/*.env.example. Same value as in `config.ts`. */
-const PLACEHOLDER_PREFIX = 'change-me';
 
 /** Validated object storage settings. The secret key never leaves this object and is not logged. */
 export type ObjectStorageConfig =
@@ -26,8 +23,6 @@ export type ObjectStorageConfig =
   | { driver: 'filesystem'; path: string }
   | { driver: 'memory' };
 
-type Get = (key: string) => string | undefined;
-
 /**
  * Reads the object storage settings. Pushes a problem into `issues` for each bad setting; the
  * text names the setting and never its value. `development` is true only for `API_ENV=development`:
@@ -38,12 +33,8 @@ export function parseObjectStorageConfig(
   development: boolean,
   issues: string[],
 ): ObjectStorageConfig {
-  const raw = (get('OBJECT_STORAGE_DRIVER') ?? 's3').toLowerCase();
-  const driver = STORAGE_DRIVERS.find((d) => d === raw);
-  if (driver === undefined) {
-    issues.push(`OBJECT_STORAGE_DRIVER must be one of: ${STORAGE_DRIVERS.join(', ')}`);
-    return { driver: 'memory' };
-  }
+  const driver = readChoice(get, issues, 'OBJECT_STORAGE_DRIVER', STORAGE_DRIVERS, 's3');
+  if (driver === undefined) return { driver: 'memory' };
   if (driver === 'memory') {
     if (!development) {
       issues.push(
@@ -71,7 +62,7 @@ export function parseObjectStorageConfig(
   if (accessKey === undefined) issues.push('OBJECT_STORAGE_ACCESS_KEY is required');
   const secretKey = get('OBJECT_STORAGE_SECRET_KEY');
   if (secretKey === undefined) issues.push('OBJECT_STORAGE_SECRET_KEY is required');
-  else if (!development && secretKey.toLowerCase().startsWith(PLACEHOLDER_PREFIX)) {
+  else if (!development && secretKey.toLowerCase().startsWith(PLACEHOLDER_PASSWORD_PREFIX)) {
     issues.push(
       'OBJECT_STORAGE_SECRET_KEY still holds a placeholder password from the example file. ' +
         'Set the real one (the password of the bucket user of the store), or set API_ENV=development for local work',

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, inArray, isNull, lt, notExists } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNull, lte, notExists } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import {
   accountChallenges,
@@ -49,6 +49,40 @@ async function passkeyCount(tx: Reader, accountId: string): Promise<number> {
   return held?.n ?? 0;
 }
 
+/*
+ * One-time rows: challenges, pair codes, device codes and SSO flows. A row lives until its
+ * `expiresAt`; from then on it is gone, whether or not it was purged yet.
+ */
+type Expiring = typeof accountChallenges | typeof accountDeviceCodes | typeof accountSsoFlows;
+
+function isLive<R extends { expiresAt: Date }>(row: R | undefined, now: Date): row is R {
+  return row !== undefined && row.expiresAt > now;
+}
+
+/** Stores a one-time row with `insert`, purging the expired rows of its `table` first. */
+async function putExpiring(
+  db: Database,
+  table: Expiring,
+  now: Date,
+  insert: (tx: Transaction) => PromiseLike<unknown>,
+): Promise<void> {
+  await unique(() =>
+    db.transaction(async (tx) => {
+      await tx.delete(table).where(lte(table.expiresAt, now));
+      await insert(tx);
+    }),
+  );
+}
+
+/** The row a delete `taken` returned, while live: a second take finds nothing. */
+async function takeOnce<R extends { expiresAt: Date }>(
+  taken: PromiseLike<R[]>,
+  now: Date,
+): Promise<R | null> {
+  const [row] = await taken;
+  return isLive(row, now) ? row : null;
+}
+
 export type ChallengeKind = 'register' | 'sign_in' | 'add_passkey' | 'pair';
 
 export async function putChallenge(
@@ -57,26 +91,19 @@ export async function putChallenge(
   expiresAt: Date,
   now: Date,
 ): Promise<void> {
-  await unique(() =>
-    db.transaction(async (tx) => {
-      await tx.delete(accountChallenges).where(lt(accountChallenges.expiresAt, now));
-      await tx.insert(accountChallenges).values({ ...challenge, expiresAt });
-    }),
+  await putExpiring(db, accountChallenges, now, (tx) =>
+    tx.insert(accountChallenges).values({ ...challenge, expiresAt }),
   );
 }
 
-/** A second take finds nothing. */
 export async function takeChallenge(
   db: Database,
   id: string,
   kind: Exclude<ChallengeKind, 'pair'>,
   now: Date,
 ): Promise<{ secret: string; accountId: string | null } | null> {
-  const [row] = await db
-    .delete(accountChallenges)
-    .where(and(eq(accountChallenges.id, id), eq(accountChallenges.kind, kind)))
-    .returning();
-  return row === undefined || row.expiresAt <= now ? null : row;
+  const where = and(eq(accountChallenges.id, id), eq(accountChallenges.kind, kind));
+  return takeOnce(db.delete(accountChallenges).where(where).returning(), now);
 }
 
 export interface NewPasskey {
@@ -328,13 +355,12 @@ export async function claimPair(
   input: { codeHashHex: string; sessionHash: Uint8Array; date: string; now: Date },
 ): Promise<string | null> {
   return db.transaction(async (tx) => {
-    const [row] = await tx
-      .delete(accountChallenges)
-      .where(
-        and(eq(accountChallenges.kind, 'pair'), eq(accountChallenges.secret, input.codeHashHex)),
-      )
-      .returning();
-    if (row?.accountId == null || row.expiresAt <= input.now) return null;
+    const where = and(
+      eq(accountChallenges.kind, 'pair'),
+      eq(accountChallenges.secret, input.codeHashHex),
+    );
+    const row = await takeOnce(tx.delete(accountChallenges).where(where).returning(), input.now);
+    if (row?.accountId == null) return null;
     await putSession(tx, row.accountId, input.sessionHash, input.date);
     return row.accountId;
   });
@@ -372,11 +398,8 @@ export async function putDeviceCode(
   input: { codeHash: Uint8Array; secretHash: Uint8Array; label: string; expiresAt: Date },
   now: Date,
 ): Promise<void> {
-  await unique(() =>
-    db.transaction(async (tx) => {
-      await tx.delete(accountDeviceCodes).where(lt(accountDeviceCodes.expiresAt, now));
-      await tx.insert(accountDeviceCodes).values(input);
-    }),
+  await putExpiring(db, accountDeviceCodes, now, (tx) =>
+    tx.insert(accountDeviceCodes).values(input),
   );
 }
 
@@ -414,7 +437,7 @@ export async function claimDeviceCode(
   return db.transaction(async (tx) => {
     const byCode = eq(accountDeviceCodes.codeHash, input.codeHash);
     const [row] = await tx.select().from(accountDeviceCodes).where(byCode).for('update');
-    if (row === undefined || row.expiresAt <= input.now) return 'gone';
+    if (row === undefined || !isLive(row, input.now)) return 'gone';
     if (!tokenHashesEqual(row.secretHash, input.secretHash)) return 'wrong';
     if (row.accountId === null) return 'waiting';
     await tx.delete(accountDeviceCodes).where(byCode);
@@ -438,23 +461,18 @@ export async function putSsoFlow(
   expiresAt: Date,
   now: Date,
 ): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.delete(accountSsoFlows).where(lt(accountSsoFlows.expiresAt, now));
-    await tx.insert(accountSsoFlows).values({ ...flow, expiresAt });
-  });
+  await putExpiring(db, accountSsoFlows, now, (tx) =>
+    tx.insert(accountSsoFlows).values({ ...flow, expiresAt }),
+  );
 }
 
-/** A second take finds nothing. */
 export async function takeSsoFlow(
   db: Database,
   stateHash: Uint8Array,
   now: Date,
 ): Promise<SsoFlow | null> {
-  const [row] = await db
-    .delete(accountSsoFlows)
-    .where(eq(accountSsoFlows.stateHash, stateHash))
-    .returning();
-  return row === undefined || row.expiresAt <= now ? null : row;
+  const byState = eq(accountSsoFlows.stateHash, stateHash);
+  return takeOnce(db.delete(accountSsoFlows).where(byState).returning(), now);
 }
 
 const newLink = (accountId: string, identityHash: Uint8Array, date: string) => ({
