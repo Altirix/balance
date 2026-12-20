@@ -199,21 +199,41 @@
 
 /*
  * The parts that stay (the same before and after): the tab bar, the blocks of a swap that did
- * not change, the page when it shows the same, and the rest of the page around the named parts.
+ * not change, and the rest of the page around the named parts.
  * They show their new picture all through, and only move (step 2).
  */
 :root:not([data-nav='theme'], [data-nav='page'])::view-transition-old(root),
 :root:not([data-nav='theme'])::view-transition-old(tab-bar),
-:root:not([data-nav='theme'])::view-transition-old(*.stays),
-:root[data-nav-stays]::view-transition-old(desk-page) {
+:root:not([data-nav='theme'])::view-transition-old(*.stays) {
   display: none;
 }
 
 :root:not([data-nav='theme'], [data-nav='page'])::view-transition-new(root),
 :root:not([data-nav='theme'])::view-transition-new(tab-bar),
-:root:not([data-nav='theme'])::view-transition-new(*.stays),
-:root[data-nav-stays]::view-transition-new(desk-page) {
+:root:not([data-nav='theme'])::view-transition-new(*.stays) {
   animation: none;
+}
+
+/* The page beside a panel that stays may still take a new width (the list beside a closing edit
+   form widens). It shows its old picture, in its old place, until what leaves has gone, and
+   only then its new one, inside its box as that box moves: so its new width is never drawn over
+   a panel on its way out. */
+:root[data-nav-stays]::view-transition-group(desk-page) {
+  overflow: clip;
+}
+
+:root[data-nav-stays]::view-transition-old(desk-page) {
+  animation: motion-hide var(--motion-none) var(--nav-leave) both;
+}
+
+:root[data-nav-stays]::view-transition-new(desk-page) {
+  animation: motion-fade var(--motion-none) var(--nav-leave) both;
+}
+
+@keyframes motion-hide {
+  to {
+    opacity: 0;
+  }
 }
 
 /* A part that is there on one side only (the tab bar under a detail, a panel) goes in step 1 or

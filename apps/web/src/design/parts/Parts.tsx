@@ -20,6 +20,7 @@ import {
 import { Segments } from '../../components/Segments';
 import { CategoryTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
+import { SearchBar } from '../../components/SearchBar';
 import { EmptyState } from '../../components/EmptyState';
 import { CodeCard } from '../../components/CodeCard';
 import { FieldBlock } from '../../components/FieldBlock';
@@ -759,6 +760,30 @@ function ListPart() {
   );
 }
 
+function SearchPart() {
+  return (
+    <Part id="search" title="Search bar: SearchBar">
+      <State name="A list's search (Activity), with its filters under it">
+        <SearchBar
+          label="Search activity"
+          placeholder="Search activity"
+          value=""
+          onChange={() => undefined}
+        >
+          <Segments
+            label="Filter activity"
+            options={['all', 'expenses']}
+            value="all"
+            name={(k) => (k === 'all' ? 'All' : 'Expenses')}
+            look="pills"
+            onChange={() => undefined}
+          />
+        </SearchBar>
+      </State>
+    </Part>
+  );
+}
+
 function FooterPart() {
   return (
     <Part id="footer" title="Sticky form footer">
@@ -1099,6 +1124,7 @@ const PARTS: Record<string, () => ReactNode> = {
   empty: EmptyPart,
   header: HeaderPart,
   'day-list': ListPart,
+  search: SearchPart,
   footer: FooterPart,
   sheet: SheetPart,
   'sheet-actions': SheetActionsPart,
