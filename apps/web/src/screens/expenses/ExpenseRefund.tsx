@@ -10,15 +10,13 @@ import {
 } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { dateInZone } from '../../group/events';
 import {
-  type ExpenseScreenContext,
   memberName,
   memberTones,
   refundExpense,
   selectableMembers,
-  useExpenseScreenContext,
 } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { currencySymbol, formatAmount } from '../../components/money';
 import {
   newRefundDraft,
@@ -33,7 +31,7 @@ import { navigateUp } from '../../app/up';
 import { MoneyField } from '../../components/form/fields';
 import { refundErrors } from '../../components/form/messages';
 import { notSaved, useSubmit } from '../../components/useSubmit';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, useRecord } from '../RecordPage';
 import { PayersCard } from '../../components/form/PayersCard';
 import { DateRow, TextRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
@@ -57,11 +55,16 @@ const FIELD_IDS = {
  */
 export function ExpenseRefund() {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
-  if (ctx === null) return null;
-  const record = ctx.state.expenses[expenseId];
-  const status = refundStatus(ctx.state, expenseId);
-  if (record === undefined || status === null) return <NotFound />;
+  const found = useRecord((g) => {
+    const record = g.state.expenses[expenseId];
+    const status = refundStatus(g.state, expenseId);
+    return record === undefined || status === null ? null : { record, status };
+  }, EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  const {
+    g: ctx,
+    record: { record, status },
+  } = found;
   if (status.remaining === 0 || isOpenReceipt(record.data.split)) {
     return (
       <section aria-labelledby="screen-title">
@@ -78,7 +81,7 @@ export function ExpenseRefund() {
 }
 
 interface RefundStepProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   record: ExpenseRecord;
   remaining: number;
 }
@@ -89,7 +92,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
   const { data } = record;
   const { currency } = data;
   const s = t.refunds.step;
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const [draft, setDraft] = useState(() => newRefundDraft(remaining, currency, today));
   const patch = (change: Partial<RefundDraft>) => setDraft((d) => ({ ...d, ...change }));
   const view = refundView(state, record, remaining, draft);
@@ -100,7 +103,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
     const request = view.request;
     if (request === null) return view.value === null ? FIELD_IDS.amount : null;
     return async () => {
-      await refundExpense({ groupId: ctx.groupId, memberId: ctx.memberId }, record.id, request);
+      await refundExpense(ctx.who, record.id, request);
       navigateUp(navigate, back);
     };
   });

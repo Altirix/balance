@@ -545,7 +545,7 @@
       "id": "empty",
       "name": "Empty state",
       "board": "PartEmpty",
-      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look=\"done\" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).",
+      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found, a record of the route that is gone: NotFound in screens/RecordPage.tsx) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look=\"done\" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).",
       "components": [
         {
           "name": "EmptyState",

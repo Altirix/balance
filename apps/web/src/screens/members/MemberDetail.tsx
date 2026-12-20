@@ -32,7 +32,7 @@ import {
 } from '../../features/account/links';
 import { signedIn } from '../../features/account/session';
 import { formatAmount } from '../../components/money';
-import type { ExpenseScreenContext } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../components/useTask';
 import { notSaved } from '../../components/useSubmit';
@@ -48,7 +48,6 @@ import {
   statusText,
   type PeriodChange,
 } from '../../features/roster';
-import { dateInZone } from '../../group/events';
 import { formatDateTime, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { DateRow } from '../../components/form/DetailsCard';
@@ -60,7 +59,7 @@ import '../../styles/account.css';
 import { PaymentHandles } from './PaymentHandles';
 
 interface MemberDetailProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   member: MemberRecord;
   group: GroupRow;
   links: MemberLinksResponse;
@@ -137,7 +136,7 @@ type DetailsProps = MemberDetailProps & {
 };
 
 function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProps) {
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const { periods } = member.data;
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);
@@ -245,7 +244,7 @@ function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProp
 }
 
 /** The typed name and its check, shared by its row, the problem line and Save. */
-function useNameDraft(ctx: ExpenseScreenContext, member: MemberRecord) {
+function useNameDraft(ctx: GroupView, member: MemberRecord) {
   // How many times Save pointed at the name: each time the field mounts again, focused.
   const [draft, setDraft] = useState({ name: member.data.name, pointed: 0 });
   const others = Object.values(ctx.state.members)
@@ -270,7 +269,7 @@ type NameDraft = ReturnType<typeof useNameDraft>;
  * change goes on to its review step. A failed save is the red line above it; a saved name a toast.
  */
 function SaveChanges(props: {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   member: MemberRecord;
   draft: NameDraft;
   change: PeriodChange | null;
@@ -310,7 +309,7 @@ function SaveChanges(props: {
 }
 
 interface StepProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   member: MemberRecord;
   onDone: (message: string) => void;
 }

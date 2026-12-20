@@ -30,7 +30,7 @@ import {
 } from '../../features/account/links';
 import { formatAmount } from '../../components/money';
 import { focusOnMount } from '../../features/layout/focus';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../components/useTask';
 import { notSaved, useSubmit } from '../../components/useSubmit';
@@ -50,9 +50,7 @@ import {
 } from '../../features/roster';
 import { shareGroup } from '../../features/security';
 import type { GroupRow } from '../../db/store';
-import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
-import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { MemberDetail } from './MemberDetail';
@@ -72,8 +70,7 @@ const m = t.members;
 
 /** Members screen (F06, board Members): the roster, add, and each member's own screen. */
 export function Members() {
-  const ctx = useExpenseScreenContext();
-  const session = useGroupSession();
+  const ctx = useGroupView();
   const [view, setView] = useState<View>({ kind: 'list' });
   const toast = useToast();
   const [problem, setProblem] = useState<string | null>(null);
@@ -82,13 +79,13 @@ export function Members() {
     if (message === null) toast.clear();
     else toast.show(message);
   };
-  const links = useMemberLinks(session.status === 'ready' ? session.group : null);
+  const links = useMemberLinks(ctx?.group ?? null);
   const accounts = useAccountsAvailable();
 
-  if (ctx === null || session.status !== 'ready') {
+  if (ctx === null) {
     return <LoadingScreen title={t.common.members} text={m.loading} />;
   }
-  const { group } = session;
+  const { group } = ctx;
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];
   const toList = (message: string) => {
     say(message);
@@ -169,7 +166,7 @@ export function Members() {
 }
 
 interface MemberListsProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   links: MemberLinksResponse;
   onOpen: (memberId: string) => void;
   onNotice: (message: string | null) => void;
@@ -179,7 +176,7 @@ interface MemberListsProps {
 
 /** The members, the add row (or the add form in its place), then the archived members. */
 function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsProps) {
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   // What was typed stays when the form is closed and opened again; a member added clears it.
@@ -301,7 +298,7 @@ interface Draft {
 }
 
 interface AddMemberFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   /** Every member's, archived ones too. */
   names: readonly string[];
   draft: Draft;
@@ -408,7 +405,7 @@ function AddMemberForm({
 }
 
 interface ImpactStepProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   member: MemberRecord;
   change: PeriodChange;
   onBack: () => void;
@@ -429,7 +426,7 @@ function impactOf(state: ProjectionState, memberId: string, change: PeriodChange
  */
 function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   const i = t.members.impact;
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const saving = useTask<string>(() => t.common.changeNotSaved);
   const busy = saving.busy || saving.state.kind === 'done';
   const name = member.data.name;

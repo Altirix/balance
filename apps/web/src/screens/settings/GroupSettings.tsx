@@ -20,14 +20,13 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { SheetAsPage } from '../../components/SheetAsPage';
 import { useIsDemoGroup } from '../../features/demo';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { useAccountsAvailable } from '../../features/instance';
 import { useWide } from '../../features/layout/wide';
 import { billSchedule, liveBills } from '../../features/recurring';
 import { activeMembers } from '../../features/roster';
 import { usePinSet } from '../../features/security';
-import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet } from '../security';
 import type { WhoAreYouState } from '../who-are-you';
@@ -76,8 +75,8 @@ interface Row {
  * currency), Data, Access and Leave or delete. The whole row is the link.
  */
 export function More() {
-  const ctx = useExpenseScreenContext();
-  const today = ctx ? dateInZone(ctx.timeZone) : null;
+  const ctx = useGroupView();
+  const today = ctx?.today;
   const accounts = useAccountsAvailable();
   const rows: Row[] = [
     { to: '/more/members', label: t.common.members, Icon: UsersIcon },
@@ -169,7 +168,7 @@ type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boo
  * "Your account" ends Access when the server offers accounts (D52, gap answer 39). The public demo
  * group (D36) has no PIN, link or delete: those rows say why, and open nothing.
  */
-function GroupSettings({ ctx, accounts }: { ctx: ExpenseScreenContext; accounts: boolean }) {
+function GroupSettings({ ctx, accounts }: { ctx: GroupView; accounts: boolean }) {
   const { groupId } = ctx;
   const navigate = useNavigate();
   const pinSet = usePinSet(groupId);
@@ -279,7 +278,7 @@ function GroupSettings({ ctx, accounts }: { ctx: ExpenseScreenContext; accounts:
  * the More list (features/layout/panels.ts). The same sheet drawn as a page; closing goes to More.
  */
 export function SheetPage() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const back = useRef<HTMLElement | null>(null);

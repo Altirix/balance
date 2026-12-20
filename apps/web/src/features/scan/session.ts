@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/receipt-reader';
 import type { ScanOcrLines } from '@balance/schema';
 import type { ExpenseDraft } from '../expenses/form';
-import type { ExpenseScreenContext } from '../expenses/data';
+import type { GroupView } from '../settlements/group-view';
 import { groupAuth } from '../../api/client';
 import { useGroupSession } from '../../group/session';
 import { useIsDemoGroup } from '../demo/state';
@@ -111,7 +111,8 @@ export interface ScanSnapshot {
 }
 
 export interface ScanEnv {
-  ctx: ExpenseScreenContext;
+  /** What a scan reads of the group screen. */
+  ctx: Pick<GroupView, 'groupId' | 'memberId' | 'state' | 'currency' | 'timeZone'>;
   auth: { token: string; grant: string | null };
   limits: ScanLimits | null;
   /** Photos of one receipt that the server reads in one scan. 1 keeps the one photo path. */
@@ -857,7 +858,7 @@ export function useScanAuth(): ScanEnv['auth'] | null {
   return session.status === 'ready' ? groupAuth(session.group) : null;
 }
 
-export function useScanSession(ctx: ExpenseScreenContext, auth: ScanEnv['auth']) {
+export function useScanSession(ctx: ScanEnv['ctx'], auth: ScanEnv['auth']) {
   const reader = serverReaderOf(useScanLimits(), useIsDemoGroup());
   const { online } = syncInputs.use();
   const env: ScanEnv = { ctx, auth, limits: reader.limits, serverMax: reader.serverMax, online };

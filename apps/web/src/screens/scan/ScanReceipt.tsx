@@ -2,7 +2,7 @@ import { useContext, useMemo, useState } from 'react';
 import { InPanel } from '../../components/HeaderSlot';
 import { useScanPlace } from '../../features/layout/scan-panel';
 import { useGoUp } from '../../app/up';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { useReaderState } from '../../features/scan/ocr/device';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import { photosInMemory } from '../../features/scan/results';
@@ -27,13 +27,13 @@ import { reviewPicturesOf, ScanScreenContext, useScanScreen, type ScanScreen } f
 
 /** Route "/group/scan": capture, progress, a refusal message, and the review of the receipt. */
 export function ScanReceipt() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const auth = useScanAuth();
   if (ctx === null || auth === null) return null;
   return <ScanFlow ctx={ctx} auth={auth} />;
 }
 
-function ScanFlow({ ctx, auth }: { ctx: ExpenseScreenContext; auth: ScanEnv['auth'] }) {
+function ScanFlow({ ctx, auth }: { ctx: GroupView; auth: ScanEnv['auth'] }) {
   const flow = useScanSession(ctx, auth);
   const { session, snapshot } = flow;
   const [choice, setChoice] = useState<CaptureChoice>({ mode: 'device', both: false });

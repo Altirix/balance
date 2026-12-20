@@ -11,22 +11,21 @@ import {
   type ExpenseForm,
 } from '../../features/expenses/form';
 import {
-  type ExpenseScreenContext,
   inactiveOnDate,
   memberName,
   type MemberOption,
   selectableMembers,
 } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import type { SplitDraft } from '../../features/expenses/split';
 import { applyPresetToExpense, livePresets } from '../../features/presets';
-import { dateInZone } from '../../group/events';
 import { useFormDesk } from '../scan/form-desk';
 import type { ScanStep } from './scan-step';
 
 /* What the expense form derives from its state while rendering, so its parts stay layout. */
 
 export function useFormFacts(
-  ctx: ExpenseScreenContext,
+  ctx: GroupView,
   form: ExpenseForm,
   opened: { expense: ExpenseRecord | undefined; scan: ScanStep | undefined },
 ) {
@@ -68,7 +67,7 @@ export function useFormFacts(
     categoryHistory,
     recentCategories: recentCategories(categoryHistory, 3),
     evaluation,
-    today: dateInZone(ctx.timeZone),
+    today: ctx.today,
     rate,
     rateReady,
     rateBlocked: rateBlocks(currency, ctx.currency, rateReady, evaluation.total),

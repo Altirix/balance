@@ -18,8 +18,8 @@ import {
 } from '../../features/categories/pages';
 import { categoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext } from '../../features/expenses/data';
-import { todayOf } from '../../group/events';
+import { useGroupView } from '../../features/settlements/group-view';
+import { NotFound } from '../NotFound';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
@@ -76,7 +76,7 @@ function returnOf(editing: Editing): string {
 }
 
 export function CategoryPage() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const { categoryId = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -86,19 +86,14 @@ export function CategoryPage() {
   if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo={LIST} text={c.loading} />;
   }
-  const state = ctx.state;
-  const budgets = monthBudgets(state, todayOf(state));
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
+  const { state, who } = ctx;
+  const budgets = monthBudgets(state, ctx.today);
   const parentId = parentIdOf(location.state);
   const route = routeOf(state, categoryId, edit, parentId);
 
   if (route.kind === 'missing') {
-    return (
-      <section aria-labelledby="screen-title">
-        <PageHeader title={t.common.categories} backTo={LIST} />
-        <p className="field__hint">{c.pages.notFound}</p>
-      </section>
-    );
+    const back = { to: LIST, label: t.common.back };
+    return <NotFound body={c.pages.notFound} back={back} />;
   }
   if (route.kind === 'detail') {
     return <CategoryDetail state={state} who={who} budgets={budgets} {...route} />;

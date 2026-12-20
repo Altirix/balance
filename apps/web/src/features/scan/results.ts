@@ -1,12 +1,13 @@
 import type { CompareSide } from '@balance/receipt-reader';
 import { loadLastCurrency } from '../currency/last';
-import { type ExpenseScreenContext, selectableMembers } from '../expenses/data';
+import { selectableMembers } from '../expenses/data';
 import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { filesKey, type CompareSession, type Reading, type Readings } from './compare';
 import type { ScanFailure } from './failure';
 import { reviewFromScan, type ReviewDefaults, type ReviewState } from './review';
 import type { ScanOutcome } from './run';
+import type { ScanEnv } from './session';
 import type { PhotoList } from './stitch/photos';
 import type { StitchOutcome } from './stitch/run';
 
@@ -34,7 +35,7 @@ export function photosInMemory(photos: PhotoList['photos'], photo: File | null):
   return photo === null ? [] : [photo];
 }
 
-export function defaultsFor(ctx: ExpenseScreenContext, byHand: boolean): ReviewDefaults {
+export function defaultsFor(ctx: ScanEnv['ctx'], byHand: boolean): ReviewDefaults {
   const selectable = selectableMembers(ctx.state);
   const payerId = selectable.some((m) => m.id === ctx.memberId)
     ? ctx.memberId

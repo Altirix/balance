@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ItemPosition, StripPlacement } from '@balance/receipt-reader';
-import type { ExpenseScreenContext } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { reviewMarks, type CompareSession, type Readings } from '../../features/scan/compare';
 import type { PhotoList } from '../../features/scan/stitch/photos';
 import type { StitchPieces } from '../../features/scan/stitch/draft';
@@ -23,7 +23,7 @@ export type ScanFlowState = ReturnType<typeof useScanSession>;
 
 /** What every view of the scan screen reads (ScanReceipt provides it). */
 export interface ScanScreen {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   flow: ScanFlowState;
   /** Up to the form the scan was opened from. */
   back: () => void;

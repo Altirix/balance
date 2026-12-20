@@ -6,10 +6,9 @@ import { DayGap } from '../../components/DayGap';
 import { useMoreOnScroll } from '../../components/useNearView';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
-import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import {
   bringIntoView,
   countPayments,
@@ -39,7 +38,7 @@ export const RESTORE_LIST = { restoreList: true } as const;
 
 /** Expenses tab: newest first by day, with search and filters (board Expenses). */
 export function Expenses() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   // The heading shows at once. The list follows when the device database answers.
   if (ctx === null) {
     return (
@@ -51,7 +50,7 @@ export function Expenses() {
   return <ExpensesBody ctx={ctx} />;
 }
 
-function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
+function ExpensesBody({ ctx }: { ctx: GroupView }) {
   const s = t.expenses.list;
   const location = useLocation();
   const asked = listAsk(location.state);
@@ -59,7 +58,7 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
   // panel opened from another screen (Balances' Recently) starts a fresh list.
   const behindPanel = location.pathname !== '/expenses';
   const popped = useNavigationType() === 'POP';
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
   const { rows, payments, ctx: queryCtx, rowsFor } = expenseList(ctx.state, ctx.memberId, today);
   const list = useListModel({
     key: ctx.groupId,

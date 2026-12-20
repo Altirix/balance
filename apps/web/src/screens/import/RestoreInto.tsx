@@ -16,7 +16,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { FieldError, Notice } from '../../components/Notice';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { EXPORT_PATH } from '../../features/export/constants';
 import {
   RestoreIntoGroup,
@@ -78,7 +78,7 @@ function confirmWords(plan: ReplacePlan) {
  * shows the restore as one entry whose undo brings this group's data back.
  */
 export function RestoreInto() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const demo = useIsDemoGroup();
   if (ctx === null) {
     return (
@@ -105,7 +105,7 @@ export function RestoreInto() {
 }
 
 /** One visit of the restore steps: the file, the member matches, and the run. */
-function useRestore(ctx: ExpenseScreenContext) {
+function useRestore(ctx: GroupView) {
   // A file picked on Your data or dropped on the app is checked at once.
   const handed = useHandedFile() !== null;
   const restore = useOwned(() => new RestoreIntoGroup(ctx, handed));
@@ -115,7 +115,7 @@ function useRestore(ctx: ExpenseScreenContext) {
   return { restore, view, planned: restore.planned(), plan: restore.plan() };
 }
 
-function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
+function RestoreSteps({ ctx }: { ctx: GroupView }) {
   const { restore, view, planned, plan } = useRestore(ctx);
   const { phase, file, mapping } = view;
   const buttonRef = useRef<HTMLButtonElement>(null);

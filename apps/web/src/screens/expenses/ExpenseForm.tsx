@@ -16,12 +16,8 @@ import {
   startForm,
   withItems,
 } from '../../features/expenses/form';
-import {
-  type ExpenseScreenContext,
-  membersForSplit,
-  memberTones,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { membersForSplit } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import type { SplitDraft } from '../../features/expenses/split';
 import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
@@ -29,7 +25,7 @@ import { FIELD_IDS } from '../../components/form/field-ids';
 import { ExpenseFormPage } from './ExpenseFormPage';
 import { useSubmit } from '../../components/useSubmit';
 import { firstProblemId, useFormFacts } from './form-model';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import type { ScanStep } from './scan-step';
 
 // Assign items (board ScanManual) loads when first opened.
@@ -46,7 +42,7 @@ const NewCategoryView = lazy(() =>
 
 /** Route "/group/add". */
 export function AddExpense() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   return <ExpenseForm ctx={ctx} />;
 }
@@ -54,10 +50,9 @@ export function AddExpense() {
 /** Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): its detail shows. */
 export function EditExpense() {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
-  if (ctx === null) return null;
-  const record = ctx.state.expenses[expenseId];
-  if (record === undefined || record.deleted) return <NotFound />;
+  const found = useRecord((g) => live(g.state.expenses[expenseId]), EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
   if (record.data.refund_of !== undefined) {
     return <Navigate to={`/expenses/${record.id}`} replace />;
   }
@@ -73,7 +68,7 @@ function ExpenseForm({
   expense,
   scan,
 }: {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   expense?: ExpenseRecord;
   scan?: ScanStep;
 }) {
@@ -125,7 +120,7 @@ function ExpenseForm({
         ...form.draft.split.included,
         ...form.draft.split.items.lines.flatMap((l) => l.assignees),
       ])}
-      tones={memberTones(ctx.state)}
+      tones={ctx.tones}
       meId={ctx.memberId}
       evaluation={evaluation.split}
       total={amountFollowsItems ? null : evaluation.total}

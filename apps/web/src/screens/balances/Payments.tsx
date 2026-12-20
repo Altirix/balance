@@ -9,7 +9,6 @@ import { amountError } from '../../features/settlements/payment-form';
 import { ChevronRightIcon, TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
 import { amountToInputText, currencySymbol, formatWithBase } from '../../components/money';
@@ -21,6 +20,7 @@ import { readAmount, type PaymentItem } from '../../features/settlements/model';
 import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
+import { NotFound } from '../NotFound';
 import { ALL_PAYMENTS } from './shared';
 import '../../styles/details-card.css';
 import '../../styles/reach-row.css';
@@ -108,22 +108,21 @@ export function PaymentDetail({
 }) {
   const fromElsewhere = readOrigin(useLocation().state) !== null;
   const payment = g.view.payments.find((p) => p.record.id === id);
-  const line = payment === undefined ? '' : lineOf(payment, g.view.currency);
+  const back = {
+    to: fromExpenses ? '/expenses' : '/group',
+    label: fromExpenses ? c.backToExpenses : fromElsewhere ? c.back : c.backToBalances,
+  };
+  if (payment === undefined) return <NotFound body={s.paymentMissing} back={back} />;
+  const line = lineOf(payment, g.view.currency);
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
       <PageHeader
         title={c.payment}
-        backTo={fromExpenses ? '/expenses' : '/group'}
-        backLabel={fromExpenses ? c.backToExpenses : fromElsewhere ? c.back : c.backToBalances}
-        action={
-          payment === undefined ? undefined : <DeletePayment g={g} payment={payment} line={line} />
-        }
+        backTo={back.to}
+        backLabel={back.label}
+        action={<DeletePayment g={g} payment={payment} line={line} />}
       />
-      {payment === undefined ? (
-        <Notice>{s.paymentMissing}</Notice>
-      ) : (
-        <PaymentBody g={g} payment={payment} line={line} />
-      )}
+      <PaymentBody g={g} payment={payment} line={line} />
     </section>
   );
 }

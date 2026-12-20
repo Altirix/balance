@@ -1,6 +1,6 @@
 import { newPayersDraft } from '@balance/core';
 import { BillActions } from './BillActions';
-import { NotFound } from '../presets/PresetActions';
+import { live, useRecord } from '../RecordPage';
 import { SaveRow } from '../../components/SaveRow';
 import { BillSplit } from './BillSplit';
 import { REPEATS_IDS, RepeatsCard } from './RepeatsCard';
@@ -16,11 +16,8 @@ import { useSubmit } from '../../components/useSubmit';
 import { useCategoryGroups } from '../../features/categories';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../components/money';
-import {
-  type ExpenseScreenContext,
-  selectableMembers,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { selectableMembers } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { payersCard } from '../../features/expenses/form';
 import { draftFromSplit } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
@@ -37,7 +34,6 @@ import {
   runPreview,
   saveRecurring,
 } from '../../features/recurring';
-import { dateInZone } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { CategoryRow } from '../../components/CategoryRow';
@@ -61,26 +57,24 @@ const IDS = {
 
 /** Routes "/more/recurring/new" and "/more/recurring/:billId". */
 export function RecurringEditor() {
-  const { billId } = useParams();
-  const ctx = useExpenseScreenContext();
-  if (ctx === null) return null;
-  if (billId === undefined || billId === 'new') return <EditorForm ctx={ctx} />;
-  const record = ctx.state.recurring[billId];
-  if (record === undefined || record.deleted) {
-    const { form, back } = t.recurring;
-    return (
-      <NotFound title={form.titleEdit} back={['/more/recurring', back]} text={form.notFound} />
-    );
-  }
+  const { billId = 'new' } = useParams();
+  const { form, back } = t.recurring;
+  const found = useRecord((g) => (billId === 'new' ? 'new' : live(g.state.recurring[billId])), {
+    body: form.notFound,
+    back: { to: '/more/recurring', label: back },
+  });
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
+  if (record === 'new') return <EditorForm ctx={ctx} />;
   return <EditorForm key={record.id} ctx={ctx} bill={record} />;
 }
 
 interface EditorFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   bill?: RecurringRecord;
 }
 
-function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']): RecurringDraft {
+function initialDraft(ctx: GroupView, bill: EditorFormProps['bill']): RecurringDraft {
   if (bill) {
     // A bill split by a preset shows the preset's shares in the split card.
     const draft = draftFromRecurring(bill.data);
@@ -88,7 +82,7 @@ function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']):
     if (preset === undefined || preset.deleted) return draft;
     return { ...draft, split: draftFromSplit(preset.data.split, draft.currency, {}) };
   }
-  const date = dateInZone(ctx.timeZone);
+  const date = ctx.today;
   const selectable = selectableMembers(ctx.state);
   const payerId = selectable.some((m) => m.id === ctx.memberId)
     ? ctx.memberId
@@ -111,7 +105,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
   const [draft, setDraft] = useState<RecurringDraft>(() => initialDraft(ctx, bill));
   // An edit saves against the version the editor opened with, so a change from elsewhere conflicts.
   const opened = useRef(bill === undefined ? undefined : { id: bill.id, version: bill.version });
-  const today = dateInZone(ctx.timeZone);
+  const today = ctx.today;
 
   const { members, tones } = billPeople(state);
   const evaluation = evaluateRecurring(draft, {
@@ -126,11 +120,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
     const payload = evaluation.payload;
     if (!evaluation.valid || payload === null) return firstProblemId(evaluation);
     return async () => {
-      await saveRecurring(
-        { groupId: ctx.groupId, memberId: ctx.memberId },
-        opened.current,
-        payload,
-      );
+      await saveRecurring(ctx.who, opened.current, payload);
       await navigate('/more/recurring', {
         replace: true,
         state: { notice: t.recurring.saved(payload.title) },

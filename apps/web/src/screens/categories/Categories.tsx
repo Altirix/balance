@@ -16,8 +16,7 @@ import {
 } from '../../features/categories/pages';
 import { liveCategories } from '../../features/categories';
 import { categoryVisual } from '../../components/category-visual';
-import { useExpenseScreenContext } from '../../features/expenses/data';
-import { todayOf } from '../../group/events';
+import { useGroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
 import { BudgetSheet } from './BudgetSheet';
@@ -30,7 +29,7 @@ import '../../styles/categories.css';
  * built-in ones, then the deleted ones. A row opens its page; Whole group opens its budget sheet.
  */
 export function Categories() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const c = t.categories;
   const p = c.pages;
   const toast = useToast();
@@ -39,12 +38,11 @@ export function Categories() {
   if (ctx === null) {
     return <LoadingScreen title={t.common.categories} backTo="/more" text={c.loading} />;
   }
-  const state = ctx.state;
-  const budgets = monthBudgets(state, todayOf(state));
+  const { state, who } = ctx;
+  const budgets = monthBudgets(state, ctx.today);
 
   const count = liveCategories(state).length;
   const full = count >= MAX_CUSTOM_CATEGORIES;
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const own = ownRows(state, budgets);
   const tile = (id: string) => <CategoryTile visual={categoryVisual(state, id)} size="sheet" />;
 

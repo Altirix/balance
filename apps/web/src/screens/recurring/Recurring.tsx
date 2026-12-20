@@ -7,7 +7,6 @@ import {
   billSummary,
   liveBills,
 } from '../../features/recurring';
-import { dateInZone } from '../../group/events';
 import { formatMonth, formatShortDate, formatWeekday } from '../../group/format';
 import { LinkRow } from '../../components/Card';
 import { ListPage } from '../presets/Presets';
@@ -26,7 +25,7 @@ export function Recurring() {
       newPath="/more/recurring/new"
       hint={r.hint}
       rows={(ctx) => {
-        const today = dateInZone(ctx.timeZone);
+        const { today } = ctx;
         return liveBills(ctx.state).map((bill) => {
           const summary = billSummary(ctx.state, bill, today);
           const amount = formatAmount(summary.amount, bill.data.currency);

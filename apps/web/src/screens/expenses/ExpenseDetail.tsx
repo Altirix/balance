@@ -12,22 +12,16 @@ import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
 import { Panel } from '../../components/Panel';
-import {
-  inactiveOnDate,
-  memberName,
-  memberTones,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { inactiveOnDate, memberName } from '../../features/expenses/data';
 import { payerNamesOf } from '../../features/expenses/list';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
-import { dateInZone } from '../../group/events';
 import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
 import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
-import { NotFound } from './NotFound';
+import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import { Fields, Hero, Rows, type MoneyLine } from './detail-parts';
 import '../../styles/card.css';
 
@@ -43,16 +37,15 @@ export function ExpenseDetail() {
 }
 
 function DetailScreen({ expenseId }: { expenseId: string }) {
-  const ctx = useExpenseScreenContext();
-  if (ctx === null) return null;
+  const found = useRecord((g) => live(g.state.expenses[expenseId]), EXPENSE_GONE);
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
   const { state, memberId, groupId } = ctx;
-  const record = state.expenses[expenseId];
-  if (record === undefined || record.deleted) return <NotFound />;
 
   const d = t.expenses.detail;
   const { data } = record;
-  const today = dateInZone(ctx.timeZone);
-  const base = state.group?.data.base_currency ?? data.currency;
+  const today = ctx.today;
+  const base = ctx.currency;
   const foreign = data.currency !== base;
   // Original amount, then the group currency amount in brackets where it differs.
   const both = (n: number, baseN: number) => formatWithBase(n, data.currency, baseN, base);
@@ -61,7 +54,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   const original = refundOriginal(state, record);
   const open = isOpenReceipt(data.split);
   const payerNames = payerNamesOf(state, data.payers);
-  const tones = memberTones(state);
+  const tones = ctx.tones;
   const money = (lines: readonly MoneyLine[]) =>
     lines.map((line) => {
       const name = memberName(state, line.member_id);

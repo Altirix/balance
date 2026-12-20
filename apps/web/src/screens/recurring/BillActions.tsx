@@ -5,8 +5,7 @@ import { AddRow } from '../../components/Card';
 import { PauseIcon, RepeatIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';
-import type { ExpenseScreenContext } from '../../features/expenses/data';
-import { dateInZone } from '../../group/events';
+import type { GroupView } from '../../features/settlements/group-view';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
@@ -17,13 +16,12 @@ import { ManageCard } from '../presets/PresetActions';
 const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
 
 /** Pause or resume (from a date), and delete, of one saved bill; then the list opens. */
-export function BillActions({ ctx, bill }: { ctx: ExpenseScreenContext; bill: RecurringRecord }) {
+export function BillActions({ ctx, bill }: { ctx: GroupView; bill: RecurringRecord }) {
   const r = t.recurring;
   const navigate = useNavigate();
   const [resuming, setResuming] = useState(false);
   const action = useTask(notSaved);
-  const who = { groupId: ctx.groupId, memberId: ctx.memberId };
-  const today = dateInZone(ctx.timeZone);
+  const { who, today } = ctx;
   const title = bill.data.title;
 
   const done = (notice: string) =>

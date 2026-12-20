@@ -1,4 +1,4 @@
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import {
   YourData,
   buildBalancesCsv,
@@ -10,7 +10,6 @@ import {
   useYourDataFacts,
   type YourDataView,
 } from '../../features/export';
-import { todayOf } from '../../group/events';
 import { RANGE_KEYS, isBackwards, rangeFor } from '../../features/summary';
 import {
   ActionRow,
@@ -48,7 +47,7 @@ const s = t.exportData.screen;
 
 /** What each part of the screen reads: the group, this visit, and the day. */
 interface PartProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   data: YourData;
   view: YourDataView;
   today: string;
@@ -60,7 +59,7 @@ interface PartProps {
  * The demo group (D36) has no import: that row says why instead.
  */
 export function Export() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const data = useOwned(() => new YourData());
   const view = useView(data);
   const facts = useYourDataFacts(ctx?.groupId);
@@ -75,7 +74,7 @@ export function Export() {
       />
     );
   }
-  const part = { ctx, data, view, today: todayOf(ctx.state) };
+  const part = { ctx, data, view, today: ctx.today };
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader title={t.common.yourData} backTo="/more" />
@@ -88,12 +87,7 @@ export function Export() {
   );
 }
 
-function fileName(
-  ctx: ExpenseScreenContext,
-  today: string,
-  kind: string,
-  ext: 'csv' | 'json' | 'zip',
-) {
+function fileName(ctx: GroupView, today: string, kind: string, ext: 'csv' | 'json' | 'zip') {
   return exportFileName(ctx.state.group?.data.name ?? '', kind, today, ext);
 }
 

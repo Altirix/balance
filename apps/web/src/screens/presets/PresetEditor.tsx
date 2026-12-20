@@ -1,4 +1,5 @@
-import { ManageCard, NotFound } from './PresetActions';
+import { ManageCard } from './PresetActions';
+import { live, useRecord } from '../RecordPage';
 import { SaveRow } from '../../components/SaveRow';
 import { useSubmit } from '../../components/useSubmit';
 import { useRef, useState } from 'react';
@@ -11,11 +12,8 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
-import {
-  defaultParticipantIds,
-  type ExpenseScreenContext,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { defaultParticipantIds } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import {
   addableMembers,
   draftFromSplit,
@@ -34,7 +32,6 @@ import {
   presetSplitOf,
   savePreset,
 } from '../../features/presets';
-import { dateInZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
@@ -51,15 +48,15 @@ const NAME_ID = 'preset-name';
 
 /** Routes "/more/presets/new" and "/more/presets/:presetId". */
 export function PresetEditor() {
-  const { presetId } = useParams();
-  const ctx = useExpenseScreenContext();
-  if (ctx === null) return null;
-  if (presetId === undefined || presetId === 'new') return <EditorForm ctx={ctx} />;
-  const record = ctx.state.presets[presetId];
-  if (record === undefined || record.deleted) {
-    const { form, back } = t.presets;
-    return <NotFound title={form.titleEdit} back={['/more/presets', back]} text={form.notFound} />;
-  }
+  const { presetId = 'new' } = useParams();
+  const { form, back } = t.presets;
+  const found = useRecord((g) => (presetId === 'new' ? 'new' : live(g.state.presets[presetId])), {
+    body: form.notFound,
+    back: { to: '/more/presets', label: back },
+  });
+  if (found.page !== undefined) return found.page;
+  const { g: ctx, record } = found;
+  if (record === 'new') return <EditorForm ctx={ctx} />;
   return (
     <EditorForm
       key={record.id}
@@ -70,13 +67,13 @@ export function PresetEditor() {
 }
 
 interface EditorFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   preset?: { id: string; version: number; data: PresetCreatedPayload };
 }
 
-function initialSplit(ctx: ExpenseScreenContext, preset: EditorFormProps['preset']): SplitDraft {
+function initialSplit(ctx: GroupView, preset: EditorFormProps['preset']): SplitDraft {
   if (preset) return draftFromSplit(preset.data.split, ctx.currency, {});
-  const ids = defaultParticipantIds(ctx.state, dateInZone(ctx.timeZone));
+  const ids = defaultParticipantIds(ctx.state, ctx.today);
   // New presets are Shares, one each (D50). A saved percent preset opens as Shares too.
   return selectMethod(newSplitDraft(ids), 'weight', { total: null, currency: ctx.currency });
 }
@@ -112,7 +109,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
     return async () => {
       const [issue] = validatePreset(payload, { memberIds: groupMemberIds });
       if (issue !== undefined) return presetIssueMessage(issue);
-      await savePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, opened.current, payload);
+      await savePreset(ctx.who, opened.current, payload);
       await navigate('/more/presets', {
         replace: true,
         state: { notice: t.presets.saved(payload.name) },
@@ -179,7 +176,7 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
             body: t.presets.confirmBody,
           }}
           onDelete={async () => {
-            await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, stored);
+            await deletePreset(ctx.who, stored);
             const notice = t.presets.deleted(stored.data.name);
             await navigate('/more/presets', { replace: true, state: { notice } });
           }}

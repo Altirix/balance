@@ -533,6 +533,7 @@ describe('assign screen: offline and a receipt that changes under it', () => {
   it('an unknown expense ID says so', async () => {
     await seedReceipt();
     renderAssign('00000000-0000-7000-8000-00000000ffff');
-    await expectHeading({ name: en.common.expenseNotFound });
+    await expectHeading({ name: en.screens.notFound.title });
+    expect(screen.getByText(en.receipt.assign.notFoundBody)).toBeVisible();
   });
 });
