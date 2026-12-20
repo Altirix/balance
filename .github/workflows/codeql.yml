@@ -6,6 +6,9 @@ name: CodeQL
 
 on:
   pull_request:
+  # The Design pictures workflow starts it on its pictures branch: a pull request opened with a
+  # workflow's token starts no pull_request run, and main requires this check.
+  workflow_dispatch:
   push:
     branches:
       - main

@@ -408,7 +408,7 @@ jobs:
           gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
 
   # Tier 3 of 3 (docs/guide/developer-guide.md, section 10): aim 30 minutes, limit 60, from the
-  # run's start to the release (the pictures pull request after it is not counted).
+  # run's start to the release (the pictures job beside the checks is not counted).
   time:
     needs: [release]
     if: ${{ always() }}
@@ -429,16 +429,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # After a release, every design picture in docs/design (the app pictures used by the README and
-  # the user guide, and the shared parts) is taken again from main. When a picture changed, a pull
-  # request brings the new ones to main. The release itself is not changed: its tag stays on the
-  # commit that was checked.
+  # For a release, every design picture in docs/design (the app pictures used by the README and
+  # the user guide, and the shared parts) is taken again from the released commit. When a picture
+  # changed, a pull request brings the new ones to main. It runs beside the checks, not after the
+  # release, so it never holds up the tag or the end of the run; the release itself is not changed
+  # by it: its tag stays on the commit that was checked.
   screenshots:
-    needs: [version, release]
+    needs: [version]
     if: ${{ needs.version.outputs.release == 'true' }}
     permissions:
       contents: write # pushes the pictures branch
       pull-requests: write # opens the pictures pull request
+      actions: write # starts the required checks on the pictures branch
     uses: ./.github/workflows/design-pictures.yml
     with:
       label: ${{ needs.version.outputs.tag }}
