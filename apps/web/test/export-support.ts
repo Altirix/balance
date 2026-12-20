@@ -1,239 +1,9 @@
-import {
-  applyEvent,
-  budgetEntityId,
-  convertExpenseLines,
-  convertMinor,
-  currentEntityVersion,
-  emptyState,
-  parseRate,
-  stampEvent,
-  type ProjectionState,
-} from '@balance/core';
-import {
-  categoryById,
-  ClientEvent,
-  DEFAULT_CATEGORIES,
-  newId,
-  type StoredEvent,
-} from '@balance/schema';
-import { setActiveGroupId } from '../src/db/identity';
-import { saveGroup } from '../src/group/local';
-import { TOKEN } from './helpers';
+import { budgetEntityId, convertExpenseLines } from '@balance/core';
+import { categoryById, DEFAULT_CATEGORIES, newId, type StoredEvent } from '@balance/schema';
+import { FOOD, world, type World } from './world';
 
 /** Default category IDs the tests use. */
-const FOOD = DEFAULT_CATEGORIES[0]?.entityId as string;
 const RENT = DEFAULT_CATEGORIES.find((c) => c.id === 'rent')?.entityId as string;
-
-export interface EventOptions {
-  readonly author?: string | 'system';
-  readonly batchId?: string | null;
-  readonly device?: string;
-}
-
-/**
- * Builds a confirmed log the way the server does: each client event is stamped and applied, so
- * entity versions and conflict flags are right. Used by the export and import tests.
- */
-export class LogMaker {
-  state: ProjectionState;
-  readonly events: StoredEvent[] = [];
-  readonly groupId = newId();
-  readonly deviceId = 'device-of-ana';
-  private clock = Date.parse('2026-01-01T10:00:00.000Z');
-  readonly creatorId = newId();
-  private creatorAdded = false;
-
-  constructor() {
-    this.state = emptyState(this.groupId);
-  }
-
-  /** Adds one event. The first author is the creator. */
-  add(
-    entityId: string,
-    type: string,
-    entityType: string,
-    payload: unknown,
-    options: EventOptions = {},
-  ): StoredEvent {
-    this.clock += 60_000;
-    const system = options.author === 'system';
-    const key = {
-      type,
-      entity_type: entityType,
-      entity_id: entityId,
-      batch_id: options.batchId ?? null,
-      base_version: 0,
-    } as Parameters<typeof currentEntityVersion>[1];
-    const event = ClientEvent.parse({
-      id: newId(),
-      group_id: this.groupId,
-      entity_id: entityId,
-      base_version: currentEntityVersion(this.state, key),
-      author_kind: system ? 'system' : 'member',
-      author_member_id: system ? null : (options.author ?? this.creatorId),
-      device_id: system ? 'system' : (options.device ?? this.deviceId),
-      batch_id: options.batchId ?? null,
-      client_ts: new Date(this.clock).toISOString(),
-      schema_version: 1,
-      type,
-      entity_type: entityType,
-      payload,
-    });
-    const stored = stampEvent(this.state, event, {
-      seq: this.events.length + 1,
-      serverTs: new Date(this.clock + 1000).toISOString(),
-    });
-    this.state = applyEvent(this.state, stored);
-    this.events.push(stored);
-    return stored;
-  }
-
-  group(name: string, baseCurrency = 'GBP', timeZone = 'Europe/London'): void {
-    this.add(this.groupId, 'group.created', 'group', {
-      name,
-      base_currency: baseCurrency,
-      time_zone: timeZone,
-    });
-  }
-
-  /** Adds a member. The first one is the creator and authors itself. */
-  member(name: string, joinDate = '2025-12-01'): string {
-    const first = !this.creatorAdded;
-    this.creatorAdded = true;
-    const id = first ? this.creatorId : newId();
-    this.add(id, 'member.added', 'member', {
-      name,
-      periods: [{ join_date: joinDate, leave_date: null }],
-      payment_handles: [],
-    });
-    return id;
-  }
-
-  /**
-   * Adds an expense with an exact split. `shares` and `payers` are minor units of `currency`.
-   * Base lines come from core, so the projection accepts the event.
-   */
-  expense(input: {
-    title: string;
-    date?: string;
-    amount: number;
-    currency?: string;
-    rate?: string;
-    rateSource?: 'provider' | 'manual' | 'provisional';
-    payers: Record<string, number>;
-    shares: Record<string, number>;
-    categoryId?: string;
-    note?: string | null;
-    id?: string;
-    author?: string | 'system';
-    batchId?: string | null;
-    recurring?: { billId: string; date: string };
-    entityId?: string;
-  }): string {
-    const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
-    const currency = input.currency ?? baseCurrency;
-    const rate = input.rate ?? '1';
-    const payers = Object.entries(input.payers).map(([member_id, amount]) => ({
-      member_id,
-      amount,
-    }));
-    const shares = Object.entries(input.shares).map(([member_id, amount]) => ({
-      member_id,
-      amount,
-    }));
-    const converted = convertExpenseLines({
-      amount: input.amount,
-      currency,
-      baseCurrency,
-      rate,
-      payers,
-      shares,
-    });
-    const id = input.entityId ?? newId();
-    this.add(
-      id,
-      'expense.created',
-      'expense',
-      {
-        title: input.title,
-        expense_date: input.date ?? '2026-01-05',
-        category_id: input.categoryId ?? FOOD,
-        amount: input.amount,
-        currency,
-        rate,
-        rate_source: input.rateSource ?? (currency === baseCurrency ? 'provider' : 'manual'),
-        base_amount: converted.base_amount,
-        payers: converted.payers,
-        split: { method: 'exact', inputs: { participants: shares } },
-        shares: converted.shares,
-        items: [],
-        preset_id: null,
-        recurring_bill_id: input.recurring?.billId ?? null,
-        occurrence_date: input.recurring?.date ?? null,
-        note: input.note ?? null,
-      },
-      { author: input.author, batchId: input.batchId },
-    );
-    return id;
-  }
-
-  /** `expense.updated` with the stored state and a patch of text fields. Returns the event. */
-  editExpense(
-    id: string,
-    patch: { title?: string; note?: string | null; date?: string },
-  ): StoredEvent {
-    const record = this.state.expenses[id];
-    if (record === undefined) throw new Error('unknown expense');
-    return this.add(id, 'expense.updated', 'expense', {
-      ...record.data,
-      ...(patch.title === undefined ? {} : { title: patch.title }),
-      ...(patch.note === undefined ? {} : { note: patch.note }),
-      ...(patch.date === undefined ? {} : { expense_date: patch.date }),
-    });
-  }
-
-  remove(type: 'expense' | 'settlement', id: string): StoredEvent {
-    return this.add(id, `${type}.deleted`, type, {});
-  }
-
-  restore(type: 'expense' | 'settlement', id: string): StoredEvent {
-    return this.add(id, `${type}.restored`, type, {});
-  }
-
-  /** `entity.rolled_back`: the entity returns to the state after `targetEventId`. */
-  rollback(type: 'expense' | 'settlement', id: string, targetEventId: string): StoredEvent {
-    return this.add(id, 'entity.rolled_back', type, { target_event_id: targetEventId });
-  }
-
-  settlement(input: {
-    from: string;
-    to: string;
-    amount: number;
-    currency?: string;
-    rate?: string;
-    baseAmount?: number;
-    date?: string;
-    note?: string | null;
-  }): string {
-    const id = newId();
-    const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
-    const currency = input.currency ?? baseCurrency;
-    const rate = input.rate ?? '1';
-    this.add(id, 'settlement.created', 'settlement', {
-      from_member_id: input.from,
-      to_member_id: input.to,
-      amount: input.amount,
-      currency,
-      rate,
-      base_amount:
-        input.baseAmount ?? convertMinor(input.amount, parseRate(rate), currency, baseCurrency),
-      settled_date: input.date ?? '2026-01-20',
-      method: 'manual',
-      note: input.note ?? null,
-    });
-    return id;
-  }
-}
 
 /** Deterministic pseudo random numbers (mulberry32), so a failing seed can be replayed. */
 export function prng(seed: number): () => number {
@@ -249,7 +19,7 @@ export function prng(seed: number): () => number {
 
 /** Everything `richLog` made, by name. */
 export interface RichLog {
-  readonly log: LogMaker;
+  readonly log: World<string>;
   readonly ana: string;
   readonly ben: string;
   readonly chloe: string;
@@ -266,11 +36,10 @@ export interface RichLog {
  * rolled back one.
  */
 export function richLog(): RichLog {
-  const log = new LogMaker();
-  log.group('Rich flat');
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
-  const chloe = log.member('Chloe');
+  const log = world({ name: 'Rich flat', on: '2025-12-01', at: '2026-01-05T10:00:00.000Z' });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
+  const chloe = log.id('Chloe');
 
   const categoryId = newId();
   log.add(categoryId, 'category.created', 'category', { name: 'Pets', icon: '🐶' });
@@ -293,7 +62,7 @@ export function richLog(): RichLog {
     categoryId,
     payers: { [ana]: 5000, [ben]: 4000 },
     shares: { [ana]: 3000, [ben]: 3000, [chloe]: 3000 },
-  });
+  }).last.entity_id;
   expenseIds.sushi = log.expense({
     title: 'Sushi',
     amount: 4500,
@@ -302,7 +71,7 @@ export function richLog(): RichLog {
     rateSource: 'provisional',
     payers: { [ben]: 4500 },
     shares: { [ana]: 2250, [chloe]: 2250 },
-  });
+  }).last.entity_id;
   const sushi = log.state.expenses[expenseIds.sushi as string]?.data;
   if (sushi === undefined) throw new Error('sushi');
   log.add(expenseIds.sushi as string, 'expense.rate_confirmed', 'expense', {
@@ -331,13 +100,13 @@ export function richLog(): RichLog {
     rate: '2.5',
     payers: { [chloe]: 12345 },
     shares: { [ana]: 4115, [ben]: 4115, [chloe]: 4115 },
-  });
+  }).last.entity_id;
   expenseIds.refund = log.expense({
     title: 'Refund',
     amount: -1500,
     payers: { [ana]: -1500 },
     shares: { [ana]: -750, [chloe]: -750 },
-  });
+  }).last.entity_id;
 
   // Edit, then roll the expense back to its first version.
   const created = log.events[log.events.length - 1] as StoredEvent;
@@ -349,14 +118,14 @@ export function richLog(): RichLog {
     amount: 800,
     payers: { [ana]: 800 },
     shares: { [ana]: 400, [ben]: 400 },
-  });
+  }).last.entity_id;
   log.remove('expense', expenseIds.gone as string);
   expenseIds.back = log.expense({
     title: 'Restored',
     amount: 700,
     payers: { [ben]: 700 },
     shares: { [ana]: 350, [ben]: 350 },
-  });
+  }).last.entity_id;
   log.remove('expense', expenseIds.back as string);
   log.restore('expense', expenseIds.back as string);
 
@@ -394,7 +163,7 @@ export function richLog(): RichLog {
     shares: { [ana]: 30000, [ben]: 30000, [chloe]: 30000 },
     author: 'system',
     recurring: { billId, date: '2026-01-01' },
-  });
+  }).last.entity_id;
 
   // Settlements: one in the group currency, one foreign, one deleted.
   log.settlement({ from: ben, to: ana, amount: 2000, note: 'cash' });
@@ -406,7 +175,7 @@ export function richLog(): RichLog {
     rate: '0.85',
     baseAmount: 850,
   });
-  const dropped = log.settlement({ from: chloe, to: ben, amount: 300 });
+  const dropped = log.settlement({ from: chloe, to: ben, amount: 300 }).last.entity_id;
   log.remove('settlement', dropped);
 
   // A photo on the dinner, then removed from the log of another one.
@@ -453,7 +222,7 @@ export function richLog(): RichLog {
     payers: { [ben]: 2400 },
     shares: { [ana]: 1200, [ben]: 1200 },
     batchId,
-  });
+  }).last.entity_id;
   expenseIds.imported = imported;
   log.add(
     batchId,
@@ -490,20 +259,6 @@ export function richLog(): RichLog {
   return { log, ana, ben, chloe, expenseIds, categoryId, attachmentId, batchId };
 }
 
-/** Puts a made log on this device as the active group, with `memberId` selected. */
-export async function seedLog(log: LogMaker, memberId: string, token = TOKEN): Promise<void> {
-  await saveGroup({
-    groupId: log.groupId,
-    token,
-    name: log.state.group?.data.name ?? '',
-    baseCurrency: log.state.group?.data.base_currency ?? 'GBP',
-    events: log.events,
-    cursorSeq: log.events.length,
-    selectedMemberId: memberId,
-  });
-  await setActiveGroupId(log.groupId);
-}
-
 /** Bytes of a Blob. jsdom has no `Blob.stream`, so this reads with a `FileReader`. */
 export function blobBytes(blob: Blob): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -520,11 +275,10 @@ export async function blobText(blob: Blob): Promise<string> {
 }
 
 /** A group with two expenses in March 2026 and a budget for the group and for Food. */
-export function budgetLog(): { log: LogMaker; ana: string } {
-  const log = new LogMaker();
-  log.group('Budget flat');
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+export function budgetLog(): { log: World<string>; ana: string } {
+  const log = world({ name: 'Budget flat', members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   const food = FOOD;
   log.expense({
     title: 'Shop',
@@ -559,9 +313,8 @@ export function budgetLog(): { log: LogMaker; ana: string } {
  * Utilities itself.
  */
 export function subcategoryLog() {
-  const log = new LogMaker();
-  log.group('Subs flat');
-  const ana = log.member('Ana');
+  const log = world({ name: 'Subs flat', members: ['Ana'] });
+  const ana = log.id('Ana');
   const utilities = categoryById('utilities').entityId;
   const water = categoryById('water').entityId;
   const bins = newId();

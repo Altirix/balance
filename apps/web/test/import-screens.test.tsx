@@ -8,7 +8,7 @@ import { loadState } from '../src/group/local';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
 import { fixtureFile, seedWorld } from './import-support';
-import { richLog, seedLog } from './export-support';
+import { richLog } from './export-support';
 import { renderAt } from './render-at';
 
 const s = en.splitwise;
@@ -373,7 +373,7 @@ describe('steps 5 and 6, import and done', () => {
 describe('leave group', () => {
   it('forgets the last currency of the group', async () => {
     const { log, ana } = richLog();
-    await seedLog(log, ana);
+    await log.save({ me: ana });
     window.localStorage.setItem(`balance:last-currency:${log.groupId}`, 'EUR');
     renderAt('/more');
     await userEvent.click(

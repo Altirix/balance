@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
-import { LogMaker, richLog, seedLog } from './export-support';
+import { richLog } from './export-support';
 import { expectHeading, resetAll, TOKEN, chooseOption } from './helpers';
 import { fixtureFile } from './import-support';
 import { FakeServer } from './sync/fake-server';
 import { renderAt } from './render-at';
+import { world, type World } from './world';
 
 const s = en.exportData.into;
 
@@ -22,11 +23,10 @@ function backupFile(): File {
 }
 
 /** "Flat 12" on this device and on the server: Ana and Ben, one expense and one payment. */
-async function flat12(currency = 'GBP'): Promise<{ log: LogMaker; server: FakeServer }> {
-  const log = new LogMaker();
-  log.group('Flat 12', currency);
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+async function flat12(currency = 'GBP'): Promise<{ log: World<string>; server: FakeServer }> {
+  const log = world({ name: 'Flat 12', currency, members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   log.expense({
     title: 'Old shop',
     amount: 4000,
@@ -34,7 +34,7 @@ async function flat12(currency = 'GBP'): Promise<{ log: LogMaker; server: FakeSe
     shares: { [ana]: 2000, [ben]: 2000 },
   });
   log.settlement({ from: ben, to: ana, amount: 1000 });
-  await seedLog(log, ana);
+  await log.save({ me: ana });
   const server = new FakeServer(log.groupId, TOKEN, log.events);
   vi.stubGlobal('fetch', server.fetch);
   return { log, server };

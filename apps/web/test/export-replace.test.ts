@@ -13,13 +13,14 @@ import { batchRollbackEvents, prepareBatchRollback } from '../src/features/activ
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
 import { memberTones } from '../src/group/local';
 import { FakeServer } from './sync/fake-server';
-import { LogMaker, richLog } from './export-support';
+import { richLog } from './export-support';
+import { world, type World } from './world';
 
 const NOW = new Date('2026-12-17T12:00:00Z');
 const SHA = 'a'.repeat(64);
 
 /** The backup file of a log, checked. */
-function backupOf(log: LogMaker): PreparedImport {
+function backupOf(log: World<string>): PreparedImport {
   const text = JSON.stringify(buildExportFile({ confirmed: log.events, pending: [], now: NOW }));
   const prepared = prepareImport(text, 'device-of-restorer');
   if (!prepared.ok) throw new Error(prepared.code);
@@ -27,15 +28,14 @@ function backupOf(log: LogMaker): PreparedImport {
 }
 
 /** The first member mapping, as the restore screen suggests it. */
-const suggestBackupMapping = (backup: PreparedImport, state: LogMaker['state']) =>
+const suggestBackupMapping = (backup: PreparedImport, state: World<string>['state']) =>
   suggestMemberMapping({ members: backupMembers(backup) }, existingMembersOf(state));
 
 /** A group with its own data: Ana and Ben, an expense, a payment, a category and a preset. */
-function targetGroup(currency = 'GBP'): { log: LogMaker; ana: string; ben: string } {
-  const log = new LogMaker();
-  log.group('Flat 12', currency);
-  const ana = log.member('Ana');
-  const ben = log.member('Ben');
+function targetGroup(currency = 'GBP'): { log: World<string>; ana: string; ben: string } {
+  const log = world({ name: 'Flat 12', currency, members: ['Ana', 'Ben'] });
+  const ana = log.id('Ana');
+  const ben = log.id('Ben');
   const categoryId = newId();
   log.add(categoryId, 'category.created', 'category', { name: 'Plants', icon: '🌱' });
   log.expense({
@@ -57,7 +57,7 @@ function targetGroup(currency = 'GBP'): { log: LogMaker; ana: string; ben: strin
 }
 
 /** Sends every event of the plan to a server that holds the target group, as a device does. */
-function send(log: LogMaker, events: readonly ClientEvent[]): FakeServer {
+function send(log: World<string>, events: readonly ClientEvent[]): FakeServer {
   const server = new FakeServer(log.groupId, 'AAAAAAAAAAAAAAAAAAAAAA', log.events);
   for (let start = 0; start < events.length; start += MAX_PUSH_EVENTS) {
     for (const r of server.pushDirect(events.slice(start, start + MAX_PUSH_EVENTS))) {
@@ -183,11 +183,15 @@ describe('restore a backup into this group', () => {
 
   it('joins every restored member by their first expense, so no restored row shows them as not active', () => {
     // Arrange: a backup made from an import that joined everyone on the import day.
-    const old = new LogMaker();
-    old.group('Old flat');
-    const ana = old.member('Ana', '2026-12-17');
-    const ben = old.member('Ben', '2026-12-17');
-    const cleo = old.member('Cleo', '2026-12-17');
+    const old = world({
+      name: 'Old flat',
+      members: ['Ana', 'Ben', 'Cleo'],
+      on: '2026-12-17',
+      at: '2026-01-05T10:00:00.000Z',
+    });
+    const ana = old.id('Ana');
+    const ben = old.id('Ben');
+    const cleo = old.id('Cleo');
     old.expense({
       title: 'Shop',
       date: '2023-08-14',
