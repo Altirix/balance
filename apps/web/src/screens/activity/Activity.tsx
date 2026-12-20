@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
 import { ActivityIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
+import { SearchBar } from '../../components/SearchBar';
 import { Segments } from '../../components/Segments';
 import { useMoreOnScroll } from '../../components/useNearView';
 import {
@@ -38,17 +39,24 @@ import {
 
 const a = t.activity;
 
+/** What an empty list says: nothing yet, nothing under this filter, or nothing that matches. */
+function emptyTitle(filter: FilterKey, search: string): string {
+  if (search.trim() !== '') return a.emptySearch(search.trim());
+  return filter === 'all' ? a.empty : a.emptyFiltered;
+}
+
 /** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
 export function Activity() {
   const { who, model } = useGroupActivity();
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   useEffect(() => readOwnDeviceId(setOwnDeviceId), []);
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [undo, setUndo] = useState<UndoStep | null>(null);
   // More entries load as the feed's end nears the screen.
   const { more, ref } = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
-  const filtered = model === undefined ? [] : entriesIn(model, filter);
+  const filtered = model === undefined ? [] : entriesIn(model, filter, search);
   const shown = filtered.slice(0, limit);
   const pickOf = usePick(shown);
   const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
@@ -66,37 +74,44 @@ export function Activity() {
   return (
     <section aria-labelledby="screen-title" className="activity">
       <PageHeader title={t.common.activity} tabBack />
-      {/* A pick fades the list over to the new one. */}
-      <Segments
-        label={a.filtersLabel}
-        options={FILTER_KEYS}
-        value={filter}
-        name={(key) => a.filters[key]}
-        look="pills"
-        className="activity__filters"
-        onChange={(key) =>
-          swapContent(() => {
-            setFilter(key);
-            setLimit(PAGE_SIZE);
-          })
-        }
-      />
+      <SearchBar
+        label={a.search}
+        placeholder={a.search}
+        value={search}
+        onChange={(words) => {
+          setSearch(words);
+          setLimit(PAGE_SIZE);
+        }}
+      >
+        {/* A pick fades the list over to the new one. */}
+        <Segments
+          label={a.filtersLabel}
+          options={FILTER_KEYS}
+          value={filter}
+          name={(key) => a.filters[key]}
+          look="pills"
+          className="activity__filters"
+          onChange={(key) =>
+            swapContent(() => {
+              setFilter(key);
+              setLimit(PAGE_SIZE);
+            })
+          }
+        />
+      </SearchBar>
       {undo?.kind === 'unavailable' ? (
         <Notice tone="error" look="bar" role="alert" className="activity__alert">
           {a.undo.unavailable}
         </Notice>
       ) : null}
       {model === undefined || rowsOf === undefined ? null : filtered.length === 0 ? (
-        <EmptyState
-          icon={<ActivityIcon className="icon" />}
-          title={filter === 'all' ? a.empty : a.emptyFiltered}
-        />
+        <EmptyState icon={<ActivityIcon className="icon" />} title={emptyTitle(filter, search)} />
       ) : (
         <ul aria-label={a.listLabel}>
           {days.map((day, i) => (
             <li className="activity-day" key={day.key}>
-              {/* A filter skips days on purpose, so the gap marker would only add noise. */}
-              {filter === 'all' && day.gapBefore ? <DayGap /> : null}
+              {/* A filter or a search skips days on purpose: the gap marker would be noise. */}
+              {filter === 'all' && search.trim() === '' && day.gapBefore ? <DayGap /> : null}
               <h2
                 className="text-meta text-caps day-head day-head--sticky"
                 id={`activity-day-${i}`}

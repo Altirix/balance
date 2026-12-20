@@ -41,7 +41,6 @@
   "unstyledClasses": {
     "$comment": "Class names written in a className that no stylesheet styles: hooks for tests or a parent's selector. A new one is usually a typo or a missing rule.",
     "known": [
-      "activity",
       "assign",
       "budget-sheet__symbol",
       "compare-agree",
@@ -54,7 +53,6 @@
       "currency-option__symbol",
       "date-sheet__calendar",
       "expense-day",
-      "expense-search__box",
       "form-note",
       "group-card",
       "heat__pad",

@@ -1022,8 +1022,8 @@ Route `/activity` · a desktop window: a deleted expense shown read-only in the 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%</td></tr>
 </table>
 
 ## Summary
