@@ -12,7 +12,6 @@ import {
 import { costcoDraft } from './costco-support';
 import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
-import { withLine } from './scan-support';
 
 type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
 let g: Seeded;
@@ -30,7 +29,6 @@ const review = (eggsCode: string | null = 'Z'): ReviewState => ({
   ...reviewFromScan(costcoDraft({ eggsCode }), [], defaults()),
   title: 'Costco',
 });
-const eggs = (s: ReviewState) => s.lines.find((l) => l.name === 'MEDIUM EGGS 5 DZN');
 /** The review with the tax row of `code` changed as the person typed it. */
 const withGroup = (s: ReviewState, code: string, change: Partial<ReviewTaxGroup>): ReviewState => ({
   ...s,
@@ -92,26 +90,15 @@ describe('checking codes and groups', () => {
 
   it('refuses a code used twice or a rate that is not a percent', () => {
     const base = review();
-    const [a, z] = base.taxGroups as [ReviewTaxGroup, ReviewTaxGroup];
-    const twice = withGroup(base, 'Z', { code: 'A' });
-    expect(evaluateReview(twice).groupIssues[z.key]).toEqual({ code: true });
-    const rate = withGroup(base, 'A', { rate: '120' });
-    expect(evaluateReview(rate).groupIssues[a.key]).toEqual({ rate: true });
+    expect(evaluateReview(withGroup(base, 'Z', { code: 'A' })).input).toBeNull();
+    expect(evaluateReview(withGroup(base, 'A', { rate: '120' })).input).toBeNull();
   });
 
   it('needs a new tax row filled in before saving', () => {
     const base = review();
     const empty: ReviewTaxGroup = { key: 'g9', code: 'B', rate: '', tax: '', printedNet: null };
     const e = evaluateReview({ ...base, taxGroups: [...base.taxGroups, empty] });
-    expect(e.groupIssues[empty.key]).toEqual({ tax: { error: 'empty', digits: 0 } });
     expect(e.draft).toBeNull();
-  });
-
-  it('a coupon larger than the price is a field problem on its line', () => {
-    const s = review();
-    const line = s.lines[0] as { key: string };
-    const e = evaluateReview(withLine(s, line.key, { coupon: '99.00' }));
-    expect(e.lineIssues[line.key]?.coupon).toBe(true);
   });
 
   it('turning tax on top into prices with tax keeps the switch the person chose', () => {
