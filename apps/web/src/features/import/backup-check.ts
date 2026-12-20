@@ -234,7 +234,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
     ...split,
     photos,
     state,
-    preview: buildPreview(file, state, balances, counts),
+    preview: buildPreview(file, state, counts),
   };
 }
 
@@ -267,16 +267,25 @@ function livePhotosOf(
   });
 }
 
+/** Each balance of `state` with the member's name and the avatar tone they have on Balances. */
+export function balanceRows(state: ProjectionState) {
+  const tones = memberTones(state);
+  return [...computeBalances(state)].map(([memberId, amount]) => ({
+    memberId,
+    name: state.members[memberId]?.data.name ?? '?',
+    tone: tones.get(memberId) ?? 0,
+    amount,
+  }));
+}
+
 /** What the preview shows, from the dry run of the log. */
 function buildPreview(
   file: ExportFile,
   state: ProjectionState,
-  balances: ReadonlyMap<string, number>,
   counts: { eventCount: number; photoCount: number; systemCount: number },
 ) {
   const expenses = Object.values(state.expenses).filter((e) => !e.deleted);
   const payments = Object.values(state.settlements).filter((p) => !p.deleted);
-  const tones = memberTones(state);
   const dates = [
     ...expenses.map((e) => e.data.expense_date),
     ...payments.map((p) => p.data.settled_date),
@@ -290,11 +299,6 @@ function buildPreview(
     firstDate: dates[0] ?? null,
     lastDate: dates.at(-1) ?? null,
     ...counts,
-    balances: [...balances].map(([memberId, amount]) => ({
-      memberId,
-      name: state.members[memberId]?.data.name ?? '?',
-      tone: tones.get(memberId) ?? 0,
-      amount,
-    })),
+    balances: balanceRows(state),
   };
 }

@@ -1,7 +1,6 @@
 import {
   applyPending,
   budgetIdFor,
-  computeBalances,
   computeShares,
   convertExpenseLines,
   itemShareOutcome,
@@ -22,8 +21,7 @@ import {
   type MemberPeriod,
 } from '@balance/schema';
 import { eventOf } from '../../group/events';
-import { memberTones } from '../../group/local';
-import type { PreparedImport } from './backup-check';
+import { balanceRows, type PreparedImport } from './backup-check';
 import { backupIdMap, mapIds, mapPhotos } from './backup-ids';
 
 /**
@@ -49,7 +47,7 @@ export interface ReplacePlan {
   /** How many entries of the group the restore deletes. */
   readonly replaced: Readonly<Record<keyof ReturnType<typeof ownData>, number>>;
   /** Balances once every event applies; `tone` is the avatar tone after the restore. */
-  readonly balances: readonly { memberId: string; name: string; tone: number; amount: number }[];
+  readonly balances: ReturnType<typeof balanceRows>;
 }
 
 /** Another currency, two members matched to one, too large for a batch, or an event that fails. */
@@ -380,13 +378,6 @@ export function planReplace(
   if (failed !== undefined) {
     return { ok: false, code: 'replay', detail: `${failed.event.type}: ${failed.error.message}` };
   }
-  const tones = memberTones(view.state);
-  const balances = [...computeBalances(view.state)].map(([memberId, amount]) => ({
-    memberId,
-    name: view.state.members[memberId]?.data.name ?? '?',
-    tone: tones.get(memberId) ?? 0,
-    amount,
-  }));
   const replacedCounts = {
     expenses: own.expenses.length,
     payments: own.payments.length,
@@ -404,7 +395,7 @@ export function planReplace(
       after,
       photos: mapPhotos(prepared, p.toHere, () => who.memberId),
       replaced: replacedCounts,
-      balances,
+      balances: balanceRows(view.state),
     },
   };
 }
