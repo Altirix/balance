@@ -783,30 +783,6 @@
       "followUp": "Same."
     },
     {
-      "file": "src/styles/summary.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Summary cards change the card padding."
-    },
-    {
-      "file": "src/styles/items-view.css",
-      "class": "card-section",
-      "part": "card",
-      "followUp": "Items view changes the gap between cards."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "split-card",
-      "part": "card",
-      "followUp": "Preset row in the item sheet drops the card look."
-    },
-    {
-      "file": "src/styles/item-sheet.css",
-      "class": "split-line",
-      "part": "rows",
-      "followUp": "Item sheet rows restyle the row label."
-    },
-    {
       "file": "src/screens/who-are-you/who-are-you.css",
       "class": "screen-bar",
       "part": "header",

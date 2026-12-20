@@ -28,11 +28,6 @@
   font-size: var(--text-sm);
 }
 
-/* Summary cards hold charts, not rows: even padding all round. */
-.split-card.summary-card {
-  padding: 14px var(--space-4);
-}
-
 /* "All 6 categories ›": a full-width button in panel colours (gap 93). */
 .summary-card__more {
   display: flex;

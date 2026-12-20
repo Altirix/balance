@@ -104,13 +104,8 @@ export function WhoHadIt(props: WhoHadItProps) {
           {on.map((m) => (
             <Row
               key={m.id}
-              className="item-who"
-              label={
-                <>
-                  <MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />
-                  {m.name}
-                </>
-              }
+              lead={<MemberAvatar name={m.name} index={props.tones.get(m.id) ?? 0} />}
+              label={m.name}
             >
               {counting ? (
                 <CountStepper

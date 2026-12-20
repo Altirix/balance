@@ -56,7 +56,7 @@ export function DeskSide({ g, children }: { g: GroupView; children: ReactNode })
       </Card>
       {children}
       {month.count === 0 ? null : (
-        <Card id="balances-by-day" title={t.summary.byDay} className="summary-card">
+        <Card id="balances-by-day" title={t.summary.byDay} className="split-card--even">
           <DayHeat
             byDay={month.byDay}
             range={range}

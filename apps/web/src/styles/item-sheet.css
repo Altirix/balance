@@ -266,20 +266,3 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-
-/* Who had it: the avatar beside the name (board ScanItemsWho). */
-.item-who .split-line__name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* Who had it: the preset as plain text on the label line, like the label (board ScanItemsPreset). */
-.split-card__preset--plain {
-  height: auto;
-  padding: 0 var(--space-1);
-  background: transparent;
-  color: var(--color-text-muted);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
