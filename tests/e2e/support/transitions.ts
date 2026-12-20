@@ -10,8 +10,8 @@ import type { BrowserContext, Page } from '@playwright/test';
  *
  * - doubles up: two different pictures of one part show at once, one over the other;
  * - flickers: a part that did not change fades out and in anyway (the page beside a panel), or
- *   a block of the screen that did not change fades with the part around it (a period or a
- *   filter that changes one card redraws the whole screen);
+ *   a block of the screen that is there before and after a change in place fades (a day opened
+ *   in the Summary redraws By category and By member, which only show new values);
  * - jumps: a picture moves up or down as it comes in;
  * - fills in late: a screen moves in before its content is there, and the content pops in after;
  * - out of order: every move runs leave, then move, then enter (styles/motion.css). A part comes
@@ -334,22 +334,39 @@ export function glitchesOf(move: RecordedMove): string[] {
 }
 
 /**
- * A change in place (a swap, a pick in the side column): a block of the screen that shows the
- * same after it stays in view all through, the part it is drawn in does not fade out and in
- * around it. A move to another screen fades the whole screen on purpose.
+ * The parts drawn for blocks that are on the screen before and after a swap: the same card
+ * showing new values (By category when a day opens). They update in place, never fade.
+ */
+function updatedOf(move: RecordedMove): Set<string> {
+  const found = new Set<string>();
+  if (move.kind !== 'swap') return found;
+  for (const [key, block] of Object.entries(move.blocks.new ?? {})) {
+    if (move.blocks.old[key] !== undefined && block.part !== 'root') found.add(block.part);
+  }
+  return found;
+}
+
+/**
+ * A change in place (a swap, a pick in the side column): a block of the screen that is there
+ * before and after a swap (or that shows the same after a pick) stays in view all through,
+ * showing its new values in place: neither it nor the part around it fades out and in. Only the
+ * blocks that go or come fade. A move to another screen fades the whole screen on purpose.
  */
 function blocksOf(move: RecordedMove, at: string): string[] {
   const found: string[] = [];
   if (move.kind !== 'swap' && move.kind !== 'side') return found;
   for (const [key, block] of Object.entries(move.blocks.new ?? {})) {
-    if (move.blocks.old[key]?.text !== block.text || block.text === '') continue;
+    const old = move.blocks.old[key];
+    if (old === undefined || block.text === '') continue;
+    if (move.kind === 'side' && old.text !== block.text) continue;
     const part = block.part;
     if (move.old[part] === undefined && (move.new ?? {})[part] === undefined) continue;
     const dip = Math.min(
       ...move.samples.map((row) => (row[`old:${part}`]?.o ?? 0) + (row[`new:${part}`]?.o ?? 0)),
     );
     if (dip < 0.9) {
-      found.push(`${at}: ${key} did not change but fades with ${part} (down to ${dip.toFixed(2)})`);
+      const what = old.text === block.text ? 'did not change' : 'only shows new values';
+      found.push(`${at}: ${key} ${what} but fades with ${part} (down to ${dip.toFixed(2)})`);
     }
   }
   return found;
@@ -369,7 +386,11 @@ function orderOf(move: RecordedMove, at: string): string[] {
   );
   // A part that shows the same before and after neither goes nor comes: it stays (and may move,
   // or take a new width).
-  const changes = names.filter((name) => move.old[name]?.text !== fresh[name]?.text);
+  // A block updated in place by a swap stays too: its new values show as what leaves has gone.
+  const updated = updatedOf(move);
+  const changes = names.filter(
+    (name) => move.old[name]?.text !== fresh[name]?.text && !updated.has(name),
+  );
   const found = new Set<string>();
   let last: Record<string, Sample> | undefined;
   for (const row of move.samples) {

@@ -124,13 +124,25 @@ function name(block: HTMLElement, as: string): void {
   named.add(block);
 }
 
+/** What a swap does to the blocks of the screen, measured once the change is drawn. */
+interface BlockSteps {
+  /** A block that was there before is gone after (it leaves in step 1). */
+  goes: boolean;
+  /** A block that was not there before is there after (it comes in step 3). */
+  comes: boolean;
+  /** A block that is there before and after sits elsewhere after (it slides in step 2). */
+  shift: boolean;
+}
+
 /**
- * A swap moves each block of the screen on its own (styles/motion.css): a block that shows the
- * same after the change stays (it only slides if it moved), and only the blocks that changed go
- * and come. Names the blocks as they are now; the returned step names them again after the change
- * and tells whether a block that stays moved.
+ * A swap moves each block of the screen on its own (styles/motion.css). A block that is there
+ * before and after the change (found again by its key) is the same part showing new values: it
+ * never fades, it shows its new values in place (class `updates`, or `stays` when it shows the
+ * same) and only slides if it moved. Only a block that is there on one side goes or comes. Names
+ * the blocks as they are now; the returned step names them again after the change and measures
+ * what goes, comes and moves.
  */
-function nameBlocks(): () => { shift: boolean } {
+function nameBlocks(): () => BlockSteps {
   const before = blocksOf();
   const names = new Map<string, string>();
   const was = new Map<string, { text: string; box: DOMRect }>();
@@ -142,18 +154,32 @@ function nameBlocks(): () => { shift: boolean } {
   }
   return () => {
     for (const block of before.values()) block.style.removeProperty('view-transition-name');
-    let shift = false;
-    for (const [key, block] of blocksOf()) {
+    const after = blocksOf();
+    const steps: BlockSteps = {
+      goes: [...was.keys()].some((key) => !after.has(key)),
+      comes: false,
+      shift: false,
+    };
+    for (const [key, block] of after) {
       const as = names.get(key) ?? `block-${names.size}`;
       names.set(key, as);
       name(block, as);
       const old = was.get(key);
-      if (old === undefined || old.text !== block.innerText) continue;
-      block.style.setProperty('view-transition-class', 'stays');
+      if (old === undefined) {
+        steps.comes = true;
+        continue;
+      }
+      block.style.setProperty(
+        'view-transition-class',
+        old.text === block.innerText ? 'stays' : 'updates',
+      );
       const box = block.getBoundingClientRect();
-      shift ||= Math.abs(box.top - old.box.top) > 1 || Math.abs(box.left - old.box.left) > 1;
+      steps.shift ||=
+        Math.abs(box.top - old.box.top) > 1 ||
+        Math.abs(box.left - old.box.left) > 1 ||
+        Math.abs(box.height - old.box.height) > 1;
     }
-    return { shift };
+    return steps;
   };
 }
 
@@ -169,20 +195,18 @@ export function moveScreens(apply: () => void, kind: MoveKind): void {
   unname();
   // The new picture is taken once the new screen's data is in (at most LOAD_WAIT_MS), so it
   // moves in whole; the old picture stays on screen meanwhile.
-  // A swap that shows the same as before (a period with the same expenses) has nothing to fade.
-  const shown = () => screenRoot.current?.innerText ?? '';
-  const before = kind === 'swap' ? shown() : null;
   const blocks = kind === 'swap' ? nameBlocks() : null;
   const frame = frameOf();
   const move = document.startViewTransition(async () => {
     flushSync(apply);
     await whenLoaded(LOAD_WAIT_MS);
-    if (before !== null && shown() === before) move.skipTransition();
     const steps = stepsOf(frame, frameOf());
-    const moved = blocks?.().shift === true;
+    const swap = blocks?.();
+    // A swap where no block goes, comes or moves only shows new values: nothing to draw.
+    if (swap !== undefined && !swap.goes && !swap.comes && !swap.shift) move.skipTransition();
     if (steps.stays) root.dataset['navStays'] = '';
-    if (steps.shift || moved) root.dataset['navShift'] = '';
-    if (steps.adds) root.dataset['navAdds'] = '';
+    if (steps.shift || swap?.shift === true) root.dataset['navShift'] = '';
+    if (steps.adds || swap?.goes === false) root.dataset['navAdds'] = '';
   });
   const clear = () => {
     if (running !== id) return;
