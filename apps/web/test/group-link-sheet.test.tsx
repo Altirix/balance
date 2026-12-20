@@ -9,7 +9,7 @@ import { resetAll } from './helpers';
 import { makeDevice, makeWorld, SYNC_TOKEN, type World } from './sync/support';
 
 /*
- * The "Get a new link?" sheet with the real database and rotation. Only the server is a fake: it
+ * The Group link sheet's "Get a new link?" step with the real database and rotation. Only the server is a fake: it
  * takes the new token, and sends everything else to the sync fake server. The stored row moves
  * on a moment after the server answers, so the sheet must not take the row it still has for the
  * new one.
@@ -47,6 +47,7 @@ describe('group link sheet', () => {
   it('shows only the new link, never the replaced one, once the link is changed', async () => {
     render(<GroupLinkSheet groupId={w.groupId} returnRef={{ current: null }} onClose={() => {}} />);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: s.getNew }));
     const seen = watchPage();
 
     await user.click(await screen.findByRole('button', { name: s.confirm }));

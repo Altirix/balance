@@ -83,6 +83,18 @@ describe('balances screen', () => {
     expect(screen.getAllByRole('link', { name: en.common.settleUp })).toHaveLength(1);
   });
 
+  it('opens the group link as a QR code from the header button', async () => {
+    await flat().save({ me: 'Ben' });
+    renderAt('/group');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: s.shareGroupLink }));
+    const sheet = await screen.findByRole('dialog', { name: en.security.link.title });
+    expect(within(sheet).getByRole('img', { name: en.security.link.qrLabel })).toBeVisible();
+    expect(
+      within(sheet).getByRole('button', { name: en.screens.createGroup.shareCopy }),
+    ).toBeVisible();
+  });
+
   it('says the group owes me and lists what I get (board BalancesOwed)', async () => {
     await flat().save({ me: 'Ana' });
     renderAt('/group');

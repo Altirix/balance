@@ -8,6 +8,8 @@ import { listExpenseRows } from '../../features/expenses/list';
 import { daysIn, type MonthBarsModel } from '../../features/summary';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
+import { swapContent } from '../../app/screen-move';
+import { MemberAvatar } from '../../components/MemberAvatar';
 import { ExpenseListRow } from '../expenses/ExpenseListRow';
 
 const DAY_MS = 86_400_000;
@@ -58,7 +60,7 @@ export function MonthBars({
           type="button"
           className="summary-card__more"
           aria-expanded={all}
-          onClick={() => setAll(!all)}
+          onClick={() => swapContent(() => setAll(!all))}
         >
           {all ? s.showLess : s.showMonths(first.label, last.label)}
           {all ? <ChevronLeftIcon className="icon" /> : <ChevronRightIcon className="icon" />}
@@ -136,8 +138,19 @@ export function WeekBars({
   );
 }
 
-/** By member (board SummaryScrolled): name, what they paid, and their share in bold. */
-export function MemberRows({ rows, currency }: { rows: readonly MemberSpend[]; currency: string }) {
+/**
+ * By member (board SummaryScrolled): the member's avatar (in their tone, as on Balances) and name,
+ * what they paid, and their share in bold.
+ */
+export function MemberRows({
+  rows,
+  currency,
+  tones,
+}: {
+  rows: readonly MemberSpend[];
+  currency: string;
+  tones: ReadonlyMap<string, number>;
+}) {
   const s = t.summary;
   return (
     <table className="member-rows">
@@ -152,7 +165,12 @@ export function MemberRows({ rows, currency }: { rows: readonly MemberSpend[]; c
       <tbody>
         {rows.map((row) => (
           <tr key={row.memberId}>
-            <th scope="row">{row.name}</th>
+            <th scope="row">
+              <span className="member-rows__name">
+                <MemberAvatar name={row.name} index={tones.get(row.memberId) ?? 0} size="row" />
+                {row.name}
+              </span>
+            </th>
             <td className="text-meta">{s.paid(formatAmount(row.paid, currency))}</td>
             <td className="member-rows__share">{formatAmount(row.share, currency)}</td>
           </tr>
