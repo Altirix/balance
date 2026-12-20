@@ -4,7 +4,13 @@ import { newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/form';
-import { draftFromSplit, evaluateSplit, newItemLine, newSplitDraft, parseAmountText } from '../src/features/expenses/split';
+import {
+  draftFromSplit,
+  evaluateSplit,
+  newItemLine,
+  newSplitDraft,
+  parseAmountText,
+} from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents, seedWithDan } from './expenses-support';

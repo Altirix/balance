@@ -22,7 +22,15 @@ import {
   RecurringCreatedPayload,
 } from '@balance/schema';
 import { amountToInputText } from '../components/money';
-import { type AmountError, draftFromSplit, evaluateSplit, newSplitDraft, parseAmountText, type SplitDraft, type SplitEvaluation } from './expenses/split';
+import {
+  type AmountError,
+  draftFromSplit,
+  evaluateSplit,
+  newSplitDraft,
+  parseAmountText,
+  type SplitDraft,
+  type SplitEvaluation,
+} from './expenses/split';
 import { type TitleError, titleErrorOf } from './expenses/form';
 import { buildEnvelope, type EventAuthor } from '../group/events';
 import { queueEvent, type Who } from '../group/queue';

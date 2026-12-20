@@ -3,7 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { newId, type ServiceSplit } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/form';
-import { chooseServiceMode, evaluateSplit, hasServiceCharge, newItemLine, newSplitDraft, restoreServiceSplit, serviceSplitProblem, type SplitDraft } from '../src/features/expenses/split';
+import {
+  chooseServiceMode,
+  evaluateSplit,
+  hasServiceCharge,
+  newItemLine,
+  newSplitDraft,
+  restoreServiceSplit,
+  serviceSplitProblem,
+  type SplitDraft,
+} from '../src/features/expenses/split';
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';

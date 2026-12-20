@@ -8,7 +8,42 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { Segments } from '../../components/Segments';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, currencySymbol } from '../../components/money';
-import { amountForRate, canAddFee, canAddGroup, type ChargeOf, chargeRows, type ChargeStep, type ChargeTyping, chooseServiceMember, chooseServiceMode, defaultServiceSplit, extraAmount, type ExtraField, type ExtraKey, type ExtraKind, type FeeDraft, feeKey, type ItemsDraft, itemsValue, rateForAmount, rateOf, removeFee, removeTaxLine, SERVICE_SPLIT_MODES, setFee, setTaxIncluded, startChargeTyping, taxBase, taxKey, type TaxLine, tickTaxItem, toAllItems, toSomeItems, typeTaxAmount, typeTaxRate } from '../../features/expenses/split';
+import {
+  amountForRate,
+  canAddFee,
+  canAddGroup,
+  type ChargeOf,
+  chargeRows,
+  type ChargeStep,
+  type ChargeTyping,
+  chooseServiceMember,
+  chooseServiceMode,
+  defaultServiceSplit,
+  extraAmount,
+  type ExtraField,
+  type ExtraKey,
+  type ExtraKind,
+  type FeeDraft,
+  feeKey,
+  type ItemsDraft,
+  itemsValue,
+  rateForAmount,
+  rateOf,
+  removeFee,
+  removeTaxLine,
+  SERVICE_SPLIT_MODES,
+  setFee,
+  setTaxIncluded,
+  startChargeTyping,
+  taxBase,
+  taxKey,
+  type TaxLine,
+  tickTaxItem,
+  toAllItems,
+  toSomeItems,
+  typeTaxAmount,
+  typeTaxRate,
+} from '../../features/expenses/split';
 import type { MemberOption } from '../../features/expenses/data';
 import { t } from '../../i18n';
 import '../../styles/items-extras.css';

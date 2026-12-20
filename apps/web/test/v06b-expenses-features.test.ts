@@ -1,5 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { addFee, addTaxGroup, ALL_TAX, amountForRate, chargeRows, feeKey, itemsAtLimit, type ItemsDraft, itemsValue, linePrice, optionalMinor, patchedLine, pickedExtra, pricesSum, rateForAmount, rowMark, rowToggles, setTaxIncluded, setTaxLine, startChargeTyping, taxKey, taxLines, tickTaxItem, tidiedFor, toggledItem, typeTaxAmount, typeTaxRate, withoutEmptyExtras } from '../src/features/expenses/split';
+import {
+  addFee,
+  addTaxGroup,
+  ALL_TAX,
+  amountForRate,
+  chargeRows,
+  feeKey,
+  itemsAtLimit,
+  type ItemsDraft,
+  itemsValue,
+  linePrice,
+  optionalMinor,
+  patchedLine,
+  pickedExtra,
+  pricesSum,
+  rateForAmount,
+  rowMark,
+  rowToggles,
+  setTaxIncluded,
+  setTaxLine,
+  startChargeTyping,
+  taxKey,
+  taxLines,
+  tickTaxItem,
+  tidiedFor,
+  toggledItem,
+  typeTaxAmount,
+  typeTaxRate,
+  withoutEmptyExtras,
+} from '../src/features/expenses/split';
 import { listAsk } from '../src/features/expenses/list';
 import { membersMatching } from '../src/components/form/AddToSplitSheet';
 import { saveFailureOf } from '../src/features/expenses/form';

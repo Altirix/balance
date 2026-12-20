@@ -4,7 +4,16 @@ import { AddRow, Card, Row, Rows } from '../../components/Card';
 import { CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
-import { countOf, type ItemLineDraft, presetOnLine, toggleAssignee, withCount, withoutPerson, withPeople, withPreset } from '../../features/expenses/split';
+import {
+  countOf,
+  type ItemLineDraft,
+  presetOnLine,
+  toggleAssignee,
+  withCount,
+  withoutPerson,
+  withPeople,
+  withPreset,
+} from '../../features/expenses/split';
 import type { MemberOption } from '../../features/expenses/data';
 import { presetLine } from '../../features/presets';
 import { t } from '../../i18n';

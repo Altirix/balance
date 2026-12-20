@@ -5,7 +5,14 @@ import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount } from '../../components/money';
-import { addFee, type ItemLineDraft, type ItemsDraft, lineAfterDelete, newItemLine, parseAmountText } from '../../features/expenses/split';
+import {
+  addFee,
+  type ItemLineDraft,
+  type ItemsDraft,
+  lineAfterDelete,
+  newItemLine,
+  parseAmountText,
+} from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';

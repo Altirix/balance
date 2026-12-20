@@ -11,7 +11,12 @@ import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
-import { inactiveOnDate, memberName, memberTones, useExpenseScreenContext } from '../../features/expenses/data';
+import {
+  inactiveOnDate,
+  memberName,
+  memberTones,
+  useExpenseScreenContext,
+} from '../../features/expenses/data';
 import { payerNamesOf } from '../../features/expenses/list';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
 import { dateInZone } from '../../group/events';

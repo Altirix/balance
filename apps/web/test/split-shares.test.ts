@@ -1,11 +1,7 @@
 import { computeShares } from '@balance/core';
 import { newId, type Split } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import {
-  EDITOR_METHODS,
-  draftFromSplit,
-  evaluateSplit,
-} from '../src/features/expenses/split';
+import { EDITOR_METHODS, draftFromSplit, evaluateSplit } from '../src/features/expenses/split';
 
 const ids = [newId(), newId(), newId()];
 

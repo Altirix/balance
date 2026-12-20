@@ -13,7 +13,12 @@ import {
   queryDocs,
   queryMatcher,
 } from '../src/features/expenses/query';
-import { type ExpenseRow, groupDays, mergeEntries, type PaymentRow } from '../src/features/expenses/list';
+import {
+  type ExpenseRow,
+  groupDays,
+  mergeEntries,
+  type PaymentRow,
+} from '../src/features/expenses/list';
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';

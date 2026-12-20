@@ -22,7 +22,12 @@ import { nameProblem } from '../../group/name-check';
 import { evaluatePayers, newPayersDraft, type PayersDraft, titleErrorOf } from '../expenses/form';
 import { t } from '../../i18n';
 import { amountToInputText } from '../../components/money';
-import { type AmountError, defaultServiceSplit, parseAmountText, serviceSplitProblem } from '../expenses/split';
+import {
+  type AmountError,
+  defaultServiceSplit,
+  parseAmountText,
+  serviceSplitProblem,
+} from '../expenses/split';
 
 /** A line is an item, or a discount line (a coupon). A discount is typed as a positive amount. */
 export type LineKind = 'item' | 'discount';

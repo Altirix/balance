@@ -14,7 +14,11 @@ import { useSubmit } from '../../components/useSubmit';
 import { useCategoryGroups } from '../../features/categories';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../components/money';
-import { type ExpenseScreenContext, selectableMembers, useExpenseScreenContext } from '../../features/expenses/data';
+import {
+  type ExpenseScreenContext,
+  selectableMembers,
+  useExpenseScreenContext,
+} from '../../features/expenses/data';
 import { newPayersDraft, payersCard } from '../../features/expenses/form';
 import { draftFromSplit } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';

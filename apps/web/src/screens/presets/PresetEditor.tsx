@@ -11,8 +11,20 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
-import { defaultParticipantIds, type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/data';
-import { addableMembers, draftFromSplit, evaluateSplit, newSplitDraft, selectMethod, type SplitDraft, splitPanel } from '../../features/expenses/split';
+import {
+  defaultParticipantIds,
+  type ExpenseScreenContext,
+  useExpenseScreenContext,
+} from '../../features/expenses/data';
+import {
+  addableMembers,
+  draftFromSplit,
+  evaluateSplit,
+  newSplitDraft,
+  selectMethod,
+  type SplitDraft,
+  splitPanel,
+} from '../../features/expenses/split';
 import {
   presetIssueMessage,
   presetNameProblem,

@@ -41,10 +41,7 @@ interface Day<R> {
 }
 
 /** `shown` (newest first) by day. No month heads: a day of another year says its year. */
-function byDay<R extends { date: string }>(
-  shown: readonly R[],
-  all: readonly R[],
-): Day<R>[] {
+function byDay<R extends { date: string }>(shown: readonly R[], all: readonly R[]): Day<R>[] {
   const ofDate = new Map<string, R[]>();
   for (const r of all) {
     const day = ofDate.get(r.date);

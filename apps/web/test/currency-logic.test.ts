@@ -9,7 +9,15 @@ import {
 import { ClientEvent, COMMON_CURRENCIES, CURRENCIES, newId } from '@balance/schema';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { diffLines, createdLines } from '../src/features/activity/lines';
-import { amountToInputText, COMMON_CHOICES, currencyName, currencyPrefix, formatAmount, formatWithBase, searchCurrencies } from '../src/components/money';
+import {
+  amountToInputText,
+  COMMON_CHOICES,
+  currencyName,
+  currencyPrefix,
+  formatAmount,
+  formatWithBase,
+  searchCurrencies,
+} from '../src/components/money';
 import { loadLastCurrency, saveLastCurrency } from '../src/features/currency/last';
 import {
   baseTotalOf,
@@ -19,7 +27,12 @@ import {
   shortRate,
   rateTextForCore,
 } from '../src/components/rate-text';
-import { buildExpensePayload, chooseDraftRate, newExpenseDraft, type ReadyRate } from '../src/features/expenses/form';
+import {
+  buildExpensePayload,
+  chooseDraftRate,
+  newExpenseDraft,
+  type ReadyRate,
+} from '../src/features/expenses/form';
 import { settlementEvent } from '../src/features/settlements/actions';
 import { en } from '../src/i18n/en';
 

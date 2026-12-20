@@ -2,7 +2,13 @@ import type { ReactNode } from 'react';
 import { AddRow } from '../../components/Card';
 import { ChevronRightIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
-import { hasExtras, itemCounts, type SplitDraft, type SplitEvaluation, unassignedCount } from '../../features/expenses/split';
+import {
+  hasExtras,
+  itemCounts,
+  type SplitDraft,
+  type SplitEvaluation,
+  unassignedCount,
+} from '../../features/expenses/split';
 import type { MemberOption } from '../../features/expenses/data';
 import { t } from '../../i18n';
 import '../../styles/items-card.css';

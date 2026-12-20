@@ -1,7 +1,12 @@
 import { computeShares } from '@balance/core';
 import { categoryById, ClientEvent, newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addExpense, defaultParticipantIds, deleteExpense, updateExpense } from '../src/features/expenses/data';
+import {
+  addExpense,
+  defaultParticipantIds,
+  deleteExpense,
+  updateExpense,
+} from '../src/features/expenses/data';
 import {
   buildExpensePayload,
   evaluateExpense,

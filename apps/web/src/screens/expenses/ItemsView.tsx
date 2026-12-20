@@ -7,7 +7,31 @@ import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { CheckIcon, PencilIcon } from '../../components/icons';
 import { amountToInputText, formatAmount } from '../../components/money';
-import { type AmountError, type ExtraKey, type ExtraKind, type ItemLineDraft, itemLineProblems, itemNumbers, itemsAtLimit, type ItemsDraft, itemsGap, type ItemsGap, type ItemsOpen, lineAfterDelete, linePrice, newItemLine, parseAmountText, patchedLine, pickedExtra, pricesSum, rowMark, rowToggles, type SplitEvaluation, tidiedFor, toggledItem } from '../../features/expenses/split';
+import {
+  type AmountError,
+  type ExtraKey,
+  type ExtraKind,
+  type ItemLineDraft,
+  itemLineProblems,
+  itemNumbers,
+  itemsAtLimit,
+  type ItemsDraft,
+  itemsGap,
+  type ItemsGap,
+  type ItemsOpen,
+  lineAfterDelete,
+  linePrice,
+  newItemLine,
+  parseAmountText,
+  patchedLine,
+  pickedExtra,
+  pricesSum,
+  rowMark,
+  rowToggles,
+  type SplitEvaluation,
+  tidiedFor,
+  toggledItem,
+} from '../../features/expenses/split';
 import { useWide } from '../../features/layout/wide';
 import type { MemberOption } from '../../features/expenses/data';
 import { loadLazyCopy, t } from '../../i18n';

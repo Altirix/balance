@@ -6,7 +6,17 @@ import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, currencySymbol, formatAmount } from '../../components/money';
-import { type ItemLineDraft, itemLineProblems, itemNumbers, MAX_QUANTITY, parseAmountText, withDiscount, withEach, withQuantity, withTotal } from '../../features/expenses/split';
+import {
+  type ItemLineDraft,
+  itemLineProblems,
+  itemNumbers,
+  MAX_QUANTITY,
+  parseAmountText,
+  withDiscount,
+  withEach,
+  withQuantity,
+  withTotal,
+} from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';

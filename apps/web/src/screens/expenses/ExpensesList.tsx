@@ -10,7 +10,20 @@ import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../components/money';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
-import { bringIntoView, countPayments, expenseList, groupDays, isPayment, listAsk, type ListDay, type ListEntry, listOnScreen, openRowId, sumOf, useListModel } from '../../features/expenses/list';
+import {
+  bringIntoView,
+  countPayments,
+  expenseList,
+  groupDays,
+  isPayment,
+  listAsk,
+  type ListDay,
+  type ListEntry,
+  listOnScreen,
+  openRowId,
+  sumOf,
+  useListModel,
+} from '../../features/expenses/list';
 import {
   noResultsText,
   parseSearch,

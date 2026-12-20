@@ -11,13 +11,28 @@ import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
 import { PayersCard } from '../../components/form/PayersCard';
-import { absentOn, addableMembers, splitCounts, type SplitDraft, splitFooter, type SplitFooter, splitPanel } from '../../features/expenses/split';
+import {
+  absentOn,
+  addableMembers,
+  splitCounts,
+  type SplitDraft,
+  splitFooter,
+  type SplitFooter,
+  splitPanel,
+} from '../../features/expenses/split';
 import { useCategoryGroups } from '../../features/categories';
 import { isSuggestedCategory } from '../../features/categories/history';
 import { currencySymbol, formatAmount } from '../../components/money';
 import type { PresetSplit } from '@balance/schema';
 import { SplitPanel } from '../../components/form/SplitPanel';
-import { type ExpenseDraft, type ExpenseForm as Form, parkForm, payerIdsOf, payersCard, type SaveFailure } from '../../features/expenses/form';
+import {
+  type ExpenseDraft,
+  type ExpenseForm as Form,
+  parkForm,
+  payerIdsOf,
+  payersCard,
+  type SaveFailure,
+} from '../../features/expenses/form';
 import {
   createPreset,
   presetIssueMessage,
@@ -27,7 +42,12 @@ import {
   presetSplitOf,
 } from '../../features/presets';
 import { PresetNotes } from '../presets/PresetNotes';
-import { type ExpenseScreenContext, memberName, membersForSplit, memberTones } from '../../features/expenses/data';
+import {
+  type ExpenseScreenContext,
+  memberName,
+  membersForSplit,
+  memberTones,
+} from '../../features/expenses/data';
 import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { formatShortDate, joinNames } from '../../group/format';
