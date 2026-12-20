@@ -4,7 +4,7 @@ import { StatusPage } from '../components/StatusPage';
 import { useGroupView, type GroupView } from '../features/settlements/group-view';
 import { t } from '../i18n';
 
-export interface Gone {
+interface Gone {
   title: string;
   body: string;
   back: { to: string; label: string };
