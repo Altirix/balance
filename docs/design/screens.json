@@ -49,7 +49,10 @@
         {
           "role": "heading",
           "level": 1,
-          "name": "/^YOUR GROUPS · \\d+$/"
+          "name": "Your groups"
+        },
+        {
+          "text": "/^On this device · \\d+$/"
         },
         {
           "role": "link",

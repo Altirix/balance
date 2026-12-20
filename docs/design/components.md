@@ -917,7 +917,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `GreetingHero`
 
-[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 2 files: screens/balances, screens/who-are-you.
+[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 3 files: screens/balances, screens/landing, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
