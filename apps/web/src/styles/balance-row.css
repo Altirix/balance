@@ -1,0 +1,66 @@
+/* A member's balance as a whole-row link (components/BalanceRow.tsx, board Main): avatar, name,
+   state, amount, chevron. The hover tint reaches 8px past the text on both sides. */
+.balance-row {
+  --row-reach: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 54px;
+  margin-inline: calc(-1 * var(--row-reach));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-row);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.balance-row:hover {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
+}
+
+li + li > .balance-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.balance-row__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.balance-row__state {
+  flex: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.balance-row__amount {
+  flex: none;
+  min-width: 92px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.balance-row[data-direction='owes'] .balance-row__amount {
+  color: var(--color-error);
+}
+
+.balance-row[data-direction='owed'] .balance-row__amount {
+  color: var(--color-success);
+}
+
+.balance-row[data-direction='settled'] .balance-row__amount,
+.balance-row .balance-row__chevron {
+  color: var(--color-text-muted);
+}
+
+.balance-row .balance-row__chevron {
+  width: 14px;
+  height: 14px;
+}

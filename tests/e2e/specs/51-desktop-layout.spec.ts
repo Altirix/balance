@@ -19,7 +19,7 @@ test('a new group on a wide window keeps its side cards inside the side column',
     const side = document.querySelector('.app-side');
     if (side === null) return ['no side column'];
     const edge = side.getBoundingClientRect().right;
-    return [...side.querySelectorAll('.card-section, .home-card')]
+    return [...side.querySelectorAll('section')]
       .filter((card) => card.getBoundingClientRect().right > edge + 0.5)
       .map((card) => card.id || card.className);
   });

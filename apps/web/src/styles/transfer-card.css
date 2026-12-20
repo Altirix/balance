@@ -1,0 +1,137 @@
+/* The soft accent card of transfers (components/TransferCard.tsx; boards Main, BalancesOwed,
+   BalancesSquare, PersonSeveral). */
+.transfers {
+  padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-card);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.transfers__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-0-5);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.transfers__title {
+  flex: 1;
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
+.transfers__total {
+  color: var(--color-text-muted);
+}
+
+/* A 24px target (WCAG 2.5.8): the head grows to 24 high for it. */
+.transfers__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 24px;
+  margin-left: var(--space-3);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.transfers__action:hover,
+.transfers__row:hover .transfers__route,
+.transfers__other:hover > .transfers__other-text {
+  text-decoration: underline;
+}
+
+.transfers__row,
+.transfers__other {
+  display: flex;
+  align-items: center;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.transfers__row {
+  gap: var(--space-3);
+  min-height: 52px;
+}
+
+.transfers__row + .transfers__row,
+.transfers__other {
+  border-top: 1px solid var(--color-accent-soft-border);
+}
+
+.transfers__route {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: break-word;
+}
+
+.transfers__amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.transfers__other {
+  gap: var(--space-2);
+  min-height: 40px;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.transfers__other-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.transfers__other svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+/* A round button at the end of a transfer (RoundGo): an accent chevron to pay, a quiet tick to
+   receive. The big one ends the single transfer card of a member (boards Person, PersonPaysYou). */
+.round-go {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.round-go[data-kind='receive'] {
+  border: 1px solid var(--color-accent-soft-border);
+  background: var(--color-surface);
+  color: var(--color-success);
+}
+
+.round-go svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+.round-go--big {
+  width: 36px;
+  height: 36px;
+}
+
+.round-go--big[data-kind='receive'] {
+  border-color: var(--color-chip-border);
+  color: var(--color-accent-text);
+}
+
+.round-go--big svg {
+  width: 20px;
+  height: 20px;
+}

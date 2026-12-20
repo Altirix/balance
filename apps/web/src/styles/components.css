@@ -298,6 +298,26 @@ a.app-brand:hover {
   background: transparent;
 }
 
+/* A screen's main actions in one row (components/MainActions.tsx, board Main): the phone's one
+   big action fills the row; on a wide window each keeps its own width. The icon keeps its own
+   stroke. */
+.main-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.main-actions > .button {
+  padding-inline: var(--space-5);
+}
+
+.main-actions--grow > :first-child {
+  flex: 1;
+}
+
+.main-actions .button > .icon {
+  stroke-width: 2;
+}
+
 /* Round 44px button that holds one icon. Its accessible name is an aria-label. */
 .icon-button {
   display: inline-flex;
@@ -334,6 +354,13 @@ a.app-brand:hover {
   flex: none;
   width: 24px;
   height: 24px;
+}
+
+/* The icon of a header button (components/HeaderButton.tsx), such as Share group link. */
+.icon-button__icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
 }
 
 /* The screen's bar in the header pill (components/HeaderSlot.tsx): back button, title in Maple
