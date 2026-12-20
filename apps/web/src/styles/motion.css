@@ -120,10 +120,9 @@
 }
 
 /*
- * Screens (app/router.tsx starts a view transition on each move and marks its direction on <html>
- * as data-nav). The content moves; the header and tab bar stay put.
- * Names are set only while a move runs: a named element is its own stacking context, which would
- * trap a sheet drawn inside the page under the tab bar.
+ * Screens (app/screen-move.ts starts a view transition on each move and marks its kind on <html>
+ * as data-nav). Names are set only while a move runs: a named element is its own stacking
+ * context, which would trap a sheet drawn inside the page under the tab bar.
  */
 :root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-main {
   view-transition-name: screen;
@@ -133,101 +132,18 @@
   view-transition-name: tab-bar;
 }
 
-::view-transition-group(*) {
-  animation-duration: var(--motion-screen);
-  animation-timing-function: var(--ease-out);
-}
-
-/*
- * The page does not stretch between its old and new height: each picture keeps its size, pinned
- * to the top, and the frame takes the new size at once.
- */
-::view-transition-group(screen),
-::view-transition-group(desk-page) {
-  animation: none;
-}
-
-::view-transition-old(screen),
-::view-transition-new(screen),
-::view-transition-old(desk-page),
-::view-transition-new(desk-page),
-::view-transition-old(side),
-::view-transition-new(side),
-::view-transition-old(desk-panel),
-::view-transition-new(desk-panel) {
-  height: auto;
-  object-fit: none;
-  object-position: left top;
-}
-
-/* Across (one tab to another) and a swap in place (a filter, a period): the old content fades
-   out, then the new fades in where it will stay. The two never show at once and nothing moves. */
-::view-transition-old(screen),
-:root:is([data-nav='across'], [data-nav='swap'])::view-transition-old(desk-page) {
-  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
-}
-
-::view-transition-new(screen),
-:root:is([data-nav='across'], [data-nav='swap'])::view-transition-new(desk-page) {
-  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
-}
-
 /* The periods of a swap stay where they are while what is under them changes (the Activity
    filters do the same, activity.css). */
 :root[data-nav='swap'] .period-control {
   view-transition-name: swap-controls;
 }
 
-/* Into a group from the start page, or back out: the two pages share no parts, so the whole page
-   fades out, then the new one fades in. */
-:root[data-nav='page']::view-transition-old(root) {
-  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
-}
-
-:root[data-nav='page']::view-transition-new(root) {
-  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
-}
-
-/* Deeper (a list to a detail): the new screen comes in from the right. */
-:root[data-nav='forward']::view-transition-new(screen) {
-  animation-name: motion-in-from-right;
-}
-
-:root[data-nav='forward']::view-transition-old(screen) {
-  animation-name: motion-out-to-left;
-}
-
-:root[data-nav='back']::view-transition-new(screen) {
-  animation-name: motion-in-from-left;
-}
-
-:root[data-nav='back']::view-transition-old(screen) {
-  animation-name: motion-out-to-right;
-}
-
-/* A new pick on a wide window changes only the side column: its old content fades out, then the
-   new fades in; the list beside it stays. */
+/* A new pick on a wide window changes only the side column. */
 :root[data-nav='side'] .app-side {
   view-transition-name: side;
 }
 
-::view-transition-group(side) {
-  animation: none;
-}
-
-::view-transition-old(side) {
-  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
-}
-
-::view-transition-new(side) {
-  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
-}
-
-/*
- * Wide window: a panel (features/layout/panels.ts) slides in beside the page it opened from, and
- * the page under it stays still (the same picture on both sides). Moving between two panels
- * cross-fades.
- */
+/* Wide window: the page, and the panel beside it (app/panels.ts). */
 :root[data-nav]:not([data-nav='page'], [data-nav='side']) .app-desk__main {
   view-transition-name: desk-page;
 }
@@ -236,71 +152,120 @@
   view-transition-name: desk-panel;
 }
 
-/* The page beside a panel that opens or closes takes its new width at once: its old and new
-   pictures never show together, which would double every line that moved. */
-:root:is([data-nav='forward'], [data-nav='back'])::view-transition-old(desk-page) {
+/*
+ * Every move, whatever the screen, runs in the same three steps, one after the other:
+ *
+ *   1. leave: what goes away fades out where it was (--nav-leave);
+ *   2. move:  what stays slides to its new place, once nothing that leaves still shows
+ *             (--nav-shift, only when something that stays moved);
+ *   3. enter: what comes fades in where it will stay, once everything has moved.
+ *
+ * So two pictures never show over each other, and nothing moves under a part that is still on
+ * its way out. app/screen-move.ts marks what it measured: data-nav-stays when the page shows
+ * the same after the move (a panel opens, closes or changes beside it), data-nav-shift when
+ * that page moved, and data-nav-adds when only something comes (a panel opens): then there is
+ * nothing to wait for in step 1.
+ */
+:root[data-nav] {
+  --nav-leave: var(--motion-quick);
+  --nav-shift: var(--motion-none);
+  --nav-enter: calc(var(--nav-leave) + var(--nav-shift));
+  /* Deeper comes in from the right, back from the left; the rest only fades. */
+  --nav-out-x: 0px;
+  --nav-in-x: 0px;
+}
+
+:root[data-nav='forward'] {
+  --nav-out-x: calc(var(--screen-shift) * -0.5);
+  --nav-in-x: var(--screen-shift);
+}
+
+:root[data-nav='back'] {
+  --nav-out-x: calc(var(--screen-shift) * 0.5);
+  --nav-in-x: calc(var(--screen-shift) * -1);
+}
+
+:root[data-nav][data-nav-adds],
+:root[data-nav='theme'] {
+  --nav-leave: var(--motion-none);
+}
+
+:root[data-nav][data-nav-shift] {
+  --nav-shift: var(--motion-screen);
+}
+
+/* Each part holds its old place and size through step 1, then moves in step 2. A part whose
+   pictures are not the same (step 1 and 3) is not seen moving: it is empty while it does. */
+::view-transition-group(*) {
+  animation-delay: var(--nav-leave);
+  animation-duration: var(--nav-shift);
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+/* A picture keeps its own size, pinned to the top left: it never stretches between the old and
+   the new height. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: auto;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(*) {
+  animation: motion-leave var(--nav-leave) var(--ease-in) both;
+}
+
+::view-transition-new(*) {
+  animation: motion-enter var(--motion-screen) var(--ease-out) var(--nav-enter) both;
+}
+
+/*
+ * The parts that stay (the same before and after): the tab bar, the controls over a swapped
+ * list, the page when it shows the same, and the rest of the page around the named parts. They show their new picture all through, and only move (step 2).
+ */
+:root:not([data-nav='theme'], [data-nav='page'])::view-transition-old(root),
+:root:not([data-nav='theme'])::view-transition-old(tab-bar),
+:root:not([data-nav='theme'])::view-transition-old(swap-controls),
+:root[data-nav-stays]::view-transition-old(desk-page) {
   display: none;
 }
 
-:root:is([data-nav='forward'], [data-nav='back'])::view-transition-new(desk-page),
-:root[data-nav='across']:has(.desk-panel)::view-transition-new(desk-page),
-::view-transition-group(desk-panel) {
+:root:not([data-nav='theme'], [data-nav='page'])::view-transition-new(root),
+:root:not([data-nav='theme'])::view-transition-new(tab-bar),
+:root:not([data-nav='theme'])::view-transition-new(swap-controls),
+:root[data-nav-stays]::view-transition-new(desk-page) {
   animation: none;
 }
 
-/* From one panel to another (New expense to Scan): the page beside stays still, and the panel's
-   old content fades out before the new fades in, without stretching between their sizes. */
-:root[data-nav='across']:has(.desk-panel)::view-transition-old(desk-page) {
-  display: none;
+/* A part that is there on one side only (the tab bar under a detail, a panel) goes in step 1 or
+   comes in step 3 like any other, even when it is one that stays. */
+:root[data-nav]::view-transition-old(*):only-child {
+  display: block;
+  animation: motion-leave var(--nav-leave) var(--ease-in) both;
 }
 
-::view-transition-old(desk-panel) {
-  animation: motion-fade-out var(--motion-quick) var(--ease-in) both;
+:root[data-nav]::view-transition-new(*):only-child {
+  animation: motion-enter var(--motion-screen) var(--ease-out) var(--nav-enter) both;
 }
 
-::view-transition-new(desk-panel) {
-  animation: motion-fade var(--motion-screen) var(--ease-out) var(--motion-quick) both;
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+    transform: translateX(var(--nav-out-x));
+  }
 }
 
-::view-transition-new(desk-panel):only-child {
-  animation: motion-in-from-right var(--motion-screen) var(--ease-out) both;
-}
-
-::view-transition-old(desk-panel):only-child {
-  animation: motion-out-to-right var(--motion-screen) var(--ease-in) both;
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--nav-in-x));
+  }
 }
 
 @keyframes motion-fade-out {
   to {
     opacity: 0;
-  }
-}
-
-@keyframes motion-in-from-right {
-  from {
-    opacity: 0;
-    transform: translateX(var(--screen-shift));
-  }
-}
-
-@keyframes motion-out-to-left {
-  to {
-    opacity: 0;
-    transform: translateX(calc(var(--screen-shift) * -0.5));
-  }
-}
-
-@keyframes motion-in-from-left {
-  from {
-    opacity: 0;
-    transform: translateX(calc(var(--screen-shift) * -1));
-  }
-}
-
-@keyframes motion-out-to-right {
-  to {
-    opacity: 0;
-    transform: translateX(calc(var(--screen-shift) * 0.5));
   }
 }
 

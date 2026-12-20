@@ -283,6 +283,7 @@
 
   /* Motion (styles/motion.css). Short and quiet: a press answers at once, a screen settles in
      under a quarter second. Every transition and animation reads these, never a raw time. */
+  --motion-none: 0s;
   --motion-press: 90ms;
   --motion-quick: 150ms;
   --motion-screen: 220ms;
