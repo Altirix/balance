@@ -3490,6 +3490,7 @@
         "light": "AccountShowCode",
         "dark": "AccountShowCodeDark"
       },
+      "mask": [".qr-code"],
       "elements": [
         {
           "role": "heading",
@@ -3574,6 +3575,7 @@
         "light": "AccountDeviceCode",
         "dark": "AccountDeviceCodeDark"
       },
+      "mask": [".qr-code"],
       "elements": [
         {
           "role": "heading",
