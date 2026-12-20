@@ -165,6 +165,15 @@ describe('photos in the add expense form', () => {
   });
 });
 
+/**
+ * The zoomable picture of the Photos sheet. A plain picture with the same name shows while the
+ * zoom's code loads, so wait for the zoom itself.
+ */
+async function findZoomPicture(sheet: HTMLElement, name: string): Promise<HTMLElement> {
+  const zoom = await within(sheet).findByTestId('photo-zoom');
+  return within(zoom).getByRole('img', { name });
+}
+
 describe('photos on the expense detail', () => {
   it('adds a photo with a greyed "+" tile, last in the thumbnail row, and the actions on the expense come after', async () => {
     const expenseId = await pendingExpense(g);
@@ -230,7 +239,7 @@ describe('photos on the expense detail', () => {
     await userEvent.click(thumb);
     const dialog = await screen.findByRole('dialog', { name: a.section.title });
     // The sheet reads the stored photo itself, so the picture comes a moment after the dialog.
-    const picture = await within(dialog).findByRole('img', { name: a.viewer.alt });
+    const picture = await findZoomPicture(dialog, a.viewer.alt);
     expect(picture.querySelector('image')?.getAttribute('href')).toMatch(/^blob:/);
     // The × is for screen readers only (the sheet closes by its backdrop or a swipe).
     expect(within(dialog).getByRole('button', { name: en.common.done })).toHaveFocus();
@@ -312,9 +321,9 @@ describe('photos on the expense detail', () => {
     renderAt(`/expenses/${expenseId}`);
     await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    // The counter shows before the page is drawn, and the plain picture before the zoom's code
-    // loads: wait for the zoom itself.
-    const zoomBox = await within(sheet).findByTestId('photo-zoom');
+    // The counter shows before the page is drawn: wait for the picture itself.
+    await findZoomPicture(sheet, a.pdf.alt(1, 3));
+    const zoomBox = within(sheet).getByTestId('photo-zoom');
     // jsdom has no PointerEvent: one with the finger's type and place.
     class FingerEvent extends MouseEvent {
       readonly pointerType = 'touch';
@@ -330,7 +339,7 @@ describe('photos on the expense detail', () => {
     expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
 
     // The wheel zooms in place; the page is then drawn again, sharper, over the sheet's drawing.
-    const first = await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) });
+    const first = await findZoomPicture(sheet, a.pdf.alt(1, 3));
     const box = within(sheet).getByTestId('photo-zoom');
     const fitted = first.getAttribute('viewBox');
     fireEvent.wheel(box, { deltaY: -300 });
