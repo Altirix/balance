@@ -1,9 +1,8 @@
 import { formatDayShort } from '../../group/format';
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProjectionState, Summary as SummaryResult, SummaryRange } from '@balance/core';
-import { useGroupState } from '../../features/expenses/data';
+import { useGroupView } from '../../features/settlements/group-view';
 import { formatAmount } from '../../components/money';
-import { todayOf } from '../../group/events';
 import {
   budgetScopeOf,
   categoryRows,
@@ -21,7 +20,6 @@ import {
   type SummaryView,
   summaryOf,
 } from '../../features/summary';
-import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ScreenBar, Side } from '../../components/HeaderSlot';
 import { useLocation } from '../../app/router';
@@ -56,9 +54,8 @@ type End = 'from' | 'to';
  * Computed on the device.
  */
 export function Summary() {
-  const session = useGroupSession();
-  const groupId = session.status === 'ready' ? session.group.group_id : undefined;
-  const state = useGroupState(groupId);
+  const g = useGroupView();
+  const state = g?.state;
   const s = t.summary;
   // Another screen may open a view on top of this month (the By day card on wide Balances).
   const asked = askedView(useLocation().state);
@@ -68,7 +65,7 @@ export function Summary() {
   const base = trail[0] ?? START;
   const view = trail[trail.length - 1] ?? START;
   const opened = trail.length > 1;
-  const today = state ? todayOf(state) : '';
+  const today = g?.today ?? '';
   const wide = useWide();
 
   const range = rangeOfView(view, today);
@@ -123,10 +120,7 @@ export function Summary() {
       {result?.count === 0 ? <NothingInRange preset={preset} onPick={pick} /> : null}
 
       {state && result && result.count > 0 ? (
-        <Report
-          {...{ state, result, view, range, today, open }}
-          memberId={session.status === 'ready' ? session.memberId : ''}
-        />
+        <Report {...{ state, result, view, range, today, open }} memberId={g?.memberId ?? ''} />
       ) : null}
     </section>
   );
@@ -161,7 +155,7 @@ function NothingInRange({
 }
 
 interface ReportProps {
-  state: NonNullable<ReturnType<typeof useGroupState>>;
+  state: ProjectionState;
   result: SummaryResult;
   view: SummaryView;
   range: SummaryRange;

@@ -791,7 +791,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances (2), screens/categories (3), screens/create-group (2), screens/expenses (4), screens/import (2), screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (4), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -824,7 +824,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 <a id="part-empty"></a>
 
-A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look="done" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).
+A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found, a record of the route that is gone: NotFound in screens/RecordPage.tsx) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look="done" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).
 
 Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.status-page`.
 
@@ -849,7 +849,7 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.st
 
 ### `StatusPage`
 
-[components/StatusPage.tsx](../../apps/web/src/components/StatusPage.tsx). 2 files: screens/index.tsx, screens/settings.
+[components/StatusPage.tsx](../../apps/web/src/components/StatusPage.tsx). 2 files: screens/RecordPage.tsx, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -876,7 +876,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 43 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (3), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 41 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |

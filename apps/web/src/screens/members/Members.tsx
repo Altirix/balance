@@ -51,7 +51,6 @@ import {
 import { shareGroup } from '../../features/security';
 import type { GroupRow } from '../../db/store';
 import { formatShortDate, joinNames } from '../../group/format';
-import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ClaimBanner } from '../account/ClaimBanner';
 import { MemberDetail } from './MemberDetail';
@@ -72,7 +71,6 @@ const m = t.members;
 /** Members screen (F06, board Members): the roster, add, and each member's own screen. */
 export function Members() {
   const ctx = useGroupView();
-  const session = useGroupSession();
   const [view, setView] = useState<View>({ kind: 'list' });
   const toast = useToast();
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,13 +79,13 @@ export function Members() {
     if (message === null) toast.clear();
     else toast.show(message);
   };
-  const links = useMemberLinks(session.status === 'ready' ? session.group : null);
+  const links = useMemberLinks(ctx?.group ?? null);
   const accounts = useAccountsAvailable();
 
-  if (ctx === null || session.status !== 'ready') {
+  if (ctx === null) {
     return <LoadingScreen title={t.common.members} text={m.loading} />;
   }
-  const { group } = session;
+  const { group } = ctx;
   const member = view.kind === 'list' ? undefined : ctx.state.members[view.id];
   const toList = (message: string) => {
     say(message);
