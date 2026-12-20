@@ -54,9 +54,10 @@ export function usePaymentForm({
   const [typed, setTyped] = useState<string | null>(null);
   const [manual, setManual] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
-  // "Pay more than owed?" is asked once, before an overpayment saves; any change answers "not this".
-  const [confirming, setConfirming] = useState(false);
-  const unconfirm = () => setConfirming(false);
+  // "Pay more than owed?" is a step before an overpayment saves; any change answers "not this".
+  const [step, setStep] = useState<'form' | 'confirming'>('form');
+  const confirming = step === 'confirming';
+  const unconfirm = () => setStep('form');
 
   const text = typed ?? followed(currency);
   const amount = readAmount(text, currency);
@@ -95,7 +96,7 @@ export function usePaymentForm({
     if (amount.minor === null || samePair) return `${id}-amount`;
     if (rateBlocked || baseMinor === null || baseMinor <= 0) return `${id}-rate-own`;
     if (preview?.over && !confirming) {
-      setConfirming(true);
+      setStep('confirming');
       return null;
     }
     return payment(amount.minor, baseMinor);

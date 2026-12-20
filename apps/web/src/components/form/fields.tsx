@@ -88,7 +88,6 @@ export function MoneyField(props: MoneyFieldProps) {
   );
 }
 
-
 interface SwitchRowProps {
   id: string;
   label: string;

@@ -45,7 +45,7 @@ export function amountMessage(error: AmountError, digits: number, currency: stri
  * The message of an amount field as it shows now: an empty field only after a save, a bad
  * amount already while typing. Null when the amount is fine or not shown yet.
  */
-export function shownAmountMessage(
+function shownAmountMessage(
   issue: { error: AmountError; digits: number } | null,
   text: string,
   attempted: boolean,
@@ -56,7 +56,7 @@ export function shownAmountMessage(
   return shown ? amountMessage(issue.error, issue.digits, currency) : null;
 }
 
-export function titleMessage(error: TitleError): string {
+function titleMessage(error: TitleError): string {
   if (error === 'title') return f.title;
   return error === 'titleChars' ? f.titleChars : f.titleLong(MAX_TITLE_LENGTH);
 }
