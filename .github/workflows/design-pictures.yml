@@ -5,7 +5,7 @@ name: Design pictures
 # parts (`pnpm design:parts`) and the boards drawn from docs/design/canvas (`pnpm design:boards`).
 # When a picture changed, it opens a pull request into main with the new ones, and always uploads
 # them as the `design-pictures` artifact for review. Run it by hand (Actions, Design pictures, Run
-# workflow); the Release workflow runs it after a release. A pull request opened with this
+# workflow); the Release workflow runs it beside its checks. A pull request opened with this
 # workflow's token starts no check run, and main requires checks: close and reopen it once to
 # start them (claude/reviews/required-checks.md). Developer guide, section 11.
 
@@ -89,7 +89,14 @@ jobs:
           git switch -c "$branch"
           git add docs/design
           git commit -m "$title"
-          git push origin "$branch"
+          # The release runs this beside its checks, so a failed release run again with the same
+          # version takes the pictures again: the branch is replaced and its open pull request kept.
+          git push --force origin "$branch"
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$branch" --jq '.[0].html_url // empty')
+          if [ -n "$open" ]; then
+            echo "Pictures pull request (updated): $open" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh api "repos/$GITHUB_REPOSITORY/pulls" \
             -f title="$title" \
             -f head="$branch" -f base=main -F draft="$FAILED" \
