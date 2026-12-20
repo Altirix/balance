@@ -85,10 +85,9 @@ test('a photo added with an expense reaches the other phone, with no metadata an
   await bThumb.click();
   const dialog = b.page.getByRole('dialog', { name: 'Photo' });
   await expect(dialog).toBeVisible();
-  // The full photo is drawn in the magnifier's SVG: its picture decodes.
-  const full = dialog
-    .getByRole('group', { name: 'Photo of the receipt or expense' })
-    .locator('image');
+  // The full photo is drawn in an SVG that zooms in place: its picture decodes.
+  const picture = dialog.getByRole('img', { name: 'Photo of the receipt or expense' });
+  const full = picture.locator('image');
   await expect
     .poll(() =>
       full.evaluate(async (el) => {
@@ -100,6 +99,11 @@ test('a photo added with an expense reaches the other phone, with no metadata an
       }),
     )
     .toBe(true);
+  // The mouse wheel zooms in about the pointer, in the sheet itself.
+  const fitted = await picture.getAttribute('viewBox');
+  await picture.hover();
+  await b.page.mouse.wheel(0, -300);
+  await expect(picture).not.toHaveAttribute('viewBox', fitted ?? '');
   await b.page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(bThumb).toBeFocused();

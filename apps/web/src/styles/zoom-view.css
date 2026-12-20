@@ -1,5 +1,5 @@
 /*
- * A photo or PDF page full screen (screens/attachments/ZoomView): a rounded panel in the theme's
+ * The receipt viewer full screen (screens/receipt-pictures/ReceiptViewer): a rounded panel in the theme's
  * colours over the dimmed page, the picture on the sunken colour, the controls (shared secondary buttons) centred below.
  */
 .zoom-view {
@@ -56,10 +56,6 @@
 .zoom-view__body:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-
-.magnifier.zoom-view__svg {
-  height: 100%;
 }
 
 .zoom-view__status {

@@ -42,7 +42,7 @@ const TOUCH_LENS_PX = { width: 340, height: 170 };
 const THUMB_GAP_PX = 64;
 
 /** How long a finger rests, in ms, before the lens shows (a quick swipe still turns or pans). */
-export const TOUCH_HOLD_MS = 300;
+const TOUCH_HOLD_MS = 300;
 
 /** How far a finger may move, in CSS pixels, while it waits for the lens. */
 const TOUCH_SLOP_PX = 10;

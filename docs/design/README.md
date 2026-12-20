@@ -60,7 +60,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Activity](#activity) (5)
 - [Summary](#summary) (7)
 - [Payment](#payment) (3)
-- [Expense](#expense) (9)
+- [Expense](#expense) (8)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
@@ -1180,16 +1180,6 @@ Route `/expenses/:expenseId` · the Photos sheet on a bill PDF: Page 1 of 3, Dow
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>3.8%<br>accepted 22%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>5.5%<br>accepted 52%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
-</table>
-
-### expense-photos-zoom
-
-Route `/expenses/:expenseId` · Enlarge on the bill PDF: the page full screen to zoom, Page 1 of 3
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosZoom.png" width="320" alt="Board ExpensePhotosZoom"></td><td><img src="app/light/mobile/expense-photos-zoom.webp" width="320" alt="App, expense-photos-zoom, light"></td><td>0.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosZoomDark.png" width="320" alt="Board ExpensePhotosZoomDark"></td><td><img src="app/dark/mobile/expense-photos-zoom.webp" width="320" alt="App, expense-photos-zoom, dark"></td><td>0.5%</td></tr>
 </table>
 
 ### expense-photos-desktop
