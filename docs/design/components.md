@@ -42,6 +42,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Whole-row link](#part-reach-row)
 - [Page with a foot note](#part-foot-page)
 - [Sheet pill buttons](#part-pill-actions)
+- [Check mark](#part-check-mark)
 
 ## Card and section label
 
@@ -142,7 +143,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `OpenRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/import, screens/members, screens/pay, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/expenses, screens/import, screens/members, screens/pay, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -152,6 +153,8 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `onClick?` | `() => void` |  |
 | `disabled?` | `boolean` |  |
 | `aside?` | `ReactNode` | Shown before the ›, such as small pictures. |
+| `value?` | `ReactNode` | Shown in place of the ›: the amount of a row that opens in place (a receipt's charges). |
+| `expanded?` | `boolean` | A button row that opens in place: false while it is closed (aria-expanded). |
 
 ### `LinkRow`
 
@@ -330,7 +333,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on. Segments look="pills" is the filter row over a list (board Activity: All / Mine / Edits): separate outlined pills that scroll, the chosen one dark.
 
-Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods`, `.segments--scroll`, `.segments--pills`, `.period-control`.
+Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods`, `.segments--scroll`, `.segments--pills`, `.segments--large`, `.period-control`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/tabs.light.webp" width="300" alt="Tabs and Segments, light"></td><td><img src="parts/tabs.dark.webp" width="300" alt="Tabs and Segments, dark"></td></tr></table>
@@ -357,7 +360,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 5 files: components, screens/activity, screens/expenses, screens/receipt-pictures, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 6 files: components, screens/activity, screens/expenses (2), screens/receipt-pictures, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -367,7 +370,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 | `name` | `(option: T) => string` |  |
 | `disabled?` | `(option: T) => boolean` |  |
 | `scroll?` | `boolean` | Lets a long row (five periods) scroll sideways instead of squeezing. |
-| `look?` | `'pills'` | `pills`: separate outlined pills, the chosen one dark (board Activity: All / Mine / Edits), for a filter over a list rather than a choice in a form. |
+| `look?` | `'pills' \| 'large'` | `pills`: separate outlined pills, the chosen one dark (board Activity: All / Mine / Edits), for a filter over a list rather than a choice in a form. `large`: taller segments in the body's sans type, the chosen one bold (the Date sheet's Day / Range / Before / After). |
 | `className?` | `string` | A class for where the screen places the row, such as `period-control`. |
 | `onChange` | `(option: T) => void` |  |
 
@@ -914,14 +917,13 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `GreetingHero`
 
-[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 1 files: screens/balances.
+[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 2 files: screens/balances, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
-| `meta` | `string` | The mono caps line on top: people, currency, since when. |
-| `greeting` | `string` | "Hi, ", before the name. |
-| `name` | `string` | The member's name, in the accent. |
-| `children` | `ReactNode` | The amount under the greeting, an `AmountHero`. |
+| `meta` | `string \| null` | The mono caps line on top (people, currency, since when); null for none. |
+| `title` | `ReactNode` | The screen's h1; an `<em>` in it shows in the accent ("Hi, <em>Ana</em>"). |
+| `children?` | `ReactNode` | What follows the title: an `AmountHero`, or a `GreetingHint`. |
 
 **Variants** (part of the design):
 
@@ -988,7 +990,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `BottomSheet`
 
-[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 19 files: app, components (5), screens/activity, screens/balances, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 18 files: app, components (5), screens/activity, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1009,23 +1011,27 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 9 files: screens/account, screens/balances, screens/expenses, screens/export, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 10 files: screens/account, screens/balances (2), screens/expenses, screens/export, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `title` | `string` |  |
 | `closeLabel` | `string` |  |
 | `name?` | `string` | What the step is about, in a card: a name, a line under it, and an amount on the right. |
+| `mono?` | `boolean` | The name in mono, as a code or a pair ("Ana → Ben"). |
 | `meta?` | `string` |  |
 | `amount?` | `string` |  |
 | `children` | `ReactNode` | What happens, and what stays. |
 | `yes` | `string` |  |
 | `yesIcon?` | `ReactNode` |  |
+| `tone?` | `'danger' \| 'primary'` | `danger` (default): the red button of a step that removes; `primary`: a step that goes on. |
 | `ready?` | `boolean` | False keeps the red button off, for example until the group name is typed. |
-| `failed` | `string` | Shown when `onYes` throws; the sheet stays open. |
-| `onYes` | `() => Promise<void>` |  |
+| `busy?` | `boolean` | The caller's own save is running (its form owns the busy state). |
+| `failed?` | `string` | Shown when `onYes` throws; the sheet stays open. Left out when the caller shows failures. |
+| `onYes` | `() => void \| Promise<void>` |  |
 | `onClose` | `() => void` |  |
 | `returnRef?` | `RefObject<HTMLElement \| null>` |  |
+| `portal?` | `boolean` | True when the sheet must leave the page for document.body (a sheet inside a form). |
 
 ## Sheet button row
 
@@ -1219,7 +1225,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 4 files: screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 10 files: components, screens/expenses (2), screens/members, screens/pay, screens/receipt-assign (3), screens/scan (2).
 
 ## Whole-row link
 
@@ -1233,6 +1239,10 @@ Canvas board: **Main** (page "Shared parts"). Classes: `.reach-row`.
 <tr><td><img src="parts/reach-row.light.webp" width="300" alt="Whole-row link, light"></td><td><img src="parts/reach-row.dark.webp" width="300" alt="Whole-row link, dark"></td></tr></table>
 
 No component yet: screens write the classes above by hand.
+
+**Variants** (part of the design):
+
+- `styles/split-card.css` `.reach-row`: In a card the row's press tint reaches the card's edges and takes its corners where the row meets them.
 
 ## Page with a foot note
 
@@ -1278,9 +1288,28 @@ Canvas board: **CategoryBudget** (page "Shared parts"). Classes: `.pill-actions`
 
 ### `PillActions`
 
-[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 2 files: screens/categories (2).
+[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 4 files: components, screens/categories (2), screens/expenses.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `main` | `PillAction` | The main action, filling the rest of the row. |
 | `way?` | `PillAction \| null` | The way out or a second step, at its own width before the main action (Clear, Remove, Keep it). |
+
+## Check mark
+
+<a id="part-check-mark"></a>
+
+The mark before a check's result: ✓ when it passes, ✗ when it fails, • when there is nothing to check (the compare view's readings, the totals mark on the Scanned receipt, Check the bill, the import preview's matches). aria-hidden, in its line's colour; the line says the state in words. A warning with no passing state (Readers differ, Totals differ) keeps its own "!".
+
+Canvas board: **BillCheck** (page "Shared parts"). Classes: `.check-mark`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/check-mark.light.webp" width="300" alt="Check mark, light"></td><td><img src="parts/check-mark.dark.webp" width="300" alt="Check mark, dark"></td></tr></table>
+
+### `CheckMark`
+
+[components/CheckMark.tsx](../../apps/web/src/components/CheckMark.tsx). 4 files: screens/expenses, screens/import, screens/scan (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `state` | `CheckState` |  |
