@@ -64,7 +64,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 39 files: components (4), screens/account (4), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members (2), screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 38 files: components (4), screens/account (4), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`.
 
 ### `List`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/account, screens/balances (3), screens/members, screens/presets.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/account, screens/balances (3), screens/members, screens/pay, screens/presets.
 
 ### `PlainRows`
 
