@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  clockOf,
   daysBetween,
   formatDateLong,
   formatDateTime,
@@ -21,13 +22,13 @@ describe('calendar dates', () => {
     ['the month after December', shiftMonth('2026-12', 1), '2027-01'],
     ['the month before January', shiftMonth('2026-01', -1), '2025-12'],
     ['the day before 1 March', addDays('2026-03-01', -1), '2026-02-28'],
+    ['the days from 2 to 10 June', daysBetween('2026-06-02', '2026-06-10'), 8],
+    ['the days from 11 to 10 June, backwards', daysBetween('2026-06-11', '2026-06-10'), -1],
+    ['a 24-hour clock with two digits', clockOf('2025-01-01T00:07:00.000Z', 'UTC'), '00:07'],
+    ['no clock for a timestamp that does not read', clockOf('not a time', 'UTC'), ''],
+    ['no date and time for a timestamp that does not read', formatDateTime('not a time'), ''],
   ])('writes %s', (_, got, want) => {
     expect(got).toBe(want);
-  });
-
-  it('counts whole days from one date to another, negative backwards', () => {
-    expect(daysBetween('2026-06-02', '2026-06-10')).toBe(8);
-    expect(daysBetween('2026-06-11', '2026-06-10')).toBe(-1);
   });
 });
 
@@ -63,9 +64,5 @@ describe('date and time of an instant', () => {
     const text = formatDateTime('2026-12-07T12:00:00Z');
 
     expect(text).toMatch(/^7 Dec 2026, \d\d:\d\d$/);
-  });
-
-  it('gives nothing for a timestamp that does not read', () => {
-    expect(formatDateTime('not a time')).toBe('');
   });
 });

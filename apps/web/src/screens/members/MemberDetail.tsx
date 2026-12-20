@@ -424,7 +424,7 @@ const ACTIONS: Record<
 const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/cancel'];
 
 /** What a running reset says: the votes or the wait, and when it ends. */
-export function resetLines(reset: MemberResetInfo, me: string | null): string[] {
+function resetLines(reset: MemberResetInfo, me: string | null): string[] {
   const due = reset.due_at;
   const dueText = due === null ? undefined : formatDateTime(due);
   const progress =

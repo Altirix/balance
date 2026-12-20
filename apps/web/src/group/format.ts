@@ -7,7 +7,7 @@
 const LOCALE = 'en-GB';
 
 /** UTC midnight of a `YYYY-MM-DD` date, or of the first day of a `YYYY-MM` month; NaN if neither. */
-export const calendarTime = (date: string) =>
+const calendarTime = (date: string) =>
   Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
 
 const DAY_MS = 86_400_000;
