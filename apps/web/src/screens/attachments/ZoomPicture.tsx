@@ -3,7 +3,7 @@ import { clampView, fitView, ZOOM_STEP } from '../../features/receipt-pictures/v
 import { usePanZoom } from '../receipt-pictures/useViewer';
 
 /** Width of the picture in its own units, so a sharper drawing of the same page keeps the zoom. */
-export const ZOOM_UNITS = 1000;
+const ZOOM_UNITS = 1000;
 
 interface Props {
   url: string;
@@ -11,8 +11,11 @@ interface Props {
   width: number;
   height: number;
   alt: string;
-  /** Drawn over the picture while zoomed in, such as a sharper drawing of a PDF page. */
-  sharper?: ReactNode;
+  /**
+   * Drawn over the picture while zoomed in, such as a sharper drawing of a PDF page, given the
+   * picture's box in the SVG's units.
+   */
+  sharper?: (box: { width: number; height: number }) => ReactNode;
 }
 
 /**
@@ -69,7 +72,7 @@ export function ZoomPicture(props: Props) {
           height={content.height}
           preserveAspectRatio="none"
         />
-        {fitted ? null : props.sharper}
+        {fitted ? null : props.sharper?.(content)}
       </svg>
     </div>
   );

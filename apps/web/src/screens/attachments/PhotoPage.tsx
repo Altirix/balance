@@ -1,7 +1,8 @@
 import { Notice } from '../../components/Notice';
 import { t } from '../../i18n';
 import { PDF_ZOOM_SIZE } from '../../features/attachments/pdf-view';
-import { ZOOM_UNITS, ZoomPicture } from './ZoomPicture';
+import { Suspense, type ComponentProps } from 'react';
+import { partOnUse, preloaded } from '../../app/lazy';
 import { PdfTag } from './PhotoCard';
 import { usePdfPage } from './usePdfPage';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
@@ -9,6 +10,19 @@ import { SheetActions } from '../../components/SheetActions';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
+
+// The zoom (and the shared pan and zoom it uses) loads apart from the start page, and early.
+const loadZoom = preloaded(async () => ({ default: (await import('./ZoomPicture')).ZoomPicture }));
+const ZoomPicture = partOnUse(loadZoom);
+
+/** The picture to zoom; the plain picture shows while its code loads. */
+function Zoomable(props: ComponentProps<typeof ZoomPicture>) {
+  return (
+    <Suspense fallback={<img src={props.url} alt={props.alt} />}>
+      <ZoomPicture {...props} />
+    </Suspense>
+  );
+}
 
 function confirmBody(settlement: boolean, pdf: boolean): string {
   if (pdf) return settlement ? a.pdf.confirmBodySettlement : a.pdf.confirmBody;
@@ -61,26 +75,19 @@ export function PhotoPage(props: { item: Item; page: number }) {
     if (drawn.status === 'loading') return <p role="status">{a.pdf.loading}</p>;
     return (
       <div className="photos__pdf">
-        <ZoomPicture
+        <Zoomable
           url={drawn.url}
           width={drawn.width}
           height={drawn.height}
           alt={a.pdf.alt(page + 1, drawn.pages)}
-          sharper={
-            <SharperPage
-              id={item.photo.id}
-              file={blob}
-              page={page}
-              height={(ZOOM_UNITS * drawn.height) / drawn.width}
-            />
-          }
+          sharper={(box) => <SharperPage id={item.photo.id} file={blob} page={page} {...box} />}
         />
         <PdfTag />
       </div>
     );
   }
   if (file.status === 'ready' && width !== null && height !== null) {
-    return <ZoomPicture url={file.url} width={width} height={height} alt={a.viewer.alt} />;
+    return <Zoomable url={file.url} width={width} height={height} alt={a.viewer.alt} />;
   }
   if (file.status === 'ready') return <img src={file.url} alt={a.viewer.alt} />;
   if (file.status === 'error') {
@@ -97,10 +104,16 @@ export function PhotoPage(props: { item: Item; page: number }) {
 }
 
 /** A PDF page drawn sharper, over the sheet's drawing while zoomed in; drawn only then. */
-function SharperPage(props: { id: string; file: Blob | null; page: number; height: number }) {
+function SharperPage(props: {
+  id: string;
+  file: Blob | null;
+  page: number;
+  width: number;
+  height: number;
+}) {
   const sharp = usePdfPage(props.id, props.file, props.page, PDF_ZOOM_SIZE);
   if (sharp.status !== 'ready') return null;
   return (
-    <image href={sharp.url} width={ZOOM_UNITS} height={props.height} preserveAspectRatio="none" />
+    <image href={sharp.url} width={props.width} height={props.height} preserveAspectRatio="none" />
   );
 }
