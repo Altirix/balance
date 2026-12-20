@@ -24,7 +24,3 @@ export function currencyExponent(code: string): number {
   if (exponent === undefined) throw unknownCurrency(code);
   return exponent;
 }
-
-export function currencyCodes(): CurrencyCode[] {
-  return Object.keys(CURRENCY_EXPONENTS).sort();
-}

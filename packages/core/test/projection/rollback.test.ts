@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  entitiesEditedAfterBatch,
-  entityAtVersion,
-  entityHistory,
-  recordContent,
-  validateStateInvariants,
-} from '../../src/index';
+import { entitiesEditedAfterBatch, recordContent } from '../../src/index';
+import { entityAtVersion, entityHistory } from '../support/entity-history';
+import { validateStateInvariants } from '../support/state-invariants';
 import {
   body,
   expensePayload,

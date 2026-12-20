@@ -515,13 +515,6 @@ export function diffChanges<K extends EntityType>(
   return was === now ? lines : [...lines, d.deletedState(was, now)];
 }
 
-export const diffLines = <K extends EntityType>(
-  type: K,
-  before: RecordByType[K] | undefined,
-  after: RecordByType[K],
-  ctx: LineContext,
-): string[] => diffChanges(type, before, after, ctx).map(lineText);
-
 /** Keys for lines of text that may repeat (two shares of the same amount, two edited "Lunch"s). */
 export function keyedLines(texts: readonly string[]): { key: string; text: string }[] {
   const seen = new Map<string, number>();

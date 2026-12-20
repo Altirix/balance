@@ -5,9 +5,9 @@ import {
   computeBalances,
   defaultParticipants,
   isMemberActiveOn,
-  validateStateInvariants,
   type MemberRecord,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import {
   body,
   expensePayload,

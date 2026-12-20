@@ -43,10 +43,6 @@ export type ExpenseId = z.infer<typeof ExpenseId>;
 export const ItemId = UuidV7.brand<'ItemId'>();
 export type ItemId = z.infer<typeof ItemId>;
 
-/** Settlement ID (UUIDv7). */
-export const SettlementId = UuidV7.brand<'SettlementId'>();
-export type SettlementId = z.infer<typeof SettlementId>;
-
 /** Preset ID (UUIDv7). */
 export const PresetId = UuidV7.brand<'PresetId'>();
 export type PresetId = z.infer<typeof PresetId>;
@@ -58,10 +54,6 @@ export type RecurringBillId = z.infer<typeof RecurringBillId>;
 /** Category ID (UUIDv7). */
 export const CategoryId = UuidV7.brand<'CategoryId'>();
 export type CategoryId = z.infer<typeof CategoryId>;
-
-/** Attachment ID (UUIDv7). */
-export const AttachmentId = UuidV7.brand<'AttachmentId'>();
-export type AttachmentId = z.infer<typeof AttachmentId>;
 
 /** Import batch ID (UUIDv7). */
 export const BatchId = UuidV7.brand<'BatchId'>();

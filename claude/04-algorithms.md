@@ -352,11 +352,6 @@ The printed total and the line sum can differ (a missed line, a misread price).
 | `match` | Line sum equals the printed total | Nothing |
 | `mismatch` with `difference = stated - computed` | Above 0: lines missing or too low. Below 0: lines too high. | Show the difference and two fixes |
 
-| Fix (`resolveReceiptTotal`) | Effect |
-|---|---|
-| `adjustment_line` | Adds one line with price `difference` (negative when the lines are too high). It has no member, so it is assigned like any line. |
-| `use_computed_total` | Trusts the lines: the printed total becomes the line sum. |
-
 `buildReceiptExpense` refuses a draft with a mismatch (`RECEIPT_TOTAL_MISMATCH`). The expense amount is always the line sum, so the shares sum to it exactly.
 
 ### 3.7 Foreign currency receipt
@@ -407,7 +402,7 @@ sequenceDiagram
 |---|---|
 | `parseReceiptText(input, { currency, locale })` | OCR lines or plain text to a scan draft on the device (section 3.10). |
 | `receiptDraftFromScan(scan, { newItemId, negativeLines })` | Scan draft to receipt draft. Each line gets a new item ID and no member. Negative lines go to the receipt discount by default, or stay as lines with `negativeLines: 'lines'`. |
-| `checkReceiptTotal(draft)`, `resolveReceiptTotal(draft, fix, opts)` | Total mismatch (section 3.6). |
+| `checkReceiptTotal(draft)` | Total mismatch (section 3.6). |
 | `buildReceiptExpense(draft, options)` | Full `expense.created` payload, open or counted, in any currency. |
 | `receiptAssignView(inputs, memberIds)` | Live totals for each member, open lines, the open part, `counts`, `saveError`. Also net, tax, and total of each member, line, and tax group (section 3.11). |
 | `scanTaxWarnings(draft)` | Tax checks of a scan draft, for both readers (section 3.11). |

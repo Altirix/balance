@@ -62,11 +62,6 @@ export function add(a: Money, b: Money): Money {
 }
 
 /** Returns a - b. Throws `CURRENCY_MISMATCH` for different currencies. */
-export function subtract(a: Money, b: Money): Money {
-  assertSameCurrency(a, b);
-  return money(a.amount - b.amount, a.currency);
-}
-
 export function negate(a: Money): Money {
   // Stryker disable next-line all: money() below checks the same amount and currency again.
   assertMoney(a);
@@ -84,11 +79,6 @@ export function compare(a: Money, b: Money): -1 | 0 | 1 {
 /** Returns true if a and b have the same currency and amount. Never throws on mismatch. */
 export function equals(a: Money, b: Money): boolean {
   return a.currency === b.currency && a.amount === b.amount;
-}
-
-export function isZero(a: Money): boolean {
-  assertMoney(a);
-  return a.amount === 0;
 }
 
 /**

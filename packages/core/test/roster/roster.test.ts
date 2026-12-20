@@ -14,8 +14,8 @@ import {
   RosterError,
   setLeaveDate,
   validateMemberPeriods,
-  validateStateInvariants,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import {
   body,
   expensePayload,

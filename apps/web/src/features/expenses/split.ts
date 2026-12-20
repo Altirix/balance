@@ -116,9 +116,6 @@ export interface SplitDraft {
   fromPercent?: Record<string, string>;
 }
 
-/** Tab order (D50): Shares are stored as `weight`; percent and item stay in the data model. */
-export const EDITOR_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
-
 /** `value` without its undefined fields, so a saved record keeps only what it had. */
 function present<T extends object>(value: T): Partial<T> {
   const out: Partial<T> = {};

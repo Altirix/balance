@@ -4,13 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   MoneyError,
   add,
+  assertMoney,
   compare,
   equals,
-  isZero,
   money,
   moneyFromBigInt,
   negate,
-  subtract,
   sum,
   zero,
   type Money,
@@ -72,9 +71,8 @@ describe('arithmetic', () => {
   const b = money(-300, 'GBP');
   const usd = money(1, 'USD');
 
-  it('adds and subtracts', () => {
+  it('adds', () => {
     expect(add(a, b)).toEqual(money(950, 'GBP'));
-    expect(subtract(a, b)).toEqual(money(1550, 'GBP'));
   });
 
   it('negates without negative zero', () => {
@@ -84,20 +82,19 @@ describe('arithmetic', () => {
 
   it('rejects mixed currencies', () => {
     expect(codeOf(() => add(a, usd))).toBe('CURRENCY_MISMATCH');
-    expect(codeOf(() => subtract(a, usd))).toBe('CURRENCY_MISMATCH');
     expect(codeOf(() => compare(a, usd))).toBe('CURRENCY_MISMATCH');
   });
 
   it('rejects results out of range', () => {
     const max = money(MAX_MINOR_AMOUNT, 'EUR');
     expect(codeOf(() => add(max, money(1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
-    expect(codeOf(() => subtract(negate(max), money(1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
+    expect(codeOf(() => add(negate(max), money(-1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
   });
 
   it('validates hand-made values', () => {
     const bad = { amount: 1.5, currency: 'GBP' } as Money;
     expect(codeOf(() => add(bad, a))).toBe('MONEY_NOT_INTEGER');
-    expect(codeOf(() => isZero({ amount: 0, currency: 'ZZZ' }))).toBe('CURRENCY_UNKNOWN');
+    expect(codeOf(() => assertMoney({ amount: 0, currency: 'ZZZ' }))).toBe('CURRENCY_UNKNOWN');
   });
 
   it('compares', () => {
@@ -112,19 +109,14 @@ describe('arithmetic', () => {
     expect(equals(a, b)).toBe(false);
   });
 
-  it('isZero', () => {
-    expect(isZero(zero('JPY'))).toBe(true);
-    expect(isZero(a)).toBe(false);
-  });
-
-  it('property: add then subtract is identity, negate is an involution', () => {
+  it('property: adding the negation undoes an add, negate is an involution', () => {
     fc.assert(
       fc.property(amount, amount, (x, y) => {
         const mx = money(x, 'KWD');
         const my = money(y, 'KWD');
         const total = x + y;
         if (Math.abs(total) > MAX_MINOR_AMOUNT) return;
-        expect(subtract(add(mx, my), my)).toEqual(mx);
+        expect(add(add(mx, my), negate(my))).toEqual(mx);
         expect(negate(negate(mx))).toEqual(mx);
         expect(compare(mx, my) + compare(my, mx)).toBe(0);
       }),
@@ -174,9 +166,8 @@ describe('operands are checked, not only results', () => {
   const half = { amount: 0.5, currency: 'GBP' } as Money;
   const one = money(1, 'GBP');
 
-  it('add, subtract and compare refuse an amount that is not a whole minor unit', () => {
+  it('add and compare refuse an amount that is not a whole minor unit', () => {
     expect(codeOf(() => add(half, half))).toBe(codeOf(() => money(0.5, 'GBP')));
-    expect(codeOf(() => subtract(half, half))).toBe(codeOf(() => money(0.5, 'GBP')));
     expect(codeOf(() => compare(one, half))).toBe(codeOf(() => money(0.5, 'GBP')));
     expect(codeOf(() => compare(half, one))).toBe(codeOf(() => money(0.5, 'GBP')));
   });

@@ -4,7 +4,6 @@ import {
   CURRENCY_EXPONENTS,
   MoneyError,
   assertCurrencyCode,
-  currencyCodes,
   currencyExponent,
   isCurrencyCode,
 } from '../../src/index';
@@ -26,7 +25,7 @@ describe('currency table', () => {
   });
 
   it('holds the full active list', () => {
-    expect(currencyCodes().length).toBeGreaterThanOrEqual(150);
+    expect(Object.keys(CURRENCY_EXPONENTS).length).toBeGreaterThanOrEqual(150);
   });
 
   it.each([
@@ -53,11 +52,6 @@ describe('currency table', () => {
   it('has every currency the app offers, with the same minor units as the schema list', () => {
     const offered = CURRENCIES.map((c) => [c.code, c.minorUnits]);
     expect(offered.map(([code]) => [code, CURRENCY_EXPONENTS[code as string]])).toEqual(offered);
-  });
-
-  it('returns codes sorted ascending', () => {
-    const codes = currencyCodes();
-    expect(codes).toEqual([...codes].sort());
   });
 });
 

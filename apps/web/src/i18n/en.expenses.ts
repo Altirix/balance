@@ -90,12 +90,10 @@ export const expenses = {
     item: 'Item',
   },
   common: {
-    namesPhrase,
     notFoundBody: 'This expense does not exist or was deleted.',
     pendingBadge: 'Waiting to sync',
     /** The second sentence of a progress line, "£40.00 of £60.00 paid. £20.00 to go." */
     toGo: (diff: string) => `${diff} to go.`,
-    tooMuch: (diff: string) => `${diff} too much.`,
   },
   list: {
     empty: 'No expenses yet.',
@@ -155,12 +153,10 @@ export const expenses = {
     descriptionHint: 'For example: Groceries',
     payers: {
       names: (names: readonly string[]) => (names.length === 0 ? 'nobody yet' : namesPhrase(names)),
-      addPerson: 'Add a person',
       // The Paid by card (boards AddExpense, AddExpenseMore)
       cardTotal: (paid: string, total: string) => `${paid} of ${total}`,
       addAsPayer: (name: string) => `Add ${name} as a payer`,
       addPayerLabel: 'Add a payer:',
-      payerN: (n: number) => `Payer ${n}`,
       remove: (name: string) => `Remove ${name} as payer`,
       amountLabel: (name: string) => `${name}: amount paid`,
       progress: (paid: string, total: string) => `${paid} of ${total} paid`,

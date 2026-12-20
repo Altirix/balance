@@ -35,3 +35,10 @@ Shares come from core `computeShares`. A failure prints the plan, so you can rep
 
 Helpers: `HistoryBuilder` appends events to a log. `planStep` turns a step into an event.
 `buildExpense`, `buildSettlement` and `refundPayload` make payloads. Integration tests live in `test/integration`.
+
+## Whole-state checks (`state-invariants.ts`, `entity-history.ts`)
+
+Test-only checks, moved out of `src` because no production path runs them.
+`validateStateInvariants(state)` checks every record of a folded state and the whole-state rules
+(I17, I22, I27, I29). `entityHistory(events, id)` and `entityAtVersion` read one entity's
+versions from a log.

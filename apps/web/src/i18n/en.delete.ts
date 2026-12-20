@@ -18,7 +18,6 @@ export const groupDelete = {
         ? '1 change on this device is not sent yet. It will be lost.'
         : `${n} changes on this device are not sent yet. They will be lost.`,
     submit: 'Delete for everyone',
-    busy: 'Deleting…',
   },
   errors: {
     mismatch: 'The name does not match the group name.',

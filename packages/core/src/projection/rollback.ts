@@ -4,7 +4,6 @@ import {
   type EntityRolledBackPayload,
   type EntityType,
   type RollbackEntityType,
-  type StoredEvent,
 } from '@balance/schema';
 import { toBalances, type Balances } from '../balance';
 import { at, isRecord, ownEntry } from '../lookup';
@@ -12,7 +11,6 @@ import { refundLinkViolations } from '../refund/rules';
 import { applyResolved, findRollbackTarget } from './apply';
 import { Draft } from './draft';
 import { ProjectionError } from './errors';
-import { project } from './project';
 import {
   findEntityType,
   getRecord,
@@ -275,22 +273,6 @@ export function undoTarget(state: ProjectionState, entityId: string): RollbackTa
 
 export function revisionsOf(state: ProjectionState, entityId: string): readonly Revision[] {
   return ownEntry(state.history, entityId) ?? [];
-}
-
-/** Every version of one entity from the log, oldest first (F08 activity log). */
-export function entityHistory(
-  events: readonly StoredEvent[],
-  entityId: string,
-): readonly Revision[] {
-  return revisionsOf(project(events), entityId);
-}
-
-export function entityAtVersion(
-  events: readonly StoredEvent[],
-  entityId: string,
-  version: number,
-): EntityRecord | undefined {
-  return entityHistory(events, entityId).find((r) => r.record.version === version)?.record;
 }
 
 const META_KEYS = [

@@ -109,6 +109,5 @@ export const categories = {
     noneCalled: (name: string) => `No category called “${name}” yet.`,
     create: (name: string) => `Create “${name}”`,
     manage: 'Edit or remove categories in More › Categories.',
-    moreLabel: 'More categories',
   },
 } as const;

@@ -15,7 +15,6 @@ export { suggestFilter } from './suggest';
 export {
   filterLabel,
   hintParts,
-  hintText,
   noResultsText,
   queryChips,
   removeSpan,

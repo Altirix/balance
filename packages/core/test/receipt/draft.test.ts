@@ -8,7 +8,6 @@ import {
   receiptComputedTotal,
   receiptDraftFromScan,
   receiptSplitInputs,
-  resolveReceiptTotal,
   validateExpenseInvariants,
   type ReceiptDraft,
   type ReceiptScanInput,
@@ -163,25 +162,6 @@ describe('total mismatch', () => {
         }),
       ),
     ).toBe('RECEIPT_TOTAL_MISMATCH');
-  });
-
-  it('resolves with an adjustment line (positive or negative) or with the computed total', () => {
-    const fixed = resolveReceiptTotal(short, 'adjustment_line', {
-      newItemId: ids(),
-      name: 'Adjustment',
-    });
-    const last = fixed.lines[fixed.lines.length - 1];
-    expect(last).toMatchObject({ name: 'Adjustment', price: 75, assignees: [] });
-    expect(checkReceiptTotal(fixed).kind).toBe('match');
-    const over = receiptDraftFromScan({ ...scan, total_minor: 8500 }, { newItemId: ids() });
-    const minus = resolveReceiptTotal(over, 'adjustment_line', { newItemId: ids(), name: 'Adj' });
-    expect(minus.lines[minus.lines.length - 1]?.price).toBe(-25);
-    expect(checkReceiptTotal(minus).kind).toBe('match');
-    const trusted = resolveReceiptTotal(short, 'use_computed_total', {
-      newItemId: ids(),
-      name: 'x',
-    });
-    expect(checkReceiptTotal(trusted)).toEqual({ kind: 'match', computed: 8525, stated: 8525 });
   });
 });
 

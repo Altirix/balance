@@ -181,7 +181,7 @@ Pure functions only. The client and the server share them.
 
 | Module | Purpose | Main functions |
 |---|---|---|
-| `money` | Integer minor units, currencies | `money`, `add`, `subtract`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
+| `money` | Integer minor units, currencies | `money`, `add`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `SPLIT_HANDLERS`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
 | `receipt` | Scan draft to item split expense, tap-to-assign, tax codes and tax groups, name likeness. Reading receipts is in `packages/receipt-reader`, which core never imports. | `receiptDraftFromScan`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `toggleItemMember`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
 | `refund` | Linked refunds of an expense (D39, I29): the link rules the fold checks, the refund state, and the refund plan | `planRefund`, `refundStatus`, `refundOriginal`, `liveRefunds`, `refundLinkViolations` |

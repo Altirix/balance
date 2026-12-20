@@ -7,18 +7,18 @@ import {
   applyPending,
   computeBalances,
   emptyState,
-  entityAtVersion,
   planRollback,
   project,
   ProjectionError,
   recordContent,
   rollbackBlockReason,
-  validateStateInvariants,
   type EntityRecord,
   type ProjectionState,
   type RollbackPlan,
   type RollbackTarget,
 } from '../../src/index';
+import { entityAtVersion } from '../support/entity-history';
+import { validateStateInvariants } from '../support/state-invariants';
 import { fcParams } from '../support/fc-config';
 import { sumOf } from '../support/properties';
 import {

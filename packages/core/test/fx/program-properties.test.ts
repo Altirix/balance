@@ -17,11 +17,11 @@ import {
   ProjectionError,
   rateIsFinal,
   ratesEqual,
-  validateStateInvariants,
   type ProjectionState,
   type RateConfirmationBody,
   type RateTable,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { dayToIso } from '../support/arbitraries';
 import { fcParams } from '../support/fc-config';
 import { expenseSpec, type ExpenseSpec } from '../support/group-history';

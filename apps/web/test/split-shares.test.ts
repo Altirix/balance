@@ -1,7 +1,7 @@
 import { computeShares } from '@balance/core';
 import { newId, type Split } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { EDITOR_METHODS, draftFromSplit, evaluateSplit } from '../src/features/expenses/split';
+import { draftFromSplit, evaluateSplit } from '../src/features/expenses/split';
 
 const ids = [newId(), newId(), newId()];
 
@@ -22,10 +22,6 @@ const ctx = (total: number) => ({
 });
 
 describe('Equal, Shares, Exact in the editors (D50)', () => {
-  it('offers three methods, Shares stored as weight', () => {
-    expect(EDITOR_METHODS).toEqual(['equal', 'weight', 'exact']);
-  });
-
   it('opens a percent split as Shares with the same numbers', () => {
     const draft = draftFromSplit(percent([5000, 3333, 1667]), 'GBP', {});
     expect(draft.method).toBe('weight');

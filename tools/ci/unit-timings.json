@@ -35,7 +35,6 @@
   "apps/api/test/scan/anthropic.test.ts": 0.2,
   "apps/api/test/scan/config.test.ts": 0,
   "apps/api/test/scan/image.test.ts": 0,
-  "apps/api/test/scan/ip-key.test.ts": 0,
   "apps/api/test/scan/multi-photo.test.ts": 4.1,
   "apps/api/test/scan/output.test.ts": 0.1,
   "apps/api/test/scan/provider-registry.test.ts": 3.2,

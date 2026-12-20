@@ -80,9 +80,3 @@ export function readPdfFile(bytes: Uint8Array): PdfFile {
     active: ACTIVE_NAMES.filter((name) => names.has(name)),
   };
 }
-
-/** True when the file is a whole PDF with no active content. */
-export function isCleanPdf(bytes: Uint8Array): boolean {
-  const file = readPdfFile(bytes);
-  return file.header && file.ended && file.active.length === 0;
-}

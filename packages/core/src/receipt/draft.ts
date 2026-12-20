@@ -353,39 +353,6 @@ export function checkReceiptTotal(draft: ReceiptDraft): ReceiptTotalCheck {
 }
 
 /**
- * Ways to resolve a total mismatch:
- * - `adjustment_line`: add one line with the difference as its price (negative when the lines
- *   are too high). It has no member, so it must be assigned like any line, or split among all.
- * - `use_computed_total`: trust the lines; the stated total becomes their sum.
- */
-export type ReceiptMismatchResolution = 'adjustment_line' | 'use_computed_total';
-
-/**
- * Resolves a total mismatch. Returns the draft unchanged when there is no mismatch. `name` is the
- * label of the adjustment line, from the caller's strings.
- */
-export function resolveReceiptTotal(
-  draft: ReceiptDraft,
-  resolution: ReceiptMismatchResolution,
-  options: { readonly newItemId: () => string; readonly name: string },
-): ReceiptDraft {
-  const check = checkReceiptTotal(draft);
-  if (check.kind !== 'mismatch') return draft;
-  if (resolution === 'use_computed_total') return { ...draft, statedTotal: check.computed };
-  if (draft.lines.length >= MAX_RECEIPT_ITEMS) {
-    throw new ReceiptError('RECEIPT_TOO_MANY_ITEMS', 'no room for an adjustment line');
-  }
-  const line: ReceiptLine = {
-    item_id: asItemId(options.newItemId()),
-    name: nameOf(options.name),
-    quantity: null,
-    price: check.difference,
-    assignees: [],
-  };
-  return { ...draft, lines: [...draft.lines, line] };
-}
-
-/**
  * The item split inputs of a draft. `service` is written only when above 0, and `service_split`
  * only with a service and a rule other than the default (`serviceSplitInput`); `tax_code`, `coupon`,
  * and `tax_groups` only when present, so a draft without tax data gives the same inputs as before.

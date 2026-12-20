@@ -5,12 +5,12 @@ import {
   PROVIDERS,
   buildPayment,
   cleanNote,
-  currencyCodes,
   currencyExponent,
   encodeStrict,
   formatMoney,
   money,
   normalizeHandle,
+  CURRENCY_EXPONENTS,
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 
@@ -25,7 +25,7 @@ const anyText = fc.oneof(
   fc.string({ maxLength: 60 }),
   fc.string({ unit: 'binary', maxLength: 60 }),
 );
-const currencies = fc.constantFrom(...currencyCodes());
+const currencies = fc.constantFrom(...Object.keys(CURRENCY_EXPONENTS));
 const amounts = fc.integer({ min: 1, max: 9_999_999_999_999 });
 
 describe('properties', () => {

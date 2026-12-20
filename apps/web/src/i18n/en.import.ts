@@ -19,8 +19,6 @@ export const splitwise = {
     fileOf: (app: string) => `${app} file`,
   },
   entry: {
-    about:
-      'Add the expenses and payments of a Splitwise or Settle Up export (CSV file) to this group.',
     unfinished: 'An import is not finished.',
     continue: 'Continue the import',
   },
@@ -101,7 +99,6 @@ export const splitwise = {
     nextRunSub: (date: string) => `${date}, added after the import`,
     notRepeats: 'Not repeats',
     noSetDay: (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}, no set day`,
-    keepLabel: (name: string) => `Make ${name} a recurring bill`,
     checkAbout: (expenses: number) =>
       `Runs are expenses too: the ${expenses} expenses include them. Undo the import later and the bills go with it.`,
   },

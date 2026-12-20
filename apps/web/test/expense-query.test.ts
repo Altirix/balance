@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asksForPayments,
   filterLabel,
-  hintText,
+  hintParts,
   memberHandles,
   noResultsText,
   parseSearch,
@@ -169,7 +169,7 @@ describe('query parser', () => {
     const foo = parse('foo:bar 10:30');
     expect(foo.terms.map(shape)).toEqual(['foo:bar', '10:30']);
     expect(foo.hints).toEqual([{ kind: 'unknownKey', key: 'foo' }]);
-    expect(hintText(foo.hints[0]!)).toBe('Unknown filter foo:');
+    expect(hintParts(foo.hints[0]!)).toEqual({ lead: 'Unknown filter ', code: 'foo:' });
   });
 
   it('leaves out an operator still being typed', () => {

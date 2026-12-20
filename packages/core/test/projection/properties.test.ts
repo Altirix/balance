@@ -9,10 +9,10 @@ import {
   project,
   recordContent,
   refundLinkViolations,
-  validateStateInvariants,
   type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { fcParams } from '../support/fc-config';
 import { rollbackBody } from './builders';
 import { runProgram, steps } from './program';

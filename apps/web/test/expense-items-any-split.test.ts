@@ -7,7 +7,6 @@ import {
   type ExpenseDraft,
 } from '../src/features/expenses/form';
 import { newItemLine, type ItemsDraft } from '../src/features/expenses/split';
-import { savedItemList } from '../src/features/expenses/list';
 
 const [ana, ben] = [MemberId.parse(newId()), MemberId.parse(newId())];
 const ctx = { currency: 'GBP', groupMemberIds: [ana, ben] };
@@ -98,13 +97,5 @@ describe('the item list on a split that is not by items', () => {
       ['Delivery', '2.00'],
       ['', '0.80'],
     ]);
-  });
-
-  it('is listed for the expense detail, apart from an item split', () => {
-    const payload = buildExpensePayload(scannedEqual(), ctx);
-    const list = savedItemList(payload);
-    expect(list?.lines.map((l) => l.label)).toEqual(['Bread', 'Cheese']);
-    expect(list?.charges.map((c) => c.kind)).toEqual(['tax', 'tip']);
-    expect(savedItemList({ ...payload, items: [] })).toBeNull();
   });
 });

@@ -13,10 +13,6 @@ export const MONEY_GAP = '\u202f';
 
 export const currencyPrefix = (code: string) => `${currencySymbol(code)}${MONEY_GAP}`;
 
-export function currencyName(code: string): string {
-  return currencyByCode(code)?.name ?? code;
-}
-
 /** Splits a leading minus off: `[sign, rest]`. */
 const signed = (text: string): [string, string] =>
   text.startsWith('-') ? ['-', text.slice(1)] : ['', text];

@@ -10,8 +10,8 @@ import {
   planRollback,
   resolveCategory,
   summarize,
-  validateStateInvariants,
 } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import { body, clientEvent, expensePayload, GROUP_ID, KIND, uid } from '../projection/builders';
 import { IDS, richGroup } from '../projection/fixture';
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { validateStateInvariants, type ProjectionState } from '../../src/index';
+import type { ProjectionState } from '../../src/index';
+import { validateStateInvariants } from '../support/state-invariants';
 import {
   body,
   expensePayload,

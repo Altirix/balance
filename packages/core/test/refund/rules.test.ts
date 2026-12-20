@@ -4,10 +4,10 @@ import {
   refundLinkViolations,
   refundOriginal,
   refundStatus,
-  stateRefundViolations,
   type ExpenseRecord,
   type ProjectionState,
 } from '../../src/index';
+import { stateRefundViolations } from '../support/state-invariants';
 
 /*
  * The link rules of I29 (03 Data model), one rule a test, on hand-made records. The folds and the

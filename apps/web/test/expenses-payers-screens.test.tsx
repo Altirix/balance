@@ -6,7 +6,7 @@ import { MemberId } from '@balance/schema';
 import { addExpense } from '../src/features/expenses/data';
 import { amountToInputText } from '../src/components/money';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
-import { diffLines } from '../src/features/activity/lines';
+import { diffChanges, lineText } from '../src/features/activity/lines';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { addEveryoneToSplit, chooseOption, resetAll } from './helpers';
@@ -396,7 +396,9 @@ describe('edit, list, detail and activity with several payers', () => {
         ],
       },
     };
-    const lines = diffLines('expense', before, after, { state, today: '2025-11-02' });
+    const lines = diffChanges('expense', before, after, { state, today: '2025-11-02' }).map(
+      lineText,
+    );
     expect(lines).toEqual([
       en.activity.diff.change('Paid by', 'Ana', 'Ana £\u202f40.00, Ben £\u202f20.00'),
     ]);

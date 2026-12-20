@@ -3,7 +3,6 @@ import {
   AttachmentAddedPayload,
   MAX_ATTACHMENT_BYTES,
   MAX_PDF_ATTACHMENT_BYTES,
-  isCleanPdf,
   newId,
   readPdfFile,
   sniffPdf,
@@ -16,7 +15,6 @@ describe('readPdfFile', () => {
   it('accepts a whole PDF with no active content', () => {
     const file = pdf('1 0 obj << /Type /Catalog /Pages 2 0 R /URI (x) >> endobj');
     expect(readPdfFile(file)).toEqual({ header: true, ended: true, active: [] });
-    expect(isCleanPdf(file)).toBe(true);
   });
 
   it('knows the header versions and nothing else', () => {
@@ -47,7 +45,6 @@ describe('readPdfFile', () => {
   it('sees a PDF cut off before its end marker', () => {
     const file = pdf('x'.repeat(4000));
     expect(readPdfFile(file.slice(0, 2000)).ended).toBe(false);
-    expect(isCleanPdf(file.slice(0, 2000))).toBe(false);
     expect(readPdfFile(pdf('', '%PDF-1.4', '%%EOF\n' + ' '.repeat(2000))).ended).toBe(false);
   });
 });
