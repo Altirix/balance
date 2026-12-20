@@ -4,7 +4,8 @@ import { BottomSheet } from '../BottomSheet';
 import { PillActions } from '../PillActions';
 import type { ProjectionState } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
-import { addDays, daysAgo, expenseDates, isPickableDay, lastUsedDay, movedMonth } from './days';
+import { addDays, daysBetween, shiftMonth } from '../../group/format';
+import { expenseDates, isPickableDay, lastUsedDay } from './days';
 import { t } from '../../i18n';
 import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
@@ -92,14 +93,14 @@ export default function FormDateSheet(props: FormDateSheetProps) {
         today={props.today}
         isEnd={(x) => x === day}
         disabled={(x) => !pickable(x)}
-        onMove={(by) => setMonth(movedMonth(month, by))}
+        onMove={(by) => setMonth(shiftMonth(month, by))}
         onTap={setDay}
       />
       <div className="filter-sheet__readback" role="status">
         <span className="filter-sheet__readback-text">
           <span className="filter-sheet__readback-label">{longDay(day)}</span>
         </span>
-        <span className="filter-sheet__count">{d.ago(daysAgo(day, props.today))}</span>
+        <span className="filter-sheet__count">{d.ago(daysBetween(day, props.today))}</span>
       </div>
       <PillActions
         main={{

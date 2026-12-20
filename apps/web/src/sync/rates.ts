@@ -16,8 +16,8 @@ import {
 import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
+import { addDays } from '../group/format';
 import {
-  addDays,
   loadRateTable,
   mergeRanges,
   pruneRates,

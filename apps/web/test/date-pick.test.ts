@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysAgo, lastUsedDay, monthWeeks, movedMonth } from '../src/components/form/days';
+import { lastUsedDay, monthWeeks } from '../src/components/form/days';
 import {
   dateOperatorOf,
   isHalf,
@@ -61,11 +61,6 @@ describe('the Date sheet model', () => {
     expect(weeks.flat().filter((day) => day.startsWith('2026-07'))).toHaveLength(31);
   });
 
-  it('moves the month shown across a year', () => {
-    expect(movedMonth('2026-12', 1)).toBe('2027-01');
-    expect(movedMonth('2026-01', -1)).toBe('2025-12');
-  });
-
   it('offers Today and Yesterday in Day mode, and keeps Day on a quick pick', () => {
     expect(presetsOf('day')).toEqual(['today', 'yesterday']);
     expect(presetsOf('range')).toContain('month');
@@ -98,7 +93,5 @@ describe('the form Date sheet quick picks', () => {
     const dates = ['2026-06-10', '2026-06-09', '2026-06-04', '2026-06-06', '2026-06-20'];
     expect(lastUsedDay(dates, TODAY)).toBe('2026-06-06');
     expect(lastUsedDay(['2026-06-10'], TODAY)).toBeNull();
-    expect(daysAgo('2026-06-02', TODAY)).toBe(8);
-    expect(daysAgo('2026-06-11', TODAY)).toBe(-1);
   });
 });

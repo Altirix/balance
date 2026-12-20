@@ -74,15 +74,6 @@ async function putExpiring(
   );
 }
 
-/** The row a delete `taken` returned, while live: a second take finds nothing. */
-async function takeOnce<R extends { expiresAt: Date }>(
-  taken: PromiseLike<R[]>,
-  now: Date,
-): Promise<R | null> {
-  const [row] = await taken;
-  return isLive(row, now) ? row : null;
-}
-
 export type ChallengeKind = 'register' | 'sign_in' | 'add_passkey' | 'pair';
 
 export async function putChallenge(
@@ -103,7 +94,8 @@ export async function takeChallenge(
   now: Date,
 ): Promise<{ secret: string; accountId: string | null } | null> {
   const where = and(eq(accountChallenges.id, id), eq(accountChallenges.kind, kind));
-  return takeOnce(db.delete(accountChallenges).where(where).returning(), now);
+  const [row] = await db.delete(accountChallenges).where(where).returning();
+  return isLive(row, now) ? row : null;
 }
 
 export interface NewPasskey {
@@ -359,8 +351,8 @@ export async function claimPair(
       eq(accountChallenges.kind, 'pair'),
       eq(accountChallenges.secret, input.codeHashHex),
     );
-    const row = await takeOnce(tx.delete(accountChallenges).where(where).returning(), input.now);
-    if (row?.accountId == null) return null;
+    const [row] = await tx.delete(accountChallenges).where(where).returning();
+    if (!isLive(row, input.now) || row.accountId === null) return null;
     await putSession(tx, row.accountId, input.sessionHash, input.date);
     return row.accountId;
   });
@@ -437,7 +429,7 @@ export async function claimDeviceCode(
   return db.transaction(async (tx) => {
     const byCode = eq(accountDeviceCodes.codeHash, input.codeHash);
     const [row] = await tx.select().from(accountDeviceCodes).where(byCode).for('update');
-    if (row === undefined || !isLive(row, input.now)) return 'gone';
+    if (!isLive(row, input.now)) return 'gone';
     if (!tokenHashesEqual(row.secretHash, input.secretHash)) return 'wrong';
     if (row.accountId === null) return 'waiting';
     await tx.delete(accountDeviceCodes).where(byCode);
@@ -472,7 +464,8 @@ export async function takeSsoFlow(
   now: Date,
 ): Promise<SsoFlow | null> {
   const byState = eq(accountSsoFlows.stateHash, stateHash);
-  return takeOnce(db.delete(accountSsoFlows).where(byState).returning(), now);
+  const [row] = await db.delete(accountSsoFlows).where(byState).returning();
+  return isLive(row, now) ? row : null;
 }
 
 const newLink = (accountId: string, identityHash: Uint8Array, date: string) => ({

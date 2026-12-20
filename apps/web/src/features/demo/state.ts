@@ -2,7 +2,6 @@ import type { DemoInfo } from '@balance/schema';
 import { getPublic } from '../../api/client';
 import { storePendingLink } from '../../app/link-token';
 import { getDb, type BalanceDb } from '../../db/store';
-import { formatDateTime } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 
 /*
@@ -17,9 +16,6 @@ export function useDemoInfo(): DemoInfo | null {
 }
 
 export const useIsDemoGroup = (): boolean => useDemoInfo() !== null;
-
-/** "7 Dec 2026, 18:00", in this device's zone. */
-export const formatDemoReset = (iso: string) => formatDateTime(iso) || iso;
 
 /**
  * "Try the demo": stores the demo group's link as the pending link, as if the member opened it;

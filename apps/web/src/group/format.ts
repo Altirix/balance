@@ -10,6 +10,26 @@ const LOCALE = 'en-GB';
 export const calendarTime = (date: string) =>
   Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
 
+const DAY_MS = 86_400_000;
+
+/** '' for a time that does not read, as for a date while the group still loads. */
+const isoOf = (time: number) =>
+  Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
+
+/** `date` moved by `days` calendar days. */
+export const addDays = (date: string, days: number) => isoOf(calendarTime(date) + days * DAY_MS);
+
+/** A `YYYY-MM` month moved by `by` months. */
+export function shiftMonth(month: string, by: number): string {
+  const date = new Date(calendarTime(month));
+  return isoOf(date.setUTCMonth(date.getUTCMonth() + by)).slice(0, 7);
+}
+
+/** Whole days from `older` to `newer`: negative when `older` is the later one. */
+export function daysBetween(older: string, newer: string): number {
+  return Math.round((calendarTime(newer) - calendarTime(older)) / DAY_MS);
+}
+
 /** A formatter of calendar dates; '' for a date that does not read. */
 function calendarFormat(options: Intl.DateTimeFormatOptions): (date: string) => string {
   const format = new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' });
@@ -63,10 +83,6 @@ export function shortDatesFor(
 
 function shortDate(isoDate: string, withYear: boolean): string {
   return (withYear ? formatDate : formatDayMonth)(isoDate) || isoDate;
-}
-
-export function daysBetween(older: string, newer: string): number {
-  return Math.round((Date.parse(newer) - Date.parse(older)) / 86_400_000);
 }
 
 /** "Tue 8 Dec", or "Tue 8 Dec 2025" in another year than `today` (never without it). */

@@ -442,22 +442,12 @@ export interface ListDay extends Day<ListEntry> {
   hasExpense: boolean;
 }
 
-/** `shown` (newest first) by day; each day's total and `all` count every row of `all` that day. */
+/** `shown`, the first rows of `all`, by day; each day's total counts every row of `all` that day. */
 export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): ListDay[] {
-  const ofDate = new Map<string, ListEntry[]>();
-  for (const r of all) {
-    const day = ofDate.get(r.date);
-    if (day === undefined) ofDate.set(r.date, [r]);
-    else day.push(r);
-  }
-  return groupByDay(shown, (r) => r.date).map((day) => {
-    const whole = ofDate.get(day.date) ?? [];
-    return {
-      ...day,
-      all: whole,
-      total: sumOf(whole),
-      hasExpense: whole.some((r) => !isPayment(r)),
-    };
+  const whole = groupByDay(all, (r) => r.date);
+  return groupByDay(shown, (r) => r.date).map((day, i) => {
+    const rows = whole[i]?.rows ?? [];
+    return { ...day, all: rows, total: sumOf(rows), hasExpense: rows.some((r) => !isPayment(r)) };
   });
 }
 

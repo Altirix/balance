@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clockOf, formatWhen } from '../src/features/activity/time';
+import { formatWhen } from '../src/features/activity/time';
+import { clockOf } from '../src/group/format';
 
 /*
  * The clock of an activity entry. Formatters are kept for each time zone, so a feed of thousands

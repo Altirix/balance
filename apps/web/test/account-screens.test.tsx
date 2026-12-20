@@ -324,6 +324,7 @@ describe('member account card (D52)', () => {
     const start = within(card).getAllByRole('button', { name: a.reset.start });
     await userEvent.click(start[start.length - 1] as HTMLElement);
     expect(await within(card).findByText(a.reset.timed)).toBeInTheDocument();
+    expect(within(card).getByText(/20 Dec 2026/)).toBeInTheDocument();
   });
 
   it('lets the owner cancel a reset of their member', async () => {

@@ -10,9 +10,6 @@ function dayOf(iso: string, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
 }
 
-// Rows read the clock through this module, so a test can count the rows drawn.
-export { clockOf };
-
 function nearDay(day: string, today: string): 'today' | 'yesterday' | null {
   if (day === today) return 'today';
   return day !== '' && daysBetween(day, today) === 1 ? 'yesterday' : null;

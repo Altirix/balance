@@ -5,7 +5,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
-import { clockOf } from '../src/features/activity';
+import { clockOf } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { activityRows } from './activity-support';
 import { LogBuilder } from './activity-seed';
@@ -15,8 +15,8 @@ import { resetAll } from './helpers';
  * Every Activity row writes its time with clockOf, once per render. Counting its calls counts row
  * renders: loading a page more must draw only the new rows, not the 50 already shown.
  */
-vi.mock('../src/features/activity', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../src/features/activity')>();
+vi.mock('../src/group/format', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/group/format')>();
   return { ...real, clockOf: vi.fn(real.clockOf) };
 });
 

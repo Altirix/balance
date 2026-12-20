@@ -1,4 +1,4 @@
-import { formatMonthShort } from '../../group/format';
+import { formatMonthShort, shiftMonth } from '../../group/format';
 import {
   budgetProgress,
   budgetReport,
@@ -14,7 +14,7 @@ import {
 import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
-import { daysIn, shiftMonth } from './dates';
+import { daysIn } from './dates';
 import type { BudgetScope, ViewShape } from './drill';
 
 /** Categories the By category card shows before "All N categories" (gap 69). */

@@ -1,7 +1,6 @@
 import { ApiError, getGroup, groupAuth, postToGroup, type GroupAuth } from '../../api/client';
 import { getDb, type BalanceDb } from '../../db/store';
 import { forgetDeletedGroup } from '../../group/deleted';
-import { formatDateLong } from '../../group/format';
 import { createStore } from '../../state/store';
 import { useAsyncEffect } from '../../components/useTask';
 
@@ -82,6 +81,3 @@ export function usePlannedDeletion(groupId: string | null): {
     clear: () => planned.set(null),
   };
 }
-
-/** A UTC `YYYY-MM-DD` as a long date, for example "5 January 2027". */
-export const formatPlannedDate = (isoDate: string) => formatDateLong(isoDate) || isoDate;

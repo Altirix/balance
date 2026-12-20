@@ -9,7 +9,8 @@ import {
   newExpenseDraft,
   type ReadyRate,
 } from '../../src/features/expenses/form';
-import { addDays, loadRateTable, mergeRanges, pruneRates, storeRates } from '../../src/fx/cache';
+import { loadRateTable, mergeRanges, pruneRates, storeRates } from '../../src/fx/cache';
+import { addDays } from '../../src/group/format';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
 import {

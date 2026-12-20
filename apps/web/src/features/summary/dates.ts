@@ -1,5 +1,5 @@
 import type { SummaryRange } from '@balance/core';
-import { calendarTime } from '../../group/format';
+import { addDays, daysBetween, shiftMonth } from '../../group/format';
 
 // Dates of the Summary, the budgets and the export: `YYYY-MM-DD` ranges in the group time zone,
 // `YYYY-MM` months. Their labels are in group/format.ts. All maths is on UTC midnights.
@@ -13,19 +13,8 @@ export interface CustomRange {
   readonly to: string;
 }
 
-const DAY_MS = 86_400_000;
-
-/** '' for no time, as while the group still loads. */
-const isoOf = (time: number) =>
-  Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
-
-export function shiftMonth(month: string, by: number): string {
-  const date = new Date(calendarTime(month));
-  return isoOf(date.setUTCMonth(date.getUTCMonth() + by)).slice(0, 7);
-}
-
 export function monthRange(month: string): SummaryRange {
-  return { from: `${month}-01`, to: isoOf(calendarTime(shiftMonth(month, 1)) - DAY_MS) };
+  return { from: `${month}-01`, to: addDays(shiftMonth(month, 1), -1) };
 }
 
 /** The month a range covers exactly, first day to last; else null (a budget is monthly). */
@@ -63,11 +52,7 @@ export function isBackwards(range: SummaryRange): boolean {
 
 /** Days from `from` to `to`, both counted. */
 export function daysIn(from: string, to: string): number {
-  return Math.round((calendarTime(to) - calendarTime(from)) / DAY_MS) + 1;
-}
-
-export function addDays(date: string, days: number): string {
-  return isoOf(calendarTime(date) + days * DAY_MS);
+  return daysBetween(from, to) + 1;
 }
 
 /** "45.67%" for hundredths of a percent, with integer maths only. */

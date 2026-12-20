@@ -1,7 +1,8 @@
 import { useGroupSession } from '../../group/session';
 import { useTask } from '../../components/useTask';
 import { t } from '../../i18n';
-import { formatPlannedDate, keepGroup, usePlannedDeletion } from './planned-date';
+import { formatDateLong } from '../../group/format';
+import { keepGroup, usePlannedDeletion } from './planned-date';
 import { FieldError } from '../../components/Notice';
 
 const s = t.groupDelete.retention;
@@ -24,7 +25,7 @@ export function RetentionBanner() {
 
   return (
     <div className="update-banner" role="status" aria-label={s.label}>
-      <p className="update-banner__text">{s.body(formatPlannedDate(date))}</p>
+      <p className="update-banner__text">{s.body(formatDateLong(date) || date)}</p>
       <button
         type="button"
         className="button button--secondary"
