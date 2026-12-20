@@ -312,9 +312,9 @@ describe('photos on the expense detail', () => {
     renderAt(`/expenses/${expenseId}`);
     await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    // The counter shows before the page is drawn: wait for the picture itself.
-    await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) });
-    const zoomBox = within(sheet).getByTestId('photo-zoom');
+    // The counter shows before the page is drawn, and the plain picture before the zoom's code
+    // loads: wait for the zoom itself.
+    const zoomBox = await within(sheet).findByTestId('photo-zoom');
     // jsdom has no PointerEvent: one with the finger's type and place.
     class FingerEvent extends MouseEvent {
       readonly pointerType = 'touch';
