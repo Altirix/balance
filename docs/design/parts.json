@@ -324,6 +324,20 @@
       "variants": []
     },
     {
+      "id": "flags",
+      "name": "Flag pills",
+      "board": "ScanItemsFlags",
+      "what": "Why something needs a look, as small tinted pills with a dot, one tone per reason (a scanned line: the numbers do not add up, the reader was unsure, read twice, the readers differ, only one reader found it). A status, not a control: a pill that adds or picks is a chip.",
+      "components": [
+        {
+          "name": "FlagPills",
+          "file": "apps/web/src/components/FlagPills.tsx"
+        }
+      ],
+      "css": ["flag-pills", "flag-pill"],
+      "measure": []
+    },
+    {
       "id": "avatars",
       "name": "Member avatars and category tiles",
       "board": "PartAvatars",
@@ -770,18 +784,6 @@
     }
   ],
   "oneOffs": [
-    {
-      "file": "src/styles/scan-flags.css",
-      "class": "flag-pills",
-      "part": "chips",
-      "followUp": "Scan flag pills are a fourth chip look: use the shared chip."
-    },
-    {
-      "file": "src/styles/scan-flags.css",
-      "class": "flag-pill",
-      "part": "chips",
-      "followUp": "Same."
-    },
     {
       "file": "src/screens/who-are-you/who-are-you.css",
       "class": "screen-bar",
