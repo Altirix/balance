@@ -31,7 +31,7 @@ import {
   type QueryContext,
 } from '../../features/expenses/query';
 import { t } from '../../i18n';
-import { movedMonth } from '../../components/form/days';
+import { shiftMonth } from '../../group/format';
 import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
 import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
@@ -243,7 +243,7 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
         expenseDays={props.expenseDays}
         isEnd={(day) => day === pick.from || (pick.mode === 'range' && day === pick.to)}
         inside={(day) => isInside(pick, day)}
-        onMove={(by) => setMonth(movedMonth(month, by))}
+        onMove={(by) => setMonth(shiftMonth(month, by))}
         onTap={(day) => setPick(tapDay(pick, day))}
         note={
           outside.startsBefore === null && outside.endsAfter === null ? null : (

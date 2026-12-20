@@ -8,7 +8,7 @@ import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb, type BalanceDb } from '../src/db/store';
 import { saveLastCurrency, loadLastCurrency } from '../src/features/currency/last';
-import { formatPlannedDate } from '../src/features/retention/planned-date';
+import { formatDateLong } from '../src/group/format';
 import { DELETED_NOTICE_KEY, deleteGroup, forgetDeletedGroup } from '../src/group/deleted';
 import { en } from '../src/i18n/en';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
@@ -417,7 +417,7 @@ describe('screens', () => {
     await activeGroup();
     const calls = api({ planned: '2027-01-05' });
     renderAt('/group');
-    const text = d.retention.body(formatPlannedDate('2027-01-05'));
+    const text = d.retention.body(formatDateLong('2027-01-05'));
     expect(await screen.findByText(text)).toBeVisible();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: d.retention.keep }));
@@ -431,12 +431,5 @@ describe('screens', () => {
     renderAt('/group');
     await waitFor(() => expect(calls).toContain('read'));
     expect(screen.queryByRole('button', { name: d.retention.keep })).toBeNull();
-  });
-});
-
-describe('formatPlannedDate', () => {
-  it('reads the date in UTC, so it never shifts by a day', () => {
-    expect(formatPlannedDate('2027-01-05', 'en-GB')).toBe('5 January 2027');
-    expect(formatPlannedDate('not a date', 'en-GB')).toBe('not a date');
   });
 });

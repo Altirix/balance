@@ -6,6 +6,7 @@ import { ScreenBar } from '../../components/HeaderSlot';
 import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
 import { ThemeToggle } from './ThemeToggle';
 import { formatAmount, formatSigned } from '../../components/money';
+import { formatMonth, formatWeekdayName } from '../../group/format';
 import { openDemo } from '../../features/demo';
 import { IMPORT_PATH } from '../../features/export/constants';
 import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
@@ -345,8 +346,10 @@ function lastActivityText(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
   const days = Math.round((localDay(now) - localDay(at)) / DAY);
+  // The day of `at` on this device, as a calendar date.
+  const day = new Date(localDay(at)).toISOString().slice(0, 10);
   if (days <= 0) return t.common.todayText;
-  if (days < 7) return new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(at);
+  if (days < 7) return formatWeekdayName(day);
   if (days < 28) return s.weeksAgo(Math.floor(days / 7));
-  return new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' }).format(at);
+  return formatMonth(day);
 }

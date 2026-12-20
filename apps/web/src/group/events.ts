@@ -5,28 +5,18 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { ClientEvent, isKnownTimeZone } from '@balance/schema';
+import { isoDateIn } from './format';
 
 const FALLBACK_TIME_ZONE = 'UTC';
 
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function dateInZone(timeZone: string, at: Date = new Date()): string {
   try {
-    return formatDate(timeZone, at);
+    return isoDateIn(timeZone, at);
   } catch {
     // An unknown zone makes Intl throw: a screen never fails on a date.
-    return formatDate(FALLBACK_TIME_ZONE, at);
+    return isoDateIn(FALLBACK_TIME_ZONE, at);
   }
-}
-
-function formatDate(timeZone: string, at: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(at);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /** UTC when the browser does not tell or the name is not known. */

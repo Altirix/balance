@@ -1,6 +1,6 @@
 import { t } from '../../../i18n';
 import { currencyPrefix } from '../../../components/money';
-import { addDays } from '../../../components/form/days';
+import { addDays } from '../../../group/format';
 
 /**
  * The values of the expense search (project file balance-design/build/search-syntax.md): folded

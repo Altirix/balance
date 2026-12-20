@@ -22,8 +22,7 @@ import {
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
-import { PAGE_SIZE } from '../src/screens/expenses/ExpensesList';
-import { formatDayHeading as dayLabel } from '../src/group/format';
+import { PAGE_SIZE } from '../src/features/day-list';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
 import { seedWithDan } from './expenses-support';
@@ -84,10 +83,6 @@ describe('expense list model', () => {
     expect(days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
     // No month heads: the step from 4 Dec to 30 Nov is a gap like any other.
     expect(groupDays(all, all)[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
-    expect(dayLabel('2026-12-08', '2026-12-13')).toBe('Tue 8 Dec');
-    // A day of another year says its year.
-    expect(dayLabel('2025-06-05', '2026-12-13')).toBe('Thu 5 Jun 2025');
-    expect(dayLabel('nope', '2026-12-13')).toBe('nope');
   });
 
   it('puts payments between the expenses, newest first, out of the day totals', () => {
@@ -360,11 +355,7 @@ describe('activity days', () => {
       now,
     );
     expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', 'Mon 10 Nov']);
-    expect(groups.map((g) => g.entries.length)).toEqual([2, 1, 1]);
-    // 11 to 20 November had nothing, so a gap line sits above 10 November.
-    expect(groups.map((g) => g.gapBefore)).toEqual([false, false, true]);
-    const older = groupByDay([entry('e', '2024-11-10T08:00:00Z')], 'UTC', now);
-    expect(older[0]?.label).toBe('Sun 10 Nov 2024');
+    expect(groups.map((g) => g.rows.length)).toEqual([2, 1, 1]);
     // Same instants, one zone ahead: the 01:00 entry and the 23:00 one move to the next day.
     const shifted = groupByDay(
       [entry('b', '2025-11-22T01:00:00Z'), entry('c', '2025-11-21T23:00:00Z')],

@@ -8,7 +8,7 @@ import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
 import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
-import { formatDemoReset } from '../src/features/demo';
+import { formatDateTime } from '../src/group/format';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -108,7 +108,7 @@ describe('inside the demo group (D36)', () => {
     await seedGroup({ demo: DEMO });
     renderAt('/group');
     const notice = await screen.findByTestId('demo-notice');
-    expect(notice).toHaveTextContent(d.notice.body(6, formatDemoReset(DEMO.resets_at)));
+    expect(notice).toHaveTextContent(d.notice.body(6, formatDateTime(DEMO.resets_at)));
     expect(notice).toHaveAccessibleName(d.notice.label);
   });
 

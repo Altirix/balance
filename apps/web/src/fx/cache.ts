@@ -2,6 +2,7 @@ import type { RateTable } from '@balance/core';
 import type { RatesRange } from '../api/client';
 import type { BalanceDb, FxRateRow } from '../db/store';
 import { MAX_RATES_RANGE_DAYS } from '@balance/schema';
+import { addDays } from '../group/format';
 
 const DAY_MS = 86_400_000;
 
@@ -14,11 +15,6 @@ function dayIndex(date: string): number {
 
 function fromDayIndex(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** `date` plus `days` calendar days (`YYYY-MM-DD`, no time zone). */
-export function addDays(date: string, days: number): string {
-  return fromDayIndex(dayIndex(date) + days);
 }
 
 /** Calendar date in UTC of a time in ms since epoch. Provider dates have no time zone. */

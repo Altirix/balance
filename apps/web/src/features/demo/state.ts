@@ -17,13 +17,6 @@ export function useDemoInfo(): DemoInfo | null {
 
 export const useIsDemoGroup = (): boolean => useDemoInfo() !== null;
 
-/** "7 Dec 2026, 18:00", in this device's zone. */
-export function formatDemoReset(iso: string, locale?: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
-}
-
 /**
  * "Try the demo": stores the demo group's link as the pending link, as if the member opened it;
  * the join screen (`/g`) then opens it. False when the server gave no link.

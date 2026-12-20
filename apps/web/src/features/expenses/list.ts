@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { daysBetween } from '../../group/format';
+import { type Day, groupByDay, PAGE_SIZE } from '../day-list';
 import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import {
   categoryParentId,
@@ -31,35 +31,6 @@ import {
  * list where it was left: its scroll place, how many rows show, and the search.
  */
 
-interface Day<R> {
-  date: string;
-  rows: R[];
-  /** Every row of the day, so a day cut by "Show more" keeps its total. */
-  all: R[];
-  /** Days with no rows lie between this day and the newer one above (the ··· marker). */
-  gapBefore: boolean;
-}
-
-/** `shown` (newest first) by day. No month heads: a day of another year says its year. */
-function byDay<R extends { date: string }>(shown: readonly R[], all: readonly R[]): Day<R>[] {
-  const ofDate = new Map<string, R[]>();
-  for (const r of all) {
-    const day = ofDate.get(r.date);
-    if (day === undefined) ofDate.set(r.date, [r]);
-    else day.push(r);
-  }
-  const days: Day<R>[] = [];
-  for (const row of shown) {
-    const last = days.at(-1);
-    if (last?.date === row.date) last.rows.push(row);
-    else {
-      const gapBefore = last !== undefined && daysBetween(row.date, last.date) > 1;
-      days.push({ date: row.date, rows: [row], all: ofDate.get(row.date) ?? [], gapBefore });
-    }
-  }
-  return days;
-}
-
 /** Wait after the last key press before the search runs, in milliseconds. */
 const SEARCH_DELAY_MS = 150;
 
@@ -86,37 +57,35 @@ export function useListModel<R extends { id: string }>(opts: {
   askedQuery: string | null;
   /** The row open in the panel beside the list. */
   openId: string | null;
-  pageSize: number;
   /** The list has rows to restore the scroll place over. */
   shown: boolean;
 }) {
-  const { pageSize } = opts;
   // Read once: Back returns to the same place.
   const [start] = useState(() => (opts.comingBack && kept?.key === opts.key ? kept : null));
   const [query, setQuery] = useState(() => start?.query ?? opts.askedQuery ?? '');
   // What is in the search field now; the search runs on `query`.
   const [typed, setTyped] = useState(query);
-  const [limit, setLimit] = useState(start?.limit ?? pageSize);
+  const [limit, setLimit] = useState(start?.limit ?? PAGE_SIZE);
   // The query a suggestion ("Filter instead?") was closed for: closed until the query changes.
   const [dismissed, setDismissed] = useState<string | null>(null);
   const filtered = opts.rowsFor(query);
   // The open row may sit far down (an old expense opened from Activity): whole pages up to it.
   const openAt = opts.openId === null ? -1 : filtered.findIndex((r) => r.id === opts.openId);
-  if (openAt >= limit) setLimit(Math.ceil((openAt + 1) / pageSize) * pageSize);
+  if (openAt >= limit) setLimit(Math.ceil((openAt + 1) / PAGE_SIZE) * PAGE_SIZE);
 
   const setSearch = (next: string) => {
     setQuery(next);
     setTyped(next);
-    setLimit(pageSize);
+    setLimit(PAGE_SIZE);
   };
   useEffect(() => {
     if (typed === query) return;
     const timer = window.setTimeout(() => {
       setQuery(typed);
-      setLimit(pageSize);
+      setLimit(PAGE_SIZE);
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [typed, query, pageSize]);
+  }, [typed, query]);
 
   const scrollY = useRef(start?.y ?? 0);
   const restored = useRef(false);
@@ -465,18 +434,21 @@ export function expenseList(state: ProjectionState, memberId: string, today: str
 }
 
 export interface ListDay extends Day<ListEntry> {
+  /** Every row of the day, so a day cut by "Show more" keeps its total. */
+  all: ListEntry[];
   /** The day's expense total over every row of the day. */
   total: number;
   /** A day of payments only shows no total. */
   hasExpense: boolean;
 }
 
+/** `shown`, the first rows of `all`, by day; each day's total counts every row of `all` that day. */
 export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): ListDay[] {
-  return byDay(shown, all).map((day) => ({
-    ...day,
-    total: sumOf(day.all),
-    hasExpense: day.all.some((r) => !isPayment(r)),
-  }));
+  const whole = groupByDay(all, (r) => r.date);
+  return groupByDay(shown, (r) => r.date).map((day, i) => {
+    const rows = whole[i]?.rows ?? [];
+    return { ...day, all: rows, total: sumOf(rows), hasExpense: rows.some((r) => !isPayment(r)) };
+  });
 }
 
 /**

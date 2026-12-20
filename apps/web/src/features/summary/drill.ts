@@ -1,19 +1,16 @@
-import type { SummaryRange } from '@balance/core';
-import { z } from 'zod/mini';
-import { t } from '../../i18n';
 import {
   dayOfMonth,
-  daysIn,
   formatDate,
   formatDayMonth,
   formatMonth,
   formatMonthName,
   formatMonthShort,
   formatWeekday,
-  monthRange,
-  rangeFor,
-  type RangeKey,
-} from './dates';
+} from '../../group/format';
+import type { SummaryRange } from '@balance/core';
+import { z } from 'zod/mini';
+import { t } from '../../i18n';
+import { daysIn, monthRange, rangeFor, type RangeKey } from './dates';
 
 // What the Summary shows (gaps 86, 95): a period from the control, a custom range, or a month,
 // week or day opened from it. Opened views stack, so Back returns to the one before.

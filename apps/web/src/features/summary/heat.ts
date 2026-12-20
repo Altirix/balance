@@ -1,5 +1,6 @@
 import type { DaySpend, SummaryRange } from '@balance/core';
-import { addDays, daysIn } from './dates';
+import { addDays } from '../../group/format';
+import { daysIn } from './dates';
 
 /** The grid shows at most this many weeks: the ones that end with the last day of spending. */
 export const HEAT_MAX_WEEKS = 14;

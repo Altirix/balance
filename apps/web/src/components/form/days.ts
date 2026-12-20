@@ -1,22 +1,8 @@
 import type { ProjectionState } from '@balance/core';
 import { MIN_YEAR } from '@balance/schema';
+import { addDays } from '../../group/format';
 
-// Day arithmetic of the date sheets, on `YYYY-MM-DD` text read as UTC days.
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
-export function addDays(day: string, days: number): string {
-  const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
-  const at = new Date(Date.UTC(y, m - 1, d + days));
-  return `${String(at.getUTCFullYear()).padStart(4, '0')}-${pad2(at.getUTCMonth() + 1)}-${pad2(at.getUTCDate())}`;
-}
-
-/** The month shown, as "2026-06", moved by some months. */
-export function movedMonth(month: string, by: number): string {
-  const at = new Date(`${month}-01T00:00:00Z`);
-  at.setUTCMonth(at.getUTCMonth() + by);
-  return at.toISOString().slice(0, 7);
-}
+// Days of the date sheets, as `YYYY-MM-DD` text.
 
 /** The weeks of a month ("2026-06"), Monday first; the first and last run into the months around. */
 export function monthWeeks(month: string): string[][] {
@@ -39,12 +25,6 @@ export function lastUsedDay(dates: Iterable<string>, today: string): string | nu
     if (day < yesterday && (best === null || day > best)) best = day;
   }
   return best;
-}
-
-/** Whole days from `day` to `today`: 0 today, 1 yesterday, negative for a future day. */
-export function daysAgo(day: string, today: string): number {
-  const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
 }
 
 export function expenseDates(state: Pick<ProjectionState, 'expenses'>): string[] {

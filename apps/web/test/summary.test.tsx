@@ -1,3 +1,4 @@
+import { formatDayShort, formatMonth } from '../src/group/format';
 import { categoryById, newId } from '@balance/schema';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,7 +6,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { formatDayShort, formatMonth, formatPercent, rangeFor } from '../src/features/summary';
+import { formatPercent, rangeFor } from '../src/features/summary';
 import { longDay } from '../src/components/form/MonthCalendar';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';

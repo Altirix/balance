@@ -1,3 +1,4 @@
+import { formatDayShort } from '../../group/format';
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProjectionState, Summary as SummaryResult, SummaryRange } from '@balance/core';
 import { useGroupState } from '../../features/expenses/data';
@@ -15,7 +16,6 @@ import {
   spanLine,
   askedView,
   crumbOf,
-  formatDayShort,
   isPresetKey,
   type RangeKey,
   type SummaryView,

@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { formatShortDate, shortDatesFor } from '../src/group/format';
+import {
+  addDays,
+  clockOf,
+  daysBetween,
+  formatDateLong,
+  formatDateTime,
+  formatDayHeading,
+  formatShortDate,
+  shiftMonth,
+  shortDatesFor,
+} from '../src/group/format';
+
+describe('calendar dates', () => {
+  const today = '2026-12-13';
+
+  it.each([
+    ['a day heading of this year', formatDayHeading('2026-12-08', today), 'Tue 8 Dec'],
+    ['a day heading of another year', formatDayHeading('2025-06-05', today), 'Thu 5 Jun 2025'],
+    ['a day heading that does not read, as it is', formatDayHeading('nope', today), 'nope'],
+    ['a long date in UTC, never a day off', formatDateLong('2027-01-05'), '5 January 2027'],
+    ['the month after December', shiftMonth('2026-12', 1), '2027-01'],
+    ['the month before January', shiftMonth('2026-01', -1), '2025-12'],
+    ['the day before 1 March', addDays('2026-03-01', -1), '2026-02-28'],
+    ['the days from 2 to 10 June', daysBetween('2026-06-02', '2026-06-10'), 8],
+    ['the days from 11 to 10 June, backwards', daysBetween('2026-06-11', '2026-06-10'), -1],
+    ['a 24-hour clock with two digits', clockOf('2025-01-01T00:07:00.000Z', 'UTC'), '00:07'],
+    ['no clock for a timestamp that does not read', clockOf('not a time', 'UTC'), ''],
+    ['no date and time for a timestamp that does not read', formatDateTime('not a time'), ''],
+  ])('writes %s', (_, got, want) => {
+    expect(got).toBe(want);
+  });
+});
 
 describe('short dates in one list', () => {
   const today = '2026-12-17';
@@ -24,5 +55,14 @@ describe('short dates in one list', () => {
   it('matches a lone date shown on its own', () => {
     const day = shortDatesFor(['2025-09-03'], today);
     expect(day('2025-09-03')).toBe(formatShortDate('2025-09-03', today));
+  });
+});
+
+describe('date and time of an instant', () => {
+  it('writes British English whatever the browser language, like the text around it', () => {
+    // Noon UTC is the 7th in every zone from UTC-11 to UTC+11, wherever the test runs.
+    const text = formatDateTime('2026-12-07T12:00:00Z');
+
+    expect(text).toMatch(/^7 Dec 2026, \d\d:\d\d$/);
   });
 });

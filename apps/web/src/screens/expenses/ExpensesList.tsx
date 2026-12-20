@@ -3,9 +3,9 @@ import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { PlusIcon, ReceiptIcon, SearchIcon } from '../../components/icons';
 import { DayGap } from '../../components/DayGap';
+import { useMoreOnScroll } from '../../components/useNearView';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
-import { useMoreOnScroll } from '../../components/useNearView';
 import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../components/money';
@@ -30,11 +30,9 @@ import {
   suggestFilter,
   type NoResults as NoResultsText,
 } from '../../features/expenses/query';
+import { PAGE_SIZE } from '../../features/day-list';
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
-
-/** Rows drawn first, and added each time the list's end nears the screen (or "Show more"). */
-export const PAGE_SIZE = 50;
 
 /** Router state that a screen sets on its link back to the list, so the list restores its place. */
 export const RESTORE_LIST = { restoreList: true } as const;
@@ -69,15 +67,14 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
     comingBack: popped || asked.restore || (behindPanel && listOnScreen()),
     askedQuery: asked.query,
     openId: openRowId(location.pathname),
-    pageSize: PAGE_SIZE,
     shown: rows.length > 0 && !behindPanel,
   });
   const { query, filtered, limit, setSearch, dismissed } = list;
+  // More rows load while scrolling, before the button comes into view.
+  const { more, ref } = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
   const days = groupDays(filtered.slice(0, limit), filtered);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
-  // More rows load while scrolling, before the button comes into view.
-  const more = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
 
   if (rows.length === 0 && payments.length === 0) return <NoExpenses />;
   return (
@@ -133,10 +130,10 @@ function ExpensesBody({ ctx }: { ctx: ExpenseScreenContext }) {
           ))}
           {filtered.length > limit ? (
             <button
-              ref={more.ref}
+              ref={ref}
               type="button"
               className="button button--secondary button--block"
-              onClick={more.more}
+              onClick={more}
             >
               {s.showMore(limit, filtered.length)}
             </button>

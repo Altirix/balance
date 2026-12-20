@@ -81,10 +81,3 @@ export function usePlannedDeletion(groupId: string | null): {
     clear: () => planned.set(null),
   };
 }
-
-/** A UTC `YYYY-MM-DD` as a long date, for example "5 January 2027". */
-export function formatPlannedDate(isoDate: string, locale?: string): string {
-  const at = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(at.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(at);
-}
