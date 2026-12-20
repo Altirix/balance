@@ -9,6 +9,11 @@
   margin-top: 0;
 }
 
+/* The list is a category card too: its own margin wins whichever stylesheet loads first. */
+.cat-card.add-split__list {
+  margin-top: 0;
+}
+
 .add-split__row {
   display: flex;
   align-items: center;
