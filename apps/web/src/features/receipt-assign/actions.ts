@@ -1,10 +1,10 @@
+import { saveEvent } from '../../sync/outbox';
 import { applyPending, itemsAssignedBodies } from '@balance/core';
-import { ClientEvent, type ItemAssignmentChange } from '@balance/schema';
+import type { ItemAssignmentChange } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
-import { buildEnvelope } from '../../group/events';
+import { eventOf } from '../../group/events';
 import { loadState } from '../../group/local';
-import { saveEvent } from '../expenses/save';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
 /** `too_large`: over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). */
@@ -52,11 +52,13 @@ export async function saveAssignments(
   const ids: string[] = [];
   let current = state;
   for (const body of bodies) {
-    const event = ClientEvent.parse({
-      ...buildEnvelope(author, expenseId, body.base_version),
-      type: body.type,
-      entity_type: body.entity_type,
-      payload: body.payload,
+    const { type, entity_type, payload } = body;
+    const event = eventOf(author, {
+      type,
+      entity_type,
+      payload,
+      id: expenseId,
+      version: body.base_version,
     });
     const result = applyPending(current, [event]);
     if (result.failed.length > 0) {

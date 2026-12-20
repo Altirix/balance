@@ -1,4 +1,12 @@
-import { groupRange, getDb, type BalanceDb, type OutboxRow, type OutboxState } from '../db/store';
+import {
+  groupRange,
+  getDb,
+  isStorageFull,
+  StorageFullError,
+  type BalanceDb,
+  type OutboxRow,
+  type OutboxState,
+} from '../db/store';
 import {
   ACCOUNT_REQUIRED_CODE,
   BATCH_TOO_LARGE_CODE,
@@ -11,9 +19,9 @@ import {
   type PushResult,
   type PushStatus,
 } from '@balance/schema';
-import { ApiError, invalidResponse, type PushOutcome } from '../api/client';
+import { ApiError, groupAuth, invalidResponse, pushEvents, type PushOutcome } from '../api/client';
 import { isRecord } from '../db/record';
-import { setPendingCount } from '../state/sync-status';
+import { setPendingCount, setStorageFull, syncInputs } from '../state/sync-status';
 import { rateCacheSignature } from '../fx/cache';
 import {
   DATA_REJECTED_REJECT_CODE,
@@ -55,6 +63,34 @@ export function countWaiting(groupId: string, db: BalanceDb = getDb()): Promise<
 export async function refreshPendingCount(db: BalanceDb = getDb()): Promise<void> {
   const ranges = WAITING_STATES.map((s) => IDBKeyRange.only(s));
   setPendingCount(await db.outbox.count('state', ranges));
+}
+
+/**
+ * Writes one checked event to the outbox (`pending`) and updates the pill. With the device storage
+ * full, an online device sends it straight to the server instead and an offline one throws
+ * `StorageFullError`; inside another transaction it throws at once (a network call would end it).
+ */
+export async function saveEvent(event: ClientEvent, db: BalanceDb = getDb()): Promise<ClientEvent> {
+  const valid = ClientEvent.parse(event);
+  try {
+    await appendToOutbox(db, valid.group_id, [valid]);
+  } catch (error) {
+    if (!isStorageFull(error)) throw error;
+    setStorageFull(true);
+    if (db.inTransaction) throw new StorageFullError();
+    await sendWithoutStoring(valid, db);
+    return valid;
+  }
+  setStorageFull(false);
+  await refreshPendingCount(db);
+  return valid;
+}
+
+async function sendWithoutStoring(event: ClientEvent, db: BalanceDb): Promise<void> {
+  const group = syncInputs.get().online ? await db.groups.get(event.group_id) : undefined;
+  if (group === undefined) throw new StorageFullError();
+  const outcome = await pushEvents(event.group_id, groupAuth(group), [event]).catch(() => null);
+  if (outcome?.kind !== 'accepted') throw new StorageFullError();
 }
 
 /** Adds events after the group's last outbox row as `pending` rows, in order. */

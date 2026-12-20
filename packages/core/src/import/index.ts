@@ -1,6 +1,5 @@
 export type { BlockerCode, FileIssueCode, ImportIssue, WarningCode } from './issues';
 export { CSV_LIMITS, decodeText, parseCsv, utf8ByteLength, type CsvLimits } from './csv';
-export { formatDecimalMinor, parseDecimalMinor } from './decimal';
 export { parseSplitwiseCsv, type SplitwiseFile } from './splitwise';
 export { rebuildExpense, rebuildTransfer, type RebuiltLines } from './rebuild';
 export {

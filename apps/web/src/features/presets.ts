@@ -17,8 +17,7 @@ import {
   type ProjectionState,
   validatePreset,
 } from '@balance/core';
-import type { Who } from '../group/queue';
-import { queueChange } from './entity-change';
+import { queueEvents, type Who } from '../group/queue';
 import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
 import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
@@ -41,7 +40,7 @@ function queuePreset(
   type: PresetEvent,
   payload: PresetCreatedPayload | null,
 ) {
-  return queueChange(who, (state) => {
+  return queueEvents(who, (state) => {
     const [issue] =
       payload === null ? [] : validatePreset(payload, { memberIds: Object.keys(state.members) });
     if (issue !== undefined) throw new PresetInvalidError(issue);

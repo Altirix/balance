@@ -5,7 +5,7 @@ import {
   MAX_IMPORT_ROW_ERRORS,
   MAX_IMPORT_ROWS,
 } from '@balance/schema';
-import { parseDecimalMinor } from './decimal';
+import { parseDecimalMinor } from '../money/parse-format';
 import { issue, type FileIssueCode, type ImportIssue, type RowIssueCode } from './issues';
 
 /** Hard limits of the CSV reader: UTF-8 bytes, records (blank ones too), cells, UTF-16 units. */

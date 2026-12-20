@@ -1,7 +1,7 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import type { Split } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
-  MONEY_MAX_ABS,
   SPLIT_HANDLERS,
   SplitError,
   computeShares,
@@ -40,10 +40,10 @@ describe('common expense validation (section 2.3)', () => {
   it('rejects a total that is not valid minor units', () => {
     expect(codeOf(() => computeShares(1.5, equalABC, context))).toBe('MONEY_NOT_INTEGER');
     expect(codeOf(() => computeShares(Number.NaN, equalABC, context))).toBe('MONEY_NOT_INTEGER');
-    expect(codeOf(() => computeShares(MONEY_MAX_ABS + 1, equalABC, context))).toBe(
+    expect(codeOf(() => computeShares(MAX_MINOR_AMOUNT + 1, equalABC, context))).toBe(
       'MONEY_OUT_OF_RANGE',
     );
-    expect(computeShares(-MONEY_MAX_ABS, equalABC, context).map((s) => s.amount)).toEqual([
+    expect(computeShares(-MAX_MINOR_AMOUNT, equalABC, context).map((s) => s.amount)).toEqual([
       -3333333333333, -3333333333333, -3333333333333,
     ]);
   });
@@ -176,8 +176,8 @@ describe('weight method', () => {
       ['B', 1_000_000_000],
       ['C', 1],
     ]);
-    const shares = computeShares(MONEY_MAX_ABS, split, context);
-    expect(shares.reduce((a, s) => a + BigInt(s.amount), 0n)).toBe(BigInt(MONEY_MAX_ABS));
+    const shares = computeShares(MAX_MINOR_AMOUNT, split, context);
+    expect(shares.reduce((a, s) => a + BigInt(s.amount), 0n)).toBe(BigInt(MAX_MINOR_AMOUNT));
   });
 });
 

@@ -12,11 +12,11 @@ import {
   type MemberId,
   type RateSource,
   type ServiceSplit,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
 import { convertExpenseLines } from '../fx';
 import { FxError } from '../fx';
 import { isCurrencyCode } from '../money/currency';
-import { MONEY_MAX_ABS } from '../money/limits';
 import { validateExpenseInvariants } from '../projection/invariants';
 import { SplitError } from '../split/errors';
 import { serviceSplitInput, type ItemSplitInputs } from '../split/item';
@@ -112,7 +112,7 @@ export interface ReceiptDraftOptions {
 
 function amountOf(value: number | null | undefined, what: string, allowNegative = false): number {
   const v = value ?? 0;
-  if (!Number.isSafeInteger(v) || Math.abs(v) > MONEY_MAX_ABS || (!allowNegative && v < 0)) {
+  if (!Number.isSafeInteger(v) || Math.abs(v) > MAX_MINOR_AMOUNT || (!allowNegative && v < 0)) {
     throw new ReceiptError('RECEIPT_AMOUNT_INVALID', `${what} ${String(v)} is not valid`);
   }
   return v === 0 ? 0 : v;
@@ -323,7 +323,7 @@ export function receiptComputedTotal(draft: ReceiptDraft): number {
   let sum = 0n;
   for (const line of draft.lines) sum += BigInt(line.price);
   sum += BigInt(-draft.discount + (draft.tax_included ? 0 : draft.tax) + draft.service + draft.tip);
-  if (sum > BigInt(MONEY_MAX_ABS) || sum < -BigInt(MONEY_MAX_ABS)) {
+  if (sum > BigInt(MAX_MINOR_AMOUNT) || sum < -BigInt(MAX_MINOR_AMOUNT)) {
     throw new ReceiptError('RECEIPT_AMOUNT_INVALID', `receipt sum ${sum} is out of range`);
   }
   return Number(sum);

@@ -20,8 +20,7 @@ import { useRef } from 'react';
 import type { CategoryGroup } from '../../components/category-groups';
 import { useOwned } from '../../state/store';
 import { nameProblem, type NameProblem } from '../../group/name-check';
-import type { Who } from '../../group/queue';
-import { queueChange } from '../entity-change';
+import { queueEvents, type Who } from '../../group/queue';
 
 export type { Who };
 
@@ -33,7 +32,7 @@ export const DEFAULT_CUSTOM_ICON = '🏷️';
 type CategoryEvent = 'created' | 'updated' | 'archived';
 
 const queueCategory = (who: Who, id: string, version: number, type: CategoryEvent, payload = {}) =>
-  queueChange(who, { entity_type: 'category', type: `category.${type}`, id, version, payload });
+  queueEvents(who, { entity_type: 'category', type: `category.${type}`, id, version, payload });
 
 /** Returns the new category's ID. */
 export async function createCategory(

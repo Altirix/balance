@@ -1,3 +1,4 @@
+import { saveEvent } from '../../sync/outbox';
 import {
   ATTACHMENT_MISSING_CODE,
   ATTACHMENT_TOO_LARGE_CODE,
@@ -11,7 +12,6 @@ import { getDb, type BalanceDb, groupRange } from '../../db/store';
 import { loadState } from '../../group/local';
 import { backoffDelay } from '../../sync/engine';
 import type { AfterPullHook } from '../../sync/rates';
-import { saveEvent } from '../expenses/save';
 import {
   asPhotoRow,
   buildAttachmentAdded,

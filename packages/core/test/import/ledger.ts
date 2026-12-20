@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { allocate, currencyExponent, formatDecimalMinor } from '../../src/index';
+import { allocate, currencyExponent, formatDecimal } from '../../src/index';
 
 /** One expense of a generated ledger: what each member paid and owes, in minor units. */
 export interface LedgerExpense {
@@ -172,9 +172,9 @@ export function renderSplitwiseCsv(ledger: Ledger, lineEnd = '\n'): string {
         ? row.description
         : `${ledger.names[row.from]} paid ${ledger.names[row.to]}`,
       row.kind === 'expense' ? row.category : 'Payment',
-      formatDecimalMinor(cost, exp),
+      formatDecimal(cost, exp),
       row.currency,
-      ...rowNets(row, n).map((v) => formatDecimalMinor(v, exp)),
+      ...rowNets(row, n).map((v) => formatDecimal(v, exp)),
     ];
     lines.push(cells.map(quote).join(','));
   }
@@ -187,7 +187,7 @@ export function renderSplitwiseCsv(ledger: Ledger, lineEnd = '\n'): string {
       ' ',
       ' ',
       currency,
-      ...sums.map((v) => formatDecimalMinor(v, exp)),
+      ...sums.map((v) => formatDecimal(v, exp)),
     ];
     lines.push(cells.map(quote).join(','));
   }

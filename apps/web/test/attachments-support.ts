@@ -1,7 +1,8 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { ClientEvent, newId } from '@balance/schema';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { addExpense, buildExpenseCreated } from '../src/features/expenses/data';
+import { addExpense, expenseChange } from '../src/features/expenses/data';
+import { eventOf } from '../src/group/events';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { buildAttachmentAdded } from '../src/features/attachments/photos';
 import { getDb } from '../src/db/store';
@@ -57,9 +58,9 @@ export async function storedExpenseWithPhoto(
   photo: PreparedImage | null,
   title = 'Groceries',
 ): Promise<{ expenseId: string; attachmentId: string }> {
-  const created = buildExpenseCreated(
+  const created = eventOf(
     { groupId: g.groupId, deviceId: 'device-of-ben', authorMemberId: g.ben },
-    payloadFor(g, title),
+    expenseChange('created', newId(), 0, payloadFor(g, title)),
   );
   const rows = [toStoredEvent(created, g.lastSeq + 1)];
   const attachmentId = newId();
