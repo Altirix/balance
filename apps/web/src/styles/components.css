@@ -942,6 +942,36 @@ a.more__row--danger[aria-current='true'] {
   margin-top: var(--space-5);
 }
 
+/* Done (board SettleUpSettled): good news in place of a list, a round tint tile. */
+.empty-state--done {
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-6) 0 var(--space-2);
+}
+
+.empty-state--done .empty-state__tile {
+  margin-bottom: var(--space-5);
+  border-radius: 50%;
+  background: var(--color-accent-tint);
+  color: var(--color-primary);
+}
+
+.empty-state--done .empty-state__tile .icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2;
+}
+
+.empty-state--done .empty-state__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.empty-state--done .empty-state__text {
+  margin: 0;
+  font-size: inherit;
+}
+
 /* A page that stands for an event (boards GroupDeleted, NotFound): mark, heading, one line,
    one full-width action. Left-aligned, unlike .empty-state. */
 .status-page {

@@ -22,6 +22,21 @@
   font-size: var(--text-sm);
 }
 
+/* A hint for a group of fields (Settle up: "or pick any two members"). */
+.field__hint--small {
+  font-size: var(--text-xs);
+}
+
+/* Quiet: a muted label of normal weight, a little further from its control (Settle up From / To). */
+.field--quiet {
+  gap: var(--space-2);
+}
+
+.field--quiet > .field__label {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 .input {
   width: 100%;
   min-height: var(--size-field);

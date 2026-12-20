@@ -771,12 +771,6 @@
   ],
   "oneOffs": [
     {
-      "file": "src/styles/settle-up.css",
-      "class": "settled-hero",
-      "part": "empty",
-      "followUp": "\"All settled\" is its own tile + title: use EmptyState."
-    },
-    {
       "file": "src/styles/compare.css",
       "class": "compare-footer",
       "part": "footer",
@@ -823,24 +817,6 @@
       "class": "flag-pill",
       "part": "chips",
       "followUp": "Same."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "amount-hero",
-      "part": "amounts",
-      "followUp": "Adds a hint line inside the hero: use AmountHero sub."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "field",
-      "part": "field-block",
-      "followUp": "Settle pick restyles field label and hint."
-    },
-    {
-      "file": "src/styles/settle-up.css",
-      "class": "input",
-      "part": "fields",
-      "followUp": "Settle pick restyles the select input."
     },
     {
       "file": "src/styles/summary.css",

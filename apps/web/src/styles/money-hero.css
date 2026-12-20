@@ -122,6 +122,20 @@
   text-align: center;
 }
 
+/* A muted line under the typed amount (Settle up: "Change it for a part payment."), with an
+   amount in the text colour. */
+.amount-hero__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+.amount-hero__hint strong {
+  color: var(--color-text);
+}
+
 /* Zero typed: the number greys like the empty field (board SettleUpNoAmount). */
 .amount-hero--zero .money-field__input {
   color: var(--color-text-muted);

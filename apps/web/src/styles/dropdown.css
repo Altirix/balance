@@ -66,6 +66,15 @@
   text-align: start;
 }
 
+/* On an .input box: room for the ▾ its screen draws at the end, and the quiet frame. As strong
+   as .input:focus and loaded after it, so the frame stays quiet on focus. */
+.dropdown-field[role='combobox'] {
+  appearance: none;
+  padding-inline-end: 36px;
+  border-color: var(--color-border);
+  border-radius: var(--radius-field);
+}
+
 .dropdown-field ~ .dropdown {
   left: 0;
   min-width: 0;

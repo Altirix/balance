@@ -119,17 +119,6 @@
 .settle__pays-word {
   color: var(--color-accent-text);
 }
-/* `.amount-hero` outranks the mono `[class*='__amount']` rule of theme.css. */
-.amount-hero .settle__amount-hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-sans);
-  font-size: var(--text-label);
-  text-align: center;
-}
-.settle__amount-hint strong {
-  color: var(--color-text);
-}
 .settle__pay-all {
   padding: 0;
   color: var(--color-accent-text);
@@ -201,38 +190,6 @@
 .settle-after__transfer--rest {
   color: var(--color-accent-text);
 }
-/* Everyone is settled (board SettleUpSettled). */
-.settled-hero {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  padding: var(--space-6) 0 var(--space-2);
-  text-align: center;
-}
-.settled-hero__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: var(--space-5);
-  border-radius: 50%;
-  background: var(--color-accent-tint);
-  color: var(--color-primary);
-}
-.settled-hero__icon .icon {
-  width: 26px;
-  height: 26px;
-}
-.settled-hero__title {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-}
-.settled-hero__body {
-  margin: 0;
-  color: var(--color-text-muted);
-}
 .settled-last {
   padding: var(--space-4) var(--space-4);
 }
@@ -293,10 +250,6 @@
   gap: var(--space-3);
   min-height: calc(100dvh - 120px);
 }
-.settle-pick .field__hint {
-  margin: 0;
-  font-size: var(--text-xs);
-}
 .settle h2.settle-pick__head {
   margin: var(--space-2) 0 0;
   font-family: var(--font-mono);
@@ -344,24 +297,11 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
 }
-/* From and To: pill pickers with a small ▾, labels small and muted (board SettleUpPick). */
-.settle-pick__pair .field {
-  gap: var(--space-2);
-}
-.settle-pick__pair .field__label {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
+/* From and To: field-box dropdowns (dropdown-field) with a small ▾, quiet labels (board
+   SettleUpPick). The box places the list under the field. */
 .settle-pick__select {
   position: relative;
   display: block;
-}
-.settle-pick__select .input {
-  appearance: none;
-  padding-inline-end: 36px;
-  border-color: var(--color-border);
-  border-radius: var(--radius-field);
 }
 .settle-pick__select::after {
   position: absolute;
