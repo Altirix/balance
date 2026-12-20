@@ -190,6 +190,25 @@
   opacity: 0.5;
 }
 
+/* Large (the Date sheet's modes, boards ExpensesDatePicker): 36px segments in sans, the chosen
+   one bold, the row placed by its sheet. */
+.segments--large {
+  gap: var(--space-0-5);
+  margin: 0;
+}
+
+.split-card__methods.segments--large button {
+  height: auto;
+  min-height: 36px;
+  padding: revert;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.split-card__methods.segments--large button[aria-pressed='true'] {
+  font-weight: 600;
+}
+
 /* Segments that do not fit (five periods on a narrow phone) scroll sideways. */
 .segments--scroll {
   overflow-x: auto;

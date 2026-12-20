@@ -4,6 +4,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PillActions } from '../../components/PillActions';
+import { Segments } from '../../components/Segments';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../components/category-visual';
@@ -212,18 +213,14 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
       title={t.common.date}
       className="date-sheet"
     >
-      <div role="group" aria-label={d.modesLabel} className="date-sheet__modes">
-        {DATE_MODES.map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={pick.mode === mode}
-            onClick={() => setPick(withMode(pick, mode))}
-          >
-            {d.modes[mode]}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={d.modesLabel}
+        look="large"
+        options={DATE_MODES}
+        value={pick.mode}
+        name={(mode) => d.modes[mode]}
+        onChange={(mode) => setPick(withMode(pick, mode))}
+      />
       <div role="group" aria-label={t.common.quickPicks} className="date-sheet__presets">
         {presetsOf(pick.mode).map((preset) => (
           <button

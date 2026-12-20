@@ -4,30 +4,6 @@
   gap: var(--space-3);
 }
 
-.date-sheet__modes {
-  display: flex;
-  gap: var(--space-0-5);
-  padding: var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--color-sunken);
-}
-
-.date-sheet__modes button {
-  flex: 1;
-  min-height: 36px;
-  border-radius: var(--radius-lg);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-.date-sheet__modes button[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-thumb);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
 /* What the date does, under the title ("Runs before this date are skipped…"). */
 .date-sheet__note {
   margin: 0;
