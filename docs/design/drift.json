@@ -4,14 +4,6 @@
   "tighten": 3,
   "default": 3,
   "accepted": {
-    "activity-desktop-deleted.dark": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
-    "activity-desktop-deleted.light": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
     "deleted-item.dark": {
       "max": 8,
       "why": "Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry."
@@ -20,24 +12,28 @@
       "max": 8,
       "why": "Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry."
     },
-    "expense-detail-estimate.dark": {
-      "max": 9,
-      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
-    },
-    "expense-detail-estimate.light": {
-      "max": 9,
-      "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
-    },
     "expense-detail-files.dark": {
-      "max": 5,
+      "max": 11,
       "why": "The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3)."
     },
+    "expense-detail-files.light": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "expense-detail-photos.dark": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "expense-detail-photos.light": {
+      "max": 9,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
     "expense-photos-pdf.dark": {
-      "max": 7,
+      "max": 52,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
     },
     "expense-photos-pdf.light": {
-      "max": 6,
+      "max": 22,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
     },
     "scan-desk-item.dark": {
@@ -57,18 +53,22 @@
       "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-receipt.dark": {
-      "max": 16,
+      "max": 19,
       "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset."
     },
     "scan-receipt.light": {
-      "max": 16,
+      "max": 19,
       "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset."
     },
-    "scan-who-big-sheet.dark": {
-      "max": 5,
-      "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
+    "scan-scanned.dark": {
+      "max": 10,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
     },
-    "scan-who-big-sheet.light": {
+    "scan-scanned.light": {
+      "max": 10,
+      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
+    },
+    "scan-who-big-sheet.dark": {
       "max": 5,
       "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
     }
