@@ -118,6 +118,7 @@ export type Saved<N extends string> = {
 } & (string extends N ? unknown : { readonly [K in N as Lowercase<K>]: string });
 
 const day = (iso: string) => iso.slice(0, 10);
+
 export class World<N extends string> {
   readonly groupId = newId();
   readonly events: StoredEvent[] = [];
@@ -156,14 +157,6 @@ export class World<N extends string> {
     const event = this.events[this.events.length - 1];
     if (event === undefined) throw new Error('the log is empty');
     return event;
-  }
-
-  /** The ID of the expense with this title (the last one, if two share it). */
-  expenseId(title: string): string {
-    const found = Object.entries(this.state.expenses).filter(([, e]) => e.data.title === title);
-    const id = found[found.length - 1]?.[0];
-    if (id === undefined) throw new Error(`no expense ${title}`);
-    return id;
   }
 
   /** Adds any event, stamped as the server stamps it. */
