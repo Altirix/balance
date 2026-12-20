@@ -5,7 +5,7 @@
       "id": "card",
       "name": "Card and section label",
       "board": "PartCard",
-      "what": "A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside.",
+      "what": "A section's name in mono caps above a rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
       "components": [
         {
           "name": "Card",
@@ -209,7 +209,7 @@
       "id": "buttons",
       "name": "Buttons",
       "board": "PartButtons",
-      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.",
+      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line).",
       "components": [
         {
           "name": "MainActions",
@@ -404,7 +404,7 @@
       "id": "field-block",
       "name": "Field with hint and error",
       "board": "PartFieldBlock",
-      "what": "A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name.",
+      "what": "A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name. FieldBlock quiet has a muted label of normal weight a little further from its control (Settle up From / To); `field__hint--small` is a 12px hint for a group of fields.",
       "components": [
         {
           "name": "FieldBlock",
@@ -539,7 +539,7 @@
       "id": "empty",
       "name": "Empty state",
       "board": "PartEmpty",
-      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned.",
+      "what": "A whole page with nothing to show: a tile, a title, one line, one secondary button. Inside a card use the muted empty line instead (Card). A page that stands for an event (Group deleted, Page not found) is a StatusPage: a grey icon tile or a code such as 404, the page heading, one line and one full-width primary button, left-aligned. EmptyState look=\"done\" is good news in place of a list: a round tint tile, a larger title, read out as one status (board SettleUpSettled).",
       "components": [
         {
           "name": "EmptyState",
@@ -635,7 +635,7 @@
       "id": "footer",
       "name": "Sticky form footer",
       "board": "PartFooter",
-      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec).",
+      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.",
       "components": [],
       "css": ["form-actions"],
       "measure": [
@@ -696,7 +696,7 @@
       "id": "sheet-actions",
       "name": "Sheet button row",
       "board": "PartSheetActions",
-      "what": "The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button.",
+      "what": "The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button. `button-row--stack` puts the buttons one under the other at full width (Assign items tools); `button-row--fill` puts two side by side sharing the width (Refund and Delete at the foot of an expense).",
       "components": [
         {
           "name": "SheetActions",
@@ -716,7 +716,7 @@
       "id": "dropdown",
       "name": "Dropdown",
       "board": "PartDropdown",
-      "what": "The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel.",
+      "what": "The app's own list for a choice (Paid by, Period, Day of month, From / To, currency): a raised card under the row with a tick on the chosen option, instead of the browser's select. Preset ▾ uses the same panel. On an .input box (`dropdown-field`), the trigger keeps a quiet frame and room for the ▾ its screen draws (Settle up From / To).",
       "components": [
         {
           "name": "Dropdown",

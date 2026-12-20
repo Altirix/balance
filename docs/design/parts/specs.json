@@ -124,6 +124,16 @@
       "color": "rgb(179, 64, 44)"
     }
   },
+  "field-block": {
+    "Label": {
+      "font-size": "14px",
+      "margin-bottom": "0px"
+    },
+    "Hint": {
+      "font-size": "14px",
+      "margin-top": "0px"
+    }
+  },
   "amounts": {
     "Hero amount": {
       "font-size": "40px",
@@ -184,6 +194,11 @@
       "font-size": "18px"
     }
   },
+  "sheet-actions": {
+    "Row": {
+      "gap": "8px"
+    }
+  },
   "dropdown": {
     "Panel": {
       "padding": "4px 0px",
@@ -201,6 +216,12 @@
     },
     "Count": {
       "font-size": "14px"
+    }
+  },
+  "code-card": {
+    "Code": {
+      "font-size": "26px",
+      "letter-spacing": "2.6px"
     }
   }
 }

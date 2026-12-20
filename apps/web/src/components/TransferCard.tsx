@@ -1,10 +1,7 @@
-import type { Transfer } from '@balance/core';
 import type { ReactNode } from 'react';
 import { Link } from '../app/router';
-import type { BalanceView } from '../features/settlements/model';
 import { t } from '../i18n';
 import { CheckIcon, ChevronRightIcon } from './icons';
-import { formatAmount } from './money';
 import '../styles/transfer-card.css';
 
 const b = t.balances;
@@ -71,9 +68,12 @@ export function RoundGo({ kind, big = false }: { kind: 'pay' | 'receive'; big?: 
 }
 
 interface TransferRowProps {
-  x: Transfer;
-  view: BalanceView;
-  meId: string;
+  /** I pay the other member (a chevron), or they pay me (a tick). */
+  pays: boolean;
+  /** The other member's name. */
+  other: string;
+  /** The amount, formatted. */
+  amount: string;
   /** Where the row opens: Settle up or Pay, with the transfer filled in. */
   to: string;
   state?: unknown;
@@ -83,10 +83,7 @@ interface TransferRowProps {
  * One transfer of mine: "You → Ines", the amount and the round button, a chevron to pay or a
  * tick to mark it received.
  */
-export function TransferRow({ x, view, meId, to, state }: TransferRowProps) {
-  const pays = x.from === meId;
-  const amount = formatAmount(x.amount, view.currency);
-  const other = view.nameOf(pays ? x.to : x.from);
+export function TransferRow({ pays, other, amount, to, state }: TransferRowProps) {
   return (
     <Link
       className="transfers__row"

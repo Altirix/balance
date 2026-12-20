@@ -28,7 +28,7 @@ import {
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { PaymentDetail, PaymentList } from './Payments';
-import { settlePath } from './shared';
+import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
 
 const s = t.balances;
@@ -242,7 +242,7 @@ function YourTransfers({ g: { view, who } }: { g: GroupView }) {
       action={{ to: '/group/settle', text: t.common.settleUp }}
     >
       {mine.map((x) => (
-        <TransferRow key={`${x.from}:${x.to}`} x={x} view={view} meId={meId} to={settlePath(x)} />
+        <TransferRow key={`${x.from}:${x.to}`} {...myTransfer(x, view, meId)} to={settlePath(x)} />
       ))}
       {others.slice(0, OTHERS_SHOWN).map((x) => (
         <OtherTransfer

@@ -1,7 +1,19 @@
 import type { Transfer } from '@balance/core';
+import { formatAmount } from '../../components/money';
+import type { BalanceView } from '../../features/settlements/model';
 
 /** The Expenses search that lists every payment: "All payments" and "View payments" open it. */
 export const ALL_PAYMENTS = { to: '/expenses', state: { query: 'is:payment' } } as const;
 
 export const settlePath = (x: Transfer, page = 'settle') =>
   `/group/${page}?${new URLSearchParams({ from: x.from, to: x.to }).toString()}`;
+
+/** A transfer of mine as a TransferRow shows it: who the other member is, and the amount. */
+export function myTransfer(x: Transfer, view: BalanceView, meId: string) {
+  const pays = x.from === meId;
+  return {
+    pays,
+    other: view.nameOf(pays ? x.to : x.from),
+    amount: formatAmount(x.amount, view.currency),
+  };
+}

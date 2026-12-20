@@ -11,7 +11,7 @@ import { useGroupView, type GroupView } from '../../features/settlements/group-v
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { settlePath } from './shared';
+import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
 
 const m = t.member;
@@ -156,9 +156,7 @@ function MemberTransfers({
       {transfers.filter(mine).map((x) => (
         <TransferRow
           key={`${x.from}:${x.to}`}
-          x={x}
-          view={view}
-          meId={meId}
+          {...myTransfer(x, view, meId)}
           to={pathOf(x)}
           state={origin}
         />
