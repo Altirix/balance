@@ -876,7 +876,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 44 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (2), screens/import (3), screens/join, screens/members (2), screens/pay, screens/presets (3), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 43 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (8), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (3), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
