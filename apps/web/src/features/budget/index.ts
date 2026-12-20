@@ -1,8 +1,8 @@
 import { budgetIdFor, type BudgetLine, type BudgetRecord } from '@balance/core';
 import { CategoryId } from '@balance/schema';
-import type { Who } from '../../group/queue';
 import { t } from '../../i18n';
-import { queueChange } from '../entity-change';
+import { changeOf } from '../../group/events';
+import { queueChange, queueEvents, type Who } from '../../group/queue';
 
 /** The monthly budget of the group (`categoryId` null) or of one category, in minor units. */
 export async function setBudget(
@@ -11,16 +11,10 @@ export async function setBudget(
   amount: number,
 ): Promise<void> {
   const category_id = categoryId === null ? null : CategoryId.parse(categoryId);
-  await queueChange(who, (state) => {
+  await queueEvents(who, (state) => {
     const id = budgetIdFor(state, category_id);
     const version = state.budgets[id]?.version ?? 0;
-    return {
-      entity_type: 'budget',
-      type: 'budget.set',
-      id,
-      version,
-      payload: { category_id, amount },
-    };
+    return changeOf('budget', 'set', { id, version }, { category_id, amount });
   });
 }
 
@@ -42,17 +36,7 @@ export function storedBudget(
   return {
     amount: record === null ? null : record.data.amount,
     save: (amount) => setBudget(who, categoryId, amount),
-    remove:
-      record === null
-        ? null
-        : () =>
-            queueChange(who, {
-              entity_type: 'budget',
-              type: 'budget.cleared',
-              id: record.id,
-              version: record.version,
-              payload: {},
-            }),
+    remove: record === null ? null : () => queueChange(who, 'budget', 'cleared', record),
   };
 }
 

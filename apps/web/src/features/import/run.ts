@@ -5,15 +5,13 @@ import {
   type ImportPlan,
   type ProjectionState,
 } from '@balance/core';
-import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
-import { buildEnvelope } from '../../group/events';
+import { changeOf, eventOf } from '../../group/events';
 import { EventRejectedError, saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState } from '../../group/local';
-import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
+import { appendToOutbox, refreshPendingCount, saveEvent } from '../../sync/outbox';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
-import { saveEvent } from '../expenses/save';
 import {
   checkImportCapacity,
   clearJob,
@@ -227,15 +225,17 @@ async function rollBackBatch(
   known?: ProjectionState,
 ): Promise<boolean> {
   const [state, deviceId] = await Promise.all([known ?? loadState(groupId, db), getDeviceId(db)]);
-  const event = ClientEvent.parse({
-    ...buildEnvelope({ groupId, deviceId, authorMemberId: memberId }, batchId, 0),
-    type: 'batch.rolled_back',
-    entity_type: 'batch',
-    payload: { target_batch_id: batchId },
-  });
+  const change = changeOf(
+    'batch',
+    'rolled_back',
+    { id: batchId, version: 0 },
+    {
+      target_batch_id: batchId,
+    },
+  );
+  const event = eventOf({ groupId, deviceId, authorMemberId: memberId }, change);
   if (applyPending(state, [event]).failed.length > 0) return false;
   await saveEvent(event, db);
-  await refreshPendingCount(db);
   return true;
 }
 

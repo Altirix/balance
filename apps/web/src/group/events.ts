@@ -4,7 +4,7 @@ import {
   type EventAuthor as AuthorAt,
   type ProjectionState,
 } from '@balance/core';
-import { isKnownTimeZone, type ClientEvent } from '@balance/schema';
+import { ClientEvent, isKnownTimeZone } from '@balance/schema';
 
 const FALLBACK_TIME_ZONE = 'UTC';
 
@@ -79,4 +79,26 @@ export type EventAuthor = Omit<AuthorAt, 'now'> & { now?: Date };
 /** Core's envelope, now unless given. The caller adds the rest and checks with `ClientEvent`. */
 export function buildEnvelope(author: EventAuthor, entityId: string, baseVersion = 0) {
   return envelopeAt({ ...author, now: author.now ?? new Date() }, entityId, baseVersion);
+}
+
+/** One event of an entity, against the version the change started from (0 for a new one). */
+export interface EntityChange {
+  entity_type: string;
+  type: string;
+  id: string;
+  version: number;
+  payload: unknown;
+}
+
+/** A change of `entity_type`; `type` is the short name (`created` for `category.created`). */
+export const changeOf = (
+  entity_type: string,
+  type: string,
+  { id, version }: { id: string; version: number },
+  payload: unknown = {},
+): EntityChange => ({ entity_type, type: `${entity_type}.${type}`, id, version, payload });
+
+/** A change as a checked client event of `author`. */
+export function eventOf(author: EventAuthor, { id, version, ...body }: EntityChange): ClientEvent {
+  return ClientEvent.parse({ ...buildEnvelope(author, id, version), ...body });
 }

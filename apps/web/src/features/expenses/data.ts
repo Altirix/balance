@@ -1,9 +1,8 @@
-import { ClientEvent, type ExpenseCreatedPayload, IsoDate, newId } from '@balance/schema';
-import { buildEnvelope, type EventAuthor } from '../../group/events';
+import { type ClientEvent, type ExpenseCreatedPayload, IsoDate, newId } from '@balance/schema';
+import { changeOf } from '../../group/events';
+import { queueEvents, type Who } from '../../group/queue';
 import { type BalanceDb, getDb } from '../../db/store';
-import { saveEvent } from './save';
 import {
-  applyPending,
   compareMemberIds,
   defaultParticipants,
   inactiveMembersIn,
@@ -17,50 +16,6 @@ import {
 import { liveCacheFamily, useLiveQuery } from '../../db/live';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';
-import { getDeviceId } from '../../db/identity';
-
-/** `expense.created`: a new expense with a new entity ID. Base version is 0. */
-export function buildExpenseCreated(
-  author: EventAuthor,
-  payload: ExpenseCreatedPayload,
-  expenseId: string = newId(),
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, expenseId, 0),
-    type: 'expense.created',
-    entity_type: 'expense',
-    payload,
-  });
-}
-
-/** `expense.updated`: full new state. `baseVersion` is the version the edit started from (D07). */
-function buildExpenseUpdated(
-  author: EventAuthor,
-  expenseId: string,
-  baseVersion: number,
-  payload: ExpenseCreatedPayload,
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, expenseId, baseVersion),
-    type: 'expense.updated',
-    entity_type: 'expense',
-    payload,
-  });
-}
-
-/** `expense.deleted`: the tombstone. Rollback can restore it (D05). */
-function buildExpenseDeleted(
-  author: EventAuthor,
-  expenseId: string,
-  baseVersion: number,
-): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(author, expenseId, baseVersion),
-    type: 'expense.deleted',
-    entity_type: 'expense',
-    payload: {},
-  });
-}
 
 /**
  * Live current state of a group: the confirmed log with pending outbox events on top
@@ -158,38 +113,6 @@ export function membersForSplit(
     .map((m) => ({ id: m.id, name: m.data.name }));
 }
 
-class ExpenseSaveError extends Error {}
-
-interface Who {
-  groupId: string;
-  memberId: string;
-}
-
-type GroupState = Awaited<ReturnType<typeof loadState>>;
-
-interface Change {
-  before?: readonly ClientEvent[];
-  event: ClientEvent;
-}
-
-/**
- * Check that the projection accepts the events, in order, on top of the current state, then
- * queue them in that order. Nothing is queued when one does not fit. Returns the last event.
- */
-async function queueAll(
-  who: Who,
-  build: (deviceId: string, state: GroupState) => Change,
-  db: BalanceDb,
-): Promise<ClientEvent> {
-  const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
-  const { before = [], event } = build(deviceId, state);
-  if (applyPending(state, [...before, event]).failed.length > 0) {
-    throw new ExpenseSaveError('The change does not fit the group state');
-  }
-  for (const earlier of before) await saveEvent(earlier, db);
-  return saveEvent(event, db);
-}
-
 export function addExpense(
   who: Who,
   payload: ExpenseCreatedPayload,
@@ -197,15 +120,9 @@ export function addExpense(
   /** A fixed expense ID, for a form that already holds photos of the new expense. */
   expenseId?: string,
 ): Promise<ClientEvent> {
-  return queueAll(
+  return queueEvents(
     who,
-    (deviceId) => ({
-      event: buildExpenseCreated(
-        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-        payload,
-        expenseId,
-      ),
-    }),
+    changeOf('expense', 'created', { id: expenseId ?? newId(), version: 0 }, payload),
     db,
   );
 }
@@ -218,16 +135,9 @@ export function updateExpense(
   payload: ExpenseCreatedPayload,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return queueAll(
+  return queueEvents(
     who,
-    (deviceId) => ({
-      event: buildExpenseUpdated(
-        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-        expenseId,
-        baseVersion,
-        payload,
-      ),
-    }),
+    changeOf('expense', 'updated', { id: expenseId, version: baseVersion }, payload),
     db,
   );
 }
@@ -242,17 +152,12 @@ export function deleteExpense(
   baseVersion: number,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return queueAll(
+  return queueEvents(
     who,
-    (deviceId, state) => {
-      const author = { groupId: who.groupId, deviceId, authorMemberId: who.memberId };
-      return {
-        before: liveRefunds(state, expenseId).map((r) =>
-          buildExpenseDeleted(author, r.id, r.version),
-        ),
-        event: buildExpenseDeleted(author, expenseId, baseVersion),
-      };
-    },
+    (state) => [
+      ...liveRefunds(state, expenseId).map((r) => changeOf('expense', 'deleted', r)),
+      changeOf('expense', 'deleted', { id: expenseId, version: baseVersion }),
+    ],
     db,
   );
 }
@@ -267,14 +172,15 @@ export function refundExpense(
   request: RefundRequest,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return queueAll(
+  return queueEvents(
     who,
-    (deviceId, state) => ({
-      event: buildExpenseCreated(
-        { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+    (state) =>
+      changeOf(
+        'expense',
+        'created',
+        { id: newId(), version: 0 },
         planRefund(state, expenseId, request),
       ),
-    }),
     db,
   );
 }
