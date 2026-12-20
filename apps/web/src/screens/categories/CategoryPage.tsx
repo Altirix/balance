@@ -93,7 +93,7 @@ export function CategoryPage() {
 
   if (route.kind === 'missing') {
     const back = { to: LIST, label: t.common.back };
-    return <NotFound title={t.common.categories} body={c.pages.notFound} back={back} />;
+    return <NotFound body={c.pages.notFound} back={back} />;
   }
   if (route.kind === 'detail') {
     return <CategoryDetail state={state} who={who} budgets={budgets} {...route} />;

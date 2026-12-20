@@ -78,7 +78,7 @@ function GoneScreen({
   }
   const back = { to: '/expenses', label: t.common.backToExpenses };
   return kind === 'missing' ? (
-    <NotFound title={t.common.expenseNotFound} body={s.notFoundBody} back={back} />
+    <NotFound body={s.notFoundBody} back={back} />
   ) : (
     <NotFound title={s.deletedTitle} body={s.deletedBody} back={back} alert />
   );

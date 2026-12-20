@@ -5,7 +5,8 @@ import { useGroupView, type GroupView } from '../features/settlements/group-view
 import { t } from '../i18n';
 
 interface Gone {
-  title: string;
+  /** The page's heading; "Page not found" when the body says what is gone. */
+  title?: string;
   body: string;
   back: { to: string; label: string };
   /** The record went while the screen was open: the line is read out at once. */

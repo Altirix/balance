@@ -112,8 +112,7 @@ export function PaymentDetail({
     to: fromExpenses ? '/expenses' : '/group',
     label: fromExpenses ? c.backToExpenses : fromElsewhere ? c.back : c.backToBalances,
   };
-  if (payment === undefined)
-    return <NotFound title={c.payment} body={s.paymentMissing} back={back} />;
+  if (payment === undefined) return <NotFound body={s.paymentMissing} back={back} />;
   const line = lineOf(payment, g.view.currency);
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">

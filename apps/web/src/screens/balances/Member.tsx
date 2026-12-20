@@ -18,7 +18,6 @@ import '../../styles/balances.css';
 
 const m = t.member;
 const BALANCES_GONE = {
-  title: t.common.balances,
   body: m.notFound,
   back: { to: '/group', label: t.common.backToBalances },
 };

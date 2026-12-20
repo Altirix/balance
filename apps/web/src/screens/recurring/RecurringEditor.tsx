@@ -60,7 +60,6 @@ export function RecurringEditor() {
   const { billId = 'new' } = useParams();
   const { form, back } = t.recurring;
   const found = useRecord((g) => (billId === 'new' ? 'new' : live(g.state.recurring[billId])), {
-    title: form.titleEdit,
     body: form.notFound,
     back: { to: '/more/recurring', label: back },
   });

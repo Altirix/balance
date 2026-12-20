@@ -51,7 +51,6 @@ export function PresetEditor() {
   const { presetId = 'new' } = useParams();
   const { form, back } = t.presets;
   const found = useRecord((g) => (presetId === 'new' ? 'new' : live(g.state.presets[presetId])), {
-    title: form.titleEdit,
     body: form.notFound,
     back: { to: '/more/presets', label: back },
   });
