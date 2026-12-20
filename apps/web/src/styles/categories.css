@@ -164,37 +164,9 @@
   color: var(--color-error);
 }
 
-.budget-sheet__actions {
-  display: flex;
-  gap: var(--space-3);
+/* Remove and Save sit 20px under the note. */
+.budget-sheet .pill-actions {
   margin-top: var(--space-5);
-}
-
-.budget-sheet__remove,
-.budget-sheet__save {
-  height: 50px;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 600;
-}
-
-.budget-sheet__remove {
-  padding: 0 var(--space-5);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-error);
-}
-
-.budget-sheet__save {
-  flex: 1;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-/* Nothing to create yet (a chosen category with no sub-category): the .button disabled look. */
-.budget-sheet__save:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 /* The limit note under Your categories (gap 104, board CategoriesLimit). */
@@ -294,12 +266,6 @@
   margin: var(--space-3) 0 0;
 }
 
-.cat-editor__actions {
-  display: flex;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
 .cat-editor__confirm {
   margin-top: var(--space-4);
 }
@@ -307,16 +273,4 @@
 .cat-editor__confirm > p {
   margin: 0;
   font-size: var(--text-sm);
-}
-
-.cat-editor__delete {
-  flex: 1;
-  height: 50px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-error);
-  color: var(--color-on-error);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }

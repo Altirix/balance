@@ -59,6 +59,9 @@ import { MemberDetail } from './MemberDetail';
 import { EmptyState } from '../../components/EmptyState';
 import { FieldError, Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
+import { Panel } from '../../components/Panel';
+import '../../styles/badge.css';
+import '../../styles/card.css';
 
 type View =
   | { kind: 'list' }
@@ -341,7 +344,7 @@ function AddMemberForm({
 
   return (
     <form
-      className="stack card members__form"
+      className="stack panel members__form"
       onSubmit={adding.onSubmit}
       noValidate
       aria-labelledby="add-member-title"
@@ -466,7 +469,7 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   const amount = formatAmount(Math.abs(impact.balance), ctx.currency);
 
   const rows = (flags: readonly RosterFlag[]) => (
-    <ul className="card card__rows">
+    <Panel as="ul" className="card__rows">
       {flags.map((f) => {
         const title = ctx.state.expenses[f.expenseId]?.data.title ?? '?';
         const roles = joinNames(
@@ -478,7 +481,7 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
           </li>
         );
       })}
-    </ul>
+    </Panel>
   );
 
   return (

@@ -1,5 +1,6 @@
 import { toggleTheme, useTheme } from '../../features/theme/theme';
 import { t } from '../../i18n';
+import { HeaderButton } from '../../components/HeaderButton';
 import { MoonIcon, SunIcon } from '../../components/icons';
 
 /**
@@ -8,15 +9,11 @@ import { MoonIcon, SunIcon } from '../../components/icons';
  */
 export function ThemeToggle() {
   const theme = useTheme();
-  const Icon = theme === 'dark' ? SunIcon : MoonIcon;
   return (
-    <button
-      type="button"
-      className="icon-button icon-button--framed theme-toggle"
-      aria-label={t.screens.landing.switchTheme}
+    <HeaderButton
+      label={t.screens.landing.switchTheme}
+      Icon={theme === 'dark' ? SunIcon : MoonIcon}
       onClick={toggleTheme}
-    >
-      <Icon className="theme-toggle__icon" />
-    </button>
+    />
   );
 }

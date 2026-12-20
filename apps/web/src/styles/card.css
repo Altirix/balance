@@ -1,0 +1,49 @@
+/* Lines of sums in a panel (an expense's shares, a receipt's sums, a member's flagged
+   expenses): a title, the lines, who and how much. */
+.card__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.card__rows {
+  margin: var(--space-2) 0 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  font-variant-numeric: tabular-nums;
+}
+
+.card__row--stack {
+  flex-wrap: wrap;
+}
+
+.card__sub {
+  flex: 1 1 100%;
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.card__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.detail-shares {
+  margin: 0 0 var(--space-6);
+}
+
+.detail-shares > .card__row {
+  padding-block: var(--space-3);
+}
+
+.detail-shares__amount {
+  font-weight: 700;
+}

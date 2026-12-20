@@ -1,0 +1,144 @@
+/* Spending by day as a calendar of heat cells (screens/summary/DayHeat.tsx): on Summary and in
+   the side column of Balances on a wide window (board Desktop). Tokens only. */
+/* By day (D45, board Summaries): a calendar of heat cells, Monday first. Cells are buttons; the
+   day number takes the ink of its level, which passes 4.5:1 on that cell. Corners are 8px. */
+.heat {
+  display: grid;
+}
+
+.heat__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Seven days, then each week's total (gap 95): at least 52px, wider when a total needs it. */
+.heat__grid--weeks {
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(52px, max-content);
+}
+
+.heat__week {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-cell);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.heat__week--none {
+  border: 0;
+  background: none;
+}
+
+.heat__week-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.heat__weekday {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+
+.heat__day {
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-cell);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  /* A double tap opens the day and a long press too: no zoom, no text callout. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* The chosen day: a ring in the text colour, with a gap in the card colour. */
+.heat__day[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
+}
+
+.heat__day:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.heat__day--0 {
+  background: var(--color-heat-0);
+  color: var(--color-heat-ink-0);
+}
+
+.heat__day--1 {
+  background: var(--color-heat-1);
+  color: var(--color-heat-ink-1);
+}
+
+.heat__day--2 {
+  background: var(--color-heat-2);
+  color: var(--color-heat-ink-2);
+}
+
+.heat__day--3 {
+  background: var(--color-heat-3);
+  color: var(--color-heat-ink-3);
+}
+
+.heat__day--4 {
+  background: var(--color-heat-4);
+  color: var(--color-heat-ink-4);
+}
+
+.heat__readout {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.heat__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.heat__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-xs);
+}
+
+.heat__peak {
+  margin-left: auto;
+}
+
+/* The line under the grid when it shows only the last weeks. */
+.heat__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

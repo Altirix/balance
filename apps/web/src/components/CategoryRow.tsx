@@ -7,6 +7,7 @@ import { CategoryTile } from './CategoryTile';
 import { pathLabel, type CategoryGroup } from './category-groups';
 import { ChevronRightIcon } from './icons';
 import { LazyCategorySheet } from './lazy-category-sheet';
+import '../styles/badge.css';
 import '../styles/details-card.css';
 
 /** How many categories the sheet offers as Suggested chips. */

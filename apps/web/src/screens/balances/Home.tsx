@@ -164,8 +164,12 @@ function Hero({ g: { view, today }, fresh }: { g: GroupView; fresh: boolean }) {
   return (
     <GreetingHero
       meta={s.meta(view.rows.length, view.currency, sinceText)}
-      greeting={s.greeting}
-      name={me?.name ?? ''}
+      title={
+        <>
+          {s.greeting}
+          <em>{me?.name ?? ''}</em>
+        </>
+      }
     >
       <AmountHero label={line} tone={me?.direction ?? 'settled'}>
         {fresh ? undefined : <Money text={formatSigned(me?.amount ?? 0, view.currency)} />}

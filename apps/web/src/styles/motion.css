@@ -45,31 +45,12 @@
 }
 
 /* Press: full-width rows do not sink (the whole card would wobble); they take the hover tint. */
-:where(
-  .link-row,
-  .expense-row,
-  .balance-row,
-  .payment-row,
-  .add-row,
-  .activity-row,
-  .landing-group,
-  .month-bars__row--button,
-  .split-line
-) {
+:where(.link-row, .reach-row, .add-row, .landing-group, .month-bars__row--button, .split-line) {
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--motion-quick) var(--ease-out);
 }
 
-:where(
-  .link-row,
-  .expense-row,
-  .balance-row,
-  .payment-row,
-  .add-row,
-  .activity-row,
-  .landing-group,
-  .month-bars__row--button
-):active {
+:where(.link-row, .reach-row, .add-row, .landing-group, .month-bars__row--button):active {
   background-color: var(--color-accent-tint);
   /* The tint shows at once on press, and fades out on release. */
   transition: none;

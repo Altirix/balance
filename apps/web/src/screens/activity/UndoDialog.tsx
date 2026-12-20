@@ -1,4 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
+import { BottomSheet } from '../../components/BottomSheet';
+import { Notice } from '../../components/Notice';
 import { useModal } from '../../components/useModal';
 import type { Undoer } from '../../features/activity';
 import { keyedLines } from '../../features/activity/lines';
@@ -24,8 +26,9 @@ export interface DialogProps {
 /**
  * Confirm step of an undo (05 User flows j, k): what changes (`table`: `head` names each row's
  * first cell, `cells` the other columns), sections from `children`, what happens to balances, and
- * the confirm button, which queues the undo event so it works offline. Modal: focus moves in, Tab
- * stays inside, Escape keeps things as they are, focus goes back.
+ * the confirm button, which queues the undo event so it works offline. A confirm sheet (as delete
+ * and overpay): focus moves in on its ×, which keeps things as they are (so do Escape and the
+ * backdrop), Tab stays inside, focus goes back.
  */
 export function UndoShell(
   p: DialogProps & {
@@ -57,79 +60,64 @@ export function UndoShell(
     p.submit().then(p.onDone, () => setStatus('failed'));
   };
   return (
-    <div className="rollback-backdrop">
-      <div
-        ref={rootRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-        className="rollback"
-        onKeyDown={onKeyDown}
-      >
-        <h2 id={titleId} className="rollback__title">
-          {p.title}
-        </h2>
-        <p id={bodyId}>{p.body}</p>
-        {p.table.rows.length === 0 ? (
-          <p>{p.emptyTable}</p>
-        ) : (
-          <table className="rollback__table">
-            <caption className="sr-only">{p.table.caption}</caption>
-            <thead>
-              <tr>
-                {p.table.head.map((head) => (
-                  <th scope="col" key={head}>
-                    {head}
-                  </th>
+    <BottomSheet
+      look="confirm"
+      modal={{ rootRef, onKeyDown }}
+      titleId={titleId}
+      title={p.title}
+      describedBy={bodyId}
+      closeLabel={p.cancelLabel}
+      closeRef={keepRef}
+      className="rollback"
+      busy={busy}
+      onClose={p.onCancel}
+    >
+      <p id={bodyId}>{p.body}</p>
+      {p.table.rows.length === 0 ? (
+        <p>{p.emptyTable}</p>
+      ) : (
+        <table className="rollback__table">
+          <caption className="sr-only">{p.table.caption}</caption>
+          <thead>
+            <tr>
+              {p.table.head.map((head) => (
+                <th scope="col" key={head}>
+                  {head}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {keyedLines(p.table.rows.map((row) => row.head)).map(({ key, text }, i) => (
+              <tr key={key}>
+                <th scope="row">{text}</th>
+                {columns.map((column, j) => (
+                  <td key={column}>{p.table.rows[i]?.cells[j]}</td>
                 ))}
               </tr>
-            </thead>
-            <tbody>
-              {keyedLines(p.table.rows.map((row) => row.head)).map(({ key, text }, i) => (
-                <tr key={key}>
-                  <th scope="row">{text}</th>
-                  {columns.map((column, j) => (
-                    <td key={column}>{p.table.rows[i]?.cells[j]}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {p.children}
-        <ListSection
-          id={`${titleId}-balances`}
-          title={t.common.balancesAfterUndo}
-          items={p.effects.map((effect) => effect.text)}
-          empty={t.common.balancesDoNotChange}
-        />
-        {p.notes.map((note) => (
-          <p className="rollback__note" key={note}>
-            {note}
-          </p>
-        ))}
-        {status === 'failed' ? (
-          <p className="rollback__error" role="alert">
-            {p.failedText}
-          </p>
-        ) : null}
-        <div className="button-row">
-          <button type="button" className="button" disabled={busy} onClick={confirm}>
-            {busy ? t.common.saving : p.confirmLabel}
-          </button>
-          <button
-            type="button"
-            className="button button--secondary"
-            ref={keepRef}
-            disabled={busy}
-            onClick={p.onCancel}
-          >
-            {p.cancelLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {p.children}
+      <ListSection
+        id={`${titleId}-balances`}
+        title={t.common.balancesAfterUndo}
+        items={p.effects.map((effect) => effect.text)}
+        empty={t.common.balancesDoNotChange}
+      />
+      {p.notes.map((note) => (
+        <p className="field__hint" key={note}>
+          {note}
+        </p>
+      ))}
+      <Notice tone="error" role="alert">
+        {status === 'failed' && p.failedText}
+      </Notice>
+      <button type="button" className="button button--block" disabled={busy} onClick={confirm}>
+        {busy ? t.common.saving : p.confirmLabel}
+      </button>
+    </BottomSheet>
   );
 }
 

@@ -6,8 +6,10 @@ import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { FootPage } from '../../components/FootPage';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
 import { PageHeader } from '../../components/PageHeader';
+import { GreetingHero, GreetingHint } from '../../components/GreetingHero';
 import { t } from '../../i18n';
 import { useTask } from '../../components/useTask';
 import { useSubmit } from '../../components/useSubmit';
@@ -97,7 +99,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
   const me = members.find((m) => m.id === current);
 
   return (
-    <section aria-labelledby="screen-title" className="who">
+    <FootPage labelledBy="screen-title" note={changing ? s.footChange : s.foot}>
       <WhoHead
         changing={changing}
         groupName={group.name}
@@ -172,9 +174,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
           <FieldError>{choosing.problem}</FieldError>
         </>
       ) : null}
-
-      <p className="who__foot">{changing ? s.footChange : s.foot}</p>
-    </section>
+    </FootPage>
   );
 }
 
@@ -209,17 +209,18 @@ function WhoHead(props: {
           </Link>
         </ScreenBar>
       ) : null}
-      <div className="who__head">
-        {inPanel ? null : (
-          <p className="who__eyebrow">{changing ? s.changeEyebrow : s.opened(groupName)}</p>
-        )}
-        <h1 id="screen-title" className="who__title">
-          {s.titleStart}
-          <em>{t.common.you}</em>
-          {s.titleEnd}
-        </h1>
-        {hint === '' ? null : <p className="who__hint">{hint}</p>}
-      </div>
+      <GreetingHero
+        meta={inPanel ? null : changing ? s.changeEyebrow : s.opened(groupName)}
+        title={
+          <>
+            {s.titleStart}
+            <em>{t.common.you}</em>
+            {s.titleEnd}
+          </>
+        }
+      >
+        {hint === '' ? null : <GreetingHint>{hint}</GreetingHint>}
+      </GreetingHero>
     </>
   );
 }

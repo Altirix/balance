@@ -9,16 +9,6 @@
   margin: 0;
 }
 
-/* From and To of a custom period: the day on the right of the row, like a value. */
-.export__date {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  text-align: right;
-}
-
 .print {
   display: grid;
   gap: var(--space-4);

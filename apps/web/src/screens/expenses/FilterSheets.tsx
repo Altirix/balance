@@ -3,6 +3,8 @@ import type { ProjectionState } from '@balance/core';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { PillActions } from '../../components/PillActions';
+import { Segments } from '../../components/Segments';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../components/category-visual';
@@ -31,6 +33,7 @@ import {
 import { t } from '../../i18n';
 import { movedMonth } from '../../components/form/days';
 import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
+import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
 
@@ -211,18 +214,14 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
       title={t.common.date}
       className="date-sheet"
     >
-      <div role="group" aria-label={d.modesLabel} className="date-sheet__modes">
-        {DATE_MODES.map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={pick.mode === mode}
-            onClick={() => setPick(withMode(pick, mode))}
-          >
-            {d.modes[mode]}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={d.modesLabel}
+        look="large"
+        options={DATE_MODES}
+        value={pick.mode}
+        name={(mode) => d.modes[mode]}
+        onChange={(mode) => setPick(withMode(pick, mode))}
+      />
       <div role="group" aria-label={t.common.quickPicks} className="date-sheet__presets">
         {presetsOf(pick.mode).map((preset) => (
           <button
@@ -326,22 +325,17 @@ function Foot(props: {
           </span>
         </div>
       )}
-      <div className="filter-sheet__actions">
-        <button type="button" className="filter-sheet__clear" onClick={props.onClear}>
-          {s.clear}
-        </button>
-        <button
-          type="button"
-          className="filter-sheet__show"
-          disabled={props.waiting === true || (none && props.operator !== '')}
-          onClick={() => {
+      <PillActions
+        way={{ label: s.clear, onClick: props.onClear }}
+        main={{
+          label: none && props.operator !== '' ? d.showNone : s.show(props.total),
+          disabled: props.waiting === true || (none && props.operator !== ''),
+          onClick: () => {
             props.onShow();
             props.onClose();
-          }}
-        >
-          {none && props.operator !== '' ? d.showNone : s.show(props.total)}
-        </button>
-      </div>
+          },
+        }}
+      />
     </>
   );
 }

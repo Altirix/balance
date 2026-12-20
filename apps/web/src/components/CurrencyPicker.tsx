@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { currencySymbol } from './money';
 import { currencyLabel, searchCurrencies, type CurrencyChoice } from './money';
 import { t } from '../i18n';
+import { Panel } from './Panel';
 import '../styles/currency.css';
 
 interface CurrencyPickerProps {
@@ -141,7 +142,7 @@ export function CurrencyPicker({ id, value, onChange, label, pill = false }: Cur
         </span>
       </button>
       {open ? (
-        <div className="currency-picker__panel">
+        <Panel look="tight" className="currency-picker__panel">
           <label className="sr-only" htmlFor={`${uid}-search`}>
             {p.searchLabel}
           </label>
@@ -198,7 +199,7 @@ export function CurrencyPicker({ id, value, onChange, label, pill = false }: Cur
               ))
             )}
           </div>
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

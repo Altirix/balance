@@ -291,7 +291,7 @@ function ItemRows(props: {
             <span className="split-line__name">
               {line.name}
               {(line.quantity ?? 1) > 1 ? (
-                <span className="scanned__qty"> ×{line.quantity}</span>
+                <span className="split-line__sub"> ×{line.quantity}</span>
               ) : null}
             </span>
             <LineFlags flags={props.flagsOf(line)} currency={props.currency} />

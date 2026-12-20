@@ -1,0 +1,20 @@
+/* A framed box of content that is not rows (components/Panel.tsx). */
+.panel {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.panel--tight {
+  padding: var(--space-3);
+}
+
+.panel--plain {
+  background: none;
+}
+
+/* Lines that bring their own room above and below (an expense's shares). */
+.panel--rows {
+  padding-block: 0;
+}

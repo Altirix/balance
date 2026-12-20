@@ -15,7 +15,7 @@ export function CompareConsent(props: {
   const { photos, have, sentTo } = props;
   const c = t.scan.compare.consent;
   return (
-    <section aria-labelledby="scan-title" className="scan" data-testid="compare-consent">
+    <section aria-labelledby="scan-title" className="stack" data-testid="compare-consent">
       <PageHeader title={c.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
         <p className="field__hint" data-testid="compare-privacy">

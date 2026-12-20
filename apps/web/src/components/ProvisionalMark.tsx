@@ -1,3 +1,4 @@
+import '../styles/badge.css';
 import '../styles/currency.css';
 import { t } from '../i18n';
 

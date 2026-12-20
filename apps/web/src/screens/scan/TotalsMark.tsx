@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { CompareSide } from '@balance/receipt-reader';
 import { t } from '../../i18n';
+import { Panel } from '../../components/Panel';
+import { CheckMark } from '../../components/CheckMark';
 import type { ReviewMarks } from '../../features/scan/compare';
 import { TotalsTable } from './CompareParts';
 
@@ -33,23 +35,22 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
         aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="compare-mark__icon" aria-hidden="true">
-          {totals.resolved ? '✓' : '!'}
-        </span>
+        <CheckMark state={totals.resolved ? 'ok' : 'warn'} />
         <span className="compare-mark__text">{text}</span>
         <span className="compare-mark__caret" aria-hidden="true">
           {open ? '▴' : '▾'}
         </span>
       </button>
       {open ? (
-        <div
+        <Panel
           id={panelId}
+          look="tight"
           className="compare-panel"
           role="group"
           aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         >
           <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
-          <div className="compare-panel__actions">
+          <div className="button-row">
             <button type="button" className="button button--secondary" onClick={() => onPick('a')}>
               {r.totalsDevice}
             </button>
@@ -60,7 +61,7 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
               {r.looksRight}
             </button>
           </div>
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

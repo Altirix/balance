@@ -364,15 +364,20 @@ interface OpenRowProps {
   disabled?: boolean;
   /** Shown before the ›, such as small pictures. */
   aside?: ReactNode;
+  /** Shown in place of the ›: the amount of a row that opens in place (a receipt's charges). */
+  value?: ReactNode;
+  /** A button row that opens in place: false while it is closed (aria-expanded). */
+  expanded?: boolean;
 }
 
-/** A card row that opens something: the label, its second line and a ›. */
-export function OpenRow({ label, sub, to, onClick, disabled, aside }: OpenRowProps) {
+/** A card row that opens something: the label, its second line and a › (or its value). */
+export function OpenRow(props: OpenRowProps) {
+  const { label, sub, to, onClick, disabled, aside, value, expanded } = props;
   const body = (
     <>
       {whoLines(label, sub)}
       {aside}
-      <ChevronRightIcon className="icon more__row-chevron" />
+      {value ?? <ChevronRightIcon className="icon more__row-chevron" />}
     </>
   );
   let row = (
@@ -388,7 +393,7 @@ export function OpenRow({ label, sub, to, onClick, disabled, aside }: OpenRowPro
     );
   } else if (disabled !== true) {
     row = (
-      <button type="button" className="open-row" onClick={onClick}>
+      <button type="button" className="open-row" aria-expanded={expanded} onClick={onClick}>
         {body}
       </button>
     );

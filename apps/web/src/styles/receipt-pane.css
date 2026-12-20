@@ -10,35 +10,6 @@
   background: var(--color-surface);
 }
 
-.receipt-pane__line {
-  fill: transparent;
-  stroke: var(--color-border-strong);
-  vector-effect: non-scaling-stroke;
-  cursor: pointer;
-}
-
-.receipt-pane__line:focus-visible,
-.receipt-pane__line--hover {
-  fill: color-mix(in oklab, var(--color-primary) 14%, transparent);
-  stroke: var(--color-accent-strong);
-  stroke-width: 2;
-  outline: none;
-}
-
-/* The open item's place shown: filled with a thick outline (highlight sheet, person's pick). */
-.receipt-pane__line--open {
-  fill: color-mix(in oklab, var(--color-primary) 22%, transparent);
-  stroke: var(--color-primary);
-  stroke-width: 3;
-}
-
-.receipt-pane__line--place {
-  fill: color-mix(in oklab, var(--color-primary) 6%, transparent);
-  stroke: var(--color-accent-strong);
-  stroke-width: 1.5;
-  stroke-dasharray: 6 4;
-}
-
 /* The receipt away from its lines: a click opens what the reader sees. */
 .receipt-pane__open {
   fill: transparent;

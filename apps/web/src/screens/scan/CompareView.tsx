@@ -14,8 +14,10 @@ import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { ReadingText, TotalsTable } from './CompareParts';
 import { Notice } from '../../components/Notice';
+import { Panel } from '../../components/Panel';
 import { focusTitle } from './scan-screen';
 import { SheetActions } from '../../components/SheetActions';
+import { CheckMark } from '../../components/CheckMark';
 
 const v = t.scan.compare.view;
 const SIDES = [
@@ -37,20 +39,26 @@ function SideHeader(props: { who: string; checks: DraftChecks; currency: string;
   } else if (checks.total === 'no_total') text = v.noPrinted;
   else if (checks.total === 'unreadable') text = v.unreadable;
   return (
-    <section className="compare-side" aria-labelledby={`${testId}-title`} data-testid={testId}>
+    <Panel
+      as="section"
+      look="tight"
+      className="compare-side"
+      aria-labelledby={`${testId}-title`}
+      data-testid={testId}
+    >
       <h2 id={`${testId}-title`} className="compare-side__title">
         {props.who}
       </h2>
-      <p className="compare-side__reader">{props.who}</p>
+      <p className="field__hint">{props.who}</p>
       <p>{v.lines(checks.lineCount)}</p>
       <p>{v.linesTotal(money(checks.linesTotal))}</p>
       <p>
         {checks.printedTotal === null ? v.noPrinted : v.printedTotal(money(checks.printedTotal))}
       </p>
       <p className="compare-state" data-state={state} data-testid={`${testId}-state`}>
-        <span aria-hidden="true">{{ ok: '✓', idle: '•', bad: '!' }[state]}</span> {text}
+        <CheckMark state={state}>{text}</CheckMark>
       </p>
-    </section>
+    </Panel>
   );
 }
 
@@ -105,7 +113,7 @@ export function CompareView({
   }[result.suggestion];
 
   return (
-    <section aria-labelledby="scan-title" className="scan compare-view" data-testid="compare-view">
+    <section aria-labelledby="scan-title" className="stack compare-view" data-testid="compare-view">
       <PageHeader
         title={v.title}
         titleId="scan-title"
@@ -168,12 +176,18 @@ export function CompareView({
         )}
       </ul>
 
-      <fieldset className="compare-totals-choice" data-testid="compare-totals">
+      <Panel
+        as="fieldset"
+        look="tight"
+        plain
+        className="compare-totals-choice"
+        data-testid="compare-totals"
+      >
         <legend>{t.common.totalsAndTaxTable}</legend>
         {result.totals.differs ? (
           <>
             <p>
-              <span aria-hidden="true">{'!'}</span> {v.totalsDiffer}
+              <CheckMark state="warn">{v.totalsDiffer}</CheckMark>
             </p>
             <TotalsTable
               device={session.device.draft}
@@ -202,7 +216,7 @@ export function CompareView({
         ) : (
           <p>{v.totalsAgree}</p>
         )}
-      </fieldset>
+      </Panel>
 
       <div className="form-actions" data-testid="compare-footer">
         <p role="status" aria-live="polite" className="form-actions__summary">
@@ -301,7 +315,7 @@ function RowBlock(props: {
       <fieldset className="compare-row__fieldset">
         <legend className="compare-row__legend">
           <span className="compare-row__flag">
-            <span aria-hidden="true">{'!'}</span> {label}
+            <CheckMark state="warn" /> {label}
           </span>{' '}
           {v.rowLegend(props.n, name)}
         </legend>

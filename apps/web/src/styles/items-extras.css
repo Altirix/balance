@@ -1,37 +1,14 @@
-/* Tax, tip, fees and discount as rows of the Charges card (boards ScanItemsList, ScanItemsAssign):
-   a tap opens the charge's sheet; and the menu of "Add tax, tip or charge" above its button. */
-.items-extra {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 50px;
-  padding: var(--space-2) 0;
-  border: 0;
-  border-top: 1px solid var(--color-border);
-  font: inherit;
-  text-align: start;
-}
-
-.split-card__rows > li:first-child > .items-extra {
-  border-top: 0;
-}
-
-.items-extra__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
+/* Tax, tip, fees and discount as rows of the Charges card (boards ScanItemsList, ScanItemsAssign),
+   shared open rows: a tap opens the charge's sheet; and the menu of "Add tax, tip or charge" above
+   its button. */
 .items-extra__label {
   font-weight: 500;
 }
 
+/* The row's second line stays on one line (OpenRow's wraps). */
 .items-extra__sub {
+  display: block;
   overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -45,19 +22,20 @@
   position: relative;
 }
 
+/* The shared dropdown (components/Dropdown), opening above its button. */
 .items-extras-menu {
-  position: absolute;
-  inset-inline-end: 0;
+  top: auto;
   bottom: calc(100% + 6px);
-  z-index: 5;
+  width: min(250px, 80vw);
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: var(--shadow-menu);
+}
+
+.items-extras-menu__list {
   display: flex;
   flex-direction: column;
-  width: min(250px, 80vw);
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-row);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-menu);
 }
 
 .items-extras-menu__head {

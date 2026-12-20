@@ -8,6 +8,7 @@ import { useModal } from './useModal';
 import { BottomSheet } from './BottomSheet';
 import { CategoryGlyph, CategoryTile } from './CategoryTile';
 import { labelOf, pathLabel, type CategoryGroup } from './category-groups';
+import '../styles/category-picker.css';
 import '../styles/category-sheet.css';
 
 export interface CategorySheetProps {

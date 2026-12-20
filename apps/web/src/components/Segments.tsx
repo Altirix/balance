@@ -14,9 +14,10 @@ interface SegmentsProps<T extends string> {
   scroll?: boolean;
   /**
    * `pills`: separate outlined pills, the chosen one dark (board Activity: All / Mine / Edits),
-   * for a filter over a list rather than a choice in a form.
+   * for a filter over a list rather than a choice in a form. `large`: taller segments in the
+   * body's sans type, the chosen one bold (the Date sheet's Day / Range / Before / After).
    */
-  look?: 'pills';
+  look?: 'pills' | 'large';
   /** A class for where the screen places the row, such as `period-control`. */
   className?: string;
   onChange: (option: T) => void;
@@ -35,6 +36,7 @@ export function Segments<T extends string>(props: SegmentsProps<T>) {
       aria-label={props.label}
       className={[
         props.look === 'pills' ? 'segments--pills' : 'split-card__methods',
+        props.look === 'large' ? 'segments--large' : '',
         props.scroll === true ? 'segments--scroll' : '',
         props.className ?? '',
       ]

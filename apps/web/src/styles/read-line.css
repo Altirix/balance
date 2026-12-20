@@ -1,0 +1,41 @@
+/* A line the reader read, over the receipt's picture (components/ReadLine.tsx). */
+.read-line {
+  fill: transparent;
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.read-line[role='button'] {
+  cursor: pointer;
+}
+
+.read-line:hover:not(.read-line--open, .read-line--place),
+.read-line--hover {
+  fill: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  stroke: var(--color-accent-strong);
+  stroke-width: 2;
+  outline: none;
+}
+
+/* The open item's place shown: filled with a thick outline (highlight sheet, person's pick). */
+.read-line--open {
+  fill: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  stroke: var(--color-primary);
+  stroke-width: 3;
+}
+
+/* The open item's other places. */
+.read-line--place {
+  fill: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  stroke: var(--color-accent-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.read-line:focus-visible {
+  fill: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  stroke: var(--color-accent-strong);
+  stroke-width: 2;
+  outline: none;
+}

@@ -23,6 +23,7 @@ import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ALL_PAYMENTS } from './shared';
 import '../../styles/details-card.css';
+import '../../styles/reach-row.css';
 
 const s = t.balances;
 const c = t.common;
@@ -62,7 +63,7 @@ export function PaymentList({ g }: { g: GroupView }) {
             return (
               <li key={p.record.id}>
                 <Link
-                  className="payment-row"
+                  className="reach-row payment-row"
                   to={`/group?payment=${encodeURIComponent(p.record.id)}`}
                   aria-label={s.openPayment(line)}
                 >

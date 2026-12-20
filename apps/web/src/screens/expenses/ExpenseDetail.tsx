@@ -11,6 +11,7 @@ import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
+import { Panel } from '../../components/Panel';
 import {
   inactiveOnDate,
   memberName,
@@ -28,6 +29,7 @@ import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
 import { NotFound } from './NotFound';
 import { Fields, Hero, Rows, type MoneyLine } from './detail-parts';
+import '../../styles/card.css';
 
 /**
  * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of
@@ -109,7 +111,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
       {refunds === null || refunds.refunds.length === 0 ? null : (
         <section className="card-section">
           <SectionLabel>{t.refunds.listTitle}</SectionLabel>
-          <ul className="card__rows card detail-shares">
+          <Panel as="ul" look="rows" className="card__rows detail-shares">
             {refunds.refunds.map((refund) => (
               <li key={refund.id} className="card__row">
                 <Link to={`/expenses/${refund.id}`}>
@@ -121,7 +123,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
                 </Link>
               </li>
             ))}
-          </ul>
+          </Panel>
         </section>
       )}
       {data.split.method === 'item' ? (

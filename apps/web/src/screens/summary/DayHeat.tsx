@@ -16,6 +16,7 @@ import {
 import { t } from '../../i18n';
 import { ChevronRightIcon } from '../../components/icons';
 import { DOUBLE_TAP_MS, useLongPress } from '../../components/useLongPress';
+import '../../styles/day-heat.css';
 
 interface DayHeatProps {
   byDay: readonly DaySpend[];
@@ -156,7 +157,7 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
           {s.heatPeak(formatDayBrief(model.peak.date), formatWhole(model.peak.total, currency))}
         </span>
       </div>
-      {model.capped ? <p className="summary__meta">{s.heatCapped(HEAT_MAX_WEEKS)}</p> : null}
+      {model.capped ? <p className="heat__meta">{s.heatCapped(HEAT_MAX_WEEKS)}</p> : null}
     </div>
   );
 }

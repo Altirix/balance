@@ -1,0 +1,17 @@
+/* A whole-row link or entry in a list (a payment, a shared expense, an Activity entry): its shape
+   reaches 8px past the text on both sides, so a hover, press or picked tint keeps the text off its
+   edge. `--row-reach` also tells a card's edge tint (split-card.css) how far the row already
+   reaches. Layout (grid or flex, height, block padding) is the row's own. */
+.reach-row {
+  --row-reach: var(--space-2);
+  margin-inline: calc(-1 * var(--row-reach));
+  padding-inline: var(--row-reach);
+  border-radius: var(--radius-row);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+a.reach-row:hover {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
+}

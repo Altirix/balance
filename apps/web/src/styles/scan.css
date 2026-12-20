@@ -1,23 +1,17 @@
-/* Receipt scan screens: entry, capture, progress, failure, review. */
-.scan {
-  display: grid;
-  gap: var(--space-4);
-}
-
+/* Receipt scan screens: entry, capture, progress, failure, review. The other steps are a stack. */
 /* The start of a scan (board ScanReceipt): its own title under the header pill, the ways to scan
    in one card, and Enter the items by hand at the foot of the screen. */
-.scan--start {
+.scan-start {
   display: flex;
   flex-direction: column;
-  gap: 0;
   min-height: calc(100dvh - var(--size-nav-space) - env(safe-area-inset-bottom));
 }
 
-.scan--start > .stack {
+.scan-start > .stack {
   margin-top: var(--space-5);
 }
 
-.scan--start > .form-actions {
+.scan-start > .form-actions {
   margin-top: auto;
 }
 
@@ -57,10 +51,6 @@
   font-weight: 600;
 }
 
-.scan-failure {
-  margin: 0;
-}
-
 .scan-warnings {
   display: grid;
   gap: var(--space-1);
@@ -84,9 +74,6 @@
 .scan-photos {
   display: grid;
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .scan-photo {
@@ -116,7 +103,9 @@
   object-fit: cover;
 }
 
-.scan-photo__number {
+/* A photo's number where its picture is not made yet. */
+.scan-photo__number,
+.scan-camera__number {
   display: grid;
   place-items: center;
   font-weight: 600;
@@ -126,13 +115,6 @@
 .scan-photo__label {
   font-weight: 600;
   font-size: var(--text-sm);
-}
-
-.scan-photo__actions,
-.scan-camera__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 /* Guided receipt camera: the live picture with the paper outline, the guidance, the controls,
@@ -211,7 +193,9 @@
   min-height: calc(var(--size-touch) * 1.25);
 }
 
-.scan-camera__auto {
+/* Automatic photo, and Sweep or photos: a box or a radio with its words, a touch target high. */
+.scan-camera__auto,
+.scan-camera__mode {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -219,20 +203,23 @@
   cursor: pointer;
 }
 
+.scan-camera__auto input,
+.scan-camera__mode input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
 .scan-camera__auto input {
   width: 1.5rem;
   height: 1.5rem;
-  margin: 0;
-  accent-color: var(--color-primary);
 }
 
 .scan-camera__strip {
   display: flex;
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
   overflow-x: auto;
-  list-style: none;
 }
 
 .scan-camera__thumb {
@@ -251,11 +238,7 @@
 }
 
 .scan-camera__number {
-  display: grid;
-  place-items: center;
   height: 100%;
-  font-weight: 600;
-  color: var(--color-text-muted);
 }
 
 .scan-camera__joined {
@@ -287,21 +270,6 @@
   margin-inline-end: var(--space-2);
   padding: 0;
   font-weight: 600;
-}
-
-.scan-camera__mode {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: var(--size-touch);
-  cursor: pointer;
-}
-
-.scan-camera__mode input {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0;
-  accent-color: var(--color-primary);
 }
 
 .scan-camera__warn {
@@ -388,12 +356,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scan-camera__ring-fill {
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
+  .scan-camera__ring-fill,
   .scan-camera__paper,
   .scan-camera__stage::after {
     transition: none;

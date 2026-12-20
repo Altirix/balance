@@ -1,0 +1,33 @@
+/* A screen whose quiet note sits at the foot of the window (components/FootPage.tsx; boards
+   Landing, LandingReturning, Join, JoinFromSettings). */
+
+.app-main:has(> .foot-page) {
+  display: flex;
+  flex-direction: column;
+}
+
+.foot-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.foot-page__note {
+  margin: auto 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* On a short phone screen the note follows the content with room between them. */
+.foot-page:not(.foot-page--wide) > :nth-last-child(2) {
+  margin-bottom: var(--space-7);
+}
+
+/* Wide: the note starts at the left; the screen sets how far under its content. */
+.foot-page--wide > .foot-page__note {
+  text-align: start;
+}

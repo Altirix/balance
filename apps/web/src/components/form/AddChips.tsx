@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { MemberAvatar } from '../MemberAvatar';
 import { MemberChip } from '../MemberChip';
 import { t } from '../../i18n';
+import '../../styles/chip.css';
 import '../../styles/category-picker.css';
 
 // "All N members…" opens the sheet, which loads when first opened.

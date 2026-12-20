@@ -1,21 +1,10 @@
 /* A member's balance as a whole-row link (components/BalanceRow.tsx, board Main): avatar, name,
-   state, amount, chevron. The hover tint reaches 8px past the text on both sides. */
+   state, amount, chevron. The shape and hover tint are reach-row's (reach-row.css). */
 .balance-row {
-  --row-reach: var(--space-2);
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 54px;
-  margin-inline: calc(-1 * var(--row-reach));
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-row);
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.balance-row:hover {
-  background: var(--color-accent-tint);
-  color: var(--color-text);
 }
 
 li + li > .balance-row {

@@ -16,10 +16,6 @@
   },
   "maskProps": ["mask", "mask-image", "-webkit-mask", "-webkit-mask-image"],
   "rawColours": {
-    "src/styles/activity.css": {
-      "reason": "Scrim behind the change panel, the same over both themes.",
-      "values": ["rgb(27 31 36 / 60%)"]
-    },
     "src/styles/currency.css": {
       "reason": "Menu shadow.",
       "values": ["rgb(0 0 0 / 0.2)"]
@@ -47,12 +43,10 @@
     "known": [
       "activity",
       "assign",
-      "budget-sheet",
       "budget-sheet__symbol",
       "compare-agree",
       "compare-agree__line",
       "compare-mark__caret",
-      "compare-mark__icon",
       "compare-mark__text",
       "compare-piece",
       "compare-row",
@@ -74,8 +68,7 @@
       "print__head",
       "print__main",
       "rate-box__lead",
-      "split-line__money--read",
-      "theme-toggle"
+      "split-line__money--read"
     ]
   },
   "rawTimes": {

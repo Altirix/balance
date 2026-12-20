@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import { useModal } from '../useModal';
 import { BottomSheet } from '../BottomSheet';
+import { PillActions } from '../PillActions';
 import type { ProjectionState } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { addDays, daysAgo, expenseDates, isPickableDay, lastUsedDay, movedMonth } from './days';
 import { t } from '../../i18n';
+import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
 import { longDay, MonthCalendar } from './MonthCalendar';
@@ -99,18 +101,15 @@ export default function FormDateSheet(props: FormDateSheetProps) {
         </span>
         <span className="filter-sheet__count">{d.ago(daysAgo(day, props.today))}</span>
       </div>
-      <div className="filter-sheet__actions">
-        <button
-          type="button"
-          className="filter-sheet__show"
-          onClick={() => {
+      <PillActions
+        main={{
+          label: d.use(longDay(day)),
+          onClick: () => {
             props.onUse(day);
             props.onClose();
-          }}
-        >
-          {d.use(longDay(day))}
-        </button>
-      </div>
+          },
+        }}
+      />
     </BottomSheet>
   );
 }

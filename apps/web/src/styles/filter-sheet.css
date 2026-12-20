@@ -146,38 +146,6 @@
   font-size: var(--text-xs);
 }
 
-.filter-sheet__actions {
-  display: flex;
-  flex: none;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.filter-sheet__clear,
-.filter-sheet__show {
-  height: 50px;
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-weight: 600;
-}
-
-.filter-sheet__clear {
-  padding: 0 var(--space-5);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.filter-sheet__show {
-  flex: 1;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.filter-sheet__show:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .filter-sheet__count--none {
   color: var(--color-error);
 }
