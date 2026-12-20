@@ -14,6 +14,7 @@ const test = (file: string, name: string): FlakyTest => ({
   file,
   name,
   retries: 1,
+  error: 'expected 1 to be 2',
 });
 
 const knownList = (...tests: string[]) => JSON.stringify({ tests });
@@ -23,10 +24,12 @@ describe('the flaky test report', () => {
     expect(flakyMarkdown([])).toBeNull();
   });
 
-  it('lists each flaky test with its retries and escapes pipes in names', () => {
+  it('lists each flaky test with its retries and first error, and escapes pipes', () => {
     const text = flakyMarkdown([test('apps/web/test/a.test.ts', 'a | b')]);
     expect(text).toContain('### Flaky tests: 1');
-    expect(text).toContain('| @balance/web | `apps/web/test/a.test.ts` | a \\| b | 1 |');
+    expect(text).toContain(
+      '| @balance/web | `apps/web/test/a.test.ts` | a \\| b | 1 | expected 1 to be 2 |',
+    );
   });
 });
 
