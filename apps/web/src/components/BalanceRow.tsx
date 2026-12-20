@@ -1,6 +1,7 @@
 import { ChildLink } from './ChildLink';
 import { ChevronRightIcon } from './icons';
 import { MemberAvatar } from './MemberAvatar';
+import '../styles/reach-row.css';
 import '../styles/balance-row.css';
 
 interface BalanceRowProps {
@@ -22,14 +23,18 @@ interface BalanceRowProps {
 
 /**
  * A member's balance as a whole-row link in a card (board Main, D46, D47): avatar, name, state,
- * amount and a chevron. `balance-row` is also the hook of the card's row tint (split-card.css)
+ * amount and a chevron. Its `reach-row` is also the hook of the card's row tint (split-card.css)
  * and the press (motion.css).
  */
 export function BalanceRow(props: BalanceRowProps) {
   const { memberId, name, tone, label, state, amount, direction } = props;
   return (
     <li>
-      <ChildLink to={`/group/member/${memberId}`} className="balance-row" direction={direction}>
+      <ChildLink
+        to={`/group/member/${memberId}`}
+        className="reach-row balance-row"
+        direction={direction}
+      >
         <MemberAvatar name={name} index={tone} size="row" />
         <span className="balance-row__name">{label}</span>
         {state === undefined ? null : <span className="balance-row__state">{state}</span>}

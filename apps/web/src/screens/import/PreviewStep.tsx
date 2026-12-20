@@ -13,6 +13,7 @@ import { Hint } from '../export/BackupParts';
 import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';
 import { FieldError, Notice } from '../../components/Notice';
+import { CheckMark } from '../../components/CheckMark';
 
 /** Most warnings, blockers, and left out rows that the preview lists. The rest is counted. */
 const PREVIEW_LIST_LIMIT = 100;
@@ -89,7 +90,7 @@ function MatchMark({ ok, noTotal }: { ok: boolean; noTotal: boolean }) {
   const text = noTotal ? s.matchNoTotal : ok ? s.matchYes : s.matchNo;
   return (
     <span className={`import-match ${ok ? 'import-match--yes' : 'import-match--no'}`}>
-      <span aria-hidden="true">{ok ? s.matchMarkYes : s.matchMarkNo}</span>{' '}
+      <CheckMark state={ok ? 'ok' : 'bad'} />{' '}
       <span className={ok ? 'sr-only' : undefined}>{text}</span>
     </span>
   );
@@ -185,8 +186,7 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
   return (
     <>
       <p role="status" className={plan.ready ? 'notice notice--success' : 'notice notice--error'}>
-        <span aria-hidden="true">{plan.ready ? s.matchMarkYes : s.matchMarkNo}</span>{' '}
-        {plan.ready ? s.ready : s.notReady}
+        <CheckMark state={plan.ready ? 'ok' : 'bad'}>{plan.ready ? s.ready : s.notReady}</CheckMark>
       </p>
       <IssueList
         id="import-blockers"

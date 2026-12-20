@@ -57,7 +57,7 @@ export function CameraReview({
   }, [pieces]);
 
   return (
-    <section aria-labelledby="scan-title" className="scan scan-camera">
+    <section aria-labelledby="scan-title" className="stack scan-camera">
       <PageHeader
         title={r.title}
         titleId="scan-title"
@@ -108,7 +108,7 @@ export function CameraReview({
               }
             />
             <span className="scan-photo__label">{t.scan.stitch.photoLabel(i + 1)}</span>
-            <div className="scan-photo__actions">
+            <div className="button-row">
               <button
                 type="button"
                 className="button button--secondary"

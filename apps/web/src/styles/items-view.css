@@ -73,33 +73,12 @@
   position: relative;
 }
 
-.items-view__check,
+/* Every row shows its tick (components/Tick), empty until the item is the chosen person's: the
+   row is the tick. */
 .items-view__avatars,
 .items-view__name,
 .items-view__price {
   pointer-events: none;
-}
-
-/* Every row shows its tick, empty until the item is the chosen person's: the row is the tick. */
-.items-view__check {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 50%;
-}
-
-.items-view__line[aria-pressed='true'] + .items-view__check {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.items-view__check .icon {
-  width: 13px;
-  height: 13px;
 }
 
 /* "✎ Edit" at the row's end: the one way to open the item. A small chip, so long names keep

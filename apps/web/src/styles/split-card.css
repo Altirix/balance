@@ -101,32 +101,13 @@
  * over the card's padding; a row that already sticks out past the text (--row-reach) reaches
  * that much less.
  */
-.split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button,
-    .items-view__item
-  ) {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item) {
   position: relative;
   isolation: isolate;
 }
 
 .split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button,
-    .items-view__item
-  )::before {
+  :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item)::before {
   --row-reach-x: calc(var(--card-pad-x) - var(--row-reach, 0px));
   content: '';
   position: absolute;
@@ -141,16 +122,7 @@
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.split-card
-  :where(
-    .link-row,
-    .expense-row,
-    .balance-row,
-    .payment-row,
-    .shared-row,
-    .add-row,
-    .month-bars__row--button
-  ):active::before {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button):active::before {
   opacity: 1;
   transition: none;
 }
@@ -216,6 +188,25 @@
 .split-card__methods button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+/* Large (the Date sheet's modes, boards ExpensesDatePicker): 36px segments in sans, the chosen
+   one bold, the row placed by its sheet. */
+.segments--large {
+  gap: var(--space-0-5);
+  margin: 0;
+}
+
+.split-card__methods.segments--large button {
+  height: auto;
+  min-height: 36px;
+  padding: revert;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.split-card__methods.segments--large button[aria-pressed='true'] {
+  font-weight: 600;
 }
 
 /* Segments that do not fit (five periods on a narrow phone) scroll sideways. */
@@ -630,6 +621,17 @@ li:not(:first-child) > .add-row {
   margin-inline: 0;
   padding-inline: 0;
   border-radius: 0;
+}
+
+/* A bare input as an icon row's value (FieldRow): the From and To days of Export's custom period
+   sit on the right like a value. */
+.more__row-input {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
 }
 
 /* A whole-width button in a card frame: Delete item, Clear all (board ScanItemsSheet). */

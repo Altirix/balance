@@ -124,7 +124,7 @@ export function CameraControls({
 }) {
   const phase = scanner.sweep.phase;
   return (
-    <div className="scan-camera__controls">
+    <div className="button-row">
       {sweeping ? (
         <button
           type="button"

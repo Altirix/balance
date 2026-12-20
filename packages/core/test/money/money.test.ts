@@ -1,7 +1,7 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  MONEY_MAX_ABS,
   MoneyError,
   add,
   compare,
@@ -19,7 +19,7 @@ import { codeOfFor } from '../support/errors';
 
 const codeOf = codeOfFor(MoneyError);
 
-const amount = fc.integer({ min: -MONEY_MAX_ABS, max: MONEY_MAX_ABS });
+const amount = fc.integer({ min: -MAX_MINOR_AMOUNT, max: MAX_MINOR_AMOUNT });
 
 describe('money()', () => {
   it('creates a frozen value', () => {
@@ -29,8 +29,8 @@ describe('money()', () => {
   });
 
   it('accepts the range limits', () => {
-    expect(money(MONEY_MAX_ABS, 'USD').amount).toBe(MONEY_MAX_ABS);
-    expect(money(-MONEY_MAX_ABS, 'USD').amount).toBe(-MONEY_MAX_ABS);
+    expect(money(MAX_MINOR_AMOUNT, 'USD').amount).toBe(MAX_MINOR_AMOUNT);
+    expect(money(-MAX_MINOR_AMOUNT, 'USD').amount).toBe(-MAX_MINOR_AMOUNT);
   });
 
   it('normalizes negative zero', () => {
@@ -44,7 +44,7 @@ describe('money()', () => {
     },
   );
 
-  it.each([MONEY_MAX_ABS + 1, -MONEY_MAX_ABS - 1, Number.MAX_SAFE_INTEGER])(
+  it.each([MAX_MINOR_AMOUNT + 1, -MAX_MINOR_AMOUNT - 1, Number.MAX_SAFE_INTEGER])(
     'rejects %d with MONEY_OUT_OF_RANGE',
     (value) => {
       expect(codeOf(() => money(value, 'USD'))).toBe('MONEY_OUT_OF_RANGE');
@@ -59,9 +59,9 @@ describe('money()', () => {
     expect(moneyFromBigInt(-5n, 'JPY')).toEqual({ amount: -5, currency: 'JPY' });
     expect(codeOf(() => moneyFromBigInt(10n ** 30n, 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
     expect(codeOf(() => moneyFromBigInt(-(10n ** 30n), 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
-    expect(moneyFromBigInt(BigInt(MONEY_MAX_ABS), 'JPY').amount).toBe(MONEY_MAX_ABS);
-    expect(moneyFromBigInt(-BigInt(MONEY_MAX_ABS), 'JPY').amount).toBe(-MONEY_MAX_ABS);
-    expect(codeOf(() => moneyFromBigInt(-BigInt(MONEY_MAX_ABS) - 1n, 'JPY'))).toBe(
+    expect(moneyFromBigInt(BigInt(MAX_MINOR_AMOUNT), 'JPY').amount).toBe(MAX_MINOR_AMOUNT);
+    expect(moneyFromBigInt(-BigInt(MAX_MINOR_AMOUNT), 'JPY').amount).toBe(-MAX_MINOR_AMOUNT);
+    expect(codeOf(() => moneyFromBigInt(-BigInt(MAX_MINOR_AMOUNT) - 1n, 'JPY'))).toBe(
       'MONEY_OUT_OF_RANGE',
     );
   });
@@ -89,7 +89,7 @@ describe('arithmetic', () => {
   });
 
   it('rejects results out of range', () => {
-    const max = money(MONEY_MAX_ABS, 'EUR');
+    const max = money(MAX_MINOR_AMOUNT, 'EUR');
     expect(codeOf(() => add(max, money(1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
     expect(codeOf(() => subtract(negate(max), money(1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
   });
@@ -123,7 +123,7 @@ describe('arithmetic', () => {
         const mx = money(x, 'KWD');
         const my = money(y, 'KWD');
         const total = x + y;
-        if (Math.abs(total) > MONEY_MAX_ABS) return;
+        if (Math.abs(total) > MAX_MINOR_AMOUNT) return;
         expect(subtract(add(mx, my), my)).toEqual(mx);
         expect(negate(negate(mx))).toEqual(mx);
         expect(compare(mx, my) + compare(my, mx)).toBe(0);
@@ -150,7 +150,7 @@ describe('sum()', () => {
   });
 
   it('allows intermediate sums out of range if the result is in range', () => {
-    const max = money(MONEY_MAX_ABS, 'EUR');
+    const max = money(MAX_MINOR_AMOUNT, 'EUR');
     expect(sum([max, max, negate(max)], 'EUR')).toEqual(max);
     expect(codeOf(() => sum([max, max], 'EUR'))).toBe('MONEY_OUT_OF_RANGE');
   });
@@ -160,7 +160,7 @@ describe('sum()', () => {
       fc.property(fc.array(amount, { maxLength: 30 }), (values) => {
         const exact = values.reduce((acc, v) => acc + BigInt(v), 0n);
         const items = values.map((v) => money(v, 'USD'));
-        const outside = exact > BigInt(MONEY_MAX_ABS) || exact < -BigInt(MONEY_MAX_ABS);
+        const outside = exact > BigInt(MAX_MINOR_AMOUNT) || exact < -BigInt(MAX_MINOR_AMOUNT);
         expect(codeOf(() => sum(items, 'USD')) ?? sum(items, 'USD').amount).toBe(
           outside ? 'MONEY_OUT_OF_RANGE' : Number(exact),
         );

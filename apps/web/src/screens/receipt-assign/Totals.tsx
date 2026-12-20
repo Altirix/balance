@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { formatAmount } from '../../components/money';
 
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { Panel } from '../../components/Panel';
 
 interface TotalsProps {
   view: ReceiptAssignView;
@@ -48,7 +49,7 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
   const taxed = view.receiptTax.tax > 0 && (view.taxGroups.length > 0 || view.taxIncluded);
   const taxOf = new Map<string, TaxParts>(view.memberTaxes.map((x) => [x.member_id, x]));
   return (
-    <section aria-labelledby="assign-totals-title" className="assign-totals">
+    <Panel as="section" aria-labelledby="assign-totals-title" className="assign-totals">
       <h2 id="assign-totals-title">{s.totalsHeading}</h2>
       <ul>
         {rows.map((m) => {
@@ -65,7 +66,7 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
                 <span>
                   <span className="assign-totals__name">{nameOf(m.member_id)}</span>
                   {parts === '' ? null : (
-                    <span className="assign-totals__parts">
+                    <span className="field__hint assign-totals__parts">
                       {taxed
                         ? parts
                         : `${t.common.items} ${formatAmount(m.items, currency)}, ${parts}`}
@@ -81,11 +82,11 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
           <li className="assign-totals__row assign-totals__row--open">
             <span>
               <span className="assign-totals__name">{t.common.notAssignedYet}</span>
-              <span className="assign-totals__parts">
+              <span className="field__hint assign-totals__parts">
                 {s.unassignedAmount(open, formatAmount(view.unassignedAmounts.total, currency))}
               </span>
               {taxed ? (
-                <span className="assign-totals__parts">
+                <span className="field__hint assign-totals__parts">
                   {partsText(view.unassignedAmounts, currency, view.unassignedTax)}
                 </span>
               ) : null}
@@ -99,7 +100,7 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
           <span>
             <span className="assign-totals__name">{t.common.receiptTotal}</span>
             {taxed ? (
-              <span className="assign-totals__parts">
+              <span className="field__hint assign-totals__parts">
                 {partsText(view.receipt, currency, view.receiptTax)}
               </span>
             ) : null}
@@ -109,6 +110,6 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
           </span>
         </li>
       </ul>
-    </section>
+    </Panel>
   );
 }

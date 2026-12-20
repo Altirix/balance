@@ -8,6 +8,7 @@ import { clockOf, type ActivityEntry, type RowAvatar } from '../../features/acti
 import { keyedLines } from '../../features/activity/lines';
 import { t } from '../../i18n';
 import { ChangeCard, Versions, type Opens, type Undo } from './ChangeCard';
+import '../../styles/reach-row.css';
 
 const a = t.activity;
 type OnUndo = ((entry: ActivityEntry) => void) | undefined;
@@ -123,7 +124,7 @@ export const ActivityRow = memo(function ActivityRow({
   const subjectLinks = parts.some((p) => p.subject === true) && link !== null;
   const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
   return (
-    <li className="activity-row" data-open={open}>
+    <li className="reach-row activity-row" data-open={open}>
       {canOpen ? (
         // Covers the row, under the name link and the buttons: a tap anywhere opens the panel.
         <button

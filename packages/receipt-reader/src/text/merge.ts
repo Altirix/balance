@@ -1,4 +1,4 @@
-import { at, currencyExponent, formatDecimalMinor, key } from '@balance/core';
+import { at, currencyExponent, formatDecimal, key } from '@balance/core';
 import { EDGE_LINES, placePhoto, type ConsensusNode, type Placement, type Reading } from './align';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
 import { voteLines } from './fuse';
@@ -211,7 +211,7 @@ function deriveTotal(
   const byPayment = paid === sum;
   if (total === sum || !(byPayment || (byTable && total === null))) return totals;
   const exponent = currencyExponent(options.currency);
-  const money = (minor: number): string => formatDecimalMinor(minor, exponent);
+  const money = (minor: number): string => formatDecimal(minor, exponent);
   const read = total === null ? 'No total was read' : `The total was read as ${money(total)}`;
   warnings.push({
     code: 'total_derived',

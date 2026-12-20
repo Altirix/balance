@@ -3,9 +3,9 @@ import {
   MAX_PAYMENT_HANDLE_LENGTH,
   MAX_PAYMENT_LINK_NOTE_LENGTH,
   type PaymentProvider,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
 import { isCurrencyCode } from './money/currency';
-import { MONEY_MAX_ABS } from './money/limits';
 import { money } from './money/money';
 import { formatMoney } from './money/parse-format';
 
@@ -231,7 +231,7 @@ export function buildPayment(request: PaymentRequest): PaymentResult {
   const { provider, currency, amount } = request;
   const refuse = (reason: PaymentRefusal) => ({ ok: false, provider, reason }) as const;
   if (typeof currency !== 'string' || !isCurrencyCode(currency)) return refuse('currency_unknown');
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MONEY_MAX_ABS) {
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_MINOR_AMOUNT) {
     return refuse('amount_invalid');
   }
   const handle = normalizeHandle(provider, request.handle);

@@ -223,5 +223,28 @@
       "font-size": "26px",
       "letter-spacing": "2.6px"
     }
+  },
+  "tick": {
+    "Tick": {
+      "width": "22px",
+      "height": "22px",
+      "border-width": "1px"
+    }
+  },
+  "panel": {
+    "Panel": {
+      "padding": "12px 16px",
+      "border-radius": "20px",
+      "border-width": "1px"
+    },
+    "Tight": {
+      "padding": "12px"
+    }
+  },
+  "pill-actions": {
+    "Button": {
+      "height": "50px",
+      "border-radius": "999px"
+    }
   }
 }

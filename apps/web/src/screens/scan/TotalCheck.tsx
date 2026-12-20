@@ -63,7 +63,7 @@ export function TotalCheck(props: TotalCheckProps) {
           label={
             <span className="total-check__add">
               {x.name}
-              <small>{x.note}</small>
+              <small className="split-line__sub">{x.note}</small>
             </span>
           }
           onClick={x.onAdd}

@@ -1312,3 +1312,14 @@ details[open] > summary::after {
   width: 16px;
   height: 16px;
 }
+
+.header-delete .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */
+.icon-button.header-delete {
+  background: var(--color-chip-error-bg);
+  color: var(--color-error);
+}

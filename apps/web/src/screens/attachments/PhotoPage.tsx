@@ -5,6 +5,7 @@ import { PdfTag } from './PhotoCard';
 import { usePdfPage } from './usePdfPage';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
 import { SheetActions } from '../../components/SheetActions';
+import '../../styles/attachments.css';
 
 const a = t.attachments;
 

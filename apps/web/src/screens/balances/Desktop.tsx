@@ -7,7 +7,6 @@ import type { GroupView } from '../../features/settlements/group-view';
 import { rangeFor, summaryOf, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';
 import { DayHeat } from '../summary/DayHeat';
-import '../../styles/summary.css';
 import '../../styles/group-card.css';
 
 /**

@@ -43,15 +43,12 @@
   object-position: top;
 }
 
-/* The PDF tag (shared badge) on a tile and on a page of the Photos sheet. */
+/* The PDF tag (shared badge, badge.css) in the corner of a tile and of a page of the Photos sheet.
+   Its room and type are the badge's. */
 .photos__kind {
   position: absolute;
   bottom: 4px;
   left: 4px;
-  margin: 0;
-  padding: 0 var(--space-1);
-  font-size: var(--text-xs);
-  font-weight: 700;
 }
 
 /* On a PDF tile the status dot moves to the other corner. */
@@ -142,4 +139,22 @@
 .photos__add:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* The confirm box of a photo delete (PhotoPage). */
+.confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px solid var(--color-error);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.confirm h2 {
+  margin-top: 0;
+}
+
+.confirm p {
+  margin: 0;
 }

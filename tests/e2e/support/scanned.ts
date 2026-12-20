@@ -65,8 +65,9 @@ export interface ScannedLine {
 export async function scannedLines(page: Page): Promise<ScannedLine[]> {
   return scannedRows(page).evaluateAll((rows) =>
     rows.map((row) => {
-      const name = row.querySelector('.split-line__name')?.firstChild?.textContent ?? '';
-      const quantity = row.querySelector('.scanned__qty')?.textContent ?? '';
+      const nameLine = row.querySelector('.split-line__name');
+      const name = nameLine?.firstChild?.textContent ?? '';
+      const quantity = /×\s*(\d+)\s*$/.exec(nameLine?.textContent ?? '')?.[1] ?? '';
       const price = row.querySelector('.scanned__price')?.textContent ?? '';
       return { name: name.trim(), quantity: quantity.replace(/[^\d]/g, ''), price: price.trim() };
     }),

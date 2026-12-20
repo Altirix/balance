@@ -99,3 +99,46 @@ body:has(.parts--assets) {
 .parts__dropdown {
   padding-bottom: 200px;
 }
+
+/* A stand-in for a receipt's picture under the read lines. */
+.parts__receipt {
+  display: block;
+  border-radius: var(--radius-row);
+  background: var(--color-sunken);
+}
+
+.parts__panel-text {
+  margin: 0;
+  color: var(--color-text);
+}
+
+/* A whole-row link's own layout (the screen's, not the part's). */
+.parts__reach {
+  display: flex;
+  justify-content: space-between;
+  min-height: 48px;
+  align-items: center;
+}
+
+/* A page with its foot note, in a window-sized frame. */
+.parts__frame--page {
+  display: flex;
+  flex-direction: column;
+  height: 200px;
+  padding: var(--space-4);
+}
+
+/* Lines with a check mark, coloured as the screens colour them. */
+.parts__check {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.parts__check--ok {
+  color: var(--color-success);
+}
+
+.parts__check--bad {
+  color: var(--color-error);
+}

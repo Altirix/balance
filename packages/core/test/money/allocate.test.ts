@@ -1,6 +1,7 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MONEY_MAX_ABS, MoneyError, allocate, compareMemberIds } from '../../src/index';
+import { MoneyError, allocate, compareMemberIds } from '../../src/index';
 import { codeOfFor } from '../support/errors';
 
 const codeOf = codeOfFor(MoneyError);
@@ -140,12 +141,12 @@ describe('compareMemberIds fast path (M5 security review, U1)', () => {
 });
 
 describe('allocate properties (section 9)', () => {
-  const total = fc.integer({ min: -MONEY_MAX_ABS, max: MONEY_MAX_ABS });
+  const total = fc.integer({ min: -MAX_MINOR_AMOUNT, max: MAX_MINOR_AMOUNT });
   const weight = fc.oneof(
     fc.integer({ min: 0, max: 10 }),
     fc.integer({ min: 0, max: 10_000 }),
     fc.integer({ min: 0, max: 1_000_000_000 }),
-    fc.integer({ min: 0, max: MONEY_MAX_ABS }),
+    fc.integer({ min: 0, max: MAX_MINOR_AMOUNT }),
   );
   const input = fc
     .uniqueArray(fc.string({ minLength: 1, maxLength: 8 }), { minLength: 1, maxLength: 25 })
@@ -224,7 +225,7 @@ describe('allocate properties (section 9)', () => {
 
   it('P6 monotone: a larger weight never gets a smaller part for T >= 0', () => {
     fc.assert(
-      fc.property(fc.nat({ max: MONEY_MAX_ABS }), input, (t, { members, weights }) => {
+      fc.property(fc.nat({ max: MAX_MINOR_AMOUNT }), input, (t, { members, weights }) => {
         const parts = allocate(t, members, weights);
         for (let i = 0; i < weights.length; i += 1) {
           const lighter = [...weights.keys()].filter(

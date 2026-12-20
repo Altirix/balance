@@ -10,9 +10,12 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon } from '../../components/icons';
+import { Panel } from '../../components/Panel';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
+import '../../styles/badge.css';
+import '../../styles/card.css';
 
 /** Receipt part of the expense detail; nothing for an expense not split by item. */
 export function ReceiptSummary(props: {
@@ -52,7 +55,7 @@ export function ReceiptSummary(props: {
           {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
         </Notice>
       ) : null}
-      <ul className="card__rows card detail-shares" aria-label={d.itemsHeading}>
+      <Panel as="ul" look="rows" className="card__rows detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
           <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
             <span className="card__who">{line.label}</span>
@@ -78,7 +81,7 @@ export function ReceiptSummary(props: {
             <span>{r.text}</span>
           </li>
         ))}
-      </ul>
+      </Panel>
       <StoredReceiptViewer
         pictures={stored.pictures}
         tops={stored.tops}
@@ -92,7 +95,7 @@ export function ReceiptSummary(props: {
       {open && view !== null ? (
         <>
           <h2>{d.totalsOpenHeading}</h2>
-          <ul className="card__rows card detail-shares">
+          <Panel as="ul" look="rows" className="card__rows detail-shares">
             {view.members
               .filter((m) => m.total !== 0)
               .map((m) => (
@@ -116,7 +119,7 @@ export function ReceiptSummary(props: {
               <span>{d.receiptTotal}</span>
               <span>{money(view.receipt.total)}</span>
             </li>
-          </ul>
+          </Panel>
         </>
       ) : null}
     </>

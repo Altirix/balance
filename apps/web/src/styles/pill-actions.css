@@ -1,0 +1,43 @@
+/* The 50px pill buttons that end a filter or edit sheet (components/PillActions.tsx; boards
+   CategoryBudget, CategoryEdit): the way out at its own width, the main action filling the row. */
+.pill-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.pill-actions__way,
+.pill-actions__main {
+  height: 50px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+}
+
+.pill-actions__way {
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.pill-actions__way--danger {
+  color: var(--color-error);
+}
+
+.pill-actions__main {
+  flex: 1;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.pill-actions__main--danger {
+  background: var(--color-error);
+  color: var(--color-on-error);
+}
+
+/* The .button disabled look. */
+.pill-actions__main:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

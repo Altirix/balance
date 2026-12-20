@@ -10,6 +10,7 @@ import { formatAmount, formatWithBase, sharesSymbol } from '../../components/mon
 import type { ExpenseRow, PaymentRow } from '../../features/expenses/list';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import '../../styles/reach-row.css';
 
 /*
  * One row of the Expenses list (boards Expenses and ExpensesRowStates, gaps 61 to 66): the category
@@ -104,7 +105,7 @@ export const ExpenseListRow = memo(function ExpenseListRow({
 }: RowProps & { row: ExpenseRow }) {
   return (
     <Link
-      className="expense-row"
+      className="reach-row expense-row"
       aria-current={open === true ? 'true' : undefined}
       to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
       aria-label={rowLabel(row, today)}
@@ -178,7 +179,7 @@ export const PaymentListRow = memo(function PaymentListRow({
   const label = `${t.balances.paymentLine(row.fromName, row.toName, both)}, ${formatShortDate(row.date, today)}`;
   return (
     <ChildLink
-      className="expense-row expense-row--payment"
+      className="reach-row expense-row expense-row--payment"
       aria-current={open === true ? 'true' : undefined}
       to={wide ? paymentPath(row.id) : `/group?payment=${encodeURIComponent(row.id)}`}
       aria-label={label}

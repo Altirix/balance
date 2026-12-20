@@ -191,7 +191,13 @@
           "file": "apps/web/src/components/PeriodControl.tsx"
         }
       ],
-      "css": ["split-card__methods", "segments--scroll", "segments--pills", "period-control"],
+      "css": [
+        "split-card__methods",
+        "segments--scroll",
+        "segments--pills",
+        "segments--large",
+        "period-control"
+      ],
       "measure": [
         {
           "label": "Track",
@@ -785,6 +791,102 @@
           "props": ["font-size", "letter-spacing"]
         }
       ]
+    },
+    {
+      "id": "tick",
+      "name": "Round tick",
+      "board": "ScanItemsAssign",
+      "what": "A 22px ring that fills with the accent and a check when on: the tick of an item row on Assign items and of an item or the one person in a charge sheet (ScanItemsChargeSome). The row, or an unseen input just before it, takes the tap; an input's keyboard focus rings the tick.",
+      "components": [{ "name": "Tick", "file": "apps/web/src/components/Tick.tsx" }],
+      "css": ["tick"],
+      "measure": [
+        {
+          "label": "Tick",
+          "selector": "#part-tick .tick",
+          "props": ["width", "height", "border-width"]
+        }
+      ]
+    },
+    {
+      "id": "read-line",
+      "name": "Read line",
+      "board": "ScanItemsDesk",
+      "what": "A line the reader read, outlined over the receipt's picture: the receipt pane beside the scanned items (states hover, open = the open item's place filled, place = its other places dashed) and the receipt viewer. Pass svgButton(...) to make it open its item.",
+      "components": [{ "name": "ReadLine", "file": "apps/web/src/components/ReadLine.tsx" }],
+      "css": ["read-line"],
+      "measure": []
+    },
+    {
+      "id": "panel",
+      "name": "Panel",
+      "board": "ScanItemsAssign",
+      "what": "A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the split-the-rest picker, the compare view's readings, totals panel and totals choice. look=\"tight\" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.",
+      "components": [{ "name": "Panel", "file": "apps/web/src/components/Panel.tsx" }],
+      "css": ["panel"],
+      "measure": [
+        {
+          "label": "Panel",
+          "selector": "#part-panel .panel:not(.panel--tight)",
+          "props": ["padding", "border-radius", "border-width"]
+        },
+        { "label": "Tight", "selector": "#part-panel .panel--tight", "props": ["padding"] }
+      ]
+    },
+    {
+      "id": "reach-row",
+      "name": "Whole-row link",
+      "board": "Main",
+      "what": "A whole-row link or entry in a list (a payment, a shared expense, an Activity entry, a balance, an expense): its shape reaches 8px past the text on both sides, so a hover, press or picked tint keeps the text off its edge; --row-reach tells a card's edge tint how far it already reaches. Layout (grid or flex, height, block padding) is the row's own.",
+      "components": [],
+      "css": ["reach-row"],
+      "measure": [],
+      "variants": [
+        {
+          "file": "src/styles/split-card.css",
+          "class": "reach-row",
+          "why": "In a card the row's press tint reaches the card's edges and takes its corners where the row meets them."
+        }
+      ]
+    },
+    {
+      "id": "foot-page",
+      "name": "Page with a foot note",
+      "board": "Landing",
+      "what": "A screen that fills the window with a quiet mono note at its foot under a dashed line (Open a group link…, Switching only changes this device). On a short screen the note follows the content 32px under it; wide starts the note at the left (desktop landing).",
+      "components": [{ "name": "FootPage", "file": "apps/web/src/components/FootPage.tsx" }],
+      "css": ["foot-page"],
+      "measure": [],
+      "variants": [
+        {
+          "file": "src/styles/landing.css",
+          "class": "foot-page",
+          "why": "Desktop landing: the note under the 760px column of groups, or 56px under the first visit's columns."
+        }
+      ]
+    },
+    {
+      "id": "pill-actions",
+      "name": "Sheet pill buttons",
+      "board": "CategoryBudget",
+      "what": "The 50px pill buttons that end a filter or edit sheet: the way out (Clear, Remove, Delete, Keep it) outlined at its own width, red when it removes, then the main action filling the row (accent, or the error fill for a delete). Without a click handler the main action submits the form.",
+      "components": [{ "name": "PillActions", "file": "apps/web/src/components/PillActions.tsx" }],
+      "css": ["pill-actions"],
+      "measure": [
+        {
+          "label": "Button",
+          "selector": "#part-pill-actions .pill-actions__main",
+          "props": ["height", "border-radius"]
+        }
+      ]
+    },
+    {
+      "id": "check-mark",
+      "name": "Check mark",
+      "board": "BillCheck",
+      "what": "The mark before a check's result or a warning: ✓ passed, ✗ failed (red), ⚠ a warning that stops nothing (amber notices, Readers differ, Totals differ, an open totals mark), • nothing to check. aria-hidden, in its line's colour; the line says the state in words. Given the text as children it lays out the line so wrapped lines start under the text, not under the mark.",
+      "components": [{ "name": "CheckMark", "file": "apps/web/src/components/CheckMark.tsx" }],
+      "css": ["check-mark"],
+      "measure": []
     }
   ],
   "oneOffs": [

@@ -5,7 +5,8 @@ import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
-import { CheckIcon, PencilIcon } from '../../components/icons';
+import { PencilIcon } from '../../components/icons';
+import { Tick } from '../../components/Tick';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
   type AmountError,
@@ -43,6 +44,7 @@ import type { ScanDesk } from './scan-step';
 import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from '../../components/form/messages';
+import '../../styles/chip.css';
 import '../../styles/items-view.css';
 
 export type { ItemsOpen };
@@ -573,9 +575,7 @@ function ItemLine(props: {
           aria-describedby={error === null ? undefined : errorId}
           onClick={props.onToggle}
         />
-        <span className="items-view__check" aria-hidden="true">
-          {props.on ? <CheckIcon className="icon" /> : null}
-        </span>
+        <Tick on={props.on} />
         <span className="items-view__name" aria-hidden="true">
           {line.name}
           {(line.quantity ?? 1) > 1 ? (

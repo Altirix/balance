@@ -17,6 +17,7 @@ import {
 } from '../../features/bill-check/plan';
 import { saveBillCheck } from '../../features/bill-check/save';
 import { formatAmount } from '../../components/money';
+import { CheckMark } from '../../components/CheckMark';
 import { useExpenseScreenContext } from '../../features/expenses/data';
 import { navigateUp } from '../../app/up';
 import { dateInZone } from '../../group/events';
@@ -275,13 +276,15 @@ function CheckNotice(props: {
   if (!props.ok) {
     return (
       <Notice tone="warning" role="status">
-        {s.differs(props.money(props.net), props.money(props.total))}
+        <CheckMark state="warn">
+          {s.differs(props.money(props.net), props.money(props.total))}
+        </CheckMark>
       </Notice>
     );
   }
   return (
     <Notice tone="success" role="status">
-      <span aria-hidden="true">✓</span> {s.addsUp(props.money(props.total))}
+      <CheckMark state="ok">{s.addsUp(props.money(props.total))}</CheckMark>
     </Notice>
   );
 }

@@ -1,7 +1,7 @@
 import type { Transfer } from '@balance/core';
 import { Link, useLocation, useParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
-import { Card, SectionLabel } from '../../components/Card';
+import { Card } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../components/money';
@@ -12,6 +12,7 @@ import { directionOf, sharedExpenses } from '../../features/settlements/model';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { myTransfer, settlePath } from './shared';
+import '../../styles/reach-row.css';
 import '../../styles/balances.css';
 
 const m = t.member;
@@ -68,28 +69,7 @@ export function MemberBalance() {
         </AmountHero>
       </div>
       {isMe ? (
-        <section aria-labelledby="member-transfers" className="card-section">
-          <SectionLabel id="member-transfers">{m.transfersTitle}</SectionLabel>
-          {transfers.length === 0 ? (
-            <p className="field__hint">{m.noTransfers}</p>
-          ) : (
-            // My own transfers as cards: "Ana pays Ben" and the amount; each opens Settle up (D47).
-            <ul className="transfer-list">
-              {transfers.map((x) => (
-                <li key={`${x.from}:${x.to}`}>
-                  <Link className="transfer-card" to={settlePath(x)}>
-                    <span className="transfer-card__text">
-                      {t.balances.transferText(view.nameOf(x.from), view.nameOf(x.to))}
-                    </span>
-                    <strong className="transfer-card__amount">
-                      {formatAmount(x.amount, view.currency)}
-                    </strong>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <MyTransfers g={g} transfers={transfers} />
       ) : (
         <>
           <MemberTransfers g={g} otherId={otherId} transfers={transfers} />
@@ -97,6 +77,32 @@ export function MemberBalance() {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * My own transfers on my member screen (D47), in the transfer card of Balances: one row each,
+ * "You → Ben" with a round button, opening Settle up. None: the card's muted line.
+ */
+function MyTransfers({ g, transfers }: { g: GroupView; transfers: Transfer[] }) {
+  const { view } = g;
+  if (transfers.length === 0) {
+    return (
+      <Card id="member-transfers" title={m.transfersTitle}>
+        <p className="empty-line">{m.noTransfers}</p>
+      </Card>
+    );
+  }
+  return (
+    <TransferCard label={m.transfersTitle} title={m.transfersTitle} className="member-transfers">
+      {transfers.map((x) => (
+        <TransferRow
+          key={`${x.from}:${x.to}`}
+          {...myTransfer(x, view, g.who.memberId)}
+          to={settlePath(x)}
+        />
+      ))}
+    </TransferCard>
   );
 }
 
@@ -190,7 +196,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
             {shared.map(({ record: { id, data }, payerId, between }) => (
               <li key={id}>
                 <Link
-                  className="shared-row"
+                  className="reach-row shared-row"
                   to={`/expenses/${id}`}
                   state={origin}
                   data-direction={between > 0 ? 'owed' : 'owes'}

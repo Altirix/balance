@@ -78,7 +78,7 @@ export function CaptureView({ capture }: { capture: Capture }) {
   };
 
   return (
-    <section aria-labelledby="scan-title" className="scan scan--start">
+    <section aria-labelledby="scan-title" className="scan-start">
       <PageHeader title={t.common.scanReceipt} plainTitle backTo="/group/add" backLabel={c.back} />
       <h1 id="scan-title" className="scan__title" tabIndex={-1} ref={focusTitle}>
         {c.title}

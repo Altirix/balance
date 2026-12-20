@@ -276,7 +276,7 @@ function PrintRows({ data, view, today }: PartProps) {
                 <FieldRow label={<label htmlFor={`export-${end}`}>{t.common[end]}</label>}>
                   <input
                     id={`export-${end}`}
-                    className="export__date"
+                    className="more__row-input"
                     type="date"
                     value={custom[end]}
                     aria-invalid={backwards}

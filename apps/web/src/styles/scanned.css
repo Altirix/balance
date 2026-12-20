@@ -6,19 +6,8 @@
 
 .scanned__row {
   width: 100%;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
-  background: transparent;
-  color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
-}
-
-.scanned__qty {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
 }
 
 .scanned__price,
@@ -97,23 +86,15 @@
   display: grid;
 }
 
-.total-check__add small {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-
 .total-check__fix {
   display: block;
   width: 100%;
   min-height: 44px;
   padding: 0;
-  border: 0;
   border-top: 1px solid var(--color-error-border);
-  background: transparent;
   color: var(--color-text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
 .scanned__what {

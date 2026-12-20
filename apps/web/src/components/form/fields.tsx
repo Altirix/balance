@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { Row } from '../Card';
 import { cleanAmountText } from '../money';
+import '../../styles/switch.css';
+import '../../styles/money-field.css';
 import '../../styles/money-hero.css';
 
 interface MoneyFieldProps {

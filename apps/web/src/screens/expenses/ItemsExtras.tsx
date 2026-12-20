@@ -1,11 +1,13 @@
 import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Card, Row, Rows } from '../../components/Card';
+import { Card, OpenRow, Row, Rows } from '../../components/Card';
+import { DropdownPanel } from '../../components/Dropdown';
 import { TextRow } from '../../components/form/DetailsCard';
-import { CheckIcon, PlusIcon, TrashIcon } from '../../components/icons';
+import { PlusIcon, TrashIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { Segments } from '../../components/Segments';
+import { Tick } from '../../components/Tick';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, currencySymbol } from '../../components/money';
 import {
@@ -149,15 +151,13 @@ function feeSub(props: ExtrasProps, fee: FeeDraft, amount: number): string {
 /** A closed row: its name, how it is shared, and its amount. A tap opens it. */
 function ClosedRow(props: { label: string; sub: string; amount: string; onOpen: () => void }) {
   return (
-    <li>
-      <button type="button" className="items-extra" aria-expanded={false} onClick={props.onOpen}>
-        <span className="items-extra__text">
-          <span className="items-extra__label">{props.label}</span>
-          <span className="items-extra__sub">{props.sub}</span>
-        </span>
-        <span className="items-extra__amount">{props.amount}</span>
-      </button>
-    </li>
+    <OpenRow
+      label={<span className="items-extra__label">{props.label}</span>}
+      sub={<span className="items-extra__sub">{props.sub}</span>}
+      value={<span className="items-extra__amount">{props.amount}</span>}
+      expanded={false}
+      onClick={props.onOpen}
+    />
   );
 }
 
@@ -172,22 +172,8 @@ export function AddExtra(props: {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const headId = useId();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      const inside = e.target instanceof Node && box.current?.contains(e.target) === true;
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !inside) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', close);
-    document.addEventListener('pointerdown', close);
-    return () => {
-      document.removeEventListener('keydown', close);
-      document.removeEventListener('pointerdown', close);
-    };
-  }, [open]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(false), []);
   const kinds: ExtraKind[] = ['tax', 'tip', 'service', 'discount'];
   const added = (kind: ExtraKind) => {
     if (kind === 'tax') return !canAddGroup(props.items);
@@ -196,8 +182,9 @@ export function AddExtra(props: {
   };
   const note = (kind: ExtraKind) => (added(kind) ? c().alreadyAdded : c().extrasNotes[kind]);
   return (
-    <div className="items-extras-add" ref={box}>
+    <div className="items-extras-add">
       <button
+        ref={trigger}
         type="button"
         className="add-row"
         aria-expanded={open}
@@ -211,32 +198,39 @@ export function AddExtra(props: {
         {c().addExtra}
       </button>
       {open ? (
-        <div id={menuId} role="group" aria-labelledby={headId} className="items-extras-menu">
+        <DropdownPanel triggerRef={trigger} onClose={close} className="items-extras-menu">
           <p id={headId} className="items-extras-menu__head">
             {c().extrasMenu}
           </p>
-          {kinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="items-extras-menu__item"
-              disabled={added(kind)}
-              aria-label={c().extras[kind]}
-              aria-describedby={note(kind) === '' ? undefined : `${menuId}-${kind}`}
-              onClick={() => {
-                setOpen(false);
-                props.onPick(kind);
-              }}
-            >
-              <span className="items-extras-menu__label">{c().extras[kind]}</span>
-              {note(kind) === '' ? null : (
-                <span id={`${menuId}-${kind}`} className="items-extras-menu__note">
-                  {note(kind)}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+          <div
+            id={menuId}
+            role="group"
+            aria-labelledby={headId}
+            className="items-extras-menu__list"
+          >
+            {kinds.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="items-extras-menu__item"
+                disabled={added(kind)}
+                aria-label={c().extras[kind]}
+                aria-describedby={note(kind) === '' ? undefined : `${menuId}-${kind}`}
+                onClick={() => {
+                  setOpen(false);
+                  props.onPick(kind);
+                }}
+              >
+                <span className="items-extras-menu__label">{c().extras[kind]}</span>
+                {note(kind) === '' ? null : (
+                  <span id={`${menuId}-${kind}`} className="items-extras-menu__note">
+                    {note(kind)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </DropdownPanel>
       ) : null}
     </div>
   );
@@ -342,7 +336,7 @@ function ChargeHero(props: {
           onChange={(e) => props.onAmount(e.target.value)}
         />
       </label>
-      {props.note === undefined ? null : <p className="charge-sheet__note">{props.note}</p>}
+      {props.note === undefined ? null : <p className="field__hint">{props.note}</p>}
     </div>
   );
 }
@@ -475,9 +469,7 @@ function TaxItems(props: {
                 disabled={l.taxCode === code && ticked === 1}
                 onChange={(e) => props.onTick(l.id, e.target.checked)}
               />
-              <span className="charge-sheet__circle" aria-hidden="true">
-                <CheckIcon className="icon" />
-              </span>
+              <Tick on={l.taxCode === code} />
               <span className="split-line__name">{l.name}</span>
             </label>
             <span className="split-line__amount">{l.price}</span>
@@ -621,9 +613,7 @@ function SplitChoice(props: {
                   checked={m.id === payer}
                   onChange={() => props.onSplit(chooseServiceMember(m.id))}
                 />
-                <span className="charge-sheet__circle" aria-hidden="true">
-                  <CheckIcon className="icon" />
-                </span>
+                <Tick on={m.id === payer} />
               </label>
             </li>
           ))}

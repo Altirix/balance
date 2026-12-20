@@ -177,13 +177,6 @@
   font-size: var(--text-lg);
 }
 
-/* How a charge with no choice of split is shared: plain text under its amount, not a row. */
-.charge-sheet__note {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
 /* A fee's name sits as tight over its amount as a fixed charge's name (board ScanItemsChargeService). */
 .charge-sheet .item-sheet__name {
   padding: 0;
@@ -216,7 +209,8 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* A ticked item or the one person: a round check, filled when chosen. */
+/* A ticked item or the one person: an unseen input over the row, its round tick (components/Tick)
+   at the end. */
 .charge-sheet__tick {
   position: relative;
   display: flex;
@@ -237,34 +231,6 @@
 
 .charge-sheet__tick--person .split-line__name {
   flex: 1;
-}
-
-.charge-sheet__circle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 50%;
-  color: transparent;
-}
-
-.charge-sheet__circle .icon {
-  width: 13px;
-  height: 13px;
-}
-
-.charge-sheet__tick input:checked + .charge-sheet__circle {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.charge-sheet__tick input:focus-visible + .charge-sheet__circle {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 /* Who had it: the avatar beside the name (board ScanItemsWho). */

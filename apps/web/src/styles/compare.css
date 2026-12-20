@@ -22,7 +22,8 @@
   font-weight: 700;
 }
 
-.compare-piece__label {
+.compare-piece__label,
+.compare-row__who {
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -32,20 +33,29 @@
   gap: var(--space-1);
 }
 
-.compare-mark__toggle {
+/* The touch controls: the mark's toggle, the toggle of the lines that agree, and a choice. */
+.compare-mark__toggle,
+.compare-agree__toggle,
+.compare-choice {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  justify-self: start;
   min-height: var(--size-touch);
   padding: 0 var(--space-3);
-  border: 2px solid var(--color-warning);
+  font: inherit;
+}
+
+.compare-mark__toggle,
+.compare-agree__toggle {
   border-radius: var(--radius-pill);
+}
+
+.compare-mark__toggle {
+  justify-self: start;
+  border: 2px solid var(--color-warning);
   background: var(--color-warning-bg);
   color: var(--color-warning);
-  font: inherit;
   font-weight: 700;
-  cursor: pointer;
 }
 
 .compare-mark[data-state='resolved'] .compare-mark__toggle {
@@ -60,25 +70,10 @@
   outline-offset: 2px;
 }
 
-.compare-panel {
+.compare-panel,
+.compare-side {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.compare-panel__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.compare-panel__actions .button[aria-pressed='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-note-bg);
-  font-weight: 700;
 }
 
 .compare-totals {
@@ -107,12 +102,7 @@
 }
 
 .compare-side {
-  display: grid;
   gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .compare-side p {
@@ -122,11 +112,6 @@
 .compare-side__title {
   margin: 0;
   font-size: var(--text-md, 1rem);
-}
-
-.compare-side__reader {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
 }
 
 .compare-state {
@@ -144,31 +129,18 @@
 .compare-rows {
   display: grid;
   gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .compare-agree__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
 }
 
 .compare-agree__list {
   display: grid;
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
   font-size: var(--text-sm);
 }
 
@@ -209,8 +181,6 @@
 }
 
 .compare-row__who {
-  font-size: var(--text-sm);
-  font-weight: 600;
   color: var(--color-text-muted);
 }
 
@@ -233,11 +203,6 @@
 }
 
 .compare-choice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--size-touch);
-  padding: 0 var(--space-3);
   border: 2px solid var(--color-border);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -260,15 +225,4 @@
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .compare-mark__toggle,
-  .compare-agree__toggle,
-  .compare-choice {
-    transition: none;
-  }
 }
