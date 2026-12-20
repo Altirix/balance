@@ -544,6 +544,27 @@ export function toggleIncluded(draft: SplitDraft, memberId: string, order: reado
   return { ...draft, included, weight };
 }
 
+/** Another member picked in a person's own row takes their place and their typed share. */
+export function replaceIncluded(
+  draft: SplitDraft,
+  oldId: string,
+  newId: string,
+  order: readonly string[],
+): SplitDraft {
+  if (oldId === newId || draft.included.includes(newId)) return draft;
+  const swap = (values: Record<string, string>) =>
+    Object.fromEntries(Object.entries(values).map(([id, v]) => [id === oldId ? newId : id, v]));
+  const swapped = draft.included.map((id) => (id === oldId ? newId : id));
+  return {
+    ...draft,
+    included: order.filter((id) => swapped.includes(id)),
+    exact: swap(draft.exact),
+    percent: swap(draft.percent),
+    weight: swap(draft.weight),
+    ...(draft.fromPercent === undefined ? {} : { fromPercent: swap(draft.fromPercent) }),
+  };
+}
+
 /** "40.00" becomes "40", "33.30" becomes "33.3". */
 function shortScaled(value: number, decimals: number): string {
   const text = formatScaled(value, decimals);
@@ -644,6 +665,7 @@ function itemsFromSplit(
 export type SplitEdit =
   | { kind: 'method'; method: SplitMethod }
   | { kind: 'toggle'; ids: readonly string[] }
+  | { kind: 'replace'; id: string; by: string }
   | { kind: 'value'; field: 'exact' | 'weight'; id: string; text: string };
 
 /** The props of the split card that read and change the split: its edits come back as a draft. */
@@ -660,6 +682,8 @@ export function splitPanel(
         return selectMethod(split, edit.method, ctx);
       case 'toggle':
         return edit.ids.reduce((d, id) => toggleIncluded(d, id, order), split);
+      case 'replace':
+        return replaceIncluded(split, edit.id, edit.by, order);
       case 'value':
         return { ...split, [edit.field]: { ...split[edit.field], [edit.id]: edit.text } };
     }

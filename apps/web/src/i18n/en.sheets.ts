@@ -32,6 +32,8 @@ export const sheets = {
     people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     rows: 'People in the split',
     remove: (name: string) => `Remove ${name} from the split`,
+    /** The one person of a split, "Name ▾", which swaps them for someone else. */
+    swapLabel: 'Split with',
     /** Read-only amount of an Equal row. */
     pays: (name: string, amount: string) => `${name} pays ${amount}`,
     less: (name: string) => `One share less for ${name}`,
