@@ -26,6 +26,8 @@ describe('amount field', () => {
   it.each([
     ['12.50', 'EUR', {}, { ok: true, amount: 1250 }],
     ['12.', 'EUR', {}, { ok: true, amount: 1200 }],
+    ['0.1', 'EUR', {}, { ok: true, amount: 10 }],
+    ['99999999999.99', 'EUR', {}, { ok: true, amount: 9_999_999_999_999 }],
     ['.5', 'EUR', {}, { ok: true, amount: 50 }],
     [' 7 ', 'JPY', {}, { ok: true, amount: 7 }],
     ['', 'EUR', {}, { ok: false, error: 'empty', digits: 2 }],
@@ -34,9 +36,14 @@ describe('amount field', () => {
     ['0', 'EUR', { allowZero: true }, { ok: true, amount: 0 }],
     ['-3', 'EUR', {}, { ok: false, error: 'negative', digits: 2 }],
     ['-3', 'EUR', { allowNegative: true }, { ok: true, amount: -300 }],
+    ['-5', 'JPY', { allowNegative: true }, { ok: true, amount: -5 }],
+    ['-0.00', 'EUR', { allowNegative: true }, { ok: false, error: 'zero', digits: 2 }],
+    ['--5', 'EUR', { allowNegative: true }, { ok: false, error: 'invalid', digits: 2 }],
+    ['-', 'EUR', { allowNegative: true }, { ok: false, error: 'invalid', digits: 2 }],
     ['1.234', 'EUR', {}, { ok: false, error: 'precision', digits: 2 }],
     ['1.5', 'JPY', {}, { ok: false, error: 'precision', digits: 0 }],
     ['abc', 'EUR', {}, { ok: false, error: 'invalid', digits: 2 }],
+    ['1e3', 'EUR', {}, { ok: false, error: 'invalid', digits: 2 }],
     ['99999999999999999', 'EUR', {}, { ok: false, error: 'range', digits: 2 }],
   ] as const)('reads %j in %s %j', (text, currency, options, expected) => {
     expect(parseAmountText(text, currency, options)).toEqual(expected);
@@ -108,6 +115,18 @@ describe('several payers', () => {
       { valid: false, balance: { kind: 'over', gap: 100 } },
     ],
     [
+      'the unpinned at 0 when the pinned pass the total',
+      1000,
+      { [ana]: '12' },
+      { valid: false, amounts: { [ana]: 1200, [ben]: 0 }, balance: { kind: 'over', gap: 200 } },
+    ],
+    [
+      'no line for a payer at 0',
+      1000,
+      { [ana]: '10', [ben]: '0' },
+      { valid: true, lines: [{ member_id: ana, amount: 1000 }] },
+    ],
+    [
       'a typed amount that does not read',
       1000,
       { [ana]: 'x' },
@@ -118,10 +137,19 @@ describe('several payers', () => {
       'negative lines for a refund',
       -1000,
       {},
-      { valid: true, amounts: { [ana]: 500, [ben]: 500 } },
+      {
+        valid: true,
+        amounts: { [ana]: 500, [ben]: 500 },
+        lines: [{ amount: -500 }, { amount: -500 }],
+      },
     ],
   ] as const)('%s', (_, total, amounts, expected) => {
     expect(evaluatePayers(several(amounts), { ...ctx, total })).toMatchObject(expected);
+  });
+
+  it('says who must pay when nobody is in the list', () => {
+    const nobody = { several: true, included: [], amounts: {} };
+    expect(evaluatePayers(nobody, { ...ctx, total: 1000 }).error).toBe('NO_PAYERS');
   });
 
   it('checks the payers in the shared field checks, against the total', () => {

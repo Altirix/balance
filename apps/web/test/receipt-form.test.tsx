@@ -1,4 +1,3 @@
-import { parseAmountText } from '@balance/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
@@ -20,26 +19,6 @@ import { receiptPayload } from './receipt-support';
 afterEach(resetAll);
 
 const e = en.expenses;
-
-describe('money text with a minus sign', () => {
-  it('is refused by default and accepted for a receipt line', () => {
-    expect(parseAmountText('-2.00', 'GBP')).toMatchObject({ ok: false, error: 'negative' });
-    expect(parseAmountText('-2.00', 'GBP', { allowNegative: true })).toEqual({
-      ok: true,
-      amount: -200,
-    });
-    expect(parseAmountText('-0.00', 'GBP', { allowNegative: true })).toMatchObject({
-      ok: false,
-      error: 'zero',
-    });
-    expect(parseAmountText('-', 'GBP', { allowNegative: true })).toMatchObject({ ok: false });
-    expect(parseAmountText('-1.5', 'EUR', { allowNegative: true })).toEqual({
-      ok: true,
-      amount: -150,
-    });
-    expect(parseAmountText('-5', 'JPY', { allowNegative: true })).toEqual({ ok: true, amount: -5 });
-  });
-});
 
 describe('item split draft', () => {
   const ctx = (ids: string[]) => ({
