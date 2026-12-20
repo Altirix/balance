@@ -133,8 +133,6 @@ export const splitwise = {
     matchYes: 'Matches',
     matchNo: 'Differs',
     matchNoTotal: 'No total in file',
-    matchMarkYes: '✓',
-    matchMarkNo: '✗',
     currencyHeading: (currency: string, rate: string | null, base: string, isBase: boolean) =>
       isBase || rate === null ? currency : `${currency} · 1 ${currency} = ${rate} ${base}`,
     currencyBad: 'Some balances in this currency do not match.',

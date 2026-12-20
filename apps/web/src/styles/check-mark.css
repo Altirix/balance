@@ -1,0 +1,5 @@
+/* The mark of a check's result (components/CheckMark.tsx): ✓, ✗ or •, in its line's colour, and
+   always drawn as text, never as an emoji. */
+.check-mark {
+  font-variant-emoji: text;
+}

@@ -878,6 +878,15 @@
           "props": ["height", "border-radius"]
         }
       ]
+    },
+    {
+      "id": "check-mark",
+      "name": "Check mark",
+      "board": "BillCheck",
+      "what": "The mark before a check's result: ✓ when it passes, ✗ when it fails, • when there is nothing to check (the compare view's readings, the totals mark on the Scanned receipt, Check the bill, the import preview's matches). aria-hidden, in its line's colour; the line says the state in words. A warning with no passing state (Readers differ, Totals differ) keeps its own \"!\".",
+      "components": [{ "name": "CheckMark", "file": "apps/web/src/components/CheckMark.tsx" }],
+      "css": ["check-mark"],
+      "measure": []
     }
   ],
   "oneOffs": [

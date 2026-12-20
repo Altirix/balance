@@ -53,6 +53,7 @@ import { ReadLine } from '../../components/ReadLine';
 import { Panel } from '../../components/Panel';
 import { FootPage } from '../../components/FootPage';
 import { PillActions } from '../../components/PillActions';
+import { CheckMark } from '../../components/CheckMark';
 import '../../styles/chip.css';
 import '../../styles/reach-row.css';
 import type { CategoryVisual } from '../../components/category-visual';
@@ -1049,6 +1050,24 @@ function PillActionsPart() {
   );
 }
 
+function CheckMarkPart() {
+  return (
+    <Part id="check-mark" title="Check mark: CheckMark">
+      <State name="Passed, failed, nothing to check (in its line's colour)">
+        <p className="parts__check parts__check--ok">
+          <CheckMark state="ok" /> Adds up to the printed total
+        </p>
+        <p className="parts__check parts__check--bad">
+          <CheckMark state="bad" /> Does not add up. Off by £1.04
+        </p>
+        <p className="parts__check">
+          <CheckMark state="idle" /> No printed total
+        </p>
+      </State>
+    </Part>
+  );
+}
+
 const PARTS: Record<string, () => ReactNode> = {
   card: CardPart,
   rows: RowsPart,
@@ -1080,6 +1099,7 @@ const PARTS: Record<string, () => ReactNode> = {
   'reach-row': ReachRowPart,
   'foot-page': FootPagePart,
   'pill-actions': PillActionsPart,
+  'check-mark': CheckMarkPart,
 };
 
 function ProgressPart() {

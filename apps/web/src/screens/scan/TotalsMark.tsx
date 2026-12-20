@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CompareSide } from '@balance/receipt-reader';
 import { t } from '../../i18n';
 import { Panel } from '../../components/Panel';
+import { CheckMark } from '../../components/CheckMark';
 import type { ReviewMarks } from '../../features/scan/compare';
 import { TotalsTable } from './CompareParts';
 
@@ -34,9 +35,7 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
         aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="compare-mark__icon" aria-hidden="true">
-          {totals.resolved ? '✓' : '!'}
-        </span>
+        <CheckMark state={totals.resolved ? 'ok' : 'bad'} />
         <span className="compare-mark__text">{text}</span>
         <span className="compare-mark__caret" aria-hidden="true">
           {open ? '▴' : '▾'}

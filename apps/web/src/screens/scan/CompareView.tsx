@@ -17,6 +17,7 @@ import { Notice } from '../../components/Notice';
 import { Panel } from '../../components/Panel';
 import { focusTitle } from './scan-screen';
 import { SheetActions } from '../../components/SheetActions';
+import { CheckMark } from '../../components/CheckMark';
 
 const v = t.scan.compare.view;
 const SIDES = [
@@ -55,7 +56,7 @@ function SideHeader(props: { who: string; checks: DraftChecks; currency: string;
         {checks.printedTotal === null ? v.noPrinted : v.printedTotal(money(checks.printedTotal))}
       </p>
       <p className="compare-state" data-state={state} data-testid={`${testId}-state`}>
-        <span aria-hidden="true">{{ ok: '✓', idle: '•', bad: '!' }[state]}</span> {text}
+        <CheckMark state={state} /> {text}
       </p>
     </Panel>
   );

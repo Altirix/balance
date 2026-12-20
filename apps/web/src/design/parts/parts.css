@@ -127,3 +127,18 @@ body:has(.parts--assets) {
   height: 200px;
   padding: var(--space-4);
 }
+
+/* Lines with a check mark, coloured as the screens colour them. */
+.parts__check {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.parts__check--ok {
+  color: var(--color-success);
+}
+
+.parts__check--bad {
+  color: var(--color-error);
+}
