@@ -1,8 +1,9 @@
+import { formatDayLong } from '../src/group/format';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { LONG_PRESS_MS } from '../src/components/useLongPress';
-import { HEAT_MAX_WEEKS, formatDayLong, heatModel } from '../src/features/summary';
+import { HEAT_MAX_WEEKS, heatModel } from '../src/features/summary';
 import { en } from '../src/i18n/en';
 import { DayHeat } from '../src/screens/summary/DayHeat';
 

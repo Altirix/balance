@@ -1,19 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '../icons';
 import { monthWeeks } from './days';
+import { formatDayShort, formatMonthLong } from '../../group/format';
 import { t } from '../../i18n';
 import '../../styles/date-sheet.css';
 
-const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const LONG = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-
 /** "Wed 3 Jun": a day as the date sheets read it. */
-export const longDay = (day: string) => LONG.format(new Date(`${day}T00:00:00Z`)).replace(',', '');
+export const longDay = (day: string) => formatDayShort(day).replace(',', '');
 
 interface MonthCalendarProps {
   /** The month shown, as "2026-06". */
@@ -38,7 +31,7 @@ interface MonthCalendarProps {
 export function MonthCalendar(props: MonthCalendarProps) {
   const d = t.search.dateSheet;
   const uid = useId();
-  const title = MONTH.format(new Date(`${props.month}-01T00:00:00Z`));
+  const title = formatMonthLong(props.month);
   return (
     <div className="date-sheet__calendar">
       <div className="date-sheet__month">

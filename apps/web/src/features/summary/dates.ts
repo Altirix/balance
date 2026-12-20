@@ -1,7 +1,8 @@
 import type { SummaryRange } from '@balance/core';
+import { calendarTime } from '../../group/format';
 
 // Dates of the Summary, the budgets and the export: `YYYY-MM-DD` ranges in the group time zone,
-// `YYYY-MM` months, and their English labels. All maths is on UTC midnights.
+// `YYYY-MM` months. Their labels are in group/format.ts. All maths is on UTC midnights.
 
 export const RANGE_KEYS = ['thisMonth', 'lastMonth', 'thisYear', 'all', 'custom'] as const;
 export type RangeKey = (typeof RANGE_KEYS)[number];
@@ -14,19 +15,17 @@ export interface CustomRange {
 
 const DAY_MS = 86_400_000;
 
-const timeOf = (date: string) => Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`);
-
 /** '' for no time, as while the group still loads. */
 const isoOf = (time: number) =>
   Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
 
 export function shiftMonth(month: string, by: number): string {
-  const date = new Date(timeOf(month));
+  const date = new Date(calendarTime(month));
   return isoOf(date.setUTCMonth(date.getUTCMonth() + by)).slice(0, 7);
 }
 
 export function monthRange(month: string): SummaryRange {
-  return { from: `${month}-01`, to: isoOf(timeOf(shiftMonth(month, 1)) - DAY_MS) };
+  return { from: `${month}-01`, to: isoOf(calendarTime(shiftMonth(month, 1)) - DAY_MS) };
 }
 
 /** The month a range covers exactly, first day to last; else null (a budget is monthly). */
@@ -64,42 +63,14 @@ export function isBackwards(range: SummaryRange): boolean {
 
 /** Days from `from` to `to`, both counted. */
 export function daysIn(from: string, to: string): number {
-  return Math.round((timeOf(to) - timeOf(from)) / DAY_MS) + 1;
+  return Math.round((calendarTime(to) - calendarTime(from)) / DAY_MS) + 1;
 }
 
 export function addDays(date: string, days: number): string {
-  return isoOf(timeOf(date) + days * DAY_MS);
+  return isoOf(calendarTime(date) + days * DAY_MS);
 }
 
 /** "45.67%" for hundredths of a percent, with integer maths only. */
 export function formatPercent(hundredths: number): string {
   return `${Math.floor(hundredths / 100)}.${String(hundredths % 100).padStart(2, '0')}%`;
 }
-
-function dateFormat(options: Intl.DateTimeFormatOptions): (date: string) => string {
-  const format = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
-  return (date) => {
-    const time = timeOf(date);
-    return Number.isNaN(time) ? '' : format.format(time);
-  };
-}
-
-/** "Sep 2026". */
-export const formatMonth = dateFormat({ month: 'short', year: 'numeric' });
-/** "May", as in "€20.80 left in May". */
-export const formatMonthName = dateFormat({ month: 'long' });
-export const formatMonthShort = dateFormat({ month: 'short' });
-/** "Mon 8 June". */
-export const formatDayLong = dateFormat({ weekday: 'short', day: 'numeric', month: 'long' });
-/** "Mon 8 Jun". */
-export const formatDayShort = dateFormat({ weekday: 'short', day: 'numeric', month: 'short' });
-/** "Mon 8". */
-export const formatDayBrief = dateFormat({ weekday: 'short', day: 'numeric' });
-/** "8 Jun". */
-export const formatDayMonth = dateFormat({ day: 'numeric', month: 'short' });
-/** "8 Jun 2026". */
-export const formatDate = dateFormat({ day: 'numeric', month: 'short', year: 'numeric' });
-export const formatWeekday = dateFormat({ weekday: 'short' });
-
-/** "8". */
-export const dayOfMonth = (date: string) => String(Number(date.slice(8, 10)));

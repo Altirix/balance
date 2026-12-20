@@ -49,7 +49,7 @@ import {
   type PeriodChange,
 } from '../../features/roster';
 import { dateInZone } from '../../group/events';
-import { shortDatesFor } from '../../group/format';
+import { formatDateTime, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { DateRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
@@ -425,9 +425,8 @@ const RESET_ACTIONS: readonly MemberAction[] = ['reset', 'reset/vote', 'reset/ca
 
 /** What a running reset says: the votes or the wait, and when it ends. */
 export function resetLines(reset: MemberResetInfo, me: string | null): string[] {
-  const due = reset.due_at === null ? null : new Date(reset.due_at);
-  // en-GB, not the browser's language: the rest of the card is English.
-  const dueText = due?.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const due = reset.due_at;
+  const dueText = due === null ? undefined : formatDateTime(due);
   const progress =
     reset.kind === 'timed'
       ? ar.timed

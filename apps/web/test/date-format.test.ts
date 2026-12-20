@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatShortDate, shortDatesFor } from '../src/group/format';
+import { formatDateTime, formatShortDate, shortDatesFor } from '../src/group/format';
 
 describe('short dates in one list', () => {
   const today = '2026-12-17';
@@ -24,5 +24,18 @@ describe('short dates in one list', () => {
   it('matches a lone date shown on its own', () => {
     const day = shortDatesFor(['2025-09-03'], today);
     expect(day('2025-09-03')).toBe(formatShortDate('2025-09-03', today));
+  });
+});
+
+describe('date and time of an instant', () => {
+  it('writes British English whatever the browser language, like the text around it', () => {
+    // Noon UTC is the 7th in every zone from UTC-11 to UTC+11, wherever the test runs.
+    const text = formatDateTime('2026-12-07T12:00:00Z');
+
+    expect(text).toMatch(/^7 Dec 2026, \d\d:\d\d$/);
+  });
+
+  it('gives nothing for a timestamp that does not read', () => {
+    expect(formatDateTime('not a time')).toBe('');
   });
 });

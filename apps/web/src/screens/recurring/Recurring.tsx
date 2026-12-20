@@ -8,7 +8,7 @@ import {
   liveBills,
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
-import { formatMonthYear, formatShortDate } from '../../group/format';
+import { formatMonth, formatShortDate, formatWeekday } from '../../group/format';
 import { LinkRow } from '../../components/Card';
 import { ListPage } from '../presets/Presets';
 import { t } from '../../i18n';
@@ -50,10 +50,7 @@ function everyText(bill: RecurringRecord, today: string): string {
   const r = t.recurring.row;
   const { frequency, anchor_date: anchor, day_of_month: day } = bill.data;
   const every = r.every[frequency];
-  if (frequency === 'weekly') {
-    const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
-    return `${every} · ${weekday.format(new Date(Date.parse(anchor)))}`;
-  }
+  if (frequency === 'weekly') return `${every} · ${formatWeekday(anchor)}`;
   if (frequency === 'yearly')
     return `${every} · ${formatShortDate(anchor, today.slice(0, 4) + anchor.slice(4))}`;
   return `${every} · ${r.day(day ?? Number(anchor.slice(8, 10)))}`;
@@ -64,7 +61,7 @@ function runsText(summary: BillSummary): string | null {
   const r = t.recurring.row;
   if (summary.firstRun === null) return null;
   if (summary.varies) return r.runs(summary.runs);
-  return `${r.runs(summary.runs)} ${r.since(formatMonthYear(summary.firstRun))}`;
+  return `${r.runs(summary.runs)} ${r.since(formatMonth(summary.firstRun))}`;
 }
 
 /** The next run, or why there is none. */

@@ -436,7 +436,7 @@ describe('screens', () => {
 
 describe('formatPlannedDate', () => {
   it('reads the date in UTC, so it never shifts by a day', () => {
-    expect(formatPlannedDate('2027-01-05', 'en-GB')).toBe('5 January 2027');
-    expect(formatPlannedDate('not a date', 'en-GB')).toBe('not a date');
+    expect(formatPlannedDate('2027-01-05')).toBe('5 January 2027');
+    expect(formatPlannedDate('not a date')).toBe('not a date');
   });
 });

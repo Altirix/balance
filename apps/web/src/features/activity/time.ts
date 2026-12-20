@@ -1,5 +1,5 @@
 import { dateInZone } from '../../group/events';
-import { daysBetween, formatDayHeading, formatShortDate } from '../../group/format';
+import { clockOf, daysBetween, formatDayHeading, formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { type Day, groupByDay as groupDaysOf } from '../day-list';
 import type { ActivityEntry } from './types';
@@ -10,18 +10,8 @@ function dayOf(iso: string, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
 }
 
-// One clock formatter per time zone: making an `Intl.DateTimeFormat` costs far more than using one.
-const clocks = new Map<string, Intl.DateTimeFormat>();
-
-/** "10:42" in the group time zone; '' for an invalid timestamp. */
-export function clockOf(iso: string, timeZone: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const options = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone } as const;
-  const clock = clocks.get(timeZone) ?? new Intl.DateTimeFormat('en-GB', options);
-  clocks.set(timeZone, clock);
-  return clock.format(at);
-}
+// Rows read the clock through this module, so a test can count the rows drawn.
+export { clockOf };
 
 function nearDay(day: string, today: string): 'today' | 'yesterday' | null {
   if (day === today) return 'today';
