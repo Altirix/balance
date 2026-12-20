@@ -718,7 +718,7 @@ Stores, indexes and version steps are declared as data in `db/store.ts`. There a
 | New screens | Use `lazyScreen` unless first-load. Import by file, not through `screens/index.tsx`. |
 | Strings | All text from `i18n`. New strings go in a new `en.<area>.ts`. |
 | Styles | Plain CSS with tokens (D42). No inline `style` attributes. The CSP is strict. `test/tokens-contrast.test.ts` checks the contrast of the colour pairs in both themes. |
-| Fonts | Maple Mono v7.9 (upright 400, 500, 700; italic 400, 500), the only family (D58), as woff2 subsets in `src/assets/fonts`, with its licence and `subset.sh`, which makes them again. `maple-features.txt` lists the features frozen into Maple Mono (D48). The CSS family name is `Maple Mono`. |
+| Fonts | Maple Mono v7.9 (upright 300, 400, 500, 700; italic 400, 500), the only family (D58, D59), as woff2 subsets in `src/assets/fonts`, with its licence and `subset.sh`, which makes them again. `maple-features.txt` lists the features frozen into Maple Mono (D48). The CSS family name is `Maple Mono`. |
 | Requests | No third-party request. `tools/ci` audits the built app. |
 
 ### 7.6 Secrets on the device

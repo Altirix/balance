@@ -1156,7 +1156,7 @@ details[open] > summary::after {
   margin: 0;
   padding: var(--space-1) 0;
   color: var(--color-accent-text);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .day-head__total {

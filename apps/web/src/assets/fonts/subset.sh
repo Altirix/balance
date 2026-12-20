@@ -4,7 +4,7 @@
 # (pip install fonttools brotli opentype-feature-freezer).
 #
 # Source, SIL Open Font License 1.1 (OFL-MapleMono.txt):
-#   Maple Mono v7.9: upright 400, 500, 700 and italic 400, 500. The release zip
+#   Maple Mono v7.9: upright 300, 400, 500, 700 and italic 400, 500. The release zip
 #   MapleMono-Woff2.zip of github.com/subframe7536/maple-font, pinned by SHA-256 below. Its
 #   licence has no Reserved Font Name, so the changed files keep the family name "Maple Mono".
 #   The features in maple-features.txt are frozen in first (each line says why), the same list as
@@ -29,7 +29,7 @@ features="$(sed 's/#.*//' maple-features.txt | tr -s ' \n' ',' | sed 's/^,//; s/
 unicodes='U+0020-007E,U+00A0-017F,U+0218-021B,U+02C6-02C7,U+02D8-02DD,U+2000-206F,U+20A0-20C0,'\
 'U+2116,U+2122,U+2190-2195,U+21A9-21AA,U+2212,U+2215,U+2248,U+2260,U+2264-2265,U+25B4,U+25BE,U+2713,U+2717,U+FFFD'
 
-for pair in 400:Regular 500:Medium 700:Bold 400-italic:Italic 500-italic:MediumItalic; do
+for pair in 300:Light 400:Regular 500:Medium 700:Bold 400-italic:Italic 500-italic:MediumItalic; do
   src="$work/maple/MapleMono-${pair#*:}"
   python3 -c 'import sys; from fontTools.ttLib import TTFont
 f = TTFont(sys.argv[1]); f.flavor = None; f.save(sys.argv[2])' "$src.ttf.woff2" "$src.ttf"

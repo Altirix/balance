@@ -62,7 +62,7 @@
   border-color: var(--color-border);
   background: transparent;
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .compare-choice:has(input:focus-visible) {
