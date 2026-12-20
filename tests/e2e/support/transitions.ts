@@ -26,6 +26,7 @@ interface Part {
   text: string;
   /** Where the part sat on the page. */
   left: number;
+  top: number;
   width: number;
   height: number;
 }
@@ -44,6 +45,8 @@ interface Sample {
   y: number;
   /** Width of a part's group (the box both its pictures sit in). */
   w?: number;
+  /** Where a picture is painted on the page (after its group's clip), when it shows. */
+  box?: { l: number; t: number; r: number; b: number };
 }
 
 export interface RecordedMove {
@@ -93,7 +96,13 @@ function recorder(settleMs: number): void {
         const box = element.getBoundingClientRect();
         return [
           name,
-          { text: textOf(element), left: box.left, width: box.width, height: box.height },
+          {
+            text: textOf(element),
+            left: box.left,
+            top: box.top,
+            width: box.width,
+            height: box.height,
+          },
         ];
       }),
     );
@@ -139,25 +148,42 @@ function recorder(settleMs: number): void {
     const names = new Set([...Object.keys(move.old), ...Object.keys(move.new ?? {})]);
     for (let t = 0; t <= end; t += 10) {
       for (const animation of animations) animation.currentTime = t;
-      const row: Record<string, { o: number; x: number; y: number; w?: number }> = {};
+      const row: Record<string, Sample> = {};
       for (const name of names) {
         const group = getComputedStyle(
           document.documentElement,
           `::view-transition-group(${name})`,
         );
         const at = new DOMMatrix(group.transform === 'none' ? undefined : group.transform);
-        row[`group:${name}`] = { o: 1, x: at.m41, y: at.m42, w: parseFloat(group.width) || 0 };
+        const w = parseFloat(group.width) || 0;
+        const h = parseFloat(group.height) || 0;
+        row[`group:${name}`] = { o: 1, x: at.m41, y: at.m42, w };
+        const clips = group.overflow !== 'visible';
         for (const side of ['old', 'new']) {
           const style = getComputedStyle(
             document.documentElement,
             `::view-transition-${side}(${name})`,
           );
           const matrix = new DOMMatrix(style.transform === 'none' ? undefined : style.transform);
-          row[`${side}:${name}`] = {
-            o: style.display === 'none' ? 0 : Number(style.opacity),
-            x: matrix.m41,
-            y: matrix.m42,
-          };
+          const o = style.display === 'none' ? 0 : Number(style.opacity);
+          // A picture keeps its own size, pinned to its group's top left (styles/motion.css).
+          const l = at.m41 + matrix.m41;
+          const t = at.m42 + matrix.m42;
+          const size = (side === 'old' ? move.old : move.new) as Record<
+            string,
+            { width: number; height: number }
+          > | null;
+          const own = size?.[name];
+          const box =
+            own === undefined
+              ? undefined
+              : {
+                  l: clips ? Math.max(l, at.m41) : l,
+                  t: clips ? Math.max(t, at.m42) : t,
+                  r: clips ? Math.min(l + own.width, at.m41 + w) : l + own.width,
+                  b: clips ? Math.min(t + own.height, at.m42 + h) : t + own.height,
+                };
+          row[`${side}:${name}`] = { o, x: matrix.m41, y: matrix.m42, box };
         }
       }
       move.samples.push(row);
@@ -287,6 +313,7 @@ export function glitchesOf(move: RecordedMove): string[] {
   }
   for (const glitch of blocksOf(move, at)) found.add(glitch);
   for (const glitch of orderOf(move, at)) found.add(glitch);
+  for (const glitch of overlapsOf(move, at)) found.add(glitch);
   for (const [name, part] of Object.entries(move.new)) {
     if (name === 'root') continue;
     const later = move.later?.[name];
@@ -374,6 +401,66 @@ function orderOf(move: RecordedMove, at: string): string[] {
     });
     for (const moves of new Set([...moving, ...ahead])) {
       for (const goes of going) found.add(`${at}: ${moves} moves before ${goes} has gone`);
+    }
+  }
+  return [...found];
+}
+
+interface Box {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+/** How much two boxes cover each other, in pixels across (0 when they do not meet). */
+function overlap(a: Box, b: Box): number {
+  const across = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+  const down = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+  return across > 0 && down > 0 ? across : 0;
+}
+
+function boxOf(part: Part | undefined): Box | null {
+  return part === undefined
+    ? null
+    : { l: part.left, t: part.top, r: part.left + part.width, b: part.top + part.height };
+}
+
+/**
+ * No part is drawn over another while they move, unless the page has them over each other before
+ * or after too (the tab bar over the foot of a screen): the page beside a closing panel that
+ * takes its new width at once is drawn over the panel on its way out.
+ */
+function overlapsOf(move: RecordedMove, at: string): string[] {
+  const fresh = move.new ?? {};
+  const names = [...new Set([...Object.keys(move.old), ...Object.keys(fresh)])].filter(
+    (name) => name !== 'root',
+  );
+  const found = new Set<string>();
+  for (const a of names) {
+    for (const b of names) {
+      if (a >= b) continue;
+      const pairs: [Box | null, Box | null][] = [
+        [boxOf(move.old[a]), boxOf(move.old[b])],
+        [boxOf(fresh[a]), boxOf(fresh[b])],
+      ];
+      const already = Math.max(
+        0,
+        ...pairs.map(([x, y]) => (x !== null && y !== null ? overlap(x, y) : 0)),
+      );
+      for (const row of move.samples) {
+        for (const sa of ['old', 'new'] as const) {
+          for (const sb of ['old', 'new'] as const) {
+            const pa = row[`${sa}:${a}`];
+            const pb = row[`${sb}:${b}`];
+            if (pa?.box === undefined || pb?.box === undefined) continue;
+            if (pa.o <= SHOWS || pb.o <= SHOWS) continue;
+            if (overlap(pa.box, pb.box) > already + 2) {
+              found.add(`${at}: ${a} is drawn over ${b}`);
+            }
+          }
+        }
+      }
     }
   }
   return [...found];
