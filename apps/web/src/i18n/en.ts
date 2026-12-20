@@ -187,6 +187,9 @@ const eager = {
     you: 'you',
     yourAccount: 'Your account',
     yourData: 'Your data',
+    yourGroups: 'Your groups',
+    /** The group name in the header, a link to the group list. */
+    yourGroupsFrom: (group: string) => `${group}, your groups`,
     yourName: 'Your name',
   },
   activity,
@@ -300,6 +303,7 @@ const eager = {
     summaries: { title: 'Summaries' },
     more: {
       dataHeading: 'Data',
+      youHeading: 'You',
       yourDataSub: 'Backup, restore, import, spreadsheets',
       accessHeading: 'Access',
       recurringActive: (active: number) => `${active} active`,
@@ -312,9 +316,6 @@ const eager = {
     },
     /** The group's settings, as rows on the More tab (card-reuse sheet 02). */
     settings: {
-      youAre: (member: string) => `You are ${member}`,
-      unknownMember: 'Your member was not found in this group.',
-      deviceSub: 'Only this device keeps this',
       pinSub: 'An extra check on new devices',
       pinOn: 'On',
       pinOff: 'None',

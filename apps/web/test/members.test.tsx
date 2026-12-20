@@ -57,7 +57,7 @@ describe('members screen', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Ana');
-    expect(rows[0]).toHaveTextContent(en.common.you);
+    expect(rows[0]).toHaveTextContent(en.common.thisDevice);
     expect(rows[0]).toHaveTextContent(en.common.active);
     expect(rows[2]).toHaveTextContent('Chloe');
   });
@@ -340,7 +340,7 @@ describe('Who are you with a big group', () => {
     const list = screen.getByRole('list', { name: en.common.members });
     expect(within(list).getAllByRole('listitem')).toHaveLength(14);
     expect(list).not.toHaveTextContent('>');
-    expect(list.querySelector('svg.who-row__chevron')).not.toBeNull();
+    expect(list.querySelector('svg.person-row__chevron')).not.toBeNull();
     await userEvent.type(filter, 'member07');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   });
@@ -355,14 +355,17 @@ describe('Who are you with a big group', () => {
     expect(screen.getByLabelText(en.common.yourName)).toHaveValue('Rui');
   });
 
-  it('from More: marks this device, says who you are, and goes back to More', async () => {
+  it('from Members: marks this device, says who you are, and goes back to Members', async () => {
     await world({ members: names.slice(0, 3) }).save();
     renderAt('/who', { change: true });
     const list = await screen.findByRole('list', { name: en.common.members });
     expect(screen.getByText(w.changeEyebrow)).toBeVisible();
     expect(screen.getByText(w.footChange)).toBeVisible();
     expect(within(list).getAllByText(en.common.thisDevice)).toHaveLength(1);
-    expect(screen.getByRole('link', { name: en.common.moreText })).toHaveAttribute('href', '/more');
+    expect(screen.getByRole('link', { name: en.common.members })).toHaveAttribute(
+      'href',
+      '/more/members',
+    );
   });
 
   it('has no filter for a small group', async () => {

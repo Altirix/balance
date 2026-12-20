@@ -47,6 +47,7 @@ import {
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { PersonAddTile, PersonRow } from '../../components/PersonRow';
 import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
 import { FieldError, Notice } from '../../components/Notice';
@@ -540,6 +541,37 @@ function AvatarsPart() {
             <CategoryTile key={s} visual={FOOD} size={s} />
           ))}
         </div>
+      </State>
+    </Part>
+  );
+}
+
+function PersonRowsPart() {
+  return (
+    <Part id="person-rows" title="People list: PersonRow">
+      <State name="PersonRow: a plain list of people (Members, Who are you)">
+        <ul className="person-list">
+          {MEMBERS.slice(0, 2).map((m, i) => (
+            <li key={m}>
+              <PersonRow
+                lead={<MemberAvatar name={m} index={i} />}
+                name={m}
+                sub="Active"
+                tag={i === 0 ? 'This device' : undefined}
+                chevron
+                label={m}
+                onClick={() => undefined}
+              />
+            </li>
+          ))}
+        </ul>
+        <PersonRow
+          add
+          lead={<PersonAddTile />}
+          name="Add a member"
+          label="Add a member"
+          onClick={() => undefined}
+        />
       </State>
     </Part>
   );
@@ -1165,6 +1197,7 @@ const PARTS: Record<string, () => ReactNode> = {
   chips: ChipsPart,
   flags: FlagsPart,
   avatars: AvatarsPart,
+  'person-rows': PersonRowsPart,
   fields: FieldsPart,
   'field-block': FieldBlockPart,
   amounts: AmountsPart,

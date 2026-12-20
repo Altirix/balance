@@ -7,6 +7,7 @@ import { useRecordTrail } from './up';
 import { t } from '../i18n';
 import { BottomNav, HeaderTabs } from '../components/BottomNav';
 import { BrandMark } from '../components/BrandMark';
+import { GroupName } from '../components/GroupName';
 import { SyncPill } from '../components/SyncPill';
 import { DemoNotice } from '../features/demo/DemoNotice';
 import { DropFiles } from '../features/data-file/DropFiles';
@@ -210,7 +211,7 @@ function shellClass(withNav: boolean, sheet: boolean, wide: boolean): string {
 
 /**
  * The header when the screen draws no bar of its own: the brand (a home link) on entry screens,
- * else the group name, after an accent dot on group screens (boards Main, Join).
+ * else the group name (a link to the group list), after an accent dot on group screens.
  */
 function DefaultBar({ groupName, dot }: { groupName: string | null; dot: boolean }) {
   if (groupName === null)
@@ -220,10 +221,5 @@ function DefaultBar({ groupName, dot }: { groupName: string | null; dot: boolean
         <span className="app-brand__name">{t.common.balance}</span>
       </NavLink>
     );
-  return (
-    <p className="app-brand">
-      {dot ? <span className="group-dot" aria-hidden="true" /> : null}
-      <span className="app-brand__name">{groupName}</span>
-    </p>
-  );
+  return <GroupName name={groupName} dot={dot} />;
 }
