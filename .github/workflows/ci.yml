@@ -29,6 +29,7 @@ jobs:
   # Format, lint, types, the module graph, and the built app. The unit tests run beside it.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,6 +87,7 @@ jobs:
   # `check` the longest job of a pull request that changes them.
   boards:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,6 +130,7 @@ jobs:
   # One job, not one each: a run that starts fewer jobs waits less for a free runner.
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # A pull request that adds a dependency with a known vulnerability (licences: further down).
       - name: New dependencies (dependency review)
@@ -221,6 +224,7 @@ jobs:
   # tools/ci/src/unit-shards.ts) on five runners, each with coverage, kept as Vitest blob reports.
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -266,6 +270,7 @@ jobs:
     needs: unit
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -316,6 +321,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.part }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -421,6 +427,7 @@ jobs:
     needs: e2e
     if: ${{ github.event_name == 'pull_request' && !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -438,6 +445,9 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read # the run's start time, for the tier's time check
+      contents: read # the checkout
     steps:
       - name: Every check job passed or was skipped
         run: |
@@ -449,6 +459,21 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
 
+      # Tier 2 of 3 (docs/guide/developer-guide.md, section 10): aim 5 minutes, limit 15; warns only.
+      # Only on a pull request: nightly and release runs do more and are timed by their own tier.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci/tier-time.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Time against the aim
+        if: ${{ github.event_name == 'pull_request' }}
+        run: tools/ci/tier-time.sh 'Pull request CI' 5 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # Only when a pull request is red: compares its failing checks with main's latest finished run
   # and says in the run summary whether they are unrelated (safe to merge past) or not
   # (docs/guide/developer-guide.md, 10.9). `pnpm ci:red-vs-main --pr <number>` runs it locally.
@@ -456,6 +481,7 @@ jobs:
     needs: [check, boards, audit, coverage, e2e]
     if: ${{ failure() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read # the failed jobs of this run and of main's latest run
       contents: read # the checkout
