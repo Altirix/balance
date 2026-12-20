@@ -1,10 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientEvent, newId } from '@balance/schema';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { loadState } from '../src/group/local';
@@ -13,6 +10,7 @@ import { activityRows, entriesOf, entryOf } from './activity-support';
 import { FOOD, LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
 import { fakeScreenWatch } from './near-view-support';
+import { renderAt } from './render-at';
 
 const a = en.activity;
 
@@ -26,12 +24,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderActivity(path = '/activity') {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function feed() {
   return screen.findByRole('list', { name: a.listLabel });
@@ -423,7 +415,7 @@ describe('activity feed', () => {
   it('renders one correct sentence for every event type', async () => {
     const { log, sentences } = fullLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     for (const sentence of sentences) {
       expect(entriesOf(list, sentence)).toHaveLength(1);
@@ -437,7 +429,7 @@ describe('activity feed', () => {
     log.createGroup();
     log.expense('Groceries', 4800, 'Ben', ['Ana', 'Ben'], { ts: '2025-11-22T10:00:00.000Z' });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const items = entryTexts(await feed());
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('You added Groceries');
@@ -448,7 +440,7 @@ describe('activity feed', () => {
   it('groups the events of one import batch into one entry', async () => {
     const { log } = fullLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const item = entryOf(list, 'You imported 1 expense from Splitwise');
     expect(item).toHaveTextContent('1 expense');
@@ -460,7 +452,7 @@ describe('activity feed', () => {
   it('shows the key facts of a create and the removed content of a delete', async () => {
     const { log } = fullLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const created = entryOf(list, 'You added Groceries');
     expect(created).toHaveTextContent('New expense £ 48.00');
@@ -478,7 +470,7 @@ describe('activity feed', () => {
     log.expense('Yesterday bill', 1000, 'Ana', ['Ana', 'Ben'], { ts: '2025-12-01T18:20:00.000Z' });
     log.expense('Old bill', 1000, 'Ana', ['Ana', 'Ben'], { ts: '2025-11-30T18:20:00.000Z' });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const when = (title: string) =>
       within(entryOf(list, `You added ${title}`)).getByText(/\d\d:\d\d/);
@@ -512,7 +504,7 @@ describe('activity feed', () => {
       ts: '2025-12-02T09:30:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const row = (title: string) => entryOf(list, `You added ${title}`);
     expect(row('Mine')).toHaveTextContent(en.common.thisDevice);
@@ -558,7 +550,7 @@ describe('field diff', () => {
       ts: '2025-11-22T12:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const [second, first] = entriesOf(list, 'Ben edited Dinner') as [HTMLElement, HTMLElement];
     expect(first).toHaveTextContent('Amount £ 60.00 → £ 64.00');
@@ -578,7 +570,7 @@ describe('open an entry', () => {
   it('opens the expense detail when the expense still exists', async () => {
     const { log } = fullLog();
     await log.save();
-    const router = renderActivity();
+    const router = renderAt('/activity');
     const list = await feed();
     const item = entryOf(list, 'You added Groceries');
     await userEvent.click(within(item).getByRole('button', { expanded: false }));
@@ -603,7 +595,7 @@ describe('open an entry', () => {
       ts: '2025-11-22T11:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const item = entryOf(list, 'You deleted Taxi');
     await userEvent.click(within(item).getByRole('button', { expanded: false }));
@@ -629,7 +621,7 @@ describe('filters', () => {
   it('shows expenses, settlements and edits only', async () => {
     const { log } = fullLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await feed();
     const chip = (name: string) => screen.getByRole('button', { name });
     expect(chip(a.filters.all)).toHaveAttribute('aria-pressed', 'true');
@@ -686,7 +678,7 @@ describe('pending and conflict', () => {
       error: null,
       event,
     });
-    renderActivity();
+    renderAt('/activity');
     const items = entryTexts(await feed());
     expect(items[0]).toHaveTextContent('Ben added Offline bill');
     expect(items[0]).toHaveTextContent(a.meta.notSynced);
@@ -721,7 +713,7 @@ describe('pending and conflict', () => {
     });
     expect(later.conflict).toBe(true);
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     const item = entryOf(list, 'Chloe edited Dinner');
     expect(item).toHaveTextContent(a.conflict.notice);
@@ -767,7 +759,7 @@ describe('robustness and paging', () => {
     const after = log.events[log.events.length - 1];
     await getDb().events.put({ ...(after as object), seq: last + 2 } as never);
 
-    renderActivity();
+    renderAt('/activity');
     const list = await feed();
     expect(entryOf(list, a.sentences.unknown('Ben'))).toBeInTheDocument();
     expect(within(list).getByText('Event type hologram.projected')).toBeInTheDocument();
@@ -779,7 +771,7 @@ describe('robustness and paging', () => {
     log.createGroup();
     log.events.length = 0;
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     expect(await screen.findByText(a.empty)).toBeInTheDocument();
   });
 
@@ -793,7 +785,7 @@ describe('robustness and paging', () => {
       });
     }
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     let list = await feed();
     expect(entryTexts(list)).toHaveLength(50);
     expect(entryTexts(list)[0]).toHaveTextContent('You added Bill 199');
@@ -814,7 +806,7 @@ describe('robustness and paging', () => {
       });
     }
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     expect(entryTexts(await feed())).toHaveLength(50);
     watch.scrollNear(screen.getByRole('button', { name: a.loadMoreLabel(50, 61) }));
     expect(entryTexts(await feed())).toHaveLength(61);

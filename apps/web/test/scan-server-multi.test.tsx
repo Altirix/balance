@@ -5,7 +5,6 @@ import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { saveReviewDraft } from '../src/features/scan/draft-slot';
 import { loadReviewDraft } from '../src/features/scan/draft-store';
-import { reviewFromScan } from '../src/features/scan/review';
 import type { ScanLimits } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
@@ -21,7 +20,7 @@ import {
   serverAnswers,
   useScanClock,
 } from './scan-edges';
-import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import {
   expectScanned,
@@ -33,6 +32,8 @@ import {
   saveScanned,
   sc,
 } from './scanned-support';
+import { renderAt } from './render-at';
+import { reviewFromScan } from '../src/features/scan/review';
 
 /*
  * The server scan with several photos (F14): the pick, the limits, the words for each provider,
@@ -101,7 +102,7 @@ const sent = () => scanServer.received.map((scan) => scan.photos);
 
 async function openServerReview(files = ['a.jpg', 'b.jpg', 'c.jpg']) {
   scanServer.reads(gbpDraft());
-  renderScan();
+  renderAt('/group/scan');
   await readOnServerOnly();
   await choosePhotos(...files.map(photo));
   await serverAnswers();
@@ -113,7 +114,7 @@ const CLAUDE = "Anthropic's Claude API";
 
 describe('words for each provider, before anything is sent', () => {
   it('keeps the device reader the default, with its own words', async () => {
-    renderScan();
+    renderAt('/group/scan');
     expect(await screen.findByRole('button', { name: en.common.onDeviceOcr })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -122,7 +123,7 @@ describe('words for each provider, before anything is sent', () => {
   });
 
   it('says plainly that the photos go on to the Claude API when the provider is anthropic', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     const text = screen.getByText(s.capture.modeServerHintHosted(CLAUDE)).textContent ?? '';
     expect(text).toMatch(/Uploaded to this server/);
@@ -136,7 +137,7 @@ describe('words for each provider, before anything is sent', () => {
 
   it('names where the photos go in the words the server sends, for any provider', async () => {
     scanServer.reset({ ...HOSTED, provider: 'openai-compatible', sent_to: 'OpenRouter' });
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     const text = screen.getByText(s.capture.modeServerHintHosted('OpenRouter')).textContent ?? '';
     expect(text).toMatch(/sent to OpenRouter/);
@@ -145,7 +146,7 @@ describe('words for each provider, before anything is sent', () => {
 
   it('keeps the generic words for a provider that sends the photos nowhere else', async () => {
     scanServer.reset({ ...BASE, provider: 'example', max_photos: 1 });
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByText(s.capture.modeServerHint)).toBeVisible();
     expect(screen.getAllByText(/Uploaded to this server/)).toHaveLength(1);
@@ -154,7 +155,7 @@ describe('words for each provider, before anything is sent', () => {
 
   it('uses the generic words for a server that names no provider', async () => {
     scanServer.reset(BASE);
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByText(s.capture.modeServerHint)).toBeVisible();
   });
@@ -162,7 +163,7 @@ describe('words for each provider, before anything is sent', () => {
   it('repeats the warning next to "Try the server instead" after a weak device read', async () => {
     // The lines come to 7.00 and the receipt says 9.00: the reader needs help.
     deviceOcr.reads(receiptPage('Tea 5.00', 'Cake 2.00', 'Total 9.00'));
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     await expectScanned();
     expect(screen.getByText(r.tryServerHintHosted(CLAUDE))).toBeVisible();
@@ -170,7 +171,7 @@ describe('words for each provider, before anything is sent', () => {
 
   it('does not repeat where the photos go on the progress screen', async () => {
     scanServer.holds();
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     expect(await screen.findByText(s.progress.note)).toBeVisible();
@@ -187,7 +188,7 @@ describe('capture with a server that reads one photo', () => {
       max_total_image_bytes: BASE.max_image_bytes,
     });
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByText(st.serverOne)).toBeVisible();
@@ -207,7 +208,7 @@ describe('capture with a server that reads one photo', () => {
 
   it('takes the same path when the status has no photo fields (an older server)', async () => {
     scanServer.reset(BASE);
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByText(st.serverOne)).toBeVisible();
@@ -216,7 +217,7 @@ describe('capture with a server that reads one photo', () => {
 
 describe('several photos on the server', () => {
   it('lets the gallery pick many and tells how many the server reads', async () => {
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByTestId('scan-file-input')).toHaveAttribute('multiple');
     expect(screen.getByText(st.serverMany(4))).toBeVisible();
@@ -226,7 +227,7 @@ describe('several photos on the server', () => {
 
   it('works for another provider that takes several photos', async () => {
     scanServer.reset(LOCAL_MANY);
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByTestId('scan-file-input')).toHaveAttribute('multiple');
     expect(screen.getByText(st.serverMany(3))).toBeVisible();
@@ -247,7 +248,7 @@ describe('several photos on the server', () => {
 
   it('says plainly when photos beyond the limit were left out', async () => {
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(...['a', 'b', 'c', 'd', 'e', 'f'].map((n) => photo(`${n}.jpg`)));
     await serverAnswers();
@@ -263,7 +264,7 @@ describe('several photos on the server', () => {
     // Two photos at the usual side come to about 4.1 kB: more than this server takes in all.
     scanServer.reset({ ...HOSTED, max_image_bytes: 3_000, max_total_image_bytes: 3_500 });
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     await serverAnswers();
@@ -275,7 +276,7 @@ describe('several photos on the server', () => {
   it('shows the plural words while the photos are prepared and sent', async () => {
     imagePipeline.close();
     scanServer.upload.close();
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
 
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
@@ -288,7 +289,7 @@ describe('several photos on the server', () => {
   it('shows a failure of the first send with its own message', async () => {
     // Not even the smallest readable side of a photo fits this server.
     scanServer.reset({ ...HOSTED, max_image_bytes: 500 });
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     expect(await screen.findByRole('alert')).toHaveTextContent(s.failure.photos_too_large.body);
@@ -296,7 +297,7 @@ describe('several photos on the server', () => {
 
   it('cancels a send and goes back to the capture view', async () => {
     scanServer.holds();
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
@@ -305,7 +306,7 @@ describe('several photos on the server', () => {
 
   it('reads one photo on a many photo server and keeps "Keep the photo"', async () => {
     scanServer.reads(gbpDraft());
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(photo('a.jpg'));
     await serverAnswers();
@@ -317,7 +318,7 @@ describe('several photos on the server', () => {
 
   it('keeps several photos read by the server with the expense when the member asks', async () => {
     scanServer.reads(gbpDraft());
-    const router = renderScan();
+    const router = renderAt('/group/scan');
     await readOnServerOnly();
     await choosePhotos(...['a.jpg', 'b.jpg', 'c.jpg'].map(photo));
     await serverAnswers();

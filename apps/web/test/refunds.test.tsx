@@ -1,11 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { computeBalances, summarize } from '@balance/core';
 import { categoryById, type ClientEvent } from '@balance/schema';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense, refundExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { buildExpensesCsv } from '../src/features/export';
@@ -14,6 +11,7 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
+import { renderAt } from './render-at';
 
 afterEach(resetAll);
 
@@ -25,12 +23,6 @@ afterEach(resetAll);
 
 const e = en.expenses;
 const r = en.refunds;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
 

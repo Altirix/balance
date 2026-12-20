@@ -1,11 +1,8 @@
 import { computeBalances, formatMoney, money, project, simplifyDebts } from '@balance/core';
 import { ClientEvent } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
@@ -13,15 +10,10 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
 
 const s = en.balances;
 const g = en.balances.settle;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function outboxEvents(): Promise<ClientEvent[]> {
   const rows = (await getDb().outbox.toArray()).sort((a, b) => a.local_order - b.local_order);

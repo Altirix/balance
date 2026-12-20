@@ -1,14 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { categoryById, type PaymentHandle } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const p = en.pay;
 const h = en.members.handles;
@@ -38,12 +36,6 @@ function flat(handles: PaymentHandle[] | null = HANDLES): SeedOptions {
     ],
     ...(handles === null ? {} : { handles: { Ana: handles } }),
   };
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 async function payPath(): Promise<string> {

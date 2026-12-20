@@ -1,9 +1,6 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { pauseRecurring, resumeRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -12,6 +9,7 @@ import { outboxEvents } from './expenses-support';
 import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
 import { postRun, saveBill, seedFlat } from './recurring-support';
+import { renderAt } from './render-at';
 
 const r = en.recurring;
 const f = r.form;
@@ -25,12 +23,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 const setDate = (label: string, value: string) => pickFormDate(value, label);
 

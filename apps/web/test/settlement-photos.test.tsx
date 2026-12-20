@@ -1,9 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { ImageError, prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
@@ -13,6 +10,7 @@ import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { fileServer } from './file-server';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -46,12 +44,6 @@ afterEach(async () => {
   cancelUploadRetry(seeded.groupId);
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function pick(label = 'one', container?: HTMLElement) {
   prepare.mockResolvedValueOnce(await fakePrepared(label));

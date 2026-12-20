@@ -1,18 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 
 /* The scan screen as a member uses it. The fakes of its edges are in scan-edges.ts. */
-
-/** Opens the scan screen. */
-export function renderScan(path = '/group/scan') {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** A photo from the gallery. */
 export const photo = (name = 'receipt.jpg') => new File([name], name, { type: 'image/jpeg' });

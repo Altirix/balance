@@ -1,15 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { updateRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { postRun, saveBill, seedFlat, type Flat } from './recurring-support';
+import { renderAt } from './render-at';
 
 /*
  * Check the bill (17 Dec): a supplier's bill read from a PDF and put on the runs of a varying
@@ -90,8 +88,7 @@ const BILL_OF_DECEMBER = [
 ];
 
 async function openWithBill(runId: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [`/expenses/${runId}/bill`] });
-  render(<App router={router} />);
+  const router = renderAt(`/expenses/${runId}/bill`);
   const input = await screen.findByLabelText(s.fileLabel, { selector: 'input' });
   await userEvent.upload(input, new File(['%PDF'], 'bill-dec.pdf', { type: 'application/pdf' }));
   return router;

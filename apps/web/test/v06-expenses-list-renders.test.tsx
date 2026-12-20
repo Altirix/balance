@@ -1,15 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryRouter } from '../src/app/router';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
 import { seedWithDan } from './expenses-support';
+import { renderAt } from './render-at';
 
 /*
  * Every expense row draws its label with formatShortDate, once per render. Counting its calls
@@ -47,7 +45,7 @@ afterEach(async () => {
 });
 
 async function showList() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/expenses'] })} />);
+  renderAt('/expenses');
   await screen.findByRole('link', { name: /^Kiwi shop 0,/ });
   expect(document.querySelectorAll('.expense-row')).toHaveLength(ROWS);
 }

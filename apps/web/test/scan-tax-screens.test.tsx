@@ -8,7 +8,7 @@ import { costcoDraft } from './costco-support';
 import { seedWithDan } from './expenses-support';
 import { resetAll, chooseOption } from './helpers';
 import { scanServer, serverAnswers, useScanClock } from './scan-edges';
-import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import {
   closeItem,
   expectScanned,
@@ -18,6 +18,7 @@ import {
   sc,
   totalCheckSentence,
 } from './scanned-support';
+import { renderAt } from './render-at';
 
 /*
  * A receipt with tax codes, read by the scan server. Only the edges are fakes: the server
@@ -47,7 +48,7 @@ afterEach(async () => {
 
 async function openReview(draft: ScanDraft) {
   scanServer.reads(draft);
-  renderScan();
+  renderAt('/group/scan');
   await readOnServerOnly();
   await choosePhotos(photo());
   await serverAnswers();

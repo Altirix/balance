@@ -1,15 +1,13 @@
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 /*
  * Category suggestion in the expense form (D41): the category follows the description until the
@@ -18,12 +16,6 @@ import { addEveryoneToSplit, resetAll } from './helpers';
 
 const pk = en.categories.picker;
 const e = en.expenses;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** The Category row, once it shows `name` ("Utilities › Water"). */
 const chosen = chosenCategory;

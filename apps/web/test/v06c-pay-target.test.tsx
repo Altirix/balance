@@ -1,11 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const s = en.pay.screen;
 
@@ -26,10 +24,6 @@ function seed(me = 'Ben') {
       Ben: [{ provider: 'monzo', value: 'ben' }],
     },
   });
-}
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
 beforeEach(resetAll);

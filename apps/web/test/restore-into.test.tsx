@@ -1,9 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
@@ -11,12 +8,9 @@ import { LogMaker, richLog, seedLog } from './export-support';
 import { expectHeading, resetAll, TOKEN, chooseOption } from './helpers';
 import { fixtureFile } from './import-support';
 import { FakeServer } from './sync/fake-server';
+import { renderAt } from './render-at';
 
 const s = en.exportData.into;
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
 
 /** A backup file of the rich test group, as Balance downloads it. */
 function backupFile(): File {

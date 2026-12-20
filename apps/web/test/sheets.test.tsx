@@ -1,19 +1,11 @@
-import { act, render, screen } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
+import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { isSheetPath } from '../src/app/AppShell';
 import { en } from '../src/i18n/en';
 import { resetAll, seedGroup } from './helpers';
+import { renderAt } from './render-at';
 
 afterEach(resetAll);
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 describe('full-screen sheets', () => {
   it('are Add expense, the expense detail, Edit expense and Settle up, and no other group screen', () => {

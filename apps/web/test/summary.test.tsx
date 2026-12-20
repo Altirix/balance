@@ -1,11 +1,8 @@
 import { formatDayShort, formatMonth } from '../src/group/format';
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { formatPercent, rangeFor } from '../src/features/summary';
 import { longDay } from '../src/components/form/MonthCalendar';
 import { dateInZone } from '../src/group/events';
@@ -13,14 +10,9 @@ import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
+import { renderAt } from './render-at';
 
 const s = en.summary;
-
-function renderSummary() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/summaries'] });
-  render(<App router={router} />);
-  return router;
-}
 
 const TODAY = dateInZone('Europe/London');
 
@@ -104,7 +96,7 @@ describe('summary screen', () => {
         { title: 'Old', date: lastMonthDate(), payers: { Ana: 5000 }, shares: { Ana: 5000 } },
       ],
     });
-    renderSummary();
+    renderAt('/summaries');
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: s.emptyThisYear }));
@@ -116,13 +108,13 @@ describe('summary screen', () => {
 
   it('shows the empty state for a group with no expenses', async () => {
     await seedBalancesGroup({ names: ['Ana', 'Ben'] });
-    renderSummary();
+    renderAt('/summaries');
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
   });
 
   it('shows the total, category bars and member rows for this month (board Summaries)', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
     expect(screen.getByText(s.spentTogether)).toBeVisible();
     expect(screen.getByText(/^2 expenses over 1 day,/)).toHaveTextContent(
@@ -156,7 +148,7 @@ describe('summary screen', () => {
 
   it('switches to all time and lists every month in By month', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
     expect(await findHeroAmount('£ 170.00')).toBeInTheDocument();
@@ -176,7 +168,7 @@ describe('summary screen', () => {
 
   it('opens a month from By month and goes back (gap 86, board SummaryMonthOpened)', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
     await findHeroAmount('£ 170.00');
@@ -200,7 +192,7 @@ describe('summary screen', () => {
 
   it('opens a week, then a day, and goes back (gap 95, boards SummaryWeekOpened, SummaryDayOpened)', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: /^Week of .*£\u202f120/ }));
     const week = screen.getByText(/ – /, { selector: '.summary__period' }).textContent ?? '';
@@ -231,10 +223,7 @@ describe('summary screen', () => {
 
   it('opens on a view another screen asks for (wide Balances, board Desktop)', async () => {
     await seedBalancesGroup(GROUP);
-    const router = createMemoryRouter(routes, {
-      initialEntries: [{ pathname: '/summaries', state: { open: { kind: 'day', date: TODAY } } }],
-    });
-    render(<App router={router} />);
+    renderAt('/summaries', { open: { kind: 'day', date: TODAY } });
     const card = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(card).getByText('Vet')).toBeInTheDocument();
     // × goes back to this month, the view under the one asked for.
@@ -244,7 +233,7 @@ describe('summary screen', () => {
 
   it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
     const from = screen.getByRole('button', { name: en.common.from });
@@ -257,7 +246,7 @@ describe('summary screen', () => {
 
   it('picks the From day on the app date sheet, widening the range', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
     await userEvent.click(screen.getByRole('button', { name: en.common.from }));
@@ -278,7 +267,7 @@ describe('summary screen', () => {
 
   it('offers four periods, with the period in the header pill (gap 82)', async () => {
     await seedBalancesGroup(GROUP);
-    renderSummary();
+    renderAt('/summaries');
     const periods = await screen.findByRole('group', { name: s.rangeLabel });
     expect(
       within(periods)
@@ -304,7 +293,7 @@ describe('legacy category ids', () => {
         },
       ],
     });
-    renderSummary();
+    renderAt('/summaries');
     const card = await screen.findByRole('region', { name: s.byCategory });
     const row = within(card).getByRole('listitem');
     expect(row).toHaveTextContent('Food');

@@ -1,21 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { NAV_ITEMS } from '../src/components/BottomNav';
 import { en } from '../src/i18n/en';
 import { expectHeading, resetAll, seedGroup } from './helpers';
+import { renderAt } from './render-at';
 
 afterEach(async () => {
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 function header(): HTMLElement {
   return screen.getByRole('banner');

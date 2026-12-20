@@ -1,10 +1,7 @@
 import { computeBalances } from '@balance/core';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { loadState } from '../src/group/local';
@@ -12,14 +9,9 @@ import { openEntry } from './activity-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
 import { fixtureFile, seedWorld } from './import-support';
 import { richLog, seedLog } from './export-support';
+import { renderAt } from './render-at';
 
 const s = en.splitwise;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function pick(name: string, file: File = fixtureFile(name)) {
   await userEvent.upload(await screen.findByLabelText(s.file.label), file);

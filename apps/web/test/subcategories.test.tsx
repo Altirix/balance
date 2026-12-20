@@ -2,12 +2,9 @@ import type { ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
 import { CategoryRow } from '../src/components/CategoryRow';
 import { useCategoryGroups } from '../src/features/categories';
-import { routes } from '../src/app/routes';
 import {
   parseSearch,
   queryContextOf,
@@ -22,6 +19,7 @@ import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { subcategoryLog } from './export-support';
+import { renderAt } from './render-at';
 
 /*
  * Sub-categories in the web app (D37): the category picker list, the categories
@@ -36,12 +34,6 @@ const TODAY = dateInZone('Europe/London');
 const UTILITIES = categoryById('utilities').entityId;
 const WATER = categoryById('water').entityId;
 const ELECTRICITY = categoryById('electricity').entityId;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** The Category row, once it shows `name` ("Utilities › Water"). */
 const chosen = chosenCategory;

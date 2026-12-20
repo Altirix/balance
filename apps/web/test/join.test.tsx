@@ -1,11 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ClientEvent } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
 import { PENDING_TOKEN_KEY, consumeLinkToken } from '../src/app/link-token';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { formatShortDate } from '../src/group/format';
 import { loadOutbox, loadState } from '../src/group/local';
@@ -19,17 +16,10 @@ import {
   GROUP_HOME_TITLE,
   expectHeading,
 } from './helpers';
+import { renderAt } from './render-at';
 
 const s = en.screens.whoAreYou;
 const log = sampleLog();
-
-function renderAt(path: string, state?: unknown) {
-  const router = createMemoryRouter(routes, {
-    initialEntries: [state === undefined ? path : { pathname: path, state }],
-  });
-  const view = render(<App router={router} />);
-  return { router, ...view };
-}
 
 /** Mock group and pull routes like the server. `deny` answers 401 to everything. */
 function mockServer(options: { deny?: boolean; fail?: () => boolean } = {}) {
@@ -277,7 +267,7 @@ describe('route guards', () => {
 
   it('sends a group screen to "Who are you" when no member is selected', async () => {
     await seedGroup({ selected: false });
-    const { router } = renderAt('/group');
+    const router = renderAt('/group');
     await expectHeading({ level: 1, name: en.common.whoAreYou });
     expect(router.state.location.pathname).toBe('/who');
   });
@@ -344,7 +334,7 @@ describe('landing', () => {
     await seedGroup({ log });
     const t = en.screens.landing;
     const user = userEvent.setup();
-    const { router } = renderAt('/');
+    const router = renderAt('/');
     await expectHeading({ level: 1, name: t.yourGroups(1) });
     const list = screen.getByRole('list', { name: t.groupsLabel });
     const row = within(list).getByRole('link', { name: /^Flat 12/ });
@@ -362,7 +352,7 @@ describe('landing', () => {
     await seedGroup({ selected: false });
     const t = en.screens.landing;
     const user = userEvent.setup();
-    const { router } = renderAt('/');
+    const router = renderAt('/');
     await screen.findByRole('heading', { level: 1, name: t.yourGroups(1) });
     const row = within(screen.getByRole('list', { name: t.groupsLabel })).getByRole('link', {
       name: /^Flat 12/,

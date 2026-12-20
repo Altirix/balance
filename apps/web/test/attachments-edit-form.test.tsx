@@ -1,10 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDF_MIME } from '@balance/schema';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments/image';
 import { preparePdf } from '../src/features/attachments/pdf-file';
@@ -19,6 +16,7 @@ import {
 import { seedWithDan } from './expenses-support';
 import { fileServer } from './file-server';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 /*
  * Photos and PDFs on the Edit expense form: they are kept only when the edit is saved, and the
@@ -69,8 +67,7 @@ async function editExpenseWithPhoto() {
   const photo = await fakePrepared('old');
   const { expenseId, attachmentId } = await storedExpenseWithPhoto(g, photo);
   fileServer.holds(attachmentId, photo.blob);
-  const router = createMemoryRouter(routes, { initialEntries: [`/expenses/${expenseId}/edit`] });
-  render(<App router={router} />);
+  const router = renderAt(`/expenses/${expenseId}/edit`);
   await screen.findByRole('button', { name: a.section.open(1, 1) });
   return { expenseId, attachmentId, router };
 }

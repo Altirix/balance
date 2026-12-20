@@ -1,9 +1,6 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { MAX_ATTACHMENTS_PER_OWNER, PDF_MIME } from '@balance/schema';
@@ -22,6 +19,7 @@ import {
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { fileServer } from './file-server';
 import { addEveryoneToSplit, resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -58,12 +56,6 @@ afterEach(async () => {
   cancelUploadRetry(g.groupId);
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function pick(label = 'one') {
   prepare.mockResolvedValueOnce(await fakePrepared(label));

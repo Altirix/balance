@@ -1,10 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeBalances, undoTarget, type ProjectionState } from '@balance/core';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { buildActivity, type LooseEvent } from '../src/features/activity';
 import { prepareRollback, prepareRestoreOther } from '../src/features/activity/rollback';
@@ -14,6 +11,7 @@ import { SyncNotices } from '../src/app/SyncNotices';
 import { LogBuilder } from './activity-seed';
 import { entriesOf, entryOf as rowOf } from './activity-support';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const a = en.activity;
 const u = a.undo;
@@ -29,11 +27,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await resetAll();
 });
-
-function renderActivity() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/activity'] });
-  render(<App router={router} />);
-}
 
 /** Dinner 60.00 (Ana pays, Ana and Ben share), then Ana edits it to 64.00. */
 function dinnerLog() {
@@ -98,7 +91,7 @@ describe('restore before an older change', () => {
       ts: '2025-11-24T09:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
 
     const sentence = 'You edited Dinner';
     await waitFor(() => expect(entriesOf(feedNow(), sentence)).toHaveLength(2));
@@ -122,7 +115,7 @@ describe('restore before an older change', () => {
   it('shows no extra line for the newest change of an item', async () => {
     const { log } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(within(dialog).queryByText(u.dropsLater)).toBeNull();
@@ -134,7 +127,7 @@ describe('undo in the activity log', () => {
   it('undoes an edit: confirm shows before and after, then a pending rollback entry', async () => {
     const { log, id, dinner } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
 
     const sentence = 'You edited Dinner';
     await userEvent.click(await findUndo(sentence));
@@ -192,7 +185,7 @@ describe('undo in the activity log', () => {
     expect(prepared).not.toBeNull();
     const { preview } = prepared!.plan;
 
-    renderActivity();
+    renderAt('/activity');
     await confirmUndo('You edited Dinner');
     const after = await loadState(log.groupId);
     const record = after.expenses[id]!;
@@ -220,7 +213,7 @@ describe('undo in the activity log', () => {
       ts: '2025-11-24T09:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
 
     await userEvent.click(await findUndo('You deleted Dinner', u.deleteLabel));
     const dialog = await screen.findByRole('dialog');
@@ -243,7 +236,7 @@ describe('undo in the activity log', () => {
   it('undoes an undo: the rollback entry has its own undo', async () => {
     const { log, id } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await confirmUndo('You edited Dinner');
     expect((await loadState(log.groupId)).expenses[id]?.data.amount).toBe(6000);
 
@@ -270,7 +263,7 @@ describe('undo in the activity log', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { log } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await confirmUndo('You edited Dinner');
     expect(fetchSpy).not.toHaveBeenCalled();
     const rows = await getDb().outbox.toArray();
@@ -281,7 +274,7 @@ describe('undo in the activity log', () => {
   it('keeps things as they are on Cancel and on Escape', async () => {
     const { log } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     const button = await findUndo('You edited Dinner');
     await userEvent.click(button);
     await userEvent.click(await screen.findByRole('button', { name: u.cancel }));
@@ -297,7 +290,7 @@ describe('undo in the activity log', () => {
   it('keeps Tab inside the dialog', async () => {
     const { log } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog');
     for (let i = 0; i < 4; i++) await userEvent.tab();
@@ -309,7 +302,7 @@ describe('undo in the activity log', () => {
   it('says that undo adds an entry and never erases history', async () => {
     const { log } = dinnerLog();
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await userEvent.click(await findUndo('You edited Dinner'));
     const dialog = await screen.findByRole('dialog', { name: u.dialogTitle });
     expect(within(dialog).getByText(u.historyNote)).toBeVisible();
@@ -331,7 +324,7 @@ describe('undo a new expense, payment or recurring bill', () => {
     log.createGroup();
     const water = log.expense('Water', 3000, 'Ana', ['Ana', 'Ben'], { author: null });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
 
     await userEvent.click(await findUndo('Balance added Water'));
     const dialog = await screen.findByRole('dialog', { name: r.title.expense });
@@ -361,7 +354,7 @@ describe('undo a new expense, payment or recurring bill', () => {
       ts: '2025-11-24T09:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
 
     await userEvent.click(await findUndo('You added Dinner'));
     const dialog = await screen.findByRole('dialog', { name: r.title.expense });
@@ -381,7 +374,7 @@ describe('undo a new expense, payment or recurring bill', () => {
     log.createGroup();
     const paid = log.settlement('Ben', 'Ana', 1500);
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await confirmRemove('You recorded a payment', r.title.settlement);
     expect((await loadState(log.groupId)).settlements[paid.entity_id]?.deleted).toBe(true);
   });
@@ -407,7 +400,7 @@ describe('blocked undo', () => {
       ts: '2025-11-25T09:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     expect(await undoButton('You imported 1 expense from Splitwise')).toBeNull();
     expect(await undoButton('You created the group Flat 12')).toBeNull();
     expect(await undoButton('You edited Dinner')).not.toBeNull();
@@ -464,7 +457,7 @@ describe('blocked undo', () => {
       ts: '2025-11-24T09:00:00.000Z',
     });
     await log.save();
-    renderActivity();
+    renderAt('/activity');
     await waitFor(() => entryOf('You restored Dinner to the version from 22 Nov'));
     expect(within(entryOf('You edited Dinner')).getByText(u.alreadyUndone)).toBeVisible();
     expect(await undoButton('You edited Dinner')).toBeNull();

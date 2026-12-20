@@ -1,10 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { ExpenseCreatedPayload, SCAN_BUSY_CODE, SCAN_QUOTA_CODE } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
@@ -42,6 +39,7 @@ import {
   totalCheckSentence,
   useItems,
 } from './scanned-support';
+import { renderAt } from './render-at';
 
 /*
  * The scan screen from the entry on Add expense to a saved expense. Only the edges are fakes:
@@ -86,12 +84,6 @@ afterEach(async () => {
   cancelUploadRetry(world.groupId);
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Picks a photo for the server (the radio shows when the server scans). */
 async function pickForServer(file = photo()) {

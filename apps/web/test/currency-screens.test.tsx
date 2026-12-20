@@ -1,11 +1,8 @@
 import { computeBalances, project, type ProjectionState } from '@balance/core';
 import { ClientEvent } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
@@ -19,6 +16,7 @@ import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
+import { renderAt } from './render-at';
 
 const e = en.expenses;
 const c = en.currency;
@@ -30,12 +28,6 @@ const RATES = { GBP: '0.8571', JPY: '162.45', KWD: '0.3358', USD: '1.0850' };
 
 async function seedRates(date: string, quotes: Record<string, string> = RATES) {
   await storeRates(getDb(), { base: 'EUR', days: { [date]: quotes } });
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 beforeEach(() => window.localStorage.clear());

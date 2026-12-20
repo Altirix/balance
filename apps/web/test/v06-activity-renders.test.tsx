@@ -1,15 +1,13 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryRouter } from '../src/app/router';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDeviceId } from '../src/db/identity';
 import { clockOf } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { activityRows } from './activity-support';
 import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 /*
  * Every Activity row writes its time with clockOf, once per render. Counting its calls counts row
@@ -39,7 +37,7 @@ afterEach(async () => {
 });
 
 async function showFeed() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/activity'] })} />);
+  renderAt('/activity');
   const list = await screen.findByRole('list', { name: a.listLabel });
   expect(activityRows(list)).toHaveLength(50);
   // The device ID labels this device's own rows: let it arrive before counting.

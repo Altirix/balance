@@ -1,10 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { emptyState, type ProjectionState } from '@balance/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import {
@@ -27,6 +24,7 @@ import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
 import { seedWithDan } from './expenses-support';
 import { fakeScreenWatch } from './near-view-support';
+import { renderAt } from './render-at';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -164,12 +162,6 @@ async function seedMany(count: number) {
     );
   }
   return g;
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 /** A day list is named by its day head: "Mon 8 Dec 2025£ 10.00". */

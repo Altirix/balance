@@ -1,9 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { isPickableDay } from '../src/components/form/days';
 import { longDay } from '../src/components/form/MonthCalendar';
 import { pickFormDate } from './date-sheet-support';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import {
   DEFAULT_CATEGORIES,
   MAX_ITEM_LABEL_LENGTH,
@@ -12,8 +11,6 @@ import {
   categoryById,
 } from '@balance/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { en } from '../src/i18n/en';
@@ -23,6 +20,7 @@ import { getSyncStatus, setOnline } from '../src/state/sync-status';
 import { addEveryoneToSplit, resetAll, expectHeading } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { findHeroAmount } from './hero-support';
+import { renderAt } from './render-at';
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -31,12 +29,6 @@ afterEach(async () => {
 });
 
 const e = en.expenses;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Save an expense the way the form does, for tests that start from the list or the detail. */
 async function seedExpense(g: Awaited<ReturnType<typeof seedWithDan>>, title = 'Groceries') {

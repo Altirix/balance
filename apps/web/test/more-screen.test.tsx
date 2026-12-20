@@ -1,8 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, MemoryRouter } from '../src/app/router';
+import { MemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { PageHeader } from '../src/components/PageHeader';
 import { UpdateBanner } from '../src/components/UpdateBanner';
 import { en } from '../src/i18n/en';
@@ -10,15 +8,12 @@ import { pwaState } from '../src/state/pwa';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
 import { resetAll, seedGroup, expectHeading } from './helpers';
+import { renderAt } from './render-at';
 
 afterEach(async () => {
   pwaState.set(() => ({ updateReady: false }));
   await resetAll();
 });
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
 
 describe('More screen', () => {
   it('shows the group name and grouped rows that are whole-row links', async () => {

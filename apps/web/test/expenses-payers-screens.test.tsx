@@ -1,11 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { splitAmongPayers, type ExpenseRecord } from '@balance/core';
 import { MemberId } from '@balance/schema';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { addExpense } from '../src/features/expenses/data';
 import { amountToInputText } from '../src/components/money';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
@@ -15,17 +12,12 @@ import { en } from '../src/i18n/en';
 import { addEveryoneToSplit, chooseOption, resetAll } from './helpers';
 import { pickFormDate } from './date-sheet-support';
 import { outboxEvents, seedMember, seedWithDan } from './expenses-support';
+import { renderAt } from './render-at';
 
 afterEach(resetAll);
 
 const e = en.expenses;
 const p = e.form.payers;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
 

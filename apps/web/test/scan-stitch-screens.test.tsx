@@ -29,8 +29,9 @@ import {
   TEA_ROOM,
   useScanClock,
 } from './scan-edges';
-import { choosePhotos, photo, readOnServerOnly, renderScan } from './scan-screen-support';
+import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
+import { renderAt } from './render-at';
 
 /*
  * Several photos of one long receipt, read and joined on the device. Only the edges are fakes:
@@ -90,7 +91,7 @@ describe('reader notes of one photo', () => {
     deviceOcr.reads(
       receiptPage('Tea 5.00', 'Cake 2.00', 'Total 7.00', 'Paid 10.00', 'Change 3.00'),
     );
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     const notes = await screen.findByRole('region', { name: st.readerHeading });
     expect(notes).toHaveTextContent(/payment of 3\.00/);
@@ -99,7 +100,7 @@ describe('reader notes of one photo', () => {
 
   it('shows no notes section when the reader had nothing to say', async () => {
     deviceOcr.reads(TEA_ROOM);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     await screen.findByRole('heading', { name: en.scan.scanned.title });
     expect(screen.queryByRole('region', { name: st.readerHeading })).toBeNull();
@@ -108,7 +109,7 @@ describe('reader notes of one photo', () => {
 
 describe('capture of several photos', () => {
   it('lets the gallery pick many on the device, and shows the tip', async () => {
-    renderScan();
+    renderAt('/group/scan');
     // The inputs are hidden behind their buttons and share one name.
     const input = await screen.findByTestId('scan-file-input');
     expect(input).toHaveAttribute('multiple');
@@ -119,7 +120,7 @@ describe('capture of several photos', () => {
 
   it('on the server path takes one photo and says so', async () => {
     scanServer.reset(ONE_PHOTO);
-    renderScan();
+    renderAt('/group/scan');
     await readOnServerOnly();
     expect(screen.getByTestId('scan-file-input')).not.toHaveAttribute('multiple');
     expect(screen.getByText(st.serverOne)).toBeVisible();
@@ -127,7 +128,7 @@ describe('capture of several photos', () => {
 
   it('reads one photo as it always did, with no stitch', async () => {
     deviceOcr.reads(TEA_ROOM);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     await expectHeading({ name: en.scan.scanned.title });
     expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
@@ -144,7 +145,7 @@ describe('reading several photos', () => {
     deviceOcr.reads(TOP, NO_OVERLAP);
     deviceOcr.fails('timeout');
     deviceOcr.waitAtPicture(2);
-    renderScan();
+    renderAt('/group/scan');
 
     await choosePhotos(photo('a.jpg'), photo('b.jpg'), photo('c.jpg'));
 
@@ -165,7 +166,7 @@ describe('reading several photos', () => {
 
   it('cancel goes back to the capture view with no photos kept', async () => {
     deviceOcr.holds();
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     await userEvent.click(await screen.findByRole('button', { name: s.progress.cancel }));
     await expectHeading({ name: en.scan.capture.title });
@@ -174,7 +175,7 @@ describe('reading several photos', () => {
 
   it('keeps no photo in storage: only the text of the summary', async () => {
     deviceOcr.reads(TOP, NO_OVERLAP);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('secret-a.jpg'), photo('b.jpg'));
     await screen.findByRole('heading', { name: en.scan.scanned.title });
     await waitFor(() => expect(window.sessionStorage.length).toBe(1));
@@ -188,7 +189,7 @@ describe('reading several photos', () => {
     // The engine runs out of memory: no photo can be read on this device now.
     deviceOcr.fails('memory');
     scanServer.reset(ONE_PHOTO);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'), photo('b.jpg'));
     expect(await screen.findByText(s.failure.reader_unavailable.title)).toBeVisible();
     // No server offer: the server takes one photo.
@@ -201,7 +202,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
   async function openStitched() {
     deviceOcr.reads(TOP, NO_OVERLAP);
     deviceOcr.fails('timeout');
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'), photo('b.jpg'), photo('c.jpg'));
     await screen.findByRole('heading', { name: en.scan.scanned.title });
     await mergeCard(/^3 photos/);
@@ -209,7 +210,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
 
   it('adds a photo with no warning when the lines were not edited, and reads again', async () => {
     deviceOcr.reads(TOP);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     await expectHeading({ name: en.scan.scanned.title });
     // Every photo is read again with the new one, and joined.
@@ -305,7 +306,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
 
   it('stops adding at the cap', async () => {
     deviceOcr.reads(TOP, MIDDLE);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(
       ...Array.from({ length: SCAN_MAX_PHOTOS + 2 }, (_, i) => photo(`p${i}.jpg`)),
     );
@@ -318,7 +319,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
 
   it('joins a second photo to the one that was read the usual way', async () => {
     deviceOcr.reads(TOP);
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     await screen.findByRole('heading', { name: en.scan.scanned.title });
     deviceOcr.reads(TOP, MIDDLE);
@@ -332,7 +333,7 @@ describe('adding, retaking, and removing a photo from the review', () => {
 describe('the total check offers what the reader saw', () => {
   it('lists a line not read as an item, with a +, and adds it at the gap', async () => {
     deviceOcr.reads(receiptPage('Tea 5.00', 'Cake 2.00', 'BREAD 6AT', 'Total 10.00'));
-    renderScan();
+    renderAt('/group/scan');
     await choosePhotos(photo('a.jpg'));
     const add = await screen.findByRole('button', { name: /^BREAD 6AT/ });
     expect(add).toHaveTextContent(en.scan.scanned.totalCheck.unread);

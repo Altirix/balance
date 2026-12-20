@@ -1,10 +1,7 @@
 import { computeBalances, detectImportSource } from '@balance/core';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import {
   canLeaveRates,
   columnIsEmpty,
@@ -34,12 +31,9 @@ import {
   settleUpFile,
   settleUpText,
 } from './import-support';
+import { renderAt } from './render-at';
 
 const s = en.splitwise;
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
 
 beforeEach(resetAll);
 afterEach(() => {

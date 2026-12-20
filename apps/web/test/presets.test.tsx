@@ -1,10 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAX_PRESET_NAME_LENGTH } from '@balance/schema';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { createPreset, deletePreset } from '../src/features/presets';
 import { saveMember } from '../src/group/queue';
 import { loadState } from '../src/group/local';
@@ -13,17 +10,12 @@ import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
 import { addEveryoneToSplit, resetAll, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
 
 afterEach(resetAll);
 
 const p = en.presets;
 const e = en.expenses;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: string } }> {
   const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'] });

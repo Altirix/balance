@@ -1,13 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 /** A window as wide as the desktop boards: every media query matches. */
 function wideWindow() {
@@ -39,12 +37,6 @@ function expenseId(seeded: Seeded, title: string): string {
   );
   if (event === undefined) throw new Error(`no expense ${title}`);
   return event.entity_id;
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 let seeded: Seeded;

@@ -1,9 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
+import { screen, within } from '@testing-library/react';
 import { receiptAssignView } from '@balance/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { diffLines } from '../src/features/activity/lines';
 import {
   buildExpensePayload,
@@ -18,17 +15,12 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 afterEach(resetAll);
 
 const s = en.receipt.assign;
 const d = en.receipt.detail;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Ana takes every A line, Ben every Z line except the eggs, which stay open. */
 const anaA_benZ =

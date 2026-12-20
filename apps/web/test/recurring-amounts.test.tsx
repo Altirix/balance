@@ -1,9 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { createMemoryRouter } from '../src/app/router';
-import { routes } from '../src/app/routes';
 import {
   currentStep,
   draftFromRecurring,
@@ -18,6 +15,7 @@ import { pickInSheet } from './date-sheet-support';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { postRun, rentPayload, saveBill, seedFlat, type Flat } from './recurring-support';
+import { renderAt } from './render-at';
 
 /*
  * Amount steps and varying bills (16 Dec, "Steps + Varies"): the form logic, the Amount card of
@@ -36,12 +34,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 function draftOf(g: Flat, over: Partial<RecurringDraft> = {}): RecurringDraft {
   return {

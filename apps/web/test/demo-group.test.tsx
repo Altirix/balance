@@ -1,18 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGroup } from '../src/api/client';
 import { getPublic } from '../src/api/client';
-import { App } from '../src/app/App';
 import { peekPendingLink } from '../src/app/link-token';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { formatDateTime } from '../src/group/format';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { TOKEN, json, resetAll, seedGroup, expectHeading } from './helpers';
+import { renderAt } from './render-at';
 
 const d = en.demo;
 const landing = en.screens.landing;
@@ -20,12 +18,6 @@ const DEMO = { resets_at: '2026-12-07T18:00:00.000Z', reset_hours: 6 };
 const DEMO_GROUP = '0193b2f0-7c1e-7d3a-9b4e-2f6a8c1d5e70';
 /** A token in the canonical form of the server (22 base64url characters). */
 const DEMO_TOKEN = 'Dm0x'.padEnd(22, 'A');
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Stubs fetch: `/v1/instance` answers `instance`, `/v1/demo` answers `demo`, others 404. */
 function stub(instance: unknown, demo: () => Response = () => json({}, 404)) {

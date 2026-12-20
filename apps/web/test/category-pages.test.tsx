@@ -1,15 +1,13 @@
 import { categoryById, MAX_CUSTOM_CATEGORIES, newId } from '@balance/schema';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { deletedMeta } from '../src/features/categories/pages';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 /* The category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget). */
 
@@ -19,12 +17,6 @@ const TODAY = dateInZone('Europe/London');
 const TRANSPORT = categoryById('transport').entityId;
 const FUEL = categoryById('fuel').entityId;
 const PETS = newId();
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 const seed = () =>
   seedBalancesGroup({

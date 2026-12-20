@@ -1,12 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, getGroup } from '../src/api/client';
-import { App } from '../src/app/App';
 import { consumeLinkToken, PENDING_GRANT_KEY } from '../src/app/link-token';
-import { routes } from '../src/app/routes';
 import { getActiveGroupId, setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { LOCK_NAME_PREFIX } from '../src/sync/constants';
@@ -27,6 +24,7 @@ import {
   SYNC_TOKEN,
   type World,
 } from './sync/support';
+import { renderAt } from './render-at';
 
 const PIN = '482916';
 const sec = en.security;
@@ -146,12 +144,6 @@ function settle(amount: number) {
     to: w.ana,
     amount,
   });
-}
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
 }
 
 /** Device B (Ben) on the shared database, as the active group. */

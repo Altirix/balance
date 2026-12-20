@@ -1,14 +1,12 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { en } from '../src/i18n/en';
 import { sentenceParts } from '../src/screens/activity/ActivityRow';
 import { activityRows, entryOf, feedList } from './activity-support';
 import { LogBuilder } from './activity-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const a = en.activity;
 
@@ -21,10 +19,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await resetAll();
 });
-
-function renderActivity() {
-  render(<App router={createMemoryRouter(routes, { initialEntries: ['/activity'] })} />);
-}
 
 /** Groceries by Ben for Ana and Ben, a payment Chloe recorded, one Ben recorded for her,
  * an edit of Dinner and a deleted Taxi. */
@@ -85,7 +79,7 @@ describe('activity sentence', () => {
 describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => {
   it('shows the facts of a new expense and payment on one line, the amount at the end', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const list = await feedList();
     const facts = (sentence: string) =>
       entryOf(list, sentence).querySelector('.activity-row__meta')?.textContent;
@@ -109,7 +103,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('previews an edit as the old value struck through, then the new one', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const row = entryOf(await feedList(), 'Ben edited Dinner');
     expect(row.querySelector('s')).toHaveTextContent('£ 60.00');
     expect(row).toHaveTextContent('£ 60.00 → £ 64.00 · 10:00');
@@ -128,7 +122,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('offers Undo on the row of a delete, without opening it', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const row = entryOf(await feedList(), 'You deleted Taxi');
     // A round icon button (gap 90).
     const undo = within(row).getByRole('button', { name: a.undo.deleteLabel });
@@ -138,7 +132,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('leads with the tile of the expense or payment, else the author avatar', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     const list = await feedList();
     const lead = (sentence: string) =>
       entryOf(list, sentence).firstElementChild?.nextElementSibling;
@@ -154,7 +148,7 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
 
   it('filters to the changes I made with Mine', async () => {
     await rowsLog();
-    renderActivity();
+    renderAt('/activity');
     await feedList();
     await userEvent.click(screen.getByRole('button', { name: a.filters.mine }));
     const rows = activityRows(await feedList());

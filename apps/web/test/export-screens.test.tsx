@@ -1,26 +1,18 @@
 import { computeBalances } from '@balance/core';
 import { ExportFile, StoredEvent } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, zipSync } from 'fflate';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { getDb } from '../src/db/store';
 import { buildExportFile } from '../src/features/export';
 import { en } from '../src/i18n/en';
 import { ImportServer } from './export-server';
 import { blobText, LogMaker, richLog, seedLog } from './export-support';
 import { resetAll, TOKEN, expectHeading, chooseOption } from './helpers';
+import { renderAt } from './render-at';
 
 const s = en.exportData;
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** Collects what the screen hands to the browser as a download. */
 function captureDownloads() {

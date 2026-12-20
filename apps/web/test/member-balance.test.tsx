@@ -1,14 +1,12 @@
 import type { ExpenseRecord } from '@balance/core';
-import { render, screen, within } from '@testing-library/react';
-import { createMemoryRouter } from '../src/app/router';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { sharedExpenses, type BalanceView } from '../src/features/settlements/model';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
+import { renderAt } from './render-at';
 
 const m = en.member;
 
@@ -70,10 +68,6 @@ const GROUP: SeedOptions = {
   ],
   handles: { Ana: [{ provider: 'paypal', value: 'AnaLee' }] },
 };
-
-function renderAt(path: string) {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />);
-}
 
 describe('member screen', () => {
   it('shows the balance, Pay, the transfers and the expenses shared with the member', async () => {

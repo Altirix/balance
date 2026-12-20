@@ -1,11 +1,8 @@
 import { budgetEntityId, type ProjectionState } from '@balance/core';
 import { categoryById, newId } from '@balance/schema';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App } from '../src/app/App';
-import { routes } from '../src/app/routes';
 import { buildActivity } from '../src/features/activity/build';
 import { wholeMonthOf } from '../src/features/summary';
 import {
@@ -19,16 +16,11 @@ import { findCategoryRow } from './category-row-support';
 import { LogBuilder } from './activity-seed';
 import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
+import { renderAt } from './render-at';
 
 const c = en.categories;
 const b = en.budget;
 const TODAY = dateInZone('Europe/London');
-
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<App router={router} />);
-  return router;
-}
 
 /** A custom category record, as the fold makes it. */
 function record(id: string, name: string, archived: boolean) {
