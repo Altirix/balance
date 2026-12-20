@@ -24,6 +24,7 @@ import {
   type Undoer,
 } from '../../features/activity';
 import type { PreparedBatchRollback } from '../../features/activity/rollback';
+import { PAGE_SIZE } from '../../features/day-list';
 import { useWide } from '../../features/layout/wide';
 import { t } from '../../i18n';
 import { ActivityRow } from './ActivityRow';
@@ -36,8 +37,6 @@ import {
 } from './UndoDialog';
 
 const a = t.activity;
-/** Entries that the feed renders first, and how many more load as its end nears the screen. */
-const PAGE_SIZE = 50;
 
 /** Activity tab: the log of changes, newest first, with filters, paging, and undo (F08). */
 export function Activity() {
@@ -47,7 +46,8 @@ export function Activity() {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [undo, setUndo] = useState<UndoStep | null>(null);
-  const more = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
+  // More entries load as the feed's end nears the screen.
+  const { more, ref } = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
   const filtered = model === undefined ? [] : entriesIn(model, filter);
   const shown = filtered.slice(0, limit);
   const pickOf = usePick(shown);
@@ -101,7 +101,7 @@ export function Activity() {
                 {day.label}
               </h2>
               <ul aria-labelledby={`activity-day-${i}`}>
-                {day.entries.map((entry) => (
+                {day.rows.map((entry) => (
                   <ActivityRow
                     key={entry.key}
                     entry={entry}
@@ -122,8 +122,8 @@ export function Activity() {
           type="button"
           className="activity-more"
           aria-label={a.loadMoreLabel(shown.length, filtered.length)}
-          ref={more.ref}
-          onClick={more.more}
+          ref={ref}
+          onClick={more}
         >
           {a.loadMore}
         </button>

@@ -22,7 +22,7 @@ import {
 import { en } from '../src/i18n/en';
 import { groupByDay } from '../src/features/activity/time';
 import { formatWholePercent } from '../src/features/summary/view';
-import { PAGE_SIZE } from '../src/screens/expenses/ExpensesList';
+import { PAGE_SIZE } from '../src/features/day-list';
 import { formatDayHeading as dayLabel } from '../src/group/format';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
@@ -360,7 +360,7 @@ describe('activity days', () => {
       now,
     );
     expect(groups.map((g) => g.label)).toEqual(['Today', 'Yesterday', 'Mon 10 Nov']);
-    expect(groups.map((g) => g.entries.length)).toEqual([2, 1, 1]);
+    expect(groups.map((g) => g.rows.length)).toEqual([2, 1, 1]);
     // 11 to 20 November had nothing, so a gap line sits above 10 November.
     expect(groups.map((g) => g.gapBefore)).toEqual([false, false, true]);
     const older = groupByDay([entry('e', '2024-11-10T08:00:00Z')], 'UTC', now);

@@ -1,6 +1,7 @@
 import { dateInZone } from '../../group/events';
 import { daysBetween, formatDayHeading, formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import { type Day, groupByDay as groupDaysOf } from '../day-list';
 import type { ActivityEntry } from './types';
 
 /** Calendar day of an event in the group time zone (D28), or '' for an invalid timestamp. */
@@ -38,16 +39,11 @@ export function formatWhen(iso: string, timeZone: string, now: Date = new Date()
   return t.activity.dateTime(formatShortDate(day, today), time);
 }
 
-export interface DayGroup {
+export interface DayGroup extends Day<ActivityEntry> {
   /** The key of its first entry: unique, also when a day comes back further down. */
   key: string;
-  /** '' for an entry with an invalid time. */
-  day: string;
   /** "Today", "Yesterday", "Sun 30 Nov", or "Sat 30 Nov 2024" in another year. */
   label: string;
-  entries: ActivityEntry[];
-  /** One or more days with no entries lie between this day and the newer one above. */
-  gapBefore: boolean;
 }
 
 /** Splits a newest-first feed into consecutive day groups in the group time zone. */
@@ -57,19 +53,10 @@ export function groupByDay(
   now: Date = new Date(),
 ): DayGroup[] {
   const today = dateInZone(timeZone, now);
-  const groups: DayGroup[] = [];
-  for (const entry of entries) {
-    const day = dayOf(entry.at, timeZone);
-    const last = groups.at(-1);
-    if (last?.day === day) {
-      last.entries.push(entry);
-      continue;
-    }
-    const near = nearDay(day, today);
-    const label = near === null ? (day === '' ? '' : formatDayHeading(day, today)) : t.common[near];
-    const gapBefore =
-      last !== undefined && last.day !== '' && day !== '' && daysBetween(day, last.day) > 1;
-    groups.push({ key: entry.key, day, label, entries: [entry], gapBefore });
-  }
-  return groups;
+  return groupDaysOf(entries, (entry) => dayOf(entry.at, timeZone)).map((day) => {
+    const near = nearDay(day.date, today);
+    const label =
+      near !== null ? t.common[near] : day.date === '' ? '' : formatDayHeading(day.date, today);
+    return { ...day, key: day.rows[0]?.key ?? '', label };
+  });
 }
