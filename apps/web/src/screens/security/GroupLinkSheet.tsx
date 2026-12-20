@@ -122,8 +122,22 @@ function LinkShare({ link, fresh }: { link: string | null; fresh: boolean }) {
             copyFailed={s.copyFailed}
             hint={share.shareWarning}
           />
+          {typeof navigator.share === 'function' ? (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => shareLink(link)}
+            >
+              {t.common.shareLink}
+            </button>
+          ) : null}
         </>
       )}
     </div>
   );
+}
+
+/** The browser's share sheet with the link; closing it does nothing. */
+function shareLink(url: string) {
+  navigator.share({ title: t.common.balance, url }).catch(() => undefined);
 }
