@@ -276,13 +276,15 @@ function CheckNotice(props: {
   if (!props.ok) {
     return (
       <Notice tone="warning" role="status">
-        <CheckMark state="bad" /> {s.differs(props.money(props.net), props.money(props.total))}
+        <CheckMark state="warn">
+          {s.differs(props.money(props.net), props.money(props.total))}
+        </CheckMark>
       </Notice>
     );
   }
   return (
     <Notice tone="success" role="status">
-      <CheckMark state="ok" /> {s.addsUp(props.money(props.total))}
+      <CheckMark state="ok">{s.addsUp(props.money(props.total))}</CheckMark>
     </Notice>
   );
 }

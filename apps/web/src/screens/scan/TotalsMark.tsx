@@ -35,7 +35,7 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
         aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         onClick={() => setOpen((o) => !o)}
       >
-        <CheckMark state={totals.resolved ? 'ok' : 'bad'} />
+        <CheckMark state={totals.resolved ? 'ok' : 'warn'} />
         <span className="compare-mark__text">{text}</span>
         <span className="compare-mark__caret" aria-hidden="true">
           {open ? '▴' : '▾'}

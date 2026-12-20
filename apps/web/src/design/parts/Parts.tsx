@@ -1053,15 +1053,20 @@ function PillActionsPart() {
 function CheckMarkPart() {
   return (
     <Part id="check-mark" title="Check mark: CheckMark">
-      <State name="Passed, failed, nothing to check (in its line's colour)">
+      <State name="Passed, failed, a warning, nothing to check (in its line's colour)">
         <p className="parts__check parts__check--ok">
-          <CheckMark state="ok" /> Adds up to the printed total
+          <CheckMark state="ok">Adds up to the printed total</CheckMark>
         </p>
         <p className="parts__check parts__check--bad">
-          <CheckMark state="bad" /> Does not add up. Off by £1.04
+          <CheckMark state="bad">Does not add up. Off by £1.04</CheckMark>
         </p>
         <p className="parts__check">
-          <CheckMark state="idle" /> No printed total
+          <CheckMark state="warn">
+            The lines come to £87.72, but the bill says £89.72. A long line wraps under its text.
+          </CheckMark>
+        </p>
+        <p className="parts__check">
+          <CheckMark state="idle">No printed total</CheckMark>
         </p>
       </State>
     </Part>

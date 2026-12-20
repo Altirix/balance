@@ -1,5 +1,22 @@
-/* The mark of a check's result (components/CheckMark.tsx): ✓, ✗ or •, in its line's colour, and
-   always drawn as text, never as an emoji. */
+/* The mark of a check's result or a warning (components/CheckMark.tsx): ✓, ✗, ⚠ or •, in its
+   line's colour, and always drawn as text, never as an emoji. With text, the line hangs: wrapped
+   lines start under the text, not under the mark. */
 .check-mark {
   font-variant-emoji: text;
+}
+
+.check-mark__icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.check-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+}
+
+.check-line > .check-mark {
+  flex: none;
 }

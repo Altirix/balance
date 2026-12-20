@@ -1299,7 +1299,7 @@ Canvas board: **CategoryBudget** (page "Shared parts"). Classes: `.pill-actions`
 
 <a id="part-check-mark"></a>
 
-The mark before a check's result: ✓ when it passes, ✗ when it fails, • when there is nothing to check (the compare view's readings, the totals mark on the Scanned receipt, Check the bill, the import preview's matches). aria-hidden, in its line's colour; the line says the state in words. A warning with no passing state (Readers differ, Totals differ) keeps its own "!".
+The mark before a check's result or a warning: ✓ passed, ✗ failed (red), ⚠ a warning that stops nothing (amber notices, Readers differ, Totals differ, an open totals mark), • nothing to check. aria-hidden, in its line's colour; the line says the state in words. Given the text as children it lays out the line so wrapped lines start under the text, not under the mark.
 
 Canvas board: **BillCheck** (page "Shared parts"). Classes: `.check-mark`.
 
@@ -1313,3 +1313,4 @@ Canvas board: **BillCheck** (page "Shared parts"). Classes: `.check-mark`.
 | Prop | Type | |
 | --- | --- | --- |
 | `state` | `CheckState` |  |
+| `children?` | `ReactNode` |  |

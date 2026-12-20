@@ -186,7 +186,7 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
   return (
     <>
       <p role="status" className={plan.ready ? 'notice notice--success' : 'notice notice--error'}>
-        <CheckMark state={plan.ready ? 'ok' : 'bad'} /> {plan.ready ? s.ready : s.notReady}
+        <CheckMark state={plan.ready ? 'ok' : 'bad'}>{plan.ready ? s.ready : s.notReady}</CheckMark>
       </p>
       <IssueList
         id="import-blockers"

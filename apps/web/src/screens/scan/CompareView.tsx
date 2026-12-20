@@ -56,7 +56,7 @@ function SideHeader(props: { who: string; checks: DraftChecks; currency: string;
         {checks.printedTotal === null ? v.noPrinted : v.printedTotal(money(checks.printedTotal))}
       </p>
       <p className="compare-state" data-state={state} data-testid={`${testId}-state`}>
-        <CheckMark state={state} /> {text}
+        <CheckMark state={state}>{text}</CheckMark>
       </p>
     </Panel>
   );
@@ -187,7 +187,7 @@ export function CompareView({
         {result.totals.differs ? (
           <>
             <p>
-              <span aria-hidden="true">{'!'}</span> {v.totalsDiffer}
+              <CheckMark state="warn">{v.totalsDiffer}</CheckMark>
             </p>
             <TotalsTable
               device={session.device.draft}
@@ -315,7 +315,7 @@ function RowBlock(props: {
       <fieldset className="compare-row__fieldset">
         <legend className="compare-row__legend">
           <span className="compare-row__flag">
-            <span aria-hidden="true">{'!'}</span> {label}
+            <CheckMark state="warn" /> {label}
           </span>{' '}
           {v.rowLegend(props.n, name)}
         </legend>
