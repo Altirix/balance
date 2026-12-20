@@ -80,7 +80,6 @@
 
 .recovery-code {
   font-family: var(--font-mono);
-  font-size: var(--text-body);
   letter-spacing: 0.05em;
   overflow-wrap: anywhere;
 }

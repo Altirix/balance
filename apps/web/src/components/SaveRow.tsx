@@ -4,7 +4,6 @@ import { t } from '../i18n';
 interface SaveRowProps {
   /** "Fix the fields" after a save attempt, or null. */
   fixErrors: string | null;
-  /** Why the last save failed, or null. */
   problem: string | null;
   busy: boolean;
   label: string;

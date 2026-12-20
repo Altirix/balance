@@ -71,16 +71,10 @@
   grid-column: 1;
 }
 
+/* The list: its cards, clear of the footer bar at the foot. A long name must not widen the column. */
+
 .scan-desk__list {
   grid-column: 2;
-}
-
-.scan-desk__side {
-  grid-column: 3;
-}
-
-/* The list: its cards, clear of the footer bar at the foot. A long name must not widen the column. */
-.scan-desk__list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -131,6 +125,7 @@
 }
 
 .scan-desk__side {
+  grid-column: 3;
   margin-top: var(--scan-desk-card-top);
 }
 

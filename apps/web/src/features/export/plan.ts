@@ -1,10 +1,7 @@
 import { SEED_CATEGORIES, type ClientEvent } from '@balance/schema';
 import type { LivePhoto, PreparedImport } from './restore';
 
-/**
- * Keys that hold an ID, in an event envelope or in a payload. Only the value under one of these
- * keys is mapped, never a title, a note, or a name that happens to look like an ID.
- */
+/** Keys that hold an ID: only these are mapped, never a title or note that looks like an ID. */
 const ID_KEYS: ReadonlySet<string> = new Set([
   'id',
   'group_id',
@@ -27,13 +24,9 @@ const ID_KEYS: ReadonlySet<string> = new Set([
   'use_for',
 ]);
 
-/** Keys that hold a list of IDs. */
 const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
 
-/**
- * Returns the value with each ID replaced through `visit`. The shape stays the same: only strings
- * under ID keys change, and they stay strings, so the result has the type of the value.
- */
+/** The value with each ID replaced through `visit`; only strings under ID keys change. */
 export function mapIds<T>(value: T, visit: (id: string) => string): T;
 export function mapIds(value: unknown, visit: (id: string) => string): unknown {
   if (Array.isArray(value)) return value.map((item: unknown) => mapIds(item, visit));
@@ -50,7 +43,6 @@ export function mapIds(value: unknown, visit: (id: string) => string): unknown {
   return Object.fromEntries(entries);
 }
 
-/** Every ID that an event holds, in the places where the schema keeps IDs. */
 export function idsOf(event: ClientEvent): string[] {
   const found: string[] = [];
   mapIds(event, (id) => {
@@ -60,20 +52,15 @@ export function idsOf(event: ClientEvent): string[] {
   return found;
 }
 
-/** The new group, ready to send. */
+/** The new group, ready to send: the create request, then the replay after the group exists. */
 export interface ImportPlan {
   readonly groupId: string;
   readonly creatorId: string;
-  /** Events of the create request. */
   readonly create: readonly ClientEvent[];
-  /** Events that the sync engine pushes after the group exists, in log order. */
   readonly replay: readonly ClientEvent[];
   /** Old member ID to new member ID. */
   readonly memberIds: ReadonlyMap<string, string>;
-  /**
-   * Photos of the file with their new IDs. `sourceId` is the attachment ID of the file, which
-   * names its file in a backup zip. A restore from a zip uploads them after the replay.
-   */
+  /** Photos with new IDs; `sourceId` names the file in a backup zip. */
   readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
 }
 
@@ -102,28 +89,18 @@ export function planImport(prepared: PreparedImport, newGroupId: string): Import
   };
 }
 
-/** Length of the part of an ID that a mapped ID keeps: 48-bit time, version, and variant. */
+/** A mapped ID keeps 48-bit time, version and variant, and gets 15 new hex digits after them. */
 const MAPPED_ID_KEPT_LENGTH = 20;
-
-/** Hex digits of a mapped ID after the kept part: 3 after the variant, then 12. */
 const MAPPED_ID_TAIL_HEX_DIGITS = 15;
-
-/**
- * Bits of the hashed start of each tail. The tail has 60 bits, so 50 bits of hash leave 10 bits
- * of room for the ranks of the IDs that share one prefix.
- */
+/** 50 of the 60 tail bits are hash, leaving room for the ranks of IDs that share a prefix. */
 const MAPPED_ID_BASE_MASK = (1n << 50n) - 1n;
-
-/** Prefix of the text that is hashed to map an ID, so no other hash use shares the input. */
+/** Prefix of the hashed text, so no other hash use shares the input. */
 const ID_MAP_DOMAIN = 'balance-import-v1';
 
-/** The default categories, which every group shares. They keep their ID. */
+/** The default categories, which every group shares, keep their ID. */
 const FIXED_IDS: ReadonlySet<string> = new Set(SEED_CATEGORIES.map((c) => c.entityId));
 
-/**
- * Two 32-bit words from a string: the public domain "cyrb128" mixer. It is not a security hash.
- * A mapped ID needs only a stable, well spread start value. The server checks every event.
- */
+/** Two 32-bit words from a string: the public domain "cyrb128" mixer, not a security hash. */
 function mix(text: string): readonly [number, number] {
   let h1 = 1779033703;
   let h2 = 3144134277;
@@ -145,17 +122,13 @@ function mix(text: string): readonly [number, number] {
 
 /**
  * Maps old IDs to new IDs of a new group:
- *
- * - Deterministic: the same IDs and new group ID give the same map, so a retry after a lost answer
- *   sends the same event IDs, and the server treats them as duplicates.
- * - Order keeping: core breaks ties of `allocate` by the lowest member ID (D10), so a changed order
- *   could change a base amount that the server checks again.
- * - Still UUIDv7: only the last 60 bits change. IDs with one prefix get a hashed start value plus
- *   their rank, which keeps their order and keeps them apart.
- * - Fixed IDs keep their value. The old group ID maps to the new one.
- *
- * `salt` (default: the new group ID) goes into the hash. A restore into a group that exists
- * passes its batch ID, so a second restore of the same file gets IDs of its own.
+ * - Deterministic, so a retry after a lost answer sends the same event IDs (server duplicates).
+ * - Order keeping: `allocate` breaks ties by the lowest member ID (D10), and the server checks
+ *   base amounts again.
+ * - Still UUIDv7: IDs with one prefix get a hashed start value plus their rank in the last 60 bits.
+ * - Seed categories keep their ID; the old group ID maps to the new one.
+ * `salt` (default the new group ID) goes into the hash; a restore into a group passes its batch
+ * ID, so a second restore of the same file gets IDs of its own.
  */
 export function buildIdMap(
   oldIds: Iterable<string>,

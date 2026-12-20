@@ -68,7 +68,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  margin: 3px 2px 0 0;
+  margin: 3px var(--space-0-5) 0 0;
   border-right: 1.5px solid;
   border-bottom: 1.5px solid;
   content: '';

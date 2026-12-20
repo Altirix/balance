@@ -103,7 +103,6 @@ export function lensOf(
 }
 
 interface MagnifierProps {
-  /** Size of the picture in its own units. */
   width: number;
   height: number;
   /** The part of the picture shown, for a viewer that pans and zooms. Default: all of it. */
@@ -115,7 +114,6 @@ interface MagnifierProps {
   lines?: readonly MagnifierBox[];
   /** Drawn over the picture and not magnified, such as clickable line outlines. */
   overlay?: ReactNode;
-  /** The picture, as SVG content. */
   children: ReactNode;
 }
 

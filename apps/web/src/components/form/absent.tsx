@@ -1,17 +1,27 @@
-import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 
 /**
- * The red line under a name: "Left 5 Jun" (a screen reader also hears ", before this date") or
- * "Not in the group on this date".
+ * A name in the split or payer rows, with the red line of someone not in the group on the date:
+ * "Left 5 Jun" (a screen reader also hears ", before this date") or "Not in the group on this date".
  */
-export function absentLine(left: string | null): ReactNode {
+export function AbsentWho(props: {
+  name: string;
+  id: string;
+  absent: ReadonlyMap<string, string | null>;
+}) {
   const s = t.sheets.split;
-  if (left === null) return s.notInGroup;
+  const left = props.absent.get(props.id) ?? null;
   return (
-    <>
-      {s.leftOn(left)}
-      <span className="sr-only">{s.leftBefore}</span>
-    </>
+    <span className="split-line__who">
+      <span className="split-line__name">{props.name}</span>
+      {!props.absent.has(props.id) ? null : left === null ? (
+        <span className="split-line__left">{s.notInGroup}</span>
+      ) : (
+        <span className="split-line__left">
+          {s.leftOn(left)}
+          <span className="sr-only">{s.leftBefore}</span>
+        </span>
+      )}
+    </span>
   );
 }

@@ -7,19 +7,19 @@ import {
   loadPartsManifest,
   propsOf,
   usesOf,
-} from '../src/design-review/parts-page.js';
+} from '../src/design-review/parts.js';
 
 const config = loadReviewConfig().parts;
 
 describe('Shared parts page', () => {
   it('matches docs/design/parts.json, the component sources and the part pictures', () => {
-    const page = readFileSync(fromRoot(config.page), 'utf8');
+    const page = readFileSync(config.page, 'utf8');
     // On failure: pnpm design:parts --page-only (or pnpm design:parts for new pictures).
     expect(page).toBe(expectedPartsPage(config));
   });
 
   it('links only pictures that exist', () => {
-    const pagePath = fromRoot(config.page);
+    const pagePath = config.page;
     const links = [...readFileSync(pagePath, 'utf8').matchAll(/<img src="([^"]+)"/g)].map(
       (m) => m[1] ?? '',
     );
@@ -38,7 +38,7 @@ describe('Shared parts page', () => {
       ),
     );
     expect(missing).toEqual([]);
-    const dir = fromRoot(config.picturesDir);
+    const dir = config.picturesDir;
     expect(
       readdirSync(dir).reduce((sum, f) => sum + statSync(join(dir, f)).size, 0),
     ).toBeLessThanOrEqual(config.maxBytes);

@@ -5,13 +5,10 @@ import {
   type PdfTextItem,
 } from '@balance/receipt-reader';
 
-/*
- * The printed lines of a PDF page, for the magnifier of the Photos sheet and the full-screen view:
- * a lens over a line widens to show all of it. Read from the page's own text layer (no OCR), so a
- * scanned page has none. Loaded with pdf.js, apart from the start page.
- */
+// The printed lines of a PDF page from its text layer (no OCR), for the magnifier: a lens over a
+// line widens to show all of it. Loaded with pdf.js, apart from the start page.
 
-/** A box on the page, as shares (0 to 1) of the drawn page's width and height. */
+/** A box as shares (0 to 1) of the drawn page's width and height. */
 export interface PageLine {
   readonly x: number;
   readonly y: number;
@@ -19,12 +16,12 @@ export interface PageLine {
   readonly h: number;
 }
 
-/** Boxes that overlap by at least this share of the shorter one's height are on one line. */
+/** Boxes that overlap by this share of the shorter one's height are on one line. */
 const SAME_ROW = 0.5;
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
-/** The cells of one printed line (columns of a bill: label, dates, amount) joined into one box. */
+/** The cells of one printed line (a bill's columns) joined into one box. */
 export function wholeLines(boxes: readonly Box[]): Box[] {
   const rows: Box[] = [];
   for (const box of [...boxes].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)) {

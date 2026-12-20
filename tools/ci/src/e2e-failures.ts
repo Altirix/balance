@@ -5,6 +5,8 @@
  * Playwright are here.
  */
 
+import { hasShape, isText, isTexts } from './config.js';
+
 /** Starts the log line: `E2E_FAILURES [ ... ]`. */
 export const E2E_FAILURES_MARK = 'E2E_FAILURES';
 
@@ -69,28 +71,8 @@ export function failedSteps(steps: readonly StepLike[]): { steps: string[]; erro
   return { steps: [...named].sort(), errors: [...loose].sort() };
 }
 
-/** Whether `value` has `key`, so `value[key]` can be read and checked. */
-export function has<K extends string>(value: unknown, key: K): value is Record<K, unknown> {
-  return typeof value === 'object' && value !== null && key in value;
-}
-
-const isTexts = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
-
-function isE2eFailure(value: unknown): value is E2eFailure {
-  return (
-    has(value, 'project') &&
-    has(value, 'file') &&
-    has(value, 'title') &&
-    has(value, 'steps') &&
-    has(value, 'errors') &&
-    typeof value.project === 'string' &&
-    typeof value.file === 'string' &&
-    typeof value.title === 'string' &&
-    isTexts(value.steps) &&
-    isTexts(value.errors)
-  );
-}
+const FAILURE = { project: isText, file: isText, title: isText, steps: isTexts, errors: isTexts };
+const isFailure = (value: unknown): value is E2eFailure => hasShape(value, FAILURE);
 
 /** The failures a job log printed, or undefined when the log has no report line. */
 export function readE2eFailures(log: string): E2eFailure[] | undefined {
@@ -99,7 +81,7 @@ export function readE2eFailures(log: string): E2eFailure[] | undefined {
     const at = line.indexOf(`${E2E_FAILURES_MARK} [`);
     if (at === -1) continue;
     const listed: unknown = JSON.parse(line.slice(at + E2E_FAILURES_MARK.length));
-    if (!Array.isArray(listed) || !listed.every(isE2eFailure))
+    if (!Array.isArray(listed) || !listed.every(isFailure))
       throw new Error(`An ${E2E_FAILURES_MARK} line that is not a list of failures: ${line}`);
     found = [...(found ?? []), ...listed];
   }

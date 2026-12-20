@@ -13,17 +13,15 @@ import { countWaiting } from '../../sync/outbox';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';
 
 /**
- * An import that has been started and is not finished. It lives in `meta`, so a reload finds it.
- * The batch events sit in the outbox. `commit` is the last event of the batch: it is made when the
- * import starts, so its ID stays the same, but it goes to the outbox only after every other event
- * of the batch is on the server, so a batch never shows as done before its commit is accepted.
+ * An unfinished import, kept in `meta` so a reload finds it; the batch waits in the outbox. The
+ * commit event is made at the start, so its ID stays the same, but is queued only once every other
+ * event is on the server, so a batch never shows as done before its commit is accepted.
  */
 export interface ImportJob {
   readonly groupId: string;
   readonly batchId: string;
-  /** IDs of the batch events other than the commit event, in push order. */
+  /** The batch events other than the commit, in push order. */
   readonly eventIds: readonly string[];
-  /** The `import.committed` event. */
   readonly commit: ClientEvent;
   /** Counts for the done screen. */
   readonly expenses: number;
@@ -37,7 +35,7 @@ export async function saveJob(job: ImportJob, db: BalanceDb = getDb()): Promise<
   await db.meta.put({ key: keyOf(job.groupId), value: job });
 }
 
-/** The unfinished job of a group, or null. A stored value that is not a job is ignored. */
+/** The unfinished job of a group; a stored value that is not a job is ignored. */
 export async function loadJob(groupId: string, db: BalanceDb = getDb()): Promise<ImportJob | null> {
   const value = (await db.meta.get(keyOf(groupId)))?.value;
   if (!isRecord(value)) return null;
@@ -88,7 +86,6 @@ export function planTooLarge(
   return countedPlanBytes(plan) > limit;
 }
 
-/** What the pre-check found: events the group holds or will hold, the import, and the limits. */
 export type ImportCapacity = Awaited<ReturnType<typeof checkImportCapacity>>;
 
 /** The server head of the group, or null without an answer (offline, an error, a gone group). */
@@ -103,11 +100,9 @@ async function serverHead(db: BalanceDb, groupId: string): Promise<number | null
 }
 
 /**
- * Checks before the first push that the import fits in the event quota of the group (04 Algorithms
- * 10.10) and that `planBytes` is under the batch byte cap. The client cannot read the quota, so the
- * defaults of the server are the limits. Hidden events of other batches count, as the server
- * counts them. Without an answer from the server the last pulled seq of this device stands in for
- * the head, which can only be lower.
+ * Checks before the first push that the import fits the group's event quota (04 Algorithms 10.10)
+ * and the batch byte cap, at the server defaults since the client cannot read the quota. Without
+ * an answer the last pulled seq stands in for the head, which can only be lower.
  */
 export async function checkImportCapacity(
   groupId: string,
@@ -116,7 +111,6 @@ export async function checkImportCapacity(
   planBytes = 0,
 ) {
   const head = (await serverHead(db, groupId)) ?? (await db.groups.get(groupId))?.cursor_seq ?? 0;
-  // Events of the group on the server, plus events of this device that still wait to be sent.
   const used = head + (await countWaiting(groupId, db));
   const tooLarge = planBytes > DEFAULT_MAX_BATCH_BYTES;
   return {
@@ -125,7 +119,6 @@ export async function checkImportCapacity(
     bytes: planBytes,
     byteLimit: DEFAULT_MAX_BATCH_BYTES,
     used,
-    /** Events the import adds, the commit event included. */
     adding: planEvents,
     limit: MAX_EXPORT_EVENTS,
   };

@@ -47,11 +47,8 @@ function add(counts: Counts, rule: string, file: string, n: number): void {
   counts.set(rule, byFile);
 }
 
-function total(counts: Counts, rule: string): number {
-  let sum = 0;
-  for (const n of counts.get(rule)?.values() ?? []) sum += n;
-  return sum;
-}
+const total = (counts: Counts, rule: string) =>
+  [...(counts.get(rule)?.values() ?? [])].reduce((sum, n) => sum + n, 0);
 
 /** The suppressed hits of eslint-suppressions.json: `{ file: { rule: { count } } }`. */
 export function countSuppressions(json: unknown, into: Counts = new Map()): Counts {
@@ -83,16 +80,17 @@ export function rulesOfComment(body: string): string[] {
     .filter((rule) => rule !== '');
 }
 
-function scriptKind(file: string): ts.ScriptKind {
-  if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
-  if (file.endsWith('.jsx')) return ts.ScriptKind.JSX;
-  if (/\.[cm]?js$/.test(file)) return ts.ScriptKind.JS;
-  return ts.ScriptKind.TS;
-}
+const scriptKind = (file: string) =>
+  file.endsWith('.tsx')
+    ? ts.ScriptKind.TSX
+    : file.endsWith('.jsx')
+      ? ts.ScriptKind.JSX
+      : /\.[cm]?js$/.test(file)
+        ? ts.ScriptKind.JS
+        : ts.ScriptKind.TS;
 
-function isJsDoc(node: ts.Node): boolean {
-  return node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode;
-}
+const isJsDoc = (node: ts.Node) =>
+  node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode;
 
 /**
  * The rules each inline disable comment of a file names, one entry per rule per comment.
@@ -203,9 +201,8 @@ export function compareCounts(
   return { increases, decreases };
 }
 
-function totals(counts: Counts): Record<string, number> {
-  return Object.fromEntries([...counts.keys()].sort().map((rule) => [rule, total(counts, rule)]));
-}
+const totals = (counts: Counts): Record<string, number> =>
+  Object.fromEntries([...counts.keys()].sort().map((rule) => [rule, total(counts, rule)]));
 
 const HOW_TO_FIX =
   'Fix the code so the rule passes. Never add to eslint-suppressions.json (no --suppress-all or ' +
@@ -214,9 +211,8 @@ const HOW_TO_FIX =
   'suppression of the same rule removed elsewhere. The suppressed hits of a file are its entries in ' +
   'eslint-suppressions.json';
 
-function grandTotal(counts: Record<string, number>): number {
-  return Object.values(counts).reduce((sum, n) => sum + n, 0);
-}
+const grandTotal = (counts: Record<string, number>) =>
+  Object.values(counts).reduce((sum, n) => sum + n, 0);
 
 export function lintRatchet(git: Git, base: Base, baseline: Baseline): Report {
   const report = newReport('Lint ratchet (rule 1)');
@@ -253,6 +249,4 @@ export function lintRatchet(git: Git, base: Base, baseline: Baseline): Report {
 }
 
 /** The current per-rule totals, for `pnpm rules:baseline`. */
-export function lintTotals(git: Git): Record<string, number> {
-  return totals(countLint(git, null));
-}
+export const lintTotals = (git: Git) => totals(countLint(git, null));

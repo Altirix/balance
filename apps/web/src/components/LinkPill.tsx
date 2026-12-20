@@ -2,7 +2,6 @@ import { useId, useRef, useState } from 'react';
 import { CopyIcon } from './icons';
 
 interface LinkPillProps {
-  /** The link to show and copy. */
   link: string;
   /** Visible label above the pill, such as "Group link". */
   label: string;

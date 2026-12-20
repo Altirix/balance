@@ -20,7 +20,6 @@
   font: inherit;
   font-size: var(--text-label);
   font-weight: 500;
-  cursor: pointer;
 }
 
 .cat-chip > span {
@@ -37,9 +36,4 @@
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-on-primary);
-}
-
-.cat-chip:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
 }

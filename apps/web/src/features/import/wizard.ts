@@ -21,21 +21,20 @@ export interface LoadedFile {
   readonly source: SourceId;
 }
 
-/** State of the wizard. The plan is not here: it comes from the worker for each change. */
+/** State of the wizard; the plan comes from the worker for each change. */
 export interface WizardState {
   readonly step: WizardStep;
   readonly loaded: LoadedFile | null;
-  /** One choice for each member column of the file. */
+  /** One choice for each member of the file. */
   readonly mapping: readonly MemberMapping[];
-  /** Currencies that need a rate typed by the member, in code order. */
+  /** Currencies that need a typed rate, and all those other than the group's, in code order. */
   readonly needed: readonly string[];
-  /** Currencies of the file other than the group currency, in code order. */
   readonly foreign: readonly string[];
   /** Settle Up: use the rates in the file where they are valid. */
   readonly useFileRates: boolean;
   /** Rate text of each needed currency, as typed. */
   readonly rates: Readonly<Record<string, string>>;
-  /** Choices of the "Repeat bills" step, by series key. Series not here keep what was found. */
+  /** "Repeat bills" choices by series key. */
   readonly repeats: Readonly<Record<string, RepeatChoice>>;
 }
 
@@ -60,7 +59,6 @@ type WizardAction =
   | { readonly type: 'back' }
   | { readonly type: 'reset' };
 
-/** The wizard before a file is chosen. */
 export const START: WizardState = {
   step: 'file',
   loaded: null,
@@ -91,16 +89,12 @@ type StepFacts = Pick<WizardState, 'step' | 'needed'> & Partial<WizardState>;
 
 const stepsOf = (state: StepFacts) => stepsFor(state.needed, ratesAreOptional(state));
 
-/**
- * 1-based number of the step, and how many steps there are. The file is chosen on Your data or
- * dropped on the app, so the count starts at the members (the file step is 0).
- */
+/** 1-based step number and count; the file is chosen before, so the members step is 1. */
 export function stepNumber(state: StepFacts): { n: number; total: number } {
   const steps: readonly WizardStep[] = stepsOf(state).filter((step) => step !== 'file');
   return { n: steps.indexOf(state.step) + 1, total: steps.length };
 }
 
-/** The step `offset` away from this one, or this one at either end. */
 function moveStep(state: WizardState, offset: 1 | -1): WizardState {
   const steps = stepsOf(state);
   const step = steps[steps.indexOf(state.step) + offset];
@@ -141,7 +135,7 @@ export function reducer(state: WizardState, action: WizardAction): WizardState {
   }
 }
 
-/** True when a column has no amount in any row or total, so it can be left out. */
+/** True when a member has no amount in any row or total, so it can be left out. */
 export function columnIsEmpty(file: ImportFile, index: number, source?: SourceId): boolean {
   return sourceFor(source ?? ('totals' in file ? 'splitwise' : 'settleup')).columnIsEmpty(
     file,
@@ -158,7 +152,6 @@ export function duplicateColumns(mapping: readonly MemberMapping[]): ReadonlySet
   return new Set([...columns.values()].filter((list) => list.length > 1).flat());
 }
 
-/** Why the member step cannot go on, or null. */
 export function membersProblem(
   file: ImportFile,
   mapping: readonly MemberMapping[],
@@ -183,24 +176,20 @@ export function canLeaveRates(state: WizardState, baseCurrency: string): boolean
   return usableRates(state.needed, state.rates, baseCurrency) !== null;
 }
 
-/** Number of rows in each currency, for the rate step. */
 export function rowsByCurrency(file: ImportFile): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const row of file.rows) counts.set(row.currency, (counts.get(row.currency) ?? 0) + 1);
   return counts;
 }
 
-/** What the rate step knows about the text of one currency. */
 type RateCheck =
   | { readonly status: 'empty' }
   | { readonly status: 'ok'; readonly rate: string }
   | { readonly status: 'invalid'; readonly code: string };
 
 /**
- * Checks the typed rate of one currency like the own-rate field of an expense: the text is cleaned
- * like that field does, and core `parseRate` judges it. The rate cache is not read, because an
- * import has no provider rate for past dates (04 Algorithms section 10.5), so the date and the
- * table only fill the call.
+ * Checks a typed rate like the own-rate field of an expense. No provider rate is read, since an
+ * import has none for past dates (04 Algorithms 10.5): the date and table only fill the call.
  */
 export function checkRate(text: string, currency: string, baseCurrency: string): RateCheck {
   const manual = rateTextForCore(text);
@@ -232,12 +221,10 @@ export function usableRates(
   return out;
 }
 
-/** The choices of the "Repeat bills" step for the plan. */
 export function repeatChoices(state: Pick<WizardState, 'repeats'>): RepeatChoice[] {
   return Object.values(state.repeats);
 }
 
-/** Members of the group for the mapping step, by name. */
 export function existingMembersOf(state: ProjectionState): ExistingMember[] {
   return Object.values(state.members)
     .map((record) => ({ id: record.id, name: record.data.name, archived: record.archived }))

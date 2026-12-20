@@ -2,10 +2,8 @@ import { Link } from '../../app/router';
 import { t } from '../../i18n';
 import { StepHeading } from './StepHeading';
 
-/** Route of the activity log, where a batch is undone. */
 const ACTIVITY_PATH = '/activity';
 
-/** Route of the group balances. */
 const BALANCES_PATH = '/group';
 
 const s = t.splitwise.done;

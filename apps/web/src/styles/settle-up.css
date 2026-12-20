@@ -4,9 +4,6 @@
 .settle-after__transfers,
 .settle-photos {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .settle-after,
 .settled-last,
@@ -70,13 +67,10 @@
   flex: none;
   height: 32px;
   padding: 0 var(--space-3);
-  border: 0;
   border-radius: var(--radius-lg);
-  background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  cursor: pointer;
 }
 .settle__position:hover {
   background: var(--color-sunken);
@@ -112,14 +106,12 @@
 }
 .settle__arrow::after {
   font-family: var(--font-mono);
-  font-size: var(--text-body);
   line-height: var(--leading-none);
   content: '→';
 }
 .settle h2.settle__pays,
 .settle h2.settle__pair {
   color: var(--color-text);
-  font-family: var(--font-mono);
   font-size: var(--text-title);
   font-weight: 500;
 }
@@ -145,12 +137,9 @@
 }
 .settle__pay-all {
   padding: 0;
-  border: 0;
-  background: none;
   color: var(--color-accent-text);
   font: inherit;
   text-decoration: underline;
-  cursor: pointer;
 }
 /* More than owed: an amber pill under the amount (board SettleUpOver). */
 .settle__over {
@@ -167,7 +156,6 @@
 .settle__sheet-pair {
   font-family: var(--font-mono);
 }
-/* After this payment */
 .settle-after {
   padding: var(--space-4);
 }
@@ -175,7 +163,6 @@
 .settle h2.settled-last__title {
   margin: 0 0 var(--space-2);
   color: var(--color-accent-text);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
 }
@@ -184,7 +171,6 @@
   align-items: baseline;
   gap: var(--space-3);
   padding: var(--space-2) 0;
-  font-size: var(--text-body);
 }
 .settle-after__name {
   flex: 1;
@@ -299,10 +285,7 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 0;
-  background: none;
   color: var(--color-text-muted);
-  cursor: pointer;
 }
 .settle-photos__remove .icon {
   width: 16px;
@@ -396,7 +379,6 @@
   transform: translateY(-50%);
 }
 
-/* Pay. */
 .settle__actions {
   display: grid;
   gap: var(--space-2);

@@ -8,7 +8,6 @@ import { TabBack } from './TabBack';
 import { InPanel, ScreenBar } from './HeaderSlot';
 
 interface PageHeaderProps {
-  /** The screen title. Drawn as the page's h1. */
   title: ReactNode;
   /** Id of the h1, for `aria-labelledby` on the screen section. Default `screen-title`. */
   titleId?: string;

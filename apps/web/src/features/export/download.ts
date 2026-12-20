@@ -1,4 +1,3 @@
-/** Longest name part of a download file name, in characters. */
 const FILE_NAME_MAX_LENGTH = 60;
 
 /** Milliseconds before the object URL of a download is revoked, so the browser can start it. */
@@ -15,11 +14,7 @@ type Extension = keyof typeof MIME_TYPES;
 
 const isExtension = (value: string): value is Extension => Object.hasOwn(MIME_TYPES, value);
 
-/**
- * Safe file name part from a group name: lower-case letters and digits, joined by single dashes.
- * Accents go through NFKD, so "Café" gives "cafe". No path part, dot, or control character stays.
- * `balance` when nothing is left.
- */
+/** Safe file name part: lower-case letters and digits ("Café" gives "cafe"), else `balance`. */
 export function fileNamePart(name: string): string {
   const slug = name
     .normalize('NFKD')
@@ -43,25 +38,10 @@ export function exportFileName(
 }
 
 /**
- * Hands a text file to the browser through a Blob, an object URL, and a hidden link that is
- * clicked once. The type comes from the extension of `fileName`. The URL is revoked after a short
- * delay, so the file is not kept in memory. Nothing is sent over the network.
+ * Hands a file to the browser through a Blob, an object URL and a hidden link clicked once, typed
+ * by the extension of `fileName`. The URL is revoked soon after. Nothing is sent over the network.
  */
-export function downloadText(text: string, fileName: string): void {
-  downloadPart(text, fileName);
-}
-
-/** Hands a binary file (a backup zip) to the browser, the same way as `downloadText`. */
-export function downloadBytes(bytes: Uint8Array<ArrayBuffer>, fileName: string): void {
-  downloadPart(bytes, fileName);
-}
-
-/** Hands a file kept on this device (a bill PDF) to the browser, the same way as `downloadText`. */
-export function downloadBlob(blob: Blob, fileName: string): void {
-  downloadPart(blob, fileName);
-}
-
-function downloadPart(part: BlobPart, fileName: string): void {
+export function downloadFile(part: BlobPart, fileName: string): void {
   const extension = fileName.slice(fileName.lastIndexOf('.') + 1);
   const type = isExtension(extension) ? MIME_TYPES[extension] : '';
   const url = URL.createObjectURL(new Blob([part], { type }));
@@ -75,3 +55,6 @@ function downloadPart(part: BlobPart, fileName: string): void {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
+
+/** The names other areas call it by: a text export, a bill PDF kept on this device. */
+export { downloadFile as downloadText, downloadFile as downloadBlob };

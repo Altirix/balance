@@ -20,7 +20,6 @@ const STACK = 3;
 export interface PersonChip {
   id: string;
   name: string;
-  /** Their place in join order. */
   tone: number;
   /** "Split with you N times". */
   count: number;
@@ -42,7 +41,6 @@ export function personChips(
 }
 
 interface AddChipsProps {
-  /** The people who can be added, in the order offered. */
   people: readonly PersonChip[];
   /** Members in the group, for "All N members…". */
   everyone: number;

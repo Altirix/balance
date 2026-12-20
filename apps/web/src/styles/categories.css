@@ -127,7 +127,6 @@
 }
 
 .budget-sheet__field {
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   height: 50px;
@@ -177,7 +176,6 @@
   border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
 }
 
 .budget-sheet__remove {
@@ -189,7 +187,6 @@
 
 .budget-sheet__save {
   flex: 1;
-  border: 0;
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
@@ -209,7 +206,6 @@
   background: var(--color-chip-error-bg);
   color: var(--color-conflict-text);
   font-size: var(--text-label);
-  line-height: var(--leading-body);
 }
 
 /* Deleted rows (gap 103, board CategoriesDeleted): faded text, the tile keeps its colour. */
@@ -228,7 +224,6 @@
   font: inherit;
   font-size: var(--text-label);
   font-weight: 600;
-  cursor: pointer;
 }
 
 /* The category editor (boards CategoryEdit, CategoryNew). */
@@ -239,7 +234,7 @@
 }
 
 .cat-editor__label {
-  margin: 16px var(--space-2) 6px;
+  margin: var(--space-4) var(--space-2) 6px;
   font-size: var(--text-sm);
   font-weight: 500;
 }
@@ -260,12 +255,8 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  border: 0;
-  background: transparent;
-  color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .cat-editor__pick {

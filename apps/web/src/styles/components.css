@@ -1,4 +1,3 @@
-/* Layout */
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -36,7 +35,6 @@
   top: 0;
   z-index: 10;
   padding: calc(env(safe-area-inset-top) + var(--size-header-gap)) var(--size-header-gap) 0;
-  color: var(--color-text);
   pointer-events: none;
 }
 
@@ -53,7 +51,6 @@
   border: 1px solid var(--color-border);
   border-radius: calc(var(--size-header) / 2);
   background: var(--color-header-bg);
-  color: var(--color-on-header);
   pointer-events: auto;
 }
 
@@ -138,9 +135,6 @@ a.app-brand:hover {
 .bottom-nav__list {
   display: flex;
   gap: var(--space-0-5);
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 
 .bottom-nav__item {
@@ -157,10 +151,9 @@ a.app-brand:hover {
   gap: var(--space-1);
   min-height: calc(var(--size-nav) - 14px);
   min-width: 0;
-  padding: var(--space-1) 2px;
+  padding: var(--space-1) var(--space-0-5);
   border-radius: calc(var(--size-nav) / 2 - 7px);
   color: var(--color-text-muted);
-  font-family: var(--font-sans);
   font-size: var(--text-2xs);
   font-weight: 500;
   line-height: var(--leading-tight);
@@ -507,13 +500,10 @@ a.app-brand:hover {
 }
 
 .more__row--button {
+  font: inherit;
   /* The row's negative margins reach the card's edges; the width has to grow by them too. */
   width: calc(100% + 2 * var(--space-2));
-  border: 0;
-  background: none;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
 .more__row--disabled,
@@ -679,12 +669,9 @@ a.more__row--danger[aria-current='true'] {
 .sync-pill--dark {
   min-height: var(--size-touch);
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
   font: inherit;
-  cursor: pointer;
 }
 
 .sync-pill__body {
@@ -922,7 +909,6 @@ a.more__row--danger[aria-current='true'] {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: var(--leading-body);
 }
 
 .empty-state > .button {
@@ -965,9 +951,7 @@ a.more__row--danger[aria-current='true'] {
 
 .status-page__title {
   margin: 18px 0 0;
-  font-family: var(--font-mono);
   font-size: 1.75rem;
-  font-weight: 400;
   line-height: 1.15;
 }
 
@@ -1014,7 +998,6 @@ a.more__row--danger[aria-current='true'] {
   padding-top: var(--space-3);
 }
 
-/* Screen shown when the app fails to draw. */
 .crash {
   display: flex;
   flex-direction: column;
@@ -1076,7 +1059,6 @@ details[open] > summary::after {
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--color-text-muted);
 }
 
 /* A day head in a dated list (Expenses, Activity): the date in accent text, in Maple Mono capitals,

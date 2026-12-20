@@ -41,6 +41,7 @@ import { t } from '../../i18n';
 import { useOwned, useView } from '../../state/store';
 import { HowSheet } from '../import/HowSheet';
 import { FieldError } from '../../components/Notice';
+import { Hint } from './BackupParts';
 import '../../styles/export.css';
 
 const s = t.exportData.screen;
@@ -78,11 +79,7 @@ export function Export() {
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
       <PageHeader title={t.common.yourData} backTo="/more" />
-      {view.failed ? (
-        <p role="alert" className="field__error">
-          {s.failed}
-        </p>
-      ) : null}
+      <FieldError>{view.failed && s.failed}</FieldError>
       <BackupRows {...part} waiting={facts.waiting} />
       <ImportRows data={data} how={view.how} unfinished={facts.unfinished} />
       <CsvRows {...part} />
@@ -91,7 +88,6 @@ export function Export() {
   );
 }
 
-/** File name of a download of this group today. */
 function fileName(
   ctx: ExpenseScreenContext,
   today: string,
@@ -152,17 +148,15 @@ function BackupRows({ ctx, data, view, today, waiting }: PartProps & { waiting: 
           )}
         </li>
       </RowGroup>
-      {zip?.name === 'working' && zip.total > 0 ? (
-        <p role="status" className="field__hint">
-          {s.zipWorking(zip.done, zip.total)}
-        </p>
-      ) : null}
+      <Hint status>
+        {zip?.name === 'working' && zip.total > 0 && s.zipWorking(zip.done, zip.total)}
+      </Hint>
       {zip?.name === 'done' && zip.missing > 0 ? (
         <p role="status" className="notice notice--info">
           {s.zipMissing(zip.missing)}
         </p>
       ) : null}
-      {waiting > 0 ? <p className="field__hint">{s.jsonWaiting(waiting)}</p> : null}
+      <Hint>{waiting > 0 && s.jsonWaiting(waiting)}</Hint>
     </>
   );
 }
@@ -218,7 +212,6 @@ function ImportRows({ data, how, unfinished }: ImportRowsProps) {
   );
 }
 
-/** The CSV downloads, one row each. */
 function CsvRows({ ctx, data, today }: PartProps) {
   const csv = [
     {
@@ -258,7 +251,6 @@ function CsvRows({ ctx, data, today }: PartProps) {
   );
 }
 
-/** The summary for print, with its period. */
 function PrintRows({ data, view, today }: PartProps) {
   const { key, custom } = view;
   const range = rangeFor(key, today, custom);

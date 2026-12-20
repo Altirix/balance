@@ -2,11 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from '../../app/router';
 import { ChevronRightIcon } from '../../components/icons';
 
-/*
- * The parts of the category pages (gap 97, boards Categories, CategoryDetail): an eyebrow, a
- * white card of rows, and a row with a lead, a name, a mono meta line and a chevron when it opens
- * something.
- */
+// The parts of the category pages (gap 97): a white card of rows, each with a lead, a name, a mono
+// meta line, and a chevron when it opens a page (`to`) or a sheet (`onClick`).
 
 export function RowCard({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
   return (
@@ -20,53 +17,37 @@ interface RowProps {
   lead?: ReactNode;
   name: string;
   meta: string | null;
+  to?: string;
+  onClick?: () => void;
 }
 
-function RowText({ name, meta }: RowProps) {
-  return (
-    <span className="cat-page__text">
-      <span className="cat-page__name">{name}</span>
-      {meta === null ? null : <span className="cat-page__meta">{meta}</span>}
-    </span>
+export function CatRow({ lead, name, meta, to, onClick }: RowProps) {
+  const body = (
+    <>
+      {lead}
+      <span className="cat-page__text">
+        <span className="cat-page__name">{name}</span>
+        {meta === null ? null : <span className="cat-page__meta">{meta}</span>}
+      </span>
+      {to === undefined && onClick === undefined ? null : (
+        <ChevronRightIcon className="cat-page__chevron" />
+      )}
+    </>
   );
-}
-
-const chevron = <ChevronRightIcon className="cat-page__chevron" />;
-
-/** A row that opens a page. */
-export function LinkRow({ to, ...row }: RowProps & { to: string }) {
+  const className = 'cat-page__row cat-page__row--link';
   return (
     <li>
-      <Link to={to} className="cat-page__row cat-page__row--link">
-        {row.lead}
-        <RowText {...row} />
-        {chevron}
-      </Link>
-    </li>
-  );
-}
-
-/** A row that opens a sheet. */
-export function ButtonRow({ onClick, ...row }: RowProps & { onClick: () => void }) {
-  return (
-    <li>
-      <button type="button" className="cat-page__row cat-page__row--link" onClick={onClick}>
-        {row.lead}
-        <RowText {...row} />
-        {chevron}
-      </button>
-    </li>
-  );
-}
-
-/** A row that opens nothing (a built-in sub-category). */
-export function PlainRow(row: RowProps) {
-  return (
-    <li>
-      <p className="cat-page__row">
-        {row.lead}
-        <RowText {...row} />
-      </p>
+      {to !== undefined ? (
+        <Link to={to} className={className}>
+          {body}
+        </Link>
+      ) : onClick !== undefined ? (
+        <button type="button" className={className} onClick={onClick}>
+          {body}
+        </button>
+      ) : (
+        <p className="cat-page__row">{body}</p>
+      )}
     </li>
   );
 }

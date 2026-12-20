@@ -10,18 +10,16 @@ import {
   type WorkerWork,
 } from './source';
 
-/** Parse and plan, wherever they run. */
+/** Parse and plan, wherever they run. `parse` copies the bytes; `dispose` ends the runner. */
 export interface ImportRunner {
-  /** Reads the file bytes. The bytes are copied out of the caller; the caller keeps its own. */
   parse(bytes: Uint8Array, source?: SourceId): Promise<ParseOutput>;
   plan(file: ImportFile, input: PlanInput): Promise<ImportPlan>;
-  /** Stops the worker. A runner is not used after this. */
   dispose(): void;
 }
 
 /**
- * A runner for this page: a module worker when the browser has one and it works, else the page
- * itself after one turn, so the page can paint a "working" message before heavy work starts.
+ * A module worker when the browser has one that works, else the page itself after one turn, so
+ * it can paint a "working" message before heavy work starts.
  */
 export function createImportRunner(): ImportRunner {
   let worker: Worker | null = null;
@@ -54,7 +52,7 @@ export function createImportRunner(): ImportRunner {
     return worker;
   }
 
-  /** `make` builds the work again for the fallback, because the worker takes over the bytes. */
+  /** `make` builds the work again for the fallback, as the worker takes over the bytes. */
   async function run(make: () => WorkerWork): Promise<WorkerResponse> {
     const target = start();
     if (target !== null) {

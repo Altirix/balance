@@ -10,11 +10,9 @@
   background: var(--color-surface);
 }
 
-/* Each read line: a thin outline, a tap opens its item. */
 .receipt-pane__line {
   fill: transparent;
   stroke: var(--color-border-strong);
-  stroke-width: 1;
   vector-effect: non-scaling-stroke;
   cursor: pointer;
 }
@@ -34,7 +32,6 @@
   stroke-width: 3;
 }
 
-/* Its other places: dashed. */
 .receipt-pane__line--place {
   fill: color-mix(in oklab, var(--color-primary) 6%, transparent);
   stroke: var(--color-accent-strong);

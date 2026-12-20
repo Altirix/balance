@@ -2,42 +2,20 @@ import { at } from '../lookup';
 import { allocate } from '../money/allocate';
 
 /**
- * Paid and owed amounts of one Splitwise row, by member column, in minor units of the row
- * currency. For each column `paid[i] - owed[i] == nets[i]`, and `sum(paid) == sum(owed) == amount`.
- * Every non-zero value has the sign of `amount` (no mixed signs, D31).
+ * Paid and owed amounts of a row by member column: `paid[i] - owed[i] == nets[i]` and
+ * `sum(paid) == sum(owed) == amount`, every non-zero value with the sign of `amount` (D31).
+ * `adjusted`: the cost could not hold the nets, so the amount is the sum of the positive nets.
  */
 export interface RebuiltLines {
   readonly kind: 'lines';
-  /** Expense amount. Equals the row cost unless `adjusted`. */
   readonly amount: number;
   readonly paid: readonly number[];
   readonly owed: readonly number[];
-  /** True when the cost could not hold the nets, so the amount is the sum of the positive nets. */
   readonly adjusted: boolean;
 }
 
-/** A transfer between two member columns, for a clean payment row. `amount` is above 0. */
-export interface RebuiltTransfer {
-  readonly kind: 'transfer';
-  /** Column whose net is positive: the member who paid. */
-  readonly from: number;
-  /** Column whose net is negative: the member who got the money. */
-  readonly to: number;
-  readonly amount: number;
-}
-
-/** A row that changes no balance. */
-export interface RebuiltNothing {
-  readonly kind: 'none';
-  readonly reason: 'ZERO_NET' | 'ZERO_COST';
-}
-
-export type RebuiltExpense = RebuiltLines | RebuiltNothing;
-
 /** Tie-break keys for `allocate`: column order (G5 on a fixed key). */
-function columnKey(index: number): string {
-  return `c${String(index).padStart(6, '0')}`;
-}
+const columnKey = (index: number) => `c${String(index).padStart(6, '0')}`;
 
 /**
  * Rebuilds who paid and who owes from one Splitwise row (04 Algorithms section 10.3). Splitwise
@@ -56,7 +34,10 @@ function columnKey(index: number): string {
  * 5. Every value is multiplied by `s`.
  * The nets must sum to 0 (the parser checks this).
  */
-export function rebuildExpense(cost: number, nets: readonly number[]): RebuiltExpense {
+export function rebuildExpense(
+  cost: number,
+  nets: readonly number[],
+): RebuiltLines | { readonly kind: 'none'; readonly reason: 'ZERO_NET' | 'ZERO_COST' } {
   const sign = cost < 0 ? -1 : 1;
   const m = nets.map((n) => sign * n);
   const positive: number[] = [];
@@ -96,12 +77,16 @@ export function rebuildExpense(cost: number, nets: readonly number[]): RebuiltEx
 }
 
 /**
- * A payment row is a transfer when exactly one net is positive, exactly one is negative, and the
- * two are equal in size. Splitwise writes "A paid B" with A's net `+x` and B's net `-x`, and in
- * Balance a settlement from A to B changes A by `+x` and B by `-x` (04 section 5.2). Any other
- * payment row returns null and is imported as an expense.
+ * A payment row is a transfer from the one positive net to the one negative net of the same size:
+ * Splitwise writes "A paid B" as A `+x`, B `-x`, as a settlement A to B changes them (04 section
+ * 5.2). Any other payment row gives null and is imported as an expense.
  */
-export function rebuildTransfer(nets: readonly number[]): RebuiltTransfer | null {
+export function rebuildTransfer(nets: readonly number[]): {
+  readonly kind: 'transfer';
+  readonly from: number;
+  readonly to: number;
+  readonly amount: number;
+} | null {
   let from = -1;
   let to = -1;
   for (let i = 0; i < nets.length; i++) {

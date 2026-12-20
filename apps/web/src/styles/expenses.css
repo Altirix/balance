@@ -1,5 +1,4 @@
-/* Expense screens: list, form, split editor, item assignment, detail. Tokens from tokens.css. */
-/* Money field */
+/* Expense screens: list, form, split editor, item assignment, detail. */
 .money-field {
   position: relative;
   display: flex;
@@ -8,7 +7,6 @@
 
 .money-field__input {
   padding-right: 3.5rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .money-field__input--large {
@@ -34,7 +32,6 @@ select.input {
   opacity: 0.75;
 }
 
-/* Switch */
 .switch {
   display: grid;
   gap: var(--space-1);
@@ -63,7 +60,7 @@ select.input {
   height: 26px;
   border: 2px solid var(--color-text-muted);
   border-radius: var(--radius-pill);
-  background: transparent;
+  transition: background-color var(--motion-quick) var(--ease-out);
 }
 
 .switch__track::after {
@@ -92,7 +89,6 @@ select.input {
   outline-offset: 2px;
 }
 
-/* A switch on the right of a card row. */
 .switch--row {
   position: relative;
   flex: none;
@@ -117,7 +113,6 @@ select.input {
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-sm);
-  cursor: pointer;
 }
 
 .chip:hover {
@@ -176,7 +171,6 @@ select.input {
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 
-/* Cards */
 .card {
   margin: 0;
   padding: var(--space-3) var(--space-4);
@@ -191,9 +185,7 @@ select.input {
 }
 
 .card__rows {
-  list-style: none;
   margin: var(--space-2) 0 0;
-  padding: 0;
   display: grid;
   gap: var(--space-1);
 }
@@ -226,7 +218,7 @@ select.input {
 .badge {
   display: inline-block;
   margin-left: var(--space-2);
-  padding: 2px var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-note-bg);
@@ -264,11 +256,8 @@ select.input {
   background: var(--color-surface);
 }
 
-/* List */
 /* Rows with rules between them, no box. A hovered row is an accent-tint shape. */
 .expense-list {
-  list-style: none;
-  margin: 0;
   padding: 0 0 var(--space-4);
   display: grid;
 }
@@ -487,11 +476,7 @@ a.expense-row:hover {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 0;
   border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
 }
 
 .expense-search__toggle[aria-expanded='true'] {
@@ -571,7 +556,6 @@ a.expense-row:hover {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
-  cursor: pointer;
 }
 
 /* Category and Paid by open a sheet: a small chevron after the words. */
@@ -591,11 +575,9 @@ a.expense-row:hover {
   padding: 0 var(--space-3);
   border: 1px dashed var(--color-token-dashed);
   border-radius: var(--radius-lg);
-  background: transparent;
   color: var(--color-accent-text);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  cursor: pointer;
 }
 
 .search-token--value {
@@ -615,11 +597,7 @@ a.expense-row:hover {
 .search-chip__label {
   height: 32px;
   padding: 0 var(--space-0-5) 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  color: inherit;
   font: inherit;
-  cursor: pointer;
 }
 
 /* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
@@ -653,10 +631,6 @@ a.expense-row:hover {
   width: 24px;
   height: 32px;
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
 }
 
 .search-chip__remove .icon {
@@ -678,10 +652,8 @@ a.expense-row:hover {
 .search-add {
   padding: 0 var(--space-3);
   border: 1px dashed var(--color-token-dashed);
-  background: transparent;
   color: var(--color-accent-text);
   font-weight: 500;
-  cursor: pointer;
 }
 
 .search-offer {
@@ -727,14 +699,12 @@ a.expense-row:hover {
   flex: none;
   height: 30px;
   padding: 0 var(--space-3);
-  border: 0;
   border-radius: var(--radius-lg);
   background: var(--color-primary);
   color: var(--color-on-primary);
   font: inherit;
   font-size: var(--text-label);
   font-weight: 600;
-  cursor: pointer;
 }
 
 .search-offer__close {
@@ -746,10 +716,7 @@ a.expense-row:hover {
   height: 30px;
   margin: 0 -4px 0 -6px;
   padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--color-text-muted);
-  cursor: pointer;
 }
 
 .search-offer__close .icon {
@@ -765,7 +732,6 @@ a.expense-row:hover {
   text-align: center;
 }
 
-/* Day heads (the look is .day-head in components.css). */
 .expense-day__head {
   margin-top: var(--space-4);
 }
@@ -833,7 +799,6 @@ a.expense-row:hover {
 }
 
 .detail-shares__amount {
-  font-family: var(--font-mono);
   font-weight: 700;
 }
 
@@ -853,11 +818,6 @@ a.expense-row:hover {
 
 .confirm p {
   margin: 0;
-}
-
-/* Chips take their press and colour change from styles/motion.css. */
-.switch__track {
-  transition: background-color var(--motion-quick) var(--ease-out);
 }
 
 /* A note at the top of a form, such as what refunds gave back (board EditExpenseRefunded). */
@@ -885,7 +845,8 @@ a.expense-row:hover {
   flex: 1;
 }
 
-.detail-actions .button .icon {
+.detail-actions .button .icon,
+.header-delete .icon {
   width: 18px;
   height: 18px;
 }
@@ -917,9 +878,4 @@ a.expense-row:hover {
 .icon-button.header-delete {
   background: var(--color-chip-error-bg);
   color: var(--color-error);
-}
-
-.header-delete .icon {
-  width: 18px;
-  height: 18px;
 }

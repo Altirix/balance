@@ -17,17 +17,13 @@ import { RatePair } from './RatePair';
 
 interface RateSectionProps {
   id: string;
-  /** Currency of the amount. */
   currency: string;
-  /** Group currency. */
   baseCurrency: string;
   rate: DraftRate;
   /** Total in minor units of `currency`, or null while it is not valid. */
   total: number | null;
-  /** Text of the own rate. */
   manual: string;
   onManual: (text: string) => void;
-  /** True when the person opened the own-rate field. */
   manualOpen: boolean;
   onManualOpen: (open: boolean) => void;
   /** `YYYY-MM-DD` of today in the group time zone, for the short rate date. */

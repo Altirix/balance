@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { chromiumLaunchOptions } from '../src/chromium.js';
-import { driftScore } from '../src/design-drift.js';
+import { driftScore } from '../src/design-review/drift.js';
 
 const cells = { cell: 10, threshold: 16, shift: 1 };
 

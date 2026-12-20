@@ -10,20 +10,17 @@ import { notSaved, useSubmit } from '../../components/useSubmit';
 import '../../styles/filter-sheet.css';
 
 interface BudgetSheetProps {
-  /** True for the group budget. */
+  /** The group budget, or the category `name`'s. */
   group: boolean;
-  /** The category's name; unused for the group budget. */
   name: string;
   currency: string;
   target: BudgetTarget;
   /** This month's spending that counts towards it. */
   spent: number;
-  /** Saved or removed: the sheet closes with this notice. */
   onDone: (notice: string) => void;
   onClose: () => void;
 }
 
-/** The message of an amount that does not parse. */
 function errorOf(reason: string): string {
   const b = t.budget;
   if (reason === 'precision') return b.errorPrecision;
@@ -38,7 +35,7 @@ function showsNote(group: boolean, spent: number, amount: number, currency: stri
   return group ? s.groupShows(used, budget) : s.shows(used, budget, budget);
 }
 
-/** The amount box: the currency symbol, the amount in Maple Mono, "a month" at the end. */
+/** The currency symbol, the amount, "a month" at the end, and what Summary will show. */
 function MonthlyAmount(props: {
   id: string;
   inputRef: Ref<HTMLInputElement>;
@@ -85,9 +82,8 @@ function MonthlyAmount(props: {
 }
 
 /**
- * The monthly budget of a category or of the whole group, in a bottom sheet (boards
- * CategoryBudget, CategoriesGroupBudget): the amount "a month", what Summary will show, then
- * Remove and Save budget. Budgets are monthly only (user, 13 Dec); the year view uses 12 ×.
+ * The monthly budget of a category or of the whole group (boards CategoryBudget,
+ * CategoriesGroupBudget). Budgets are monthly only (user, 13 Dec); the year view uses 12 ×.
  */
 export function BudgetSheet(props: BudgetSheetProps) {
   const s = t.categories.budgetSheet;

@@ -62,10 +62,8 @@
    takes the field's width. */
 .dropdown-field {
   display: block;
-  color: var(--color-text);
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .dropdown-field ~ .dropdown {

@@ -60,11 +60,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/CategoryTile.tsx": {
-    "@eslint-react/no-array-index-key": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/CurrencyPicker.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -593,11 +588,6 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/recurring/RepeatsCard.tsx": {
-    "react-risk/no-prop-drilling": {
-      "count": 2
-    }
-  },
   "apps/web/src/screens/scan/CameraParts.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -762,11 +752,6 @@
       "count": 2
     }
   },
-  "tools/ci/src/bundle-size.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "tools/ci/src/chunk-sources.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
@@ -780,16 +765,6 @@
       "count": 1
     }
   },
-  "tools/ci/src/design-drift.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/design-map.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
   "tools/ci/src/design-review/board-template.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 5
@@ -798,60 +773,7 @@
       "count": 2
     }
   },
-  "tools/ci/src/design-review/boards.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 8
-    }
-  },
-  "tools/ci/src/design-review/cli.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 3
-    }
-  },
-  "tools/ci/src/design-review/compose.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "tools/ci/src/design-review/config.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/design-review/docs.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "tools/ci/src/design-review/drift.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
-    }
-  },
-  "tools/ci/src/design-review/parts-page.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "tools/ci/src/design-review/parts.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
-    }
-  },
-  "tools/ci/src/design-review/sheet-page.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 4
-    }
-  },
   "tools/ci/src/licences.ts": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
-  "tools/ci/src/privacy-guards.ts": {
     "@typescript-eslint/consistent-type-assertions": {
       "count": 1
     }
@@ -866,7 +788,7 @@
   },
   "tools/ci/src/unit-shards.ts": {
     "@typescript-eslint/consistent-type-assertions": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1

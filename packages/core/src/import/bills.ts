@@ -6,29 +6,25 @@ import {
 } from '@balance/schema';
 import { endedOn, findRepeats, nextRun, type RepeatRow, type RepeatSeries } from './repeats';
 
-/**
+/*
  * Repeat bills of an import (17 Dec, "Repeat bills" step): rows of one name that come back once
- * a month become a recurring bill, and the rows become its runs, each with its own amount and
- * split. The bill itself only shapes the runs after the import.
+ * a month become a recurring bill whose runs are those rows, each with its own amount and split.
+ * The bill itself only shapes the runs after the import.
  */
 
-/** Amount kinds a repeat bill can have. */
 export type RepeatAmountMode = RepeatSeries['amountMode'];
 
-/** What the member chose for one series of the "Repeat bills" step. */
+/** The member's choice for one series; `amountMode` left out keeps the one found. */
 export interface RepeatChoice {
-  /** `RepeatSeries.key`. */
   readonly key: string;
   readonly keep: boolean;
-  /** Amount kind; the one found in the rows when left out. */
   readonly amountMode?: RepeatAmountMode;
 }
 
 /** One series of the file and what the import does with it. */
 export interface PlannedRepeat extends RepeatSeries {
-  /** True when the series becomes a recurring bill. Monthly series are kept unless switched off. */
+  /** Monthly series are kept unless switched off. */
   readonly keep: boolean;
-  /** Amount kind of the bill: the member's choice or the one found. */
   readonly mode: RepeatAmountMode;
   /** Last run when the bill stopped before the file ends, else null. */
   readonly endDate: string | null;
@@ -44,7 +40,7 @@ export interface RunLink {
   readonly occurrence: string;
 }
 
-/** Each series of the expense rows, with the member's choices applied. */
+/** Each series of the expense rows, with the member's choices. */
 export function planRepeats(
   rows: readonly RepeatRow[],
   choices: readonly RepeatChoice[] | undefined,

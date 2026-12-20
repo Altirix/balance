@@ -17,35 +17,25 @@ import { newId } from '@balance/schema';
 import { sha256Hex } from '../attachments/image';
 import { isRecord, isRequestId } from '../../workers/owner-message';
 
-/** A parsed file of any source the wizard reads. */
 export type ImportFile = SplitwiseFile | SettleUpFile;
 
-/**
- * The calls that depend on where the file comes from. The wizard steps and the worker go through
- * this table, so a new source is one more entry of `IMPORT_SOURCES`.
- */
+/** The calls that depend on the app the file comes from: one entry of `IMPORT_SOURCES` each. */
 interface ImportSource {
-  /** Reads the file bytes. Never throws. */
   parse(
     bytes: Uint8Array,
   ):
     | { readonly ok: true; readonly file: ImportFile }
     | { readonly ok: false; readonly error: ImportIssue<FileIssueCode> };
-  /** Plans the import. Never throws on bad input: problems are blockers in the plan. */
   plan(file: ImportFile, options: SplitwiseImportOptions & { useFileRates?: boolean }): ImportPlan;
-  /** Currencies that need a rate typed by the member. */
   requiredRates(file: ImportFile, baseCurrency: string, useFileRates: boolean): string[];
-  /** True when the file has no amount for the member of a column, so it can be left out. */
   columnIsEmpty(file: ImportFile, index: number): boolean;
 }
 
-/** The file as Splitwise's: only a Splitwise file has totals. */
 function splitwiseFile(file: ImportFile): SplitwiseFile {
   if ('totals' in file) return file;
   throw new Error('Not a Splitwise file');
 }
 
-/** The file as Settle Up's: only a Settle Up file has its column map. */
 function settleUpFile(file: ImportFile): SettleUpFile {
   if ('columns' in file) return file;
   throw new Error('Not a Settle Up file');
@@ -82,7 +72,6 @@ const IMPORT_SOURCES = {
   },
 } as const satisfies Record<string, ImportSource>;
 
-/** Sources of an import file. */
 export type SourceId = keyof typeof IMPORT_SOURCES;
 
 /** The calls of a source. Splitwise when the ID is missing or unknown. */
@@ -90,15 +79,13 @@ export function sourceFor(id: string = 'splitwise'): ImportSource {
   return isSourceId(id) ? IMPORT_SOURCES[id] : IMPORT_SOURCES.splitwise;
 }
 
-/** Everything the plan needs except the ID source, which cannot cross a worker boundary. */
+/** The plan options but the ID source, which cannot cross a worker boundary. */
 export type PlanInput = Omit<SplitwiseImportOptions, 'nextId'> & {
-  /** Source of the file. Default Splitwise. */
   readonly source?: SourceId;
-  /** Settle Up only: use the rates written in the file where they are valid. Default true. */
   readonly useFileRates?: boolean;
 };
 
-/** Result of reading a file: the parsed file and its digest, or the one file problem. */
+/** The parsed file and its digest, or the one file problem. */
 export type ParseOutput =
   | {
       readonly ok: true;
@@ -109,14 +96,13 @@ export type ParseOutput =
   | {
       readonly ok: false;
       readonly error: ImportIssue<FileIssueCode>;
-      /** True when the header fits no known app. The member can choose the app. */
+      /** The header fits no known app: the member can choose it. */
       readonly unknownSource?: boolean;
     };
 
 /**
- * Reads and parses the bytes of an export (04 Algorithms sections 10.1 and 11.1). With no source
- * the header decides. A header that fits no app gives `unknownSource`, unless the CSV layer
- * itself stops: then the exact file problem is returned. Never throws.
+ * Parses an export (04 Algorithms 10.1 and 11.1), as the header says when no source is given. A
+ * header of no app gives `unknownSource`, unless the CSV layer stops first. Never throws.
  */
 export async function parseBytes(bytes: Uint8Array, sourceId?: SourceId): Promise<ParseOutput> {
   const detected = sourceId ?? detectImportSource(bytes);
@@ -127,13 +113,12 @@ export async function parseBytes(bytes: Uint8Array, sourceId?: SourceId): Promis
   return unknownSource ? { ok: false, error: parsed.error, unknownSource } : parsed;
 }
 
-/** Plans the import with new UUIDv7 IDs. The same input and ID order give the same plan. */
 export function planFrom(file: ImportFile, input: PlanInput): ImportPlan {
   const { source, ...options } = input;
   return sourceFor(source).plan(file, { ...options, nextId: newId });
 }
 
-/** Work of the worker: a parse or a plan. A request carries an `id` that pairs it with its answer. */
+/** Work of the worker; a request's `id` pairs it with its answer. */
 export type WorkerWork =
   | { readonly kind: 'parse'; readonly bytes: ArrayBuffer; readonly source?: SourceId }
   | { readonly kind: 'plan'; readonly file: ImportFile; readonly input: PlanInput };
@@ -145,9 +130,8 @@ function isSourceId(value: unknown): value is SourceId {
 }
 
 /**
- * Whether a message has the shape of a request. The worker drops any other message unanswered.
- * The file and the plan input are checked at the top only: a bad one inside makes the work
- * throw, which gives a `failed` answer.
+ * Whether a message has the shape of a request; the worker drops others. The file and plan input
+ * are checked at the top only: a bad one inside throws, which answers `failed`.
  */
 export function isWorkerRequest(data: unknown): data is WorkerRequest {
   if (!isRecord(data) || !isRequestId(data.id)) return false;
@@ -162,13 +146,13 @@ export function isWorkerRequest(data: unknown): data is WorkerRequest {
   return false;
 }
 
-/** What the worker answers. `failed` means the work threw, which a clean run never does. */
+/** What the worker answers; `failed`: the work threw. */
 export type WorkerResponse =
   | { readonly id: number; readonly kind: 'parse'; readonly output: ParseOutput }
   | { readonly id: number; readonly kind: 'plan'; readonly plan: ImportPlan }
   | { readonly id: number; readonly kind: 'failed' };
 
-/** Does the work of one request. The worker and the fallback in the page both call this. */
+/** Does the work of one request, in the worker or in the page. */
 export async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
   const { id } = request;
   try {

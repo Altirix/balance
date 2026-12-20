@@ -8,7 +8,6 @@ import {
   type PdfPagePicture,
 } from '../../features/attachments/pdf-view';
 
-/** A drawn page of a PDF attachment, or why it does not show yet. */
 export type PdfPage =
   | { status: 'loading' }
   | {
@@ -21,11 +20,7 @@ export type PdfPage =
     }
   | { status: 'error' };
 
-/**
- * Page `index` (from 0) of a PDF attachment as a `blob:` URL, drawn once `file` is on this
- * device at `size`, with its size in pixels and the page count of the file. The URL is revoked
- * when it is no longer shown.
- */
+/** Page `index` (from 0) as a `blob:` URL, drawn at `size` once `file` is here. */
 export function usePdfPage(
   id: string,
   file: Blob | null,

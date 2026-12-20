@@ -1,21 +1,20 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fromRoot, loadReviewConfig } from '../src/design-review/config.js';
-import { expectedDocsPage } from '../src/design-review/docs.js';
-import { docsPage } from '../src/design-review/docs-page.js';
+import { loadReviewConfig } from '../src/design-review/config.js';
+import { docsPage, expectedDocsPage } from '../src/design-review/docs.js';
 
 const config = loadReviewConfig();
 
 describe('Board vs app page', () => {
   it('matches the design map, the boards and the app pictures', () => {
-    const page = readFileSync(fromRoot(config.docs.page), 'utf8');
+    const page = readFileSync(config.docs.page, 'utf8');
     // On failure: pnpm design:docs --page-only (or pnpm design:docs for new app pictures).
     expect(page).toBe(expectedDocsPage(config));
   });
 
   it('links only pictures that exist', () => {
-    const pagePath = fromRoot(config.docs.page);
+    const pagePath = config.docs.page;
     const page = readFileSync(pagePath, 'utf8');
     const links = [...page.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1] ?? '');
     expect(links.length).toBeGreaterThan(0);
@@ -23,7 +22,7 @@ describe('Board vs app page', () => {
   });
 
   it('keeps the app pictures within their size budget', () => {
-    const dir = fromRoot(config.docs.appDir);
+    const dir = config.docs.appDir;
     const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
       f.endsWith('.webp'),
     );

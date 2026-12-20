@@ -13,11 +13,9 @@ let openModals = 0;
 
 /** What a modal dialog needs to hand to its elements. */
 export interface ModalFocus<T extends HTMLElement> {
-  /** Put on the dialog element. */
   rootRef: RefObject<HTMLDivElement | null>;
   /** Put on the element that takes focus first, such as the safe button. */
   keepRef: RefObject<T | null>;
-  /** Put on the dialog element. */
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }
 

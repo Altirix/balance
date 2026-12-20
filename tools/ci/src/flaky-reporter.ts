@@ -8,6 +8,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Reporter, TestCase } from 'vitest/node';
+import { hasShape, isTexts } from './config.js';
 
 /** One test that passed only after a retry. */
 export interface FlakyTest {
@@ -25,18 +26,14 @@ export const flakyId = (t: Pick<FlakyTest, 'file' | 'name'>) => `${t.file} > ${t
 /** The test IDs of a known-flaky.json text. */
 export function knownFlakyOf(text: string): string[] {
   const json: unknown = JSON.parse(text);
-  const tests: unknown = typeof json === 'object' && json !== null && 'tests' in json && json.tests;
-  if (!Array.isArray(tests) || !tests.every((t) => typeof t === 'string')) {
+  if (!hasShape(json, { tests: isTexts }))
     throw new Error(`${KNOWN_FLAKY_FILE} needs a "tests" list of strings`);
-  }
-  return tests;
+  return json.tests;
 }
 
 /** The flaky tests that are not in the known list: each one fails the run. */
-export function newlyFlaky(tests: readonly FlakyTest[], known: readonly string[]): FlakyTest[] {
-  const ids = new Set(known);
-  return tests.filter((t) => !ids.has(flakyId(t)));
-}
+export const newlyFlaky = (tests: readonly FlakyTest[], known: readonly string[]) =>
+  tests.filter((t) => !known.includes(flakyId(t)));
 
 /** The step summary section for the flaky tests, or null when there are none. */
 export function flakyMarkdown(tests: readonly FlakyTest[]): string | null {

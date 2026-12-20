@@ -70,9 +70,7 @@ export interface DropdownProps<T extends string> {
   options: readonly T[];
   /** The options under headings ("Common currencies", "All currencies") instead of `options`. */
   groups?: readonly { label: string; options: readonly T[] }[];
-  /** The words of each option. */
   name: (option: T) => string;
-  /** Options shown but not choosable. */
   optionDisabled?: (option: T) => boolean;
   /** The trigger's name when no `<label htmlFor>` names it. */
   label?: string;

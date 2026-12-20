@@ -29,7 +29,6 @@
 
 .delete-sheet__name {
   overflow: hidden;
-  font-size: var(--text-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -67,11 +66,7 @@ div.delete-sheet__body > p {
   gap: var(--space-2);
 }
 
-.delete-sheet__yes .icon {
-  width: 16px;
-  height: 16px;
-}
-
+.delete-sheet__yes .icon,
 .delete-sheet .sheet__head .icon {
   width: 16px;
   height: 16px;

@@ -21,14 +21,13 @@ import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { DeletedList } from './DeletedList';
 import { BudgetSheet } from './BudgetSheet';
-import { ButtonRow, LinkRow, RowCard } from './CategoryRows';
+import { CatRow, RowCard } from './CategoryRows';
 import { categoryPath, NEW_CATEGORY_PATH } from './paths';
 import '../../styles/categories.css';
 
 /**
- * Categories (gap 97, board Categories): New in the header, then the group budget, the group's own
- * categories and the built-in ones, each a card of rows with a tile and a meta line. A row opens
- * its page; Whole group opens the group budget sheet (board CategoriesGroupBudget).
+ * Categories (gap 97, board Categories): the group budget, the group's own categories, the
+ * built-in ones, then the deleted ones. A row opens its page; Whole group opens its budget sheet.
  */
 export function Categories() {
   const ctx = useExpenseScreenContext();
@@ -78,7 +77,7 @@ export function Categories() {
 
       <SectionLabel id="categories-group">{t.common.groupBudget}</SectionLabel>
       <RowCard labelledBy="categories-group">
-        <ButtonRow
+        <CatRow
           lead={
             <span className="cat-tile" data-tone="group" data-size="sheet" aria-hidden="true">
               <WalletIcon className="cat-tile__icon" />
@@ -100,7 +99,7 @@ export function Categories() {
       ) : (
         <RowCard labelledBy="categories-custom">
           {own.map((row) => (
-            <LinkRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />
+            <CatRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />
           ))}
         </RowCard>
       )}
@@ -113,7 +112,7 @@ export function Categories() {
       <SectionLabel id="categories-default">{p.builtIn}</SectionLabel>
       <RowCard labelledBy="categories-default">
         {builtInRows(state, budgets).map((row) => (
-          <LinkRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />
+          <CatRow key={row.id} to={categoryPath(row.id)} lead={tile(row.id)} {...row} />
         ))}
       </RowCard>
 

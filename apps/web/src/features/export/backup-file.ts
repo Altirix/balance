@@ -17,17 +17,10 @@ import { t } from '../../i18n';
 // The file check and photo sending that both restores share: a new group, or this group.
 const BYTES_PER_MB = 1024 * 1024;
 
-/** Bytes read to tell a zip from a JSON file. */
-const HEAD_BYTES = 4;
-
 /** The photo files of a backup zip that match the file, or null for a JSON file. */
 export type BackupPhotos = Awaited<ReturnType<typeof matchBackupPhotos>> | null;
 
-/**
- * Sends the photos of a backup ZIP after the history. Photos the run cannot send stay queued,
- * and the app sends them later on its own. Returns a sentence for photos that did not all reach
- * the server, or null when they did or the file had none.
- */
+/** Sends the photos of a backup zip after the history; a sentence for those that did not all go. */
 export async function sendPhotos(
   plan: Pick<ImportPlan, 'groupId' | 'photos'>,
   photos: BackupPhotos,
@@ -44,7 +37,6 @@ export async function sendPhotos(
   return parts.length === 0 ? null : parts.join(' ');
 }
 
-/** Sentence for a refused file. */
 export function refusalText(refusal: ImportRefusal): string {
   const e = t.exportData.import.errors;
   const messages: Record<ImportErrorCode, string> = {
@@ -67,7 +59,7 @@ export function refusalText(refusal: ImportRefusal): string {
 export async function checkBackupFile(
   file: File,
 ): Promise<{ result: PreparedImport | ImportRefusal; photos: BackupPhotos }> {
-  const zip = looksLikeZip(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
+  const zip = looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
   const limit = zip ? MAX_BACKUP_FILE_BYTES : MAX_EXPORT_FILE_BYTES;
   if (file.size > limit) return { result: { ok: false, code: 'too-large', limit }, photos: null };
   if (!zip) {

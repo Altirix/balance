@@ -12,16 +12,12 @@ import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } f
 
 const s = t.exportData.csv;
 
-/** Byte order mark. Excel needs it to read a CSV file as UTF-8. */
+/** Excel needs the byte order mark to read a CSV file as UTF-8. */
 export const CSV_BOM = '﻿';
-
-/** RFC 4180 line end. */
-const CSV_EOL = '\r\n';
 
 /**
  * First characters that make a spreadsheet read a text cell as a formula (CSV injection, docs/02
- * section 8): `=`, `+`, `-`, `@`, tab, and carriage return, and as defence in depth the full-width
- * forms of the first four (security review T11).
+ * section 8), with the full-width forms as defence in depth (security review T11).
  */
 const FORMULA_STARTS = ['=', '+', '-', '@', '\t', '\r', '＝', '＋', '－', '＠'];
 
@@ -31,10 +27,8 @@ export function guardText(text: string): string {
 }
 
 /**
- * A text cell as it appears in the file: guarded, and quoted when RFC 4180 needs it or when it
- * holds `;` or a tab. Spreadsheets in many locales split a CSV file on `;` (or a tab), and an
- * unquoted `x;=cmd` would then start a new cell with a formula. A quoted cell stays one cell
- * whatever the separator is (review IP-5).
+ * A text cell, guarded, and quoted when RFC 4180 needs it or it holds `;` or a tab: locales that
+ * split on those would read an unquoted `x;=cmd` as a formula cell (review IP-5).
  */
 export function csvField(text: string): string {
   const guarded = guardText(text);
@@ -42,9 +36,8 @@ export function csvField(text: string): string {
 }
 
 /**
- * One column of a CSV file. A text cell is guarded against formulas. An amount cell holds minor
- * units of the group currency and is written as a plain decimal such as `-12.50`, never guarded,
- * so a refund stays a number; null leaves the cell empty.
+ * One column: a guarded text cell, or an amount in minor units of the group currency written as
+ * a plain decimal such as `-12.50`, never guarded so a refund stays a number (null: empty).
  */
 type CsvColumn<Row> = {
   readonly header: string | ((currency: string) => string);
@@ -53,7 +46,7 @@ type CsvColumn<Row> = {
   | { readonly amount: (row: Row) => number | null }
 );
 
-/** Result of a CSV build. `rowCount` counts the data rows, not the header or a total row. */
+/** A CSV file; `rowCount` counts the data rows, not the header or a total row. */
 interface CsvResult {
   readonly text: string;
   readonly rowCount: number;
@@ -74,10 +67,10 @@ function writeCsv<Row>(
     csvField(typeof c.header === 'string' ? c.header : c.header(currency)),
   );
   const lines = [header, ...rows.map((row) => columns.map((column) => cell(column, row)))];
-  return CSV_BOM + lines.map((cells) => cells.join(',') + CSV_EOL).join('');
+  return CSV_BOM + lines.map((cells) => `${cells.join(',')}\r\n`).join('');
 }
 
-/** One expense, payment, or the closing balance row. `base` and `net` are base minor units. */
+/** One expense, payment, or the closing balance row, in base minor units. */
 interface LedgerRow {
   readonly id: string;
   readonly date: string;
@@ -90,9 +83,21 @@ interface LedgerRow {
   readonly paidBy: string;
   readonly note: string;
   readonly refundOf: string;
-  /** Effect on each member: + is owed to the member, - means the member owes. */
+  /** Effect on each member: + is owed to the member, - owes. */
   readonly net: ReadonlyMap<string, number>;
 }
+
+const BLANK: Omit<LedgerRow, 'type' | 'description' | 'net'> = {
+  id: '',
+  date: '',
+  category: '',
+  subcategory: '',
+  original: '',
+  base: null,
+  paidBy: '',
+  note: '',
+  refundOf: '',
+};
 
 const LEDGER_COLUMNS = [
   { header: t.common.date, text: (row) => row.date },
@@ -121,7 +126,6 @@ function netOf(deltas: readonly (readonly [string, number])[]): Map<string, numb
 const originalText = (amount: number, currency: string) =>
   `${currency} ${formatMoney(money(amount, currency))}`;
 
-/** Expenses and payments that are not deleted, oldest first. */
 function ledgerRows(state: ProjectionState): LedgerRow[] {
   const expenses = Object.values(state.expenses)
     .filter((record) => !record.deleted)
@@ -153,17 +157,16 @@ function ledgerRows(state: ProjectionState): LedgerRow[] {
       const p = record.data;
       const from = memberName(state, p.from_member_id);
       return {
+        ...BLANK,
         id: record.id,
         date: p.settled_date,
         type: t.common.payment,
         description: s.paymentDescription(from, memberName(state, p.to_member_id)),
         category: t.common.payment,
-        subcategory: '',
         original: originalText(p.amount, p.currency),
         base: p.base_amount,
         paidBy: from,
         note: p.note ?? '',
-        refundOf: '',
         net: netOf([
           [p.from_member_id, p.base_amount],
           [p.to_member_id, -p.base_amount],
@@ -178,9 +181,8 @@ function ledgerRows(state: ProjectionState): LedgerRow[] {
 const currencyOf = (state: ProjectionState) => state.group?.data.base_currency ?? '';
 
 /**
- * CSV of all expenses and payments (F13-A1), oldest first: the ledger columns, one column for
- * each member with the net effect in base currency, and "Refund of". The last row holds the
- * balances, so the file ties out with the app.
+ * CSV of all expenses and payments (F13-A1), oldest first: the ledger columns, each member's net
+ * effect in base currency, "Refund of", and a last row of balances that ties out with the app.
  */
 export function buildExpensesCsv(state: ProjectionState): CsvResult {
   const entries = ledgerRows(state);
@@ -190,20 +192,7 @@ export function buildExpensesCsv(state: ProjectionState): CsvResult {
     header: m.header,
     amount: (row) => row.net.get(m.id) ?? 0,
   }));
-  const totalRow: LedgerRow = {
-    id: '',
-    date: '',
-    type: t.common.balance,
-    description: s.totalBalance,
-    category: '',
-    subcategory: '',
-    original: '',
-    base: null,
-    paidBy: '',
-    note: '',
-    refundOf: '',
-    net: balances,
-  };
+  const totalRow = { ...BLANK, type: t.common.balance, description: s.totalBalance, net: balances };
   const columns = [...LEDGER_COLUMNS, ...memberColumns, REFUND_COLUMN];
   return {
     text: writeCsv(columns, [...entries, totalRow], currencyOf(state)),
@@ -250,10 +239,7 @@ const BUDGET_COLUMNS = [
   { header: t.common.status, text: (row) => (row.over ? s.budgets.over : s.budgets.within) },
 ] as const satisfies readonly CsvColumn<BudgetRow>[];
 
-/**
- * CSV of the monthly budgets (F15-A4), the group budget first. Spent and left are for the month
- * that holds `today`; left is below 0 when the month is over budget.
- */
+/** CSV of the monthly budgets (F15-A4), the group budget first, for the month of `today`. */
 export function buildBudgetsCsv(state: ProjectionState, today: string): CsvResult {
   const { month, rows } = budgetRows(state, monthRange(today.slice(0, 7)));
   const withMonth = rows.map((row) => ({ ...row, month: month ?? '' }));

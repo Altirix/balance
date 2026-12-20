@@ -1,9 +1,8 @@
 /*
  * May a pull request merge past its red checks? Only when each failing check also fails on main
  * for the same screens, and the pull request touches none of them (docs/guide/developer-guide.md,
- * 10.9). This compares the pull request's latest CI run with main's latest finished one and says
- * "unrelated, safe to merge" or why not. A red or unfinished run of another workflow on the same
- * commit (Database, Mutation (changed lines), CodeQL) is never safe: only CI's jobs are compared.
+ * 10.9). This compares the pull request's latest CI run with main's latest finished one. A red or
+ * unfinished run of another workflow on the same commit is never safe: only CI's jobs compare.
  *
  * Usage: pnpm ci:red-vs-main --pr <number> [--repo <owner>/<name>] [--report-only]
  *        pnpm ci:red-vs-main --run <run id> ...   (CI's own `red-vs-main` job)
@@ -12,13 +11,11 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
-import { runIfMain } from './config';
-import { loadDriftList } from './design-drift';
-import { loadDesignMap, type DesignScreen } from './design-map';
-import { scoresFromLog, SCORES_MARK } from './design-review/drift';
-import { has, readE2eFailures, type E2eFailure } from './e2e-failures';
+import { hasShape, isNumber, isText, runIfMain } from './config';
+import { loadDriftList, scoresFromLog, SCORES_MARK } from './design-review/drift';
+import { loadDesignMap, type DesignScreen } from './design-review/map';
+import { readE2eFailures, type E2eFailure } from './e2e-failures';
 
-/** A CI job as the pull request's and main's runs list it. */
 export interface Job {
   id: number;
   name: string;
@@ -37,7 +34,6 @@ export interface RunReport {
   scores: Record<string, number>;
 }
 
-/** A file the pull request changes, with its diff when GitHub gives one. */
 export interface ChangedFile {
   path: string;
   patch?: string;
@@ -49,16 +45,6 @@ export interface Finding {
   why: string;
 }
 
-const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required']);
-
-/** Jobs whose failures follow another job's: judged with it, never on their own. */
-const FOLLOWERS = new Set(['design-compare', 'red-vs-main', 'CI result']);
-
-export const isFailed = (job: Job) => job.conclusion !== null && FAILED.has(job.conclusion);
-const isE2e = (name: string) => name.startsWith('e2e (');
-const isUnit = (name: string) => name.startsWith('unit (') || name === 'coverage';
-
-/** A run of any workflow on the pull request's commit. */
 export interface WorkflowRun {
   name: string;
   status: string;
@@ -66,32 +52,32 @@ export interface WorkflowRun {
   html_url: string;
 }
 
-/**
- * The pull request's runs of workflows other than CI: each red or unfinished one is a finding
- * that is never safe, since this tool compares CI's jobs only.
- */
+const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required']);
+/** Jobs whose failures follow another job's: judged with it, never on their own. */
+const FOLLOWERS = new Set(['design-compare', 'red-vs-main', 'CI result']);
+const UNTOUCHED = 'fails on main too, untouched';
+
+const isRed = (conclusion: string | null) => conclusion !== null && FAILED.has(conclusion);
+export const isFailed = (job: Job) => isRed(job.conclusion);
+const isE2e = (name: string) => name.startsWith('e2e (');
+const isUnit = (name: string) => name.startsWith('unit (') || name === 'coverage';
+const finding = (check: string, why: string | undefined): Finding => ({
+  check,
+  ok: why === undefined,
+  why: why ?? UNTOUCHED,
+});
+
+/** The runs of workflows other than CI: each red or unfinished one is never safe. */
 export function judgeOtherWorkflows(runs: readonly WorkflowRun[]): Finding[] {
   return runs
     .filter((run) => run.name !== 'CI')
-    .flatMap((run): Finding[] => {
-      if (run.status !== 'completed')
-        return [
-          {
-            check: run.name,
-            ok: false,
-            why: `still running, try again when it is done: ${run.html_url}`,
-          },
-        ];
-      if (run.conclusion !== null && FAILED.has(run.conclusion))
-        return [
-          {
-            check: run.name,
-            ok: false,
-            why: `red, and only CI is compared with main: ${run.html_url}`,
-          },
-        ];
-      return [];
-    });
+    .flatMap((run) =>
+      run.status !== 'completed'
+        ? [finding(run.name, `still running, try again when it is done: ${run.html_url}`)]
+        : isRed(run.conclusion)
+          ? [finding(run.name, `red, and only CI is compared with main: ${run.html_url}`)]
+          : [],
+    );
 }
 
 /** The failed unit tests in a Vitest log: its `FAIL  <file> > <name>` lines. */
@@ -106,22 +92,7 @@ export function unitFailuresFromLog(log: string): string[] {
   return [...found].sort();
 }
 
-/** The spec 49 drift scores in a job log; none when it printed no scores. */
-export function scoresIn(log: string): Record<string, number> {
-  return log.includes(`${SCORES_MARK}{`) ? scoresFromLog(log) : {};
-}
-
 const testKey = (f: E2eFailure) => `[${f.project}] ${f.file} › ${f.title}`;
-
-/** The files a screen's look comes from: its boards (pictures and sources). */
-function boardFiles(screen: DesignScreen): ((path: string) => boolean)[] {
-  return Object.values(screen.boards)
-    .filter((b): b is string => b !== undefined)
-    .flatMap((board) => [
-      (p: string) => p === `docs/design/canvas/boards/${board}.dc.html`,
-      (p: string) => p.startsWith('docs/design/boards/') && p.endsWith(`/${board}.png`),
-    ]);
-}
 
 /**
  * How the pull request touches a step (a screen of spec 49) of a failing test, or undefined when
@@ -134,56 +105,25 @@ export function touchOf(
   changed: readonly ChangedFile[],
   screens: readonly DesignScreen[],
 ): string | undefined {
-  const screen = screens.find((s) => s.id === step);
-  const boards = screen === undefined ? [] : boardFiles(screen);
-  const board = changed.find((f) => boards.some((is) => is(f.path)));
+  const boards = Object.values(screens.find((s) => s.id === step)?.boards ?? {});
+  const board = changed.find(({ path: p }) =>
+    boards.some(
+      (b) =>
+        p === `docs/design/canvas/boards/${b}.dc.html` ||
+        (p.startsWith('docs/design/boards/') && p.endsWith(`/${b}.png`)),
+    ),
+  );
   if (board !== undefined) return `changes its board ${board.path}`;
+  const quoted = new RegExp(
+    `^[+-].*['"\`]${step.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['".\`]`,
+    'm',
+  );
   const named = changed.find(
     (f) =>
       ['docs/design/screens.json', 'docs/design/drift.json', specFile].includes(f.path) &&
-      new RegExp(`^[+-].*['"\`]${step.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['".\`]`, 'm').test(
-        f.patch ?? '',
-      ),
+      quoted.test(f.patch ?? ''),
   );
-  return named === undefined ? undefined : `names it in ${named.path}`;
-}
-
-/** One failing step of a test (a screen of spec 49) that main's same test also fails, or not. */
-function judgeStep(
-  where: string,
-  step: string,
-  failure: E2eFailure,
-  onMain: E2eFailure,
-  context: E2eContext,
-): Finding {
-  if (!onMain.steps.includes(step))
-    return { check: where, ok: false, why: 'this step passes on main' };
-  const touch = touchOf(step, `tests/e2e/${failure.file}`, context.changed, context.screens);
-  if (touch !== undefined) return { check: where, ok: false, why: `the pull request ${touch}` };
-  const key = `${step}.light`;
-  const [ours, theirs] = [context.pr.scores[key], context.main.scores[key]];
-  if (ours !== undefined && theirs !== undefined && Math.abs(ours - theirs) > context.noise)
-    return {
-      check: where,
-      ok: false,
-      why: `drift ${ours} here, ${theirs} on main: the pull request changes how it looks`,
-    };
-  return { check: where, ok: true, why: 'fails on main too, untouched' };
-}
-
-/** An error raised outside every step: main must fail with it too, and the spec be untouched. */
-function judgeLooseError(
-  where: string,
-  error: string,
-  failure: E2eFailure,
-  onMain: E2eFailure,
-  changed: readonly ChangedFile[],
-): Finding {
-  if (!onMain.errors.includes(error))
-    return { check: where, ok: false, why: 'main fails this test, but not with this error' };
-  if (changed.some((f) => f.path === `tests/e2e/${failure.file}`))
-    return { check: where, ok: false, why: 'the pull request changes this spec' };
-  return { check: where, ok: true, why: 'fails on main too, untouched' };
+  return named && `names it in ${named.path}`;
 }
 
 interface E2eContext {
@@ -196,75 +136,66 @@ interface E2eContext {
 }
 
 /**
- * The pull request's failing e2e tests against main's: each step that fails must fail on main
- * too, the pull request must not touch it, and its drift score must be main's give or take the
- * run-to-run noise; a test that fails outside every step needs the same error on main and an
- * untouched spec file.
+ * Why a failing step (a screen of spec 49) is the pull request's own: it passes on main, the
+ * pull request touches it, or its light drift moved by more than the run-to-run noise.
  */
-function judgeE2e(context: E2eContext): Finding[] {
-  const mainFailures = new Map<string, E2eFailure>();
-  for (const list of Object.values(context.main.e2e))
-    for (const f of list ?? []) mainFailures.set(testKey(f), f);
-  const findings: Finding[] = [];
-  for (const [job, list] of Object.entries(context.pr.e2e)) {
-    if (list === undefined || list.length === 0) {
-      const why =
-        list === undefined
-          ? 'failed before its tests reported (no E2E_FAILURES line)'
-          : 'failed, but no test failed: a step of the job broke';
-      findings.push({ check: job, ok: false, why });
-      continue;
-    }
-    for (const failure of list) {
-      const check = `${job}: ${failure.file} › ${failure.title}`;
-      const onMain = mainFailures.get(testKey(failure));
-      if (onMain === undefined) {
-        findings.push({ check, ok: false, why: 'passes on main' });
-        continue;
-      }
-      findings.push(
-        ...failure.steps.map((step) =>
-          judgeStep(`${check} › ${step}`, step, failure, onMain, context),
-        ),
-        ...failure.errors.map((error) =>
-          judgeLooseError(`${check} › ${error}`, error, failure, onMain, context.changed),
-        ),
-      );
-    }
-  }
-  return findings;
+function stepOwnership(step: string, failure: E2eFailure, onMain: E2eFailure, c: E2eContext) {
+  if (!onMain.steps.includes(step)) return 'this step passes on main';
+  const touch = touchOf(step, `tests/e2e/${failure.file}`, c.changed, c.screens);
+  if (touch !== undefined) return `the pull request ${touch}`;
+  const [ours, theirs] = [c.pr.scores[`${step}.light`], c.main.scores[`${step}.light`]];
+  if (ours !== undefined && theirs !== undefined && Math.abs(ours - theirs) > c.noise)
+    return `drift ${ours} here, ${theirs} on main: the pull request changes how it looks`;
+  return undefined;
 }
 
-/** The pull request's failing unit tests against main's. */
+/** An error outside every step needs the same error on main and an untouched spec. */
+function errorOwnership(error: string, failure: E2eFailure, onMain: E2eFailure, c: E2eContext) {
+  if (!onMain.errors.includes(error)) return 'main fails this test, but not with this error';
+  if (c.changed.some((f) => f.path === `tests/e2e/${failure.file}`))
+    return 'the pull request changes this spec';
+  return undefined;
+}
+
+function judgeE2e(c: E2eContext): Finding[] {
+  const onMain = new Map(
+    Object.values(c.main.e2e).flatMap((list) => (list ?? []).map((f) => [testKey(f), f] as const)),
+  );
+  return Object.entries(c.pr.e2e).flatMap(([job, list]) => {
+    if (list === undefined)
+      return [finding(job, 'failed before its tests reported (no E2E_FAILURES line)')];
+    if (list.length === 0)
+      return [finding(job, 'failed, but no test failed: a step of the job broke')];
+    return list.flatMap((failure) => {
+      const check = `${job}: ${failure.file} › ${failure.title}`;
+      const main = onMain.get(testKey(failure));
+      if (main === undefined) return [finding(check, 'passes on main')];
+      return [
+        ...failure.steps.map((step) =>
+          finding(`${check} › ${step}`, stepOwnership(step, failure, main, c)),
+        ),
+        ...failure.errors.map((error) =>
+          finding(`${check} › ${error}`, errorOwnership(error, failure, main, c)),
+        ),
+      ];
+    });
+  });
+}
+
 function judgeUnit(pr: RunReport, main: RunReport, changed: readonly ChangedFile[]): Finding[] {
   const coverage = pr.jobs.find((j) => j.name === 'coverage');
-  if (
-    coverage === undefined ||
-    coverage.status !== 'completed' ||
-    coverage.conclusion === 'skipped'
-  )
-    return [
-      {
-        check: 'unit',
-        ok: false,
-        why: 'the coverage job did not run, so the failed tests are unknown',
-      },
-    ];
+  if (coverage?.status !== 'completed' || coverage.conclusion === 'skipped')
+    return [finding('unit', 'the coverage job did not run, so the failed tests are unknown')];
   if (pr.unit.length === 0)
-    return [
-      {
-        check: 'unit',
-        ok: false,
-        why: 'failed with no failed test listed (coverage floor or a broken step)',
-      },
-    ];
-  return pr.unit.map((test): Finding => {
+    return [finding('unit', 'failed with no failed test listed (coverage floor or a broken step)')];
+  return pr.unit.map((test) => {
     const file = test.split(/\s+>\s+/)[0] ?? '';
-    if (!main.unit.includes(test))
-      return { check: `unit: ${test}`, ok: false, why: 'passes on main' };
-    if (changed.some((f) => f.path.endsWith(file)))
-      return { check: `unit: ${test}`, ok: false, why: 'the pull request changes this test file' };
-    return { check: `unit: ${test}`, ok: true, why: 'fails on main too, untouched' };
+    const why = !main.unit.includes(test)
+      ? 'passes on main'
+      : changed.some((f) => f.path.endsWith(file))
+        ? 'the pull request changes this test file'
+        : undefined;
+    return finding(`unit: ${test}`, why);
   });
 }
 
@@ -277,19 +208,20 @@ export function judge(
   noise: number = loadDriftList().tolerance,
 ): Finding[] {
   const failing = pr.jobs.filter((j) => isFailed(j) && !FOLLOWERS.has(j.name));
-  const findings: Finding[] = [];
-  for (const job of failing.filter((j) => !isE2e(j.name) && !isUnit(j.name)))
-    findings.push({
-      check: job.name,
-      ok: false,
-      why: main.jobs.some((j) => j.name === job.name && isFailed(j))
-        ? 'fails on main too, but it has no screens to compare: look by hand'
-        : 'passes on main',
-    });
-  if (failing.some((j) => isUnit(j.name))) findings.push(...judgeUnit(pr, main, changed));
-  if (failing.some((j) => isE2e(j.name)))
-    findings.push(...judgeE2e({ pr, main, changed, screens, noise }));
-  return findings;
+  return [
+    ...failing
+      .filter((j) => !isE2e(j.name) && !isUnit(j.name))
+      .map((job) =>
+        finding(
+          job.name,
+          main.jobs.some((j) => j.name === job.name && isFailed(j))
+            ? 'fails on main too, but it has no screens to compare: look by hand'
+            : 'passes on main',
+        ),
+      ),
+    ...(failing.some((j) => isUnit(j.name)) ? judgeUnit(pr, main, changed) : []),
+    ...(failing.some((j) => isE2e(j.name)) ? judgeE2e({ pr, main, changed, screens, noise }) : []),
+  ];
 }
 
 /** The report for a person, in Markdown, ending with the verdict. */
@@ -320,105 +252,61 @@ export function reportMarkdown(
   ].join('\n');
 }
 
-// --- GitHub ---------------------------------------------------------------------------------
-
 function ghText(path: string): string {
   const run = (flags: string[]) =>
     execFileSync('gh', ['api', ...flags, path], { encoding: 'utf8', maxBuffer: 1 << 28 });
   try {
     return run([]);
   } catch (error) {
-    // Job logs hold colour codes: newer gh refuses to print them unless told it may (older gh
-    // has no such flag, so it is only passed on that refusal).
-    const stderr =
-      typeof error === 'object' && error !== null && 'stderr' in error ? String(error.stderr) : '';
+    // Job logs hold colour codes: newer gh prints them only when told it may (older gh has no
+    // such flag, so it is only passed on that refusal).
+    const stderr = hasShape(error, { stderr: () => true }) ? String(error.stderr) : '';
     if (!stderr.includes('--allow-escape-sequences')) throw error;
     return run(['--allow-escape-sequences']);
   }
-}
-
-const gh = (path: string): unknown => JSON.parse(ghText(path));
-
-interface Run {
-  id: number;
-  head_sha: string;
-  html_url: string;
-  conclusion: string | null;
-  /** Empty once the pull request is merged, and for a fork's. */
-  prNumbers: number[];
 }
 
 function wrongShape(what: string): never {
   throw new Error(`GitHub sent something that is not ${what}.`);
 }
 
-const isNumber = (value: unknown): value is number => typeof value === 'number';
-const isText = (value: unknown): value is string => typeof value === 'string';
-const isConclusion = (value: unknown): value is string | null => value === null || isText(value);
+type Shape = Record<string, (value: unknown) => boolean>;
 
-function toRun(value: unknown): Run {
-  if (
-    !has(value, 'id') ||
-    !has(value, 'head_sha') ||
-    !has(value, 'html_url') ||
-    !has(value, 'conclusion') ||
-    !has(value, 'pull_requests') ||
-    !isNumber(value.id) ||
-    !isText(value.head_sha) ||
-    !isText(value.html_url) ||
-    !isConclusion(value.conclusion) ||
-    !Array.isArray(value.pull_requests)
-  )
-    return wrongShape('a workflow run');
-  const prNumbers = value.pull_requests.flatMap((pr: unknown) =>
-    has(pr, 'number') && isNumber(pr.number) ? [pr.number] : [],
+/** GitHub's answer at `path`, or its field `key`. */
+function ghAt(path: string, key = ''): unknown {
+  const answer: unknown = JSON.parse(ghText(path));
+  return key === '' ? answer : Reflect.get(Object(answer), key);
+}
+
+function gh<S extends Shape>(path: string, shape: S, what: string, key = '') {
+  const value = ghAt(path, key);
+  return hasShape(value, shape) ? value : wrongShape(what);
+}
+
+function ghList<S extends Shape>(path: string, key: string, shape: S, what: string) {
+  const list = ghAt(path, key);
+  if (!Array.isArray(list)) return wrongShape('a list');
+  return list.map((item: unknown) => (hasShape(item, shape) ? item : wrongShape(what)));
+}
+
+const isConclusion = (value: unknown) => value === null || isText(value);
+const JOB = { id: isNumber, name: isText, status: isText, conclusion: isConclusion };
+const WORKFLOW_RUN = { name: isText, status: isText, conclusion: isConclusion, html_url: isText };
+/** `pull_requests` is empty once the pull request is merged, and for a fork's. */
+const RUN = {
+  id: isNumber,
+  head_sha: isText,
+  html_url: isText,
+  conclusion: isConclusion,
+  pull_requests: Array.isArray,
+};
+
+type Run = ReturnType<typeof gh<typeof RUN>>;
+
+const prNumbers = (run: Run) =>
+  run.pull_requests.flatMap((pr: unknown) =>
+    hasShape(pr, { number: isNumber }) ? [pr.number] : [],
   );
-  const { id, head_sha, html_url, conclusion } = value;
-  return { id, head_sha, html_url, conclusion, prNumbers };
-}
-
-function toWorkflowRun(value: unknown): WorkflowRun {
-  if (
-    !has(value, 'name') ||
-    !has(value, 'status') ||
-    !has(value, 'conclusion') ||
-    !has(value, 'html_url') ||
-    !isText(value.name) ||
-    !isText(value.status) ||
-    !isConclusion(value.conclusion) ||
-    !isText(value.html_url)
-  )
-    return wrongShape('a workflow run');
-  const { name, status, conclusion, html_url } = value;
-  return { name, status, conclusion, html_url };
-}
-
-function toJob(value: unknown): Job {
-  if (
-    !has(value, 'id') ||
-    !has(value, 'name') ||
-    !has(value, 'status') ||
-    !has(value, 'conclusion') ||
-    !isNumber(value.id) ||
-    !isText(value.name) ||
-    !isText(value.status) ||
-    !isConclusion(value.conclusion)
-  )
-    return wrongShape('a job');
-  return { id: value.id, name: value.name, status: value.status, conclusion: value.conclusion };
-}
-
-function toChangedFile(value: unknown): ChangedFile {
-  if (!has(value, 'filename') || !isText(value.filename)) return wrongShape('a changed file');
-  const patch = has(value, 'patch') && isText(value.patch) ? { patch: value.patch } : {};
-  return { path: value.filename, ...patch };
-}
-
-/** The list under `key` of a GitHub answer, each item read by `read`. */
-function listOf<T>(value: unknown, key: string, read: (item: unknown) => T): T[] {
-  const list: unknown = key === '' ? value : has(value, key) ? value[key] : undefined;
-  return Array.isArray(list) ? list.map((item: unknown) => read(item)) : wrongShape(`a list`);
-}
 
 function repoName(): string {
   if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
@@ -435,7 +323,7 @@ function report(repo: string, jobs: Job[], wanted: (job: Job) => boolean): RunRe
     if (isE2e(job.name)) {
       const failures = readE2eFailures(log);
       if (isFailed(job) || failures !== undefined) out.e2e[job.name] = failures;
-      Object.assign(out.scores, scoresIn(log));
+      if (log.includes(`${SCORES_MARK}{`)) Object.assign(out.scores, scoresFromLog(log));
     }
     if (job.name === 'coverage') out.unit = unitFailuresFromLog(log);
   }
@@ -444,10 +332,11 @@ function report(repo: string, jobs: Job[], wanted: (job: Job) => boolean): RunRe
 
 /** Every workflow's latest run on the commit, by workflow name (a re-run replaces a run). */
 function otherRuns(repo: string, headSha: string): WorkflowRun[] {
-  const runs = listOf(
-    gh(`repos/${repo}/actions/runs?head_sha=${headSha}&event=pull_request&per_page=100`),
+  const runs = ghList(
+    `repos/${repo}/actions/runs?head_sha=${headSha}&event=pull_request&per_page=100`,
     'workflow_runs',
-    toWorkflowRun,
+    WORKFLOW_RUN,
+    'a workflow run',
   );
   const latest = new Map<string, WorkflowRun>();
   // GitHub lists the newest run first.
@@ -455,19 +344,20 @@ function otherRuns(repo: string, headSha: string): WorkflowRun[] {
   return [...latest.values()];
 }
 
-function jobsOf(repo: string, runId: number): Job[] {
-  return listOf(gh(`repos/${repo}/actions/runs/${runId}/jobs?per_page=100`), 'jobs', toJob);
-}
+const jobsOf = (repo: string, runId: number): Job[] =>
+  ghList(`repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, 'jobs', JOB, 'a job');
 
 function changedFiles(repo: string, pr: number): ChangedFile[] {
   const files: ChangedFile[] = [];
   for (let page = 1; ; page++) {
-    const batch = listOf(
-      gh(`repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`),
-      '',
-      toChangedFile,
+    const path = `repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`;
+    const batch = ghList(path, '', { filename: isText }, 'a changed file');
+    files.push(
+      ...batch.map((f) => ({
+        path: f.filename,
+        ...(hasShape(f, { patch: isText }) ? { patch: f.patch } : {}),
+      })),
     );
-    files.push(...batch);
     if (batch.length < 100) return files;
   }
 }
@@ -483,21 +373,16 @@ function pullRequestRun(repo: string): { run: Run; number: number } {
   const runId = arg('--run');
   let run: Run;
   if (runId !== undefined) {
-    run = toRun(gh(`repos/${repo}/actions/runs/${runId}`));
+    run = gh(`repos/${repo}/actions/runs/${runId}`, RUN, 'a workflow run');
   } else {
-    const pull = gh(`repos/${repo}/pulls/${given ?? wrongShape('a pull request: pass --pr')}`);
-    const head = has(pull, 'head') && has(pull.head, 'sha') ? pull.head.sha : undefined;
-    if (!isText(head)) return wrongShape('a pull request');
-    const runs = listOf(
-      gh(
-        `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=5`,
-      ),
-      'workflow_runs',
-      toRun,
-    );
-    run = runs[0] ?? wrongShape(`a CI run of ${head} (none yet)`);
+    const pull = `repos/${repo}/pulls/${given ?? wrongShape('a pull request: pass --pr')}`;
+    const head = gh(pull, { sha: isText }, 'a pull request', 'head').sha;
+    const runs = `repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request&per_page=5`;
+    run =
+      ghList(runs, 'workflow_runs', RUN, 'a workflow run')[0] ??
+      wrongShape(`a CI run of ${head} (none yet)`);
   }
-  const number = given === undefined ? run.prNumbers[0] : Number(given);
+  const number = given === undefined ? prNumbers(run)[0] : Number(given);
   if (number === undefined || Number.isNaN(number))
     throw new Error('Pass --pr <number>: the run names no pull request.');
   return { run, number };
@@ -505,10 +390,11 @@ function pullRequestRun(repo: string): { run: Run; number: number } {
 
 /** main's latest CI run that finished, green or red: nightly or started by hand. */
 function mainRun(repo: string): Run {
-  const runs = listOf(
-    gh(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20`),
+  const runs = ghList(
+    `repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20`,
     'workflow_runs',
-    toRun,
+    RUN,
+    'a workflow run',
   );
   return (
     runs.find((r) => r.conclusion === 'success' || r.conclusion === 'failure') ??

@@ -1,4 +1,4 @@
-import { PresetActions } from './PresetActions';
+import { ManageCard, NotFound } from './PresetActions';
 import { SaveRow } from '../../components/SaveRow';
 import { useSubmit } from '../../components/useSubmit';
 import { useRef, useState } from 'react';
@@ -30,6 +30,7 @@ import {
   presetNameProblem,
   presetPeople,
   presetSaveError,
+  deletePreset,
   presetSplitOf,
   savePreset,
 } from '../../features/presets';
@@ -41,7 +42,6 @@ import { TextRow } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { splitProblem } from '../../components/form/messages';
 import { SplitPanel } from '../../components/form/SplitPanel';
-import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
 
 /** A preset is Equal (saved as one share each) or Shares (D50). */
@@ -57,18 +57,8 @@ export function PresetEditor() {
   if (presetId === undefined || presetId === 'new') return <EditorForm ctx={ctx} />;
   const record = ctx.state.presets[presetId];
   if (record === undefined || record.deleted) {
-    return (
-      <section aria-labelledby="screen-title" className="stack">
-        <PageHeader
-          title={t.presets.form.titleEdit}
-          backTo="/more/presets"
-          backLabel={t.presets.back}
-        />
-        <Notice tone="warning" role="alert">
-          {t.presets.form.notFound}
-        </Notice>
-      </section>
-    );
+    const { form, back } = t.presets;
+    return <NotFound title={form.titleEdit} back={['/more/presets', back]} text={form.notFound} />;
   }
   return (
     <EditorForm
@@ -91,10 +81,7 @@ function initialSplit(ctx: ExpenseScreenContext, preset: EditorFormProps['preset
   return selectMethod(newSplitDraft(ids), 'weight', { total: null, currency: ctx.currency });
 }
 
-/**
- * Create or edit one preset (sheet 03): the name in a Details card, then the split card of Add
- * expense on Shares or Equal, with "Add a member". Equal saves as one share each.
- */
+/** Create or edit one preset (sheet 03): a name and the split card on Shares or Equal. */
 function EditorForm({ ctx, preset }: EditorFormProps) {
   const f = t.presets.form;
   const navigate = useNavigate();
@@ -180,12 +167,29 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           label={t.common.savePreset}
         />
       </form>
-      {stored === undefined ? null : <PresetActions ctx={ctx} preset={stored} />}
+      {stored === undefined ? null : (
+        <ManageCard
+          id="preset-actions-title"
+          title={t.presets.manage}
+          name={stored.data.name}
+          removeName={t.presets.remove(stored.data.name)}
+          confirm={{
+            title: t.presets.confirmTitle,
+            yes: t.presets.confirmYes,
+            body: t.presets.confirmBody,
+          }}
+          onDelete={async () => {
+            await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, stored);
+            const notice = t.presets.deleted(stored.data.name);
+            await navigate('/more/presets', { replace: true, state: { notice } });
+          }}
+        />
+      )}
     </section>
   );
 }
 
-/** The name error; an empty name shows none until a save attempt. */
+/** An empty name shows no error until a save attempt. */
 function presetNameError(
   problem: ReturnType<typeof presetNameProblem>,
   attempted: boolean,

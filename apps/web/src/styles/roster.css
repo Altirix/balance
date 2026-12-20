@@ -1,4 +1,4 @@
-/* Members and presets screens (F06, F07). Layout only. Colours come from tokens.css. */
+/* Members and presets screens (F06, F07). */
 /* A card with room around its fields (Lock your member, the claim banner). */
 .member-card {
   display: grid;

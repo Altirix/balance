@@ -1,5 +1,5 @@
 {
-  "$comment": "Known drift between the app and its boards, scored by spec 49 (tools/ci/src/design-drift.ts). See docs/design/design-map.md.",
+  "$comment": "Known drift between the app and its boards, scored by spec 49 (tools/ci/src/design-review/drift.ts). See docs/design/design-map.md.",
   "tolerance": 1,
   "tighten": 3,
   "default": 3,

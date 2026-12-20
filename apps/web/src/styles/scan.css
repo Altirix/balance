@@ -1,4 +1,4 @@
-/* Receipt scan screens: entry, capture, progress, failure, review. Tokens from tokens.css. */
+/* Receipt scan screens: entry, capture, progress, failure, review. */
 .scan {
   display: grid;
   gap: var(--space-4);
@@ -23,17 +23,12 @@
 
 .scan__title {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  font-weight: 400;
-  line-height: var(--leading-tight);
 }
 
 .scan__lead {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: var(--leading-body);
 }
 
 .scan__tip {
@@ -69,9 +64,6 @@
 .scan-warnings {
   display: grid;
   gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .scan-warning {
@@ -136,7 +128,8 @@
   font-size: var(--text-sm);
 }
 
-.scan-photo__actions {
+.scan-photo__actions,
+.scan-camera__controls {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -211,12 +204,6 @@
   min-height: calc(var(--text-lg) * 2.6);
   font-size: var(--text-lg);
   font-weight: 700;
-}
-
-.scan-camera__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .scan-camera__shutter {

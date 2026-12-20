@@ -27,7 +27,6 @@
 /* Member: the name a size up, as a name is short and is what the screen is about. */
 .amount-hero__title--big {
   font-size: var(--text-xl);
-  line-height: var(--leading-tight);
 }
 
 /* A plain muted line above the amount (Bill check). */
@@ -129,6 +128,5 @@
 }
 
 .money-hero .money-field__input::placeholder {
-  color: var(--color-text-muted);
   opacity: 0.5;
 }

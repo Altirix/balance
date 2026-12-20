@@ -8,22 +8,20 @@ import type { PageLine } from '../../features/attachments/pdf-lines';
 import { MagnifiedPicture } from './MagnifiedPicture';
 import '../../styles/zoom-view.css';
 
-/** Width of the view in its own units, whatever size the picture was drawn at. */
+/** Width of the view in its own units, so a sharper drawing of the same page keeps the zoom. */
 const VIEW_UNITS = 1000;
 
-/** The picture in view: its URL, size in pixels and what it shows. */
 export interface ZoomPicture {
   url: string;
   width: number;
   height: number;
-  /** Printed lines of a PDF page, as shares of the page, for the magnifier. */
+  /** Printed lines of a PDF page, as shares of the page. */
   lines?: readonly PageLine[];
   alt: string;
 }
 
-/** Where the view is among the pictures and pages, and the turn to the one before or after. */
 export interface ZoomPager {
-  /** "Page 2 of 34" or "1 of 3"; null when there is only the one picture. */
+  /** "Page 2 of 34" or "1 of 3"; null for a single picture. */
   counter: string | null;
   back: boolean;
   forward: boolean;
@@ -32,7 +30,7 @@ export interface ZoomPager {
 
 interface Props {
   title: string;
-  /** Null while the picture loads or when it cannot show; `status` then says why. */
+  /** Null while it loads or cannot show; `status` says why. */
   picture: ZoomPicture | null;
   status: string;
   pager: ZoomPager;
@@ -40,17 +38,14 @@ interface Props {
 }
 
 /**
- * A photo or a page of a PDF attachment over the whole screen, to read its small print without
- * downloading it. Pinch, the wheel, a double tap, the buttons or + and - zoom; a drag or the
- * arrow keys pan. Uses the pan and zoom of the receipt viewer; a rounded panel over a dimmed
- * page, in the theme's colours, with the controls centred under the picture.
+ * A photo or PDF page full screen, to read its small print. Pinch, the wheel, a double tap, the
+ * buttons or + and - zoom; a drag or the arrow keys pan (the receipt viewer's pan and zoom).
  */
 export function ZoomView(props: Props) {
   const { picture, pager } = props;
   const titleId = useId();
   const modal = useModal(props.onClose, false);
   const bodyRef = useRef<HTMLDivElement>(null);
-  // The view is in units of a fixed width, so a sharper drawing of the same page keeps the zoom.
   const aspect = picture === null ? 0 : picture.height / picture.width;
   const content = useMemo(
     () => (aspect > 0 ? { width: VIEW_UNITS, height: VIEW_UNITS * aspect } : null),
@@ -86,7 +81,7 @@ export function ZoomView(props: Props) {
   };
 
   const vb = view === null || content === null ? null : clampView(view, content);
-  // On the body, over the Photos sheet (also on the body) that opened it.
+  // On the body, over the Photos sheet that opened it.
   return createPortal(
     <div className="zoom-view" role="presentation" onKeyDown={onKeyDown}>
       <div
@@ -150,7 +145,7 @@ export function ZoomView(props: Props) {
   );
 }
 
-/** Zoom out, Fit and Zoom in, then Previous, "Page 2 of 34" and Next, centred. */
+/** Zoom out, Fit, Zoom in, then Previous, "Page 2 of 34", Next. */
 function ZoomControls(props: {
   zoom: (factor: number) => void;
   fit: () => void;

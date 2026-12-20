@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { t } from '../../i18n';
 import '../../styles/preset-menu.css';
 import { SheetActions } from '../../components/SheetActions';
+import { FieldBlock } from '../../components/FieldBlock';
 
 interface SavePresetBoxProps {
-  /** Save the split under a name. Returns an error message, or null when it was saved. */
+  /** Returns an error message, or null when it was saved. */
   onSave: (name: string) => Promise<string | null>;
-  /** Hands back the saved name, or null on Cancel. */
+  /** The saved name, or null on Cancel. */
   onDone: (savedName: string | null) => void;
 }
 
@@ -34,35 +35,25 @@ export function SavePresetBox({ onSave, onDone }: SavePresetBoxProps) {
 
   return (
     <div role="group" aria-label={s.button} className="save-preset">
-      <div className="field">
-        <label className="field__label" htmlFor="save-preset-name">
-          {s.nameLabel}
-        </label>
-        <input
-          id="save-preset-name"
-          className="input"
-          value={name}
-          autoComplete="off"
-          autoFocus
-          ref={inputRef}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            submit();
-          }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`save-preset-hint${error ? ' save-preset-error' : ''}`}
-        />
-        <p id="save-preset-hint" className="field__hint">
-          {s.nameHint}
-        </p>
-        {error ? (
-          <p id="save-preset-error" className="field__error">
-            {error}
-          </p>
-        ) : null}
-      </div>
+      <FieldBlock id="save-preset-name" label={s.nameLabel} hint={s.nameHint} error={error}>
+        {(aria) => (
+          <input
+            id="save-preset-name"
+            className="input"
+            value={name}
+            autoComplete="off"
+            autoFocus
+            ref={inputRef}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              submit();
+            }}
+            {...aria}
+          />
+        )}
+      </FieldBlock>
       <SheetActions
         primary={{ label: t.common.savePreset, disabled: busy, onClick: submit }}
         secondary={{ label: t.common.cancel, onClick: () => onDone(null) }}

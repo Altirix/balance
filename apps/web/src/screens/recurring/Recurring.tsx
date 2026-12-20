@@ -1,8 +1,5 @@
 import type { ProjectionState, RecurringRecord } from '@balance/core';
-import { useNavigate } from '../../app/router';
-import { Toast, useToast } from '../../components/Toast';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext } from '../../features/expenses/data';
 import {
   type BillSchedule,
   billSchedule,
@@ -12,61 +9,39 @@ import {
 } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
 import { formatMonthYear, formatShortDate } from '../../group/format';
-import { PageHeader } from '../../components/PageHeader';
-import { LoadingScreen } from '../../components/LoadingScreen';
-import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
+import { LinkRow } from '../../components/Card';
+import { ListPage } from '../presets/Presets';
 import { t } from '../../i18n';
 
-/**
- * Recurring bill list (F05, sheet 10): a card with a row for each bill (title, amount, next run,
- * status) and "New recurring bill" as its last row. A row opens the editor, where Pause, Resume,
- * and Delete are.
- */
+/** Recurring bill list (F05, sheet 10). A row opens the editor. */
 export function Recurring() {
-  const ctx = useExpenseScreenContext();
-  const toast = useToast();
-  const navigate = useNavigate();
   const r = t.recurring;
-
-  if (ctx === null) {
-    return <LoadingScreen title={r.title} backTo="/more" text={r.loading} />;
-  }
-
-  const today = dateInZone(ctx.timeZone);
-  const bills = liveBills(ctx.state);
-
   return (
-    <section aria-labelledby="screen-title" className="stack">
-      <PageHeader title={r.title} backTo="/more" />
-
-      <Card id="bills-card-title" title={r.title}>
-        <Rows label={r.listLabel}>
-          {bills.map((bill) => {
-            const summary = billSummary(ctx.state, bill, today);
-            const amount = formatAmount(summary.amount, bill.data.currency);
-            return (
-              <LinkRow
-                key={bill.id}
-                to={`/more/recurring/${bill.id}`}
-                label={bill.data.title}
-                sub={<BillState state={ctx.state} bill={bill} summary={summary} today={today} />}
-                value={summary.varies ? `≈ ${amount}` : amount}
-              />
-            );
-          })}
-          <li>
-            <AddRow
-              label={t.common.newRecurringBill}
-              onClick={() => {
-                navigate('/more/recurring/new').catch(reportError);
-              }}
+    <ListPage
+      title={r.title}
+      loading={r.loading}
+      cardId="bills-card-title"
+      listLabel={r.listLabel}
+      newLabel={t.common.newRecurringBill}
+      newPath="/more/recurring/new"
+      hint={r.hint}
+      rows={(ctx) => {
+        const today = dateInZone(ctx.timeZone);
+        return liveBills(ctx.state).map((bill) => {
+          const summary = billSummary(ctx.state, bill, today);
+          const amount = formatAmount(summary.amount, bill.data.currency);
+          return (
+            <LinkRow
+              key={bill.id}
+              to={`/more/recurring/${bill.id}`}
+              label={bill.data.title}
+              sub={<BillState state={ctx.state} bill={bill} summary={summary} today={today} />}
+              value={summary.varies ? `≈ ${amount}` : amount}
             />
-          </li>
-        </Rows>
-      </Card>
-      <p className="card-hint">{r.hint}</p>
-      <Toast message={toast.message} onDone={toast.clear} />
-    </section>
+          );
+        });
+      }}
+    />
   );
 }
 
@@ -102,9 +77,8 @@ function nextText(schedule: BillSchedule, today: string): string {
 }
 
 /**
- * The second line of a bill (16 Dec): how often it runs, "amount varies", how many runs it made
- * and since when. Before its first run, or while a run is due, the next run. Then its status and
- * a resume date.
+ * How often it runs, "amount varies", its runs since when (else the next run, also while one is
+ * due), its status and a resume date (16 Dec).
  */
 function BillState(props: {
   state: ProjectionState;

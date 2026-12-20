@@ -60,5 +60,5 @@
 }
 
 .add-split__actions {
-  padding: 10px 24px calc(16px + env(safe-area-inset-bottom));
+  padding: 10px var(--space-6) calc(16px + env(safe-area-inset-bottom));
 }

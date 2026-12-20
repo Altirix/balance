@@ -12,10 +12,7 @@ interface PresetNotesProps {
   memberName: (id: string) => string;
 }
 
-/**
- * What the chosen preset did, from core `applyPreset`: changed by hand, dropped members, percents
- * scaled to 100, an equal split instead, or why it could not fill the split.
- */
+/** What the chosen preset did (core `applyPreset`), or why it could not fill the split. */
 export function PresetNotes({
   chosen,
   edited,

@@ -84,10 +84,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Parses JSON text into `unknown`, so each caller checks the shape it needs. */
-export function parseJson(text: string): unknown {
-  const value: unknown = JSON.parse(text);
-  return value;
-}
+export const parseJson = (text: string): unknown => JSON.parse(text);
 
 /** tools/ci/rules-baseline.json: the counts to compare with when no base commit is at hand. */
 export interface Baseline {
@@ -97,45 +94,36 @@ export interface Baseline {
   boundary: number;
 }
 
-function numberRecord(value: unknown): Record<string, number> {
-  if (!isRecord(value)) return {};
-  const out: Record<string, number> = {};
-  for (const [key, n] of Object.entries(value)) if (typeof n === 'number') out[key] = n;
-  return out;
-}
-
-function numberOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' ? value : fallback;
-}
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined);
+const count = (value: unknown) => (typeof value === 'number' ? value : 0);
 
 /** Reads the baseline. A missing file or key counts as 0: nothing may rise above it. */
 export function readBaseline(root: string): Baseline {
   const path = resolve(root, BASELINE_FILE);
-  const json: unknown = existsSync(path) ? parseJson(readFileSync(path, 'utf8')) : {};
-  const value = isRecord(json) ? json : {};
-  const duplication = isRecord(value.duplication) ? value.duplication : {};
+  const json = existsSync(path) ? parseJson(readFileSync(path, 'utf8')) : {};
+  const lint = field(json, 'lint');
+  const duplication = field(json, 'duplication');
   return {
-    lint: numberRecord(value.lint),
+    lint: Object.fromEntries(
+      Object.entries(isRecord(lint) ? lint : {})
+        .filter(([, n]) => typeof n === 'number')
+        .map(([k, n]) => [k, count(n)]),
+    ),
     duplication: {
-      clones: numberOr(duplication.clones, 0),
-      duplicatedLines: numberOr(duplication.duplicatedLines, 0),
+      clones: count(field(duplication, 'clones')),
+      duplicatedLines: count(field(duplication, 'duplicatedLines')),
     },
-    oneOffs: numberOr(value.oneOffs, 0),
-    boundary: numberOr(value.boundary, 0),
+    oneOffs: count(field(json, 'oneOffs')),
+    boundary: count(field(json, 'boundary')),
   };
 }
 
 export function writeBaseline(root: string, baseline: Baseline): void {
-  const sortedLint = Object.fromEntries(
-    Object.entries(baseline.lint).sort(([a], [b]) => a.localeCompare(b)),
-  );
   const body = {
     $comment:
       'Fallback counts for the 0.6 ratchets (CONTRIBUTING.md), used only when the base commit is not in the checkout. Each may only go down. Lower them with `pnpm rules:baseline`; never raise them by hand.',
-    lint: sortedLint,
-    duplication: baseline.duplication,
-    oneOffs: baseline.oneOffs,
-    boundary: baseline.boundary,
+    ...baseline,
+    lint: Object.fromEntries(Object.entries(baseline.lint).sort(([a], [b]) => a.localeCompare(b))),
   };
   writeFileSync(resolve(root, BASELINE_FILE), `${JSON.stringify(body, null, 2)}\n`);
 }

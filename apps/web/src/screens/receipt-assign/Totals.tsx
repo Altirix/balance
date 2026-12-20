@@ -50,7 +50,7 @@ export function Totals({ view, currency, nameOf, tones, listed }: TotalsProps) {
   return (
     <section aria-labelledby="assign-totals-title" className="assign-totals">
       <h2 id="assign-totals-title">{s.totalsHeading}</h2>
-      <ul className="assign-totals__list">
+      <ul>
         {rows.map((m) => {
           const mt = taxOf.get(m.member_id);
           const parts = partsText(m, currency, taxed ? mt : undefined);

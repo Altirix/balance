@@ -8,7 +8,6 @@ interface SegmentsProps<T extends string> {
   options: readonly T[];
   /** The chosen option, or every option that is on when several can be. */
   value: T | readonly T[];
-  /** The words on each option. */
   name: (option: T) => string;
   disabled?: (option: T) => boolean;
   /** Lets a long row (five periods) scroll sideways instead of squeezing. */

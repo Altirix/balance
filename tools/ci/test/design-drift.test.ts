@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadDesignMap } from '../src/design-map.js';
+import { loadDesignMap } from '../src/design-review/map.js';
 import {
   acceptScores,
   driftKey,
@@ -12,8 +12,6 @@ import {
   staleDriftEntries,
   UNREVIEWED,
   type DriftList,
-} from '../src/design-drift.js';
-import {
   designDrift,
   designDriftFromLog,
   SCORES_MARK,

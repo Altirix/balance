@@ -1,56 +1,67 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from '../../app/router';
-import type { PresetRecord } from '@balance/core';
+import { useRef, useState, type ReactNode } from 'react';
 import { AddRow, Card } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { TrashIcon } from '../../components/icons';
-import { deletePreset } from '../../features/presets';
-import type { ExpenseScreenContext } from '../../features/expenses/data';
 import { t } from '../../i18n';
+import { PageHeader } from '../../components/PageHeader';
+import { Notice } from '../../components/Notice';
 
-interface PresetActionsProps {
-  ctx: ExpenseScreenContext;
-  preset: PresetRecord;
+interface ManageCardProps {
+  id: string;
+  title: string;
+  /** The thing's name, in the confirm sheet, and the delete row's name to screen readers. */
+  name: string;
+  removeName: string;
+  meta?: string;
+  confirm: { title: string; yes: string; body: string };
+  onDelete: () => Promise<void>;
+  /** Rows before Delete. */
+  children?: ReactNode;
 }
 
-/** Delete of one saved preset: a red row that opens the confirm sheet. */
-export function PresetActions({ ctx, preset }: PresetActionsProps) {
-  const p = t.presets;
-  const navigate = useNavigate();
+/** The actions of a saved preset or bill: a red Delete row that opens the confirm sheet. */
+export function ManageCard(props: ManageCardProps) {
   const [confirming, setConfirming] = useState(false);
   const rowRef = useRef<HTMLButtonElement>(null);
-  const name = preset.data.name;
-
-  async function remove() {
-    await deletePreset({ groupId: ctx.groupId, memberId: ctx.memberId }, preset);
-    await navigate('/more/presets', { replace: true, state: { notice: p.deleted(name) } });
-  }
-
   return (
-    <Card id="preset-actions-title" title={p.manage}>
+    <Card id={props.id} title={props.title}>
+      {props.children}
       <AddRow
         ref={rowRef}
         label={t.common.delete}
-        name={p.remove(name)}
+        name={props.removeName}
         Icon={TrashIcon}
         danger
         onClick={() => setConfirming(true)}
       />
       {confirming ? (
         <ConfirmSheet
-          title={p.confirmTitle}
-          name={name}
+          title={props.confirm.title}
+          name={props.name}
+          meta={props.meta}
           failed={t.common.changeNotSaved}
           yesIcon={<TrashIcon className="icon" />}
-          yes={p.confirmYes}
+          yes={props.confirm.yes}
           closeLabel={t.common.keepIt}
           returnRef={rowRef}
-          onYes={remove}
+          onYes={props.onDelete}
           onClose={() => setConfirming(false)}
         >
-          <p>{p.confirmBody}</p>
+          <p>{props.confirm.body}</p>
         </ConfirmSheet>
       ) : null}
     </Card>
+  );
+}
+
+/** An editor whose preset or bill is gone. */
+export function NotFound(props: { title: string; back: [string, string]; text: string }) {
+  return (
+    <section aria-labelledby="screen-title" className="stack">
+      <PageHeader title={props.title} backTo={props.back[0]} backLabel={props.back[1]} />
+      <Notice tone="warning" role="alert">
+        {props.text}
+      </Notice>
+    </section>
   );
 }

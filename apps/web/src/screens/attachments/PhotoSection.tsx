@@ -37,8 +37,7 @@ import '../../styles/attachments.css';
 
 const a = t.attachments;
 
-// The full-screen view loads on first use with the copy of the receipt viewer it shares, and with
-// the screens after the first load so it opens offline too.
+// Loads with the receipt viewer's copy, and after the first load so it opens offline too.
 const ZoomPage = lazy(
   preloaded(() =>
     loadLazyCopy()
@@ -55,65 +54,50 @@ interface Props {
   state: ProjectionState;
   ownerType: OwnerType;
   ownerId: string;
-  /**
-   * The owner is not saved yet (a new expense form): photos wait as drafts and the parent calls
-   * `releaseDrafts` after it saves. Drafts that are left unsaved are dropped when this unmounts.
-   */
+  /** The owner is not saved yet: photos wait as drafts until the parent calls `releaseDrafts`. */
   draft?: boolean;
   /**
-   * Drop unsaved drafts when this section unmounts (default). A form with sub-views (Items, New
-   * category) sets false and drops them itself when the whole form is left.
+   * Drop unsaved drafts on unmount (default). A form with sub-views sets false and drops them
+   * itself when the whole form is left.
    */
   discardOnLeave?: boolean;
-  /**
-   * Edit form: removing a photo the expense already has waits for Save as well. The section hides
-   * the held photos and hands each one to `onHold`; the parent removes them when it saves.
-   */
+  /** Edit form: a removal waits for Save too. Held photos are hidden and handed to `onHold`. */
   held?: { ids: ReadonlySet<string>; onHold: (photo: HeldPhoto) => void };
-  /**
-   * Pictures the save adds that are not photos yet (a scan's kept receipt): shown first, counted
-   * in the limit of one expense.
-   */
+  /** Pictures the save adds (a scan's kept receipt): shown first, counted in the limit. */
   coming?: { count: number; tiles: ReactNode } | undefined;
 }
 
-/** A photo whose removal waits for the form to be saved. */
-export interface HeldPhoto {
+/** A photo whose removal waits for Save; `version` is null while its event is not queued. */
+interface HeldPhoto {
   id: string;
-  /** Projection version for `attachment.removed`, null while the photo's event is not queued. */
   version: number | null;
 }
 
-/** "Remove this photo?" on one photo, and whether the last try failed. */
+/** "Remove this photo?" on one photo. */
 interface Removal {
   id: string;
   failed: boolean;
 }
 
-/** Why a photo could not be added. */
 function addFailureText(error: unknown): string {
   const leftGroup = error instanceof Error && error.message === 'Unknown group';
   return leftGroup ? a.section.saveFailed : imageErrorMessage(error);
 }
 
-/**
- * The photos of one owner as the section shows them: the log's and this device's, less the
- * photos an edit holds back. A form left without saving drops its draft photos, and a photo left
- * `uploading` by a reload or a closed tab goes back to the queue.
- */
+/** The photos of one owner, the log's and this device's, less the ones an edit holds back. */
 function useSectionItems(props: Props): Item[] {
   const { groupId, state, ownerId, draft = false, held } = props;
   const discardOnLeave = props.discardOnLeave ?? true;
   const rows = useOwnerPhotoRows(ownerId);
 
-  // A form that is left without saving drops its draft photos. Saved photos are `queued` by then.
+  // Saved photos are `queued` by then.
   useEffect(() => {
     if (!draft || !discardOnLeave) return;
     return () => dropDraftPhotos(ownerId);
   }, [draft, discardOnLeave, ownerId]);
 
-  // A photo that reads `uploading` when the screen opens may be a leftover of a reload or a closed
-  // tab. The queue puts it back under its lock, so a real upload of another tab is never touched.
+  // `uploading` on open may be left by a closed tab. The queue requeues it under its lock, so a
+  // real upload of another tab is never touched.
   const leftover = rows.some((r) => r.state === 'uploading');
   useEffect(() => {
     if (leftover) kickUploads(groupId);
@@ -129,10 +113,7 @@ function useSectionItems(props: Props): Item[] {
   );
 }
 
-/**
- * Adding and removing photos: the buttons are off while one runs, a failed add shows `problem`,
- * and `removal` is the "Remove this photo?" on screen. `viewing` moves on when its photo goes.
- */
+/** Adding and removing photos, with the buttons off while one runs. `viewing` moves on when its photo goes. */
 function usePhotoEdits(
   props: Props,
   items: Item[],
@@ -144,20 +125,14 @@ function usePhotoEdits(
   const [busy, setBusy] = useState(false);
   const coming = props.coming?.count ?? 0;
 
-  /** Runs a change of the photos with the buttons off; `after` runs once it ends either way. */
   function work(task: () => Promise<void>, onFail: (error: unknown) => void, after = () => {}) {
     setBusy(true);
-    task().then(
-      () => {
+    void task()
+      .catch(onFail)
+      .finally(() => {
         setBusy(false);
         after();
-      },
-      (error: unknown) => {
-        onFail(error);
-        setBusy(false);
-        after();
-      },
-    );
+      });
   }
 
   async function removeItem(item: Item) {
@@ -207,8 +182,7 @@ function usePhotoEdits(
 }
 
 /**
- * The photos of one expense or settlement: thumbnails with their upload state, view, remove
- * (x, "Remove photo N", then a confirm), and a greyed "+" tile last in the row that adds one.
+ * The photos of one expense or settlement: thumbnails with their upload state and a "+" tile.
  * The public demo group takes no uploads (D36): its photos are shown only, with the reason.
  */
 export function PhotoSection(props: Props) {
@@ -234,7 +208,9 @@ export function PhotoSection(props: Props) {
     );
   return (
     <section className="photos card-section" aria-labelledby="photos-title">
-      <SectionLabel id="photos-title">{sectionTitle(items)}</SectionLabel>
+      <SectionLabel id="photos-title">
+        {items.some(isPdf) ? a.section.titleFiles : a.section.title}
+      </SectionLabel>
       {items.length === 0 && readOnly ? <p className="field__hint">{a.section.empty}</p> : null}
       {items.length + coming > 0 || !readOnly ? (
         <ul className="photos__list">
@@ -319,20 +295,15 @@ export function PhotoSection(props: Props) {
   );
 }
 
-/** Where the Photos sheet is in a PDF: the page that shows. */
 interface PdfAt {
   id: string;
   page: number;
 }
 
-/**
- * The Photos sheet on one photo of the row; `onView(null)` closes it. On a PDF the pager reads
- * "Page 1 of 3" and turns its pages before it moves to the next photo.
- */
+/** The Photos sheet on one photo; on a PDF the pager turns its pages before the next photo. */
 function OpenPhotos(props: {
   items: readonly Item[];
   index: number;
-  /** True while "Remove this photo?" shows in place of the buttons. */
   confirming: boolean;
   confirm: ReactNode;
   notice: ReactNode;
@@ -343,7 +314,6 @@ function OpenPhotos(props: {
   const item = items[index];
   const [at, setAt] = useState<PdfAt | null>(null);
   const id = item?.photo.id ?? '';
-  // The page count is known once a page of the PDF was drawn.
   const here = { id, page: at?.id === id ? at.page : 0, pages: usePdfPageCount(id) ?? 1 };
   const [zoomed, setZoomed] = useState(false);
   if (item === undefined) return null;
@@ -373,7 +343,7 @@ function OpenPhotos(props: {
       <PhotoPage key={id} item={item} page={here.page} />
     </PhotosSheet>
   );
-  // Full screen over the sheet, which stays open below it with the same page.
+  // Full screen over the sheet, which stays open below with the same page.
   return (
     <>
       {sheet}
@@ -399,7 +369,7 @@ function OpenPhotos(props: {
   );
 }
 
-/** The greyed "+" tile last in the row: picks photos or PDFs. */
+/** The greyed "+" tile last in the row. */
 function AddTile(props: { off: boolean; full: boolean; onAdd: () => void }) {
   return (
     <li className="photos__item">
@@ -417,7 +387,7 @@ function AddTile(props: { off: boolean; full: boolean; onAdd: () => void }) {
   );
 }
 
-/** "Take a photo" on touch devices, the limit note, and the hidden file inputs (photos or PDFs). */
+/** "Take a photo" on touch devices, the limit note, and the hidden file inputs. */
 function AddControls(props: {
   off: boolean;
   full: boolean;
@@ -461,7 +431,12 @@ function AddControls(props: {
   );
 }
 
-/** Failed uploads, the note on draft photos, and why queued photos wait for the host. */
+const HOST_NOTICES = [
+  ['instance_full', a.notice.instanceFull],
+  ['group_full', a.notice.groupFull],
+] as const;
+
+/** Failed uploads (with Try again where it can help), the note on drafts, and host notices. */
 function SectionNotices(props: {
   items: Item[];
   readOnly: boolean;
@@ -470,60 +445,46 @@ function SectionNotices(props: {
   onRetry: (id: string) => void;
 }) {
   const { items } = props;
+  const failed = items.filter((i) => i.local === 'failed' && i.failure !== null);
   return (
     <>
-      <Problems items={items} readOnly={props.readOnly} onRetry={props.onRetry} />
+      {failed.length === 0 ? null : (
+        <ul className="photos__problems">
+          {failed.map(({ photo, failure }) => (
+            <li key={photo.id} className="photos__problem">
+              <Notice tone="warning" role="status" className="photos__error">
+                {failure === null ? null : a.failure[failure]}
+              </Notice>
+              {props.readOnly || failure === 'missing_file' ? null : (
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  onClick={() => props.onRetry(photo.id)}
+                >
+                  {t.common.tryAgain}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {props.draftNote ? (
         <p className="field__hint">
           {props.settlement ? a.section.draftNoteSettlement : a.section.draftNote}
         </p>
       ) : null}
-      {items.some((i) => i.notice === 'instance_full') ? (
-        <Notice tone="warning" role="status">
-          {a.notice.instanceFull}
-        </Notice>
-      ) : null}
-      {items.some((i) => i.notice === 'group_full') ? (
-        <Notice tone="warning" role="status">
-          {a.notice.groupFull}
-        </Notice>
-      ) : null}
+      {HOST_NOTICES.map(([notice, text]) =>
+        items.some((i) => i.notice === notice) ? (
+          <Notice key={notice} tone="warning" role="status">
+            {text}
+          </Notice>
+        ) : null,
+      )}
     </>
   );
 }
 
-/** Failed uploads with their reason, and Try again where a retry can help. */
-function Problems(props: { items: Item[]; readOnly: boolean; onRetry: (id: string) => void }) {
-  const failed = props.items.filter((i) => i.local === 'failed' && i.failure !== null);
-  if (failed.length === 0) return null;
-  return (
-    <ul className="photos__problems">
-      {failed.map(({ photo, failure }) => (
-        <li key={photo.id} className="photos__problem">
-          <Notice tone="warning" role="status" className="photos__error">
-            {failure === null ? null : a.failure[failure]}
-          </Notice>
-          {props.readOnly || failure === 'missing_file' ? null : (
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={() => props.onRetry(photo.id)}
-            >
-              {t.common.tryAgain}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** "Photos", or "Photos · Files" when a PDF is among them. */
-function sectionTitle(items: readonly Item[]): string {
-  return items.some(isPdf) ? a.section.titleFiles : a.section.title;
-}
-
-/** For a PDF: hands its file on this device to the browser as `<title>.pdf`. */
+/** For a PDF: hands its file to the browser as `<title>.pdf`. */
 function downloadFor(item: Item, title: string): (() => void) | undefined {
   if (!isPdf(item)) return undefined;
   return () => {
@@ -531,13 +492,12 @@ function downloadFor(item: Item, title: string): (() => void) | undefined {
   };
 }
 
-/** The title of the photos' owner, for a download name. */
 function ownerTitle(state: ProjectionState, ownerType: OwnerType, ownerId: string): string {
   if (ownerType === 'settlement') return t.attachments.pdf.kind;
   return state.expenses[ownerId]?.data.title ?? t.attachments.pdf.kind;
 }
 
-/** The photo after the one that goes, or the one before it when it was last; null when none. */
+/** The photo after the one that goes, or before it when it was last. */
 function nextAfter(items: readonly Item[], id: string): string | null {
   const index = items.findIndex((i) => i.photo.id === id);
   return (items[index + 1] ?? items[index - 1])?.photo.id ?? null;

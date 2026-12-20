@@ -24,7 +24,6 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-menu);
-  color: var(--color-text);
   text-align: center;
 }
 

@@ -23,7 +23,7 @@ import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
-import { ButtonRow, LinkRow, PlainRow, RowCard } from './CategoryRows';
+import { CatRow, RowCard } from './CategoryRows';
 import {
   CATEGORIES_PATH as LIST,
   categoryEditPath,
@@ -32,16 +32,12 @@ import {
 } from './paths';
 import '../../styles/categories.css';
 
-/** What a category route shows. */
 type Route =
   | { kind: 'editor'; editing: Editing }
   | { kind: 'detail'; id: string; name: string; own: boolean }
   | { kind: 'missing' };
 
-/**
- * Routes of the category pages (gaps 97, 99, 102): New opens the editor; every top-level category
- * opens its page, and yours add Edit; your sub-categories open the editor directly.
- */
+/** New opens the editor, a top-level category its page, your sub-categories the editor (gap 102). */
 function routeOf(
   state: ProjectionState,
   categoryId: string,
@@ -62,7 +58,7 @@ function routeOf(
   return { kind: 'detail', id: seed.entityId, name: seed.label, own: false };
 }
 
-/** The parent a new sub-category goes inside, from the route state of "Add a sub-category". */
+/** The parent of a new sub-category, from the route state of "Add a sub-category". */
 function parentIdOf(routeState: unknown): string | null {
   if (typeof routeState !== 'object' || routeState === null || !('parentId' in routeState)) {
     return null;
@@ -70,7 +66,7 @@ function parentIdOf(routeState: unknown): string | null {
   return typeof routeState.parentId === 'string' ? routeState.parentId : null;
 }
 
-/** Where the editor returns: the parent's page for a sub-category or a new one inside a parent. */
+/** The parent's page for a sub-category or a new one inside a parent, else the list or the page. */
 function returnOf(editing: Editing): string {
   if (editing.kind === 'new') {
     return editing.parentId === null ? LIST : categoryPath(editing.parentId);
@@ -130,10 +126,8 @@ export function CategoryPage() {
 }
 
 /**
- * A top-level category (boards CategoryDetail, CategoryDetailYours): its tile and this month's
- * spending, the Monthly budget row that opens the budget sheet, then its sub-categories (the
- * built-in ones fixed, yours opening the editor) and Add a sub-category. Yours have Edit in the
- * header.
+ * A top-level category (boards CategoryDetail, CategoryDetailYours): this month's spending, the
+ * budget, and its sub-categories (yours open the editor). Yours have Edit in the header.
  */
 function CategoryDetail({
   state,
@@ -188,7 +182,7 @@ function CategoryDetail({
 
       <SectionLabel id="category-budget">{p.budgetHeading}</SectionLabel>
       <RowCard labelledBy="category-budget">
-        <ButtonRow
+        <CatRow
           name={p.monthlyBudget}
           meta={budgetRowMeta(line, budgets.currency)}
           onClick={() => setSheet(true)}
@@ -200,15 +194,10 @@ function CategoryDetail({
         {seeds.length + yours.length === 0 ? null : (
           <ul className="cat-page__rows" aria-labelledby="category-subs">
             {seeds.map((sub) => (
-              <PlainRow
-                key={sub.id}
-                lead={tile(sub.entityId)}
-                name={sub.label}
-                meta={p.subBuiltIn}
-              />
+              <CatRow key={sub.id} lead={tile(sub.entityId)} name={sub.label} meta={p.subBuiltIn} />
             ))}
             {yours.map((sub) => (
-              <LinkRow
+              <CatRow
                 key={sub.id}
                 to={categoryPath(sub.id)}
                 lead={tile(sub.id)}

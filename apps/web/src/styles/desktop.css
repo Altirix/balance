@@ -18,6 +18,10 @@
   flex-wrap: nowrap;
   max-width: var(--size-content-max);
   margin-inline: auto;
+  position: relative;
+  /* The screen's one action (share, +) sits in a slot kept at the pill's end on every screen, so
+     the tabs stay in the same place whether a screen has an action or not. */
+  padding-inline-end: calc(var(--space-1) + var(--size-touch) + var(--space-3));
 }
 
 .app-shell--wide .app-brand {
@@ -52,13 +56,6 @@
 
 .app-shell--wide .app-header .page-header__title::before {
   content: '/ ';
-}
-
-/* The screen's one action (share, +) sits in a slot kept at the pill's end on every screen, so the
-   tabs stay in the same place whether a screen has an action or not. */
-.app-shell--wide .app-header__inner {
-  position: relative;
-  padding-inline-end: calc(var(--space-1) + var(--size-touch) + var(--space-3));
 }
 
 /* Back leads the pill, where it sits on a phone and where people look for it, in a slot kept at
@@ -108,9 +105,6 @@
 
 .header-tabs__list {
   display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 /* A text tab; the open one in the accent, bold, with a dot under it. */
@@ -147,7 +141,6 @@
   background: currentColor;
 }
 
-/* No tab bar under the content. */
 .app-shell--wide .app-main {
   padding-bottom: var(--space-8);
 }
@@ -190,12 +183,6 @@
 /* Balances (board Desktop): Add expense and Scan receipt side by side at their own widths. */
 .app-shell--wide .home-actions__add {
   flex: none;
-}
-
-.balances__recent {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .balances__recent > li + li {

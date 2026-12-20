@@ -1,29 +1,25 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 
-/** Why a decimal cell could not be read. */
-export type DecimalProblem = 'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE';
-
-export type DecimalResult =
+type DecimalResult =
   | { readonly ok: true; readonly value: number }
-  | { readonly ok: false; readonly problem: DecimalProblem };
+  | {
+      readonly ok: false;
+      readonly problem: 'AMOUNT_INVALID' | 'AMOUNT_TOO_PRECISE' | 'AMOUNT_TOO_LARGE';
+    };
 
-/** Most integer digits read. More than this is always above the money limit. */
+/** More integer digits are always above the money limit. */
 const MAX_INTEGER_DIGITS = 16;
-/** Most fraction digits read. Digits past the currency exponent must be zeros. */
 const MAX_FRACTION_DIGITS = 10;
-
 /** Longer text is never a valid amount, so it is refused before the pattern runs. */
 const MAX_TEXT_LENGTH = 64;
 
 const DECIMAL = /^(-?)([0-9]+)(?:\.([0-9]+))?$/;
 
 /**
- * Reads a Splitwise decimal cell such as `12.50` or `-3.33` into integer minor units of a currency
- * with `exponent` fraction digits, digit by digit with `bigint` (D09, no floating point).
- * Spaces around the number are ignored. Accepted: optional `-`, digits, optional `.` and digits.
- * Refused: `+`, grouping separators, exponents, `.5`, `5.`, and formula text such as `=1+1`.
- * Fraction digits past the exponent are allowed only when they are zeros (`1000.00` for JPY).
- * `-0.00` is 0. Never throws.
+ * Reads a decimal cell such as `-3.33` into minor units with `bigint` (D09, no floating point).
+ * Accepted: spaces around, optional `-`, digits, optional `.` and digits. Refused: `+`, grouping,
+ * exponents, `.5`, `5.`, formulas. Fraction digits past `exponent` must be zeros (`1000.00` for
+ * JPY). `-0.00` is 0. Never throws.
  */
 export function parseDecimalMinor(cell: string, exponent: number): DecimalResult {
   const text = cell.trim();
@@ -46,10 +42,7 @@ export function parseDecimalMinor(cell: string, exponent: number): DecimalResult
   return { ok: true, value: sign === '-' && value !== 0 ? -value : value };
 }
 
-/**
- * Writes minor units as a plain decimal string with `exponent` fraction digits, the shape that
- * `parseDecimalMinor` reads. Used to render test files and previews.
- */
+/** Minor units as the plain decimal text that `parseDecimalMinor` reads. */
 export function formatDecimalMinor(value: number, exponent: number): string {
   const negative = value < 0;
   const digits = String(Math.abs(value)).padStart(exponent + 1, '0');

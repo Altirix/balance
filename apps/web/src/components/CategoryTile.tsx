@@ -1,5 +1,4 @@
-import { createElement } from 'react';
-import { UndoIcon } from './icons';
+import { drawShapes, Icon, UndoIcon } from './icons';
 import { LINE_ICONS, type LineIconKey } from './category-icons';
 import type { CategoryVisual } from './category-visual';
 import '../styles/category-tile.css';
@@ -14,21 +13,9 @@ export type TileSize = 'row' | 'sheet' | 'summary' | 'chip' | 'head' | 'hero' | 
 /** A Lucide line icon on a 24 grid: 1.8 stroke, round caps and joins, the text colour. */
 export function LineIcon({ name, className }: { name: LineIconKey; className?: string }) {
   return (
-    <svg
-      className={className ?? 'icon'}
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {LINE_ICONS[name].map(([tag, attrs], i) => createElement(tag, { key: i, ...attrs }))}
-    </svg>
+    <Icon className={className} stroke="1.8">
+      {drawShapes(LINE_ICONS[name])}
+    </Icon>
   );
 }
 

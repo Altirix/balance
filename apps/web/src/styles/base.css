@@ -32,6 +32,22 @@ textarea,
   font-family: inherit;
 }
 
+/* Buttons and lists start bare: each part draws its own frame, fill and markers. A button keeps
+   the browser's padding and font, which some parts are sized around. */
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Emphasis is the accent word in the accent colour, italic in Maple Mono text (D48). Inter has no
    italic face, so with font-synthesis off its emphasis stays upright. */
 em,
@@ -46,7 +62,6 @@ html.modal-open {
   overflow: hidden;
 }
 
-/* Titles are Maple Mono. */
 h1,
 h2,
 h3 {

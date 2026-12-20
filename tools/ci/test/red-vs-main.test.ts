@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DesignScreen } from '../src/design-map';
+import type { DesignScreen } from '../src/design-review/map';
 import { failedSteps, readE2eFailures, type E2eFailure } from '../src/e2e-failures';
 import {
   judge,

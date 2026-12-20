@@ -6,7 +6,7 @@ import {
   newlyFlakyError,
   type FlakyTest,
 } from '../src/flaky-reporter';
-import { flakyRatchet } from '../src/rules/flaky-ratchet';
+import { flakyRatchet } from '../src/rules/lists';
 import { makeRepo } from './support/rules-repo';
 
 const test = (file: string, name: string): FlakyTest => ({

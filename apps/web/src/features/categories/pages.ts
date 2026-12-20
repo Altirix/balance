@@ -11,6 +11,11 @@ import { storedBudget, type BudgetTarget } from '../budget';
 import { formatAmount } from '../../components/money';
 import { rangeFor } from '../summary/dates';
 import { t } from '../../i18n';
+import { useLiveQuery } from '../../db/live';
+import { getDb } from '../../db/store';
+import { dateInZone } from '../../group/events';
+import { shortDatesFor } from '../../group/format';
+import { prepareRestoreOther, submitRollback } from '../activity/rollback';
 import {
   archivedCategories,
   categoryName,
@@ -20,18 +25,14 @@ import {
   type Who,
 } from '.';
 
-/*
- * The model of the category pages (gap 97, boards Categories, CategoryDetail, CategoryBudget,
- * CategoriesGroupBudget): the rows of the list with their meta lines, and the budget of a
- * category with this month's spending. Budgets are monthly (user, 13 Dec).
- */
+// The model of the category pages (gap 97). Budgets are monthly (user, 13 Dec).
 
 type State = ProjectionState;
 
 /** This month's spending and budgets, read once for a page. */
 export interface MonthBudgets {
   currency: string;
-  /** Spending of this month, each top-level category with its sub-categories rolled in. */
+  /** Each top-level category with its sub-categories rolled in. */
   month: Summary;
   group: BudgetLine | null;
   byCategory: ReadonlyMap<string, BudgetLine>;
@@ -64,9 +65,8 @@ export function monthBudgets(state: State, today: string): MonthBudgets {
   };
 }
 
-/** This month's spending in a category: a top-level one with its sub-categories included. */
+/** This month's spending in a category; a top-level one includes its sub-categories. */
 export function spentThisMonth(state: State, budgets: MonthBudgets, id: string): number {
-  // The summary names a built-in category by its seed id, not the stored ID.
   const info = resolveCategory(state, id);
   const top = budgets.month.byCategory.find(
     (c) => c.categoryId === (info.parent ?? info).categoryId,
@@ -96,7 +96,6 @@ export function budgetRowMeta(line: BudgetLine | undefined, currency: string): s
 }
 
 export interface CategoryListRow {
-  /** Stored category ID. */
   id: string;
   name: string;
   meta: string | null;
@@ -112,30 +111,24 @@ function withSubs(budgets: MonthBudgets, id: string, subs: number): string {
     : p.join(count, p.aMonth(formatAmount(line.amount, budgets.currency)));
 }
 
-/**
- * A built-in category's line (board Categories): "6 sub-categories · €12 a month", or with no
- * sub-categories "€300 a month · €279.20 used"; nothing for neither.
- */
-function builtInMeta(state: State, budgets: MonthBudgets, id: string): string | null {
-  const subs = subcategoryCount(state, id);
-  if (subs > 0) return withSubs(budgets, id, subs);
-  const line = budgets.byCategory.get(id);
-  return line === undefined ? null : budgetUsed(line, budgets.currency);
-}
-
-/** The built-in top-level categories, in their order. */
+/** The built-in top-level categories, in their order (board Categories). */
 export function builtInRows(state: State, budgets: MonthBudgets): CategoryListRow[] {
-  return DEFAULT_CATEGORIES.map((seed) => ({
-    id: seed.entityId,
-    name: seed.label,
-    meta: builtInMeta(state, budgets, seed.entityId),
-  }));
+  return DEFAULT_CATEGORIES.map(({ entityId: id, label }) => {
+    const subs = subcategoryCount(state, id);
+    const line = budgets.byCategory.get(id);
+    const meta =
+      subs > 0
+        ? withSubs(budgets, id, subs)
+        : line === undefined
+          ? null
+          : budgetUsed(line, budgets.currency);
+    return { id, name: label, meta };
+  });
 }
 
 /**
- * The group's own categories, by name (boards Categories, CategoriesLimit): a sub-category says
- * where it is ("in Entertainment"), a top-level one with sub-categories counts them ("2
- * sub-categories"), any other "yours" and its budget, or "no budget".
+ * The group's own categories, by name: a sub-category says where it is ("in Entertainment"), a
+ * top-level one counts its sub-categories, any other says "yours" and its budget.
  */
 export function ownRows(state: State, budgets: MonthBudgets): CategoryListRow[] {
   const p = t.categories.pages;
@@ -162,22 +155,19 @@ export function groupRowMeta(budgets: MonthBudgets): string {
     : budgetUsed(budgets.group, budgets.currency);
 }
 
-/** A deleted (archived) category of the list (board CategoriesDeleted). */
+/** A deleted (archived) category (board CategoriesDeleted). */
 export interface DeletedRow {
   id: string;
   name: string;
-  /** Name of its parent for a sub-category, else null. */
+  /** Its parent's name for a sub-category. */
   parent: string | null;
-  /** ID of the event that deleted it: its time is read from the log. */
+  /** The event that deleted it, for its day. */
   eventId: string;
   /** Expenses filed under it, its sub-categories included. */
   expenses: number;
 }
 
-/**
- * The deleted categories: each archived top-level category, and each archived sub-category whose
- * parent is not deleted too (a deleted parent hides its sub-categories with it, gap 103).
- */
+/** Archived categories, less sub-categories of an archived parent: it hides them (gap 103). */
 export function deletedRows(state: State): DeletedRow[] {
   const counts = new Map<string, number>();
   for (const expense of Object.values(state.expenses)) {
@@ -210,4 +200,41 @@ export function deletedMeta(row: DeletedRow, day: string | null): string {
     ...(row.expenses > 0 ? [p.onExpenses(row.expenses)] : []),
   ];
   return parts.join(' · ');
+}
+
+const NO_DAYS: ReadonlyMap<string, string> = new Map();
+
+/** The day each delete happened, from the log or the outbox, in the group time zone. */
+export function useDeletedDays(
+  rows: readonly DeletedRow[],
+  timeZone: string,
+): ReadonlyMap<string, string> {
+  const ids = rows.map((r) => r.eventId);
+  return useLiveQuery(
+    async () => {
+      const db = getDb();
+      const [stored, queued] = await Promise.all([db.events.bulkGet(ids), db.outbox.bulkGet(ids)]);
+      const isoDays = new Map<string, string>();
+      ids.forEach((id, i) => {
+        const at = stored[i]?.server_ts ?? queued[i]?.event.client_ts;
+        if (at !== undefined) isoDays.set(id, dateInZone(timeZone, new Date(at)));
+      });
+      const day = shortDatesFor([...isoDays.values()], dateInZone(timeZone));
+      return new Map([...isoDays].map(([id, iso]) => [id, day(iso)]));
+    },
+    [ids.join(','), timeZone],
+    NO_DAYS,
+  );
+}
+
+/** Restore a deleted category: undo its delete, as the activity log would. */
+export async function restoreDeleted(
+  who: Who,
+  state: ProjectionState,
+  row: DeletedRow,
+  timeZone: string,
+): Promise<void> {
+  const prepared = prepareRestoreOther(state, row.id, timeZone);
+  if (prepared === null) throw new Error('nothing to restore');
+  await submitRollback(who, prepared);
 }

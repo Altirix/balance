@@ -94,7 +94,7 @@ export function Activity() {
           title={filter === 'all' ? a.empty : a.emptyFiltered}
         />
       ) : (
-        <ul className="activity-list" aria-label={a.listLabel}>
+        <ul aria-label={a.listLabel}>
           {days.map((day, i) => (
             <li className="activity-day" key={day.key}>
               {/* A filter skips days on purpose, so the gap marker would only add noise. */}
@@ -102,7 +102,7 @@ export function Activity() {
               <h2 className="day-head activity-day__head" id={`activity-day-${i}`}>
                 {day.label}
               </h2>
-              <ul className="activity-day__list" aria-labelledby={`activity-day-${i}`}>
+              <ul aria-labelledby={`activity-day-${i}`}>
                 {day.entries.map((entry) => (
                   <ActivityRow
                     key={entry.key}

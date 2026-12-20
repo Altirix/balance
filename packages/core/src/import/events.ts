@@ -5,14 +5,13 @@ import {
   MemberId,
   RecurringBillId,
   type ExpenseCreatedPayload,
+  type Split,
 } from '@balance/schema';
-import { convertMinor } from '../fx';
-import { convertExpenseLines } from '../fx';
-import { SAME_CURRENCY_RATE } from '../fx';
+import { SAME_CURRENCY_RATE, convertExpenseLines, convertMinor } from '../fx';
 import { compareMemberIds } from '../money/allocate';
 import { validateExpenseInvariants, validateSettlementRate } from '../projection/invariants';
+import { computeShares } from '../split/compute';
 import { billPayload, planRepeats, type PlannedRepeat, type RunLink } from './bills';
-import { chooseSplit, type MemberLine } from './common';
 import { issue, type BlockerCode, type ImportIssue, type WarningCode } from './issues';
 import {
   type CurrencyCheck,
@@ -24,13 +23,13 @@ import {
   type SplitwiseImportOptions,
 } from './plan';
 
-/**
+/*
  * The second half of an import plan (F13), shared by every source: the preview rows and counts,
  * and the events of the batch. Each planner reads its file into `BuiltRow` items first.
  */
 
 /** Event schema version that the importer writes (same as the web client). */
-export const IMPORT_EVENT_SCHEMA_VERSION = 1;
+const IMPORT_EVENT_SCHEMA_VERSION = 1;
 
 /** The blockers and warnings of a plan, in the order they are found. */
 export interface PlanIssues {
@@ -63,7 +62,7 @@ export interface BuiltRow<R extends SourceRow> {
 /** Collects the events of a plan, each checked against the event schema. */
 class EventSink {
   readonly events: ClientEvent[] = [];
-  /** Base currency balance change of each member id. */
+  /** Base currency balance change by member ID. */
   readonly baseTotals = new Map<string, bigint>();
 
   constructor(
@@ -92,14 +91,39 @@ class EventSink {
       ...body,
     });
     if (!parsed.success) {
-      this.out.blockers.push(
-        issue('EVENT_INVALID', 'An event for the import did not pass the event schema', line),
-      );
+      const text = 'An event for the import did not pass the event schema';
+      this.out.blockers.push(issue('EVENT_INVALID', text, line));
       return false;
     }
     this.events.push(parsed.data);
     return true;
   }
+}
+
+/** One payer or share line of a planned expense. */
+interface MemberLine {
+  readonly member_id: MemberId;
+  readonly amount: number;
+}
+
+/** Equal split when its shares equal the owed lines exactly, else an exact split. */
+function chooseSplit(
+  amount: number,
+  owed: readonly MemberLine[],
+): { split: Split; shares: MemberLine[] } {
+  const sorted = owed
+    .map((l) => ({ member_id: l.member_id, amount: l.amount }))
+    .sort((a, b) => compareMemberIds(a.member_id, b.member_id));
+  const ids = sorted.map((l) => l.member_id);
+  const equal: Split = {
+    method: 'equal',
+    inputs: { participants: ids.map((member_id) => ({ member_id })) },
+  };
+  const shares = computeShares(amount, equal, { memberIds: ids });
+  if (shares.every((s, i) => s.member_id === ids[i] && s.amount === sorted[i]?.amount)) {
+    return { split: equal, shares: sorted };
+  }
+  return { split: { method: 'exact', inputs: { participants: sorted } }, shares: sorted };
 }
 
 /** Everything the events of the rows read. */
@@ -109,17 +133,15 @@ interface EventContext<R extends SourceRow> {
   readonly out: PlanIssues;
   readonly members: readonly PlannedMember[];
   readonly built: readonly BuiltRow<R>[];
-  /** The rate of a row: base units for 1 unit of its currency. */
+  /** Base units for 1 unit of the row currency. */
   readonly rateOf: (row: R) => string;
-  /** The category entity of an expense row. */
   readonly categoryOf: (row: R) => string;
-  /** The run each kept repeat row stands for, by built row index. */
+  /** The run of each kept repeat row, and the payloads of the runs, by built row index. */
   readonly runs: ReadonlyMap<number, RunLink>;
-  /** Payloads of the run expenses, by built row index, for the bills. */
   readonly runPayloads: Map<number, ExpenseCreatedPayload>;
 }
 
-/** The member ID of a column. Mapped and created columns always have one. */
+/** The member ID of a column; mapped and created columns always have one. */
 const memberIdOf = (members: readonly PlannedMember[], index: number): MemberId =>
   MemberId.parse(at(members, index).memberId);
 
@@ -134,13 +156,8 @@ function settlementEvent<R extends SourceRow>(
   const foreign = row.currency !== base;
   const baseAmount = foreign ? convertMinor(t.amount, rate, row.currency, base) : t.amount;
   if (baseAmount < 1) {
-    ctx.out.blockers.push(
-      issue(
-        'RATE_TOO_SMALL',
-        'A payment is worth less than one minor unit at the given rate',
-        row.line,
-      ),
-    );
+    const text = 'A payment is worth less than one minor unit at the given rate';
+    ctx.out.blockers.push(issue('RATE_TOO_SMALL', text, row.line));
     return;
   }
   const payload = {
@@ -167,7 +184,7 @@ function settlementEvent<R extends SourceRow>(
   }
 }
 
-/** The payer and owed lines of an expense item, by member id; payers in member id order. */
+/** The payer and owed lines of an expense item; payers in member ID order. */
 function expenseLines(
   members: readonly PlannedMember[],
   e: NonNullable<BuiltRow<SourceRow>['expense']>,
@@ -238,10 +255,7 @@ function expenseEvent<R extends SourceRow>(
   }
 }
 
-/**
- * The first row date on which each member index pays, shares or is part of a payment. A member
- * then joins on the day history first names them, so no imported row shows them as not active.
- */
+/** The first row date that names each member index, so no imported row shows them inactive. */
 function firstUseByIndex<R extends SourceRow>(built: readonly BuiltRow<R>[]): Map<number, string> {
   const first = new Map<number, string>();
   const note = (index: number, date: string) => {
@@ -262,10 +276,7 @@ function firstUseByIndex<R extends SourceRow>(built: readonly BuiltRow<R>[]): Ma
   return first;
 }
 
-/**
- * The `member.added` events of the members the import creates. Each joins on their first use in
- * the file, or on `fileStart` when no row names them.
- */
+/** `member.added` of each new member, joining on their first row, else on `fileStart`. */
 function memberEvents<R extends SourceRow>(
   sink: EventSink,
   members: readonly PlannedMember[],
@@ -291,7 +302,7 @@ function memberEvents<R extends SourceRow>(
   });
 }
 
-/** The event of each built row, in file order. Sets the split kind of expense preview rows. */
+/** The event of each built row, in file order; sets the split of the expense preview rows. */
 function rowEvents<R extends SourceRow>(
   ctx: EventContext<R>,
   built: readonly BuiltRow<R>[],
@@ -314,10 +325,7 @@ function rowEvents<R extends SourceRow>(
   });
 }
 
-/**
- * The `recurring.created` event of each kept series, placed after the members so each bill comes
- * before its runs in the batch.
- */
+/** `recurring.created` of each kept series, after the members and before its runs. */
 function billEvents<R extends SourceRow>(
   ctx: EventContext<R>,
   kept: readonly { readonly series: PlannedRepeat; readonly billId: string }[],
@@ -339,7 +347,6 @@ function billEvents<R extends SourceRow>(
   ctx.sink.events.push(...rest);
 }
 
-/** The repeat series of the expense rows, by built row index. */
 function repeatsOf<R extends SourceRow>(parts: PlanParts<R>, fileEnd: string): PlannedRepeat[] {
   const rows = parts.built.flatMap((b, index) =>
     b.expense === undefined || b.transfer !== undefined
@@ -408,7 +415,7 @@ function countsOf<R extends SourceRow>(
   };
 }
 
-/** Builds the events, if no blocker stops it, and the plan. */
+/** The events of the batch, or null when a blocker stops them. */
 function eventsOf<R extends SourceRow>(
   parts: PlanParts<R>,
   rows: PlannedRow[],
@@ -449,13 +456,7 @@ function eventsOf<R extends SourceRow>(
   return out.blockers.length > 0 ? null : sink;
 }
 
-/**
- * The plan from its parts. With no blocker it builds the batch like a device builds events:
- * `member.added`, the kept repeat bills (`recurring.created`), the rows in file order (repeat rows
- * as runs of their bill), then `import.committed`, each checked with
- * `ClientEvent` and the core invariants. Any blocker makes `ready` false and `events` empty;
- * the rest of the plan is still filled for the preview.
- */
+/** The plan from its parts; with no blocker, with the events of the batch (`ImportPlan.events`). */
 export function finishPlan<R extends SourceRow>(parts: PlanParts<R>): ImportPlan {
   const { out, members, built } = parts;
   if (built.length === 0 && !members.some((m) => m.action === 'create')) {

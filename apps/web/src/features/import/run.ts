@@ -23,34 +23,32 @@ import {
   type ImportJob,
 } from './job';
 
-/** Reason code of a run that was stopped before it began, because the group has no room. */
+/** Reason code of a run stopped before it began, because the group has no room. */
 export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';
 
 /**
- * How a run ended. `done`: the server accepted `import.committed`, so the batch is in the group.
- * `refused`: the server refused an event for good and the commit event was never sent.
- * `stalled`: no connection, a server error, or a stall; run it again to continue.
+ * `done`: the server accepted `import.committed`. `refused`: it refused an event for good, and the
+ * commit was never sent. `stalled`: no connection, a server error or a stall; run it again.
  */
 export type RunOutcome = 'done' | 'refused' | 'stalled';
 
-/** Result of one run or resume. Counts are events of the batch, the commit event included. */
+/** Result of one run: counts of the batch's events, the commit included. */
 export interface RunResult {
   readonly outcome: RunOutcome;
-  /** Events that the server accepted so far. */
+  /** Events the server accepted so far. */
   readonly sent: number;
   readonly total: number;
   readonly refused: number;
-  /** Reason code that the server gave for the first refused event, or null. */
+  /** The server's reason for the first refused event. */
   readonly code: string | null;
   readonly job: ImportJob;
-  /** Set when the import was stopped before the first push because it cannot fit in the group. */
+  /** Set when the import cannot fit in the group, so nothing was sent. */
   readonly noRoom: ImportCapacity | null;
 }
 
 type RunDeps = Pick<ImportDeps, 'db' | 'syncRound' | 'wait'>;
 type Progress = (sent: number, total: number) => void;
 
-/** An import plan that has no events cannot be started. */
 export class NotReadyError extends Error {
   constructor() {
     super('The import plan is not ready');
@@ -58,10 +56,7 @@ export class NotReadyError extends Error {
   }
 }
 
-/**
- * Where an event of the batch is. `missing`: it left the outbox without reaching the log, so it
- * was discarded and the batch is broken.
- */
+/** `missing`: the event left the outbox without reaching the log, so the batch is broken. */
 type Place = 'confirmed' | 'refused' | 'waiting' | 'missing';
 
 /** Where each event of a batch is, from the outbox and the confirmed log. */
@@ -93,9 +88,8 @@ async function inspect(db: BalanceDb, job: ImportJob) {
 }
 
 /**
- * Starts an import: keeps the job, queues every event of the batch except the commit event, in
- * order, and continues with `continueImport`. Stops with `noRoom` before anything is saved or
- * sent when the import cannot fit in the group, as it would stop part way with 413.
+ * Starts an import: keeps the job, queues the batch except the commit, and continues. Stops with
+ * `noRoom` before anything is saved when it cannot fit in the group (it would stop with 413).
  */
 export async function startImport(
   plan: ImportPlan,
@@ -135,14 +129,9 @@ export async function startImport(
 }
 
 /**
- * Sends what is left of a started import and then the commit event. It can run again after a
- * failure or a reload: the outbox keeps the events, the log shows which are on the server, and
- * every event keeps its ID, so the server skips what it has.
- *
- * 1. Send every event of the batch except the commit event. If the server refuses one for good,
- *    stop with `refused`: the commit event is never sent, so the projection ignores the batch.
- * 2. Only then queue the commit event and send it.
- * 3. `done` only when the commit event is in the log or confirmed in the outbox.
+ * Sends what is left of a started import, then the commit event; it can run again after a failure
+ * or a reload, as every event keeps its ID. A refusal stops before the commit, so the projection
+ * ignores the batch. `done` only when the commit is in the log or confirmed in the outbox.
  */
 export async function continueImport(
   job: ImportJob,
@@ -159,7 +148,7 @@ export async function continueImport(
     onProgress(sent, total);
     return { outcome, sent, total, refused, code: seen.code, job, noRoom: null };
   };
-  /** True when the rounds ran to the end, false when one failed or the engine stalled. */
+  /** False when a round failed or the engine stalled. */
   const pump = async (): Promise<boolean> => {
     try {
       await syncOutbox(job.groupId, { total, onProgress }, send, (row) => {
@@ -197,12 +186,9 @@ export async function continueImport(
 }
 
 /**
- * After the commit: members that the imported rows name before their first join date (existing
- * members the file was mapped onto) get that join date moved back to their first imported row,
- * so their own history does not show them as not active. A batch only creates entities (D30), so
- * these are ordinary `member.period_changed` events that the next sync sends. Run again after a
- * reload, it finds nothing left to move. A change the state refuses is skipped: the import stands.
- * Any other failure is reported, and the import stands too.
+ * After the commit, mapped members that imported rows name before their join date get it moved
+ * back, so their history does not show them inactive. A batch only creates entities (D30), so
+ * these are ordinary `member.period_changed` events. Failures leave the import standing.
  */
 async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
   const memberId = job.commit.author_member_id;
@@ -220,11 +206,7 @@ async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
   }
 }
 
-/**
- * Queues a `batch.rolled_back` with base_version 0 for an open batch (staged events and no commit
- * or rollback), which closes it for every member: the server lets any member do this. Returns
- * false when the batch is not open any more.
- */
+/** Queues a `batch.rolled_back` that closes an open batch for everyone; false when not open. */
 export async function closeOpenBatch(
   groupId: string,
   batchId: string,
@@ -257,13 +239,6 @@ async function rollBackBatch(
   return true;
 }
 
-/**
- * Cancels an import that cannot finish: the rows of the batch that wait or were refused leave the
- * outbox, and the job is forgotten. The commit event is never sent, so the projection ignores the
- * events that the server already has. They would still count as an open batch, of which a group
- * holds only a few, so with `who` a `batch.rolled_back` closes the batch, as a best effort.
- */
-/** True when the server holds at least one event of the batch, so a batch exists there. */
 async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean> {
   const logged = await db.events.bulkGet(job.eventIds);
   if (logged.some((row) => row !== undefined)) return true;
@@ -272,6 +247,11 @@ async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean>
   );
 }
 
+/**
+ * Cancels an import: its unsent rows leave the outbox and the job is forgotten. The events the
+ * server has still count as one of the few open batches, so with `who` a `batch.rolled_back`
+ * closes it, as a best effort.
+ */
 export async function discardImport(
   job: ImportJob,
   who: { memberId: string } | null = null,
@@ -290,17 +270,14 @@ export async function discardImport(
   await refreshPendingCount(db);
 }
 
-/** An import batch of the group that has events and no commit and no rollback. */
+/** An import batch with events and no commit or rollback; who and when from its first event. */
 export interface OpenBatch {
   readonly batchId: string;
-  /** Member who sent the first event of the batch, or null when unknown. */
   readonly authorMemberId: string | null;
-  /** Time of the first event of the batch (`client_ts`), or null when unknown. */
   readonly startedAt: string | null;
   readonly events: number;
 }
 
-/** Open batches that another device started, oldest first. */
 export function foreignOpenBatches(
   state: ProjectionState,
   deviceId: string,

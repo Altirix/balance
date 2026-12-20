@@ -1,10 +1,23 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { formatSigned } from '../../components/money';
+import { FieldError } from '../../components/Notice';
 import { t } from '../../i18n';
 
 type RowIcon = ComponentType<{ className?: string }>;
+
+/** A grey hint line, read out as it changes with `status`. Nothing when `children` is empty. */
+export function Hint({ children, status = false }: { children: ReactNode; status?: boolean }) {
+  if (children === null || children === undefined || children === false || children === '') {
+    return null;
+  }
+  return (
+    <p role={status ? 'status' : undefined} className="field__hint">
+      {children}
+    </p>
+  );
+}
 
 /** One fact of a restore card: its mark (null keeps the slot empty), name and value. */
 export type Fact = readonly [Icon: RowIcon | null, label: string, value: string | number];
@@ -75,13 +88,7 @@ interface PickStepProps {
 /** Pick the file, with the check running and the refusal. */
 export function PickStep({ intro, quiet = false, checking, error, onFile }: PickStepProps) {
   const s = t.exportData.import;
-  if (quiet && checking) {
-    return (
-      <p role="status" className="field__hint">
-        {s.checking}
-      </p>
-    );
-  }
+  if (quiet && checking) return <Hint status>{s.checking}</Hint>;
   return (
     <>
       <Card id="restore-file-title" title={s.fileTitle}>
@@ -99,16 +106,8 @@ export function PickStep({ intro, quiet = false, checking, error, onFile }: Pick
       </Card>
       <p>{intro}</p>
       <p className="notice notice--info">{s.photosNote}</p>
-      {checking ? (
-        <p role="status" className="field__hint">
-          {s.checking}
-        </p>
-      ) : null}
-      {error === null ? null : (
-        <p role="alert" className="field__error">
-          {error}
-        </p>
-      )}
+      <Hint status>{checking && s.checking}</Hint>
+      <FieldError>{error}</FieldError>
     </>
   );
 }

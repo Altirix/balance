@@ -13,7 +13,7 @@ function confirmBody(settlement: boolean, pdf: boolean): string {
   return settlement ? a.confirm.bodySettlement : a.confirm.body;
 }
 
-/** "Remove this photo?" (or PDF) with Remove and Keep. */
+/** "Remove this photo?" (or PDF). */
 export function RemoveConfirm(props: {
   settlement: boolean;
   pdf: boolean;
@@ -46,7 +46,7 @@ export function RemoveConfirm(props: {
   );
 }
 
-/** One page of the Photos sheet: the full photo or a page of a PDF, or why it does not show. */
+/** The full photo or a page of a PDF, or why it does not show. */
 export function PhotoPage(props: { item: Item; page: number }) {
   const { item, page } = props;
   const { file, retry } = usePhotoFile(item.photo, canFetch(item));

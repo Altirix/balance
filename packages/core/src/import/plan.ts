@@ -1,7 +1,6 @@
 import { defined, ownEntry } from '../lookup';
 import type { ClientEvent } from '@balance/schema';
-import { SAME_CURRENCY_RATE } from '../fx';
-import { normalizeRate } from '../fx';
+import { SAME_CURRENCY_RATE, normalizeRate } from '../fx';
 import type { PlannedRepeat, RepeatChoice } from './bills';
 import { splitwiseCategoryEntityId } from './categories';
 import { currencyCheck, normalName, planMembers, startPlan } from './common';
@@ -14,109 +13,79 @@ import {
   type WarningCode,
 } from './issues';
 import { rebuildExpense, rebuildTransfer } from './rebuild';
-import {
-  planRows,
-  type PlannedRows,
-  type RowShape,
-  type RowSource,
-  type SourceTexts,
-} from './rows';
+import { planRows, type RowShape } from './rows';
 import type { SplitwiseFile, SplitwiseRow } from './splitwise';
 
-export { IMPORT_EVENT_SCHEMA_VERSION } from './events';
-
-/** Title of an imported expense whose description cannot be used as a title. */
-export const IMPORT_FALLBACK_TITLE = 'Splitwise expense';
-
-/** What to do with one Splitwise member column. */
+/** What to do with one source member: add it, use a group member, or leave it out (no amounts). */
 export type MemberMapping =
-  /** Add a new member with this name. */
   | { readonly kind: 'new'; readonly name: string }
-  /** Use a member that the group already has. */
   | { readonly kind: 'existing'; readonly memberId: string }
-  /** Leave the column out. Allowed only when every amount in it is 0. */
   | { readonly kind: 'skip' };
 
-/** A member of the target group, for the mapping step. */
 export interface ExistingMember {
   readonly id: string;
   readonly name: string;
   readonly archived?: boolean;
 }
 
-/** Who writes the import events, where, and when. */
-export interface ImportContext {
+export interface SplitwiseImportOptions {
   readonly groupId: string;
-  /** Base currency of the group. */
   readonly baseCurrency: string;
-  /** The member who imports. Every event is written as this member (D29). */
+  /** Every event is written as this member (D29). */
   readonly authorMemberId: string;
   readonly deviceId: string;
-  /** `client_ts` of every event: an ISO UTC timestamp. */
+  /** `client_ts` of every event. */
   readonly clientTs: string;
-}
-
-export interface SplitwiseImportOptions extends ImportContext {
   readonly existingMembers: readonly ExistingMember[];
-  /** One entry for each member column of the file, in order. `suggestMemberMapping` gives a start. */
+  /** One entry for each source member, in order. */
   readonly mapping: readonly MemberMapping[];
-  /**
-   * Manual rate for each currency of the file other than the base currency: base units for 1
-   * unit, as a plain decimal string (04 Algorithms section 10.5). Keys are currency codes.
-   */
+  /** Manual rate (base units for 1 unit, 04 Algorithms section 10.5) by currency code. */
   readonly rates: Readonly<Record<string, string>>;
   /** Choices of the "Repeat bills" step; series not named keep what was found. */
   readonly repeats?: readonly RepeatChoice[];
-  /** Lower-case hex SHA-256 of the file bytes, for `import.committed`. */
+  /** Hex SHA-256 of the file, for `import.committed`. */
   readonly fileSha256: string;
-  /**
-   * Source of new UUIDv7 IDs. The plan takes IDs in a fixed order (batch, new members, rows,
-   * events), so the same file, options, and ID sequence give the same plan.
-   */
+  /** UUIDv7 source, taken in a fixed order (batch, new members, rows, events): same IDs, same plan. */
   readonly nextId: () => string;
 }
 
-/** One member column and what the import does with it. */
+/** One source member and what the import does with it. */
 export interface PlannedMember {
   readonly index: number;
   readonly column: number;
   readonly sourceName: string;
   readonly action: 'create' | 'map' | 'skip';
-  /** New or existing member ID; null when skipped or when the mapping is invalid. */
+  /** Null when skipped or when the mapping is invalid. */
   readonly memberId: string | null;
-  /** Name of the new member, or of the existing one. */
   readonly name: string | null;
 }
 
-/** One row that becomes an event. */
+/** One row that becomes an event; `amount` in minor units of `currency`. */
 export interface PlannedRow {
   readonly line: number;
   readonly kind: 'expense' | 'settlement';
   readonly entityId: string;
   readonly date: string;
   readonly currency: string;
-  /** Expense amount or settlement amount, in minor units of `currency`. */
   readonly amount: number;
-  /** Split method of an expense (equal when the owed amounts are an equal split). */
   readonly split: 'equal' | 'exact' | null;
 }
 
-/** One row that creates no event, and why. */
 export interface SkippedRow {
   readonly line: number;
   readonly reason: SkipReason;
 }
 
-/** Balance check of one member column in one currency, in minor units of that currency. */
-export interface MemberBalanceCheck {
+/** Balance check of one member in one currency, in minor units of that currency. */
+interface MemberBalanceCheck {
   readonly index: number;
   readonly name: string;
   readonly memberId: string | null;
-  /** Value of the "Total balance" row; null when the file has no total row for the currency. */
+  /** The "Total balance" row; null when the file has none for the currency. */
   readonly totalRow: number | null;
-  /** Sum of the column over the rows that were read. */
+  /** Sum over the rows that were read. */
   readonly columnSum: number;
-  /** Balance change that the planned events give the member. */
+  /** Balance change of the planned events. */
   readonly imported: number;
   readonly matches: boolean;
 }
@@ -124,7 +93,7 @@ export interface MemberBalanceCheck {
 export interface CurrencyCheck {
   readonly currency: string;
   readonly isBase: boolean;
-  /** Rate used for base amounts: "1" for the base currency, the manual rate, or null if missing. */
+  /** "1" for the base currency, the rate used, or null if missing. */
   readonly rate: string | null;
   readonly rowCount: number;
   readonly totalRowPresent: boolean;
@@ -132,17 +101,10 @@ export interface CurrencyCheck {
   readonly matches: boolean;
 }
 
-/** Balance change of one member in the base currency. */
-export interface BaseBalance {
-  readonly memberId: string;
-  readonly amount: number;
-}
-
 export interface ImportCounts {
   readonly rows: number;
-  /** Repeat series kept as recurring bills. */
+  /** Repeat series kept as recurring bills, and the expense rows that become their runs. */
   readonly recurringBills: number;
-  /** Expense rows that become runs of those bills (counted in `expenses` too). */
   readonly runs: number;
   readonly expenses: number;
   readonly settlements: number;
@@ -151,7 +113,7 @@ export interface ImportCounts {
   readonly membersCreated: number;
   readonly membersMapped: number;
   readonly membersSkipped: number;
-  /** Events in `events`, `import.committed` included; 0 when the plan is not ready. */
+  /** Events of the batch, the commit included; 0 when not ready. */
   readonly events: number;
 }
 
@@ -167,45 +129,40 @@ export interface ImportPlan {
   readonly skipped: readonly SkippedRow[];
   /** One table for each currency of the file, in code order. */
   readonly currencies: readonly CurrencyCheck[];
-  /** Base currency balance change of each member; null when a rate is missing. */
-  readonly baseBalances: readonly BaseBalance[] | null;
+  /** Base currency balance change of each member; null when not ready. */
+  readonly baseBalances: readonly { readonly memberId: string; readonly amount: number }[] | null;
   readonly counts: ImportCounts;
-  /** Rows of one name that come back each month, and whether each becomes a recurring bill. */
   readonly repeats: readonly PlannedRepeat[];
-  /** Earliest and latest row date; null when the file has no rows. */
   readonly dateRange: { readonly from: string; readonly to: string } | null;
   /**
-   * The import batch: `member.added`, then `expense.created` and `settlement.created` in file
-   * order, all with `batch_id`, then `import.committed`. Every event passed `ClientEvent` and the
-   * core invariants. Empty when the plan is not ready.
+   * `member.added`, the repeat bills, the rows in file order, then `import.committed`, all with
+   * `batch_id` and checked with `ClientEvent` and the core invariants. Empty when not ready.
    */
   readonly events: readonly ClientEvent[];
 }
 
 /**
- * First mapping for the wizard: a column whose name equals the name of exactly one active
- * existing member (case and spaces ignored), and is unique among the columns, maps to it; any
- * other column becomes a new member with the Splitwise name.
+ * First mapping: a source name that equals, case and spaces ignored, the name of exactly one
+ * active member and is unique in the file maps to that member; any other becomes a new member.
  */
 export function suggestMemberMapping(
-  file: Pick<SplitwiseFile, 'members'>,
+  file: { readonly members: readonly { readonly name: string }[] },
   existing: readonly ExistingMember[],
 ): MemberMapping[] {
-  const columnCount = new Map<string, number>();
-  for (const m of file.members) {
-    const key = normalName(m.name);
-    columnCount.set(key, (columnCount.get(key) ?? 0) + 1);
-  }
-  const byName = new Map<string, ExistingMember[]>();
-  for (const e of existing) {
-    if (e.archived === true) continue;
-    const key = normalName(e.name);
-    byName.set(key, [...(byName.get(key) ?? []), e]);
-  }
+  const count = <T>(items: readonly T[], key: (item: T) => string) => {
+    const map = new Map<string, T[]>();
+    for (const item of items) map.set(key(item), [...(map.get(key(item)) ?? []), item]);
+    return map;
+  };
+  const inFile = count(file.members, (m) => normalName(m.name));
+  const byName = count(
+    existing.filter((e) => e.archived !== true),
+    (e) => normalName(e.name),
+  );
   return file.members.map((m): MemberMapping => {
     const key = normalName(m.name);
     const matches = byName.get(key);
-    if (columnCount.get(key) === 1 && matches?.length === 1 && matches[0] !== undefined) {
+    if (inFile.get(key)?.length === 1 && matches?.length === 1 && matches[0] !== undefined) {
       return { kind: 'existing', memberId: matches[0].id };
     }
     return { kind: 'new', name: m.name };
@@ -214,8 +171,7 @@ export function suggestMemberMapping(
 
 /** Currencies of the file rows other than the base currency, in code order: each needs a rate. */
 export function requiredRates(file: Pick<SplitwiseFile, 'rows'>, baseCurrency: string): string[] {
-  const codes = new Set<string>();
-  for (const r of file.rows) codes.add(r.currency);
+  const codes = new Set(file.rows.map((r) => r.currency));
   codes.delete(baseCurrency);
   return [...codes].sort();
 }
@@ -242,19 +198,6 @@ function splitwiseRates(
   return rates;
 }
 
-/** What Splitwise calls things in its row warnings. */
-const SPLITWISE_TEXTS: SourceTexts = {
-  noun: 'column',
-  field: 'description',
-  fallback: IMPORT_FALLBACK_TITLE,
-  notBetweenTwo: 'A payment row is not between two members; it is imported as an expense',
-  amountDiffers: 'A payment cost differs from its member amounts; the member amounts are used',
-  linesAdjusted: {
-    code: 'AMOUNT_ADJUSTED',
-    text: 'A row cost is smaller than its member amounts; the expense amount was raised to match them',
-  },
-};
-
 /** A Splitwise row: lines rebuilt from its nets, and a transfer for a payment row. */
 function splitwiseShape(row: SplitwiseRow): RowShape {
   const rebuilt = rebuildExpense(row.cost, row.nets);
@@ -265,59 +208,16 @@ function splitwiseShape(row: SplitwiseRow): RowShape {
 }
 
 /**
- * The balance table of each currency: for each column, the imported balance change must equal
- * the column sum, and the column sum must equal the "Total balance" row.
- */
-function splitwiseCurrencyChecks(
-  file: SplitwiseFile,
-  members: readonly PlannedMember[],
-  rates: ReadonlyMap<string, string>,
-  rows: PlannedRows<SplitwiseRow>,
-  out: PlanIssues,
-  base: string,
-): CurrencyCheck[] {
-  const totals = new Map(file.totals.map((t) => [t.currency, t]));
-  const codes = [...new Set([...rows.rowCounts.keys(), ...totals.keys()])].sort();
-  return codes.map((code) => {
-    const total = totals.get(code);
-    if (total === undefined) {
-      out.warnings.push(issue('TOTAL_MISSING', `The file has no total balance row for ${code}`));
-    }
-    return currencyCheck(
-      file.members,
-      members,
-      {
-        code,
-        base,
-        rate: rates.get(code) ?? null,
-        rowCount: rows.rowCounts.get(code) ?? 0,
-        columns: rows.expected.get(code),
-        imported: rows.imported.get(code),
-        total,
-      },
-      out,
-    );
-  });
-}
-
-/**
- * Builds the import plan of a parsed Splitwise file (F13, 04 Algorithms section 10).
- *
- * - Members: each column is created, mapped to an existing member, or skipped (`mapping`).
- * - Rows: an expense row becomes `expense.created` with payers and shares rebuilt from the nets
- *   (`rebuildExpense`); a clean payment row becomes `settlement.created` (`rebuildTransfer`);
- *   a row that changes no balance is skipped with a reason.
- * - Currencies: rows keep their currency. A row in the base currency has rate 1. A row in another
- *   currency uses the manual rate the user gives for that currency (`rates`), with
- *   `rate_source: manual` and base amounts from the core conversion (section 4.3).
- * - Balance check: for each currency and column, the imported balance change must equal the
- *   column sum, and the column sum must equal the "Total balance" row. Any difference is a
- *   blocker.
- * - Events are built like a device builds them, checked with `ClientEvent` and the core
- *   invariants, and carry the batch ID. The last event is `import.committed`.
- * Any blocker (row errors in the file, an invalid mapping, a missing rate, a mismatch, an invalid
- * event) makes `ready` false and `events` empty; the rest of the plan is still filled for the
- * preview. Pure and deterministic for a given `nextId` sequence. Never throws on bad input.
+ * The import plan of a parsed Splitwise file (F13, 04 Algorithms section 10):
+ * - Members: each column is created, mapped to a group member, or skipped (`mapping`).
+ * - Rows: an expense gets payers and shares rebuilt from the nets (`rebuildExpense`); a clean
+ *   payment becomes a settlement (`rebuildTransfer`); a row that changes no balance is skipped.
+ * - Currencies: rows keep their currency; other currencies use the manual rate (`rate_source:
+ *   manual`) and the core conversion (section 4.3).
+ * - Balance check: for each currency and column, the imported change must equal the column sum,
+ *   and that sum the "Total balance" row.
+ * Any blocker makes `ready` false and `events` empty; the rest still fills the preview.
+ * Deterministic for a `nextId` sequence; never throws on bad input.
  */
 export function planSplitwiseImport(
   file: SplitwiseFile,
@@ -325,20 +225,49 @@ export function planSplitwiseImport(
 ): ImportPlan {
   const { out, batchId } = startPlan(file, options);
   const members = planMembers(file.members, options, out, 'column');
-
   const rates = splitwiseRates(file, options, out);
-  const source: RowSource<SplitwiseRow> = {
-    ...SPLITWISE_TEXTS,
-    width: file.members.length,
-    titleColumn: 2,
-    adjustedColumn: null,
-    read: splitwiseShape,
-    nets: (row) => row.nets,
-    title: (row) => row.description,
-    rateOf: (row) => rates.get(row.currency),
-  };
-  const rows = planRows(file.rows, source, members, options, out);
-  const currencies = splitwiseCurrencyChecks(file, members, rates, rows, out, options.baseCurrency);
+  const rows = planRows(
+    file.rows,
+    {
+      noun: 'column',
+      field: 'description',
+      fallback: 'Splitwise expense',
+      notBetweenTwo: 'A payment row is not between two members; it is imported as an expense',
+      amountDiffers: 'A payment cost differs from its member amounts; the member amounts are used',
+      linesAdjusted: {
+        code: 'AMOUNT_ADJUSTED',
+        text: 'A row cost is smaller than its member amounts; the expense amount was raised to match them',
+      },
+      width: file.members.length,
+      titleColumn: 2,
+      adjustedColumn: null,
+      read: splitwiseShape,
+      nets: (row) => row.nets,
+      title: (row) => row.description,
+      rateOf: (row) => rates.get(row.currency),
+    },
+    members,
+    options,
+    out,
+  );
+  const totals = new Map(file.totals.map((t) => [t.currency, t]));
+  const codes = [...new Set([...rows.rowCounts.keys(), ...totals.keys()])].sort();
+  const currencies = codes.map((code) => {
+    const total = totals.get(code);
+    if (total === undefined) {
+      out.warnings.push(issue('TOTAL_MISSING', `The file has no total balance row for ${code}`));
+    }
+    const sums = {
+      code,
+      base: options.baseCurrency,
+      rate: rates.get(code) ?? null,
+      rowCount: rows.rowCounts.get(code) ?? 0,
+      columns: rows.expected.get(code),
+      imported: rows.imported.get(code),
+      total,
+    };
+    return currencyCheck(file.members, members, sums, out);
+  });
   return finishPlan({
     source: 'splitwise',
     options,

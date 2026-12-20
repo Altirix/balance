@@ -9,11 +9,8 @@
   padding: var(--space-2) 0;
   border: 0;
   border-top: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .split-card__rows > li:first-child > .items-extra {
@@ -28,7 +25,6 @@
 }
 
 .items-extra__label {
-  font-size: var(--text-body);
   font-weight: 500;
 }
 
@@ -42,8 +38,6 @@
 
 .items-extra__amount {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-body);
   font-weight: 500;
 }
 
@@ -82,12 +76,8 @@
   flex-direction: column;
   gap: var(--space-0-5);
   padding: var(--space-3) var(--space-4);
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .items-extras-menu__item + .items-extras-menu__item {
@@ -101,7 +91,6 @@
 }
 
 .items-extras-menu__label {
-  font-size: var(--text-body);
   font-weight: 500;
 }
 

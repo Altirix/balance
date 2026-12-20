@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { t } from '../../i18n';
-import { type PresetLine, sortPresets } from '../../features/presets';
+import { sortPresets } from '../../features/presets';
 import { SavePresetBox } from './SavePresetBox';
 import '../../styles/preset-menu.css';
 
@@ -9,7 +9,7 @@ interface PresetMenuProps {
   presets: readonly PresetRecord[];
   chosenId: string | null;
   /** The sub-line of each preset: how it splits. */
-  lineOf: (preset: PresetRecord) => PresetLine;
+  lineOf: (preset: PresetRecord) => string;
   /** Choosing the ticked preset again chooses none. */
   onChoose: (presetId: string | null) => void;
   /** Equal and Shares splits can be saved as a preset (F07); null hides "Save this split…". */
@@ -17,25 +17,9 @@ interface PresetMenuProps {
   canSave: boolean;
 }
 
-/** The text of a preset's sub-line. */
-function presetLineText(line: PresetLine): string {
-  const p = t.presets.picker;
-  switch (line.kind) {
-    case 'equal-all':
-      return p.lineEqualAll;
-    case 'equal':
-      return p.lineEqual(line.count);
-    case 'named':
-      return p.lineNamed(line.rows.map((r) => p.namedRow(r.name, r.value)).join(', '));
-    case 'ratio':
-      return p.lineRatio(line.values);
-  }
-}
-
 /**
- * The Preset ▾ menu of the split card (board AddExpenseMore): a "Presets" list in natural name
- * order, each with how it splits and a tick on the one in use, then "+ Save this split as a
- * preset…", which asks for a name in the same menu. One tap fills the split.
+ * The Preset ▾ menu of the split card (board AddExpenseMore): the presets in natural order with a
+ * tick on the one in use, then "+ Save this split as a preset…", which asks for a name in place.
  */
 export default function PresetMenu(props: PresetMenuProps) {
   const p = t.presets.picker;
@@ -62,7 +46,6 @@ export default function PresetMenu(props: PresetMenuProps) {
       <div role="group" aria-label={t.common.presets} className="preset-menu__list">
         {sortPresets(props.presets).map((preset) => {
           const chosen = preset.id === props.chosenId;
-          const line = presetLineText(props.lineOf(preset));
           return (
             <button
               key={preset.id}
@@ -75,7 +58,7 @@ export default function PresetMenu(props: PresetMenuProps) {
             >
               <span className="preset-menu__name">{preset.data.name}</span>
               <span id={`preset-line-${preset.id}`} className="preset-menu__line">
-                {line}
+                {props.lineOf(preset)}
               </span>
               {chosen ? (
                 <span className="preset-menu__tick" aria-hidden="true">

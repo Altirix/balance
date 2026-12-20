@@ -1,9 +1,8 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from '../../app/router';
 import type { RecurringRecord } from '@balance/core';
-import { AddRow, Card } from '../../components/Card';
-import { ConfirmSheet } from '../../components/ConfirmSheet';
-import { PauseIcon, RepeatIcon, TrashIcon } from '../../components/icons';
+import { AddRow } from '../../components/Card';
+import { PauseIcon, RepeatIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { deleteRecurring, pauseRecurring, resumeRecurring } from '../../features/recurring';
 import type { ExpenseScreenContext } from '../../features/expenses/data';
@@ -13,25 +12,16 @@ import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import { notSaved } from '../../components/useSubmit';
 import { useTask } from '../../components/useTask';
+import { ManageCard } from '../presets/PresetActions';
 
 const FormDateSheet = lazy(() => import('../../components/form/FormDateSheet'));
 
-interface BillActionsProps {
-  ctx: ExpenseScreenContext;
-  bill: RecurringRecord;
-}
-
-/**
- * Pause or resume, and delete, of one saved bill, as rows of a card. Resume opens the date sheet
- * for the day runs start again; Delete opens the confirm sheet. After each, the list opens with
- * the result.
- */
-export function BillActions({ ctx, bill }: BillActionsProps) {
+/** Pause or resume (from a date), and delete, of one saved bill; then the list opens. */
+export function BillActions({ ctx, bill }: { ctx: ExpenseScreenContext; bill: RecurringRecord }) {
   const r = t.recurring;
   const navigate = useNavigate();
-  const [sheet, setSheet] = useState<'resume' | 'delete' | null>(null);
+  const [resuming, setResuming] = useState(false);
   const action = useTask(notSaved);
-  const deleteRef = useRef<HTMLButtonElement>(null);
   const who = { groupId: ctx.groupId, memberId: ctx.memberId };
   const today = dateInZone(ctx.timeZone);
   const title = bill.data.title;
@@ -47,7 +37,18 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
   }
 
   return (
-    <Card id="bill-actions-title" title={r.manage}>
+    <ManageCard
+      id="bill-actions-title"
+      title={r.manage}
+      name={title}
+      removeName={r.row.remove(title)}
+      meta={formatAmount(bill.data.amount, bill.data.currency)}
+      confirm={{ title: r.confirmTitle, yes: r.confirmYes, body: r.confirmBody }}
+      onDelete={async () => {
+        await deleteRecurring(who, bill);
+        await done(r.deleted(title));
+      }}
+    >
       <Notice tone="error" role="alert">
         {action.problem && t.common.changeNotSaved}
       </Notice>
@@ -56,7 +57,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           label={r.row.resumeShort}
           name={r.row.resume(title)}
           Icon={RepeatIcon}
-          onClick={() => setSheet('resume')}
+          onClick={() => setResuming(true)}
         />
       ) : (
         <AddRow
@@ -66,15 +67,7 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
           onClick={() => run(() => pauseRecurring(who, bill), r.paused(title))}
         />
       )}
-      <AddRow
-        ref={deleteRef}
-        label={t.common.delete}
-        name={r.row.remove(title)}
-        Icon={TrashIcon}
-        danger
-        onClick={() => setSheet('delete')}
-      />
-      {sheet === 'resume' ? (
+      {resuming ? (
         <Suspense fallback={null}>
           <FormDateSheet
             value={today}
@@ -89,29 +82,10 @@ export function BillActions({ ctx, bill }: BillActionsProps) {
                 r.resumed(title, formatShortDate(day, today)),
               )
             }
-            onClose={() => setSheet(null)}
+            onClose={() => setResuming(false)}
           />
         </Suspense>
       ) : null}
-      {sheet === 'delete' ? (
-        <ConfirmSheet
-          title={r.confirmTitle}
-          name={title}
-          meta={formatAmount(bill.data.amount, bill.data.currency)}
-          failed={t.common.changeNotSaved}
-          yesIcon={<TrashIcon className="icon" />}
-          yes={r.confirmYes}
-          closeLabel={t.common.keepIt}
-          returnRef={deleteRef}
-          onYes={async () => {
-            await deleteRecurring(who, bill);
-            await done(r.deleted(title));
-          }}
-          onClose={() => setSheet(null)}
-        >
-          <p>{r.confirmBody}</p>
-        </ConfirmSheet>
-      ) : null}
-    </Card>
+    </ManageCard>
   );
 }

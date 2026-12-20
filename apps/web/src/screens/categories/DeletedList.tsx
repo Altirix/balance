@@ -1,20 +1,22 @@
 import { SectionLabel } from '../../components/Card';
 import type { ProjectionState } from '@balance/core';
 import { CategoryTile } from '../../components/CategoryTile';
-import { deletedMeta, deletedRows, type DeletedRow } from '../../features/categories/pages';
+import {
+  deletedMeta,
+  deletedRows,
+  restoreDeleted,
+  useDeletedDays,
+  type DeletedRow,
+} from '../../features/categories/pages';
 import { categoryVisual } from '../../components/category-visual';
-import { restoreDeleted, useDeletedDays } from '../../features/categories/deleted';
+
 import type { Who } from '../../features/categories';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import { notSaved } from '../../components/useSubmit';
 import { useTask } from '../../components/useTask';
 
-/**
- * Deleted · N at the bottom of Categories (gap 103, board CategoriesDeleted): faded rows with when
- * they went and how many expenses keep them, and Restore. A deleted parent hides its
- * sub-categories with it. Restore undoes the delete, as the activity log would.
- */
+/** Deleted · N at the bottom of Categories (gap 103, board CategoriesDeleted), with Restore. */
 export function DeletedList({
   state,
   who,

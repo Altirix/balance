@@ -1,18 +1,13 @@
 import { lazy, Suspense } from 'react';
-import type { ProjectionState } from '@balance/core';
 import type { SplitMethod } from '@balance/schema';
 import { memberName } from '../../features/expenses/data';
 import { draftFromSplit, splitPanel } from '../../features/expenses/split';
 import { livePresets, presetLine } from '../../features/presets';
-import {
-  billPeople,
-  type RecurringDraft,
-  type RecurringEvaluation,
-} from '../../features/recurring';
+import { billPeople, type RecurringEvaluation } from '../../features/recurring';
+import type { BillForm } from './AmountCard';
 import { t } from '../../i18n';
 import { SplitPanel } from '../../components/form/SplitPanel';
 
-/** The Preset ▾ menu loads on first open, with its styles. */
 const PresetMenu = lazy(() => import('../presets/PresetMenu'));
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
@@ -22,19 +17,17 @@ const ALL_METHODS: readonly SplitMethod[] = ['equal', 'weight', 'exact'];
 /** Exact amounts cannot follow the days of a member, so pro-rata leaves Exact out. */
 const PRO_RATA_METHODS: readonly SplitMethod[] = ['equal', 'weight'];
 
-interface BillSplitProps {
-  draft: RecurringDraft;
-  evaluation: RecurringEvaluation;
-  state: ProjectionState;
-  error: string | null;
-  onChange: (change: Partial<RecurringDraft>) => void;
-}
-
 /**
- * The split card of a recurring bill. Preset ▾ fills the split from a preset, which then splits
- * each run among the members active on its date; a change to the split makes it the bill's own.
+ * The split card of a bill. A preset from Preset ▾ splits each run among the members active on
+ * its date; a change to the split makes it the bill's own.
  */
-export function BillSplit({ draft, evaluation, state, error, onChange }: BillSplitProps) {
+export function BillSplit(props: {
+  form: BillForm;
+  evaluation: RecurringEvaluation;
+  error: string | null;
+}) {
+  const { evaluation, error } = props;
+  const { draft, state, onChange } = props.form;
   const presets = livePresets(state);
   const { members, tones } = billPeople(state);
   const memberIds = members.map((m) => m.id);

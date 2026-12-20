@@ -9,7 +9,7 @@ import type {
   PayersEvaluation,
 } from '../../features/expenses/form';
 import { t } from '../../i18n';
-import { absentLine } from './absent';
+import { AbsentWho } from './absent';
 import { AddChips, personChips } from './AddChips';
 
 import { Dropdown } from '../Dropdown';
@@ -25,16 +25,13 @@ interface PayersCardProps {
   total: number | null;
   /** The expense currency: payer amounts are in it (G120). */
   currency: string;
-  /** Every member who can show as a payer, in order. */
   members: readonly MemberOption[];
-  /** Members who can be added as a payer now. */
   addable: readonly MemberOption[];
   /** The payers, in order (`payersCard`). */
   ids: readonly string[];
   onEdit: (edit: PayersEdit) => void;
   /** ID of the one payer's picker, so the form can move focus to it on an error. */
   pickerId: string;
-  /** Why the one payer is not valid, or null. */
   error: string | null;
   /** Payers not in the group on the date: the day they left, or null (item 9). */
   absent: ReadonlyMap<string, string | null>;
@@ -97,18 +94,6 @@ export function PayersCard(props: PayersCardProps) {
   );
 }
 
-/** A name with the red line of a payer who is not in the group on the date (as in the split). */
-function Who(props: { name: string; absent: ReadonlyMap<string, string | null>; id: string }) {
-  return (
-    <span className="split-line__who">
-      <span className="split-line__name">{props.name}</span>
-      {props.absent.has(props.id) ? (
-        <span className="split-line__left">{absentLine(props.absent.get(props.id) ?? null)}</span>
-      ) : null}
-    </span>
-  );
-}
-
 type Editing = { id: string; text: string } | null;
 
 /** One of several payers: name, amount in the expense currency, ×, and a bad amount's line. */
@@ -127,7 +112,7 @@ function PayerRow(
   const bad = evaluation?.fieldErrors[id] !== undefined;
   return (
     <li className="split-line">
-      <Who name={props.name} absent={props.absent} id={id} />
+      <AbsentWho name={props.name} absent={props.absent} id={id} />
       {evaluation !== null ? (
         <label className="split-line__money typed-line">
           <span aria-hidden="true">{currencySymbol(currency)}</span>
@@ -280,7 +265,7 @@ function OnePayer(props: PayersCardProps & { id: string }) {
         name={(o) => options.find((m) => m.id === o)?.name ?? ''}
         onChange={(by) => props.onEdit({ kind: 'replace', id, by })}
       >
-        <Who name={own?.name ?? ''} absent={props.absent} id={id} />
+        <AbsentWho name={own?.name ?? ''} absent={props.absent} id={id} />
         <span className="payer-one__caret" aria-hidden="true">
           ▾
         </span>
