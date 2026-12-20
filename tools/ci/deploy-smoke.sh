@@ -86,17 +86,19 @@ done
 site=(--silent --show-error --insecure --resolve localhost:443:127.0.0.1)
 [ "$(curl --silent http://127.0.0.1/healthz)" = ok ] || fail 'plain HTTP /healthz'
 check 'plain HTTP /healthz'
-curl "${site[@]}" https://localhost/v1/healthz | grep -q '"status":"ok"' || fail '/v1/healthz through Caddy'
+grep -q '"status":"ok"' <<< "$(curl "${site[@]}" https://localhost/v1/healthz)" || fail '/v1/healthz through Caddy'
 check '/v1/healthz through Caddy'
 
+# Read the whole answer before grep: `grep -q` stops at the first match, and with pipefail the
+# writer that then gets SIGPIPE fails the check even though the header is there.
 headers() { curl "${site[@]}" --output /dev/null --dump-header - "https://localhost$1" | tr -d '\r'; }
-headers / | grep -qi '^content-security-policy: default-src' || fail 'no CSP header on /'
+grep -qi '^content-security-policy: default-src' <<< "$(headers /)" || fail 'no CSP header on /'
 check 'CSP header on /'
-headers /new | grep -qi '^cache-control: no-cache' || fail 'no Cache-Control: no-cache on /new (DC-9)'
+grep -qi '^cache-control: no-cache' <<< "$(headers /new)" || fail 'no Cache-Control: no-cache on /new (DC-9)'
 check 'Cache-Control no-cache on a client route'
-headers /g | grep -qi '^cache-control: no-store' || fail 'no Cache-Control: no-store on /g'
+grep -qi '^cache-control: no-store' <<< "$(headers /g)" || fail 'no Cache-Control: no-store on /g'
 check 'Cache-Control no-store on the group link page'
-if headers / | grep -qi '^alt-svc:'; then fail 'Caddy advertises a protocol the host does not publish'; fi
+if grep -qi '^alt-svc:' <<< "$(headers /)"; then fail 'Caddy advertises a protocol the host does not publish'; fi
 check 'no Alt-Svc header'
 
 code=$(head -c 3000001 /dev/zero | curl "${site[@]}" --output /dev/null --write-out '%{http_code}' \

@@ -451,7 +451,8 @@ describe('activity feed', () => {
     renderAt('/activity');
     const list = await feed();
     const row = (title: string) => entryOf(list, `You added ${title}`);
-    expect(row('Mine')).toHaveTextContent(en.common.thisDevice);
+    // The screen reads this device's id after it draws the list, so the label comes a moment later.
+    await waitFor(() => expect(row('Mine')).toHaveTextContent(en.common.thisDevice));
     expect(row('Theirs')).not.toHaveTextContent(en.common.thisDevice);
   });
 });
