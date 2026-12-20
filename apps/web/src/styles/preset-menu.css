@@ -33,9 +33,6 @@
 
 .preset-menu__line {
   grid-column: 1;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
 }
 
 .preset-menu__tick {

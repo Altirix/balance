@@ -50,7 +50,7 @@ export function DeletedList({
               <CategoryTile visual={categoryVisual(state, row.id)} size="sheet" />
               <span className="cat-page__text">
                 <span className="cat-page__name">{row.name}</span>
-                <span className="cat-page__meta">
+                <span className="text-meta cat-page__meta">
                   {deletedMeta(row, days.get(row.eventId) ?? null)}
                 </span>
               </span>

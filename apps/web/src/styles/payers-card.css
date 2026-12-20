@@ -1,10 +1,4 @@
 /* The Paid by card of Add expense (board AddExpenseMore): it shares the split card's rows. */
-.payers-card__paid {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 .payers-card__paid--off {
   color: var(--color-error);
 }
@@ -50,9 +44,6 @@
 
 .payer-one__amount {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-body);
-  font-weight: 600;
 }
 
 .payer-one__amount--none {

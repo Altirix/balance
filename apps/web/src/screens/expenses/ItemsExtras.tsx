@@ -199,7 +199,7 @@ export function AddExtra(props: {
       </button>
       {open ? (
         <DropdownPanel triggerRef={trigger} onClose={close} className="items-extras-menu">
-          <p id={headId} className="items-extras-menu__head">
+          <p id={headId} className="text-fine text-caps items-extras-menu__head">
             {c().extrasMenu}
           </p>
           <div
@@ -472,7 +472,7 @@ function TaxItems(props: {
               <Tick on={l.taxCode === code} />
               <span className="split-line__name">{l.name}</span>
             </label>
-            <span className="split-line__amount">{l.price}</span>
+            <span className="text-amount split-line__amount">{l.price}</span>
           </li>
         ))}
       </Rows>

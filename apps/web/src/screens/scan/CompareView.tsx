@@ -219,7 +219,7 @@ export function CompareView({
       </Panel>
 
       <div className="form-actions" data-testid="compare-footer">
-        <p role="status" aria-live="polite" className="form-actions__summary">
+        <p role="status" aria-live="polite" className="text-meta form-actions__summary">
           {check === null || check.computedTotal === null
             ? v.footerNone
             : footerText(check, check.computedTotal, currency)}

@@ -117,7 +117,7 @@ export const ExpenseListRow = memo(function ExpenseListRow({
           {row.recurringBillId !== null ? <RepeatIcon className="icon expense-row__mark" /> : null}
           {row.pending ? <WaitMark /> : null}
         </span>
-        <span className="expense-row__meta" data-assign={row.openReceipt || row.estimate}>
+        <span className="text-meta expense-row__meta" data-assign={row.openReceipt || row.estimate}>
           {rowMeta(row)}
         </span>
       </span>
@@ -147,12 +147,12 @@ function RowMoney({
           ? s.rowApprox(shown(row.amount, row.currency))
           : shown(row.amount, row.currency)}
       </span>
-      {row.estimate ? <span className="expense-row__under">{s.rowEstimateUnder}</span> : null}
+      {row.estimate ? <span className="text-fine">{s.rowEstimateUnder}</span> : null}
       {foreign ? (
-        <span className="expense-row__under">{row.provisional ? s.rowApprox(base) : base}</span>
+        <span className="text-fine">{row.provisional ? s.rowApprox(base) : base}</span>
       ) : null}
       {row.refunded ? (
-        <span className="expense-row__under">
+        <span className="text-fine">
           {row.refunded === 'full' ? s.rowRefunded : s.rowPartRefunded}
         </span>
       ) : null}
@@ -190,7 +190,9 @@ export const PaymentListRow = memo(function PaymentListRow({
           {row.pending ? <WaitMark /> : null}
           <span className="expense-row__title">{s.paymentTitle(row.fromName, row.toName)}</span>
         </span>
-        <span className="expense-row__meta">{s.paymentMeta[row.yourSide ?? 'other']}</span>
+        <span className="text-meta expense-row__meta">
+          {s.paymentMeta[row.yourSide ?? 'other']}
+        </span>
       </span>
       <RowMoney row={row} />
     </ChildLink>

@@ -84,12 +84,12 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
         aria-label={s.dayGrid}
       >
         {s.weekdays.map((w) => (
-          <span key={w} className="heat__weekday" aria-hidden="true">
+          <span key={w} className="text-fine heat__weekday" aria-hidden="true">
             {w}
           </span>
         ))}
         {onOpenWeek === undefined ? null : (
-          <span className="heat__weekday" aria-hidden="true">
+          <span className="text-fine heat__weekday" aria-hidden="true">
             {s.weekColumn}
           </span>
         )}
@@ -144,7 +144,7 @@ export function DayHeat({ byDay, range, currency, today, onOpenDay, onOpenWeek }
           )}
         </span>
       </p>
-      <div className="heat__legend">
+      <div className="text-fine heat__legend">
         <span aria-hidden="true">{s.heatLess}</span>
         {[0, 1, 2, 3, 4].map((level) => (
           <span key={level} className={`heat__swatch heat__day--${level}`} aria-hidden="true" />

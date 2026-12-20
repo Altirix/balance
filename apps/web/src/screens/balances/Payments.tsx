@@ -199,11 +199,11 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
       />
       <div className="form-actions">
         {saving.problem ? (
-          <p id="save-summary" role="alert" className="form-actions__problem">
+          <p id="save-summary" role="alert" className="text-meta form-actions__problem">
             {c.changeNotSaved}
           </p>
         ) : (
-          <p id="save-summary" className="form-actions__summary">
+          <p id="save-summary" className="text-meta form-actions__summary">
             {line}
           </p>
         )}

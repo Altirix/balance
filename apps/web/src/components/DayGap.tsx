@@ -4,7 +4,7 @@
  */
 export function DayGap() {
   return (
-    <div className="day-gap" aria-hidden="true">
+    <div className="text-meta day-gap" aria-hidden="true">
       <span>···</span>
     </div>
   );

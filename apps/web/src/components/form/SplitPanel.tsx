@@ -257,7 +257,7 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
     const set = (n: number) => onValue('weight', sharesText(Math.max(1, n)));
     return (
       <span className="split-line__value">
-        <span className="split-line__part" aria-hidden="true">
+        <span className="text-fine split-line__part" aria-hidden="true">
           <span>{percentText(mine, totalShares(split))}</span>
           {share === null ? null : <span>{`${symbol}${MONEY_GAP}${amount}`}</span>}
         </span>

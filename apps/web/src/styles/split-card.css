@@ -59,12 +59,7 @@
 .section-label {
   margin: var(--space-5) 0 var(--space-2);
   padding: 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   font-weight: 400;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
 }
 
 .section-label__line {
@@ -307,9 +302,6 @@
 /* A worked-out amount at a row's end (Items per person, Money back to). */
 .split-line__amount {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-body);
-  font-weight: 600;
 }
 
 /* Not in the group on the date (board AddExpenseExact). */
@@ -356,9 +348,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
   line-height: var(--leading-snug);
 }
 
@@ -541,12 +530,6 @@ li:not(:first-child) > .add-row {
   gap: var(--space-2);
   padding: var(--space-3) 0 var(--space-3);
   border-top: 1px solid var(--color-border);
-}
-
-.split-card__adding-label {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
 }
 
 /* A row whose value is a pick ("Period · All ▾", "File · Choose a CSV ›"): a native select or

@@ -80,7 +80,7 @@ export function problemsOf(
 export function FieldProblems({ problems }: { problems: readonly FieldProblem[] }) {
   if (problems.length === 0) return null;
   return (
-    <p role="alert" className="details-card__problems">
+    <p role="alert" className="text-meta details-card__problems">
       {problems.map((p) => (
         <span key={p.id} id={`${p.id}-error`}>
           {p.label === undefined ? p.error : `${p.label}: ${p.error}`}

@@ -27,7 +27,7 @@ export function CatRow({ lead, name, meta, to, onClick }: RowProps) {
       {lead}
       <span className="cat-page__text">
         <span className="cat-page__name">{name}</span>
-        {meta === null ? null : <span className="cat-page__meta">{meta}</span>}
+        {meta === null ? null : <span className="text-meta cat-page__meta">{meta}</span>}
       </span>
       {to === undefined && onClick === undefined ? null : (
         <ChevronRightIcon className="cat-page__chevron" />

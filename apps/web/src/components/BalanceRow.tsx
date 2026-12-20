@@ -37,7 +37,7 @@ export function BalanceRow(props: BalanceRowProps) {
       >
         <MemberAvatar name={name} index={tone} size="row" />
         <span className="balance-row__name">{label}</span>
-        {state === undefined ? null : <span className="balance-row__state">{state}</span>}
+        {state === undefined ? null : <span className="text-meta balance-row__state">{state}</span>}
         <span className="balance-row__amount">{amount}</span>
         <ChevronRightIcon className="icon balance-row__chevron" />
       </ChildLink>

@@ -100,7 +100,7 @@ export default function FormDateSheet(props: FormDateSheetProps) {
         <span className="filter-sheet__readback-text">
           <span className="filter-sheet__readback-label">{longDay(day)}</span>
         </span>
-        <span className="filter-sheet__count">{d.ago(daysBetween(day, props.today))}</span>
+        <span className="text-meta">{d.ago(daysBetween(day, props.today))}</span>
       </div>
       <PillActions
         main={{

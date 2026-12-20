@@ -144,7 +144,9 @@ function GroupCard({
         ))}
         {members.length > CARD_AVATARS ? (
           <span className="more-group__ring more-group__ring--more">
-            <span className="more-group__more">{m.moreMembers(members.length - CARD_AVATARS)}</span>
+            <span className="text-meta more-group__more">
+              {m.moreMembers(members.length - CARD_AVATARS)}
+            </span>
           </span>
         ) : null}
       </div>

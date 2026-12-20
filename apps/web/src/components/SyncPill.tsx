@@ -64,8 +64,12 @@ export function SyncPill() {
       className="sync-pill-wrap"
     >
       {status.kind === 'error' ? (
-        <button type="button" className="sync-pill sync-pill--dark" onClick={requestRetry}>
-          <span className="sync-pill__body">
+        <button
+          type="button"
+          className="text-meta sync-pill sync-pill--dark"
+          onClick={requestRetry}
+        >
+          <span className="text-meta sync-pill__body">
             <span className="sync-pill__dot" aria-hidden="true" />
             {label}
           </span>
@@ -74,7 +78,7 @@ export function SyncPill() {
       ) : status.kind === 'synced' ? (
         <span className="sr-only">{label}</span>
       ) : (
-        <span className={`sync-pill sync-pill--${status.kind}`}>
+        <span className={`text-meta sync-pill sync-pill--${status.kind}`}>
           <span className="sync-pill__dot" aria-hidden="true" />
           {label}
           {hint ? <span className="sr-only">{hint}</span> : null}

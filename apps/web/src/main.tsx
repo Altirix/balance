@@ -1,3 +1,5 @@
+// First, so every stylesheet the app imports can override a text role.
+import './styles/text.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';

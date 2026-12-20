@@ -24,7 +24,7 @@ export function FootPage({ labelledBy, note, wide, className, children }: FootPa
   const body = (
     <>
       {children}
-      <p className="foot-page__note">{note}</p>
+      <p className="text-meta foot-page__note">{note}</p>
     </>
   );
   return labelledBy === undefined ? (

@@ -43,8 +43,6 @@
   list-style: none;
   cursor: pointer;
   color: var(--color-error);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
   font-weight: 600;
 }
 

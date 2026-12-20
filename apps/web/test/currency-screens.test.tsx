@@ -198,7 +198,7 @@ describe('expense form in another currency', () => {
     // The list and the detail screen carry the mark.
     const row = await screen.findByRole('link', { name: /Taxi/ });
     // The row puts ≈ before the group amount (gap 62); its name says it in words.
-    expect(row.querySelector('.expense-row__under')).toHaveTextContent(/^≈ /);
+    expect(row.querySelector('.text-fine')).toHaveTextContent(/^≈ /);
     expect(row).toHaveAccessibleName(new RegExp(en.common.provisionalRate));
     const user2 = userEvent.setup();
     await user2.click(row);

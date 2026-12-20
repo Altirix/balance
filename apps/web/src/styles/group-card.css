@@ -30,12 +30,6 @@
   gap: var(--space-2);
 }
 
-.group-card__stats dt {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 .group-card__stats dd {
   margin: 0;
   font-family: var(--font-mono);

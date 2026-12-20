@@ -61,9 +61,6 @@
 
 .date-sheet__grid th {
   padding-bottom: var(--space-0-5);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
   font-weight: 400;
 }
 
@@ -120,9 +117,6 @@
   display: flex;
   justify-content: space-between;
   margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
 }
 
 /* Today on the form's sheet: a ring until it is picked (board AddExpenseDate). */

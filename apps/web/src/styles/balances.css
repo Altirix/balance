@@ -142,12 +142,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shared-row__meta {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 /* Payment detail (board PaymentDetail): a member on its Details card. */
 .payment-detail__who {
   display: inline-flex;

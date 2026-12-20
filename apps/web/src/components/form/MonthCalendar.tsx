@@ -59,7 +59,7 @@ export function MonthCalendar(props: MonthCalendarProps) {
         <thead>
           <tr>
             {d.weekdays.map((w) => (
-              <th key={w} scope="col">
+              <th key={w} scope="col" className="text-fine">
                 {w}
               </th>
             ))}

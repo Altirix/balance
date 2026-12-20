@@ -83,7 +83,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
           {!searching && words.everyone !== null ? (
             <label className="add-split__row add-split__row--all">
               <span className="add-split__name">{words.everyone}</span>
-              <span className="add-split__count">{props.people.length}</span>
+              <span className="text-meta">{props.people.length}</span>
               <input
                 type="checkbox"
                 checked={all}

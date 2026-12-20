@@ -47,12 +47,6 @@
   font-weight: 400;
 }
 
-.add-split__count {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
 .add-split__row input {
   width: 22px;
   height: 22px;

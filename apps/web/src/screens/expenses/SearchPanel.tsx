@@ -185,7 +185,7 @@ function ValueList(props: { values: readonly string[]; onPick: (value: string) =
           type="button"
           role="option"
           aria-selected="false"
-          className="search-token search-token--value"
+          className="text-meta search-token search-token--value"
           onClick={() => props.onPick(v)}
         >
           {v}
@@ -228,7 +228,7 @@ function OfferCard(props: {
       <SparkIcon className="icon search-offer__icon" />
       <p className="search-offer__text">
         {t.search.suggest.title} <strong>{props.label}</strong>
-        <span className="search-offer__query">{props.query}</span>
+        <span className="text-meta search-offer__query">{props.query}</span>
       </p>
       <button type="button" className="search-offer__use" onClick={props.onUse}>
         {t.search.suggest.use}
@@ -294,7 +294,7 @@ function FilterRow(props: {
         <button
           key={token.text}
           type="button"
-          className="search-token"
+          className="text-meta search-token"
           title={token.help}
           aria-label={s.tokenLabel(token.text, token.help)}
           onClick={() => props.onAdd(token.text)}

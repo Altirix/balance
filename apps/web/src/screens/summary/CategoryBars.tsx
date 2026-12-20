@@ -58,7 +58,7 @@ function Figures({
   return (
     <>
       <span className="cat-bar__amount">{amount}</span>
-      {share === null ? null : <span className="cat-bar__share">{share}</span>}
+      {share === null ? null : <span className="text-meta cat-bar__share">{share}</span>}
       {open === null ? null : open ? (
         <ChevronUpIcon className="cat-bar__chevron" />
       ) : (

@@ -238,7 +238,7 @@ function SuggestedChips(props: {
   const headingId = useId();
   return (
     <>
-      <p id={headingId} className="cat-sheet__eyebrow">
+      <p id={headingId} className="text-fine text-caps cat-sheet__eyebrow">
         {t.common.suggested}
       </p>
       <div className="cat-chips__row" role="group" aria-labelledby={headingId}>
