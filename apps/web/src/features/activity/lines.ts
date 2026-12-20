@@ -7,7 +7,8 @@ import {
   type RecordByType,
 } from '@balance/core';
 import { ENTITY_TYPES, EntityType } from '@balance/schema';
-import { categoryDisplay } from '../expenses/list';
+import { categoryDisplay, categoryLead, membersLead } from '../expenses/list';
+import type { FieldLead } from '../../components/field-lead';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { formatAmount, formatWithBase } from '../../components/money';
@@ -37,7 +38,8 @@ interface FieldChange {
 export type DiffLine = string | FieldChange;
 
 /** A row of the wide window's change card (board DesktopActivity). */
-export type PanelRow = { label: string; value: string } | FieldChange | { text: string };
+export type PanelRow =
+  { label: string; value: string; lead?: FieldLead } | FieldChange | { text: string };
 
 export const panelRowOf = (line: DiffLine): PanelRow =>
   typeof line === 'string' ? { text: line } : line;
@@ -385,9 +387,20 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
       ...expenseFacts(x, ctx),
     ],
     rows: (x, ctx) => [
-      { label: t.common.paidBy, value: payersText(ctx, x) },
+      {
+        label: t.common.paidBy,
+        value: payersText(ctx, x),
+        lead: membersLead(
+          ctx.state,
+          x.payers.map((p) => p.member_id),
+        ),
+      },
       { label: t.common.date, value: date(ctx, x.expense_date) },
-      { label: t.common.category, value: categoryName(ctx, x.category_id) },
+      {
+        label: t.common.category,
+        value: categoryName(ctx, x.category_id),
+        lead: categoryLead(ctx.state, x.category_id),
+      },
       {
         label: t.common.split,
         value: t.expenses.detail.splitLine(t.expenses.methods[x.split.method], x.shares.length),
@@ -403,8 +416,16 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
       a.facts.date(date(ctx, x.settled_date)),
     ],
     rows: (x, ctx) => [
-      { label: t.common.from, value: who(ctx, x.from_member_id) },
-      { label: t.common.to, value: who(ctx, x.to_member_id) },
+      {
+        label: t.common.from,
+        value: who(ctx, x.from_member_id),
+        lead: membersLead(ctx.state, [x.from_member_id]),
+      },
+      {
+        label: t.common.to,
+        value: who(ctx, x.to_member_id),
+        lead: membersLead(ctx.state, [x.to_member_id]),
+      },
       { label: t.common.date, value: date(ctx, x.settled_date) },
     ],
     amount: (x, ctx) => moneyText(ctx, x),
