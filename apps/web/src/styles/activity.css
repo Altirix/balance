@@ -292,12 +292,7 @@
 }
 
 /* An undo's confirm sheet (screens/activity/UndoDialog.tsx, BottomSheet look confirm): its blocks
-   are spaced by the sheet, and a long table of changes scrolls inside it. */
-.sheet.rollback {
-  max-height: calc(100dvh - 64px);
-  overflow-y: auto;
-}
-
+   are spaced by the sheet, which scrolls a long table of changes (sheet.css). */
 .rollback p,
 .rollback h3,
 .rollback ul {
