@@ -11,11 +11,11 @@
     "no-control-regex": 3,
     "no-restricted-exports": 6,
     "no-restricted-globals": 2,
-    "no-restricted-imports": 163,
+    "no-restricted-imports": 161,
     "no-restricted-syntax": 9,
     "react-hooks/exhaustive-deps": 9,
     "react-risk/no-boolean-state-flags": 3,
-    "react-risk/no-prop-drilling": 13,
+    "react-risk/no-prop-drilling": 11,
     "vitest/no-conditional-expect": 2,
     "vitest/no-disabled-tests": 1
   },
@@ -23,6 +23,6 @@
     "clones": 1,
     "duplicatedLines": 12
   },
-  "oneOffs": 39,
+  "oneOffs": 38,
   "boundary": 0
 }
