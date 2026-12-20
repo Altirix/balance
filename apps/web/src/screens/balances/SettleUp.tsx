@@ -245,9 +245,9 @@ function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
   return (
     <div className="settle__pair-head">
       <div className="settle__avatars" aria-hidden="true">
-        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} />
+        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} size="pair" />
         <span className="settle__arrow" />
-        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} />
+        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} size="pair" />
       </div>
       <h2 className="settle__pays">
         {name(pair.from)} <span className="settle__pays-word">{s.paysWord}</span> {name(pair.to)}

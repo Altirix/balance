@@ -5,12 +5,6 @@
   margin: var(--space-3) 0 var(--space-4);
 }
 
-.group-card__avatars .member-avatar {
-  width: 34px;
-  height: 34px;
-  font-size: var(--text-sm);
-}
-
 .group-card__name {
   margin: 0;
 }

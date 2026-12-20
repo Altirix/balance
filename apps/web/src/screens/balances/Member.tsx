@@ -53,11 +53,7 @@ export function MemberBalance() {
         backLabel={t.common.backToBalances}
       />
       <div className="member-balance__head">
-        <MemberAvatar
-          name={member.data.name}
-          index={g.tones.get(otherId) ?? 0}
-          className="member-balance__avatar"
-        />
+        <MemberAvatar name={member.data.name} index={g.tones.get(otherId) ?? 0} size="head" />
         <AmountHero
           label={member.data.name}
           labelKind={{ title: 'screen-title', big: true }}

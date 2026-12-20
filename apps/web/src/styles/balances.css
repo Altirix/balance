@@ -142,14 +142,6 @@ a.shared-row:hover {
   align-items: center;
   gap: var(--space-3);
 }
-.member-avatar.member-balance__avatar {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
 .member-balance__note {
   margin: var(--space-3) 0 0;
   color: var(--color-text-muted);

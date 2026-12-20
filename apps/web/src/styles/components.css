@@ -1156,6 +1156,48 @@ details[open] > summary::after {
   font-size: var(--text-xs);
 }
 
+/* Who had an item, overlapping on its row (boards ScanItems…). */
+.member-avatar[data-size='stack'] {
+  width: 22px;
+  height: 22px;
+  font-size: var(--text-2xs);
+}
+
+/* A member's toggle on an item row on a wide window (board ScanItemsDeskAssign). */
+.member-avatar[data-size='toggle'] {
+  width: 26px;
+  height: 26px;
+  font-size: var(--text-2xs);
+}
+
+/* The people of the group card on a wide window (board Desktop). */
+.member-avatar[data-size='group'] {
+  width: 34px;
+  height: 34px;
+  font-size: var(--text-sm);
+}
+
+/* As big as the category tile of a list row, so every Activity row leads with the same size. */
+.member-avatar[data-size='tile'] {
+  width: 36px;
+  height: 36px;
+  font-size: var(--text-xs);
+}
+
+/* The two people of a payment, payer → receiver (board SettleUp). */
+.member-avatar[data-size='pair'] {
+  width: 48px;
+  height: 48px;
+  font-size: var(--text-title);
+}
+
+/* The head of a member's page, beside the balance (board PersonSeveral). */
+.member-avatar[data-size='head'] {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-lg);
+}
+
 .member-avatar[data-tone='1'] {
   background: var(--color-avatar-1-bg);
   color: var(--color-avatar-1-text);
