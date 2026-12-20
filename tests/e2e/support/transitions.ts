@@ -16,7 +16,9 @@ import type { BrowserContext, Page } from '@playwright/test';
  * - fills in late: a screen moves in before its content is there, and the content pops in after;
  * - out of order: every move runs leave, then move, then enter (styles/motion.css). A part comes
  *   in while another is still going, or a part slides while another is still going or before
- *   the new one comes in (a panel closing over the list that already slides back).
+ *   the new one comes in (a panel closing over the list that already slides back);
+ * - cut off: a part is cut at its box's edge while nothing is beside it there (the end of the
+ *   list's search bar and its amounts as the list slides back from a closed expense).
  *
  * Sampling the paused animations reads the stylesheet's timing, not the machine's speed, so the
  * result is the same on every run.
@@ -47,6 +49,8 @@ interface Sample {
   w?: number;
   /** Where a picture is painted on the page (after its group's clip), when it shows. */
   box?: { l: number; t: number; r: number; b: number };
+  /** Where the whole picture would be painted, before its group's clip. */
+  full?: { l: number; t: number; r: number; b: number };
 }
 
 export interface RecordedMove {
@@ -183,7 +187,9 @@ function recorder(settleMs: number): void {
                   r: clips ? Math.min(l + own.width, at.m41 + w) : l + own.width,
                   b: clips ? Math.min(t + own.height, at.m42 + h) : t + own.height,
                 };
-          row[`${side}:${name}`] = { o, x: matrix.m41, y: matrix.m42, box };
+          const full =
+            own === undefined ? undefined : { l, t, r: l + own.width, b: t + own.height };
+          row[`${side}:${name}`] = { o, x: matrix.m41, y: matrix.m42, box, full };
         }
       }
       move.samples.push(row);
@@ -314,6 +320,7 @@ export function glitchesOf(move: RecordedMove): string[] {
   for (const glitch of blocksOf(move, at)) found.add(glitch);
   for (const glitch of orderOf(move, at)) found.add(glitch);
   for (const glitch of overlapsOf(move, at)) found.add(glitch);
+  for (const glitch of cutsOf(move, at)) found.add(glitch);
   for (const [name, part] of Object.entries(move.new)) {
     if (name === 'root') continue;
     const later = move.later?.[name];
@@ -464,4 +471,42 @@ function overlapsOf(move: RecordedMove, at: string): string[] {
     }
   }
   return [...found];
+}
+
+/**
+ * A part's box cuts its picture only to keep it off another part: a picture cut where nothing
+ * else shows (the list sliding back from a closed panel, its new width cut at the old one) loses
+ * its edge for the whole slide, then pops back.
+ */
+function cutsOf(move: RecordedMove, at: string): string[] {
+  const fresh = move.new ?? {};
+  const names = [...new Set([...Object.keys(move.old), ...Object.keys(fresh)])].filter(
+    (name) => name !== 'root',
+  );
+  const worst = new Map<string, number>();
+  for (const row of move.samples) {
+    for (const name of names) {
+      for (const side of ['old', 'new'] as const) {
+        const picture = row[`${side}:${name}`];
+        if (picture?.box === undefined || picture.full === undefined || picture.o <= SHOWS)
+          continue;
+        const { box, full } = picture;
+        const cut = Math.max(box.l - full.l, full.r - box.r, box.t - full.t, full.b - box.b);
+        if (cut <= 2) continue;
+        const beside = names.some(
+          (other) =>
+            other !== name &&
+            (['old', 'new'] as const).some((s) => {
+              const there = row[`${s}:${other}`];
+              return there?.box !== undefined && there.o > SHOWS && overlap(full, there.box) > 0;
+            }),
+        );
+        if (!beside) worst.set(name, Math.max(worst.get(name) ?? 0, cut));
+      }
+    }
+  }
+  return [...worst].map(
+    ([name, cut]) =>
+      `${at}: ${name} is cut off (up to ${Math.round(cut)}px) with nothing beside it`,
+  );
 }

@@ -214,14 +214,10 @@
   animation: none;
 }
 
-/* The page beside a panel that stays may still take a new width (the list beside a closing edit
-   form widens). It shows its old picture, in its old place, until what leaves has gone, and
-   only then its new one, inside its box as that box moves: so its new width is never drawn over
-   a panel on its way out. */
-:root[data-nav-stays]::view-transition-group(desk-page) {
-  overflow: clip;
-}
-
+/* The page that stays may still take a new width (the list beside a closing edit form widens).
+   It shows its old picture, in its old place, until what leaves has gone, and only then its new
+   one, whole, as its box moves: by then the panel's old picture has gone and its new one has not
+   come yet, so nothing is beside it, and its search bar and amounts are never cut off. */
 :root[data-nav-stays]::view-transition-old(desk-page) {
   animation: motion-hide var(--motion-none) var(--nav-leave) both;
 }
