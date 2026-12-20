@@ -93,6 +93,10 @@
         {
           "name": "AddRow",
           "file": "apps/web/src/components/Card.tsx"
+        },
+        {
+          "name": "BalanceRow",
+          "file": "apps/web/src/components/BalanceRow.tsx"
         }
       ],
       "css": ["split-line", "open-row", "link-row", "pick-row", "add-row", "switch", "stepper"],
@@ -206,7 +210,12 @@
       "name": "Buttons",
       "board": "PartButtons",
       "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.",
-      "components": [],
+      "components": [
+        {
+          "name": "MainActions",
+          "file": "apps/web/src/components/MainActions.tsx"
+        }
+      ],
       "css": ["button", "icon-button", "header-add", "card-button"],
       "measure": [
         {
@@ -242,6 +251,50 @@
           "why": "Desktop scan footer: Use these items takes half the bar."
         }
       ]
+    },
+    {
+      "id": "transfers",
+      "name": "Transfer card",
+      "board": "Main",
+      "what": "The soft accent card of transfers: a mono head line (the title in the accent, the muted total, an optional link such as Settle up ›), my transfers as rows with a round button (an accent chevron to pay, a quiet tick to receive), the others' as muted lines. Styled by Tailwind classes in the component, no stylesheet.",
+      "components": [
+        {
+          "name": "TransferCard",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "TransferRow",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "OtherTransfer",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        },
+        {
+          "name": "RoundGo",
+          "file": "apps/web/src/components/TransferCard.tsx"
+        }
+      ],
+      "css": [],
+      "measure": []
+    },
+    {
+      "id": "icon-card",
+      "name": "Icon card",
+      "board": "Settled",
+      "what": "A surface card with a round accent icon, a title and a muted line, for a state with nothing to list (Nothing to settle, Invite the others), with an optional pill that copies a long value. Styled by Tailwind classes in the component, no stylesheet.",
+      "components": [
+        {
+          "name": "IconCard",
+          "file": "apps/web/src/components/IconCard.tsx"
+        },
+        {
+          "name": "CopyPill",
+          "file": "apps/web/src/components/IconCard.tsx"
+        }
+      ],
+      "css": [],
+      "measure": []
     },
     {
       "id": "chips",
@@ -390,6 +443,10 @@
         {
           "name": "FieldRow",
           "file": "apps/web/src/components/FieldRow.tsx"
+        },
+        {
+          "name": "GreetingHero",
+          "file": "apps/web/src/components/GreetingHero.tsx"
         }
       ],
       "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text"],
@@ -516,6 +573,10 @@
         {
           "name": "SyncPill",
           "file": "apps/web/src/components/SyncPill.tsx"
+        },
+        {
+          "name": "HeaderButton",
+          "file": "apps/web/src/components/HeaderButton.tsx"
         }
       ],
       "css": ["screen-bar", "page-header", "app-header", "header-tabs"],
@@ -531,11 +592,6 @@
           "file": "src/styles/desktop.css",
           "class": "app-header",
           "why": "The desktop top bar: wider, with the header tabs."
-        },
-        {
-          "file": "src/styles/balances.css",
-          "class": "home-hero",
-          "why": "The group title block of Balances, not an amount."
         },
         {
           "file": "src/styles/scan-desk.css",
@@ -757,30 +813,6 @@
       "class": "settled-hero",
       "part": "empty",
       "followUp": "\"All settled\" is its own tile + title: use EmptyState."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "home-actions",
-      "part": "buttons",
-      "followUp": "Add expense row restyles .button: use button--block."
-    },
-    {
-      "file": "src/styles/desktop.css",
-      "class": "home-actions",
-      "part": "buttons",
-      "followUp": "Desktop copy of the same row."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "share-button",
-      "part": "buttons",
-      "followUp": "Share button sizes its own icon: use icon-button--framed."
-    },
-    {
-      "file": "src/styles/balances.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Restyles .button inside home-actions."
     },
     {
       "file": "src/styles/activity.css",

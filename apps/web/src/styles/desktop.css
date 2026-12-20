@@ -180,11 +180,6 @@
   display: none;
 }
 
-/* Balances (board Desktop): Add expense and Scan receipt side by side at their own widths. */
-.app-shell--wide .home-actions__add {
-  flex: none;
-}
-
 .balances__recent > li + li {
   border-top: 1px solid var(--color-border);
 }

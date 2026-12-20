@@ -10,13 +10,15 @@ and open `/parts.html`), which draws each part with the real components and CSS.
 
 New screen work uses these parts. `pnpm style:check` fails when a screen stylesheet restyles a part or adds
 its own chip, pill, tabs, avatar, notice or footer; the known ones are the follow-ups below
-(38 now). Screens: [Board vs app](README.md).
+(34 now). Screens: [Board vs app](README.md).
 
 - [Card and section label](#part-card) · 4 follow-ups
 - [Text rows](#part-rows) · 1 follow-up
 - [Icon rows](#part-nav-rows)
 - [Tabs and Segments](#part-tabs) · 2 follow-ups
-- [Buttons](#part-buttons) · 6 follow-ups
+- [Buttons](#part-buttons) · 2 follow-ups
+- [Transfer card](#part-transfers)
+- [Icon card](#part-icon-card)
 - [Chips](#part-chips) · 2 follow-ups
 - [Member avatars and category tiles](#part-avatars) · 5 follow-ups
 - [Text field](#part-fields) · 1 follow-up
@@ -118,7 +120,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components, screens/account (4), screens/balances, screens/categories (2), screens/create-group, screens/expenses (6), screens/export (2), screens/import (5), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/export (2), screens/import (5), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -221,6 +223,20 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `name?` | `string` | The name when the visible words are not enough ("Delete Rent"). |
 | `ref?` | `Ref<HTMLButtonElement>` | The button, for focus to come back to when a sheet it opened closes. |
 | `onClick` | `() => void` |  |
+
+### `BalanceRow`
+
+[components/BalanceRow.tsx](../../apps/web/src/components/BalanceRow.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `memberId` | `string` | The member the row opens. |
+| `name` | `string` | The member's name, for the avatar's initial. |
+| `tone` | `number` | The member's tone (join order). |
+| `label` | `string` | The name as shown, such as "Ana (you)". |
+| `state?` | `string` | The state in words ("owes"); none in a new group. |
+| `amount` | `string` | The signed amount, red when the member owes, green when owed. |
+| `direction` | `Direction` | Colours the amount; also `data-direction` on the link. |
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
@@ -391,7 +407,14 @@ Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-
 | Icon button | width 44px · height 44px |
 | Focus ring | outline-width 3px · outline-offset 0px · outline-color rgb(255, 255, 255) |
 
-No component yet: screens write the classes above by hand.
+### `MainActions`
+
+[components/MainActions.tsx](../../apps/web/src/components/MainActions.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `grow` | `boolean` | The first action fills the row (the phone's one big action). |
+| `children` | `ReactNode` | `.button` links. |
 
 **Variants** (part of the design):
 
@@ -401,12 +424,98 @@ No component yet: screens write the classes above by hand.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.
 
-- [ ] `styles/balances.css` `.home-actions`: Add expense row restyles .button: use button--block.
-- [ ] `styles/desktop.css` `.home-actions`: Desktop copy of the same row.
-- [ ] `styles/balances.css` `.share-button`: Share button sizes its own icon: use icon-button--framed.
-- [ ] `styles/balances.css` `.button`: Restyles .button inside home-actions.
 - [ ] `styles/expenses.css` `.button`: Restyles .button for detail delete and the list: use button--danger / button--ghost.
 - [ ] `styles/receipt.css` `.button`: Shares button in an Assign items row restyles .button.
+
+## Transfer card
+
+<a id="part-transfers"></a>
+
+The soft accent card of transfers: a mono head line (the title in the accent, the muted total, an optional link such as Settle up ›), my transfers as rows with a round button (an accent chevron to pay, a quiet tick to receive), the others' as muted lines. Styled by Tailwind classes in the component, no stylesheet.
+
+Canvas board: **Main** (page "Shared parts"). Classes: .
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+
+### `TransferCard`
+
+[components/TransferCard.tsx](../../apps/web/src/components/TransferCard.tsx). 2 files: screens/balances (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` | The card's accessible name. |
+| `title` | `ReactNode` | "You pay 2", in the accent. |
+| `total?` | `ReactNode` | The muted sum after the title. |
+| `action?` | `{ to: string; text: string }` | A link at the end of the head line, such as Settle up ›. |
+| `className?` | `string` | Layout glue from the screen (a margin). |
+| `children` | `ReactNode` |  |
+
+### `TransferRow`
+
+[components/TransferCard.tsx](../../apps/web/src/components/TransferCard.tsx). 2 files: screens/balances (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `x` | `Transfer` |  |
+| `view` | `BalanceView` |  |
+| `meId` | `string` |  |
+| `to` | `string` | Where the row opens: Settle up or Pay, with the transfer filled in. |
+| `state?` | `unknown` |  |
+
+### `OtherTransfer`
+
+[components/TransferCard.tsx](../../apps/web/src/components/TransferCard.tsx). 2 files: screens/balances (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+| `to` | `string` |  |
+| `state?` | `unknown` |  |
+
+### `RoundGo`
+
+[components/TransferCard.tsx](../../apps/web/src/components/TransferCard.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `kind` | `'pay' \| 'receive'` |  |
+| `big?` | `boolean` |  |
+
+## Icon card
+
+<a id="part-icon-card"></a>
+
+A surface card with a round accent icon, a title and a muted line, for a state with nothing to list (Nothing to settle, Invite the others), with an optional pill that copies a long value. Styled by Tailwind classes in the component, no stylesheet.
+
+Canvas board: **Settled** (page "Shared parts"). Classes: .
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+
+### `IconCard`
+
+[components/IconCard.tsx](../../apps/web/src/components/IconCard.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `id` | `string` | Id of the title, for the card's `aria-labelledby`. |
+| `Icon` | `ComponentType<{ className?: string }>` |  |
+| `title` | `string` |  |
+| `text` | `ReactNode` | The muted line under the title. |
+| `status?` | `boolean` | The card is news to announce, such as "Nothing to settle". |
+| `note?` | `string` | A muted status line at the end, empty (and no gap) until there is something to say. |
+| `children?` | `ReactNode` |  |
+
+### `CopyPill`
+
+[components/IconCard.tsx](../../apps/web/src/components/IconCard.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+| `label` | `string` |  |
+| `onClick` | `() => void` |  |
 
 ## Chips
 
@@ -459,7 +568,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/activity, screens/balances (5), screens/expenses (5), screens/export, screens/members, screens/receipt-assign (3), screens/settings, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (4), screens/activity, screens/balances (4), screens/expenses (5), screens/export, screens/members, screens/receipt-assign (3), screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -622,6 +731,17 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
 | `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
 | `ask?` | `string` | The short ask an empty field shows in place of `error` ("Enter a description"). |
+
+### `GreetingHero`
+
+[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `meta` | `string` | The mono caps line on top: people, currency, since when. |
+| `greeting` | `string` | "Hi, ", before the name. |
+| `name` | `string` | The member's name, in the accent. |
+| `children` | `ReactNode` | The amount under the greeting, an `AmountHero`. |
 
 **Variants** (part of the design):
 
@@ -801,10 +921,19 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 [components/SyncPill.tsx](../../apps/web/src/components/SyncPill.tsx). 1 files: app.
 
+### `HeaderButton`
+
+[components/HeaderButton.tsx](../../apps/web/src/components/HeaderButton.tsx). 1 files: screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `Icon` | `ComponentType<{ className?: string }>` |  |
+| `onClick` | `() => void` |  |
+
 **Variants** (part of the design):
 
 - `styles/desktop.css` `.app-header`: The desktop top bar: wider, with the header tabs.
-- `styles/balances.css` `.home-hero`: The group title block of Balances, not an amount.
 - `styles/scan-desk.css` `.app-header`: Desktop scan: the header pill narrows to the scan's centre column.
 
 **Follow-ups:** screens that copy or restyle this part instead of using it.

@@ -1,7 +1,6 @@
 /* Balances, member and payments screens. Settle up and Pay add styles/settle-up.css. */
 
 /* Shared parts: lists without bullets, surface cards, soft accent cards, money in mono. */
-.balance-list,
 .transfer-list,
 .payment-list,
 .shared-list {
@@ -9,12 +8,6 @@
   /* One column no wider than the card: a long name is cut, not pushed past the screen. */
   grid-template-columns: minmax(0, 1fr);
 }
-.home-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-.your-transfers,
 .member-transfer,
 .transfer-card {
   border: 1px solid var(--color-accent-soft-border);
@@ -23,23 +16,18 @@
   color: var(--color-text);
   text-decoration: none;
 }
-.balance-row__amount,
-.your-transfers__amount,
 .transfer-card__amount,
 .shared-row__amount {
   font-weight: 700;
   white-space: nowrap;
 }
-[data-direction='owes'] .balance-row__amount,
 .shared-row[data-direction='owes'] .shared-row__amount {
   color: var(--color-error);
 }
-[data-direction='owed'] .balance-row__amount,
 .shared-row[data-direction='owed'] .shared-row__amount {
   color: var(--color-success);
 }
 /* Whole-row links: the hover tint reaches 8px past the text on both sides. */
-.balance-row,
 .payment-row,
 .shared-row {
   --row-reach: var(--space-2);
@@ -50,46 +38,11 @@
   color: var(--color-text);
   text-decoration: none;
 }
-.balance-row:hover,
 .payment-row:hover,
 a.shared-row:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
 }
-/* A round button at the end of a transfer: an accent chevron to pay, a quiet tick to receive. */
-.round-go {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-.round-go[data-kind='receive'] {
-  border: 1px solid var(--color-accent-soft-border);
-  background: var(--color-surface);
-  color: var(--color-success);
-}
-.round-go svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.2;
-}
-.round-go--big {
-  width: 36px;
-  height: 36px;
-}
-.round-go--big[data-kind='receive'] {
-  border-color: var(--color-chip-border);
-  color: var(--color-accent-text);
-}
-.round-go--big svg {
-  width: 20px;
-  height: 20px;
-}
-
 /* Balances (board Main): the blocks keep the board's own gaps (20 or 24), not one grid gap. */
 .balances {
   display: grid;
@@ -109,251 +62,6 @@ a.shared-row:hover {
   font-size: var(--text-label);
   font-weight: 400;
 }
-/* The hero: meta line, "Hi, <name>", where the member stands, and the balance. */
-.home-hero {
-  padding-top: var(--space-1);
-}
-.home-hero__meta {
-  margin: 0 0 var(--space-3);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.home-hero__title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  overflow-wrap: break-word;
-}
-/* The name in the accent: 34px text, so large-text contrast (3:1) applies. */
-.home-hero__title em {
-  color: var(--color-primary);
-  font-style: normal;
-}
-.home-hero .amount-hero-text {
-  margin-top: var(--space-3);
-}
-/* Add expense, the main action, 52 high. */
-.home-actions {
-  display: flex;
-  gap: var(--space-3);
-}
-.home-actions .button {
-  min-height: 52px;
-  padding-inline: var(--space-5);
-}
-.home-actions__add {
-  flex: 1;
-  justify-content: center;
-  gap: var(--space-2);
-}
-.home-actions__icon,
-.share-button svg {
-  width: 18px;
-  height: 18px;
-}
-.share-button svg {
-  stroke-width: 1.8;
-}
-
-/* The card of my transfers (boards Main, BalancesOwed, BalancesSquare, PersonSeveral). */
-.your-transfers {
-  padding: var(--space-3) var(--space-4) var(--space-2) var(--space-4);
-}
-.your-transfers.member-transfers {
-  margin-top: var(--space-5);
-}
-.your-transfers__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-0-5);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-.your-transfers__title {
-  flex: 1;
-  color: var(--color-accent-text);
-  font-weight: 700;
-}
-.your-transfers__total {
-  color: var(--color-text-muted);
-}
-.your-transfers__settle {
-  /* A 24px target (WCAG 2.5.8): the head grows to 24 high for it. */
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  min-height: 24px;
-  margin-left: var(--space-3);
-  font-weight: 600;
-  text-decoration: none;
-}
-.your-transfers__settle:hover,
-.your-transfers__row:hover .your-transfers__route,
-.your-transfers__other:hover > span {
-  text-decoration: underline;
-}
-.your-transfers__row,
-.your-transfers__other {
-  display: flex;
-  align-items: center;
-  color: var(--color-text);
-  text-decoration: none;
-}
-.your-transfers__row {
-  gap: var(--space-3);
-  min-height: 52px;
-}
-.your-transfers__row + .your-transfers__row,
-.your-transfers__other {
-  border-top: 1px solid var(--color-accent-soft-border);
-}
-.your-transfers__route {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  overflow-wrap: break-word;
-}
-.your-transfers__other {
-  gap: var(--space-2);
-  min-height: 40px;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-.your-transfers__other > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-.your-transfers__other svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.2;
-}
-
-/* A card with a round icon (boards Settled, NewGroup): nothing to settle, invite the others. */
-.home-card {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: 14px var(--space-4);
-}
-.home-card__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-}
-.home-card__icon svg,
-.home-card__link-icon svg {
-  width: 16px;
-  height: 16px;
-}
-.home-card__body {
-  flex: 1;
-  min-width: 0;
-}
-.home-card__title {
-  margin: 0;
-  font-weight: 600;
-}
-.home-card__text {
-  margin: var(--space-0-5) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-/* The group link as one pill button that copies it. */
-.home-card__link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 44px;
-  margin-top: var(--space-3);
-  padding: 0 var(--space-2) 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg);
-  font: inherit;
-  text-align: left;
-}
-.home-card__link-text {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.home-card__link-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--color-accent-text);
-}
-.home-card__link-icon svg {
-  stroke-width: 1.9;
-}
-.home-card__note {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-}
-/* Empty until the link is copied: no gap under the pill. */
-.home-card__note:empty {
-  margin: 0;
-}
-
-/* Balance rows (board Main): avatar, name, state, amount, chevron. */
-.balance-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.balance-item + .balance-item .balance-row {
-  border-top: 1px solid var(--color-border);
-}
-.balance-row__name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.balance-row__state {
-  flex: none;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}
-.balance-row__amount {
-  flex: none;
-  min-width: 92px;
-  text-align: right;
-}
-.balance-row[data-direction='settled'] .balance-row__amount,
-.balance-row .row-chevron {
-  color: var(--color-text-muted);
-}
-.balance-row .row-chevron {
-  width: 14px;
-  height: 14px;
-}
-
 /* My transfers as cards on my member screen, each with a round accent chevron. */
 .transfer-list {
   gap: var(--space-2);
