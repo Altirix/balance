@@ -27,6 +27,7 @@ import { useWide } from '../../features/layout/wide';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card } from '../../components/Card';
 import { TabBack } from '../../components/TabBack';
+import { GroupName } from '../../components/GroupName';
 import { EmptyState } from '../../components/EmptyState';
 import { ChartIcon, ChevronRightIcon, CloseIcon } from '../../components/icons';
 import { PeriodControl } from '../../components/PeriodControl';
@@ -82,9 +83,7 @@ export function Summary() {
     <section aria-labelledby="screen-title" className="summary">
       <ScreenBar>
         <TabBack />
-        <p className="app-brand">
-          <span className="app-brand__name">{state?.group?.data.name}</span>
-        </p>
+        <GroupName name={state?.group?.data.name ?? ''} />
         {wide ? <p className="page-header__title">{t.nav.summaries}</p> : null}
         <p className="text-meta summary__period">{headerOf(view, today)}</p>
       </ScreenBar>

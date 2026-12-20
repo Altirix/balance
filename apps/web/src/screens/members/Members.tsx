@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from '../../app/router';
+import type { WhoAreYouState } from '../who-are-you';
+import { useWide } from '../../features/layout/wide';
 import {
   periodChangeImpact,
   type MemberRecord,
@@ -15,11 +18,11 @@ import {
   stripForbiddenChars,
   type MemberLinksResponse,
 } from '@balance/schema';
-import { ActionRow, AddRow, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { PersonAddTile, PersonRow } from '../../components/PersonRow';
 import { FieldBlock } from '../../components/FieldBlock';
 import { SheetActions } from '../../components/SheetActions';
-import { UsersIcon } from '../../components/icons';
+import { SwapIcon, UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
 import {
@@ -204,19 +207,20 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
 
   // One row of the roster (board Members): avatar, name and badges, status; it opens the member.
   const row = (member: MemberRecord, status: string) => (
-    <ActionRow
-      lead={<MemberAvatar name={member.data.name} index={tones.get(member.id) ?? 0} size="row" />}
-      label={
+    <PersonRow
+      lead={<MemberAvatar name={member.data.name} index={tones.get(member.id) ?? 0} />}
+      name={
         <>
           {member.data.name}
-          {member.id === ctx.memberId ? <span className="badge">{t.common.you}</span> : null}
           {linkOf(links, member.id) === undefined ? null : (
             <span className="badge">{m.linkedBadge}</span>
           )}
         </>
       }
       sub={status}
-      name={m.manage(member.data.name)}
+      tag={member.id === ctx.memberId ? t.common.thisDevice : undefined}
+      chevron
+      label={m.manage(member.data.name)}
       onClick={() => onOpen(member.id)}
     />
   );
@@ -239,16 +243,21 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
           )}
         </FieldBlock>
       ) : null}
-      <div className="split-card">
-        <Rows label={m.listLabel}>
-          {shown.map((member) => (
-            <li key={member.id} className="split-line">
-              {row(member, statusText(member, today))}
-            </li>
-          ))}
-        </Rows>
-        {adding ? null : <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />}
-      </div>
+      <ul className="person-list" aria-label={m.listLabel}>
+        {shown.map((member) => (
+          <li key={member.id}>{row(member, statusText(member, today))}</li>
+        ))}
+      </ul>
+      {adding ? null : (
+        <PersonRow
+          add
+          lead={<PersonAddTile />}
+          name={t.common.addAMember}
+          label={t.common.addAMember}
+          onClick={() => setAdding(true)}
+        />
+      )}
+      <ChangeWhoRow />
       {filtering && search.trim() !== '' && shown.length + shownArchived.length === 0 ? (
         <p role="status" className="field__hint">
           {t.common.noMatch}
@@ -268,27 +277,48 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
       {shownArchived.length === 0 ? null : (
         <section aria-labelledby="archived-title" className="stack">
           <h2 id="archived-title">{t.common.archived}</h2>
-          <div className="split-card">
-            <Rows label={m.archive.listLabel}>
-              {shownArchived.map((member) => (
-                <li key={member.id} className="split-line">
-                  {row(member, t.common.archived)}
-                  <button
-                    type="button"
-                    className="button button--secondary"
-                    aria-label={m.archive.restoreShort(member.data.name)}
-                    disabled={restoring.busy}
-                    onClick={() => restore(member)}
-                  >
-                    {m.archive.restore}
-                  </button>
-                </li>
-              ))}
-            </Rows>
-          </div>
+          <ul className="person-list" aria-label={m.archive.listLabel}>
+            {shownArchived.map((member) => (
+              <li key={member.id} className="person-list__item--with-action">
+                {row(member, t.common.archived)}
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-label={m.archive.restoreShort(member.data.name)}
+                  disabled={restoring.busy}
+                  onClick={() => restore(member)}
+                >
+                  {m.archive.restore}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </>
+  );
+}
+
+const CHANGE_STATE: WhoAreYouState = { change: true };
+
+/**
+ * "Change who you are": this device picks another member ("Who are you?"). On a phone the full
+ * screen; on a wide window its page beside the More list.
+ */
+function ChangeWhoRow() {
+  const navigate = useNavigate();
+  const wide = useWide();
+  return (
+    <PersonRow
+      add
+      lead={<PersonAddTile Icon={SwapIcon} />}
+      name={t.screens.whoAreYou.changeEyebrow}
+      label={t.screens.whoAreYou.changeEyebrow}
+      onClick={() => {
+        const to = wide ? navigate('/more/who') : navigate('/who', { state: CHANGE_STATE });
+        Promise.resolve(to).catch(reportError);
+      }}
+    />
   );
 }
 

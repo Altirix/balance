@@ -423,6 +423,24 @@
       ]
     },
     {
+      "id": "person-rows",
+      "name": "People list",
+      "board": "Members",
+      "what": "People as plain rows, no card: avatar, name, a line under it, and a tag (\"This device\") or a chevron at the end. Members and Who are you use it; an add row (\"Add a member\", \"I'm not listed\", \"Change who you are\") is muted with its icon in a dashed circle (PersonAddTile). Rows sit in a `person-list`.",
+      "components": [
+        {
+          "name": "PersonRow",
+          "file": "apps/web/src/components/PersonRow.tsx"
+        },
+        {
+          "name": "PersonAddTile",
+          "file": "apps/web/src/components/PersonRow.tsx"
+        }
+      ],
+      "css": ["person-list", "person-row"],
+      "measure": []
+    },
+    {
       "id": "fields",
       "name": "Text field",
       "board": "PartFields",
@@ -614,7 +632,7 @@
       "id": "header",
       "name": "Screen header",
       "board": "PartHeader",
-      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place (\"‹ More\", board JoinFromSettings). The group home's head is GreetingHero (meta line, \"Hi, <name>\", the amount), and a framed icon button at the end of the pill is HeaderButton.",
+      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). The group name, with switch arrows after it, links to Your groups (GroupName). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place (\"‹ Members\", board JoinFromSettings). The group home's head is GreetingHero (meta line, \"Hi, <name>\", the amount), and a framed icon button at the end of the pill is HeaderButton.",
       "components": [
         {
           "name": "PageHeader",
@@ -623,6 +641,10 @@
         {
           "name": "TabBack",
           "file": "apps/web/src/components/TabBack.tsx"
+        },
+        {
+          "name": "GroupName",
+          "file": "apps/web/src/components/GroupName.tsx"
         },
         {
           "name": "ScreenBar",
