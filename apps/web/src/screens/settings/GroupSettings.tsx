@@ -9,7 +9,6 @@ import {
   KeyIcon,
   LinkIcon,
   LockIcon,
-  PhoneIcon,
   RepeatIcon,
   SignOutIcon,
   SwapIcon,
@@ -30,13 +29,11 @@ import { activeMembers } from '../../features/roster';
 import { usePinSet } from '../../features/security';
 import { t } from '../../i18n';
 import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet } from '../security';
-import type { WhoAreYouState } from '../who-are-you';
 import { DeleteGroupSheet } from './DeleteGroup';
 
 const m = t.screens.more;
 const s = t.screens.settings;
 const MORE_PATH = '/more';
-const CHANGE_STATE: WhoAreYouState = { change: true };
 
 /** More's steps that open a sheet on a phone, and a page beside the More list on a wide window. */
 const MORE_SHEETS = {
@@ -180,20 +177,18 @@ function GroupCard({
 type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boolean };
 
 /**
- * Access (who this device is, PIN, link) and Leave or delete (card-reuse sheet 02). PIN, link,
+ * Access (PIN, link) and Leave or delete (card-reuse sheet 02). PIN, link,
  * Leave and Delete open their sheets, or on a wide window their page beside the More list. The
  * public demo group (D36) has no PIN, link or delete: those rows say why, and open nothing.
  */
 function GroupSettings({ ctx }: { ctx: GroupView }) {
   const { groupId } = ctx;
-  const navigate = useNavigate();
   const pinSet = usePinSet(groupId);
   const demo = useIsDemoGroup();
   const wide = useWide();
   const [sheet, setSheet] = useState<MoreSheet | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const refused = t.demo.refused;
-  const me = ctx.state.members[ctx.memberId]?.data.name;
   const step = (next: MoreSheet, row: StepRow) =>
     wide ? (
       <NavRow to={MORE_SHEETS[next].path} {...row} />
@@ -208,28 +203,9 @@ function GroupSettings({ ctx }: { ctx: GroupView }) {
       />
     );
   const Open = sheet === null ? null : MORE_SHEETS[sheet].Sheet;
-  const who: StepRow = {
-    label: me === undefined ? s.unknownMember : s.youAre(me),
-    sub: s.deviceSub,
-    value: t.common.change,
-    Icon: PhoneIcon,
-  };
   return (
     <>
       <RowGroup id="more-access" heading={m.accessHeading}>
-        <li>
-          {wide ? (
-            // Beside the More list on a wide window (app/routes.tsx).
-            <NavRow to="/more/who" {...who} />
-          ) : (
-            <ActionRow
-              {...who}
-              onClick={() => {
-                navigate('/who', { state: CHANGE_STATE }).catch(reportError);
-              }}
-            />
-          )}
-        </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.groupPin} sub={refused.security} Icon={LockIcon} />

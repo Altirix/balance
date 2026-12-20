@@ -763,7 +763,8 @@ const REACH: Record<string, Reach> = {
   },
   'who-are-you-from-settings': async (page) => {
     await openSettings(page);
-    await page.getByRole('button', { name: /^You are / }).click();
+    await moreLink(page, 'Members');
+    await page.getByRole('button', { name: 'Change who you are' }).click();
     await page.getByRole('heading', { level: 1, name: /^Who are / }).waitFor();
   },
   'expenses-waiting': async (page) => {
@@ -977,8 +978,8 @@ const REACH: Record<string, Reach> = {
   },
   // More's sheets open as pages beside the More list on a wide window (boards DesktopMore*).
   'more-who-desktop': async (page) => {
-    await page.goto('/more');
-    await page.getByRole('link', { name: /^You are / }).click();
+    await page.goto('/more/members');
+    await page.getByRole('button', { name: 'Change who you are' }).click();
     await page.getByRole('heading', { level: 1, name: 'Who are you?' }).waitFor();
   },
   'more-pin-desktop': async (page) => {

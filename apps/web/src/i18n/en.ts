@@ -316,9 +316,6 @@ const eager = {
     },
     /** The group's settings, as rows on the More tab (card-reuse sheet 02). */
     settings: {
-      youAre: (member: string) => `You are ${member} in this group`,
-      unknownMember: 'Your member was not found in this group.',
-      deviceSub: 'Only this device keeps this',
       pinSub: 'An extra check on new devices',
       pinOn: 'On',
       pinOff: 'None',

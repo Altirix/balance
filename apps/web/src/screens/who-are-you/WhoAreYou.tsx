@@ -4,7 +4,8 @@ import { MAX_MEMBER_NAME_LENGTH, stripForbiddenChars } from '@balance/schema';
 import type { GroupRow } from '../../db/store';
 import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';
+import { ChevronLeftIcon, SearchIcon } from '../../components/icons';
+import { PersonAddTile, PersonRow } from '../../components/PersonRow';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { FootPage } from '../../components/FootPage';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
@@ -29,13 +30,14 @@ import { signedIn } from '../../features/account/session';
 import { FieldError } from '../../components/Notice';
 import './who-are-you.css';
 
-/** Route state that More sets so a device with a chosen member can pick again. */
+/** Route state that Members sets so a device with a chosen member can pick again. */
 export interface WhoAreYouState {
   change?: boolean;
 }
 
 const s = t.screens.whoAreYou;
-const MORE_PATH = '/more';
+/** Members, where a device changes who it is (its 'Change who you are' row). */
+const MEMBERS_PATH = '/more/members';
 
 /** "Ines" from "ines": the typed search, as a name to add. */
 function asName(query: string): string {
@@ -46,12 +48,12 @@ function asName(query: string): string {
 /**
  * "Who are you?" (D02; boards Join, JoinAddMe, JoinAddMeError, JoinNoMatch, JoinFromSettings).
  * Tap a member to store the choice for this device, or add yourself. A device that already has a
- * choice skips this screen, except when More sends it here to switch.
+ * choice skips this screen, except when Members sends it here to switch.
  */
 export function WhoAreYou() {
   const session = useGroupSession();
   const { state, pathname } = useLocation();
-  // More opens it to switch: with `change`, or as its page beside the More list (wide window).
+  // Members opens it to switch: with `change`, or as a page beside the More list (wide window).
   const changing =
     (typeof state === 'object' && state !== null && 'change' in state && state.change === true) ||
     pathname === '/more/who';
@@ -81,7 +83,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
   // A member linked to another account is not for this device (D52): it could not write as it.
   const links = useMemberLinks(group);
   const isSignedIn = signedIn.use();
-  const leave = () => navigate(changing ? MORE_PATH : '/group', { replace: true });
+  const leave = () => navigate(changing ? MEMBERS_PATH : '/group', { replace: true });
   const done = () => {
     leave().catch(reportError);
   };
@@ -142,7 +144,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
               {s.filterNone(query.trim())}
             </p>
           ) : null}
-          <ul className="who__list" aria-label={t.common.members}>
+          <ul className="person-list" aria-label={t.common.members}>
             {shown.map((m) => (
               <li key={m.id}>
                 <MemberRow
@@ -179,8 +181,8 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
 }
 
 /**
- * Eyebrow, "Who are you?" and the hint; from More also "‹ More" in the header. `me`: this device's
- * member, from More; `count`: said when the list is long enough for search.
+ * Eyebrow, "Who are you?" and the hint; from Members also "‹ Members" in the header. `me`: this device's
+ * member, from Members; `count`: said when the list is long enough for search.
  */
 function WhoHead(props: {
   changing: boolean;
@@ -200,12 +202,12 @@ function WhoHead(props: {
   return (
     <>
       {inPanel ? (
-        <PageHeader title={s.changeEyebrow} plainTitle backTo={MORE_PATH} />
+        <PageHeader title={s.changeEyebrow} plainTitle backTo={MEMBERS_PATH} />
       ) : changing ? (
         <ScreenBar>
-          <Link className="screen-bar__text-back" to={MORE_PATH} replace>
+          <Link className="screen-bar__text-back" to={MEMBERS_PATH} replace>
             <ChevronLeftIcon className="screen-bar__text-back-icon" />
-            {t.common.moreText}
+            {t.common.members}
           </Link>
         </ScreenBar>
       ) : null}
@@ -236,45 +238,29 @@ function MemberRow(props: {
 }) {
   const { member, since, current, locked, disabled, onChoose } = props;
   return (
-    <button
-      type="button"
-      className="who-row"
+    <PersonRow
+      lead={<MemberAvatar name={member.name} index={member.tone} />}
+      name={member.name}
+      sub={locked ? s.lockedHint : s.memberSince(since)}
+      tag={current ? t.common.thisDevice : undefined}
+      label={locked ? s.memberLocked(member.name) : s.memberLabel(member.name, since)}
       disabled={disabled || locked}
-      aria-label={locked ? s.memberLocked(member.name) : s.memberLabel(member.name, since)}
       onClick={onChoose}
-    >
-      <MemberAvatar name={member.name} index={member.tone} />
-      <span className="who-row__text">
-        <span className="who-row__name">{member.name}</span>
-        <span className="who-row__sub">{locked ? s.lockedHint : s.memberSince(since)}</span>
-      </span>
-      {current ? (
-        <span className="who-row__tag">{t.common.thisDevice}</span>
-      ) : (
-        <ChevronRightIcon className="who-row__chevron" />
-      )}
-    </button>
+    />
   );
 }
 
 /** "I'm not listed", or with a search that found no one, "Add "Rui" to the group". */
 function NotListedRow({ typed, onOpen }: { typed: string | null; onOpen: (name: string) => void }) {
   return (
-    <button
-      type="button"
-      className="who-row who-row--add"
-      aria-label={typed === null ? s.notListedLabel : s.addNamedLabel(typed)}
+    <PersonRow
+      add
+      lead={<PersonAddTile />}
+      name={typed === null ? s.notListed : s.addNamed(typed)}
+      sub={typed === null ? s.notListedSub : s.addNamedSub}
+      label={typed === null ? s.notListedLabel : s.addNamedLabel(typed)}
       onClick={() => onOpen(typed ?? '')}
-    >
-      <span className="who-row__add-tile" aria-hidden="true">
-        <PlusIcon className="who-row__add-icon" />
-      </span>
-      <span className="who-row__text">
-        <span className="who-row__name">{typed === null ? s.notListed : s.addNamed(typed)}</span>
-        <span className="who-row__sub">{typed === null ? s.notListedSub : s.addNamedSub}</span>
-      </span>
-      <ChevronRightIcon className="who-row__chevron" />
-    </button>
+    />
   );
 }
 

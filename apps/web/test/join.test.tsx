@@ -277,22 +277,27 @@ describe('route guards', () => {
   });
 });
 
-describe('settings: this device', () => {
-  it('shows who you are and lets you change it', async () => {
+describe('Members: this device', () => {
+  it('marks who this device is, and changes it from the same list', async () => {
     await log.save();
     const user = userEvent.setup();
-    renderAt('/more');
-    const t = en.screens.settings;
-    expect(await screen.findByText(t.youAre('Ana'))).toBeVisible();
+    renderAt('/more/members');
+    const members = await screen.findByRole('list', { name: en.members.listLabel });
+    expect(
+      within(members).getByRole('button', { name: en.members.manage('Ana') }),
+    ).toHaveTextContent(en.common.thisDevice);
 
-    await user.click(screen.getByRole('button', { name: /^You are Ana/ }));
+    await user.click(screen.getByRole('button', { name: en.screens.whoAreYou.changeEyebrow }));
     await expectHeading({ level: 1, name: en.common.whoAreYou });
     await user.click(await screen.findByRole('button', { name: /^Chloe/ }));
 
-    expect(await screen.findByText(t.youAre('Chloe'))).toBeVisible();
-    await waitFor(async () =>
-      expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.ids.Chloe),
+    const after = await screen.findByRole('list', { name: en.members.listLabel });
+    await waitFor(() =>
+      expect(
+        within(after).getByRole('button', { name: en.members.manage('Chloe') }),
+      ).toHaveTextContent(en.common.thisDevice),
     );
+    expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.ids.Chloe);
   });
 });
 

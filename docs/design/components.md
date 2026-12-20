@@ -22,6 +22,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Chips](#part-chips)
 - [Flag pills](#part-flags)
 - [Member avatars and category tiles](#part-avatars)
+- [People list](#part-person-rows)
 - [Text field](#part-fields)
 - [Field with hint and error](#part-field-block)
 - [Amount field and amount hero](#part-amounts)
@@ -121,7 +122,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (3), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -215,7 +216,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 16 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 15 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (2), screens/presets (2), screens/recurring (2), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -275,7 +276,7 @@ Canvas board: **PartIconRows** (page "Shared parts"). Classes: `.more__row`.
 
 ### `ActionRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account (4), screens/export, screens/members (2), screens/pay, screens/scan, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/account (4), screens/export, screens/members, screens/pay, screens/scan, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -580,6 +581,41 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 | `visual` | `CategoryVisual` |  |
 | `size?` | `TileSize` |  |
 
+## People list
+
+<a id="part-person-rows"></a>
+
+People as plain rows, no card: avatar, name, a line under it, and a tag ("This device") or a chevron at the end. Members and Who are you use it; an add row ("Add a member", "I'm not listed", "Change who you are") is muted with its icon in a dashed circle (PersonAddTile). Rows sit in a `person-list`.
+
+Canvas board: **Members** (page "Shared parts"). Classes: `.person-list`, `.person-row`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/person-rows.light.webp" width="300" alt="People list, light"></td><td><img src="parts/person-rows.dark.webp" width="300" alt="People list, dark"></td></tr></table>
+
+### `PersonRow`
+
+[components/PersonRow.tsx](../../apps/web/src/components/PersonRow.tsx). 2 files: screens/members, screens/who-are-you.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `lead` | `ReactNode` | The avatar, or for an add row the icon drawn in a dashed circle. |
+| `name` | `ReactNode` |  |
+| `sub?` | `ReactNode` |  |
+| `tag?` | `string` | A short tag at the end, such as "This device". |
+| `chevron?` | `boolean` | The end chevron. Default: shown unless there is a tag. |
+| `add?` | `boolean` | A row that adds or changes something, not a person: muted, its lead in a dashed circle. |
+| `label` | `string` |  |
+| `disabled?` | `boolean` |  |
+| `onClick` | `() => void` |  |
+
+### `PersonAddTile`
+
+[components/PersonRow.tsx](../../apps/web/src/components/PersonRow.tsx). 2 files: screens/members, screens/who-are-you.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `Icon?` | `ComponentType<{ className?: string }>` |  |
+
 ## Text field
 
 <a id="part-fields"></a>
@@ -863,7 +899,7 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.st
 
 <a id="part-header"></a>
 
-The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place ("‹ More", board JoinFromSettings). The group home's head is GreetingHero (meta line, "Hi, <name>", the amount), and a framed icon button at the end of the pill is HeaderButton.
+The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). The group name, with switch arrows after it, links to Your groups (GroupName). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place ("‹ Members", board JoinFromSettings). The group home's head is GreetingHero (meta line, "Hi, <name>", the amount), and a framed icon button at the end of the pill is HeaderButton.
 
 Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.page-header`, `.app-header`, `.header-tabs`, `.greeting-hero`.
 
@@ -896,6 +932,15 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 ### `TabBack`
 
 [components/TabBack.tsx](../../apps/web/src/components/TabBack.tsx). 3 files: components, screens/balances, screens/summary.
+
+### `GroupName`
+
+[components/GroupName.tsx](../../apps/web/src/components/GroupName.tsx). 2 files: app, screens/balances.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `name` | `string` |  |
+| `dot?` | `boolean` |  |
 
 ### `ScreenBar`
 

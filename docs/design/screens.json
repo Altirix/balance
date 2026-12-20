@@ -2047,8 +2047,8 @@
           "name": "Access"
         },
         {
-          "role": "button",
-          "name": "/^You are Ana/"
+          "role": "link",
+          "name": "Your groups"
         },
         {
           "role": "button",
