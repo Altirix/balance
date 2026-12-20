@@ -31,10 +31,9 @@ import {
   type SplitEvaluation,
 } from './expenses/split';
 import { type TitleError, titleErrorOf } from './expenses/form';
-import type { Who } from '../group/queue';
 import { memberTones } from '../group/local';
 import { selectableMembers } from './expenses/data';
-import { queueChange } from './entity-change';
+import { queueEvents, type Who } from '../group/queue';
 import { t } from '../i18n';
 
 /**
@@ -320,8 +319,15 @@ function check(payload: RecurringCreatedPayload): void {
 
 type BillEvent = 'created' | 'updated' | 'paused' | 'resumed' | 'deleted';
 
-const queueBill = (who: Who, id: string, version: number, type: BillEvent, payload: object) =>
-  queueChange(who, { entity_type: 'recurring', type: `recurring.${type}`, id, version, payload });
+async function queueBill(who: Who, id: string, version: number, type: BillEvent, payload: object) {
+  await queueEvents(who, {
+    entity_type: 'recurring',
+    type: `recurring.${type}`,
+    id,
+    version,
+    payload,
+  });
+}
 
 /** Returns the new bill ID. */
 export async function createRecurring(who: Who, payload: RecurringCreatedPayload): Promise<string> {

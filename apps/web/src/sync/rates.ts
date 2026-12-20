@@ -8,7 +8,7 @@ import {
   type Revision,
 } from '@balance/core';
 import {
-  ClientEvent,
+  type ClientEvent,
   MAX_RATE_LOOKBACK_DAYS,
   RATES_MAX_AGE_SECONDS,
   type StoredEvent,
@@ -16,7 +16,6 @@ import {
 import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
 import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
-import { saveEvent } from '../features/expenses/save';
 import {
   addDays,
   loadRateTable,
@@ -27,10 +26,10 @@ import {
   utcDate,
   type DateRange,
 } from '../fx/cache';
-import { buildEnvelope } from '../group/events';
+import { eventOf } from '../group/events';
 import { loadConfirmedState, loadState } from '../group/local';
 import { RATE_NOTICE_KEY_PREFIX } from './constants';
-import { isRateConfirmation, loadRateRefused, rateRefusedKey } from './outbox';
+import { isRateConfirmation, loadRateRefused, rateRefusedKey, saveEvent } from './outbox';
 
 /** Days of rates a routine refresh asks for, ending today: what an offline device can use (D13). */
 const RATE_CACHE_DAYS = 31;
@@ -119,16 +118,11 @@ function confirmationEvent(
   memberId: string,
   now: number,
 ): ClientEvent {
-  return ClientEvent.parse({
-    ...buildEnvelope(
-      { groupId, deviceId, authorMemberId: memberId, now: new Date(now) },
-      plan.entity_id,
-      plan.base_version,
-    ),
-    type: plan.type,
-    entity_type: plan.entity_type,
-    payload: plan.payload,
-  });
+  const { type, entity_type, payload } = plan;
+  return eventOf(
+    { groupId, deviceId, authorMemberId: memberId, now: new Date(now) },
+    { type, entity_type, payload, id: plan.entity_id, version: plan.base_version },
+  );
 }
 
 /**

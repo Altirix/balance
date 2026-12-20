@@ -1,6 +1,6 @@
+import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import { assertCurrencyCode, type CurrencyCode } from './currency';
 import { MoneyError } from './errors';
-import { MONEY_MAX_ABS } from './limits';
 
 /** An amount in integer minor units of one ISO 4217 currency (D09). */
 export interface Money {
@@ -13,8 +13,11 @@ export function assertAmount(amount: number): void {
   if (!Number.isSafeInteger(amount)) {
     throw new MoneyError('MONEY_NOT_INTEGER', `amount ${String(amount)} is not a safe integer`);
   }
-  if (Math.abs(amount) > MONEY_MAX_ABS) {
-    throw new MoneyError('MONEY_OUT_OF_RANGE', `amount ${String(amount)} exceeds ${MONEY_MAX_ABS}`);
+  if (Math.abs(amount) > MAX_MINOR_AMOUNT) {
+    throw new MoneyError(
+      'MONEY_OUT_OF_RANGE',
+      `amount ${String(amount)} exceeds ${MAX_MINOR_AMOUNT}`,
+    );
   }
 }
 
@@ -33,9 +36,9 @@ export function money(amount: number, currency: string): Money {
 
 /** Creates a Money from a bigint amount. Range is checked before conversion, so no precision is lost. */
 export function moneyFromBigInt(amount: bigint, currency: string): Money {
-  const max = BigInt(MONEY_MAX_ABS);
+  const max = BigInt(MAX_MINOR_AMOUNT);
   if (amount > max || amount < -max) {
-    throw new MoneyError('MONEY_OUT_OF_RANGE', `amount ${amount} exceeds ${MONEY_MAX_ABS}`);
+    throw new MoneyError('MONEY_OUT_OF_RANGE', `amount ${amount} exceeds ${MAX_MINOR_AMOUNT}`);
   }
   return money(Number(amount), currency);
 }

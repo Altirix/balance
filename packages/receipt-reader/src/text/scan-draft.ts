@@ -3,7 +3,6 @@ import {
   attachCoupon,
   inferTaxCodes,
   inferTaxMode,
-  MONEY_MAX_ABS,
   normalizeTaxCode,
   normalizeTaxRate,
   scanTaxWarnings,
@@ -19,6 +18,7 @@ import {
   type ScanDraftItem,
   type ScanDraftTaxGroup,
   type ScanWarning,
+  MAX_MINOR_AMOUNT,
 } from '@balance/schema';
 import type { LayoutLine, LayoutTotals, ReceiptLayoutWarning } from './layout-types';
 import type { ItemPosition } from './position';
@@ -88,7 +88,7 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
 ]);
 
 const inMoney = (n: number | null): n is number =>
-  n !== null && Number.isSafeInteger(n) && n >= 0 && n <= MONEY_MAX_ABS;
+  n !== null && Number.isSafeInteger(n) && n >= 0 && n <= MAX_MINOR_AMOUNT;
 
 function rateText(basisPoints: number | null): string | undefined {
   if (basisPoints === null || !Number.isSafeInteger(basisPoints) || basisPoints < 0)
@@ -137,7 +137,7 @@ class DraftItems {
   }
 
   private add(line: ReadingLine, index: number): void {
-    if (!Number.isSafeInteger(line.lineMinor) || Math.abs(line.lineMinor) > MONEY_MAX_ABS) {
+    if (!Number.isSafeInteger(line.lineMinor) || Math.abs(line.lineMinor) > MAX_MINOR_AMOUNT) {
       this.warnings.push({ code: 'item_price_invalid' });
       this.lastWasItem = false;
       return;
@@ -216,7 +216,7 @@ function printedAmounts(
   const tax = inMoney(totals.taxMinor) ? totals.taxMinor : groupTax;
   const paid = [totals.totalMinor, totals.paymentMinor].find(inMoney);
   const excl = inMoney(totals.totalExclMinor) ? totals.totalExclMinor : null;
-  const fromExcl = paid === undefined && excl !== null && tax > 0 && excl + tax <= MONEY_MAX_ABS;
+  const fromExcl = paid === undefined && excl !== null && tax > 0 && excl + tax <= MAX_MINOR_AMOUNT;
   const printed = paid ?? (fromExcl ? excl + tax : (excl ?? undefined));
   return { tax, printed, fromExcl };
 }
@@ -258,7 +258,7 @@ function totalWarnings(
   if (sum === total) return;
   const difference = total - sum;
   warnings.push(
-    Math.abs(difference) <= MONEY_MAX_ABS
+    Math.abs(difference) <= MAX_MINOR_AMOUNT
       ? { code: 'total_mismatch', difference_minor: difference }
       : { code: 'total_mismatch' },
   );
@@ -282,7 +282,7 @@ interface Extras {
 }
 
 function extrasOf(totals: LayoutTotals, couponsLeft: number): Extras {
-  const money = (n: number | null): number => Math.min(MONEY_MAX_ABS, Math.max(0, n ?? 0));
+  const money = (n: number | null): number => Math.min(MAX_MINOR_AMOUNT, Math.max(0, n ?? 0));
   return {
     tip: money(totals.tipMinor),
     service: money(totals.serviceMinor),

@@ -1,7 +1,7 @@
 import { convertMinor, type MemberRecord, type SettlementRecord } from '@balance/core';
-import { ClientEvent, newId, type PaymentHandle } from '@balance/schema';
-import { buildEnvelope, type EventAuthor, todayOf } from '../../group/events';
-import { queueEvent, type Who, saveMember } from '../../group/queue';
+import { newId, type PaymentHandle } from '@balance/schema';
+import { type EntityChange, todayOf } from '../../group/events';
+import { queueEvents, type Who, saveMember } from '../../group/queue';
 import type { ReadyRate } from '../expenses/form';
 
 type SettlementChange =
@@ -21,21 +21,19 @@ type SettlementChange =
   | { kind: 'deleted'; record: SettlementRecord };
 
 /**
- * The event of a payment change (docs/04 section 5.1). A foreign payment carries its rate, source,
- * date and base amount; a new amount keeps the stored rate and converts again. A deleted payment
- * stays in the log (D05).
+ * The change of a payment (docs/04 section 5.1). A foreign payment carries its rate, source, date
+ * and base amount; a new amount keeps the stored rate and converts again. A deleted payment stays
+ * in the log (D05).
  */
-export function settlementEvent(
-  author: EventAuthor,
-  baseCurrency: string,
-  change: SettlementChange,
-): ClientEvent {
+export function settlementChange(baseCurrency: string, change: SettlementChange): EntityChange {
+  const entity_type = 'settlement';
   if (change.kind === 'created') {
     const { foreign: f, amount } = change;
-    return ClientEvent.parse({
-      ...buildEnvelope(author, change.id ?? newId(), 0),
-      entity_type: 'settlement',
+    return {
+      entity_type,
       type: 'settlement.created',
+      id: change.id ?? newId(),
+      version: 0,
       payload: {
         from_member_id: change.from,
         to_member_id: change.to,
@@ -53,30 +51,27 @@ export function settlementEvent(
         method: 'manual',
         note: null,
       },
-    });
+    };
   }
-  const { record } = change;
-  const envelope = {
-    ...buildEnvelope(author, record.id, record.version),
-    entity_type: 'settlement',
-  };
+  const { id, version, data } = change.record;
   if (change.kind === 'deleted') {
-    return ClientEvent.parse({ ...envelope, type: 'settlement.deleted', payload: {} });
+    return { entity_type, type: 'settlement.deleted', id, version, payload: {} };
   }
-  const { currency, rate } = record.data;
-  return ClientEvent.parse({
-    ...envelope,
+  return {
+    entity_type,
     type: 'settlement.updated',
+    id,
+    version,
     payload: {
-      ...record.data,
+      ...data,
       ...(change.date === undefined ? {} : { settled_date: change.date }),
       amount: change.amount,
       base_amount:
-        currency === baseCurrency
+        data.currency === baseCurrency
           ? change.amount
-          : convertMinor(change.amount, rate, currency, baseCurrency),
+          : convertMinor(change.amount, data.rate, data.currency, baseCurrency),
     },
-  });
+  };
 }
 
 /** Queues a payment change. A new payment gets today's date in the group time zone. */
@@ -84,9 +79,8 @@ export async function saveSettlement(
   who: Who,
   change: SettlementChange | Omit<Extract<SettlementChange, { kind: 'created' }>, 'date'>,
 ): Promise<void> {
-  await queueEvent(who, (deviceId, state) =>
-    settlementEvent(
-      { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
+  await queueEvents(who, (state) =>
+    settlementChange(
       state.group?.data.base_currency ?? 'GBP',
       change.kind === 'created' ? { date: todayOf(state), ...change } : change,
     ),
