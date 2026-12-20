@@ -1,11 +1,6 @@
 /*
- * Picture primitives of the on-device receipt reader (D33). Pure: pixels in, pixels out, no
- * DOM, no I/O. The app decodes the photo on a canvas (upright, EXIF applied), gives the RGBA
- * pixels to `prepareReceiptImage` (prepare.ts), and gives the result to the OCR engine.
- *
- * Here: grey; the paper box (white paper is bright in all three channels, a table, hands, and
- * cloth are dark in at least one); light and shade evened out; contrast; scale; a threshold.
- * Every step is linear in the pixels (the small sorts are of 64 values).
+ * Picture primitives of the on-device receipt reader (D33). Pure: pixels in, pixels out, no DOM, no
+ * I/O.
  */
 
 import { cellLevels, otsu } from './paper';
@@ -27,47 +22,23 @@ export interface PixelBox {
 
 /** Options of `prepareReceiptImage`. */
 export interface PrepareOptions {
-  /**
-   * Make the paper straight (`rectifyPaper`): cut out along its edges, turned upright, the far
-   * end as wide as the near end, the rows level. Default true. False: the earlier preparation
-   * (crop the sides to the paper box, scale, contrast).
-   */
   readonly straighten?: boolean;
-  /** Crop to the paper (only without `straighten`). Default true. */
   readonly crop?: boolean;
-  /**
-   * Width of the paper after scaling, in pixels. Default `STRAIGHT_PAPER_WIDTH` (straightened)
-   * or `PAPER_WIDTH`. Null: no scaling.
-   */
   readonly paperWidth?: number | null;
-  /** Stretch the contrast. Default true. */
   readonly contrast?: boolean;
-  /**
-   * Remove ball pen strokes (straightened only): the blue threshold of `balancedGrey`, or null
-   * to keep them. Default null: on the test receipt the pen filter took more print than pen.
-   */
   readonly inkBlue?: number | null;
-  /** Height of a band for the local row slope (straightened only). Default 360. */
   readonly band?: number;
-  /**
-   * Grey level (0 to 255) of the threshold after a light blur (straightened only), or null to
-   * give the engine grey. Default 170.
-   */
   readonly threshold?: number | null;
 }
 
 /** The result of `prepareReceiptImage`. */
 export interface PreparedReceiptImage {
   readonly image: GreyImage;
-  /** The paper box in the input picture, or null when no paper was found (no crop). */
   readonly paper: PixelBox | null;
-  /** Scale of the print against the photo (in the middle of the paper when straightened). */
   readonly scale: number;
-  /** True when the paper was straightened, false for the earlier preparation. */
   readonly straightened: boolean;
 }
 
-/** Weights of red, green, and blue for the grey value, in thousandths. */
 const GREY_WEIGHTS = [299, 587, 114] as const;
 /**
  * Width of a receipt after scaling. A till roll holds about 40 characters a row: at this width a
@@ -77,15 +48,10 @@ export const PAPER_WIDTH = 1400;
 /** Most scaling up and down. */
 export const MAX_SCALE = 3;
 export const MIN_SCALE = 0.5;
-/** The side of a cell of the coarse paper map, in pixels. */
 const MAP_CELL = 16;
-/** A cell is paper when this share of its pixels... */
 const CELL_PERCENTILE = 0.8;
-/** The side of a cell of the light and shade map, in pixels. */
 const FLAT_CELL = 32;
-/** Margin added around the paper, in cells. */
 const PAPER_MARGIN_CELLS = 1;
-/** The paper must be at least this share of the picture width and height. */
 const MIN_PAPER_SHARE = 0.15;
 
 /** Grey from RGBA pixels (the canvas `ImageData` layout). */
@@ -102,10 +68,7 @@ export function greyFromRgba(rgba: ArrayLike<number>, width: number, height: num
 
 /**
  * Finds the receipt paper in RGBA pixels. White paper is bright in all three channels; a wooden
- * table, skin, and coloured cloth are dark in at least one. So each cell of a coarse map gets the
- * 80th percentile of the smallest channel of its pixels (the paper between the letters), an Otsu
- * threshold splits paper from the rest, and the largest connected paper area is the receipt.
- * Returns null when no area is large enough.
+ * table, skin, and coloured cloth are dark in at least one.
  */
 export function findPaper(rgba: ArrayLike<number>, width: number, height: number): PixelBox | null {
   const cols = Math.floor(width / MAP_CELL);
@@ -135,7 +98,6 @@ export function findPaper(rgba: ArrayLike<number>, width: number, height: number
   };
 }
 
-/** The 4 neighbours of cell `k` in the map, -1 off the edge. */
 function neighbours(k: number, cols: number, rows: number): number[] {
   const x = k % cols;
   const y = (k - x) / cols;
@@ -147,10 +109,6 @@ function neighbours(k: number, cols: number, rows: number): number[] {
   ];
 }
 
-/**
- * Labels the 4-connected area of paper cells from `start` with `start`. Returns its size in
- * cells.
- */
 function fillArea(
   start: number,
   label: Int32Array,
@@ -172,7 +130,6 @@ function fillArea(
   return size;
 }
 
-/** The largest 4-connected area of paper cells: the label of each cell and the area's id. */
 function largestArea(
   level: Float64Array,
   threshold: number,
@@ -194,7 +151,6 @@ function largestArea(
   return bestLabel < 0 ? null : { label, id: bestLabel };
 }
 
-/** The bounds of the cells of one area, in cells. */
 function areaBounds(
   label: Int32Array,
   id: number,
@@ -217,10 +173,8 @@ function areaBounds(
 }
 
 /**
- * Evens out light and shade: each pixel is divided by the brightness of the paper around it
- * (the 90th percentile of a coarse grid of cells, read between the cells bilinearly). Thermal
- * print in a photo lies in shade at one end and in light at the other; after this the paper is
- * white everywhere and the print dark.
+ * Evens out light and shade: each pixel is divided by the brightness of the paper around it (the
+ * 90th percentile of a coarse grid of cells, read between the cells bilinearly).
  */
 export function flattenBackground(image: GreyImage, cell = FLAT_CELL): GreyImage {
   const cols = Math.max(1, Math.ceil(image.width / cell));

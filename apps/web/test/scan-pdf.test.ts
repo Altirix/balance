@@ -4,7 +4,7 @@ import { viewportMatrix, type PdfPagePicture, type PdfTextItem } from '@balance/
 import { describe, expect, it } from 'vitest';
 import { pdfFileLeftOut, pdfSourceFiles } from '../pdf-assets';
 import { pwaOptions } from '../pwa.config';
-import { paintedPictures } from '../src/features/scan/pdf/adapter';
+import { paintedPictures } from '../src/features/scan/pdf/open';
 import {
   PDF_ASSET_BASE,
   PDF_MAX_BYTES,
@@ -12,15 +12,16 @@ import {
   PDF_VERSION,
 } from '../src/features/scan/pdf/constants';
 import {
+  cropOnWhite,
   PdfReadError,
   readPdf,
   stripPage,
+  tallPictureStrips,
   type PdfDeps,
   type PdfDocument,
   type PdfPageData,
 } from '../src/features/scan/pdf/read';
 import { isPdfFile, planPicked } from '../src/features/scan/pdf/run';
-import { cropOnWhite, tallPictureStrips } from '../src/features/scan/pdf/tall';
 import { assembleStitch } from '../src/features/scan/stitch/draft';
 import type { PhotoRead } from '../src/features/scan/stitch/photos';
 

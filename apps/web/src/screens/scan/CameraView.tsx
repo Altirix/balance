@@ -30,34 +30,35 @@ import {
   removePiece,
   replacePiece,
 } from './camera-text';
-import type { ViewerPhoto } from '../../features/receipt-pictures/viewer';
+import type { Capture } from './CaptureView';
 import { Notice } from '../../components/Notice';
 import { ProgressBar } from '../../components/ProgressBar';
-import { focusTitle, useScanScreen } from './scan-screen';
-
-interface CameraViewProps {
-  /** Most photos (`SCAN_MAX_PHOTOS`). */
-  max: number;
-  /** The stills, in order, for the reader. The view lets go of them after this. */
-  onDone: (files: File[]) => void;
-  /** The camera could not start before any photo: back to the capture view with this reason. */
-  onUnavailable: (code: CameraErrorCode) => void;
-  /** "What the reader sees" before reading: the photos of the viewer for these stills. */
-  viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
-}
+import { focusTitle, maxPhotosOn, useScanScreen, viewerPhotos } from './scan-screen';
 
 /**
- * The guided receipt camera (02 Architecture 13.3): a sweep down the receipt (the main
- * way for a long one) or one photo at a time, the live view with the paper outline and the
- * guidance, then a check of the photos with the joined preview and a retake for each. The photos
- * live in memory only, and go to the reader as ordinary photos.
+ * The guided receipt camera (02 Architecture 13.3): a sweep down the receipt or one photo at a
+ * time, then a check of the photos. The photos live in memory only.
  */
-export function CameraView({ max, onDone, onUnavailable, viewer }: CameraViewProps) {
-  // Cancel goes back to the ways to scan.
-  const onCancel = useScanScreen().flow.session.toCapture;
+export function CameraView({ capture }: { capture: Capture }) {
+  const { session, reader } = useScanScreen().flow;
+  const onCancel = session.toCapture;
+  const { limits, serverMax } = reader;
+  const { mode: readerMode, both } = capture.choice;
+  const kind: 'device' | 'server' =
+    limits !== null && readerMode === 'server' && !both ? 'server' : 'device';
+  const max = maxPhotosOn(kind, serverMax);
+  const viewer = { kind, photos: (files: File[]) => viewerPhotos(files, new Map(), kind, limits) };
+  const onDone = (files: File[]) => {
+    capture.setProblem(null);
+    capture.onPick(files);
+  };
+  const onUnavailable = (code: CameraErrorCode) => {
+    capture.setProblem(code);
+    session.toCapture();
+  };
   const c = t.scan.camera;
   const [pieces, setPieces] = useState<readonly CameraPiece[]>([]);
-  // The photos so far are checked in 'review'; 'stopped' is that check after the camera stopped.
+  // 'stopped': the check of the photos after the camera stopped.
   const [view, setView] = useState<'live' | 'review' | 'stopped'>('live');
   const [target, setTarget] = useState<ScanTarget>({ kind: 'pan' });
   const [mode, setMode] = useState<CameraMode>('sweep');
@@ -125,7 +126,7 @@ export function CameraView({ max, onDone, onUnavailable, viewer }: CameraViewPro
     return (
       <CameraReview
         pieces={pieces}
-        {...(viewer === undefined ? {} : { viewer })}
+        viewer={viewer}
         max={max}
         notice={view === 'stopped' ? c.review.cameraStopped : null}
         onRead={() => onDone(piecesToFiles(pieces))}
@@ -183,22 +184,8 @@ interface LiveViewProps {
   onToggleDetails: () => void;
 }
 
-/** The live camera: the video with the guidance, the buttons and the photos so far. */
-function LiveView({
-  scanner,
-  target,
-  mode,
-  auto,
-  pieces,
-  max,
-  notice,
-  showDetails,
-  onCancel,
-  onMode,
-  onAuto,
-  onReview,
-  onToggleDetails,
-}: LiveViewProps) {
+function LiveView(props: LiveViewProps) {
+  const { scanner, target, mode, auto, pieces, max } = props;
   const c = t.scan.camera;
   const sweeping = mode === 'sweep' && target.kind === 'pan';
   const phase = scanner.sweep.phase;
@@ -217,13 +204,13 @@ function LiveView({
         titleId="scan-title"
         titleRef={focusTitle}
         titleFocusable
-        onBack={onCancel}
+        onBack={props.onCancel}
         backLabel={c.back}
       />
       {target.kind === 'pan' ? (
-        <ModePicker mode={mode} disabled={phase !== 'ready'} onMode={onMode} />
+        <ModePicker mode={mode} disabled={phase !== 'ready'} onMode={props.onMode} />
       ) : null}
-      {notice !== null ? <Notice role="status">{notice}</Notice> : null}
+      {props.notice !== null ? <Notice role="status">{props.notice}</Notice> : null}
       {scanner.lowResolution ? (
         <p className="field__hint scan-camera__warn" data-testid="camera-lowres">
           {c.lowResolution}
@@ -252,12 +239,12 @@ function LiveView({
         sweeping={sweeping}
         full={full}
         hasPieces={pieces.length > 0}
-        onReview={onReview}
+        onReview={props.onReview}
       />
       <p className="field__hint">{introText(retaking, sweeping)}</p>
       {!sweeping ? (
         <label className="scan-camera__auto">
-          <input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
+          <input type="checkbox" checked={auto} onChange={(e) => props.onAuto(e.target.checked)} />
           <span>{c.auto}</span>
         </label>
       ) : null}
@@ -270,8 +257,8 @@ function LiveView({
         {c.count(pieces.length, max)}
       </p>
       <DetailsPanel
-        open={showDetails}
-        onToggle={onToggleDetails}
+        open={props.showDetails}
+        onToggle={props.onToggleDetails}
         details={scanner.details}
         numbers={scanner.numbers}
       />

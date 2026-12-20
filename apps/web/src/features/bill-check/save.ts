@@ -1,11 +1,7 @@
 import { deleteExpense, updateExpense } from '../expenses/data';
 import { savedRuns, type CheckPlan } from './plan';
 
-/**
- * Saves a checked bill: each run that changes is an edit of its expense, from the version the
- * check was planned on, and a run the bill brings to nothing is deleted. Each is its own entry
- * in the activity log, with its own Undo. Returns how many runs changed.
- */
+/** Each run is its own edit (or delete) from the version planned on, with its own Undo. */
 export async function saveBillCheck(
   who: { groupId: string; memberId: string },
   plan: CheckPlan,

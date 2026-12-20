@@ -11,21 +11,16 @@ import { focusTitle } from './scan-screen';
 interface CameraReviewProps {
   pieces: readonly CameraPiece[];
   max: number;
-  /** Why the camera stopped, or null. */
   notice: string | null;
   onRead: () => void;
   onMore: () => void;
   onRetake: (index: number) => void;
   onRemove: (index: number) => void;
   onCancel: () => void;
-  /** "What the reader sees" before reading. Absent: no viewer. */
   viewer?: { kind: 'device' | 'server'; photos: (files: File[]) => ViewerPhoto[] };
 }
 
-/**
- * The photos of the receipt camera before they are read: the joined preview, and each photo with
- * a retake and a remove. The preview is for the eye only; the reader reads each photo.
- */
+/** The joined preview is for the eye only; the reader reads each photo. */
 export function CameraReview({
   pieces,
   max,
@@ -38,7 +33,7 @@ export function CameraReview({
   viewer,
 }: CameraReviewProps) {
   const r = t.scan.camera.review;
-  // The joined preview: null while it is made, 'none' when it cannot be drawn.
+  // Null while it is made, 'none' when it cannot be drawn.
   const [joined, setJoined] = useState<Blob | null | 'none'>(null);
   const joinedUrl = useObjectUrl(joined === 'none' ? null : joined);
   const preview = joined === 'none' ? 'none' : joinedUrl;
@@ -48,7 +43,6 @@ export function CameraReview({
     [viewer, viewing, pieces],
   );
 
-  // The joined preview, made again when the photos change. Its URL is freed when it is replaced.
   useEffect(() => {
     let cancelled = false;
     setJoined(null);
@@ -56,7 +50,6 @@ export function CameraReview({
       if (cancelled) return;
       setJoined(blob === null || typeof URL.createObjectURL !== 'function' ? 'none' : blob);
     };
-    // A preview that fails to draw says so, as one that cannot be drawn.
     joinPreview(pieces).then(show, () => show(null));
     return () => {
       cancelled = true;
@@ -105,7 +98,7 @@ export function CameraReview({
         {pieces.map((piece, i) => (
           <li key={piece.id} className="scan-photo">
             <PieceThumb
-              piece={piece}
+              blob={piece.preview}
               className="scan-photo__image"
               alt={t.scan.camera.thumbAlt(i + 1)}
               fallback={
@@ -152,14 +145,14 @@ export function CameraReview({
   );
 }
 
-/** The small picture of one camera photo, or `fallback` while it has none. */
+/** A small picture of a photo, or `fallback` while it has none. */
 export function PieceThumb(props: {
-  piece: CameraPiece;
+  blob: Blob | null;
   alt: string;
   className?: string;
   fallback: ReactNode;
 }) {
-  const url = useObjectUrl(props.piece.preview);
+  const url = useObjectUrl(props.blob);
   if (url === null) return <>{props.fallback}</>;
   return <img className={props.className} src={url} alt={props.alt} />;
 }

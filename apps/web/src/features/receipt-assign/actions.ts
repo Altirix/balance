@@ -7,10 +7,7 @@ import { loadState } from '../../group/local';
 import { saveEvent } from '../expenses/save';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
-/**
- * Why a tap was not saved. `too_large`: the taps would put more than
- * `MAX_RECEIPT_ASSIGNEE_ENTRIES` member entries on the receipt (M5 review, U1).
- */
+/** `too_large`: over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). */
 export type AssignErrorCode = 'gone' | 'not_item' | 'rejected' | 'too_large';
 
 export class ReceiptAssignError extends Error {
@@ -28,10 +25,8 @@ interface Who {
 }
 
 /**
- * Queue taps of one receipt: rows become `expense.items_assigned` events in the outbox (no
- * more than the row limit in one event). The expense is read again at this moment, so the base
- * version is the current one, rows that change nothing are dropped, and a deleted or changed
- * expense stops the taps. Returns the IDs of the queued events (none when nothing changed).
+ * Taps as `expense.items_assigned` events in the outbox. The expense is read again now, so the
+ * base version is current and a deleted or changed expense stops the taps. Returns the event IDs.
  */
 export async function saveAssignments(
   who: Who,

@@ -1,8 +1,6 @@
 /*
  * One look at the camera picture (02 Architecture 13.3): everything the guidance needs, from the
  * small RGBA picture and, when the app has it, a full size square from its middle for sharpness.
- * The analyzer keeps its buffers between looks, so a look a few times a second makes no garbage
- * beyond small arrays. Pure apart from those buffers: the same pictures give the same result.
  */
 
 import type { GreyImage } from '../text/image';
@@ -24,25 +22,16 @@ export interface FrameAnalysis {
   readonly width: number;
   readonly height: number;
   readonly paper: PaperView | null;
-  /** See `sharpness`. Null when there was too little contrast to judge. */
   readonly sharpness: number | null;
-  /** Mean grey change since the last look, or null on the first look. */
   readonly motion: number | null;
-  /** Grey level a tenth of the picture is brighter than. */
   readonly brightness: number;
   readonly glare: number;
   readonly cover: number;
-  /**
-   * The row profile of the picture. Its buffer is reused by the next look: copy it
-   * (`copyProfile`) to keep it.
-   */
   readonly profile: RowProfile;
 }
 
 export interface FrameAnalyzer {
-  /** Looks at a picture. `detail` is a full size crop for sharpness; else the picture is used. */
   analyze(frame: RgbaFrame, detail?: RgbaFrame | null): FrameAnalysis;
-  /** Forgets the last look (after a pause), so the next one has no motion. */
   reset(): void;
 }
 

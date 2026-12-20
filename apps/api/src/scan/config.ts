@@ -7,23 +7,17 @@ import {
   type ScanRuntime,
   type ScanSharedSettings,
 } from './provider';
-import { SCAN_PROVIDER_REGISTRY } from './providers';
+import { anthropicProvider } from './anthropic';
+import { openAiCompatibleProvider } from './openai-compatible';
 
-/**
- * Settings of the receipt scan (D20), read from process env like the other API settings. The scan
- * is OFF by default. `SCAN_PROVIDER` turns it on and picks the provider from the registry
- * (providers.ts). Each provider reads and checks its own keys; this file reads the shared keys.
- * Addresses and keys are operator config only: no request can set or change them, so a request
- * cannot make the API call any address (no SSRF).
- */
+// The scan is OFF by default; `SCAN_PROVIDER` turns it on (D20). Addresses and keys are operator
+// config only: no request can set them, so a request cannot make the API call any address (SSRF).
 
-/** Defaults of the shared keys. */
-const DEFAULT_SCAN_TIMEOUT_SECONDS = 90;
-const MAX_SCAN_TIMEOUT_SECONDS = 600;
-const DEFAULT_SCAN_CONCURRENCY = 1;
-const MAX_SCAN_CONCURRENCY = 8;
-const DEFAULT_SCAN_QUEUE_LENGTH = 8;
-const MAX_SCAN_QUEUE_LENGTH = 100;
+/** Adding a provider: one module, one entry here (developer guide, "Adding a receipt reader"). */
+export const SCAN_PROVIDER_REGISTRY: ReadonlyMap<string, ScanProvider> = new Map(
+  [anthropicProvider, openAiCompatibleProvider].map((p) => [p.id, p]),
+);
+export const SCAN_PROVIDERS: readonly string[] = [...SCAN_PROVIDER_REGISTRY.keys()];
 
 const SHARED_KEYS = [
   'SCAN_TIMEOUT_SECONDS',
@@ -32,23 +26,10 @@ const SHARED_KEYS = [
   'SCAN_RESPONSE_FORMAT',
 ] as const;
 
-/** The settings that every provider shares. */
 function sharedSettings(get: Get, issues: string[]): ScanSharedSettings | null {
-  const read = (key: string, fallback: number, min: number, max: number) =>
-    readInt(get, issues, key, fallback, min, max);
-  const timeoutSeconds = read(
-    'SCAN_TIMEOUT_SECONDS',
-    DEFAULT_SCAN_TIMEOUT_SECONDS,
-    1,
-    MAX_SCAN_TIMEOUT_SECONDS,
-  );
-  const concurrency = read('SCAN_CONCURRENCY', DEFAULT_SCAN_CONCURRENCY, 1, MAX_SCAN_CONCURRENCY);
-  const queueLength = read(
-    'SCAN_QUEUE_LENGTH',
-    DEFAULT_SCAN_QUEUE_LENGTH,
-    0,
-    MAX_SCAN_QUEUE_LENGTH,
-  );
+  const timeoutSeconds = readInt(get, issues, 'SCAN_TIMEOUT_SECONDS', 90, 1, 600);
+  const concurrency = readInt(get, issues, 'SCAN_CONCURRENCY', 1, 1, 8);
+  const queueLength = readInt(get, issues, 'SCAN_QUEUE_LENGTH', 8, 0, 100);
   const responseFormat = readChoice(
     get,
     issues,
@@ -68,19 +49,10 @@ function sharedSettings(get: Get, issues: string[]): ScanSharedSettings | null {
   return { timeoutMs: timeoutSeconds * 1000, concurrency, queueLength, responseFormat };
 }
 
-/** The providers to choose from: `SCAN_PROVIDER_REGISTRY`. Tests pass their own. */
+/** Tests pass their own. */
 export type ScanProviderRegistry = ReadonlyMap<string, ScanProvider>;
 
-/** Every key of every provider, and the shared keys. */
-function allScanKeys(registry: ScanProviderRegistry): string[] {
-  return [...SHARED_KEYS, ...[...registry.values()].flatMap((p) => p.envKeys)];
-}
-
-/**
- * Reads the scan settings. Returns null when the scan is off. Pushes every problem into
- * `issues`. A scan key that the chosen provider does not use is a problem too: it would be ignored
- * without a word, and a security setting must not be ignored silently.
- */
+/** Null when off. A key the chosen provider does not use is a problem: never ignored silently. */
 export function parseScanConfig(
   get: Get,
   issues: string[],
@@ -88,7 +60,7 @@ export function parseScanConfig(
 ): ScanConfig | null {
   const providerRaw = get('SCAN_PROVIDER')?.toLowerCase();
   if (providerRaw === undefined) {
-    for (const key of allScanKeys(registry)) {
+    for (const key of [...SHARED_KEYS, ...[...registry.values()].flatMap((p) => p.envKeys)]) {
       if (get(key) !== undefined) {
         issues.push(`${key} is set but SCAN_PROVIDER is not. Set it, or remove the key`);
       }
@@ -123,26 +95,18 @@ export function scanProviderOf(
   return provider;
 }
 
-/**
- * The model call alone of the chosen provider, for the eval (tests/eval): the same prompt and
- * output reader as the API. Throws for a provider that has none.
- */
+/** The model call alone of the chosen provider, for the eval. */
 export function scanRuntimeOf(config: ScanConfig): ScanRuntime {
   const runtime = scanProviderOf(config).runtime?.(config);
   if (runtime === undefined) throw new Error(`Scan provider ${config.provider} has no model call`);
   return runtime;
 }
 
-/** The env key of the model of a provider, or undefined. */
 export function scanModelKey(provider: string): string | undefined {
   return SCAN_PROVIDER_REGISTRY.get(provider)?.modelKey;
 }
 
-/**
- * Problems of the `scan` section of the limits for the chosen provider, checked at start next to
- * the env settings. A photo budget below `maxPhotos` would refuse a full job for ever. The
- * provider adds its own checks.
- */
+/** Checked at start. A photo budget below `maxPhotos` would refuse a full job for ever. */
 export function scanLimitIssues(
   provider: string,
   limits: LimitsConfig['scan'],

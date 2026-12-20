@@ -16,17 +16,12 @@ import {
   type PaddleFromWorker,
 } from './paddle-messages';
 
-/*
- * The inside of the PaddleOCR worker, apart from the worker globals so a test can drive it. One runtime and one pair of model sessions are made at the first picture and kept for the
- * next ones; the page ends the worker when it is idle, which lets all of it go. Each picture's
- * pixels, input tensors and output tensors are let go when its reading ends. Nothing here sends
- * a request but the reads of the reader files from the app's own origin (Cache Storage first).
- */
+// The inside of the PaddleOCR worker, apart from the worker globals so a test can drive it. One
+// runtime and one pair of model sessions are made at the first picture; each picture's pixels and
+// tensors are let go when its reading ends.
 
-/** Text of an engine error that means the device ran out of memory. */
 const MEMORY_ERROR = /memory|oom|out of bounds|allocat|rangeerror/i;
 
-/** The part of ONNX Runtime Web that the worker uses. */
 interface OrtTensorLike {
   dispose(): void;
 }
@@ -53,20 +48,14 @@ export interface OrtSessionLike extends OcrModelSession {
   release(): Promise<void>;
 }
 
-/** Seams of the worker. The defaults are the worker globals. */
 interface PaddleWorkerDeps {
-  /** Loads ONNX Runtime from its same origin URL. */
   importRuntime?: (url: string) => Promise<OrtLike>;
-  /** Bytes of a reader file: Cache Storage, else the same origin network. */
   readFile?: (url: string, cacheName: string) => Promise<ArrayBuffer>;
-  /** The picture as grey pixels. */
   decode?: (image: Blob) => Promise<OcrPicture>;
   digest?: (bytes: ArrayBuffer) => Promise<string>;
-  /** The reader files. By default the pinned files of the worker's own origin. */
   files?: PaddleFiles;
 }
 
-/** A reader file that would not load, or not the pinned bytes. */
 export class PaddleLoadError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(`paddle load: ${message}`, options);
@@ -93,13 +82,11 @@ async function readFileDefault(url: string, cacheName: string): Promise<ArrayBuf
   return response.arrayBuffer();
 }
 
-/** Whether a value is an object or a class with the method `name`. */
 const hasMethod = (value: unknown, name: string): boolean =>
   (typeof value === 'object' || typeof value === 'function') &&
   value !== null &&
   typeof Reflect.get(value, name) === 'function';
 
-/** Whether a loaded module has the parts of ONNX Runtime that the worker uses. */
 function isOrtLike(module: unknown): module is OrtLike {
   return (
     isRecord(module) &&
@@ -110,7 +97,6 @@ function isOrtLike(module: unknown): module is OrtLike {
   );
 }
 
-/** ONNX Runtime from its same origin URL (checked against its pin before this runs). */
 async function importRuntimeDefault(url: string): Promise<OrtLike> {
   const runtime: unknown = await import(/* @vite-ignore */ url);
   if (!isOrtLike(runtime)) throw new PaddleLoadError(`runtime ${url}`);
@@ -125,7 +111,6 @@ async function decodeDefault(image: Blob): Promise<OcrPicture> {
     if (ctx === null) throw new Error('no canvas');
     ctx.drawImage(bitmap, 0, 0);
     const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-    // The pictures of the app are grey; a colour one is made grey the way core does it.
     return pictureFromGrey(greyFromRgba(pixels.data, pixels.width, pixels.height));
   } finally {
     bitmap.close();
@@ -134,7 +119,6 @@ async function decodeDefault(image: Blob): Promise<OcrPicture> {
   }
 }
 
-/** Error code of a thrown value: memory by its text, load for the files, else failed. */
 export function paddleErrorCode(error: unknown, starting: boolean): PaddleErrorCode {
   const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
   if (MEMORY_ERROR.test(text)) return 'memory';
@@ -148,7 +132,6 @@ interface Started {
   recogniser: OrtSessionLike;
 }
 
-/** The worker: give it each message, and it calls `post` with the answers. */
 export function createPaddleWorker(
   post: (message: PaddleFromWorker) => void,
   deps: PaddleWorkerDeps = {},
@@ -201,7 +184,6 @@ export function createPaddleWorker(
 
   return {
     async handle(message) {
-      // Any other message is dropped unanswered: it has no id to answer.
       if (!isPaddleRead(message)) return;
       const { id } = message;
       const fail = (error: unknown, starting: boolean) =>
@@ -219,7 +201,6 @@ export function createPaddleWorker(
         }
         state = await started;
       } catch (error) {
-        // The next picture tries again from the start.
         started = null;
         fail(error, true);
         return;

@@ -11,12 +11,9 @@ import {
 import { MONEY_MAX_ABS } from '../money/limits';
 
 /*
- * Tax codes and tax groups of a receipt (04 Algorithms section 3.11). Pure helpers that both
- * readers (server scan and on-device text parser) and the draft step share, so the rules are
- * written once. Money is integer minor units, rates are decimal text read with integer maths.
+ * Tax codes and tax groups of a receipt (04 Algorithms section 3.11).
  */
 
-/** One rate as an integer: the percent times 10,000 (`20` is 200,000, `8.875` is 88,750). */
 const RATE_SCALE = 10_000n;
 const PERCENT_SCALE = 100n * RATE_SCALE;
 
@@ -46,9 +43,8 @@ export function normalizeTaxCode(raw: string | null | undefined): string | null 
 }
 
 /**
- * Cleans a printed rate into a `TaxRatePercent` text: `20.00%` gives `20`, `5,5` gives `5.5`,
- * a JSON number 8.875 gives `8.875`. Null when it is not a percent from 0 to 100 with at most 4
- * decimals.
+ * Cleans a printed rate into a `TaxRatePercent` text: `20.00%` gives `20`, `5,5` gives `5.5`, a
+ * JSON number 8.875 gives `8.875`.
  */
 export function normalizeTaxRate(raw: string | number | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
@@ -64,7 +60,6 @@ export function normalizeTaxRate(raw: string | number | null | undefined): strin
   return parseTaxRate(canonical) === null ? null : canonical;
 }
 
-/** Rounds `num / den` (den > 0) half away from zero. */
 function divRoundHalfAway(num: bigint, den: bigint): bigint {
   const negative = num < 0n;
   const abs = negative ? -num : num;
@@ -72,12 +67,7 @@ function divRoundHalfAway(num: bigint, den: bigint): bigint {
   return negative ? -q : q;
 }
 
-/**
- * Tax at `rate` on `amount` minor units, rounded half away from zero (04 section 3.11).
- * `included` false: `amount` is before tax, tax = amount x r / 100.
- * `included` true: `amount` holds the tax, tax = amount x r / (100 + r).
- * Throws RangeError on a rate that `parseTaxRate` refuses.
- */
+/** Tax at `rate` on `amount` minor units, rounded half away from zero (04 section 3.11). */
 export function taxFromRate(amount: number, rate: string, included: boolean): number {
   const r = parseTaxRate(rate);
   if (r === null) throw new RangeError(`rate ${rate} is not a percent`);
@@ -94,10 +84,7 @@ export interface CouponTarget {
 
 /**
  * Puts a coupon (a negative line printed right after its item, size `amount` > 0, with tax code
- * `code`) on that item (04 section 3.11). It fits when the codes are equal or one is missing, and
- * the coupons stay at most the list price. An item with no code takes the code of the coupon.
- * Returns the new item, or null when the coupon does not fit (the reader then makes it a
- * receipt discount).
+ * `code`) on that item (04 section 3.11).
  */
 export function attachCoupon<T extends CouponTarget>(
   item: T,
@@ -114,27 +101,18 @@ export function attachCoupon<T extends CouponTarget>(
 
 /** What `inferTaxMode` needs. All amounts in minor units. */
 export interface TaxModeInput {
-  /** Sum of the lines after their coupons, before the receipt discount. */
   readonly lines: number;
-  /** `lines - discount + service + tip`. */
   readonly base: number;
-  /** The tax total, 0 when none. */
   readonly tax: number;
-  /** The printed total, or null. */
   readonly total: number | null;
-  /** Printed nets of the tax groups, or null when a group has none. */
   readonly groupNets: readonly number[] | null;
-  /** What the receipt or the model said, if anything. */
   readonly stated: boolean | null | undefined;
 }
 
 /** Result of `inferTaxMode`. */
 export interface TaxMode {
-  /** True: the prices hold the tax. False: the tax is added. Undefined: cannot be told. */
   readonly taxIncluded: boolean | undefined;
-  /** The total to use: the printed one, or the printed one plus the tax (see below). */
   readonly total: number | null;
-  /** True when the total read was the total before tax, so the tax was added to it. */
   readonly totalExcludesTax: boolean;
 }
 
@@ -181,7 +159,6 @@ function netOf(line: TaxCodeLine): number {
   return line.line_minor - (line.coupon_minor ?? 0);
 }
 
-/** The sum that the lines of a group must reach, or null when the summary does not tell. */
 function expectedLines(group: PrintedTaxGroup, included: boolean): number | null {
   const net = group.net_minor ?? null;
   if (net === null) return null;
@@ -191,11 +168,10 @@ function expectedLines(group: PrintedTaxGroup, included: boolean): number | null
 }
 
 /**
- * Codes for lines whose code is missing or names no group, told from the tax summary (04
- * section 3.11): when every group but one adds up and the open lines fill exactly the gap of the
- * last one, they take its code; else a single open line takes the code of the one group whose gap
- * equals its amount. Returns the code of each line (null when still unknown) and the indexes of
- * the lines that got a code here.
+ * Codes for lines whose code is missing or names no group, told from the tax summary (04 section
+ * 3.11): when every group but one adds up and the open lines fill exactly the gap of the last one,
+ * they take its code; else a single open line takes the code of the one group whose gap equals its
+ * amount.
  */
 export function inferTaxCodes(
   lines: readonly TaxCodeLine[],
@@ -302,7 +278,6 @@ export function scanTaxWarnings(draft: ScanDraft): ScanWarning[] {
   return warnings;
 }
 
-/** A mismatch warning, with the difference when it is in the money range. */
 function differenceWarning(
   code: 'tax_groups_mismatch' | 'savings_mismatch',
   difference: number,
@@ -310,7 +285,6 @@ function differenceWarning(
   return Math.abs(difference) <= MONEY_MAX_ABS ? { code, difference_minor: difference } : { code };
 }
 
-/** The checks of one tax group. Returns its tax amount, or null when it is not known. */
 function checkGroup(
   g: ScanDraftTaxGroup,
   items: readonly ScanDraftItem[],

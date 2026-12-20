@@ -34,18 +34,14 @@ import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
 import { SheetActions } from '../../components/SheetActions';
 
-/** Event types that change the lines or the receipt as a whole (not a tap, not a rate check). */
+/** Not a tap, not a rate check. */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
   'expense.updated',
   'expense.restored',
   'entity.rolled_back',
 ]);
 
-/**
- * Assign items: tap the lines a member had. Any member can choose for any member (D21).
- * Taps queue as `expense.items_assigned` events and show at once, offline too. The screen reads
- * the live state, so taps of other members arrive with no reload.
- */
+/** Any member can choose for any member (D21); taps show at once, offline too. */
 export function ReceiptAssign(props: { tapWindowMs?: number }) {
   const { expenseId = '' } = useParams();
   const ctx = useExpenseScreenContext();
@@ -61,7 +57,6 @@ export function ReceiptAssign(props: { tapWindowMs?: number }) {
   return <AssignScreen ctx={ctx} expenseId={expenseId} tapWindowMs={props.tapWindowMs} />;
 }
 
-/** The expense is gone, was deleted, or is not split by item. */
 function GoneScreen({
   kind,
   expenseId,
@@ -87,14 +82,12 @@ function GoneScreen({
   );
 }
 
-/** "4 of 6 lines", and what is left to go. */
 function progressText(total: number, unassigned: number): string {
   const s = t.receipt.assign;
   if (unassigned === 0) return s.progress(total, total);
   return `${s.progress(total - unassigned, total)}. ${t.expenses.common.toGo(String(unassigned))}`;
 }
 
-/** Whether every line is counted, that someone edited the receipt, and a failed tap. */
 function AssignNotices(props: {
   status: ReceiptStatus;
   edited: boolean;
@@ -160,7 +153,6 @@ function AssignScreen(props: {
   const data =
     record === undefined || inputs === null ? null : assignScreenData(ctx.state, record, inputs);
 
-  // The kept receipt pictures, for the peek of each line (02 Architecture 13.5).
   const stored = useStoredPictures(ctx.groupId, ctx.state, inputs);
 
   // A member who leaves the list hands the choice to the first member.
@@ -254,10 +246,7 @@ function AssignScreen(props: {
   );
 }
 
-/**
- * The member a tap is for. The strip scrolls sideways: the chosen member always sits in view, in
- * the middle if it can.
- */
+/** The chosen member always sits in view, in the middle if it can. */
 function MemberStrip(props: {
   members: readonly AssignMember[];
   chosenId: string;
@@ -269,7 +258,6 @@ function MemberStrip(props: {
   const strip = useRef<HTMLDivElement>(null);
   const { chosenId } = props;
   const count = props.members.length;
-  // The chips are the strip's children, in the order of `members`.
   const at = props.members.findIndex((m) => m.id === chosenId);
   useEffect(() => {
     const row = strip.current;
@@ -302,10 +290,6 @@ function MemberStrip(props: {
   );
 }
 
-/**
- * Split the rest (among everyone or the members picked), clear the chosen member, and the bar
- * with the progress and Done.
- */
 function AssignFooter(props: {
   expenseId: string;
   controller: AssignController;
@@ -315,12 +299,10 @@ function AssignFooter(props: {
   mine: boolean;
   lineCount: number;
   unassigned: number;
-  /** Lines the chosen member is on. */
   onChosen: number;
 }) {
   const s = t.receipt.assign;
   const { controller, chosen } = props;
-  // The members picked for "Split the rest", while the picker is open.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [note, setNote] = useState('');
 
@@ -373,7 +355,6 @@ function AssignFooter(props: {
         <span className="assign-bar__left" data-testid="assign-left">
           {progressText(props.lineCount, props.unassigned)}
         </span>
-        {/* Nothing left to split: the count already says so, so the shortcut goes. */}
         {props.unassigned === 0 ? null : (
           <button
             type="button"
@@ -393,9 +374,8 @@ function AssignFooter(props: {
 }
 
 /**
- * Discount, tax, service, and tip of the receipt. They are shared in proportion to the items,
- * except a service charge with its own rule (04 Algorithms 3.16), which its row names. The rule
- * is changed on the expense form: an edit here would replace taps that other phones made.
+ * Shared in proportion to the items, except a fee with its own rule (04 Algorithms 3.16). The rule
+ * is changed on the form: an edit here would replace taps that other phones made.
  */
 function Extras(props: {
   inputs: ItemInputs;

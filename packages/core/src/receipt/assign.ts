@@ -18,23 +18,14 @@ type Assignee = ItemLine['assignees'][number];
 
 /** Result of `applyItemAssignments`. */
 export interface AppliedItemAssignments {
-  /** The expense after the rows. Equal to the input (same object) when no row changed anything. */
   readonly data: ExpenseCreatedPayload;
-  /** Rows that changed a line, in event order. */
   readonly applied: readonly ItemAssignmentChange[];
-  /** Rows whose line does not exist (a stale tap after an edit), in event order. */
   readonly stale: readonly ItemAssignmentChange[];
-  /**
-   * The item split outcome that gave the new shares (`itemShareOutcome` of `data.split` at
-   * `data.amount`), so the fold checks the result without a second breakdown (M5 review, U1). Null
-   * when nothing changed.
-   */
   readonly outcome: ItemShareOutcome | null;
 }
 
 type ItemSplit = Extract<Split, { method: 'item' }>;
 
-/** The shares of an item-split expense and the outcome they come from. Throws SplitError. */
 function deriveReceipt(
   data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
   split: ItemSplit,
@@ -54,10 +45,6 @@ function deriveReceipt(
   return { shares: allocateBaseLines(data.amount, data.base_amount, outcome.lines), outcome };
 }
 
-/**
- * Sets one member weight on one line: weight 0 removes the member, any other weight changes the
- * weight in place or adds the member at the end. Returns null when nothing changes.
- */
 function setWeight(line: ItemLine, memberId: MemberId, weight: number): ItemLine | null {
   const index = line.assignees.findIndex((a) => a.member_id === memberId);
   if (weight === 0) {
@@ -73,13 +60,7 @@ function setWeight(line: ItemLine, memberId: MemberId, weight: number): ItemLine
   return { ...line, assignees: [...line.assignees, added] };
 }
 
-/**
- * The shares of an item-split expense after its inputs changed. Open receipt (I21): the
- * payer lines. Otherwise `computeShares`, with base amounts from `allocateBaseLines` over the
- * stored base amount, so the receipt converts once for the total (04 section 4.3). Throws
- * SplitError when the split cannot give shares (the fold turns this into a rejection), also
- * RECEIPT_TOO_LARGE over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). One breakdown in all.
- */
+/** The shares of an item-split expense after its inputs changed. */
 export function deriveReceiptShares(
   data: Pick<ExpenseCreatedPayload, 'amount' | 'base_amount' | 'payers'>,
   split: ItemSplit,
@@ -137,15 +118,13 @@ export interface ItemsAssignedBody {
   readonly type: 'expense.items_assigned';
   readonly entity_type: 'expense';
   readonly entity_id: string;
-  /** Current version of the expense. The event never raises a conflict: rows merge per item. */
   readonly base_version: number;
   readonly payload: ExpenseItemsAssignedPayload;
 }
 
 /**
- * Event bodies for assignment rows. A later row for the same item and member replaces an
- * earlier one. Rows are cut into events of at most `MAX_ITEM_ASSIGNMENTS_PER_EVENT`. No rows give
- * no events.
+ * Event bodies for assignment rows. A later row for the same item and member replaces an earlier
+ * one.
  */
 export function itemsAssignedBodies(
   expense: { readonly id: string; readonly version: number },
@@ -189,8 +168,7 @@ export function toggleItemMember(
 
 /**
  * The documented action for unassigned lines (04 section 3.2): split each line with no member
- * equally among `memberIds` (usually all participants). Returns no rows when every line has a
- * member. Each line gets each member with weight 1.
+ * equally among `memberIds` (usually all participants).
  */
 export function splitUnassignedAmong(
   inputs: ItemSplitInputs,

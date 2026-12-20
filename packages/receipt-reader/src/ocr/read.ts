@@ -1,9 +1,6 @@
 /*
- * One reading of a picture by the device reader (D33, 02 Architecture 13): the text detector,
- * then the line recogniser on a strip of each text box. The models run in an ONNX runtime that
- * the caller owns (onnxruntime-web in the app's worker, onnxruntime-node or -web in the eval
- * harness): this file only sees the small part of its API below, so it stays pure and the app
- * and the harness share one implementation. No timer, no I/O.
+ * One reading of a picture by the device reader (D33, 02 Architecture 13): the text detector, then
+ * the line recogniser on a strip of each text box.
  */
 import { at } from '@balance/core';
 import { scaleBox } from './geometry';
@@ -30,26 +27,16 @@ export interface OcrModelSession {
 export interface OcrModels {
   readonly detector: OcrModelSession;
   readonly recogniser: OcrModelSession;
-  /** Makes a float32 input tensor of the runtime (`new ort.Tensor('float32', data, dims)`). */
   readonly tensor: (data: Float32Array, dims: readonly number[]) => unknown;
-  /**
-   * The recogniser classes after the blank, or a function of the class count (for a
-   * dictionary file). Default: the English list of PP-OCRv3 and v4 (`EN_CHARSET`).
-   */
   readonly charset?: readonly string[] | ((classes: number) => readonly string[]);
 }
 
 /** Settings of one reading. The defaults are the ones the bake-off measured best. */
 export interface OcrReadOptions {
-  /** Longest side of the detector input, in pixels. */
   readonly detLimit?: number;
-  /** DB post-processing settings over `DB_DEFAULTS`. */
   readonly db?: Partial<DbOptions>;
-  /** Gap (in character pitches) read as a dropped space; 0 keeps the recogniser's text. */
   readonly spaceFactor?: number;
-  /** Narrowest recogniser batch, in pixels. PaddleOCR pads to 320; 128 read the same. */
   readonly recMinWidth?: number;
-  /** Strips per recogniser run. */
   readonly recBatch?: number;
 }
 
@@ -68,11 +55,8 @@ export const OCR_REC_MAX_WIDTH = 1600;
 
 /** What a reading reports while it runs. */
 export interface OcrReadHooks {
-  /** Share of the work done, 0 to 1. The detector counts as the first tenth. */
   readonly onProgress?: (share: number) => void;
-  /** Called after the detector with the number of text boxes found. */
   readonly onDetected?: (boxes: number) => void;
-  /** Checked between model runs: true stops the reading with `OcrReadStopped`. */
   readonly stopped?: () => boolean;
 }
 
@@ -84,7 +68,6 @@ export class OcrReadStopped extends Error {
   }
 }
 
-/** Share of the progress given to the detector. */
 const DETECTOR_SHARE = 0.1;
 
 function floats(tensor: OcrModelTensor): Float32Array {
@@ -93,10 +76,8 @@ function floats(tensor: OcrModelTensor): Float32Array {
 }
 
 /**
- * Reads the text boxes of a picture: the detector on the picture scaled to `detLimit`, the DB
- * post-processing, then the recogniser on strips of like width in batches. Each output tensor is
- * disposed as soon as it is decoded. The boxes are in the picture's pixels; give them to
- * `toOcrPage` for the layout reader.
+ * Reads the text boxes of a picture: the detector on the picture scaled to `detLimit`, the DB post-
+ * processing, then the recogniser on strips of like width in batches.
  */
 export async function readOcrBoxes(
   models: OcrModels,

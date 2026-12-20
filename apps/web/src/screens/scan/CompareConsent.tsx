@@ -1,36 +1,36 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
-import { PrivacyHint } from './PrivacyHint';
 import { Notice } from '../../components/Notice';
 import { focusTitle } from './scan-screen';
 
-interface CompareConsentProps {
-  /** Photos that will be sent (already cut to what the server takes). */
+/** Before the photos go to the server for a compare: nothing is sent until the member taps. */
+export function CompareConsent(props: {
+  /** Photos that will be sent (already cut to what the server takes), and the member has. */
   photos: number;
-  /** Photos the member has, when the server takes fewer. */
   have: number;
   sentTo: string | null;
   onSend: () => void;
   onCancel: () => void;
-}
-
-/**
- * The step before the photos go to the server for a compare. It says who reads them (the same
- * words as the capture screen). Nothing is sent until the member taps the button.
- */
-export function CompareConsent({ photos, have, sentTo, onSend, onCancel }: CompareConsentProps) {
+}) {
+  const { photos, have, sentTo } = props;
   const c = t.scan.compare.consent;
   return (
     <section aria-labelledby="scan-title" className="scan" data-testid="compare-consent">
       <PageHeader title={c.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
-        <PrivacyHint sentTo={sentTo} testId="compare-privacy" />
+        <p className="field__hint" data-testid="compare-privacy">
+          {sentTo !== null ? t.scan.capture.privacyHosted(sentTo) : t.scan.capture.privacy}
+        </p>
         <p>{c.count(photos)}</p>
         {have > photos ? <Notice role="status">{c.fewer(photos)}</Notice> : null}
-        <button type="button" className="button button--block" onClick={onSend}>
+        <button type="button" className="button button--block" onClick={props.onSend}>
           {c.send}
         </button>
-        <button type="button" className="button button--secondary button--block" onClick={onCancel}>
+        <button
+          type="button"
+          className="button button--secondary button--block"
+          onClick={props.onCancel}
+        >
           {t.common.notNow}
         </button>
         <p className="field__hint">{c.cancelHint}</p>

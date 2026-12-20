@@ -1,8 +1,6 @@
 /*
  * The adapter from the read segments of the device reader (D33) to the OCR page that
- * `readReceiptLayout` reads. The detector gives segments (often one word or one column of a
- * receipt row); the segments of one printed row are joined along the row's slope, so a sloped
- * row stays one line. Pure.
+ * `readReceiptLayout` reads.
  */
 import { at } from '@balance/core';
 import type { OcrLine, OcrPage } from '../text/types';
@@ -52,24 +50,17 @@ export function groupRows(boxes: readonly ReadBox[]): ReadBox[][] {
   return rows.sort((a, b) => at(a, 0).box.cy - at(b, 0).box.cy);
 }
 
-/** Segments this short are marks beside the words: a quantity (`1x`), a tax code, a stray dot. */
 const MARK_CHARS = 2;
 
-/**
- * How sure the reader is of a row: its least sure segment, leaving out the short marks when the
- * row has longer segments. A blurred `1x` or tax code says nothing of the name and the price, and
- * the layout reader checks those marks on its own.
- */
 function rowConfidence(row: readonly ReadBox[]): number {
   const words = row.filter((b) => b.text.trim().length > MARK_CHARS);
   return Math.min(...(words.length > 0 ? words : row).map((b) => b.confidence));
 }
 
 /**
- * The OCR page of `readReceiptLayout` from read segments. With `segments`, one OCR line per
- * segment (the layout reader then joins segments side by side by their boxes); with `rows`, the
- * segments of a row are joined here first (see `groupRows`), so a sloped row stays one line.
- * Confidence goes from 0..1 to 0..100; boxes are axis aligned.
+ * The OCR page of `readReceiptLayout` from read segments. With `segments`, one OCR line per segment
+ * (the layout reader then joins segments side by side by their boxes); with `rows`, the segments of
+ * a row are joined here first (see `groupRows`), so a sloped row stays one line.
  */
 export function toOcrPage(boxes: readonly ReadBox[], grouping: OcrGrouping = 'rows'): OcrPage {
   const lines: OcrLine[] = [];

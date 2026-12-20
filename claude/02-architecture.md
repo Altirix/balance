@@ -1409,7 +1409,7 @@ flowchart TB
 | OCR lines | `routes/scan.ts`, `scan/anthropic.ts` | An optional last part named `ocr`: the JSON array of the device's OCR lines of the same photos (`ScanOcrLines`, 1 to 600 lines of at most 256 characters, at most 64,000 bytes). Anything else in it: 422 `scan_image_invalid`. The status says `reads_ocr: true`; the app sends the part only then. The lines go to the model as one text block of their JSON array after the photos, as untrusted as the photos. Each model item names the OCR line numbers it was printed on, and the job answer gives them as `item_lines`, so the app places the items with its own OCR boxes. The lines are dropped with the photos when the job ends. |
 | Admission | `scan/service.ts` | Active jobs, one photo token for each photo, queue, and group quota are checked before the body is read. The photo budgets are charged in full, one token a photo, when the job is queued. |
 | Fair queue | `scan/service.ts` | One list per IP key. `pump` takes the first job of the first key, then moves that key to the back. |
-| Provider | `scan/provider.ts`, `scan/providers.ts` | The service uses only `ScanReader.read(images, options, signal)` of the chosen provider (see below). |
+| Provider | `scan/provider.ts`, `scan/config.ts` | The service uses only `ScanReader.read(images, options, signal)` of the chosen provider (see below). |
 | Hosted adapter | `scan/anthropic.ts` | `POST https://api.anthropic.com/v1/messages` with `fetch`, no SDK. Key in `x-api-key`. Photos as base64 image blocks, in order, and nothing else in the user message. Structured output with the schema of the model output, less the keywords the API does not take. Only text blocks are read. One retry on 429, 5xx, 529. A time limit for each try. No redirect. Answer read up to 256 KiB. |
 | Hosted failures | `scan/anthropic.ts` | 401, 403, other 4xx: `runtime_error`. 429, 5xx, 529 after the retry, or a network error: `runtime_unavailable`. A try past its limit: `timeout`. `refusal`, an empty answer, or another stop reason: `bad_output`. `max_tokens`: `response_too_large`. The log adds a fixed detail word. No provider text is read or kept. |
 | Prompt and schema | `scan/prompt.ts`, `packages/schema/src/scan.ts` | Rules in the system message. The user message holds only the image. Strict Zod check of the output. |
@@ -1482,7 +1482,7 @@ Tax data (prompt version 3, [04 Algorithms](04-algorithms.md) section 3.11):
 
 #### The provider interface
 
-A server provider is one module that exports a `ScanProvider` (`apps/api/src/scan/provider.ts`), listed once in `PROVIDERS` of `scan/providers.ts`:
+A server provider is one module that exports a `ScanProvider` (`apps/api/src/scan/provider.ts`), listed once in `SCAN_PROVIDER_REGISTRY` of `scan/config.ts`:
 
 | Part | Detail |
 |---|---|
@@ -1610,7 +1610,7 @@ flowchart LR
 | Limit | Kept strips and originals together must fit `MAX_ATTACHMENTS_PER_OWNER` (5). Past it the screen says so, and the expense is saved without pictures. A group quota the server refuses later shows as the usual upload state of the photo. |
 | Stored | `receipt_pictures` on the item split: the attachment of each kept strip, in receipt order, with its top in the joined view. `position` on each item line: the picture index and the box, rebased to the crop, as whole ten-thousandths (`RECEIPT_BOX_SCALE`). A combined line also stores `positions`, every place of it in receipt order. Optional fields, checked by I24 ([03 Data model](03-data-model.md)). They never change money. |
 | After save | The peek and the joined viewer read the stored strips: from the device file store, or fetched once from the server. They work after sync and offline once fetched. Editing the expense keeps the positions of the lines that stay. A removed or missing strip shows no peek; the positions stay in the event. |
-| Code | `features/scan/stitch/draft.ts` (places), `features/scan/keep-pictures.ts`, `features/scan/keep-pictures-canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
+| Code | `features/scan/stitch/draft.ts` (places), `features/scan/keep-pictures.ts`, `features/scan/canvas.ts`, `features/scan/save.ts`, `features/receipt-pictures/`, `screens/receipt-pictures/`. |
 
 ### 13.6 PDF receipts and screenshots
 
@@ -1647,7 +1647,7 @@ flowchart LR
 | Review | The summary reads "PDF, 2 pages, 14 items" and "Read from the PDF's own text". No second reading is offered. The totals check and all edits stay. The photos panel is hidden: the parts of one file are not edited one by one. |
 | Pictures | The rendered pages are the processed pictures: the viewer, the peek, the compare view and the kept pictures use them, with the default crop of 13.5. |
 | Privacy | The PDF never leaves the device. Only when the member compares with the server reader (13.4) are the rendered page pictures sent, through the image path of 13.2 that strips all metadata. The PDF file and its metadata are never sent. |
-| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `adapter.ts`, `lib.ts`, `tall.ts`, `constants.ts`), `features/scan/stitch/draft.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
+| Code | `features/scan/pdf/` (`run.ts`, `read.ts`, `open.ts`, `lib.ts`, `constants.ts`), `features/scan/stitch/draft.ts`, `screens/scan/MergeSummary.tsx`. Eval: `pnpm --filter @balance/eval pdf-receipt <file>`. |
 
 ## 14. Tests
 

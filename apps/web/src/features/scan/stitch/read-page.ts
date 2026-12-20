@@ -10,42 +10,25 @@ import {
   type OutlinePoint,
 } from '@balance/receipt-reader';
 import { ImageError, prepareImage, type PreparedImage } from '../../attachments/image';
-import { canvasPng, releaseCanvas } from '../canvas';
+import { decodeWithCanvas, greyPng, type DecodedPixels } from '../canvas';
 import { failureFromImageError, OcrError, type ScanFailure } from '../failure';
 import { OCR_MAX_SIDE } from '../constants';
 import { deviceReader, type DeviceReader, type OcrEngine } from '../ocr/device';
 import { DIGITAL_READ_WIDTH } from '../pdf/constants';
 import type { PhotoRead } from './photos';
 
-/*
- * One photo of a receipt, from a picked file to a page of lines: the image pipeline (upright, no
- * metadata), the pixels, `prepareReceiptView` of core (the paper made straight, then the
- * preparation the reader declares in `OcrEngine.reading`), the reader, and the layout reader of
- * its page. Each big buffer is let go as soon as the next step has it, so a phone holds one photo
- * at a time. The picture goes nowhere: this file makes no request.
- */
+// One photo of a receipt to a page of lines: the image pipeline (upright, no metadata), the
+// pixels, the paper made straight and prepared as the engine declares, the reader, and the layout
+// reader. Each big buffer is let go as soon as the next step has it. No request.
 
-/** Where an on-device reading is. `download` and `reading` have a share from 0 to 1. */
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
 
-/** Decoded pixels of a photo, and the way to let them go (called once, in every outcome). */
-export interface DecodedPixels {
-  rgba: ArrayLike<number>;
-  width: number;
-  height: number;
-  release: () => void;
-}
-
-/** Seams. Production defaults use the canvas of the page. */
 export interface PageDeps {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
   decode?: (image: Blob) => Promise<DecodedPixels>;
   encode?: (grey: GreyImage) => Promise<Blob>;
-  /** The device reader. Default `deviceReader`. */
   reader?: DeviceReader;
-  /** The engine. Default: the engine of the device reader. */
   engine?: OcrEngine;
-  /** Lets the page paint between two heavy steps. */
   yieldToUi?: () => Promise<void>;
   /** Width a digital picture is read at. Default `DIGITAL_READ_WIDTH`; the eval tries others. */
   digitalWidth?: number;
@@ -54,51 +37,35 @@ export interface PageDeps {
 export interface ReadPhotoInput {
   file: Blob;
   currency: string;
-  /** 0-based place of the photo in the list: it goes into the lines it reads. */
   index: number;
   signal: AbortSignal;
   onStage: (stage: DeviceStage, share: number | null) => void;
-  /** Asks for the prepared picture of the photo (see `PreparedPhoto`). Absent: none is kept. */
   onPrepared?: (prepared: PreparedPhoto) => void;
   /**
-   * A page of a scanned PDF: already flat, so no paper edges are looked for. On a scan that the
-   * paper fills, grain and the page border can pass for edges and turn the picture.
+   * A page of a scanned PDF: no paper edges are looked for (grain and the page border can pass
+   * for edges and turn the picture).
    */
   flat?: boolean;
   /** Called after the picture is prepared and before it is read: the reader files are ready. */
   ready?: () => Promise<ScanFailure | 'cancelled' | null>;
 }
 
-/**
- * The picture that the reader read for a photo, for a viewer: the PNG the engine got, after the
- * paper was straightened and the preparation of the engine. In memory only, never stored.
- */
 export interface PreparedPhoto {
-  /** 0-based place of the photo in the list. */
   index: number;
-  /** The picture as the engine got it (grey PNG). */
   image: Blob;
   width: number;
   height: number;
-  /** The preparation steps, as `preparationSteps` of core names them. */
   steps: readonly string[];
-  /** Where the paper was found on the upright photo, or null when it was not. */
   outline: readonly OutlinePoint[] | null;
-  /** Size of the upright photo that `outline` is in (pixels). */
   photoWidth: number;
   photoHeight: number;
-  /** Id of the reader that read it, or `pdf-text` for a PDF page read from its own text. */
   engine: string;
 }
 
-/**
- * A read, a cancel, or `stopped`: the reader cannot read on this device now, so the next photo
- * would fail the same way and the run ends.
- */
+/** `stopped`: the reader cannot read on this device now, so the run ends. */
 export type PageOutcome =
   PhotoRead | { kind: 'cancelled' } | { kind: 'stopped'; failure: ScanFailure };
 
-/** The steps of a digital picture, as the viewer names them. */
 const DIGITAL_STEPS: readonly string[] = ['digital', 'grey', 'scaled'];
 
 /** Most pixels of a lossless picture read from its own bytes (a tall screenshot is cut first). */
@@ -107,7 +74,6 @@ const LOSSLESS_MAX_PIXELS = OCR_MAX_SIDE * OCR_MAX_SIDE;
 const CANCELLED: PageOutcome = { kind: 'cancelled' };
 const bad = (failure: ScanFailure): PageOutcome => ({ kind: 'bad', failure });
 
-/** What an engine error means for the photo. */
 const ENGINE_FAILURES = {
   timeout: bad({ kind: 'reader_timeout' }),
   memory: { kind: 'stopped', failure: { kind: 'reader_unavailable' } },
@@ -116,54 +82,9 @@ const ENGINE_FAILURES = {
   aborted: CANCELLED,
 } as const satisfies Record<OcrError['code'], PageOutcome>;
 
-/** Decoded RGBA pixels of a picture file, through a canvas of the page. */
-export async function decodeWithCanvas(image: Blob): Promise<DecodedPixels> {
-  const bitmap = await createImageBitmap(image);
-  const canvas = document.createElement('canvas');
-  const release = () => {
-    bitmap.close();
-    releaseCanvas(canvas);
-  };
-  try {
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (ctx === null) throw new Error('no canvas');
-    ctx.drawImage(bitmap, 0, 0);
-    const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-    return { rgba: pixels.data, width: pixels.width, height: pixels.height, release };
-  } catch (error) {
-    release();
-    throw error;
-  }
-}
-
-async function encodeWithCanvas(grey: GreyImage): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = grey.width;
-  canvas.height = grey.height;
-  try {
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) throw new Error('no canvas');
-    const pixels = ctx.createImageData(grey.width, grey.height);
-    for (let i = 0; i < grey.data.length; i += 1) {
-      const value = grey.data[i] ?? 0;
-      pixels.data[i * 4] = value;
-      pixels.data[i * 4 + 1] = value;
-      pixels.data[i * 4 + 2] = value;
-      pixels.data[i * 4 + 3] = 255;
-    }
-    ctx.putImageData(pixels, 0, 0);
-    return await canvasPng(canvas);
-  } finally {
-    releaseCanvas(canvas);
-  }
-}
-
 /**
  * The pixels of a PNG that looks born digital, decoded from the file itself: the lossy copy of
- * the image pipeline would blur the exact white the digital test needs. Null for any other file,
- * which then takes the image pipeline. Fails safe: an error or a photo gives null.
+ * the image pipeline would blur the exact white the digital test needs. Null for any other file.
  */
 async function losslessPixels(file: Blob, deps: PageDeps): Promise<DecodedPixels | null> {
   if (file.type !== 'image/png') return null;
@@ -184,7 +105,6 @@ async function losslessPixels(file: Blob, deps: PageDeps): Promise<DecodedPixels
   }
 }
 
-/** The pixels of the photo: lossless from the file itself, else through the image pipeline. */
 async function decodePhoto(file: Blob, deps: PageDeps): Promise<DecodedPixels> {
   const lossless = await losslessPixels(file, deps);
   if (lossless !== null) return lossless;
@@ -192,7 +112,6 @@ async function decodePhoto(file: Blob, deps: PageDeps): Promise<DecodedPixels> {
   return (deps.decode ?? decodeWithCanvas)(prepared.blob);
 }
 
-/** The grey picture the engine reads: digital, flat, or found and straightened paper. */
 function viewOf(
   { rgba, width, height }: DecodedPixels,
   engine: OcrEngine,
@@ -213,10 +132,6 @@ function viewOf(
   return prepareReceiptView(rgba, width, height, engine.reading);
 }
 
-/**
- * Decodes the photo, prepares it for the engine and encodes it: the picture the engine gets.
- * Null when the signal aborts; throws when the photo cannot be decoded or encoded.
- */
 async function preparePhoto(
   file: Blob,
   engine: OcrEngine,
@@ -233,7 +148,7 @@ async function preparePhoto(
     decoded.release();
     decoded = null;
     await how.yieldToUi?.();
-    const image = await (deps.encode ?? encodeWithCanvas)(view.image);
+    const image = await (deps.encode ?? greyPng)(view.image);
     const { width, height } = view.image;
     return {
       image,
@@ -249,7 +164,6 @@ async function preparePhoto(
   }
 }
 
-/** Reads the encoded picture into lines, or the outcome an engine error gives. */
 async function recognize(
   input: ReadPhotoInput,
   engine: OcrEngine,
@@ -267,10 +181,6 @@ async function recognize(
   }
 }
 
-/**
- * Reads one photo to a page of lines. Never throws: a photo that cannot be read gives a `bad`
- * read that says why, so the next photo still gets its turn.
- */
 export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Promise<PageOutcome> {
   const yieldToUi = deps.yieldToUi ?? (() => new Promise<void>((done) => setTimeout(done, 0)));
   const { signal } = input;
@@ -298,7 +208,6 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
     if ('kind' in page) return page;
     if (page.lines.length === 0) return bad({ kind: 'reader_no_text' });
     await yieldToUi();
-    // The size of the picture read makes each line's box a normalised position.
     const sized: OcrPage = { ...page, width: prepared.width, height: prepared.height };
     const layout = readReceiptLayout(
       sized,
@@ -311,10 +220,6 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
   }
 }
 
-/**
- * The picture the reader would read of a photo, made before any reading, for the viewer. Null
- * when the photo cannot be prepared or the device has no reader. In memory only; no request.
- */
 export async function previewPhoto(file: Blob, deps: PageDeps = {}): Promise<PreparedPhoto | null> {
   try {
     const engine = deps.engine ?? (await (deps.reader ?? deviceReader).engine());

@@ -22,23 +22,11 @@ import type { CaptureConfig } from './config';
 
 export interface TriggerLook {
   readonly time: number;
-  /** True when paper is in view. */
   readonly paper: boolean;
-  /**
-   * What is wrong with the framing (light, glare, cover, distance, tilt, turn), or null. "No
-   * paper" is `paper` false.
-   */
   readonly framing: string | null;
-  /** Sharpness of the look, or null when the picture had no detail to judge. */
   readonly sharpness: number | null;
-  /** Motion since the last look, or null for the first. */
   readonly motion: number | null;
-  /**
-   * After a photo: true when the view has moved far enough down the receipt for the next one,
-   * false while it has not. Null for the first photo and a retake.
-   */
   readonly moved: boolean | null;
-  /** True when the overlap with the last photo is lost. */
   readonly lost: boolean;
 }
 
@@ -54,11 +42,9 @@ export interface TriggerSample {
 
 export interface TriggerState {
   readonly samples: readonly TriggerSample[];
-  /** Since when paper has been in view, or null. */
   readonly paperSince: number | null;
   readonly paperSeen: number | null;
   readonly lastCapture: number | null;
-  /** Since when the overlap has been lost, or null; and whether a photo was taken while lost. */
   readonly lostSince: number | null;
   readonly lostShot: boolean;
   readonly nextId: number;
@@ -80,34 +66,23 @@ export type TriggerWait =
 
 /** The numbers the trigger used for this look, for the diagnostics. */
 export interface TriggerNumbers {
-  /** Sharpness baseline (the quantile of recent looks), or null with none yet. */
   readonly sharpBase: number | null;
-  /** Sharpness a look needs now, or null with no baseline yet. */
   readonly sharpMin: number | null;
-  /** Motion baseline, or null with none yet. */
   readonly motionBase: number | null;
-  /** Motion a look may have now. */
   readonly motionMax: number;
-  /** Relaxation step (0 to `relaxSteps`). */
   readonly level: number;
-  /** Share of good looks in the hold window. */
   readonly goodShare: number;
 }
 
 export interface TriggerStep {
   readonly state: TriggerState;
-  /** Id of this look: the web keeps the frame of a look by it. */
   readonly id: number;
   readonly fire: boolean;
-  /** Which frame to use: this look, or the sharpest recent one (`bestId`). */
   readonly frame: 'now' | 'best';
   readonly bestId: number | null;
-  /** True when this look is now the sharpest recent one: keep its frame in case it is chosen. */
   readonly keep: boolean;
-  /** True when the photo is taken while the overlap is lost: the merge places it by reading. */
   readonly placedByReading: boolean;
   readonly wait: TriggerWait | null;
-  /** Share of the way to the automatic photo (0 to 1), for the progress ring. */
   readonly progress: number;
   readonly numbers: TriggerNumbers;
 }
@@ -120,7 +95,6 @@ export function quantile(values: readonly number[], share: number): number | nul
   return at(sorted, rank);
 }
 
-/** The paper in view, forgiving one missed look. */
 function paperSpan(
   state: TriggerState,
   look: TriggerLook,
@@ -132,7 +106,6 @@ function paperSpan(
   return { paperSince: gone ? null : state.paperSince, paperSeen: state.paperSeen };
 }
 
-/** Sharpness and motion baselines of the recent looks and this one. */
 function baselines(
   recent: readonly TriggerSample[],
   look: TriggerLook,
@@ -148,7 +121,6 @@ function baselines(
   };
 }
 
-/** The relaxation: time with paper in view and no photo, and the step it reached. */
 function relaxation(
   paperSince: number | null,
   lastCapture: number | null,
@@ -162,7 +134,6 @@ function relaxation(
   return { level: Math.min(config.relaxSteps, steps), elapsed };
 }
 
-/** The sharpness a look needs and the motion it may have at a relaxation step. */
 function limits(
   effective: number,
   base: { sharpBase: number | null; motionBase: number | null },
@@ -184,7 +155,6 @@ function limits(
   return { sharpMin, motionMax };
 }
 
-/** Whether this look is framed, steady and sharp enough. */
 interface LookQuality {
   readonly framingOk: boolean;
   readonly steady: boolean;
@@ -219,7 +189,6 @@ function sharpest(
   return best;
 }
 
-/** What holds the photo back for this look itself, most urgent first. */
 function lookWait(look: TriggerLook, q: LookQuality, held: boolean): TriggerWait | null {
   if (!look.paper) return 'paper';
   if (look.lost) return 'lost';
@@ -230,7 +199,6 @@ function lookWait(look: TriggerLook, q: LookQuality, held: boolean): TriggerWait
   return held ? null : 'hold';
 }
 
-/** Whether to take the photo now, and whether it is a photo taken while lost. */
 function fireNow(
   look: TriggerLook,
   lost: { since: number | null; shot: boolean },
@@ -243,7 +211,6 @@ function fireNow(
   return { fire, placedByReading: fire };
 }
 
-/** Share of the way to the automatic photo (0 to 1): 1 once it fires. */
 function progressOf(
   fire: boolean,
   goodShare: number,
@@ -255,7 +222,6 @@ function progressOf(
   return Math.min(0.99, Math.max(goodShare / config.holdShare, elapsed / relaxTotal));
 }
 
-/** The share of good looks in the hold window, and whether they are enough to fire. */
 function holdOf(
   samples: readonly TriggerSample[],
   now: number,
@@ -266,7 +232,6 @@ function holdOf(
   return { goodShare, held: hold.length >= config.holdMinLooks && goodShare >= config.holdShare };
 }
 
-/** The sharpest recent look is clearly sharper than this one: use its frame. */
 function betterBest(
   best: TriggerSample | null,
   id: number,
@@ -277,7 +242,6 @@ function betterBest(
   return (look.sharpness ?? 0) < (best.sharpness ?? 0) * config.bestShare;
 }
 
-/** What holds back a good look: the gap after the last photo, or the shutter button. */
 function armedWait(auto: boolean, armed: boolean): TriggerWait | null {
   if (armed) return null;
   return auto ? 'gap' : 'manual';

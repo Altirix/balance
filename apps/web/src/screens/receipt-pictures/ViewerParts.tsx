@@ -15,11 +15,22 @@ import {
 } from '../../features/receipt-pictures/viewer';
 import type { Processed } from './useViewer';
 
-/*
- * What the receipt viewer (`ReceiptViewer`) draws and says, from its state.
- */
-
 export type ViewerMode = 'original' | 'processed' | 'joined';
+
+/** An SVG shape as a button: Enter and Space press it too. */
+export function svgButton(label: string, onPress: () => void) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: onPress,
+    onKeyDown: (event: KeyboardEvent<SVGElement>) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onPress();
+    },
+  };
+}
 
 const v = t.pictures.viewer;
 
@@ -28,11 +39,9 @@ type Rect = ReturnType<typeof boxRect>;
 export interface LineRects {
   line: ViewerLine;
   rect: Rect;
-  /** The box of the line's coupon, or null when it has none. */
   coupon: Rect | null;
 }
 
-/** The content box of the view, in SVG units. */
 export function contentOf(
   mode: ViewerMode,
   joinedHeight: number,
@@ -47,7 +56,6 @@ export function contentOf(
   return originalSize;
 }
 
-/** The rectangles of a line: its own box, then its coupon's when it has one. */
 function rectsOf(l: ViewerLine, rect: (box: ViewerLine['box']) => Rect): LineRects {
   return {
     line: l,
@@ -56,7 +64,6 @@ function rectsOf(l: ViewerLine, rect: (box: ViewerLine['box']) => Rect): LineRec
   };
 }
 
-/** The outlines of the lines the reader found, on the processed picture or the joined view. */
 export function lineRectsOf(
   mode: ViewerMode,
   lines: readonly ViewerLine[],
@@ -84,7 +91,6 @@ export function altTextOf(mode: ViewerMode, n: number, sent: boolean): string {
   return sent ? v.sentAlt(n) : v.processedAlt(n);
 }
 
-/** Why there is no picture to show yet, or null when there is one. */
 export function statusOf(
   mode: ViewerMode,
   content: Size | null,
@@ -99,13 +105,11 @@ export function statusOf(
   return v.noPicture;
 }
 
-/** The preparation steps of the processed picture, as a note, or null. */
 function stepsOf(mode: ViewerMode, ready: ViewerProcessed | null): string | null {
   if (mode !== 'processed' || ready === null || ready.steps.length === 0) return null;
   return v.stepsLabel(ready.steps.map((s) => v.steps[s] ?? s).join(', '));
 }
 
-/** One strip of the joined view: its picture as an SVG image. */
 export function JoinedStrip({
   picture,
   y,
@@ -136,7 +140,6 @@ function FullImage({ url, content }: { url: string | null; content: Size }) {
   );
 }
 
-/** Where the paper was found, over the original photo. */
 function PaperOutline({ ready, content }: { ready: ViewerProcessed; content: Size }) {
   if (ready.outline == null) return null;
   return (
@@ -167,18 +170,7 @@ function LineRect({
   const button =
     onLine === undefined || !first
       ? {}
-      : {
-          role: 'button',
-          tabIndex: 0,
-          'aria-label': v.lineButton(line.name === '' ? t.common.unnamedLine : line.name),
-          onClick: () => onLine(line.key),
-          onKeyDown: (event: KeyboardEvent<SVGRectElement>) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onLine(line.key);
-            }
-          },
-        };
+      : svgButton(v.lineButton(line.name || t.common.unnamedLine), () => onLine(line.key));
   return (
     <rect
       className="receipt-viewer__line"
@@ -200,17 +192,12 @@ interface ViewerPictureProps {
   altText: string;
   originalUrl: string | null;
   processedUrl: string | null;
-  /** The processed picture of the photo, for the outline on the original. */
   ready: ViewerProcessed | null;
   joined: readonly JoinedStripView[];
   lineRects: readonly LineRects[];
   onLine: ((key: string) => void) | undefined;
 }
 
-/**
- * The picture of the view in an SVG, with the line outlines over it and, with a mouse, the
- * magnifying glass (which shows a whole read line when over one).
- */
 export function ViewerPicture({
   mode,
   vb,
@@ -267,7 +254,6 @@ interface ModeButtonsProps {
   onMode: (mode: ViewerMode) => void;
 }
 
-/** Original, processed (or as sent) and joined, as the shared segmented row. */
 export function ModeButtons({ mode, hasOriginal, hasJoined, sent, onMode }: ModeButtonsProps) {
   const options: ViewerMode[] = [
     ...(hasOriginal ? (['original'] as const) : []),
@@ -311,7 +297,6 @@ export function ZoomButtons({ zoom, fit }: { zoom: (factor: number) => void; fit
   );
 }
 
-/** Previous, the counter, and next. */
 export function PhotoNav({
   index,
   total,
@@ -346,7 +331,6 @@ export function PhotoNav({
   );
 }
 
-/** The notes over the picture: the outline, the photo as sent, the steps, and the line buttons. */
 export function ViewerNotes({
   mode,
   sent,

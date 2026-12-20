@@ -42,11 +42,8 @@ import {
  * preparation is used: crop the sides to the paper box, scale, contrast.
  */
 
-/** Width of the straightened paper. A row of about 40 characters: capitals about 30 px high. */
 const STRAIGHT_PAPER_WIDTH = 900;
-/** Default band height of the local row slope. */
 const DEFAULT_BAND = 360;
-/** Default threshold after the blur. */
 const DEFAULT_THRESHOLD = 170;
 
 /** One way to prepare a photo for a reading. */
@@ -55,12 +52,7 @@ export type ReceiptReadingOptions = Pick<
   'paperWidth' | 'inkBlue' | 'band' | 'threshold' | 'contrast'
 >;
 
-/**
- * Thresholded preparations of a photo, straightened and black on white. The app's reader does not
- * use them (it reads `PADDLE_READING`). They stay as named inputs of the eval package
- * (`straight1..3` of `ocr-bakeoff`), and the first is the default of `prepareReceiptReadings` and
- * `prepareReceiptView`.
- */
+/** Thresholded preparations of a photo, straightened and black on white. */
 export const RECEIPT_READINGS: readonly ReceiptReadingOptions[] = [
   { band: 360, inkBlue: null },
   { band: 240, inkBlue: 0.08 },
@@ -68,14 +60,11 @@ export const RECEIPT_READINGS: readonly ReceiptReadingOptions[] = [
 ];
 
 /**
- * The preparation for the PaddleOCR reader of the device (D33, 02 Architecture 13): the paper
- * made straight and the rows level as in `RECEIPT_READINGS`, but grey, with no hard threshold. The
- * threshold breaks the dot print at the paper's left edge and on curled paper, and this reader
- * was trained on grey photos. Measured in the eval package (`ocr-bakeoff`).
+ * The preparation for the PaddleOCR reader of the device (D33, 02 Architecture 13): the paper made
+ * straight and the rows level as in `RECEIPT_READINGS`, but grey, with no hard threshold.
  */
 export const PADDLE_READING: ReceiptReadingOptions = { band: 360, inkBlue: null, threshold: null };
 
-/** The earlier preparation: crop the sides to the paper box, even the light, scale. */
 function legacy(
   rgba: ArrayLike<number>,
   width: number,
@@ -110,7 +99,6 @@ function edgeBox(edges: PaperEdges, width: number): PixelBox {
   };
 }
 
-/** One straightened picture from the balanced grey and the edges. */
 function straighten(
   grey: GreyImage,
   edges: PaperEdges,
@@ -132,17 +120,11 @@ function straighten(
 
 /** The result of `prepareReceiptReadings`. */
 export interface PreparedReceiptReadings {
-  /** One picture for each reading asked for, in the same order. */
   readonly images: readonly GreyImage[];
-  /** The paper edges, or null when no paper was found (then the earlier preparation is used). */
   readonly edges: PaperEdges | null;
 }
 
-/**
- * Pictures of one photo for several readings (`RECEIPT_READINGS` or a part of it). The paper
- * is found once, and the grey made once per pen setting. Give each picture to the OCR engine,
- * each result to `readReceiptLayout`, and the pages to `fuseReadings`.
- */
+/** Pictures of one photo for several readings (`RECEIPT_READINGS` or a part of it). */
 export function prepareReceiptReadings(
   rgba: ArrayLike<number>,
   width: number,
@@ -183,12 +165,7 @@ export function prepareReceiptReadings(
   return { images, edges };
 }
 
-/**
- * The picture for the reader from the RGBA pixels of an upright photo. By default the paper is
- * made straight and the print black on white (see the top of this file); with `straighten:
- * false`, or when no paper edges are found, the earlier preparation: the sides cropped to the
- * paper, the light evened out, the contrast stretched, scaled to `paperWidth`.
- */
+/** The picture for the reader from the RGBA pixels of an upright photo. */
 export function prepareReceiptImage(
   rgba: ArrayLike<number>,
   width: number,
@@ -232,12 +209,7 @@ export function paperOutline(edges: PaperEdges): readonly OutlinePoint[] {
   ];
 }
 
-/**
- * The steps that made a prepared picture, in order, as codes a viewer can name. With the paper
- * found: `grey_balanced`, `pen_removed` (with `inkBlue`), `paper_straightened`, `contrast`
- * (unless off), `rows_levelled`, `threshold` (unless null). With no paper edge found (the earlier
- * preparation): `grey`, `paper_cropped`, `shade_evened`, `contrast`, `scaled`.
- */
+/** The steps that made a prepared picture, in order, as codes a viewer can name. */
 export function preparationSteps(
   reading: ReceiptReadingOptions,
   straightened: boolean,
@@ -256,18 +228,14 @@ export function preparationSteps(
 
 /** A prepared picture with what a viewer shows beside it. */
 export interface ReceiptPreparationView {
-  /** The picture the reader gets for this preparation. */
   readonly image: GreyImage;
-  /** Where the paper was found on the photo, or null when it was not (earlier preparation). */
   readonly outline: readonly OutlinePoint[] | null;
-  /** The steps, as `preparationSteps` names them. */
   readonly steps: readonly string[];
 }
 
 /**
- * The picture the device reader would read for one photo and one preparation, without reading
- * it: for a viewer of the prepared photo, before a scan or for a photo that goes to the server
- * reader. The same steps as `prepareReceiptReadings`.
+ * The picture the device reader would read for one photo and one preparation, without reading it:
+ * for a viewer of the prepared photo, before a scan or for a photo that goes to the server reader.
  */
 export function prepareReceiptView(
   rgba: ArrayLike<number>,

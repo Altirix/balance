@@ -1,14 +1,5 @@
 /*
- * The sweep of the receipt camera (02 Architecture 13.3, 04 Algorithms 3.15). Pure. The member
- * taps Start and moves the phone down the receipt without stopping; every look is scored, and the
- * sharpest look of each short stretch of travel is kept. At the end the fewest kept frames that
- * cover the receipt with some overlap are chosen, sharp ones first, and go to the reader like
- * photos.
- *
- * The travel is followed from look to look on the row profiles (travel.ts). When a look cannot be
- * matched to the one before (a fast move, a hand over the paper), the travel is unsure: the sweep
- * keeps going and keeps one frame every so often instead, so the reader still sees every part and
- * the merge places those frames by their lines.
+ * The sweep of the receipt camera (02 Architecture 13.3, 04 Algorithms 3.15).
  */
 
 import type { FrameAnalysis } from './analyze';
@@ -20,20 +11,16 @@ import { copyProfile, trackTravel, type RowProfile } from './travel';
 export interface SweepFrame {
   readonly id: number;
   readonly time: number;
-  /** Travel down the receipt in picture heights since the start, or null when not sure. */
   readonly travel: number | null;
   readonly sharpness: number;
-  /** How well the paper is framed: 1 well, a half with a framing issue, 0 no paper. */
   readonly coverage: number;
 }
 
 export interface SweepLook {
   readonly time: number;
   readonly paper: boolean;
-  /** True when the framing has no issue (light, glare, distance, tilt). */
   readonly framed: boolean;
   readonly sharpness: number | null;
-  /** Picture heights moved down since the last look, or null when the move is not known. */
   readonly step: number | null;
 }
 
@@ -42,27 +29,20 @@ export type SweepEnd = 'paper_gone' | 'still';
 
 export interface SweepState {
   readonly started: number | null;
-  /** Travel since the start, in picture heights (only the sure steps add up). */
   readonly travel: number;
-  /** The farthest travel reached. */
   readonly reach: number;
   readonly kept: readonly SweepFrame[];
-  /** Frames looked at and frames released (kept for a while, then replaced or over the cap). */
   readonly looks: number;
   readonly dropped: number;
-  /** Recent looks: time, travel, sharpness (for pace, fps and the end). */
   readonly recent: readonly { time: number; travel: number; sharpness: number | null }[];
   readonly paperSeen: number | null;
   readonly stillSince: number | null;
-  /** True while the last look could not be matched to the one before. */
   readonly lost: boolean;
   readonly sharpMin: number | null;
   readonly sharpMax: number | null;
   readonly nextId: number;
-  /** The first kept frame and the newest one: both stay, so the ends are always shown. */
   readonly firstId: number | null;
   readonly tailId: number | null;
-  /** For `stepSweepLook`: the last profile and shift in rows. */
   readonly profile: RowProfile | null;
   readonly shift: number | null;
 }
@@ -90,28 +70,18 @@ export const initialSweepState: SweepState = {
 export interface SweepStep {
   readonly state: SweepState;
   readonly id: number;
-  /** True: keep this look's frame (as a compressed still), under `id`. */
   readonly keep: boolean;
-  /** Ids of kept frames to release now. */
   readonly release: readonly number[];
   readonly pace: SweepPace;
-  /** Speed in picture heights per second over the last second, or null. */
   readonly speed: number | null;
-  /** Looks per second over the last two seconds, or null with too few. */
   readonly fps: number | null;
-  /** Set when the sweep should end by itself. */
   readonly end: SweepEnd | null;
 }
 
-/** The quality of a frame for the choice: sharpness, less when the framing is not right. */
 function quality(f: SweepFrame): number {
   return f.sharpness * f.coverage;
 }
 
-/**
- * The band of a frame: a stretch of travel, or a stretch of time when the travel is not sure.
- * The first frame and the newest one have a band of their own, so the ends are always kept.
- */
 function bandOf(f: SweepFrame, config: CaptureConfig, firstId: number, tailId: number): string {
   if (f.id === firstId) return 'first';
   if (f.id === tailId) return 'tail';
@@ -120,10 +90,6 @@ function bandOf(f: SweepFrame, config: CaptureConfig, firstId: number, tailId: n
     : `d${Math.floor(f.travel / config.sweepBand)}`;
 }
 
-/**
- * The kept frame whose loss leaves the smallest gap: in travel for sure frames, in time (as
- * travel bands) for unsure ones. The first and the last kept frames stay.
- */
 function leastNeeded(
   kept: readonly SweepFrame[],
   config: CaptureConfig,
@@ -163,7 +129,6 @@ function leastNeeded(
 
 type RecentLook = SweepState['recent'][number];
 
-/** Speed down the receipt (strips a second, over the last second) and looks a second. */
 function sweepRates(
   recent: readonly RecentLook[],
   lastSecond: readonly RecentLook[],
@@ -179,7 +144,6 @@ function sweepRates(
   };
 }
 
-/** Too fast, or too many blurred looks against the sweep's own sharp end: slower. */
 function sweepPace(
   recent: readonly RecentLook[],
   lastSecond: readonly RecentLook[],
@@ -196,10 +160,6 @@ function sweepPace(
   return fast || blurShare > config.sweepBlurShare ? 'slower' : 'ok';
 }
 
-/**
- * The newest frame so far gives up its own band: it stays only as the best of its stretch.
- * Returns the frame that goes, or null.
- */
 function tailLoser(
   kept: readonly SweepFrame[],
   tailId: number | null,
@@ -214,7 +174,6 @@ function tailLoser(
   return quality(tail) > quality(rival) ? rival : tail;
 }
 
-/** Keeps the frame of this look as the best of its band; returns the frames kept and let go. */
 function keepFrame(
   state: SweepState,
   frame: SweepFrame,
@@ -238,7 +197,6 @@ function keepFrame(
   return { kept, release };
 }
 
-/** The end: the paper gone, or the phone still, after some way down. */
 function sweepEnd(
   keptAny: boolean,
   paperSeen: number | null,
@@ -256,7 +214,6 @@ function sweepEnd(
   return null;
 }
 
-/** The lowest and highest sharpness of the sweep with this look's. */
 function sharpRange(
   state: SweepState,
   sharp: number | null,
@@ -363,8 +320,7 @@ export function stepSweepLook(
 /**
  * The frames to read, out of the candidates of a sweep: the fewest that cover the travel from the
  * top to the bottom with about `sweepOverlap` in common between neighbours, sharp ones first, and
- * every frame whose travel is not sure (the merge places those by their lines). At most `max`, in
- * the order they were taken. The travel may go back and forth: only where it reached counts.
+ * every frame whose travel is not sure (the merge places those by their lines).
  */
 export function chooseSweepFrames(
   candidates: readonly SweepFrame[],
@@ -386,17 +342,12 @@ export function chooseSweepFrames(
   return out.sort((a, b) => a.time - b.time);
 }
 
-/** The sharp enough frame of a list farthest down (or, for the top, nearest the top). */
 function pickSharp(list: readonly SweepFrame[], far: boolean, config: CaptureConfig): SweepFrame {
   const best = Math.max(...list.map(quality));
   const good = list.filter((f) => quality(f) >= best * config.sweepSharpKeep);
   return (far ? good[good.length - 1] : good[0])!;
 }
 
-/**
- * The fewest frames of sure travel (sorted by travel) from the top to the bottom, with about
- * `sweepOverlap` in common between neighbours.
- */
 function coverTravel(sure: readonly SweepFrame[], config: CaptureConfig): SweepFrame[] {
   const top = sure[0]!.travel!;
   const bottom = sure[sure.length - 1]!.travel!;
@@ -414,7 +365,6 @@ function coverTravel(sure: readonly SweepFrame[], config: CaptureConfig): SweepF
   return chosen;
 }
 
-/** The frame after the one at travel `from`. */
 function nextFrame(
   sure: readonly SweepFrame[],
   from: number,

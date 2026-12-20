@@ -5,13 +5,9 @@ import { assembleStitch, type Assembled, type StitchPieces } from './draft';
 import type { PhotoRead, ScanPhoto } from './photos';
 import { readPhoto, type DeviceStage, type PageDeps, type PreparedPhoto } from './read-page';
 
-/*
- * The reading on this device: the photos of one receipt (one photo, several photos, or the parts
- * of a PDF) to one draft. Each photo that has no read yet is prepared, then read once the reader
- * files are on the device, then the reads are joined (`assembleStitch`). A photo that cannot be
- * read is reported and skipped; a reader that cannot run here ends the run. Nothing here makes a
- * request but the first download of the reader files from the app's own origin.
- */
+// The reading on this device: each photo that has no read yet is prepared, read once the reader
+// files are on the device, then the reads are joined. A photo that cannot be read is skipped; a
+// reader that cannot run here ends the run.
 
 export type StitchOutcome = Assembled | { kind: 'cancelled' };
 
@@ -19,19 +15,14 @@ export interface StitchInput {
   photos: readonly Pick<ScanPhoto, 'id' | 'file' | 'read'>[];
   currency: string;
   signal: AbortSignal;
-  /** Where the run is: the stage, a share from 0 to 1 when known, and which photo. */
   onStage: (
     stage: DeviceStage,
     share: number | null,
     photo: { index: number; count: number },
   ) => void;
-  /** Called as each photo is read, so a cancel keeps what was done. */
   onRead?: (id: string, read: PhotoRead) => void;
-  /** Asks for the picture the reader read of each photo, for a viewer. In memory only. */
   onPrepared?: (id: string, prepared: PreparedPhoto) => void;
-  /** Parts that follow one another with no overlap: the pages and strips of a PDF. */
   pieces?: StitchPieces;
-  /** The scan of one picked photo: no merge to tell (see `assembleStitch`). */
   single?: boolean;
 }
 
@@ -45,7 +36,6 @@ const CANCELLED: StitchOutcome = { kind: 'cancelled' };
 
 const isOnline = (deps: StitchDeps): boolean => (deps.online ?? (() => navigator.onLine))();
 
-/** The engine of this device, or the failure when it cannot run or its module did not load. */
 async function engineOf(
   signal: AbortSignal,
   deps: StitchDeps,
@@ -59,10 +49,7 @@ async function engineOf(
   }
 }
 
-/**
- * Makes sure the reader files are on the device (downloaded now when they are not). Null when
- * they are, `cancelled`, or the failure to show. Never throws.
- */
+/** Null when the files are on the device (downloaded now when they are not). Never throws. */
 async function readerReady(
   signal: AbortSignal,
   deps: StitchDeps,
@@ -89,10 +76,6 @@ async function readerReady(
   return signal.aborted ? 'cancelled' : null;
 }
 
-/**
- * Reads the photos that have no read yet, one at a time, then assembles the draft. Never throws.
- * The caller aborts the signal to cancel.
- */
 export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Promise<StitchOutcome> {
   const { signal, photos } = input;
   const reads = new Map<string, PhotoRead>();
@@ -136,7 +119,7 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
   }
 }
 
-/** The scan of one picked photo: a stitch of one photo, with no merge to tell. */
+/** The scan of one picked photo: no merge to tell. */
 export function runOnePhoto(
   input: Pick<StitchInput, 'currency' | 'signal'> & {
     file: File;

@@ -2,13 +2,9 @@ import { newId } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
 import { type ItemLineDraft, type ItemsDraft, parseAmountText } from '../expenses/split';
 
-/*
- * Lines of a reading that are the same item (Scan into Items): the same name and price printed on
- * several places of a receipt become one line, "Tea ×3", that keeps each place as a part. A part
- * split off stays apart and is never combined again; "Combine with…" joins lines by hand.
- */
+// The same name and price printed on several places of a receipt become one line, "Tea ×3",
+// that keeps each place as a part. A part split off stays apart and is never combined again.
 
-/** The price of a line in minor units, or null when it does not read. */
 function priceOf(line: ItemLineDraft, currency: string): number | null {
   const parsed = parseAmountText(line.price, currency, { allowNegative: true });
   return parsed.ok ? parsed.amount : null;
@@ -17,12 +13,10 @@ function priceOf(line: ItemLineDraft, currency: string): number | null {
 const priceText = (amount: number, currency: string) =>
   `${amount < 0 ? '-' : ''}${amountToInputText(amount, currency)}`;
 
-/** The places of a line: its parts when combined, else the line itself. */
 export function partsOf(line: ItemLineDraft): ItemLineDraft[] {
   return line.parts ?? [line];
 }
 
-/** A place as a part of a combined line: no longer apart, and no weights of its own. */
 function asPart(line: ItemLineDraft): ItemLineDraft {
   const part = { ...line };
   delete part.weights;
@@ -30,11 +24,7 @@ function asPart(line: ItemLineDraft): ItemLineDraft {
   return part;
 }
 
-/**
- * One line made of `parts`, named after the first: the prices, quantities and coupons add up and
- * the first place is the one a save keeps. The people on it stay; their weights go, since the
- * quantity changed.
- */
+/** One line named after the first part: prices, quantities and coupons add up; weights go. */
 function joined(
   parts: ItemLineDraft[],
   assignees: string[],
@@ -59,10 +49,7 @@ function joined(
   };
 }
 
-/**
- * The line `line` with these places, keeping its ID and people: the places of a combined line
- * after a change, a single line when one is left, or null when none is.
- */
+/** `line` with these places, keeping its ID and people; a single line when one is left. */
 export function withParts(
   line: ItemLineDraft,
   parts: ItemLineDraft[],
@@ -73,7 +60,6 @@ export function withParts(
   return made === null || parts.length === 1 ? made : { ...made, id: line.id };
 }
 
-/** What makes two lines the same item, or null for a line that is never combined on its own. */
 function sameItemKey(line: ItemLineDraft, currency: string): string | null {
   const price = priceOf(line, currency);
   const name = line.name.trim().toLocaleLowerCase();
@@ -82,7 +68,6 @@ function sameItemKey(line: ItemLineDraft, currency: string): string | null {
   return JSON.stringify([name, price, line.taxCode ?? '', line.coupon ?? 0]);
 }
 
-/** Combines the lines that are the same item, in place of the first of them. */
 export function combineSameItems(items: ItemsDraft, currency: string): ItemsDraft {
   const groups = new Map<string, ItemLineDraft[]>();
   for (const line of items.lines) {
@@ -97,10 +82,7 @@ export function combineSameItems(items: ItemsDraft, currency: string): ItemsDraf
   return { ...items, lines };
 }
 
-/**
- * Takes the part `partId` off the combined line `lineId` ("Not a Tea"): it follows the line, apart
- * for good, and both keep the people of the combined line.
- */
+/** "Not a Tea": the part follows the line, apart for good; both keep the people. */
 export function splitOff(
   items: ItemsDraft,
   lineId: string,
@@ -120,7 +102,6 @@ export function splitOff(
   return { ...items, lines };
 }
 
-/** Takes every part off the combined line ("Split all"), each apart for good. */
 export function splitAll(items: ItemsDraft, lineId: string): ItemsDraft {
   const lines = items.lines.flatMap((line) =>
     line.id === lineId && line.parts !== undefined
@@ -130,11 +111,7 @@ export function splitAll(items: ItemsDraft, lineId: string): ItemsDraft {
   return { ...items, lines };
 }
 
-/**
- * Joins the line `otherId` into the line `lineId` by hand ("Combine with…"), for the same item
- * read under another name or price. The joined line takes the place and name of `lineId` and the
- * people of both.
- */
+/** "Combine with…": the joined line takes the place and name of `lineId`, the people of both. */
 export function combineWith(
   items: ItemsDraft,
   lineId: string,

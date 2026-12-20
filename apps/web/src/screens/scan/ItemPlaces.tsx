@@ -8,16 +8,12 @@ import { t } from '../../i18n';
 import { PLACES_CONTEXT } from '../../features/receipt-pictures/peek';
 import { PlaceSwipe } from '../expenses/PlaceSwipe';
 
-/**
- * Where a line was read (board ScanItemsCombine): its places in a PlaceSwipe, and for a line made
- * of several places the chips "× Not a X" (takes the place shown off) and "Split all N".
- */
+/** Board ScanItemsCombine: "× Not a X" takes the place shown off; "Split all N". */
 export function ItemPlaces(props: {
   line: ItemLineDraft;
   peekOf: (place: ItemLineDraft, context?: number) => ReactNode;
   onSplitOff: (place: ItemLineDraft) => void;
   onSplitAll: () => void;
-  /** Desktop: the place shown is kept by the screen, for the photo pane. */
   desk?: { at: number; onAt: (index: number) => void };
 }) {
   const s = t.scan.scanned.places;
@@ -53,10 +49,7 @@ export function ItemPlaces(props: {
   );
 }
 
-/**
- * "Combine with…" in the item's Details (board ScanItemsCombine): opens the other lines, each a
- * row with + that joins it into this one, for the same item read under another name or price.
- */
+/** "Combine with…": a + joins another line into this one, for one item read differently. */
 export function CombineRows(props: {
   line: ItemLineDraft;
   lines: readonly ItemLineDraft[];

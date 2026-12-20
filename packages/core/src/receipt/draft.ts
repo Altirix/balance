@@ -40,67 +40,47 @@ export interface ReceiptScanItem {
   readonly name: string;
   readonly quantity?: number | null;
   readonly line_minor: number;
-  /** Tax code printed on the line. Cleaned with `normalizeTaxCode`; unknown codes are dropped. */
   readonly tax_code?: string | null;
-  /** Coupons printed under the line, positive. The line then costs `line_minor - coupon_minor`. */
   readonly coupon_minor?: number | null;
 }
 
 /** One printed tax summary row (`ScanDraftTaxGroup` fits). */
 export interface ReceiptScanTaxGroup {
   readonly code: string;
-  /** Percent text such as `20` or `8.875`. */
   readonly rate?: string | null;
   readonly net_minor?: number | null;
   readonly tax_minor?: number | null;
 }
 
-/**
- * Input of `receiptDraftFromScan`: plain values, so core needs no scan schema. The scan draft of
- * the API (`ScanDraft` in packages/schema) fits this shape: its items carry `name`, `quantity`,
- * `line_minor`, and the receipt carries `tax_minor`, `tip_minor`, `discount_minor` (a positive
- * reduction), and `total_minor` (null when unread). Absent amounts are 0.
- */
+/** Input of `receiptDraftFromScan`: plain values, so core needs no scan schema. */
 export interface ReceiptScanInput {
   readonly currency: string;
   readonly items: readonly ReceiptScanItem[];
   readonly tax_minor?: number | null;
-  /** True when the item prices already contain the tax: the tax is shown, not added (section 3.2). */
   readonly tax_included?: boolean | null;
   readonly service_minor?: number | null;
   readonly tip_minor?: number | null;
-  /** Receipt-level discount as a positive reduction. */
   readonly discount_minor?: number | null;
-  /** Total printed on the receipt, or null when unknown. */
   readonly total_minor?: number | null;
-  /** The printed tax summary, one row for each code. */
   readonly tax_groups?: readonly ReceiptScanTaxGroup[] | null;
   readonly item_count?: number | null;
-  /** Printed savings, positive. */
   readonly savings_minor?: number | null;
 }
 
 /** One tax group of a draft: the tax that the lines with `code` carry (04 section 3.11). */
 export interface ReceiptTaxGroup {
   readonly code: string;
-  /** Percent text, for display. Null when not printed. */
   readonly rate: string | null;
-  /** Tax of the group in minor units: printed, or rate times the lines. */
   readonly amount: number;
 }
 
 export interface ReceiptLine {
   readonly item_id: ItemId;
-  /** Line name after white space clean up. May be empty: the expense then uses `unnamedItem`. */
   readonly name: string;
-  /** Display only. Null when unknown. */
   readonly quantity: number | null;
-  /** Price of the whole line in minor units, after its coupons. Negative is a discount line. */
   readonly price: number;
   readonly assignees: readonly { readonly member_id: MemberId; readonly weight: number }[];
-  /** Tax code of a tax group of the draft, or null or absent for an untyped line. */
   readonly tax_code?: string | null;
-  /** Coupons taken off the line, positive, for display. Absent or 0 when none. */
   readonly coupon?: number;
 }
 
@@ -108,7 +88,6 @@ export interface ReceiptLine {
 export interface ReceiptDraft {
   readonly currency: string;
   readonly lines: readonly ReceiptLine[];
-  /** Receipt-level discount, 0 or more. */
   readonly discount: number;
   readonly tax: number;
   readonly tax_included: boolean;
@@ -119,30 +98,15 @@ export interface ReceiptDraft {
    */
   readonly service_split?: ServiceSplit | null;
   readonly tip: number;
-  /** Total printed on the receipt, or null when unknown. */
   readonly statedTotal: number | null;
-  /**
-   * Tax groups (04 section 3.11). Absent or empty: all tax is untyped, as before. Each code
-   * appears once, every line code names a group, and the amounts sum to at most `tax`.
-   */
   readonly tax_groups?: readonly ReceiptTaxGroup[];
-  /** Printed item count, for the review. */
   readonly printedItemCount?: number | null;
-  /** Printed savings, for the review. */
   readonly printedSavings?: number | null;
 }
 
 /** Options of `receiptDraftFromScan`. */
 export interface ReceiptDraftOptions {
-  /** Makes a new item ID (UUIDv7). Core has no random, so the caller passes `newId`. */
   readonly newItemId: () => string;
-  /**
-   * What to do with negative lines. `discount` (default): add them to the receipt discount, so
-   * they are spread in proportion to the item subtotals and need no member. `lines`: keep them as
-   * discount lines that members assign like items. `coupons`: put each negative line on the line
-   * just before it as a coupon when they fit (`attachCoupon`), so whoever takes the item gets its
-   * coupon; the others go to the receipt discount.
-   */
   readonly negativeLines?: 'discount' | 'lines' | 'coupons';
 }
 
@@ -159,7 +123,6 @@ function quantityOf(value: number | null | undefined): number | null {
   return Number.isSafeInteger(value) && value >= 1 && value <= MAX_ITEM_QUANTITY ? value : null;
 }
 
-/** Clean line name: NFC, one space for each run of white space, at most the label length. */
 function nameOf(text: string): string {
   return [...normalizeLabel(text)].slice(0, MAX_ITEM_LABEL_LENGTH).join('').trim();
 }
@@ -173,17 +136,7 @@ interface DraftLine {
   readonly tax_code?: string | null | undefined;
 }
 
-/**
- * Builds a receipt draft from a scan. Every line gets a new stable item ID and no member.
- * Throws ReceiptError for an unknown currency, an invalid amount, no lines, or too many lines.
- * Tax data (04 section 3.11): codes are cleaned; the printed summary gives the groups; when
- * `tax_included` is null or missing, the sums tell (`inferTaxMode`), else the flag wins; a line with no
- * readable code may get one from the summary (`inferTaxCodes`); a group amount is the printed
- * tax, else rate times its lines. Then the tax is the sum of the groups when that is larger or
- * when every line has a code. Codes that name no group are dropped, and a group whose lines do
- * not sum above 0 is dropped with its codes, so its tax becomes untyped. The draft is always
- * valid for the tax rules of the fold.
- */
+/** Builds a receipt draft from a scan. Every line gets a new stable item ID and no member. */
 export function receiptDraftFromScan(
   scan: ReceiptScanInput,
   options: ReceiptDraftOptions,
@@ -263,10 +216,6 @@ function lineNet(l: DraftLine): number {
   return l.line_minor - (l.coupon_minor ?? 0);
 }
 
-/**
- * The lines of a scan with a new item ID each, and the receipt discount. Negative lines go to the
- * discount, stay lines, or become coupons of the line above (`negativeLines`).
- */
 function draftLines(
   scan: ReceiptScanInput,
   options: ReceiptDraftOptions,
@@ -306,14 +255,12 @@ function draftLines(
   return { raw, discount };
 }
 
-/** A printed tax group with its code and rate cleaned. */
 interface PrintedGroup extends PrintedTaxGroup {
   readonly rate: string | null;
   readonly net_minor: number | null;
   readonly tax_minor: number | null;
 }
 
-/** Printed groups: clean codes and rates, each code once, at most `MAX_RECEIPT_TAX_GROUPS`. */
 function printedGroupsOf(scan: ReceiptScanInput): PrintedGroup[] {
   const printed: PrintedGroup[] = [];
   for (const g of scan.tax_groups ?? []) {
@@ -332,10 +279,6 @@ function printedGroupsOf(scan: ReceiptScanInput): PrintedGroup[] {
   return printed;
 }
 
-/**
- * Group amounts and the tax. Groups with no value in their lines are dropped (their tax becomes
- * untyped). The tax is the sum of the groups when that is larger or when every line has a code.
- */
 function taxGroupsOf(
   printedGroups: readonly PrintedGroup[],
   raw: readonly DraftLine[],
@@ -361,7 +304,6 @@ function taxGroupsOf(
   return { groups: used, tax };
 }
 
-/** The printed item count and savings, for the review. */
 function printedCounts(scan: ReceiptScanInput): {
   printedItemCount?: number;
   printedSavings?: number;
@@ -490,10 +432,8 @@ export interface ReceiptExpenseOptions {
   readonly title: string;
   readonly expenseDate: string;
   readonly categoryId: CategoryId;
-  /** One payer for the whole total, or payer lines in minor units that sum to it. */
   readonly payers: MemberId | readonly { readonly member_id: MemberId; readonly amount: number }[];
   readonly baseCurrency: string;
-  /** Required when the receipt currency is not the base currency. */
   readonly rate?: {
     readonly rate: string;
     readonly source: RateSource;
@@ -505,13 +445,8 @@ export interface ReceiptExpenseOptions {
 }
 
 /**
- * Builds the full `expense.created` payload of a receipt. The amount is the sum of the
- * lines, so the shares always sum to it exactly. A draft with an unassigned line gives an open
- * receipt (I21): stored and shared for tap-to-assign, but its shares are the payer lines, so it
- * does not count until every line has a member. A foreign currency receipt converts once for the
- * total; payer and share base amounts are allocated from it (04 section 4.3).
- * Throws ReceiptError: `RECEIPT_TOTAL_MISMATCH` (resolve it first), `RECEIPT_PAYERS_INVALID`,
- * `RECEIPT_RATE_MISSING`, or `RECEIPT_INVALID` (with the first broken rule in the message).
+ * Builds the full `expense.created` payload of a receipt. The amount is the sum of the lines, so
+ * the shares always sum to it exactly.
  */
 export function buildReceiptExpense(
   draft: ReceiptDraft,
@@ -557,7 +492,6 @@ export function buildReceiptExpense(
   return validExpense(candidate, options.baseCurrency);
 }
 
-/** The payer lines of a receipt: one payer of the whole amount, or the given lines. */
 function payerLinesOf(
   payersOption: ReceiptExpenseOptions['payers'],
   amount: number,
@@ -573,7 +507,6 @@ function payerLinesOf(
   return payerLines;
 }
 
-/** The base amount and the payers in the base currency (04 section 4.3). */
 function convertReceipt(
   amount: number,
   currency: string,
@@ -600,7 +533,6 @@ function convertReceipt(
   }
 }
 
-/** The shares of the item split. */
 function receiptShares(
   amount: number,
   base_amount: number,
@@ -615,7 +547,6 @@ function receiptShares(
   }
 }
 
-/** The items of the expense: the lines, then discount, tax, service and tip rows. */
 function expenseItems(draft: ReceiptDraft, options: ReceiptExpenseOptions): Item[] {
   const { labels } = options;
   const row = (kind: Item['kind'], label: string, value: number): Item => ({
@@ -644,7 +575,6 @@ function expenseItems(draft: ReceiptDraft, options: ReceiptExpenseOptions): Item
   ];
 }
 
-/** The payload checked against its schema and the expense rules; throws the first problem. */
 function validExpense(candidate: unknown, baseCurrency: string): ExpenseCreatedPayload {
   const parsed = ExpenseCreatedPayload.safeParse(candidate);
   if (!parsed.success) {

@@ -1,14 +1,5 @@
 /*
  * The guidance and the shutter of the receipt camera in its photo mode (02 Architecture 13.3).
- * Pure: a look in, a message code and "take the photo now" out. The time comes in as an argument.
- *
- * First photo: the tolerant trigger (trigger.ts) takes it when the paper is in view and the looks
- * are good enough against the session's own baselines, or, after a short while on paper, the
- * sharpest recent look. Next photos: the member moves down the receipt; the travel since the last
- * photo is measured on the row profiles, and the next photo is taken as soon as about a third of
- * the last one is still in view and a look is good enough, with no wait for stillness. With too
- * little in common the member is asked to go back up; after a while one photo is taken anyway and
- * placed by its lines. The end of a receipt cannot be told reliably, so the member taps Done.
  */
 
 import type { FrameAnalysis } from './analyze';
@@ -25,37 +16,25 @@ import {
 
 /** What the guidance asks of the member, most urgent first. */
 export type GuidanceCode =
-  /** No paper in the picture. */
   | 'find'
   | 'dark'
   | 'glare'
-  /** Something covers the paper. */
   | 'covered'
   | 'closer'
   | 'back'
-  /** The phone is tilted: hold it flat over the receipt. */
   | 'flat'
-  /** The paper is turned in the picture. */
   | 'turn'
   | 'still'
   | 'blurred'
-  /** All is good: the photo is about to be taken. */
   | 'hold'
-  /** Move down the receipt. */
   | 'pan'
-  /** The overlap with the last photo is lost: go back up a little. */
   | 'lost'
-  /** The most photos are taken: tap Done. */
   | 'full';
 
 export interface CaptureState {
-  /** Photos taken so far. */
   readonly taken: number;
-  /** The row profile of the last photo, or null before the first. */
   readonly anchor: RowProfile | null;
-  /** The last measured travel from the last photo, in rows, or null when not known. */
   readonly travel: number | null;
-  /** The tolerant trigger (trigger.ts). */
   readonly trigger: TriggerState;
 }
 
@@ -68,27 +47,17 @@ export const initialCaptureState: CaptureState = {
 
 export interface CaptureOptions {
   readonly config: CaptureConfig;
-  /** Take photos by themselves. When false the step never asks for one; the shutter still works. */
   readonly auto: boolean;
-  /** Most photos. */
   readonly max: number;
-  /**
-   * `pan`: the normal way down a receipt. `retake`: one photo in place of another; it is taken
-   * when the picture is good and it has enough in common with the photo before it (if any).
-   */
   readonly mode?: 'pan' | 'retake';
 }
 
 export interface CaptureStep {
   readonly state: CaptureState;
   readonly guidance: GuidanceCode;
-  /** True: take a photo now. */
   readonly capture: boolean;
-  /** The travel from the last photo, when measured. */
   readonly travel: TravelMatch | null;
-  /** Share of the way down to the next photo (0 to 1), or null before the first photo. */
   readonly progress: number | null;
-  /** The trigger: which frame, the progress to the automatic photo, and its numbers. */
   readonly trigger: TriggerStep;
 }
 
@@ -106,7 +75,6 @@ export function framingIssue(look: FrameAnalysis, config: CaptureConfig): Guidan
   return null;
 }
 
-/** The guidance for what holds the trigger back. */
 function guidanceOf(
   wait: TriggerWait | null,
   framing: GuidanceCode | null,

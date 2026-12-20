@@ -5,28 +5,23 @@ import { DeskFrame, useDesk } from './ScanDesk';
 import type { ScanDesk } from '../expenses/scan-step';
 import type { ItemsOpen } from '../expenses/ItemsView';
 
-/** What is open in the items of the form: an item, a charge, or nothing (ItemsView). */
-type DeskOpen = ItemsOpen;
-
-/** The frame's desk and what is open, for the items given out in the form (ItemsView inline). */
 export interface FormDeskState {
   desk: ReturnType<typeof useDesk>;
-  open: DeskOpen;
-  setOpen: (open: DeskOpen) => void;
+  open: ItemsOpen;
+  setOpen: (open: ItemsOpen) => void;
 }
 
 const FormDeskContext = createContext<FormDeskState | null>(null);
 
-/** The scan's desk frame around this part of the form; null outside it (a phone). */
+/** Null outside the frame (a phone). */
 export function useFormDeskState(): FormDeskState | null {
   return useContext(FormDeskContext);
 }
 
 /**
- * New expense as the scan's last step on a wide window (board ScanItemsDeskAssign): the receipt
- * keeps its place on the left, the form takes the list's column with the items given out in its
- * Items tab, and the open item has the column on the right. A tap on a read line opens its item
- * (and `onLine` shows the Items tab). Elsewhere the form shows as it is.
+ * New expense as the scan's last step on a wide window (board ScanItemsDeskAssign): the receipt on
+ * the left, the form in the list's column. A tap on a read line opens its item (and `onLine`
+ * shows the Items tab).
  */
 export function ScanFormDesk(props: {
   desk: ScanDesk;
@@ -34,7 +29,7 @@ export function ScanFormDesk(props: {
   onLine: () => void;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState<DeskOpen>(null);
+  const [open, setOpen] = useState<ItemsOpen>(null);
   const openId = open !== null && 'line' in open ? open.line : null;
   const desk = useDesk(openId, true);
   const pane = props.desk.pane(props.lines) ?? null;

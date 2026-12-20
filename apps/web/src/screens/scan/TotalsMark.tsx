@@ -10,10 +10,7 @@ interface TotalsMarkProps {
   onSettle: () => void;
 }
 
-/**
- * Where the two readers disagree on the tax, tip or total: a mark ("Readers differ") that opens
- * both readings, with one tap to take either.
- */
+/** Where the readers disagree on the totals: a mark that opens both readings. */
 export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
   const r = t.scan.compare.review;
   const [open, setOpen] = useState(false);

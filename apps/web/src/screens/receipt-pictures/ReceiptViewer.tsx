@@ -29,29 +29,23 @@ import '../../styles/receipt-pictures.css';
 import '../../styles/zoom-view.css';
 
 /*
- * "What the reader sees" (02 Architecture 13.5): for each photo the original, the processed
- * picture the reader read (or, on the server path, the photo exactly as it will be sent), and all
- * processed strips joined in receipt order by the offsets of the merge (no blending). Pinch,
- * buttons, or keys zoom; a drag or the arrow keys pan. The lines the reader found are outlined
- * on the processed and joined views; a tap on one goes to that line in the list. With a mouse, a
- * magnifying glass follows the pointer (`Magnifier`). The frame is the attachments' zoom view: a
- * rounded panel over the dimmed page, controls centred below. Everything is drawn in an SVG with
- * attributes only, so the strict style policy holds.
+ * "What the reader sees" (02 Architecture 13.5): the original, the processed picture (on the
+ * server path, the photo as it will be sent), and the strips joined in receipt order. Drawn in an
+ * SVG with attributes only, so the strict style policy holds.
  */
 
 export type { ViewerLine };
 
 interface Props {
   photos: readonly ViewerPhoto[];
-  /** Where each strip sits in the joined view. Null: the strips are stacked in list order. */
+  /** Null: the strips are stacked in list order. */
   placements: readonly StripPlacement[] | null;
   lines: readonly ViewerLine[];
-  /** `server`: the processed view is the photo as it will be sent; there is no joined view. */
+  /** `server`: the processed view is the photo as it will be sent; no joined view. */
   kind: 'device' | 'server' | 'stored';
   initialMode?: ViewerMode;
-  /** The photo shown first. Default: the first. */
   initialIndex?: number;
-  /** A tap on a line: the screen goes to it. Absent: the lines are drawn but not buttons. */
+  /** Absent: the lines are drawn but not buttons. */
   onLine?: (key: string) => void;
   onClose: () => void;
 }
@@ -60,7 +54,6 @@ function initialModeOf(photo: ViewerPhoto | undefined): ViewerMode {
   return photo?.processed !== null || photo?.make !== undefined ? 'processed' : 'original';
 }
 
-/** The keys of the picture: zoom, pan, and the photo before or after. */
 function viewKeys(
   panZoom: PanZoom,
   stepPhotos: boolean,
@@ -150,7 +143,7 @@ export function ReceiptViewer({
 
   if (current === undefined) return null;
   const sent = kind === 'server';
-  // The lines the reader found. None on the server path: the server reads the photo itself.
+  // None on the server path: the server reads the photo itself.
   const lineRects = sent ? [] : lineRectsOf(mode, lines, index, ready, joined.strips);
   const altText = altTextOf(mode, index + 1, sent);
   const status = statusOf(mode, content, processed, current.original !== null, originalSize);

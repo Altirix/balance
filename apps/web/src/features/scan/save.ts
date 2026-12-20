@@ -6,60 +6,41 @@ import { addPhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 import { partsOf } from './combine';
 import type { KeepChoices, ScanHandOff } from './hand-off';
-import { cutStrip, joinStrips } from './keep-pictures-canvas';
+import { cutStrip, joinStrips } from './canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
 import type { ReviewState } from './review';
 
-/** One processed strip: the picture the reader read (in memory only). */
-interface SaveStrip {
-  image: Blob;
-  width: number;
-  height: number;
-}
-
-/** The processed strips of the device reading and where they sit. */
 export interface SavePictures {
-  /** By photo index of the list: the processed strip, or null. */
-  strips: readonly (SaveStrip | null)[];
+  strips: readonly ({ image: Blob; width: number; height: number } | null)[];
   placements: readonly StripPlacement[];
   totalsEnd: PagePoint | null;
 }
 
-/** What a save will keep with the expense, for the review to say before the save. */
 export interface KeepSummary {
-  /** Kept processed pictures. */
   strips: number;
   /** Pictures the whole kept part of the receipt needs. Above `strips` when some is left out. */
   needed: number;
-  /** Strips of the receipt that hold some of the kept part, every one counted. */
   allStrips: number;
-  /** Of `allStrips`, the strips that are on a kept picture. */
   keptStrips: number;
-  /** Kept original photos. */
   originals: number;
-  /** Original photos asked for but left out: with the receipt they pass the limit of one expense. */
+  /** Original photos asked for but left out: they pass the limit of one expense. */
   originalsLeft: number;
-  /** True when the kept pictures are cut to the items and totals. */
   cropped: boolean;
 }
 
-/** A kept processed picture, prepared, with the attachment ID the expense names. */
 interface KeptStrip {
   id: string;
   image: PreparedImage;
 }
 
-/** Seams of the picture work, for tests. */
 export interface SavePictureDeps {
   cut?: typeof cutStrip;
   join?: typeof joinStrips;
   prepare?: (file: Blob) => Promise<PreparedImage>;
 }
 
-/** Where each item line of a save was read, by its ID and index: one entry per place. */
 type PlacesOf = (itemId: string, index: number) => readonly (ItemPosition | null)[];
 
-/** The plan of the kept processed pictures, or null when none is kept. */
 function keepPlanOf(
   choices: KeepChoices,
   positions: readonly (ItemPosition | null)[],
@@ -100,12 +81,6 @@ function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: numbe
   };
 }
 
-/**
- * The payload with the positions of its lines and its receipt pictures. `placesOf` says where
- * each item line was read: one place, or one for each part of a combined line. A line with
- * several kept places stores all of them. Positions never change money: the payload is checked
- * again.
- */
 function withPictures(
   payload: ExpenseCreatedPayload,
   placesOf: PlacesOf,
@@ -141,7 +116,6 @@ function withPictures(
   return parsed.success ? parsed.data : payload;
 }
 
-/** The kept processed pictures, cut and prepared, one for each of the plan. Null when one cannot be made. */
 async function preparedStrips(
   plan: KeepPlan,
   pictures: SavePictures,
@@ -178,9 +152,8 @@ async function preparedStrips(
 }
 
 /**
- * Stores the kept photos on the saved expense: the processed pictures first, with the IDs the
- * expense names, in receipt order, then the originals. The expense is saved already, so a photo
- * that cannot be stored is left out. Returns how many were added.
+ * The processed pictures first, with the IDs the expense names, then the originals. The expense is
+ * saved already, so a photo that cannot be stored is left out. Returns how many were added.
  */
 async function addKeptPhotos(
   owner: Parameters<typeof addPhoto>[0],
@@ -211,29 +184,19 @@ async function addKeptPhotos(
   return added;
 }
 
-/** The photos of a scan in memory, for the save to keep. */
 export interface ScanPictures {
-  /** The processed strips of a device reading and where they sit. Null: none. */
   save: SavePictures | null;
-  /** The original photos, in list order. */
   originals: readonly Blob[];
 }
 
-/** What a save keeps: the payload naming the kept pictures, and the step that stores them. */
 export interface KeptPictures {
   payload: ExpenseCreatedPayload;
-  /** Stores the kept photos on the saved expense, after it is queued. */
   store: (
     owner: { groupId: string; memberId: string; expenseId: string },
     db?: BalanceDb,
   ) => Promise<void>;
 }
 
-/**
- * The pictures to keep: the processed strips (cut to the items and totals unless the member
- * keeps the whole receipt), and the originals when asked. Past the limit of one expense none is
- * kept and the expense is saved alone (the receipt card says so before the save).
- */
 async function keepPictures(
   payload: ExpenseCreatedPayload,
   input: {
@@ -271,7 +234,6 @@ async function keepPictures(
   };
 }
 
-/** Where the review read each form draft line: one place for each of its parts. */
 function formPositions(form: ScanHandOff, review: ReviewState) {
   const byKey = new Map(review.lines.map((l) => [l.key, l.position ?? null]));
   const byId = new Map(
@@ -283,7 +245,6 @@ function formPositions(form: ScanHandOff, review: ReviewState) {
   return { positions: [...byId.values()].flat(), placesOf: (id: string) => byId.get(id) ?? [] };
 }
 
-/** What the form's save keeps with the receipt card's switches (Scan into Items). */
 export function scanKeepSummary(
   form: ScanHandOff,
   review: ReviewState,
@@ -293,11 +254,6 @@ export function scanKeepSummary(
   return summaryOf(plan, form.keep, pictures.originals.length);
 }
 
-/**
- * The photos the expense form keeps when it saves a scanned receipt (Scan into Items): call it
- * with the payload the form built, queue the returned payload, then `store` the photos on the
- * saved expense. Each line keeps where it was read, through `lineKeys`, on an item split.
- */
 export function keepScanPictures(
   payload: ExpenseCreatedPayload,
   form: ScanHandOff,

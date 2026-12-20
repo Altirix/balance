@@ -6,16 +6,12 @@ import type { GhostLine, LineFlag, ReadValue, Reader } from '../../features/scan
 import { t } from '../../i18n';
 import '../../styles/scan-flags.css';
 
-/** The colour of a flag: its reason, or for a line one reader found, which reader. */
-export type FlagLook = 'total' | 'unsure' | 'twice' | 'differ' | 'llm' | 'ocr';
-
-function lookOf(flag: LineFlag): FlagLook {
+function lookOf(flag: LineFlag): 'total' | 'unsure' | 'twice' | 'differ' | 'llm' | 'ocr' {
   if (flag.reason === 'only') return flag.reader === 'server' ? 'llm' : 'ocr';
   // A line in the wrong tax group makes the numbers not add up, like the total.
   return flag.reason === 'tax' ? 'total' : flag.reason;
 }
 
-/** The words of a flag: "Maybe £ 2.75?", "Hard to read", "Only the LLM found this". */
 function flagText(flag: LineFlag, currency: string): string {
   const f = t.scan.scanned.flags;
   switch (flag.reason) {
@@ -34,13 +30,13 @@ function flagText(flag: LineFlag, currency: string): string {
   }
 }
 
-/** A price as the form holds it ("2.75"), in money form; as typed when it does not read. */
+/** As typed when it does not read. */
 function moneyText(price: string, currency: string): string {
   const read = parseAmountText(price, currency, { allowNegative: true, allowZero: true });
   return read.ok ? formatAmount(read.amount, currency) : price;
 }
 
-/** The pills of a line's flags (board ScanItemsFlags, look C): a dot and the reason. */
+/** Board ScanItemsFlags, look C. */
 export function FlagPills({ flags, currency }: { flags: readonly LineFlag[]; currency: string }) {
   if (flags.length === 0) return null;
   return (
@@ -55,7 +51,6 @@ export function FlagPills({ flags, currency }: { flags: readonly LineFlag[]; cur
   );
 }
 
-/** A line only one reader found (board ScanItemsFlags): dashed, with its pill and Add. */
 export function GhostRow({
   ghost,
   currency,
@@ -84,10 +79,7 @@ export function GhostRow({
   );
 }
 
-/**
- * What each reader found on a line (board ScanItemsReads): a row per reader with what it read,
- * and Use to put it on the line. Shown when the readers differ or only one found the line.
- */
+/** Board ScanItemsReads: shown when the readers differ or only one found the line. */
 export function ReadsCard({
   flags,
   currency,
@@ -132,7 +124,6 @@ export function ReadsCard({
   );
 }
 
-/** What each reader read, from a line's `differ` or `only` flag; null when neither is there. */
 function readsOfFlags(flags: readonly LineFlag[]): Record<Reader, ReadValue | null> | null {
   for (const flag of flags) {
     if (flag.reason === 'differ') return flag.reads;
@@ -145,10 +136,7 @@ function readsOfFlags(flags: readonly LineFlag[]): Record<Reader, ReadValue | nu
   return null;
 }
 
-/**
- * A line flagged "Read twice?" (a stretch of the receipt listed twice): what the list holds now,
- * without the copy, and on the receipt, then "Remove the copy" or "Keep both".
- */
+/** "Read twice?": the list now, without the copy, and on the receipt. */
 export function TwiceCard(props: {
   facts: CopyFacts | null;
   currency: string;

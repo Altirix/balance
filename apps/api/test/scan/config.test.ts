@@ -3,7 +3,7 @@ import { SCAN_MAX_PHOTOS } from '@balance/schema';
 import { DEFAULT_LIMITS, loadConfig } from '../../src/config';
 import type { AnthropicScanConfig } from '../../src/scan/anthropic';
 import { parseScanConfig, scanLimitIssues } from '../../src/scan/config';
-import { SCAN_PROVIDERS } from '../../src/scan/providers';
+import { SCAN_PROVIDERS } from '../../src/scan/config';
 
 function read(env: Record<string, string>) {
   const issues: string[] = [];

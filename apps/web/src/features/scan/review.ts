@@ -29,15 +29,9 @@ import {
   serviceSplitProblem,
 } from '../expenses/split';
 
-/** A line is an item, or a discount line (a coupon). A discount is typed as a positive amount. */
 export type LineKind = 'item' | 'discount';
 
-/**
- * Warnings of the scan that belong to one line, and the fields whose edit clears each one.
- * `item_amount_outlier`: the price is far above the other lines. `item_check`: the on-device
- * reader read this line with low confidence. `tax_code_*`: the code is not in the tax table, or
- * the reader told it from the table.
- */
+/** Warnings of the scan that belong to one line, and the fields whose edit clears each one. */
 const LINE_WARNING_FIELDS = {
   item_price_invalid: ['price'],
   item_name_missing: ['name'],
@@ -54,10 +48,8 @@ const isLineWarningCode = (code: string): code is LineWarningCode =>
 export const LINE_WARNINGS: readonly LineWarningCode[] =
   Object.keys(LINE_WARNING_FIELDS).filter(isLineWarningCode);
 
-/** Which path made the draft: the reader on the device, the server, or typing by hand. */
 type ReviewSource = 'device' | 'server' | 'hand';
 
-/** Parser warnings of the on-device reader that are not item or field warnings. */
 export const REVIEW_NOTES = [
   'low_confidence',
   'line_unparsed',
@@ -67,154 +59,106 @@ export const REVIEW_NOTES = [
 ] as const;
 export type ReviewNote = (typeof REVIEW_NOTES)[number];
 
-/**
- * What a stitch of several photos tells the review: how many photos, the photos that failed (by
- * 1-based number, with the kind of failure of `failure.ts`), and the plain English messages of
- * the merge. Text and numbers only, so the draft store can keep it. Never the photos.
- */
+/** What a stitch of several photos tells the review. Text and numbers only, never the photos. */
 export interface ReviewMerge {
   photos: number;
+  /** 1-based photo numbers, with the kind of failure. */
   unreadable: { photo: number; reason: string }[];
   messages: string[];
-  /** Set when the parts were not photos but a PDF or one long screenshot. */
   pieces?: ReviewPieces;
 }
 
 /**
- * Where the parts of a draft came from when they were not photos. `pictured`: 1-based pages that
- * were pictures and were read like photos. `image`: the PDF held one long picture of the receipt.
+ * Where the parts came from when they were not photos. `pictured`: 1-based pages read like
+ * photos. `image`: the PDF held one long picture of the receipt.
  */
 export type ReviewPieces =
   | { kind: 'pdf'; pages: number; pictured: readonly number[]; image: boolean }
   | { kind: 'screenshot'; strips: number };
 
-/** Extra facts of an on-device draft. */
 export interface DeviceReviewExtras {
   checkItems: readonly number[];
   checkLines: readonly string[];
   unreadLines?: readonly string[];
   notes: readonly ReviewNote[];
   suggestServer: boolean;
-  /** Reader messages for the whole receipt (single photo). */
   readerNotes?: readonly string[];
-  /** Set when several photos were stitched. */
   merge?: ReviewMerge | null;
-  /** Where each draft item was read, by item index. */
   positions?: readonly (ItemPosition | null)[];
 }
 
-/** One line of the review as the person sees it: text fields. */
 export interface ReviewLine {
-  /** Stable key for the list. Not an item ID. */
   key: string;
   kind: LineKind;
   name: string;
-  /** Whole number text, or empty for none. Display only. */
   quantity: string;
-  /** Price of the whole line, positive, as text. For an item it is the price before its coupon. */
+  /** Price of the whole line, before its coupon. */
   price: string;
-  /** Coupon taken off the line, positive, as text. Empty for none. Items only. */
   coupon: string;
-  /** Tax code of the line (a code of the tax table), or empty for none. Items only. */
   taxCode: string;
   warnings: LineWarningCode[];
-  /**
-   * Id of the compare row this line came from, while the two readings are compared in memory.
-   * Never saved with the expense.
-   */
   rowId?: string;
-  /**
-   * Where the line was read: the photo of the list (0-based) and the box of the whole printed
-   * item on its processed picture, normalised. Absent for a line typed by hand or read only by
-   * the server with no device reading to map it to. An edit of the text or the price keeps it.
-   * In memory only: a kept draft drops it.
-   */
   position?: ItemPosition;
-  /**
-   * Index of the scan item this line came from, so a second reading can give it its compare row.
-   * -1 for the discount line of the scan. Absent for a line added by hand.
-   */
+  /** The scan item of the line, -1 for the scan's discount line. Absent for a line by hand. */
   scanIndex?: number;
 }
 
-/** The text fields of a line that the person edits. */
 type LineFields = Pick<ReviewLine, 'name' | 'quantity' | 'price' | 'coupon' | 'taxCode'>;
 
-/** One row of the tax table of the review: text fields. */
 export interface ReviewTaxGroup {
   key: string;
-  /** Tax code, 1 to 4 upper-case letters or digits. */
   code: string;
-  /** Percent text such as `20` or `8.875`, or empty. */
   rate: string;
-  /** Tax of the group as text, or empty when only the rate is known. */
   tax: string;
   /** Net printed in the tax table, for the check. Not edited. */
   printedNet: number | null;
 }
 
-/** Group values that a new review starts with. */
 export interface ReviewDefaults {
   date: string;
   payerId: string;
   currency: string;
 }
 
-/** The review of a receipt: a scan draft or typed lines, and the fields of the expense. */
 export interface ReviewState {
   lines: ReviewLine[];
-  /** Counter for the next line key. */
   nextKey: number;
   currency: string;
   tax: string;
   taxIncluded: boolean;
-  /** The tax table: tax of each code. Empty for a receipt with one tax line. */
   taxGroups: ReviewTaxGroup[];
   nextGroupKey: number;
-  /** Printed number of items, for a check. Null when none was read. */
   printedItemCount: number | null;
-  /** Printed savings (coupons and discounts), positive, for a check. Null when none was read. */
   printedSavings: number | null;
   service: string;
   serviceSplit: ServiceSplit;
   tip: string;
-  /** Total printed on the receipt, or empty when unknown. */
   total: string;
-  /** Warnings of the scan that are not about one line. Shown beside their field. */
   warnings: ScanWarning[];
-  /** True when the lines came from a scan (the keep photo choice makes sense). */
   scanned: boolean;
   source: ReviewSource;
-  /** Text of the receipt lines to check (on-device reader). Plain text only. */
   checkLines: string[];
-  /** Of those, lines that look like items but were not read as one: the total check offers them. */
   unreadLines: string[];
   notes: ReviewNote[];
-  /** True when the app should offer "Try the server instead". */
   suggestServer: boolean;
-  /** Reader messages of a single photo (derived total, repaired tax code). */
   readerNotes: string[];
-  /** Set when the lines came from several photos of one receipt. */
   merge: ReviewMerge | null;
-  /** Photos the server read for this draft. 0 when the draft did not come from the server. */
   serverPhotos: number;
   /** "Keep the scanned lines": the processed strips of the device reading. */
   keepPicture: boolean;
   /** "Keep the whole redacted receipt": no crop to the items and totals. */
   keepWhole: boolean;
-  /** "Keep the original receipt". */
   keepOriginals: boolean;
   title: string;
   date: string;
   categoryId: string;
-  /** False while the category follows the description; true once chosen by hand. */
   categoryTouched: boolean;
   payerId: string;
   payers: PayersDraft;
 }
 
-/** A review with no lines: the defaults of every field. */
-function baseState(defaults: ReviewDefaults): ReviewState {
+/** The review for "Enter the items by hand": no lines and no scan values. */
+export function emptyReview(defaults: ReviewDefaults): ReviewState {
   return {
     lines: [],
     nextKey: 1,
@@ -251,7 +195,6 @@ function baseState(defaults: ReviewDefaults): ReviewState {
   };
 }
 
-/** Adds a line: blank, or with the given fields. */
 export function newLine(
   state: ReviewState,
   kind: LineKind = 'item',
@@ -271,22 +214,12 @@ export function newLine(
   return { ...state, lines: [...state.lines, line], nextKey: state.nextKey + 1 };
 }
 
-/**
- * The review for "Enter the items by hand": no lines and no scan values. Scanned receipt opens a
- * new item to type, which joins the lines once saved.
- */
-export function emptyReview(defaults: ReviewDefaults): ReviewState {
-  return baseState(defaults);
-}
-
-/** Text of a minor amount for a field, empty for 0 (an absent value). */
 function amountText(minor: number | null | undefined, currency: string): string {
   return minor === undefined || minor === null || minor === 0
     ? ''
     : amountToInputText(minor, currency);
 }
 
-/** The text fields of a review line for one scan item. */
 export function scanLineFields(item: ScanDraft['items'][number], currency: string): LineFields {
   return {
     name: item.name,
@@ -297,12 +230,6 @@ export function scanLineFields(item: ScanDraft['items'][number], currency: strin
   };
 }
 
-const isLineWarning = (w: ScanWarning): boolean => isLineWarningCode(w.code);
-
-/**
- * The review of a scan draft. Every scanned value becomes plain text in a field. A receipt
- * discount becomes a discount line. A warning with an index goes to its line.
- */
 export function reviewFromScan(
   draft: ScanDraft,
   warnings: readonly ScanWarning[],
@@ -311,7 +238,7 @@ export function reviewFromScan(
 ): ReviewState {
   const currency = draft.currency;
   let state: ReviewState = {
-    ...baseState(defaults),
+    ...emptyReview(defaults),
     currency,
     scanned: true,
     source: device === undefined ? 'server' : 'device',
@@ -361,22 +288,20 @@ export function reviewFromScan(
     service: amountText(draft.service_minor, currency),
     tip: amountText(draft.tip_minor, currency),
     total: amountText(draft.total_minor, currency),
-    warnings: warnings.filter((w) => w.index === undefined || !isLineWarning(w)),
+    warnings: warnings.filter((w) => w.index === undefined || !isLineWarningCode(w.code)),
   };
 }
 
-/** A parsed amount field problem. */
 interface FieldIssue {
   error: AmountError;
   digits: number;
 }
 
-/** Fields of the expense that are checked here, beside the scan values. */
 export interface ReviewContext {
   groupMemberIds: readonly string[];
 }
 
-/** Problems of a line, by field. A coupon of more than its price is `true`. */
+/** A coupon of more than its price is `true`. */
 interface LineIssue {
   name?: true;
   price?: FieldIssue;
@@ -384,31 +309,23 @@ interface LineIssue {
   coupon?: FieldIssue | true;
 }
 
-/** Problems of a tax row. `code`: empty or used twice. `rate`: not a percent. */
+/** `code`: empty or used twice. `rate`: not a percent. */
 interface GroupIssue {
   code?: true;
   rate?: true;
   tax?: FieldIssue;
 }
 
-/** The parts of the receipt that the totals block states. All minor units. */
 export interface ReviewTotals {
-  /** Sum of the list prices of the items, before coupons. */
   items: number;
-  /** Item count: the sum of the quantities. */
   itemCount: number;
-  /** Coupons taken off the lines. */
   coupons: number;
-  /** Receipt discount. */
   discount: number;
-  /** The tax of the receipt, added or included. */
   tax: number;
   taxIncluded: boolean;
   service: number;
   tip: number;
-  /** What is paid: the printed total when the checks agree, else the sum of the lines. */
   toPay: number;
-  /** Per tax group: code, rate, net of its lines, tax. */
   groups: { code: string; rate: string | null; net: number; tax: number }[];
 }
 
@@ -420,16 +337,12 @@ const issueOf = (failed: FieldIssue): FieldIssue => ({
   digits: failed.digits,
 });
 
-/** An amount field that may be empty or 0: its amount (0 when empty), or its problem. */
 function optionalAmount(text: string, currency: string): { amount: number; issue?: FieldIssue } {
   const parsed = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
   return parsed.ok ? { amount: parsed.amount } : { amount: 0, issue: issueOf(parsed) };
 }
 
-/**
- * The tax and count checks of core (`scanTaxWarnings`) on the lines as they are now. The line
- * warning `tax_code_unknown` is left out: the chip of a line only offers codes of the table.
- */
+/** Core's tax and count checks on the lines now, less `tax_code_unknown` (the chip offers only codes of the table). */
 function liveTaxWarnings(
   input: ReceiptScanInput,
   draft: ReceiptDraft,
@@ -491,7 +404,6 @@ function totalsOf(draft: ReceiptDraft, toPay: number): ReviewTotals {
   };
 }
 
-/** One line: its problems, and the item for core when its price is valid. */
 function checkLine(
   line: ReviewLine,
   codes: ReadonlySet<string>,
@@ -508,7 +420,6 @@ function checkLine(
   if (line.kind === 'item' && line.coupon.trim() !== '') {
     const parsed = optionalAmount(line.coupon, currency);
     if (parsed.issue !== undefined) issue.coupon = parsed.issue;
-    // A coupon takes no more than the price of its line.
     else if (price.ok && parsed.amount > price.amount) issue.coupon = true;
     else coupon = parsed.amount;
   }
@@ -526,7 +437,6 @@ function checkLine(
   };
 }
 
-/** One tax row: its problems, and the group for core when it has none. Marks its code as seen. */
 function checkGroup(
   g: ReviewTaxGroup,
   seen: Set<string>,
@@ -545,7 +455,6 @@ function checkGroup(
     if (parsed.issue === undefined) tax = parsed.amount;
     else issue.tax = parsed.issue;
   } else if (!hasRate) {
-    // Without a rate the tax is needed.
     issue.tax = { error: 'empty', digits: 0 };
   }
   if (Object.keys(issue).length > 0 || code === null) return { issue, value: null };
@@ -560,7 +469,6 @@ function checkGroup(
   };
 }
 
-/** Checks each row: the problems by row key, and the valid values for core. */
 function checkRows<Row extends { key: string }, Issue extends object, Value>(
   rows: readonly Row[],
   check: (row: Row) => { issue: Issue; value: Value | null },
@@ -575,7 +483,6 @@ function checkRows<Row extends { key: string }, Issue extends object, Value>(
   return { issues, values };
 }
 
-/** Tax, service, tip (0 when empty or not valid) and the printed total (null when empty). */
 function checkFields(state: ReviewState) {
   const fieldIssues: Partial<Record<'tax' | 'service' | 'tip' | 'total', FieldIssue>> = {};
   const amountOf = (field: 'tax' | 'service' | 'tip' | 'total'): number => {
@@ -590,7 +497,6 @@ function checkFields(state: ReviewState) {
   return { fieldIssues, tax, service, tip, total };
 }
 
-/** The scan input for core from valid fields. */
 function scanInputOf(
   state: ReviewState,
   items: ScanItem[],
@@ -622,11 +528,9 @@ function scanInputOf(
   };
 }
 
-/** Core's draft and total check, or why core refuses the lines. */
 function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
   if (input === null) return { draft: null, check: null, structure: null };
   try {
-    // The member's choice for the service charge goes with core's draft. Every item gets a new ID.
     const draft: ReceiptDraft = {
       ...receiptDraftFromScan(input, { newItemId: newId }),
       service_split: state.serviceSplit,
@@ -638,7 +542,6 @@ function coreDraftOf(input: ReceiptScanInput | null, state: ReviewState) {
   }
 }
 
-/** The expense fields: title, date, payer or payers, and who takes a service charge. */
 function expenseChecks(
   state: ReviewState,
   ctx: ReviewContext,
@@ -662,12 +565,8 @@ function expenseChecks(
 }
 
 /**
- * Checks every field of the review. Money maths is core's (`receiptDraftFromScan`).
- * - `input`, `draft`, `check`, `computed`, `totals`: null while a field has a problem.
- * - `structure`: why core refuses the draft (no lines, too many lines, a bad amount), or null.
- * - `taxWarnings`: core's tax and count checks of the lines now, as scan warnings.
- * - `serviceSplitError`: the fee goes to one member who is not in the group any more.
- * - `ready`: the receipt can be saved (a rate for a foreign currency is checked by the screen).
+ * Checks every field of the review; money maths is core's. `input`, `draft`, `check`, `computed`
+ * and `totals` are null while a field has a problem; `structure` is why core refuses the draft.
  */
 export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
   const codes = new Set(state.taxGroups.map((g) => g.code).filter((code) => code !== ''));
@@ -708,14 +607,10 @@ export function evaluateReview(state: ReviewState, ctx: ReviewContext) {
   };
 }
 
-/** Warnings of the scan for one place on the screen, in a fixed text each. */
 export type WarningPlace =
   'general' | 'currency' | 'tax' | 'service' | 'tip' | 'discount' | 'total';
 
-/**
- * Codes of the tax checks that the review runs again on every edit (`evaluateReview(...).taxWarnings`).
- * The copy that came with the scan is out of date after an edit, so it is not shown.
- */
+/** Tax checks run again on every edit: the copy that came with the scan is not shown. */
 export const LIVE_TAX_WARNINGS: readonly ScanWarning['code'][] = [
   'tax_groups_mismatch',
   'tax_rate_mismatch',
@@ -725,7 +620,6 @@ export const LIVE_TAX_WARNINGS: readonly ScanWarning['code'][] = [
   'savings_mismatch',
 ];
 
-/** The place of each receipt level warning that is not shown in general. */
 const WARNING_PLACES: Partial<Record<ScanWarning['code'], WarningPlace>> = {
   currency_differs: 'currency',
   currency_unknown: 'currency',
@@ -741,7 +635,6 @@ const WARNING_PLACES: Partial<Record<ScanWarning['code'], WarningPlace>> = {
   savings_mismatch: 'total',
 };
 
-/** Which place shows a receipt level warning. `amount_invalid` goes beside its field. */
 export function warningPlace(w: ScanWarning): WarningPlace {
   if (w.code === 'amount_invalid') return w.field ?? 'general';
   return WARNING_PLACES[w.code] ?? 'general';

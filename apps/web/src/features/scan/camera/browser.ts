@@ -14,28 +14,16 @@ import {
   type StreamSettings,
 } from './source';
 
-/*
- * The camera of the browser: `getUserMedia` with the back camera at the
- * largest size it gives, the live picture read through a canvas, and stills from
- * `ImageCapture.takePhoto` where the browser has it (Chrome on Android), else
- * `ImageCapture.grabFrame`, else the video drawn on a canvas (Safari on iOS). The pictures stay in
- * memory. Nothing is sent or stored.
- */
+// The browser camera: `getUserMedia` with the back camera at the largest size it gives, stills
+// from `ImageCapture.takePhoto` (Chrome on Android), else `grabFrame`, else the video drawn on a
+// canvas (Safari on iOS). The pictures stay in memory.
 
-/** The part of `ImageCapture` used here. Not in every browser. */
 interface ImageCaptureLike {
   takePhoto(): Promise<Blob>;
   grabFrame?(): Promise<ImageBitmap>;
 }
 
-/** Capabilities and settings of the track that the DOM types do not list. */
-interface TrackExtras {
-  torch: boolean;
-  continuousFocus: boolean;
-  exposure: boolean;
-}
-
-function trackExtras(track: MediaStreamTrack | null): TrackExtras {
+function trackExtras(track: MediaStreamTrack | null) {
   const caps: object =
     track !== null && typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
   return {
@@ -46,18 +34,15 @@ function trackExtras(track: MediaStreamTrack | null): TrackExtras {
   };
 }
 
-/** The focus mode the track runs with, or null where the browser does not say. */
 function focusModeOf(settings: object | undefined): string | null {
   return settings !== undefined && 'focusMode' in settings && typeof settings.focusMode === 'string'
     ? settings.focusMode
     : null;
 }
 
-/** A constraint that the DOM types do not list (focus mode, torch). */
 const extraConstraint = (extra: Record<string, unknown>): MediaTrackConstraintSet =>
   Object.assign<MediaTrackConstraintSet, Record<string, unknown>>({}, extra);
 
-/** `ImageCapture` of the track where the browser has it, else null. */
 function imageCaptureOf(track: MediaStreamTrack | null): ImageCaptureLike | null {
   if (track === null || typeof globalThis.ImageCapture !== 'function') return null;
   try {
@@ -67,7 +52,6 @@ function imageCaptureOf(track: MediaStreamTrack | null): ImageCaptureLike | null
   }
 }
 
-/** Whether the browser calls back on each new video frame (not in every browser). */
 const hasFrameCallback = (v: HTMLVideoElement | null): v is HTMLVideoElement =>
   v !== null && typeof v.requestVideoFrameCallback === 'function';
 
@@ -75,7 +59,6 @@ type Size = { width: number; height: number };
 
 const videoSize = (v: HTMLVideoElement): Size => ({ width: v.videoWidth, height: v.videoHeight });
 
-/** The picture drawn `width` pixels wide (at most its own size) as a JPEG, or null. */
 async function jpeg(
   source: CanvasImageSource,
   size: Size,
@@ -93,14 +76,12 @@ async function jpeg(
   }
 }
 
-/** A full size JPEG of the picture. Rejects when none can be made. */
 async function fullJpeg(source: CanvasImageSource, size: Size): Promise<Blob> {
   const blob = await jpeg(source, size, size.width, STILL_JPEG_QUALITY);
   if (blob === null) throw new CameraError('failed', 'no still');
   return blob;
 }
 
-/** A held picture: an `ImageBitmap` where the browser makes one from video, else a canvas. */
 function heldFrame(source: ImageBitmap | HTMLCanvasElement): HeldFrame {
   let closed = false;
   return {

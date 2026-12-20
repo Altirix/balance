@@ -13,32 +13,27 @@ import {
 import '../../styles/receipt-pictures.css';
 
 /*
- * The peek of one receipt line (02 Architecture 13.5): a magnified crop of the processed receipt
- * picture at the place the line was read, with the line's box drawn and the rest dimmed. Drawn on
- * a canvas, so the strict style policy holds (no style attribute; the size of the canvas is set
- * through its own width and height attributes, and the place of the panel through CSS classes).
+ * The peek of one receipt line (02 Architecture 13.5), drawn on a canvas so the strict style
+ * policy holds: the canvas is sized by its own attributes, the panel placed by CSS classes.
  */
 
-/** Press time on touch before the peek opens. Shorter taps pin it open instead. */
+/** Shorter taps pin the peek open instead. */
 export const PEEK_HOLD_MS = 250;
-/** Height the panel needs, in CSS pixels, to open on one side of the row. */
 const PEEK_NEEDED_PX = 200;
-/** Width in canvas pixels of the drawing (sharp on a phone screen of twice the density). */
+/** Sharp on a phone screen of twice the density. */
 const CANVAS_WIDTH = 720;
 
-/** What is drawn: the picture (or why there is none) and the boxes of the line. */
 export interface PeekTarget {
-  /** The picture; `loading` while a stored picture comes in; null when it is not available. */
+  /** `loading` while a stored picture comes in; null when it is not available. */
   picture: PeekPicture | 'loading' | null;
-  /** 0-based index of the picture (photo of the scan, or kept picture of the expense). */
   index: number;
   box: NormBox;
   coupon?: NormBox;
-  /** Context above and below, as a share of the line's height: more for an item's places. */
+  /** Context above and below, as a share of the line's height. */
   context?: number | undefined;
 }
 
-/** The crop drawn on a canvas. Used in the peek panel and beside the two readings of a mark. */
+/** The magnified crop with the line's box drawn and the rest dimmed. */
 export function PeekCanvas({ target }: { target: PeekTarget }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'drawing' | 'ready' | 'unavailable'>('drawing');
@@ -49,8 +44,6 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
     if (canvas === null || picture === null || picture === 'loading') return;
     let live = true;
     setState('drawing');
-    // Held while drawn: the decode stays for the next peek of the same picture only while the
-    // screen also holds it, and is closed when the last holder lets go.
     const release = holdPicture(picture.image);
     const draw = (bitmap: ImageBitmap | null) => {
       if (!live) return;
@@ -70,7 +63,6 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
       const boxes = [box, ...(coupon === undefined ? [] : [coupon])].map((b) =>
         boxInCrop(b, crop, width, height, scale),
       );
-      // Dim all but the line.
       ctx.beginPath();
       ctx.rect(0, 0, canvas.width, canvas.height);
       for (const b of boxes) ctx.rect(b.x, b.y, b.w, b.h);
@@ -85,8 +77,7 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
     return () => {
       live = false;
       release();
-      // The pixels of the crop go now, not at the next garbage collection. A new draw sizes the
-      // canvas again.
+      // The pixels go now, not at the next garbage collection.
       releaseCanvas(canvas);
     };
   }, [picture, box, coupon, context]);
@@ -124,19 +115,15 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
 
 interface LinePeekProps {
   target: PeekTarget;
-  /**
-   * An element whose press and hold also opens the peek (a row that cannot be edited). The handle
-   * stays the way for a keyboard and a screen reader.
-   */
+  /** A row that cannot be edited: its press and hold also opens the peek. */
   holdTarget?: RefObject<HTMLElement | null>;
 }
 
 type Open = 'closed' | 'peek' | 'pinned';
 
 /**
- * The magnifier handle of a line and its panel. Touch: press and hold to peek, let go to close.
- * Mouse: hover to peek. A tap, a click, Enter, or Space pins it open; Escape or a second tap
- * closes it. The panel opens above or below the row, never under the finger.
+ * Touch: press and hold to peek, let go to close. Mouse: hover. A tap, Enter or Space pins it;
+ * Escape or a second tap closes it. The panel never opens under the finger.
  */
 export function LinePeek({ target, holdTarget }: LinePeekProps) {
   const popId = useId();
@@ -196,29 +183,30 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Press and hold on the row itself.
   useEffect(() => {
     const row = holdTarget?.current;
     if (row === null || row === undefined) return;
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      pressStart();
-    };
     const up = () => pressEnd();
-    const menu = (event: Event) => {
-      if (held.current) event.preventDefault();
-    };
-    row.addEventListener('pointerdown', down);
-    row.addEventListener('pointerup', up);
-    row.addEventListener('pointercancel', up);
-    row.addEventListener('pointerleave', up);
-    row.addEventListener('contextmenu', menu);
+    const listeners: [string, (event: Event) => void][] = [
+      [
+        'pointerdown',
+        (event) => {
+          if ('button' in event && event.button === 0) pressStart();
+        },
+      ],
+      ['pointerup', up],
+      ['pointercancel', up],
+      ['pointerleave', up],
+      [
+        'contextmenu',
+        (event) => {
+          if (held.current) event.preventDefault();
+        },
+      ],
+    ];
+    for (const [type, fn] of listeners) row.addEventListener(type, fn);
     return () => {
-      row.removeEventListener('pointerdown', down);
-      row.removeEventListener('pointerup', up);
-      row.removeEventListener('pointercancel', up);
-      row.removeEventListener('pointerleave', up);
-      row.removeEventListener('contextmenu', menu);
+      for (const [type, fn] of listeners) row.removeEventListener(type, fn);
     };
   }, [holdTarget, pressStart, pressEnd]);
 

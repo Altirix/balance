@@ -28,20 +28,16 @@ import {
   type ScanWarning,
 } from '@balance/schema';
 
-/*
- * From the text that the model returned to a draft. Everything here treats the text as
- * hostile. It is parsed as data, checked by a strict schema, cleaned, and read with integer maths.
- * Nothing in it is ever run, fetched, or sent anywhere. The draft only goes back to the user.
- */
+// The model's text is hostile: parsed as data, checked by a strict schema, cleaned, read with
+// integer maths. Nothing in it is ever run, fetched, or sent anywhere.
 
-/** Most JSON object starts that `extractJsonObject` tries before it gives up. */
 const MAX_OBJECT_TRIES = 8;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Index of the `}` that closes the `{` at `start`, or -1. Aware of strings and escapes. */
+/** Index of the `}` that closes the `{` at `start`, or -1. */
 function closingBrace(text: string, start: number): number {
   let depth = 0;
   let inString = false;
@@ -60,18 +56,13 @@ function closingBrace(text: string, start: number): number {
   return -1;
 }
 
-/**
- * The JSON object in the answer of a model. Tries the whole text first. If that is not an
- * object (a model that wrote a sentence or a code fence around it), it takes the first balanced
- * `{ ... }` that parses. Only the first object is used: later ones are ignored. Returns undefined
- * when there is none. The input is bounded by the response cap of the runtime adapter.
- */
+/** The whole text as an object, else the first balanced `{ ... }` that parses (only the first). */
 export function extractJsonObject(text: string): Record<string, unknown> | undefined {
   try {
     const whole: unknown = JSON.parse(text.trim());
     if (isPlainObject(whole)) return whole;
   } catch {
-    // Not pure JSON. Look for an object inside the text.
+    // Not pure JSON.
   }
   let start = text.indexOf('{');
   for (let tries = 0; start >= 0 && tries < MAX_OBJECT_TRIES; tries += 1) {
@@ -81,14 +72,13 @@ export function extractJsonObject(text: string): Record<string, unknown> | undef
       const found: unknown = JSON.parse(text.slice(start, end + 1));
       if (isPlainObject(found)) return found;
     } catch {
-      // Not JSON. Try the next opening brace.
+      // Try the next opening brace.
     }
     start = text.indexOf('{', start + 1);
   }
   return undefined;
 }
 
-/** The model output of an answer, or null when the answer is no JSON object or breaks the schema. */
 export function parseModelOutput(answer: string): ScanModelOutput | null {
   const object = extractJsonObject(answer);
   if (object === undefined) return null;
@@ -96,20 +86,15 @@ export function parseModelOutput(answer: string): ScanModelOutput | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** Invisible filler letters that the schema text rules also refuse. */
 const INVISIBLE_LETTERS = new Set([0x034f, 0x115f, 0x1160, 0x3164, 0xffa0]);
 const FORMAT_CHAR = /^\p{Cf}$/u;
 
-/**
- * Makes display text of text from the model: no control characters, no lone surrogates, no format
- * characters (bidi overrides, zero width characters), white space as single spaces, NFC, at most
- * `max` characters. A result never trips `hasForbiddenChars`, so it can be saved as a label.
- */
+/** Display text: no control, lone surrogate or format characters, single spaces, NFC, cut. */
 export function cleanText(text: string, max: number = MAX_ITEM_LABEL_LENGTH): string {
   let out = '';
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0;
-    if (cp >= 0xd800 && cp <= 0xdfff) continue; // lone surrogate
+    if (cp >= 0xd800 && cp <= 0xdfff) continue;
     if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp === 0x2028 || cp === 0x2029) {
       out += ' ';
       continue;
@@ -118,20 +103,14 @@ export function cleanText(text: string, max: number = MAX_ITEM_LABEL_LENGTH): st
     out += ch;
   }
   const clean = Array.from(normalizeLabel(out)).slice(0, max).join('').trimEnd();
-  // Belt and braces: a rule of the schema text check that this function missed.
   return hasForbiddenChars(clean, false) ? '' : clean;
 }
 
 type Amount = { kind: 'absent' } | { kind: 'invalid' } | { kind: 'ok'; minor: number };
 
-/** One comma and one or two digits after it: a decimal comma, as in `12,50`. */
 const DECIMAL_COMMA = /^-?\d+,\d{1,2}$/;
 
-/**
- * Reads an amount of the model output into minor units of a currency with `exponent` digits, by
- * integer maths (`parseDecimalMinor`). A JSON number is turned back into its shortest text first,
- * so the digits are the ones that the model wrote. Text that is not a plain decimal is invalid.
- */
+/** An amount in minor units, by integer maths; a JSON number is read from its shortest text. */
 export function readAmount(value: string | number | null | undefined, exponent: number): Amount {
   if (value === null || value === undefined) return { kind: 'absent' };
   let text: string;
@@ -148,7 +127,7 @@ export function readAmount(value: string | number | null | undefined, exponent: 
   return result.ok ? { kind: 'ok', minor: result.value } : { kind: 'invalid' };
 }
 
-/** A whole quantity from 1 to `SCAN_MAX_QUANTITY`, or null. Absent counts as 1. */
+/** Absent counts as 1. */
 function readQuantity(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined) return 1;
   let n: number;
@@ -158,7 +137,6 @@ function readQuantity(value: string | number | null | undefined): number | null 
   return Number.isInteger(n) && n >= 1 && n <= SCAN_MAX_QUANTITY ? n : null;
 }
 
-/** A printed count of items, 0 to `SCAN_MAX_ITEM_COUNT`, or null. */
 function readCount(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined) return null;
   const text = typeof value === 'number' ? String(value) : value.trim();
@@ -167,15 +145,9 @@ function readCount(value: string | number | null | undefined): number | null {
   return n <= SCAN_MAX_ITEM_COUNT ? n : null;
 }
 
-/**
- * The tax summary rows of the model as draft groups (04 section 3.11): clean code and rate,
- * amounts read like the others, net told from gross minus tax when only those are printed. A row
- * with no usable code, or with neither rate nor tax, is dropped. Each code once, at most
- * `MAX_RECEIPT_TAX_GROUPS`.
- */
 type ModelValue = string | number | null | undefined;
 
-/** One tax summary row as a draft group, or null when it has no rate and no tax. */
+/** Net is gross minus tax when only those are printed. Null with no rate and no tax. */
 function taxRowGroup(
   row: ScanModelTaxRow,
   code: string,
@@ -220,7 +192,6 @@ function readTaxRows(
   return groups;
 }
 
-/** The draft and the warnings of one scan. */
 export interface BuiltDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
@@ -228,28 +199,7 @@ export interface BuiltDraft {
   itemLines?: number[][];
 }
 
-/**
- * Builds the draft from a model output. Never throws on bad values: an amount that cannot be read
- * becomes a warning, so the user can fix it in the review. The sum check is also only a warning.
- *
- * - Currency: the guess of the model when it is a known code, else the group currency.
- * - Item line: `line_price` when it reads, else unit price times quantity, else 0 with a warning.
- * - A negative item line right after an item is a coupon of that item (`coupon_minor`) when it
- *   fits (`attachCoupon`); any other negative line leaves the list and adds to `discount_minor`.
- * - Items over `SCAN_MAX_ITEMS` are dropped with a warning.
- * - With `ocrCount` OCR lines sent: the line numbers the model named for each item (a coupon's
- *   go to its item), without numbers past the lines sent, as `itemLines`.
- * - A line at least `SCAN_OUTLIER_FACTOR` times the median of the other lines gets a warning.
- * - Sum check: items plus service, tip, and (unless included) tax, minus discount, against the total.
- * - `tax_included`: told by the sums (`inferTaxMode`), else the model's answer, else absent with a
- *   warning. A total that is the total before tax becomes that total plus the tax.
- * - Tax data (04 section 3.11): line codes, the summary as `tax_groups`, a coupon line put on the
- *   item just before it, a missing code told from the summary, then the checks of
- *   `scanTaxWarnings`. Printed item count and savings are kept for the checks.
- *
- * Returns null only when the built draft breaks the draft schema, which no input should cause.
- */
-/** The currency of the draft: the model's guess when it is a known code, else the group's. */
+/** The model's guess when it is a known code, else the group's. */
 function readCurrency(output: ScanModelOutput, baseCurrency: string, warnings: ScanWarning[]) {
   const guess = typeof output.currency === 'string' ? output.currency.trim().toUpperCase() : '';
   if (!/^[A-Z]{3}$/.test(guess) || !isCurrencyCode(guess)) {
@@ -262,10 +212,7 @@ function readCurrency(output: ScanModelOutput, baseCurrency: string, warnings: S
 
 type ModelItem = ScanModelOutput['items'][number];
 
-/**
- * The line and unit amounts of an item: `line_price` when it reads, else unit price times
- * quantity. A unit price that does not match the line is not kept.
- */
+/** `line_price` when it reads, else unit price times quantity. */
 function itemAmounts(
   raw: ModelItem,
   quantity: number,
@@ -277,7 +224,6 @@ function itemAmounts(
   if (line.kind === 'ok') lineMinor = line.minor;
   else if (unit.kind === 'ok') {
     const product = unit.minor * quantity;
-    // `unit.minor` is at most MAX_MINOR_AMOUNT and `quantity` at most 99: the product is exact.
     lineMinor = Math.abs(product) <= MAX_MINOR_AMOUNT ? product : null;
   }
   const unitMinor = unit.kind === 'ok' && unit.minor >= 0 ? unit.minor : null;
@@ -286,20 +232,14 @@ function itemAmounts(
   return { lineMinor, unitMinor: matches ? unitMinor : null };
 }
 
-/** The item list as the model lines are read, with the discount from negative lines. */
 interface ItemsRead {
   items: ScanDraftItem[];
-  /** For each item, the OCR line numbers the model named, below the count of lines sent. */
   lines: number[][];
   discount: number;
-  /** True while the last model line was a kept item or a coupon put on it. */
   lastWasItem: boolean;
 }
 
-/**
- * A negative line. A coupon prints as a negative line right after its item: it goes with that
- * item, so whoever takes the item gets it. Other negative lines reduce the bill, like a discount.
- */
+/** A coupon right after its item goes with that item; other negative lines are a discount. */
 function addNegativeLine(
   read: ItemsRead,
   minor: number,
@@ -324,7 +264,6 @@ function addNegativeLine(
   read.lastWasItem = false;
 }
 
-/** Reads one model line into the item list. */
 function addModelLine(
   read: ItemsRead,
   raw: ModelItem,
@@ -338,7 +277,6 @@ function addModelLine(
   if (quantityRead === null) warnings.push({ code: 'quantity_not_whole', index: at });
   const { lineMinor, unitMinor } = itemAmounts(raw, quantity, exponent);
   const code = normalizeTaxCode(raw.tax_code ?? null);
-  // A line number past the lines sent is a mistake of the model: it is dropped.
   const lines = (raw.lines ?? []).filter((n) => n < ocrCount);
   if (lineMinor !== null && lineMinor < 0) {
     addNegativeLine(read, -lineMinor, code, lines, warnings);
@@ -358,7 +296,6 @@ function addModelLine(
   read.lastWasItem = true;
 }
 
-/** The items of the model output, at most `SCAN_MAX_ITEMS`, with the warnings on them. */
 function readItems(
   output: ScanModelOutput,
   exponent: number,
@@ -375,14 +312,13 @@ function readItems(
     addModelLine(read, raw, exponent, ocrCount, warnings);
   }
   if (truncated) warnings.push({ code: 'items_truncated' });
-  // One line far above the others is a hint to check it, even when the total matches (M5 review, U11).
+  // M5 review, U11: a hint even when the total matches.
   for (const index of outlierItemIndexes(read.items.map((item) => item.line_minor))) {
     warnings.push({ code: 'item_amount_outlier', index });
   }
   return read;
 }
 
-/** Puts the tax codes told from the summary on the items that had none. */
 function addInferredCodes(
   items: ScanDraftItem[],
   taxGroups: readonly ScanDraftTaxGroup[],
@@ -400,7 +336,6 @@ function addInferredCodes(
   }
 }
 
-/** The warning when the total is missing or does not match the sum. */
 function totalWarning(
   total: number | null,
   sum: number,
@@ -411,22 +346,19 @@ function totalWarning(
     return unreadable ? null : { code: 'total_missing' };
   }
   if (sum === total) return null;
-  // A hostile receipt can push the difference past the money range (M5 review, U10). The warning
-  // stays, without the number, so the job answer still passes `ScanJobResponse`.
+  // M5 review, U10: past the money range the number goes, so the answer passes `ScanJobResponse`.
   const difference = total - sum;
   return Number.isSafeInteger(difference) && Math.abs(difference) <= MAX_MINOR_AMOUNT
     ? { code: 'total_mismatch', difference_minor: difference }
     : { code: 'total_mismatch' };
 }
 
-/** The amounts outside the item lines: tax, service, tip, extra discount, total, and the counts. */
 function readSides(
   output: ScanModelOutput,
   exponent: number,
   taxGroups: readonly ScanDraftTaxGroup[],
   warnings: ScanWarning[],
 ) {
-  /** Tax, tip, discount: absent is 0, unreadable or negative is 0 with a warning. */
   const side = (
     value: ModelValue,
     field: 'tax' | 'service' | 'tip' | 'discount' | 'total',
@@ -443,7 +375,6 @@ function readSides(
   const tax = side(output.tax, 'tax') ?? (groupTax <= MAX_MINOR_AMOUNT ? groupTax : 0);
   const service = side(output.service, 'service') ?? 0;
   const tip = side(output.tip, 'tip') ?? 0;
-  // A discount may be written as a negative number. Its size is what counts.
   const discountRead = readAmount(output.discount, exponent);
   const discount = discountRead.kind === 'ok' ? Math.abs(discountRead.minor) : 0;
   if (discountRead.kind === 'invalid') {
@@ -456,6 +387,7 @@ function readSides(
   return { tax, service, tip, discount, total, itemCount, savings };
 }
 
+/** Bad values become warnings, never a throw. Null only when the draft breaks its schema. */
 export function buildDraft(
   output: ScanModelOutput,
   baseCurrency: string,
@@ -472,7 +404,7 @@ export function buildDraft(
   const discount = lineDiscount + sides.discount;
 
   if (items.length === 0) warnings.push({ code: 'no_items' });
-  // The sums decide whether the prices hold the tax, then the model (04 section 3.11).
+  // 04 section 3.11: the sums decide whether the prices hold the tax, then the model.
   const lines = items.reduce((n, item) => n + item.line_minor - (item.coupon_minor ?? 0), 0);
   const base = lines + service + tip - discount;
   const nets = taxGroups.every((g) => g.net_minor !== undefined)
@@ -486,8 +418,7 @@ export function buildDraft(
     groupNets: nets,
     stated: output.tax_included,
   });
-  const taxIncluded = mode.taxIncluded;
-  const total = mode.total;
+  const { taxIncluded, total } = mode;
   if (mode.totalExcludesTax) warnings.push({ code: 'total_excludes_tax' });
   addInferredCodes(items, taxGroups, taxIncluded, warnings);
   const mismatch = totalWarning(total, taxIncluded === true ? base : base + tax, warnings);

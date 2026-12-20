@@ -7,7 +7,7 @@ import type { KeepSummary } from '../src/features/scan/save';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
-import { KeepNotices } from '../src/screens/scan/ScanNotices';
+import { KeepNotices } from '../src/screens/scan/ScanChecks';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import {

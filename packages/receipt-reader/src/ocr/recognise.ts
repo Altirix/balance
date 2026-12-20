@@ -10,17 +10,13 @@ import { addBilinear, type OcrPicture } from './picture';
 /** Text of one recogniser output and where each character sits along the strip. */
 export interface CtcText {
   readonly text: string;
-  /** Mean probability of the kept characters, 0 to 1 (0 for no text). */
   readonly confidence: number;
-  /** For each character, its place along the strip, 0 (left) to 1 (right). */
   readonly positions: readonly number[];
 }
 
 /**
- * Greedy CTC decoding of `steps` rows of `classes` probabilities (class 0 is the blank, class k
- * is `charset[k - 1]`). A repeated class counts once until a different class comes between.
- * `usedSteps` (default `steps`) is the share of the steps that cover the strip itself and not
- * its padding: positions are relative to it.
+ * Greedy CTC decoding of `steps` rows of `classes` probabilities (class 0 is the blank, class k is
+ * `charset[k - 1]`).
  */
 export function ctcDecode(
   probs: ArrayLike<number>,
@@ -60,11 +56,7 @@ export function ctcDecode(
   return { text, confidence: kept === 0 ? 0 : sum / kept, positions };
 }
 
-/**
- * The class list of a dictionary file: one entry per line, then the space when it fits. Empty
- * lines are dropped when the list is otherwise one too long for the model (the PP-OCRv5 file of
- * npm has a stray empty line near its start, and its last line is the space).
- */
+/** The class list of a dictionary file: one entry per line, then the space when it fits. */
 export function charsetOf(dictionary: string, classes: number): string[] {
   let lines = dictionary.split('\n').map((l) => l.replace(/\r$/, ''));
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
@@ -85,10 +77,9 @@ export const EN_CHARSET: readonly string[] = [
 ];
 
 /**
- * Spaces put back where the recogniser dropped them. Receipt print is monospaced, so the
- * characters of a strip sit at a steady pitch; a gap of more than `factor` times the median pitch
- * between two characters is a space. The English recognisers often join words of receipt print
- * ("TOTALNUMBEROFITEMS"), and the layout reader needs its keywords as words.
+ * Spaces put back where the recogniser dropped them. Receipt print is monospaced, so the characters
+ * of a strip sit at a steady pitch; a gap of more than `factor` times the median pitch between two
+ * characters is a space.
  */
 export function spaceByGaps(decoded: CtcText, factor = 1.6): string {
   const chars = [...decoded.text];

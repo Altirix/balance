@@ -4,8 +4,7 @@ import type { ScanHandOff } from '../../features/scan/hand-off';
 import type { ReviewState } from '../../features/scan/review';
 import { keepScanPictures, scanKeepSummary } from '../../features/scan/save';
 import { ScanExpenseForm } from '../expenses/ExpenseForm';
-import type { ReviewPictures } from './scan-flow';
-import { useScanScreen } from './scan-screen';
+import { type ReviewPictures, useScanScreen } from './scan-screen';
 import { linePeek, scanDesk } from './scanned-lines';
 import { ScanFormDesk } from './ScanFormDesk';
 import { ScanKeptTiles } from './ScanKeptTiles';
@@ -16,10 +15,7 @@ interface ScanFormStepProps {
   pictures: ReviewPictures | null;
 }
 
-/**
- * Add expense after "Use these items" (board ScanItemsForm). The scan keeps the form, so Back to
- * the Scanned receipt and a reload keep its edits; the save keeps the pictures and ends the scan.
- */
+/** Board ScanItemsForm. The scan keeps the form, so Back and a reload keep its edits. */
 export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
   const { ctx, flow } = useScanScreen();
   const { session } = flow;
@@ -66,7 +62,6 @@ export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
   );
 }
 
-/** How many receipt pictures the save keeps, and the first one to show. */
 function keptOf(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
   if (pictures === null) return undefined;
   const summary = scanKeepSummary(form, review, {

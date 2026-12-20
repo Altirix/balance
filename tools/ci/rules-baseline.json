@@ -11,7 +11,7 @@
     "no-control-regex": 3,
     "no-restricted-exports": 6,
     "no-restricted-globals": 2,
-    "no-restricted-imports": 161,
+    "no-restricted-imports": 160,
     "no-restricted-syntax": 9,
     "react-hooks/exhaustive-deps": 9,
     "react-risk/no-boolean-state-flags": 3,

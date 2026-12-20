@@ -18,42 +18,24 @@ import type { SplitErrorCode } from '../split/errors';
 export interface UnassignedReceiptLine {
   readonly item_id: ItemId;
   readonly price: number;
-  /** Position of the line on the receipt, from 0. */
   readonly index: number;
 }
 
 /** What the assign screen shows (05 User flows g, elements 4 to 7). */
 export interface ReceiptAssignView {
-  /**
-   * One row for each member in `memberIds` and each member on a line, in member ID order (G5).
-   * A member with no line has a row of zeros. Totals move live as members tap.
-   */
   readonly members: readonly ItemMemberBreakdown[];
-  /** Lines with no member, in receipt order. */
   readonly unassigned: readonly UnassignedReceiptLine[];
-  /** The part of the receipt that no member carries yet. All 0 when every line is assigned. */
   readonly unassignedAmounts: ItemAmounts;
-  /** The whole receipt. `receipt.total` equals the sum of member totals plus `unassignedAmounts`. */
   readonly receipt: ItemAmounts;
   /** Why the receipt is still open (I21), or null. */
   readonly assignmentIssue: ItemAssignmentIssue | null;
-  /** True when the expense counts in balances: every line assigned and every save rule holds. */
   readonly counts: boolean;
-  /** The SplitError code that blocks counting, or null. */
   readonly saveError: SplitErrorCode | null;
-  /** True when the prices hold the tax: the tax is shown, not added. */
   readonly taxIncluded: boolean;
-  /**
-   * One row for each line in receipt order: tax code, rate, list price (`price + coupon`), coupon,
-   * net, tax, gross (04 section 3.11).
-   */
   readonly lines: readonly ItemLineTax[];
-  /** Net, tax, and total of each member, in the order of `members`. */
   readonly memberTaxes: readonly ItemMemberTax[];
-  /** Net, tax, and total of the part no member carries yet. */
   readonly unassignedTax: ItemTaxTotals;
   readonly receiptTax: ItemTaxTotals;
-  /** One row for each tax group, as the VAT summary of the receipt. */
   readonly taxGroups: readonly ItemTaxGroupSummary[];
   readonly untypedTax: number;
 }
@@ -68,9 +50,8 @@ const ZERO: Omit<ItemMemberBreakdown, 'member_id'> = {
 };
 
 /**
- * Live per-member totals for the assign screen. Pass every member the screen lists in
- * `memberIds` (for example all active members), so each gets a row. Throws SplitError only for
- * malformed inputs.
+ * Live per-member totals for the assign screen. Pass every member the screen lists in `memberIds`
+ * (for example all active members), so each gets a row.
  */
 export function receiptAssignView(
   inputs: ItemSplitInputs,

@@ -3,11 +3,7 @@ import { prepareImage } from '../../features/attachments/image';
 import { SCAN_THUMB_SIDE } from '../../features/scan/constants';
 import type { ScanPhoto } from '../../features/scan/stitch/photos';
 
-/**
- * Small pictures of the photos of a receipt, for the list. Each is made once with the existing
- * image pipeline, held as an object URL, and freed when its photo leaves the list or the screen
- * closes. A photo that cannot be shown small gets null: the list then shows its number.
- */
+/** Each made once, freed when its photo leaves the list. Null: it cannot be shown small. */
 export function usePhotoThumbs(
   photos: readonly ScanPhoto[],
 ): Readonly<Record<string, string | null>> {
@@ -29,7 +25,6 @@ export function usePhotoThumbs(
       if (started.current.has(photo.id)) continue;
       started.current.add(photo.id);
       queue.current = queue.current.then(async () => {
-        // The photo may have left the list before its turn.
         if (!started.current.has(photo.id)) return;
         let url: string | null;
         try {

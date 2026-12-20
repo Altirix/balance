@@ -9,34 +9,35 @@ import { scanFlags } from '../../features/scan/flags';
 import type { ReviewState } from '../../features/scan/review';
 import { scanKeepSummary } from '../../features/scan/save';
 import { t } from '../../i18n';
-import { KeepNotices } from './ScanNotices';
-import { ScanChecks } from './ScanChecks';
+import { KeepNotices, ScanChecks } from './ScanChecks';
 import { ScannedReceipt } from './ScannedReceipt';
 import { ScannedSheets } from './ScannedSheets';
 import { ScanReceiptCard } from './ScanReceiptCard';
-import { compareOffered, type ReviewPictures, type ScanFlowState } from './scan-flow';
-import { useScanScreen } from './scan-screen';
+import {
+  compareOffered,
+  type ReviewPictures,
+  type ScanFlowState,
+  useScanScreen,
+} from './scan-screen';
 import { lineSlots, viewerLinesOf } from './scanned-lines';
-import { totalCheckOf } from './ScannedTotal';
+import { totalCheckOf } from './TotalCheck';
 import { DeskFrame, useDesk } from './ScanDesk';
 import type { usePhotoThumbs } from './usePhotoThumbs';
 
-interface ScannedViewProps {
+/** Scanned receipt (boards ScanItemsList, ScanItemsClear): the items, edited in place. */
+export function ScannedView({
+  review,
+  pictures,
+  thumbs,
+}: {
   review: ReviewState;
   pictures: ReviewPictures | null;
   thumbs: ReturnType<typeof usePhotoThumbs>;
-}
-
-/**
- * The scan's Scanned receipt screen (boards ScanItemsList, ScanItemsClear): the form's items of
- * the reading, edited in place, then handed to Add expense with "Use these items".
- */
-export function ScannedView({ review, pictures, thumbs }: ScannedViewProps) {
+}) {
   const { ctx, flow } = useScanScreen();
   const { session, snapshot } = flow;
   const form = snapshot.form;
   const { firstNew, openId, setOpenId } = useOpenId(form);
-  // What the reader sees, open at this photo; null when closed.
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
   const demo = useIsDemoGroup();
@@ -134,7 +135,7 @@ export function ScannedView({ review, pictures, thumbs }: ScannedViewProps) {
   );
 }
 
-/** "Use these items": the form's amount becomes what the items add up to now, then the form opens. */
+/** The form's amount becomes what the items add up to now, then the form opens. */
 function applyTheseItems(
   session: ScanFlowState['session'],
   receiptTotal: number | null,
@@ -147,7 +148,7 @@ function applyTheseItems(
   session.toForm();
 }
 
-/** The item open in its sheet. A receipt typed by hand starts on a new item, to type it in. */
+/** A receipt typed by hand starts on a new item, to type it in. */
 function useOpenId(form: ScanHandOff | null) {
   const [firstNew] = useState(() =>
     (form?.draft.split.items.lines.length ?? 0) === 0 ? newItemLine() : null,

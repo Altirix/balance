@@ -13,7 +13,7 @@ import {
   type ScanProviderRegistry,
 } from '../../src/scan/config';
 import type { ScanConfig, ScanImage, ScanProvider } from '../../src/scan/provider';
-import { SCAN_PROVIDER_REGISTRY } from '../../src/scan/providers';
+import { SCAN_PROVIDER_REGISTRY } from '../../src/scan/config';
 import { createScanService, type ScanService } from '../../src/scan/service';
 import { openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, makeApp, socket } from '../security/helpers';

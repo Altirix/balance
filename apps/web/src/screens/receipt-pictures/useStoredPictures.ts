@@ -6,15 +6,11 @@ import { useStoredPictureRows } from '../../features/attachments/stored';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 
-/** A kept receipt picture as the peek sees it: ready, coming in, or not available. */
 export type StoredPicture = PeekPicture | 'loading' | null;
 
 /**
- * The kept receipt pictures of an itemised expense (02 Architecture 9.6), in the order the
- * expense names them, for the peek and the joined viewer of every member. A picture comes from
- * the local file store, or is fetched once with the group's headers when this device does not
- * have it yet. A picture whose attachment was removed, or that the server no longer has, is null:
- * its lines show no peek.
+ * The kept receipt pictures of an expense (02 Architecture 9.6), from the local file store or
+ * fetched once. Null for a removed picture or one the server no longer has: no peek.
  */
 export function useStoredPictures(
   groupId: string,
@@ -27,7 +23,6 @@ export function useStoredPictures(
   const rows = useStoredPictureRows(ids);
   const [outcomes, setOutcomes] = useState<Readonly<Record<string, FetchOutcome>>>({});
 
-  // Fetch each picture this device does not hold yet, once.
   useEffect(() => {
     if (rows === undefined) return;
     let live = true;
@@ -44,7 +39,6 @@ export function useStoredPictures(
     return () => {
       live = false;
     };
-    // The IDs, the rows, and the records say what to fetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the IDs, rows and records say what to fetch; `outcomes` only skips done fetches
   }, [rows, idsKey, groupId, state.attachments]);
 
@@ -66,7 +60,6 @@ export function useStoredPictures(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `idsKey` stands for `ids`, which is new on each render
   }, [idsKey, rows, state.attachments, outcomes]);
 
-  // The decodes of the kept pictures stay while the expense is on screen, for every peek.
   useHeldPictures(pictures.map((p) => (p === null || p === 'loading' ? null : p.image)));
 
   return { pictures, tops: list.map((p) => p.top) };

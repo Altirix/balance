@@ -30,28 +30,21 @@ import { focusTitle, useScanScreen } from './scan-screen';
 interface ScannedReceiptProps {
   items: ItemsDraft;
   currency: string;
-  /** What the items and charges add up to, or null while a line does not read. */
+  /** Null while a line does not read. */
   receiptTotal: number | null;
-  /** The printed total of the receipt, or null when none was read. */
   printedTotal: number | null;
-  /** The Receipt card: how it was read, the photos, the compare, the keep switch. */
   receipt: ReactNode;
-  /** What to check before using the items: notes of the readers, the total check. */
   checks?: ReactNode;
   /** The red total card, in the footer in place of its summary line (board ScanItemsFlags). */
   totalCheck?: ReactNode;
-  /** The places of a line in its sheet (cut-outs, "Not a X"), and "Combine with…" rows. */
   placesOf: (line: ItemLineDraft) => ReactNode;
   combineOf: (line: ItemLineDraft) => ReactNode;
-  /** Why each line needs a look, as pills under its name. */
   flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
   /** The lines only one reader found, shown after the line `afterId` (null: at the top). */
   ghostsAfter: (afterId: string | null) => ReactNode;
-  /** What each reader found on a line, in its sheet; null when they agree. */
   readsOf: (line: ItemLineDraft) => ReactNode;
-  /** The item open in its sheet, or null; the photo viewer opens one too. */
   openId: string | null;
-  /** A receipt typed by hand: the new item it opens on, to type in; its id is the first openId. */
+  /** A receipt typed by hand opens on a new item; its id is the first openId. */
   firstNew?: ItemLineDraft | null;
   onOpen: (id: string | null) => void;
   onClear: () => void;
@@ -65,23 +58,18 @@ interface ScannedReceiptProps {
 }
 
 /** "Items £x · receipt total £y" over "Use these items". */
-function UseFooter(props: {
-  items: number;
-  printed: number | null;
-  currency: string;
-  totalCheck?: ReactNode;
-  onUse: () => void;
-}) {
+function UseFooter(props: ScannedReceiptProps & { total: number }) {
   const s = t.scan.scanned;
+  const money = (amount: number) => formatAmount(amount, props.currency);
   return (
     <div className="form-actions">
       {props.totalCheck ?? (
         <p role="status" className="form-actions__summary">
-          {s.footer} <strong>{formatAmount(props.items, props.currency)}</strong>
-          {props.printed === null ? null : (
+          {s.footer} <strong>{money(props.total)}</strong>
+          {props.printedTotal === null ? null : (
             <>
               {' · '}
-              {s.footerTotal} <strong>{formatAmount(props.printed, props.currency)}</strong>
+              {s.footerTotal} <strong>{money(props.printedTotal)}</strong>
             </>
           )}
         </p>
@@ -94,9 +82,8 @@ function UseFooter(props: {
 }
 
 /**
- * What the scan found (board ScanItemsList): the Receipt card, the Items card with a row for
- * each item, the Charges card, and "Use these items" into the form's Items. A tap on an item
- * opens it in the item sheet. Who had what is chosen later, in the form.
+ * What the scan found (board ScanItemsList): the Receipt, Items and Charges cards, and "Use these
+ * items" into the form. Who had what is chosen later, in the form.
  */
 export function ScannedReceipt(props: ScannedReceiptProps) {
   const { items, currency } = props;
@@ -113,7 +100,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
   const atLimit = items.lines.length >= MAX_RECEIPT_ITEMS;
 
   const setLines = (lines: ItemLineDraft[]) => onChange({ ...items, lines });
-  // Boards ScanItemsList/Clear: the card's figure is the whole, charges included, as in the footer.
+  // Boards ScanItemsList/Clear: the card's figure is the whole, charges included.
   const sum =
     props.receiptTotal ?? items.lines.reduce((total, l) => total + (priceOf(l, currency) ?? 0), 0);
 
@@ -189,13 +176,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         {s.clearAll}
       </button>
       {props.checks}
-      <UseFooter
-        items={props.receiptTotal ?? sum}
-        printed={props.printedTotal}
-        currency={currency}
-        totalCheck={props.totalCheck}
-        onUse={props.onUse}
-      />
+      <UseFooter {...props} total={props.receiptTotal ?? sum} />
       {open === null ? null : (
         <ItemSheet
           line={open}
@@ -223,7 +204,6 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
   );
 }
 
-/** The people of the group for the charges, the way back, and the edit of the scan's items. */
 function useScanItems() {
   const { ctx, flow, back } = useScanScreen();
   const onChange = (next: ItemsDraft) =>
@@ -231,10 +211,7 @@ function useScanItems() {
   return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange };
 }
 
-/**
- * "Add item": the new item is held here, out of the list, until Save item adds it. It shows while
- * its id is the open one, so opening another item or closing the sheet drops it.
- */
+/** "Add item" holds the new item out of the list until Save; opening another drops it. */
 function useNewItem(
   props: ScannedReceiptProps,
   setOpenId: (id: string | null) => void,
@@ -260,13 +237,12 @@ function useNewItem(
   };
 }
 
-/** On a wide window the open item's row is tinted, and the row under the pointer outlined. */
 function rowClass(id: string, openId: string | null, hoverId: string | null): string {
   if (id === openId) return 'split-line scanned__row scanned__row--open';
   return id === hoverId ? 'split-line scanned__row scanned__row--hover' : 'split-line scanned__row';
 }
 
-/** The row a pick in "Add tax, tip or charge" opens: a new fee is added first. */
+/** A new fee is added first. */
 function pickedKey(
   kind: ExtraKind,
   items: ItemsDraft,
@@ -291,7 +267,6 @@ function priceText(line: ItemLineDraft, currency: string): string {
   return `${price < 0 ? '−' : ''}${amountToInputText(Math.abs(price), currency)}`;
 }
 
-/** A row per item: its name, "×3" when there are several, and its price. A tap opens it. */
 function ItemRows(props: {
   lines: readonly ItemLineDraft[];
   currency: string;

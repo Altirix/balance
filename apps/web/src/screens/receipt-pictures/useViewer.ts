@@ -9,15 +9,10 @@ import {
   type ViewerProcessed,
 } from '../../features/receipt-pictures/viewer';
 
-/*
- * The state of the receipt viewer (`ReceiptViewer`): pictures made on demand, sizes from a
- * decode, and the pan and zoom of the view with its pointers.
- */
-
 type Size = { width: number; height: number };
 export type Processed = ViewerProcessed | null | 'loading';
 
-/** Natural size of a picture (from a decode), or null while unknown or not decodable. */
+/** From a decode; null while unknown or not decodable. */
 export function useSize(blob: Blob | null, known: Size | null) {
   const [size, setSize] = useState<Size | null>(known);
   const knownW = known?.width ?? 0;
@@ -32,7 +27,6 @@ export function useSize(blob: Blob | null, known: Size | null) {
     let live = true;
     // Held only while the viewer shows it: closing the viewer lets the decode go.
     const release = holdPicture(blob);
-    // `pictureBitmap` never rejects: a picture that does not decode is null.
     pictureBitmap(blob).then(
       (b) => {
         if (live && b !== null) setSize({ width: b.width, height: b.height });
@@ -47,11 +41,7 @@ export function useSize(blob: Blob | null, known: Size | null) {
   return size;
 }
 
-/**
- * Pictures made on demand, one at a time, the one in view first. A job that started runs to its
- * end even when the list is drawn again; its result is dropped only after the viewer closes.
- * Returns the processed picture of a photo: known, made, still loading, or null for none.
- */
+/** Made on demand, one at a time, the one in view first; a started job runs to its end. */
 export function useMadePictures(
   photos: readonly ViewerPhoto[],
   currentKey: string | undefined,
@@ -94,7 +84,6 @@ export interface PanZoom {
   zoom: (factor: number) => void;
   pan: (dx: number, dy: number) => void;
   fit: () => void;
-  /** True when the whole width is in view. */
   fitted: boolean;
   pointers: {
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
@@ -103,10 +92,7 @@ export interface PanZoom {
   };
 }
 
-/**
- * Pan and zoom of a content box. `key` names the picture: a new one starts fitted. On the body,
- * one pointer drags and two pinch.
- */
+/** `key` names the picture: a new one starts fitted. One pointer drags, two pinch. */
 export function usePanZoom(
   content: Size | null,
   key: string,
@@ -115,7 +101,6 @@ export function usePanZoom(
   const [view, setView] = useState<ViewBox | null>(null);
   useEffect(() => {
     setView(content === null ? null : fitView(content));
-    // A new picture or view starts fitted.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts fitted, see above
   }, [key]);
 

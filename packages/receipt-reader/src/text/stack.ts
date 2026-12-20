@@ -12,23 +12,12 @@ import { edgeDistance, stackStrips, type PagePoint } from './position';
 import { LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
 /*
- * Pages that follow one another with no overlap (04 Algorithms section 3.13): the pages of a
- * PDF, or the strips of one rendered page. Unlike photos, they never show the same printed line
- * twice, so there is no overlap search: two equal lines one after the other are two lines.
- *
- * The one repair: a printed row that a page break cuts in two. When a page ends with a line at
- * its bottom edge and the next page starts with a line at its top edge, and the two read as the
- * same line (`lineSimilarity`), only the better placed copy stays (the one farther from its
- * edge). A text layer never cuts a row, so a page marked `exact` (read from its own text) is
- * never repaired: two equal lines there are two lines.
- *
- * Pure. The result has the shape of `mergeReceiptPages`, so `layoutScanDraft` takes it as is.
+ * Pages that follow one another with no overlap (04 Algorithms section 3.13): the pages of a PDF,
+ * or the strips of one rendered page.
  */
 
-/** A line this close (share of the page height) to a page edge may be cut by the page break. */
 const STACK_EDGE_SHARE = 0.04;
 
-/** For each field, the value of the last page that read it: a receipt prints its totals last. */
 function stackTotals(pages: readonly ReceiptLayoutPage[]): LayoutTotals {
   const last = (get: (t: LayoutTotals) => number | null): number | null => {
     let value: number | null = null;
@@ -47,7 +36,6 @@ function stackTotals(pages: readonly ReceiptLayoutPage[]): LayoutTotals {
   );
 }
 
-/** True when the line sits at the bottom (`end`) or top edge of its page. */
 function atEdge(line: LayoutLine | undefined, end: boolean): boolean {
   const box = line?.place?.box ?? null;
   if (box === null) return false;
@@ -59,7 +47,6 @@ function atEdge(line: LayoutLine | undefined, end: boolean): boolean {
  * block, then runs the checks of the coded layout (`checkReceiptLayout`).
  */
 export interface StackOptions extends LayoutCheckOptions {
-  /** By page: true when its lines are exact (a PDF text layer), so no row was cut. */
   readonly exact?: readonly boolean[];
 }
 

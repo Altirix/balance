@@ -1,9 +1,7 @@
 import type { ScanDraftItem, ScanWarning } from '@balance/schema';
 
 /*
- * Compare of two readings of one receipt (the reader on the device and the reader on the
- * server). Both give a `ScanDraft`. The lines are aligned in receipt order, the totals blocks
- * are compared, and each draft is checked against its own printed numbers. Pure, integer money.
+ * Compare of two readings of one receipt (the reader on the device and the reader on the server).
  */
 
 /** Which draft: `a` and `b` are the first and second argument of the compare. */
@@ -25,11 +23,7 @@ export type CompareTotalsField =
   | 'item_count'
   | 'savings';
 
-/**
- * One aligned row. `equal`: both readings agree on every field. `different`: the lines are the
- * same line, read differently (`fields` names how). `only_a` and `only_b`: one reading has a line
- * that the other has not.
- */
+/** One aligned row. `equal`: both readings agree on every field. */
 export interface CompareRow {
   /** Stable for the same two drafts: `a3b4`, `a5` (only in A), `b7` (only in B). */
   readonly id: string;

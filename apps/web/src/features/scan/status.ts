@@ -4,13 +4,9 @@ import { getScanStatus } from '../../api/scan';
 import { syncInputs } from '../../state/sync-status';
 import type { ScanLimits } from './run';
 
-/** The answer of this session. Only a real answer is kept: no answer is asked again later. */
 let cached: Promise<ScanStatusResponse | null> | null = null;
 
-/**
- * Reads `GET /v1/scan/status` once for each session of the page and keeps the answer. No answer
- * (offline, an error) gives null and is not kept. Never throws: the scan button just stays hidden.
- */
+/** Reads `GET /v1/scan/status` once per page. No answer (offline, an error) is null and not kept. */
 export function loadScanStatus(
   fetcher: (signal?: AbortSignal) => Promise<ScanStatusResponse> = getScanStatus,
 ): Promise<ScanStatusResponse | null> {
@@ -25,22 +21,18 @@ export function loadScanStatus(
   return pending;
 }
 
-/** Forget the kept answer. For tests. */
+/** For tests. */
 export function resetScanStatus(): void {
   cached = null;
 }
 
-/**
- * The scan limits for this device now: null while unknown, while offline, and when the operator
- * has the scan off. The button of the add expense screen shows only for a non-null answer.
- */
+/** Null while unknown, while offline, and when the operator has the scan off. */
 export function useScanLimits(): ScanLimits | null {
   const online = syncInputs.use().online;
   const [status, setStatus] = useState<ScanStatusResponse | null>(null);
   useEffect(() => {
     if (!online) return;
     let live = true;
-    // `loadScanStatus` never rejects: no answer is null.
     loadScanStatus()
       .then((answer) => {
         if (live) setStatus(answer);

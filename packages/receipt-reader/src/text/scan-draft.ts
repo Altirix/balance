@@ -34,45 +34,26 @@ import type { ItemPosition } from './position';
 export interface LayoutReading {
   readonly lines: readonly LayoutLine[];
   readonly totals: LayoutTotals;
-  /** The merge and check warnings, when the reading is a merge. */
   readonly warnings?: readonly ReceiptLayoutWarning[];
 }
 
 /** Options of `layoutScanDraft`. */
 export interface LayoutScanDraftOptions {
-  /** The receipt currency (the group currency or the one the member chose). */
   readonly currency: string;
 }
 
 /** Result of `layoutScanDraft`. */
 export interface LayoutScanDraft {
   readonly draft: ScanDraft;
-  /** The standard scan warnings (the same codes as the server scan). */
   readonly warnings: readonly ScanWarning[];
-  /**
-   * The warnings only a merge of photos can give (seams, second readings, payment, coupon count,
-   * coupons with no item), with their plain English text. The standard checks are in `warnings`.
-   */
   readonly mergeWarnings: readonly ReceiptLayoutWarning[];
-  /** For each draft item, the indexes of the reading's lines it came from (item, then coupons). */
   readonly item_lines: readonly (readonly number[])[];
-  /**
-   * For each draft item, where it was read: the place of its item line, and the box of its first
-   * coupon when that coupon was read on the same photo. Null when the line has no place.
-   */
   readonly item_positions: readonly (ItemPosition | null)[];
-  /**
-   * Draft items to check against the receipt: read with low confidence, with OCR letters fixed in
-   * the amount, or with no name.
-   */
   readonly check_items: readonly number[];
-  /** Mean OCR confidence of the lines read (0 to 100), or null when the reader gave none. */
   readonly mean_confidence: number | null;
-  /** The printed subtotal minus the lines, when the lines do not add up to it; else null. */
   readonly subtotal_gap: number | null;
 }
 
-/** The position of a draft item from the reading lines it came from (item line first). */
 function itemPosition(
   lines: readonly LayoutLine[],
   indexes: readonly number[],
@@ -87,7 +68,6 @@ function itemPosition(
   return { page: place.page, box: place.box };
 }
 
-/** Layout warning codes that the standard scan warnings do not cover. */
 const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
   'pages_not_overlapping',
   'page_empty',
@@ -110,14 +90,12 @@ const MERGE_ONLY = new Set<ReceiptLayoutWarning['code']>([
 const inMoney = (n: number | null): n is number =>
   n !== null && Number.isSafeInteger(n) && n >= 0 && n <= MONEY_MAX_ABS;
 
-/** A rate in basis points as the percent text of the schema: 2000 gives `20`. */
 function rateText(basisPoints: number | null): string | undefined {
   if (basisPoints === null || !Number.isSafeInteger(basisPoints) || basisPoints < 0)
     return undefined;
   return normalizeTaxRate((basisPoints / 100).toFixed(2)) ?? undefined;
 }
 
-/** The printed tax table as draft groups: each code once, rate or tax needed, at most 8. */
 function draftGroups(totals: LayoutTotals): ScanDraftTaxGroup[] {
   const out: ScanDraftTaxGroup[] = [];
   for (const g of totals.taxGroups) {
@@ -143,14 +121,12 @@ function capped(warnings: ScanWarning[], draft: ScanDraft): ScanWarning[] {
 
 type ReadingLine = LayoutReading['lines'][number];
 
-/** Builds the draft items from the reading lines, with coupons attached to their items. */
 class DraftItems {
   readonly warnings: ScanWarning[] = [];
   readonly items: ScanDraftItem[] = [];
   readonly itemLines: number[][] = [];
   readonly inferredBefore = new Set<number>();
   discount = 0;
-  /** Draft item index of each reading line that became an item. */
   private readonly itemOf = new Map<number, number>();
   private truncated = false;
   private lastWasItem = false;
@@ -174,7 +150,6 @@ class DraftItems {
     } else this.item(line, index, code);
   }
 
-  /** The item the coupon names, else the line just above when it is an item. */
   private couponTarget(line: ReadingLine): number | undefined {
     if (line.discountOf !== null) return this.itemOf.get(line.discountOf);
     return this.lastWasItem ? this.items.length - 1 : undefined;
@@ -217,7 +192,6 @@ class DraftItems {
     this.lastWasItem = true;
   }
 
-  /** Codes the checks already took from the table, then the ones the table settles here. */
   inferCodes(groups: readonly ScanDraftTaxGroup[], included: boolean | undefined): void {
     if (included !== undefined && groups.length > 0) {
       const { codes, inferred } = inferTaxCodes(this.items, groups, included);
@@ -234,10 +208,6 @@ class DraftItems {
   }
 }
 
-/**
- * The tax and the printed amount to pay; when only the total before tax was read, that total plus
- * the tax (`fromExcl`).
- */
 function printedAmounts(
   totals: LayoutTotals,
   groups: readonly ScanDraftTaxGroup[],
@@ -251,10 +221,6 @@ function printedAmounts(
   return { tax, printed, fromExcl };
 }
 
-/**
- * False when the printed subtotal and the tax add up to the total: the tax is on top, even when a
- * line was missed. Null when they do not tell.
- */
 function addsUpBeforeTax(
   totals: LayoutTotals,
   extras: Extras,
@@ -266,7 +232,6 @@ function addsUpBeforeTax(
   return excl - extras.discount + extras.service + extras.tip + tax === printed ? false : null;
 }
 
-/** The printed subtotal minus the lines, when they differ in every way the receipt may count. */
 function subtotalGap(
   totals: LayoutTotals,
   lines: number,
@@ -279,7 +244,6 @@ function subtotalGap(
   return fits ? null : excl - lines;
 }
 
-/** Warns when there are no items, no total, or a total the items do not add up to. */
 function totalWarnings(
   itemCount: number,
   total: number | null,
@@ -300,7 +264,6 @@ function totalWarnings(
   );
 }
 
-/** The item count and savings of the receipt, when they are in range. */
 function countAndSavings(totals: LayoutTotals): { item_count?: number; savings_minor?: number } {
   const count = totals.itemsSold;
   const savings = totals.savingsMinor;
@@ -312,7 +275,6 @@ function countAndSavings(totals: LayoutTotals): { item_count?: number; savings_m
   };
 }
 
-/** The tip, the fees, and the discounts of the whole receipt, each in the money range. */
 interface Extras {
   readonly tip: number;
   readonly service: number;
@@ -345,8 +307,7 @@ function totalOnly(built: DraftItems, totals: LayoutTotals, extras: Extras): voi
  * B1: a bill paid from credit on the account. When the balance before the bill, the bill's total
  * and the balance after it add up, the credit that paid the bill is a discount of the whole bill
  * and the total is what was left to pay: a bill of £25.00 on an account £49.88 in credit is £0.00
- * to pay, leaving £24.88 of credit. The sign of the opening balance is told by the sums alone
- * (suppliers print a credit with or without a minus). Totals that do not add up are kept as read.
+ * to pay, leaving £24.88 of credit.
  */
 function withAccountCredit(totals: LayoutTotals): LayoutTotals {
   const { totalMinor: total, openingBalanceMinor: open, closingBalanceMinor: close } = totals;
@@ -364,12 +325,9 @@ function withAccountCredit(totals: LayoutTotals): LayoutTotals {
 }
 
 /**
- * Maps a coded layout reading to a scan draft. Items carry the printed list price, their tax
- * code, and the coupons printed under them (`attachCoupon`; a coupon that does not fit goes to the
- * receipt discount). The tax table gives the groups; the sums tell whether prices include the
- * tax (`inferTaxMode`, absent when unknown) and the total to pay; lines with no code get the code
- * the table settles (`inferTaxCodes`, warning `tax_code_inferred`). The standard checks come from
- * `scanTaxWarnings`. Pure; never throws on any reading.
+ * Maps a coded layout reading to a scan draft. Items carry the printed list price, their tax code,
+ * and the coupons printed under them (`attachCoupon`; a coupon that does not fit goes to the
+ * receipt discount).
  */
 export function layoutScanDraft(
   reading: LayoutReading,
@@ -449,10 +407,8 @@ export function layoutScanDraft(
   };
 }
 
-/** Fewer letters than this in an item name and the item is checked as one with no name. */
 const NAME_MIN_LETTERS = 3;
 
-/** The items to check and the mean confidence of the lines read. */
 function confidenceOf(
   lines: readonly LayoutLine[],
   itemLines: readonly (readonly number[])[],

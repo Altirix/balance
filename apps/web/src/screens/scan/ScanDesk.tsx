@@ -3,8 +3,7 @@ import { partOnUse } from '../../app/lazy';
 import { useWide } from '../../features/layout/wide';
 import '../../styles/scan-desk.css';
 
-// Wide windows only: the whole receipt beside the list, fetched with this screen so the panel
-// moves in with it.
+// Fetched with this screen so the panel moves in with it.
 const ReceiptPane = partOnUse(async () => ({
   default: (await import('./ReceiptPane')).ReceiptPane,
 }));
@@ -14,10 +13,8 @@ ReceiptPane.preload().catch(() => undefined);
 type PaneProps = ComponentProps<typeof ReceiptPane>;
 
 /**
- * What a wide window adds to the scan's lists (boards ScanItemsDesk, ScanItemsDeskItem): the
- * column the open item shows in, the item under the pointer, and which place of the open item
- * the photo pane shows. On a phone (or with `on` false) `desk` and `places` are undefined and
- * nothing changes.
+ * What a wide window adds to the scan's lists (boards ScanItemsDesk, ScanItemsDeskItem). On a
+ * phone (or with `on` false) `desk` and `places` are undefined.
  */
 export function useDesk(openId: string | null, on = true) {
   const wide = useWide() && on;
@@ -37,17 +34,12 @@ export function useDesk(openId: string | null, on = true) {
   };
 }
 
-/**
- * The columns of a wide window: the whole receipt when the scan keeps its pictures, the list,
- * and the open item. `head` (Assign items' people) sits over the list, so the item and the
- * receipt line up with the list's first card. On a phone it is just the head and the list.
- */
+/** `head` sits over the list, so the item and the receipt line up with its first card. */
 export function DeskFrame(props: {
   desk: ReturnType<typeof useDesk>;
   openId: string | null;
   pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine' | 'onOpen'> | null;
   head?: ReactNode;
-  /** What needs a look beside the list (the scan's total check), over the open item. */
   side?: ReactNode;
   children: ReactNode;
 }) {

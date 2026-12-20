@@ -17,16 +17,13 @@ export const REPEAT_NAME_RATIO = 0.8;
 
 export interface RepeatLine {
   readonly name: string;
-  /** The amount of the line in minor units, as printed (a coupon negative). */
   readonly amount: number;
   readonly itemNumber?: string | null;
 }
 
 export interface RepeatedRun {
-  /** Index of the first line of the earlier run. */
   readonly first: number;
   readonly copy: number;
-  /** Lines in each run. */
   readonly length: number;
 }
 
@@ -73,7 +70,6 @@ export function findRepeatedRuns(
   return out.sort((a, b) => a.copy - b.copy);
 }
 
-/** The length of the run of equal lines from `i` and its copy from `j`, not into the copy. */
 function runLength(
   isSame: (i: number, j: number) => boolean,
   i: number,
@@ -85,7 +81,6 @@ function runLength(
   return length;
 }
 
-/** No line of the run or its copy is in a copy taken before. */
 function runFree(run: RepeatedRun, taken: readonly boolean[]): boolean {
   for (let k = 0; k < run.length; k += 1) {
     if (taken[run.copy + k] === true || taken[run.first + k] === true) return false;

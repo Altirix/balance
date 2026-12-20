@@ -1,40 +1,22 @@
 import { at } from '@balance/core';
 /*
  * Which second readings the printed numbers force (D33). A line of a coded receipt may have two
- * readings of its amount (the line amount and the unit price disagree, or two photos disagree),
- * and a line seen in only one of two overlapping photos may be a copy. Each such choice changes
- * a few sums by a known amount: the total, the lines of one tax code, the item count, the coupon
- * count, the savings. The receipt prints all of these.
- *
- * `forcedChoices` finds every set of choices that makes all the printed sums agree, and returns
- * the choices that every such set takes. A choice is only made when the numbers leave no other
- * way: when two different sets of choices both balance, only what they share is taken. So the
- * repair never picks one of several balancing answers.
- *
- * Meet in the middle: the choices are split in two halves, each half's sums are listed (2^15 at
- * most), and the halves are joined by a table of sums. Pure.
+ * readings of its amount (the line amount and the unit price disagree, or two photos disagree), and
+ * a line seen in only one of two overlapping photos may be a copy.
  */
 
 /** Most choices searched together. More than that and nothing is forced. */
 export const MAX_REPAIR_CHOICES = 30;
-/** Most balancing sets listed. More than that and nothing is forced. */
 const MAX_SOLUTIONS = 256;
 
 /** The result of `forcedChoices`. */
 export interface ForcedChoices {
-  /** Count of balancing sets found (capped), 0 when none. */
   readonly solutions: number;
-  /** True when too many sets balance or there are too many choices: nothing is forced. */
   readonly open: boolean;
-  /** Indexes of the choices that every balancing set takes. */
   readonly forced: readonly number[];
 }
 
-/**
- * The choices that every subset of `deltas` with the sum `target` takes. `deltas[k]` is what
- * choice k adds to each sum; `target` is what the sums lack. Choices that change no sum are not
- * part of any answer.
- */
+/** The choices that every subset of `deltas` with the sum `target` takes. */
 export function forcedChoices(
   deltas: readonly (readonly number[])[],
   target: readonly number[],
@@ -66,12 +48,10 @@ export function forcedChoices(
   return { solutions: solutions.length, open: false, forced: forced.sort((a, b) => a - b) };
 }
 
-/** The choices of `ids` that a bit mask takes. */
 function fromMask(ids: readonly number[], mask: number): number[] {
   return ids.filter((_k, b) => (mask & (1 << b)) !== 0);
 }
 
-/** The summed deltas of every subset of `ids`, by bit mask, with the sum as a key. */
 function* subsetSums(
   deltas: readonly (readonly number[])[],
   ids: readonly number[],

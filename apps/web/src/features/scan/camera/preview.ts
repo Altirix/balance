@@ -2,25 +2,17 @@ import { PREVIEW_DEFAULT_ADVANCE, previewLayout, type RowProfile } from '@balanc
 import { PREVIEW_JPEG_QUALITY, PREVIEW_WIDTH } from './config';
 import { canvasBlob, releaseCanvas } from '../canvas';
 
-/*
- * The photos of the receipt camera in memory, and the joined preview for the member. The preview
- * places the small picture of each photo under the one before by the travel that the camera
- * measured. No blending. It is only for the eye: the reader reads each full size photo on its own.
- */
-
 export interface CameraPiece {
   readonly id: string;
   readonly still: Blob;
   readonly preview: Blob | null;
   /** Travel from the photo before as a share of the picture height, or null when unknown. */
   readonly advance: number | null;
-  /** Row profile of the live view when the photo was taken, for the travel. */
   readonly profile: RowProfile | null;
-  /** True when the camera did not know where the photo lies: the reader places it by its lines. */
+  /** The camera did not know where the photo lies: the reader places it by its lines. */
   readonly placedByReading?: boolean;
 }
 
-/** The stills as files for the reader, in order. */
 export function piecesToFiles(pieces: readonly CameraPiece[]): File[] {
   return pieces.map((p, i) => {
     const type = p.still.type === '' ? 'image/jpeg' : p.still.type;
@@ -30,8 +22,8 @@ export function piecesToFiles(pieces: readonly CameraPiece[]): File[] {
 }
 
 /**
- * The joined preview as a JPEG, or null when the browser cannot draw it (no canvas, a piece
- * without a small picture). Every bitmap and the canvas are let go before it returns.
+ * Each small picture under the one before by the travel the camera measured, as a JPEG. Only for
+ * the eye: the reader reads each full size photo on its own. Null when it cannot be drawn.
  */
 export async function joinPreview(pieces: readonly CameraPiece[]): Promise<Blob | null> {
   if (pieces.length === 0 || typeof createImageBitmap !== 'function') return null;

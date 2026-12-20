@@ -2,9 +2,8 @@ import { distance, key, nameRatio } from '@balance/core';
 import type { LayoutLine } from './layout-types';
 
 /*
- * How alike two readings of a receipt line are (D33): the fields of the coded layout compared
- * one by one, with the OCR misreads of a long receipt in mind. Used to join photos (merge.ts),
- * and to pair the readings of one photo (fuse.ts). Pure.
+ * How alike two readings of a receipt line are (D33): the fields of the coded layout compared one
+ * by one, with the OCR misreads of a long receipt in mind.
  */
 
 /** Similarity of two lines needed for a match. */
@@ -21,7 +20,6 @@ export function amountReadings(line: LayoutLine): number[] {
   return out;
 }
 
-/** True when two amounts differ by one digit read wrong, added, or lost. */
 function nearAmount(a: number, b: number): boolean {
   return distance(String(Math.abs(a)), String(Math.abs(b))) <= 1;
 }
@@ -37,7 +35,6 @@ export function lineSimilarity(a: LayoutLine, b: LayoutLine): number {
   return s;
 }
 
-/** Evidence of the amounts: one reading the same, near, or none alike. */
 function amountEvidence(a: LayoutLine, b: LayoutLine): number {
   const amounts = amountReadings(a);
   const others = amountReadings(b);
@@ -46,7 +43,6 @@ function amountEvidence(a: LayoutLine, b: LayoutLine): number {
   return -2;
 }
 
-/** Evidence of the item numbers, when both lines have one. */
 function itemNumberEvidence(a: string | null, b: string | null): number {
   if (a === null || b === null) return 0;
   const d = distance(a, b);

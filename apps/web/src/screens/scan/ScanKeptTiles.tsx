@@ -1,11 +1,7 @@
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
 
-/**
- * The receipt pictures a scan keeps, first under Photos in New expense (board ScanItemsDeskForm):
- * they are stored when the expense is saved, so they show before they are photos. A tap goes back
- * to the Scanned receipt, where the keep switches are.
- */
+/** Board ScanItemsDeskForm: stored at the save; a tap goes back to the keep switches. */
 export function ScanKeptTiles(props: { count: number; picture: Blob | null; onOpen: () => void }) {
   const url = useObjectUrl(props.picture);
   const s = t.scan.scanned;

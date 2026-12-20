@@ -12,11 +12,6 @@ export function key(text: string): string {
   return out;
 }
 
-/**
- * The last row of the edit distance table of `a` against `b`: entry j is the fewest edits that
- * turn `a` into `b[0, j)`, or, when `anyStart` is true, into a part of `b` that ends at j (a
- * start anywhere in `b` is free). Two rows of typed integers, swapped: no garbage per cell.
- */
 function lastRow(a: string, b: string, anyStart: boolean): Int32Array {
   let prev = new Int32Array(b.length + 1);
   let cur = new Int32Array(b.length + 1);
@@ -41,16 +36,13 @@ export function distance(a: string, b: string): number {
   return lastRow(a, b, false)[b.length] ?? 0;
 }
 
-/** Fewest edits that turn `short` into some part of `long` (a semi-global edit distance). */
 function partDistance(short: string, long: string): number {
   let best = short.length;
   for (const d of lastRow(short, long, true)) best = Math.min(best, d);
   return best;
 }
 
-/** A name part this long or longer may stand for the whole name (noise or a cut at the edge). */
 const NAME_PART_MIN = 6;
-/** The score of a name that is exactly a part of the other: a part match is never certain. */
 const PART_MAX = 0.9;
 
 /** 0 to 1: how alike two names are. A name read with noise around it is like the clean one. */

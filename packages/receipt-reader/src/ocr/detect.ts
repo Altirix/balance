@@ -9,21 +9,15 @@ import { addBilinear, type OcrPicture } from './picture';
 
 /** A region of the detector map. */
 export interface DetectedBox extends RotatedBox {
-  /** Mean text probability inside the region. */
   readonly score: number;
 }
 
 /** Settings of the DB post-processing (PaddleOCR defaults). */
 export interface DbOptions {
-  /** Probability above which a pixel is text. */
   readonly threshold: number;
-  /** Mean probability a region needs. */
   readonly boxThreshold: number;
-  /** Growth of the region (the shrink of the training labels undone). */
   readonly unclipRatio: number;
-  /** Smallest side of a kept region, in map pixels, before the growth. */
   readonly minSide: number;
-  /** Most regions kept. */
   readonly maxBoxes: number;
 }
 
@@ -35,11 +29,7 @@ export const DB_DEFAULTS: DbOptions = {
   maxBoxes: 1000,
 };
 
-/**
- * The text regions of a DB probability map (`width` by `height`, row major). Regions are the
- * 8-connected pixels above the threshold; each gives its smallest rotated rectangle, grown by
- * the unclip rule. Ordered top to bottom, then left to right.
- */
+/** The text regions of a DB probability map (`width` by `height`, row major). */
 export function dbBoxes(
   prob: ArrayLike<number>,
   width: number,
@@ -71,7 +61,6 @@ interface ProbMap {
   readonly threshold: number;
 }
 
-/** A connected region: its probability sum, its pixel count, and per row its left and right. */
 interface Region {
   sum: number;
   count: number;
@@ -79,7 +68,6 @@ interface Region {
   readonly rowMax: Map<number, number>;
 }
 
-/** Labels the 8-connected text pixels from `start` with `id`. */
 function growRegion(map: ProbMap, label: Int32Array, start: number, id: number): Region {
   const { prob, width } = map;
   const region: Region = { sum: 0, count: 0, rowMin: new Map(), rowMax: new Map() };
@@ -97,7 +85,6 @@ function growRegion(map: ProbMap, label: Int32Array, start: number, id: number):
   return region;
 }
 
-/** Labels the unlabelled text pixels around (x, y) with `id` and puts them on the stack. */
 function pushNeighbours(
   map: ProbMap,
   label: Int32Array,
@@ -121,7 +108,6 @@ function pushNeighbours(
   }
 }
 
-/** The corners of the pixels at the ends of each row of a region, for the hull. */
 function regionHull(region: Region): Point[] {
   const points: Point[] = [];
   for (const [y, x0] of region.rowMin) {
@@ -172,11 +158,9 @@ export function detectorTensor(pic: OcrPicture, w: number, h: number): Float32Ar
   return out;
 }
 
-/** ImageNet mean and deviation, in B, G, R order. */
 const MEAN_BGR = [0.406, 0.456, 0.485];
 const STD_BGR = [0.225, 0.224, 0.229];
 
-/** The scale from the tensor to the picture and the samples per tensor pixel on each axis. */
 interface SampleGrid {
   readonly sx: number;
   readonly sy: number;
@@ -184,10 +168,6 @@ interface SampleGrid {
   readonly stepsY: number;
 }
 
-/**
- * The sum, per channel, of the samples over the picture area of tensor pixel (x, y), into `sum`.
- * Divided by `stepsX * stepsY * 255` it is the mean from 0 to 1.
- */
 function areaSum(pic: OcrPicture, grid: SampleGrid, x: number, y: number, sum: Float64Array): void {
   const { sx, sy, stepsX, stepsY } = grid;
   sum.fill(0);

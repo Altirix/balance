@@ -213,7 +213,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    env["SCAN_PROVIDER"] --> reg["providers.ts<br/>registry"]
+    env["SCAN_PROVIDER"] --> reg["config.ts<br/>registry"]
     reg -->|"configure, limitIssues"| cfg["scan/config.ts"]
     reg -->|"open(config)"| rd["ScanReader"]
     rd -->|"read(images, options, signal)"| svc["scan/service.ts"]
@@ -225,7 +225,7 @@ flowchart LR
 | 2. Interface | `id` is the value of `SCAN_PROVIDER`. `envKeys` lists its own keys; a key of a provider that was not chosen stops the start. `configure(get, shared, issues)` reads and checks the keys and returns a `ScanConfig` with its own fields, or null with the problems in `issues`. No problem text may hold a key or any part of one. `limitIssues(limits)` adds its own checks of the `scan` limits. `open(config)` returns a `ScanReader`. |
 | 3. Reading | `ScanReader.read(images, { baseCurrency }, signal)` gets the photos of one receipt in order, top first, and returns `{ draft, warnings }`. The service checks it with `ScanJobResponse`. Throw `ScanRuntimeError` with a reason code (`runtime_unavailable` gives the group its scan back) and a fixed detail word, never provider text. Rethrow an abort of `signal`. A provider whose model writes the JSON of `scanModelJsonSchema` wraps its call in `readerFromAnswers`, which parses and builds the draft as the Claude API provider does, with `SCAN_SYSTEM_PROMPT`. |
 | 4. Safety | Use a fixed address, or one only the operator sets. Refuse redirects. Read the answer up to a cap (`readText`). Send the photos and the fixed instructions only, nothing of the request. Never log a photo, an answer, or a key. |
-| 5. Registry | Add the module to `PROVIDERS` in `scan/providers.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
+| 5. Registry | Add the module to `SCAN_PROVIDER_REGISTRY` in `scan/config.ts`. `SCAN_PROVIDERS` and the error text of `SCAN_PROVIDER` follow from it. |
 | 6. Settings | Add its keys, commented, to `config/api.env.example`, and a settings table to `deploy/README.md`. The photo budgets `apiImagesPerIp` and `apiImagesPerGroup` apply to every provider. |
 | 7. Tests | A test with a fake server, as `apps/api/test/scan/anthropic.test.ts` does with a fake `fetch`: the request, each failure, and that no key or provider text reaches a log or an answer. A config test, and the registry test of `apps/api/test/scan/provider-registry.test.ts`: register the provider in a registry passed to `parseScanConfig`, then scan through the real routes. |
 | 8. Privacy | Say in the operator guide where the photos go and what the provider keeps. If the photos leave the server, set `sentTo` of the config to where they go, in members' words. The status route sends it as `sent_to`, and the app shows it before the member sends. Null gets the generic words, which say only that the server reads the photo. |

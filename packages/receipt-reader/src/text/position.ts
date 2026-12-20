@@ -2,13 +2,7 @@ import { RECEIPT_BOX_SCALE, type ReceiptBox } from '@balance/schema';
 import type { OcrBox } from './types';
 
 /*
- * Where a receipt line was read (02 Architecture 13.5, 04 Algorithms 3.12). Every scanned line can
- * carry the photo (strip) it was read from and a box on that strip's processed picture, so the
- * app can show the member the place on the receipt. A box is normalised to its picture (0 to 1),
- * so it survives any resize of the picture. Positions are display data only: no money rule reads
- * them.
- *
- * Pure.
+ * Where a receipt line was read (02 Architecture 13.5, 04 Algorithms 3.12).
  */
 
 /** A box normalised to its picture: 0 is the left or top edge, 1 the right or bottom. */
@@ -38,7 +32,6 @@ export interface ItemPosition {
 /** Where a strip sits in the joined view: its top, in widths of the strip (all strips one width). */
 export interface StripPlacement {
   readonly page: number;
-  /** Top of the strip in the joined view, in strip widths. */
   readonly top: number;
 }
 
@@ -124,7 +117,6 @@ export function stackStrips(strips: readonly StripShape[]): StripPlacement[] {
 
 /** Room kept above the first item and below the totals by the crop, in strip widths. */
 export const RECEIPT_CROP_MARGIN = 0.012;
-/** A strip that would keep less than this share of its height is left out of the crop. */
 const CROP_MIN_SHARE = 0.01;
 
 /** The part of one strip that a crop keeps: normalised top and bottom. */
@@ -136,23 +128,17 @@ export interface StripCut {
 
 /** Input of `receiptCrop`. */
 export interface ReceiptCropInput {
-  /** The strips in receipt order with their place in the joined view. */
   readonly placements: readonly StripPlacement[];
-  /** Height over width of each strip's picture, by page. */
   readonly aspects: ReadonlyMap<number, number>;
-  /** The positions of the item lines (and their coupons). */
   readonly positions: readonly (ItemPosition | null)[];
-  /** The bottom of the totals block, or null when the reader found no total. */
   readonly totalsEnd: PagePoint | null;
 }
 
 /**
- * The default crop of kept receipt pictures (04 Algorithms 3.12): only the part of the receipt
- * from the top of the first item to the bottom of the totals block, so the payment slip and
- * everything under it (card digits, merchant and membership numbers) and the header above the
- * items are left out. The crop never cuts an item: it reaches at least to the bottom of the lowest
- * item. Null (keep the whole receipt) when the reader found no total or no item position. A strip
- * that holds none of the kept part is left out of the result.
+ * The default crop of kept receipt pictures (04 Algorithms 3.12): only the part of the receipt from
+ * the top of the first item to the bottom of the totals block, so the payment slip and everything
+ * under it (card digits, merchant and membership numbers) and the header above the items are left
+ * out.
  */
 export function receiptCrop(input: ReceiptCropInput): StripCut[] | null {
   const { placements, aspects, totalsEnd } = input;
@@ -181,7 +167,6 @@ export function receiptCrop(input: ReceiptCropInput): StripCut[] | null {
   return cuts;
 }
 
-/** The top of the highest item box and the bottom of the lowest, in the joined view. */
 function itemSpan(
   positions: ReceiptCropInput['positions'],
   joined: (page: number, y: number) => number | null,

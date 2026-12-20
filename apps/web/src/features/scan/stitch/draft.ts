@@ -3,9 +3,11 @@ import {
   EMPTY_TOTALS,
   layoutScanDraft,
   mergeReceiptPages,
+  normaliseBox,
   readReceiptLayout,
   stackReceiptPages,
   stackStrips,
+  unionBox,
   type ItemPosition,
   type LayoutScanDraft,
   type MergedReceipt,
@@ -16,81 +18,59 @@ import {
   type ReceiptLayoutPage,
   type StripPlacement,
 } from '@balance/receipt-reader';
-import type { ScanDraft, ScanWarning } from '@balance/schema';
+import {
+  SCAN_OCR_MAX_BYTES,
+  SCAN_OCR_MAX_LINES,
+  type ScanDraft,
+  type ScanOcrLines,
+  type ScanWarning,
+} from '@balance/schema';
 import type { ScanFailure } from '../failure';
-import { ocrOfPhotos, type ScanOcr } from '../ocr-lines';
 import type { ReviewMerge, ReviewNote, ReviewPieces } from '../review';
 import type { PhotoRead } from './photos';
 
-/*
- * The read pages of one receipt to one draft. Text, not pictures, is joined: the layout reader
- * merges the photos where they overlap and checks them against the printed totals. The parts of a
- * PDF or a long screenshot follow one another with no overlap, so they are one page, read once.
- * Pure: no picture and no request.
- */
+// The read pages of one receipt to one draft. Text, not pictures, is joined: the layout reader
+// merges the photos where they overlap. The parts of a PDF or a long screenshot follow one another
+// with no overlap, so they are one page, read once. Pure.
 
-/**
- * Where one reading found its lines, by 0-based photo of the list. Display data only: no money
- * rule reads it. In memory only; the saved expense keeps its own stored form.
- */
 export interface ScanPlaces {
-  /** By draft item index: where the item was read, or null. */
   items: readonly (ItemPosition | null)[];
-  /** The strips in receipt order with their top in the joined view (in strip widths). */
   placements: readonly StripPlacement[];
-  /** The bottom of the totals block, or null when the reader found no total. */
   totalsEnd: PagePoint | null;
 }
 
-/** What the review shows beside the draft of an on-device reading. */
 export interface DeviceReviewInfo {
-  /** Item indexes to check against the receipt. */
   checkItems: number[];
-  /** Text of the lines to check (cut short). */
   checkLines: string[];
-  /** Of those, the lines that look like items but were not read as one (cut short). */
   unreadLines?: string[];
-  /** Parser warnings that have no place in the server warning list. */
   notes: ReviewNote[];
-  /**
-   * True when the reader needs help, so the app offers the server: no printed total, items that do
-   * not add up to it or to the subtotal, or no item line read at all (only the total).
-   */
+  /** No printed total, items that do not add up, or no item line read: offer the server. */
   suggestServer: boolean;
-  /** Reader messages for the whole receipt, such as a derived total. Absent or empty for none. */
   readerNotes?: string[];
 }
 
-/** An on-device reading of the receipt, as the review takes it. */
 interface DeviceDraft {
   draft: ScanDraft;
   warnings: ScanWarning[];
   info: DeviceReviewInfo;
-  /** What the join of several parts tells the review. Absent for the scan of one photo. */
   merge?: ReviewMerge;
-  /** Where each item was read, by photo of the list. */
   places?: ScanPlaces;
-  /** The OCR lines of the photos, for a server reading. Absent for the parts of a PDF. */
   ocr?: ScanOcr;
 }
 
-/** Parts of one PDF or one long screenshot: joined in order, with no overlap search. */
 export interface StitchPieces {
   review: ReviewPieces;
 }
 
 export type Assembled = ({ kind: 'done' } & DeviceDraft) | { kind: 'failed'; failure: ScanFailure };
 
-/** The review lists at most this many lines to check, each cut at this many characters. */
 const CHECK_LINES_MAX = 8;
 const CHECK_LINE_CHARS = 60;
 
-/** The page that stands for a photo that gave no lines: it keeps the numbers of the others. */
 const EMPTY_PAGE: ReceiptLayoutPage = { lines: [], hasEnd: false, totals: EMPTY_TOTALS };
 
 const NOT_RECEIPT: Assembled = { kind: 'failed', failure: { kind: 'not_receipt' } };
 
-/** One reading before it is told how it was joined. */
 interface Drafted {
   draft: ScanDraft;
   warnings: ScanWarning[];
@@ -105,27 +85,77 @@ interface Readable {
   photo: number;
 }
 
-/** The warnings with the outlier rule of the server scan: a line far above the others. */
-function withOutliers(warnings: readonly ScanWarning[], draft: ScanDraft): ScanWarning[] {
-  const lines = draft.items.map((item) => item.line_minor);
-  const outliers = outlierItemIndexes(lines).map((index): ScanWarning => {
-    return { code: 'item_amount_outlier', index };
-  });
-  return [...warnings, ...outliers];
+export interface ScanOcr {
+  lines: ScanOcrLines;
+  places: readonly ({ photo: number; box: NormBox } | null)[];
 }
 
-function cut(text: string): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > CHECK_LINE_CHARS ? `${flat.slice(0, CHECK_LINE_CHARS)}...` : flat;
+export function ocrOfPhotos(pages: readonly { photo: number; ocr: OcrPage }[]): ScanOcr | null {
+  const lines: string[] = [];
+  const places: ScanOcr['places'][number][] = [];
+  // The JSON array: two brackets, then each line with its quotes and a comma.
+  let bytes = 2;
+  const encoder = new TextEncoder();
+  for (const { photo, ocr } of pages) {
+    for (const line of ocr.lines) {
+      const text = line.text.trim();
+      if (text === '') continue;
+      bytes += encoder.encode(JSON.stringify(text)).byteLength + 1;
+      if (lines.length >= SCAN_OCR_MAX_LINES || bytes > SCAN_OCR_MAX_BYTES) {
+        return lines.length > 0 ? { lines, places } : null;
+      }
+      const box =
+        line.bbox === undefined || line.bbox === null
+          ? null
+          : normaliseBox(line.bbox, ocr.width ?? 0, ocr.height ?? 0);
+      lines.push(text);
+      places.push(box === null ? null : { photo, box });
+    }
+  }
+  return lines.length > 0 ? { lines, places } : null;
 }
-
-/** The OCR pages read, by the page number of the reading's lines. */
-type PageText = (page: number) => OcrPage | undefined;
 
 /**
- * What the review shows beside the draft: the items and lines to check, the reader's notes, and
- * whether to offer the server.
+ * Where each server item was read: the boxes of the OCR lines named for it, joined on the first
+ * photo among them (a line of another photo is left out).
  */
+export function placesOfLines(
+  itemLines: readonly (readonly number[])[],
+  ocr: ScanOcr,
+): (ItemPosition | null)[] {
+  return itemLines.map((numbers) => {
+    let photo: number | null = null;
+    let box: NormBox | null = null;
+    for (const n of numbers) {
+      const place = ocr.places[n];
+      if (place === undefined || place === null) continue;
+      photo ??= place.photo;
+      if (place.photo !== photo) continue;
+      box = box === null ? place.box : unionBox(box, place.box);
+    }
+    return photo === null || box === null ? null : { page: photo, box };
+  });
+}
+
+function withOutliers(warnings: readonly ScanWarning[], draft: ScanDraft): ScanWarning[] {
+  const outliers = outlierItemIndexes(draft.items.map((item) => item.line_minor));
+  return [
+    ...warnings,
+    ...outliers.map((index): ScanWarning => ({ code: 'item_amount_outlier', index })),
+  ];
+}
+
+const shortList = (texts: readonly string[]) =>
+  texts
+    .map((text) => {
+      const flat = text.replace(/\s+/g, ' ').trim();
+      return flat.length > CHECK_LINE_CHARS ? `${flat.slice(0, CHECK_LINE_CHARS)}...` : flat;
+    })
+    .filter((text) => text !== '')
+    .slice(0, CHECK_LINES_MAX);
+
+type PageText = (page: number) => OcrPage | undefined;
+
 function reviewInfo(
   merged: MergedReceipt,
   built: LayoutScanDraft,
@@ -157,14 +187,8 @@ function reviewInfo(
   );
   return {
     checkItems,
-    checkLines: [...itemTexts, ...unread]
-      .map(cut)
-      .filter((text) => text !== '')
-      .slice(0, CHECK_LINES_MAX),
-    unreadLines: unread
-      .map(cut)
-      .filter((text) => text !== '')
-      .slice(0, CHECK_LINES_MAX),
+    checkLines: shortList([...itemTexts, ...unread]),
+    unreadLines: shortList(unread),
     notes,
     // Items that add up to the printed total need no help, even with a line read unsure.
     suggestServer: offTotal || built.subtotal_gap !== null || totalOnly,
@@ -172,7 +196,6 @@ function reviewInfo(
   };
 }
 
-/** The pages joined (merged where photos overlap, or stacked) and read into one draft. */
 function readDraft(
   pages: readonly { page: number; layout: ReceiptLayoutPage }[],
   join: () => MergedReceipt,
@@ -200,7 +223,6 @@ function readDraft(
   };
 }
 
-/** The photos merged where they overlap and checked against the printed totals. */
 function photosDraft(
   readable: readonly Readable[],
   photos: readonly { read: PhotoRead | null }[],
@@ -220,7 +242,6 @@ function photosDraft(
   );
 }
 
-/** Where one part sits in the joined page, in pixels of the joined page. */
 interface PieceFrame {
   photo: number;
   top: number;
@@ -228,15 +249,11 @@ interface PieceFrame {
 }
 
 interface JoinedPieces {
-  /** The joined page. Boxes only when every part has a size. */
   page: OcrPage;
   frames: PieceFrame[];
 }
 
-/**
- * The lines of the parts as one page, in list order: each part's boxes are scaled to the width
- * of the first part and moved below the part before. With a part of no size, no line has a box.
- */
+/** The parts as one page: boxes scaled to the first part's width, each part below the last. */
 function joinPieces(parts: readonly { photo: number; ocr: OcrPage }[]): JoinedPieces {
   const sized =
     parts.length > 0 && parts.every((p) => (p.ocr.width ?? 0) > 0 && (p.ocr.height ?? 0) > 0);
@@ -264,7 +281,6 @@ function joinPieces(parts: readonly { photo: number; ocr: OcrPage }[]): JoinedPi
   return { page: sized ? { lines, width, height: top } : { lines }, frames };
 }
 
-/** The part a joined height (pixels) is on, or null. */
 function frameAt(frames: readonly PieceFrame[], y: number): PieceFrame | null {
   const found = frames.find((f) => y >= f.top && y < f.top + f.height);
   if (found !== undefined) return found;
@@ -272,12 +288,10 @@ function frameAt(frames: readonly PieceFrame[], y: number): PieceFrame | null {
   return last !== undefined && y >= last.top + last.height - 1e-6 ? last : null;
 }
 
-/** A height normalised on the joined page, normalised on its part instead. */
 function onPart(y: number, total: number, frame: PieceFrame): number {
   return Math.min(1, Math.max(0, (y * total - frame.top) / frame.height));
 }
 
-/** A box normalised on the joined page, normalised on its part instead. */
 function boxOnPart(box: NormBox, total: number, frames: readonly PieceFrame[]) {
   const frame = frameAt(frames, ((box.y0 + box.y1) / 2) * total);
   if (frame === null || !(frame.height > 0)) return null;
@@ -285,7 +299,6 @@ function boxOnPart(box: NormBox, total: number, frames: readonly PieceFrame[]) {
   return { photo: frame.photo, box: { ...box, y0, y1: onPart(box.y1, total, frame) } };
 }
 
-/** The places of the joined page (all on page 0) given back to the parts. */
 function placesOnParts(places: ScanPlaces, joined: JoinedPieces): ScanPlaces {
   const total = joined.page.height ?? 0;
   const width = joined.page.width ?? 0;
@@ -314,7 +327,6 @@ function placesOnParts(places: ScanPlaces, joined: JoinedPieces): ScanPlaces {
   return { items, placements, totalsEnd };
 }
 
-/** The parts of a PDF or a long screenshot read once as one page, with no join note. */
 function piecesDraft(readable: readonly Readable[], currency: string): Drafted | null {
   const joined = joinPieces(readable);
   const layout = readReceiptLayout(joined.page, { currency, locale: 'en' }, 0);
@@ -329,9 +341,8 @@ function piecesDraft(readable: readonly Readable[], currency: string): Drafted |
 }
 
 /**
- * The draft of photos that were all read (or failed). `failed` when no photo gave text, or the
- * text holds no item. `single`: the scan of one photo, which has no merge to tell and keeps the
- * offer of the server and the reader's own notes. Pure.
+ * The draft of photos that were all read (or failed). `single`: the scan of one photo, which has
+ * no merge to tell and keeps the reader's own notes.
  */
 export function assembleStitch(
   photos: readonly { read: PhotoRead | null }[],

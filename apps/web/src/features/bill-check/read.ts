@@ -7,18 +7,14 @@ import {
 import { PDF_MAX_BYTES, PDF_MAX_PAGES } from '../scan/pdf/constants';
 import type { PdfDeps } from '../scan/pdf/read';
 
-/*
- * A supplier's bill file to its lines (17 Dec, Check the bill). A PDF is read from its own text
- * layer, page by page, into rows (`billRows`), and the rows of every page go to the bill reader
- * together. A PDF with no text (a scan) reads as `no_text`: photos of bills come with the reader
- * of the backup zip.
- */
+// A bill PDF read from its own text layer (17 Dec, Check the bill). One with no text (a scan)
+// reads as `no_text`.
 
 export type BillFileResult =
   | { readonly kind: 'ok'; readonly reading: BillReading }
   | { readonly kind: 'failed'; readonly reason: 'not_pdf' | 'too_large' | 'no_text' | 'damaged' };
 
-/** The scale pages are laid out at: only the boxes' sizes depend on it, not the text. */
+/** Only the boxes' sizes depend on it, not the text. */
 const SCALE = 2;
 
 export async function readBillFile(file: File, deps?: PdfDeps): Promise<BillFileResult> {
