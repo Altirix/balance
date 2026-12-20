@@ -86,11 +86,8 @@ export function mapPhotos(
 /** The new group, ready to send: the create request, then the replay after the group exists. */
 export interface NewGroupPlan {
   readonly groupId: string;
-  readonly creatorId: string;
   readonly create: readonly ClientEvent[];
   readonly replay: readonly ClientEvent[];
-  /** Old member ID to new member ID. */
-  readonly memberIds: ReadonlyMap<string, string>;
   readonly photos: ReturnType<typeof mapPhotos>;
 }
 
@@ -98,15 +95,10 @@ export interface NewGroupPlan {
 export function planNewGroup(prepared: PreparedImport, newGroupId: string): NewGroupPlan {
   const newId = backupIdMap(prepared, newGroupId);
   const mapEvent = (event: ClientEvent) => mapIds(event, newId);
-  const members = [...prepared.create, ...prepared.replay]
-    .filter((e) => e.type === 'member.added')
-    .map((e) => e.entity_id);
   return {
     groupId: newGroupId,
-    creatorId: newId(prepared.creatorId),
     create: prepared.create.map(mapEvent),
     replay: prepared.replay.map(mapEvent),
-    memberIds: new Map(members.map((id) => [id, newId(id)])),
     photos: mapPhotos(prepared, newId, (p) => newId(p.authorMemberId)),
   };
 }

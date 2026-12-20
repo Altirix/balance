@@ -51,7 +51,6 @@ export interface LivePhoto {
 export interface PreparedImport {
   readonly ok: true;
   readonly file: ExportFile;
-  readonly creatorId: string;
   /** `group.created` and the creator's `member.added`: the events of the create request. */
   readonly create: readonly [ClientEvent, ClientEvent];
   /** All other events in log order, without photo events. */
@@ -232,7 +231,6 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   return {
     ok: true,
     file,
-    creatorId,
     ...split,
     photos,
     state,

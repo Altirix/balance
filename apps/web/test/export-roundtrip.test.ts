@@ -10,7 +10,7 @@ import {
 import { MAX_PUSH_EVENTS, categoryById, newId, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildExportFile } from '../src/features/export';
-import { planNewGroup, prepareImport } from '../src/features/import';
+import { backupIdMap, planNewGroup, prepareImport } from '../src/features/import';
 import { FakeServer } from './sync/fake-server';
 import { LogMaker, prng, subcategoryLog } from './export-support';
 
@@ -158,7 +158,7 @@ describe('JSON export then import', () => {
       const target = computeBalances(server.state);
       expect(target.size, `seed ${seed}`).toBe(source.size);
       for (const [oldId, amount] of source) {
-        expect(target.get(plan.memberIds.get(oldId) as string), `seed ${seed}`).toBe(amount);
+        expect(target.get(backupIdMap(prepared, plan.groupId)(oldId)), `seed ${seed}`).toBe(amount);
       }
 
       // The same people, the same live entries, the same sums.

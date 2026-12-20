@@ -171,7 +171,8 @@ describe('restore from an older file that holds such batches', () => {
     const plan = planNewGroup(prepared, newId());
     expect(plan.replay.some((e) => e.type === 'batch.rolled_back')).toBe(false);
     expect(plan.replay.filter((e) => e.type === 'import.committed')).toHaveLength(1);
-    expect(plan.memberIds.size).toBe(2);
+    const members = [...plan.create, ...plan.replay].filter((e) => e.type === 'member.added');
+    expect(members).toHaveLength(2);
   });
 });
 

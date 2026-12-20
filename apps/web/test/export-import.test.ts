@@ -15,6 +15,7 @@ import { memberTones, loadEvents, loadOutbox } from '../src/group/local';
 import { buildExportFile } from '../src/features/export';
 import {
   ImportError,
+  backupIdMap,
   buildIdMap,
   planNewGroup,
   prepareImport,
@@ -76,7 +77,6 @@ describe('prepareImport', () => {
   it('moves the creator member to the create request and drops photo events', () => {
     const { log, ana } = richLog();
     const result = prepared(log);
-    expect(result.creatorId).toBe(ana);
     expect(result.create.map((e) => e.type)).toEqual(['group.created', 'member.added']);
     expect(result.create[1]?.entity_id).toBe(ana);
     expect(result.replay.some((e) => e.entity_type === 'attachment')).toBe(false);
@@ -366,14 +366,16 @@ describe('planNewGroup', () => {
 
   it('gives the same balances for the mapped members', () => {
     const { log } = richLog();
-    const plan = planNewGroup(prepared(log), newId());
+    const p = prepared(log);
+    const plan = planNewGroup(p, newId());
+    const newIdOf = backupIdMap(p, plan.groupId);
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
     const source = computeBalances(log.state);
     const target = computeBalances(view.state);
     expect(target.size).toBe(source.size);
     for (const [oldId, amount] of source) {
-      expect(target.get(plan.memberIds.get(oldId) as string)).toBe(amount);
+      expect(target.get(newIdOf(oldId))).toBe(amount);
     }
     // The rolled back batch stays rolled back, and deleted entries stay deleted.
     const live = (s: typeof log.state) => Object.values(s.expenses).filter((e) => !e.deleted);
@@ -416,6 +418,7 @@ describe('restoreNewGroup', () => {
     }
     const p = prepared(log);
     const plan = planNewGroup(p, newId());
+    const newIdOf = backupIdMap(p, plan.groupId);
     const token = newGroupToken();
     const server = new ImportServer();
     const progress: number[] = [];
@@ -432,7 +435,7 @@ describe('restoreNewGroup', () => {
     const source = computeBalances(log.state);
     const target = computeBalances(remote!.state);
     for (const [oldId, amount] of source) {
-      expect(target.get(plan.memberIds.get(oldId) as string)).toBe(amount);
+      expect(target.get(newIdOf(oldId))).toBe(amount);
     }
 
     // The device holds the group, the token, the full log, and an empty outbox.
@@ -457,14 +460,15 @@ describe('restoreNewGroup', () => {
       payers: { [ana]: 2000 },
       shares: { [ana]: 1000, [ben]: 1000 },
     });
-    const plan = planNewGroup(prepared(log), newId());
+    const p = prepared(log);
+    const plan = planNewGroup(p, newId());
     const server = new ImportServer();
 
     await runAgainst(plan, newGroupToken(), server);
 
     const remote = server.groups.get(plan.groupId)!.state;
     const periodsOf = (oldId: string) =>
-      remote.members[plan.memberIds.get(oldId) as string]?.data.periods;
+      remote.members[backupIdMap(p, plan.groupId)(oldId)]?.data.periods;
     expect(periodsOf(ana)).toEqual([{ join_date: '2023-08-01', leave_date: null }]);
     expect(periodsOf(ben)).toEqual([{ join_date: '2023-08-14', leave_date: null }]);
   });

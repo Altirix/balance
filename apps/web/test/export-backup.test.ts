@@ -15,6 +15,7 @@ import { asPhotoRow } from '../src/features/attachments/photos';
 import { sha256Hex } from '../src/features/attachments/image';
 import { backupFileName, buildBackupZip } from '../src/features/export';
 import {
+  backupIdMap,
   checkBackupFile,
   matchBackupPhotos,
   planNewGroup,
@@ -319,7 +320,7 @@ describe('restore from a backup zip', () => {
     expect(shown.map((a) => a.id)).toEqual(plan.photos.map((photo) => photo.id));
     const added = remote.log.filter((e) => e.type === 'attachment.added');
     expect(added.map((e) => e.author_member_id)).toEqual(
-      [ana, ben, ben].map((id) => plan.memberIds.get(id)),
+      [ana, ben, ben].map(backupIdMap(p, plan.groupId)),
     );
     for (const photo of shown) {
       const owners =
@@ -329,7 +330,7 @@ describe('restore from a backup zip', () => {
     // The balances are the ones of the old group.
     const source = computeBalances(log.state);
     for (const [oldId, amount] of source) {
-      expect(computeBalances(remote.state).get(plan.memberIds.get(oldId)!)).toBe(amount);
+      expect(computeBalances(remote.state).get(backupIdMap(p, plan.groupId)(oldId))).toBe(amount);
     }
 
     // A retry with the same plan stores and sends nothing twice.
