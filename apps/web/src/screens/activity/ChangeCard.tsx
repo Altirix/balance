@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { Money, TitleLevel } from '../../components/AmountHero';
 import { ChildLink } from '../../components/ChildLink';
+import { DetailField } from '../../components/DetailField';
 import { UndoIcon } from '../../components/icons';
 import { formatWhen, type ActivityEntry } from '../../features/activity';
 import { clockOf } from '../../group/format';
@@ -88,10 +89,9 @@ export function ChangeCard({
         </h3>
         <dl className="detail-list">
           {change.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
+            <DetailField key={label} label={label}>
+              {value}
+            </DetailField>
           ))}
         </dl>
       </section>
@@ -153,26 +153,20 @@ export function ChangeCard({
 
 /** A field and its value, a changed field (old value struck through), or a line on its own. */
 function Row({ row }: { row: PanelRow }) {
-  if ('text' in row) {
+  if ('text' in row) return <DetailField label={row.text} />;
+  if ('value' in row) {
     return (
-      <div>
-        <dt>{row.text}</dt>
-      </div>
+      <DetailField label={row.label} lead={row.lead}>
+        {row.value}
+      </DetailField>
     );
   }
   return (
-    <div>
-      <dt>{row.label}</dt>
-      {'value' in row ? (
-        <dd>{row.value}</dd>
-      ) : (
-        <dd>
-          <span className="sr-only">{t.activity.meta.previewLabel(row.from, row.to)}</span>
-          <span aria-hidden="true">
-            <s className="activity-row__was">{row.from}</s> → {row.to}
-          </span>
-        </dd>
-      )}
-    </div>
+    <DetailField label={row.label}>
+      <span className="sr-only">{t.activity.meta.previewLabel(row.from, row.to)}</span>
+      <span aria-hidden="true">
+        <s className="activity-row__was">{row.from}</s> → {row.to}
+      </span>
+    </DetailField>
   );
 }

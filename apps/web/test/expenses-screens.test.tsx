@@ -729,7 +729,11 @@ describe('category picker', () => {
     expect(row.querySelector('.cat-tile[data-tone]')).not.toBeNull();
     await userEvent.click(row);
     await expectHeading({ level: 1, name: 'Groceries' });
-    expect(screen.getByText('Other', { selector: 'dd' })).toHaveTextContent(/^\s*Other$/);
+    // The detail leads the category with the same tile, and Paid by with the payer's avatar.
+    const value = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+    expect(value(en.common.category)).toHaveTextContent(/^\s*Other$/);
+    expect(value(en.common.category)?.querySelector('.cat-tile[data-tone]')).not.toBeNull();
+    expect(value(en.common.paidBy)?.querySelector('.member-avatar')).not.toBeNull();
   });
 });
 

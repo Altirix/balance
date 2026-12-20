@@ -887,6 +887,21 @@
       "components": [{ "name": "CheckMark", "file": "apps/web/src/components/CheckMark.tsx" }],
       "css": ["check-mark"],
       "measure": []
+    },
+    {
+      "id": "detail-list",
+      "name": "Detail list",
+      "board": "ExpenseDetail",
+      "what": "The read-only fields of an item (Expense detail, a deleted item, Activity's change card): label on the left, value on the right in mono, divided by a line. A category value leads with its tile (chip size) and a value that names members (Paid by, From, To) with their avatars (mini, overlapping), as the form's rows show them.",
+      "components": [{ "name": "DetailField", "file": "apps/web/src/components/DetailField.tsx" }],
+      "css": ["detail-list", "detail-value"],
+      "measure": [
+        {
+          "label": "Field",
+          "selector": "#part-detail-list .detail-list > div",
+          "props": ["padding", "gap"]
+        }
+      ]
     }
   ],
   "oneOffs": [

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { Link } from '../../app/router';
 import {
   refundOriginal,
@@ -13,7 +12,8 @@ import { useRateDirection } from '../../components/rate-direction';
 import { ratePair, sourceText } from '../../components/rate-text';
 import { formatAmount } from '../../components/money';
 
-import { categoryDisplay } from '../../features/expenses/list';
+import { DetailField as Field } from '../../components/DetailField';
+import { categoryDisplay, categoryLead, payersLead } from '../../features/expenses/list';
 import { billOfExpense } from '../../features/recurring';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
@@ -106,7 +106,7 @@ export function Fields(props: {
           )}
         </Field>
       )}
-      <Field label={t.common.paidBy}>
+      <Field label={t.common.paidBy} lead={payersLead(state, data.payers)}>
         {data.payers.length > 1 ? t.expenses.list.severalPaid(payerNames) : payerNames[0]}
       </Field>
       <Field label={t.common.date}>{formatShortDate(data.expense_date, today)}</Field>
@@ -130,7 +130,9 @@ export function Fields(props: {
           </Field>
         </>
       ) : null}
-      <Field label={t.common.category}>{categoryDisplay(state, data.category_id).label}</Field>
+      <Field label={t.common.category} lead={categoryLead(state, data.category_id)}>
+        {categoryDisplay(state, data.category_id).label}
+      </Field>
       <BillField bill={billOfExpense(state, record)} />
       {noSplit ? null : (
         <Field label={t.common.split}>
@@ -142,15 +144,6 @@ export function Fields(props: {
 }
 
 export type MoneyLine = { member_id: string; amount: number; base_amount: number };
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 /** Repeats (16 Dec): the bill the expense is a run of, how often, and whether it varies. */
 function BillField({ bill }: { bill: ReturnType<typeof billOfExpense> }) {
