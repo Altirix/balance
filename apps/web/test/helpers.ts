@@ -1,12 +1,8 @@
-import type { DemoInfo, StoredEvent } from '@balance/schema';
 import { cleanup, screen, waitFor, within, type ByRoleOptions } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
-import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
-import { buildCreateGroupEvents } from '../src/group/events';
-import { saveGroup, toStoredEvent } from '../src/group/local';
 import { resetGroupCreation } from '../src/features/instance';
 import { resetSyncStatus } from '../src/state/sync-status';
 import { resetTrail } from '../src/app/up';
@@ -47,40 +43,6 @@ export async function resetAll(): Promise<void> {
  */
 export async function expectHeading(options: ByRoleOptions): Promise<void> {
   await waitFor(() => expect(screen.getByRole('heading', options)).toBeVisible());
-}
-
-/** A group log as the server would return it: Ana (creator), Ben, Chloe. */
-export function sampleLog(timeZone = 'Europe/London') {
-  const built = buildCreateGroupEvents({
-    name: 'Flat 12',
-    baseCurrency: 'GBP',
-    timeZone,
-    creatorName: 'Ana',
-    otherNames: ['Ben', 'Chloe'],
-    deviceId: 'device-of-ana',
-    now: new Date('2025-09-01T10:00:00Z'),
-  });
-  const events: StoredEvent[] = built.events.map((e, i) => toStoredEvent(e, i + 1));
-  return { ...built, stored: events };
-}
-
-/** Put a group with a chosen member on this device. */
-export async function seedGroup(
-  options: { selected?: boolean; log?: ReturnType<typeof sampleLog>; demo?: DemoInfo } = {},
-) {
-  const log = options.log ?? sampleLog();
-  await saveGroup({
-    groupId: log.groupId,
-    token: TOKEN,
-    name: 'Flat 12',
-    baseCurrency: 'GBP',
-    events: log.stored,
-    cursorSeq: log.stored.length,
-    selectedMemberId: options.selected === false ? null : log.creatorId,
-    ...(options.demo === undefined ? {} : { demo: options.demo }),
-  });
-  await setActiveGroupId(log.groupId);
-  return log;
 }
 
 /** Build a JSON response for a mocked fetch. */

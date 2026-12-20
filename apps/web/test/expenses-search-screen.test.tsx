@@ -5,8 +5,8 @@ import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
-import { seedWithDan } from './expenses-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -16,7 +16,7 @@ afterEach(async () => {
 const l = en.expenses.list;
 
 async function seedFew() {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const ids = [g.ana, g.ben, g.chloe];
   const add = async (
     title: string,

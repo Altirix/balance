@@ -8,7 +8,7 @@ import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
 import { KeepNotices } from '../src/screens/scan/ScanChecks';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import {
   backToScanned,
@@ -35,6 +35,7 @@ import {
 import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * The receipt pictures on the screens (02 Architecture 13.5): the peek of a line (hold, hover,
@@ -62,7 +63,7 @@ const p = en.pictures;
 const r = en.scan.review;
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();

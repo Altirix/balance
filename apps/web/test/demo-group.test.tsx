@@ -9,8 +9,9 @@ import { formatDateTime } from '../src/group/format';
 import { DELETED_NOTICE_KEY, DEMO_RESET_NOTICE, forgetDeletedGroup } from '../src/group/deleted';
 import { addMeToGroup } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { TOKEN, json, resetAll, seedGroup, expectHeading } from './helpers';
+import { TOKEN, json, resetAll, expectHeading } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const d = en.demo;
 const landing = en.screens.landing;
@@ -97,7 +98,7 @@ describe('inside the demo group (D36)', () => {
 
   it('shows the permanent notice with the reset interval and the next reset', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/group');
     const notice = await screen.findByTestId('demo-notice');
     expect(notice).toHaveTextContent(d.notice.body(6, formatDateTime(DEMO.resets_at)));
@@ -106,7 +107,7 @@ describe('inside the demo group (D36)', () => {
 
   it('shows no notice in a normal group', async () => {
     stub({});
-    await seedGroup();
+    await world().save();
     renderAt('/group');
     expect(await screen.findByRole('navigation', { name: en.common.group })).toBeVisible();
     expect(screen.queryByTestId('demo-notice')).toBeNull();
@@ -114,7 +115,7 @@ describe('inside the demo group (D36)', () => {
 
   it('More offers no PIN, new link or delete, and says why', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more');
     // The PIN and link rows both say why, and none of the three rows opens anything.
     expect(await screen.findAllByText(d.refused.security)).toHaveLength(2);
@@ -126,7 +127,7 @@ describe('inside the demo group (D36)', () => {
 
   it('Your data offers no import, and says why', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more/export');
     expect(await screen.findByText(d.refused.import)).toBeVisible();
     expect(
@@ -136,7 +137,7 @@ describe('inside the demo group (D36)', () => {
 
   it('the photo row has no add tile, and says why in its place', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/group/add');
     expect(await screen.findByText(d.refused.photos)).toBeVisible();
     expect(screen.queryByRole('button', { name: en.attachments.section.add })).toBeNull();
@@ -144,14 +145,14 @@ describe('inside the demo group (D36)', () => {
 
   it('the import screen says why it does not run', async () => {
     stub({});
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/more/import');
     expect(await screen.findByText(d.refused.import)).toBeVisible();
   });
 
   it('a reset wipes the demo group at once, unsent changes too, and says it was reset', async () => {
     stub({});
-    const log = await seedGroup({ demo: DEMO });
+    const log = await world().save({ demo: DEMO });
     await addMeToGroup(log.groupId, 'Dot');
     const db = getDb();
     expect(await db.outbox.count()).toBe(1);

@@ -14,12 +14,12 @@ import {
   outboxTypes,
   pendingExpense,
   storedExpenseWithPhoto,
-  type World,
 } from './attachments-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { fileServer } from './file-server';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -41,11 +41,11 @@ vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fi
 const a = en.attachments;
 const e = en.expenses;
 const prepare = vi.mocked(prepareImage);
-let g: World;
+let g: WithDan;
 let urls = 0;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
   prepare.mockReset();
   fileServer.reset();
   urls = 0;

@@ -11,15 +11,16 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { addEveryoneToSplit, chooseOption, resetAll } from './helpers';
 import { pickFormDate } from './date-sheet-support';
-import { outboxEvents, seedMember, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 afterEach(resetAll);
 
 const e = en.expenses;
 const p = e.form.payers;
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
+type Seeded = WithDan;
 
 /** Save a 60.00 dinner with the given payer lines (minor units), equal among Ana, Ben, Chloe. */
 async function seedPayers(
@@ -80,7 +81,7 @@ async function offered(trigger: HTMLElement): Promise<string[]> {
 
 describe('add expense with several payers', () => {
   it('keeps one payer as the default, in the Paid by card with chips to add more', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     const paidBy = await screen.findByLabelText(en.common.paidBy);
     expect(paidBy).toHaveTextContent('Ana');
@@ -96,7 +97,7 @@ describe('add expense with several payers', () => {
   });
 
   it('changes who paid in place in the same dropdown', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
@@ -115,7 +116,7 @@ describe('add expense with several payers', () => {
   });
 
   it('adds payers with the chips of the Paid by card', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await addPayer('Ben');
@@ -138,7 +139,7 @@ describe('add expense with several payers', () => {
   });
 
   it('removing payers down to one gives the plain single payer back', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
@@ -163,7 +164,7 @@ describe('add expense with several payers', () => {
   });
 
   it('shares equally by default with core rounding, and saves as paid equally', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
@@ -193,7 +194,7 @@ describe('add expense with several payers', () => {
   });
 
   it('typing an amount pins that payer, the others share the rest live, and clearing unpins', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     const amount = await screen.findByLabelText(en.common.amount);
@@ -228,7 +229,7 @@ describe('add expense with several payers', () => {
   });
 
   it('clearing a typed amount gives that payer an equal part again', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await addPayer('Ben');
@@ -246,7 +247,7 @@ describe('add expense with several payers', () => {
   });
 
   it('with every payer pinned, says what is to go or too much and blocks Save until it adds up', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
@@ -286,7 +287,7 @@ describe('add expense with several payers', () => {
   });
 
   it('a stored refund keeps its sign and takes positive payer amounts', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const draft = {
       ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),
@@ -318,7 +319,7 @@ describe('add expense with several payers', () => {
 
 describe('edit, list, detail and activity with several payers', () => {
   it('opens a saved equal expense unpinned: the parts follow a new total', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedPayers(g, { [g.ana]: '', [g.ben]: '', [g.chloe]: '' }, [], true);
     renderAt(`/expenses/${created.entity_id}/edit`);
     expect(await screen.findByLabelText(p.amountLabel('Ana'))).toHaveValue('20.00');
@@ -332,7 +333,7 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('opens all payer lines, has no notice, and removing back to one gives that payer the total', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedPayers(g, { [g.ana]: '15.00', [g.ben]: '45.00' });
     renderAt(`/expenses/${created.entity_id}/edit`);
 
@@ -360,7 +361,7 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('shows "Ana and Ben paid" in the list and each payer on the detail', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedPayers(g, { [g.ana]: '40.00', [g.ben]: '20.00' });
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Dinner, £\u202f60.00/ });
@@ -383,7 +384,7 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('the activity log words a payer change sensibly', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedPayers(g, { [g.ana]: '60.00' });
     const state = await loadState(g.groupId);
     const before = state.expenses[created.entity_id] as ExpenseRecord;
@@ -404,7 +405,7 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('marks a payer who is not in the group on the date with the red line of the split', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await addPayer('Dan');
@@ -415,7 +416,7 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('outlines a bad payer amount and names its payer in the one line under the rows', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     await addPayer('Ben');
@@ -433,8 +434,10 @@ describe('edit, list, detail and activity with several payers', () => {
   });
 
   it('in a big group, offers three payer chips and "All N members…" with an Add a payer sheet', async () => {
-    const g = await seedWithDan();
-    await seedMember(g, 'Eve');
+    await world()
+      .member('Dan', { joined: '2025-10-15' })
+      .member('Eve', { joined: '2025-10-15' })
+      .save();
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '60.00');
     expect(offeredChips()).toEqual(['Ben', 'Chloe', 'Dan', en.sheets.split.allMembers(5)]);

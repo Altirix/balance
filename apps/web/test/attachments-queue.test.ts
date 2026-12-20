@@ -16,11 +16,12 @@ import {
   cancelUploadRetry,
   runUploadQueue,
 } from '../src/features/attachments/queue';
-import { fakePrepared, outboxTypes, pendingExpense, type World } from './attachments-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { fakePrepared, outboxTypes, pendingExpense } from './attachments-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
+import { type WithDan, world } from './world';
 
-let g: World;
+let g: WithDan;
 const retries: number[] = [];
 const scheduleRetry = (_group: string, delay: number) => {
   retries.push(delay);
@@ -28,7 +29,7 @@ const scheduleRetry = (_group: string, delay: number) => {
 
 beforeEach(async () => {
   retries.length = 0;
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
 });
 afterEach(async () => {
   cancelUploadRetry(g.groupId);

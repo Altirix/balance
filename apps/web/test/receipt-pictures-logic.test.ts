@@ -34,9 +34,9 @@ import {
   zoomView,
 } from '../src/features/receipt-pictures/viewer';
 import { fakePrepared } from './attachments-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { gbpDraft, withLine } from './scan-support';
+import { type WithDan, world } from './world';
 
 /*
  * The receipt pictures without a screen (02 Architecture 9.6 and 13.5): the positions of the
@@ -45,11 +45,11 @@ import { gbpDraft, withLine } from './scan-support';
  * viewer.
  */
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
+type Seeded = WithDan;
 let g: Seeded;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
 });
 afterEach(async () => {
   window.sessionStorage.clear();

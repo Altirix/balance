@@ -2,9 +2,10 @@ import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { resetAll, seedGroup } from './helpers';
+import { resetAll } from './helpers';
 import { HOSTED, scanServer } from './scan-edges';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * The public demo group (D36) never offers the server reader, whatever the server scan is set to.
@@ -24,7 +25,7 @@ afterEach(resetAll);
 
 describe('receipt scan in the demo group (D36)', () => {
   it('offers only the reader on this device, and says why', async () => {
-    await seedGroup({ demo: DEMO });
+    await world().save({ demo: DEMO });
     renderAt('/group/scan');
     expect(await screen.findByText(en.demo.refused.serverReader)).toBeVisible();
     expect(screen.queryByText(c.modeLegend)).toBeNull();
@@ -32,7 +33,7 @@ describe('receipt scan in the demo group (D36)', () => {
   });
 
   it('a normal group on the same server offers the server reader', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/group/scan');
     expect(await screen.findByText(en.common.externalLlm)).toBeVisible();
     expect(screen.queryByText(en.demo.refused.serverReader)).toBeNull();

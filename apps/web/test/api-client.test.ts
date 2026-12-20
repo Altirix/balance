@@ -4,7 +4,8 @@ import { ApiError, createGroup, getGroup, pullEvents } from '../src/api/client';
 import { buildCreateGroupEvents } from '../src/group/events';
 import { toStoredEvent } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
-import { TOKEN, json, sampleLog } from './helpers';
+import { TOKEN, json } from './helpers';
+import { world } from './world';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,16 +28,17 @@ describe('group token', () => {
   });
 });
 
-describe('createGroup', () => {
-  const built = buildCreateGroupEvents({
-    name: 'Trip',
-    baseCurrency: 'EUR',
-    timeZone: 'Europe/Paris',
-    creatorName: 'Ana',
-    otherNames: ['Ben'],
-    deviceId: 'device-of-ana',
-  });
+/** The events a new group Trip sends: group, Ana and Ben. */
+const built = buildCreateGroupEvents({
+  name: 'Trip',
+  baseCurrency: 'EUR',
+  timeZone: 'Europe/Paris',
+  creatorName: 'Ana',
+  otherNames: ['Ben'],
+  deviceId: 'device-of-ana',
+});
 
+describe('createGroup', () => {
   it('sends the client token as Bearer and the events as the body', async () => {
     const fetchMock = mockFetch(() =>
       json(
@@ -94,7 +96,7 @@ describe('createGroup', () => {
 describe('errors', () => {
   it('maps a JSON error body to a typed ApiError without leaking the token', async () => {
     mockFetch(() => json({ error: { code: 'unauthorized', message: 'Bad token' } }, 401));
-    const error = await getGroup(sampleLog().groupId, TOKEN).catch((e: unknown) => e);
+    const error = await getGroup(world().groupId, TOKEN).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ kind: 'http', status: 401, code: 'unauthorized' });
     expect((error as ApiError).isAccessDenied).toBe(true);
@@ -103,7 +105,7 @@ describe('errors', () => {
 
   it('maps a lost connection to a network error', async () => {
     mockFetch(() => Promise.reject(new TypeError('Failed to fetch')) as never);
-    await expect(getGroup(sampleLog().groupId, TOKEN)).rejects.toMatchObject({
+    await expect(getGroup(world().groupId, TOKEN)).rejects.toMatchObject({
       kind: 'network',
       status: 0,
     });
@@ -111,9 +113,9 @@ describe('errors', () => {
 
   it('rejects a reply that is not JSON or not the expected shape', async () => {
     mockFetch(() => new Response('<html>', { status: 200 }));
-    await expect(getGroup(sampleLog().groupId, TOKEN)).rejects.toMatchObject({ kind: 'response' });
+    await expect(getGroup(world().groupId, TOKEN)).rejects.toMatchObject({ kind: 'response' });
     mockFetch(() => json({ nope: true }));
-    await expect(pullEvents(sampleLog().groupId, TOKEN)).rejects.toMatchObject({
+    await expect(pullEvents(world().groupId, TOKEN)).rejects.toMatchObject({
       kind: 'response',
     });
   });
@@ -121,7 +123,7 @@ describe('errors', () => {
 
 describe('getGroup and pullEvents', () => {
   it('sends the Bearer token and reads group metadata', async () => {
-    const log = sampleLog();
+    const log = world();
     const fetchMock = mockFetch(() =>
       json({
         id: log.groupId,
@@ -139,8 +141,8 @@ describe('getGroup and pullEvents', () => {
   });
 
   it('pulls a page after a cursor with a limit', async () => {
-    const log = sampleLog();
-    const body = { events: log.stored, next: 4, has_more: false, head_seq: 4 };
+    const log = world();
+    const body = { events: log.events, next: 4, has_more: false, head_seq: 4 };
     expect(PullResponse.safeParse(body).success).toBe(true);
     const fetchMock = mockFetch(() => json(body));
     const page = await pullEvents(log.groupId, TOKEN, { after: 0, limit: 500 });
@@ -155,8 +157,7 @@ describe('getGroup and pullEvents', () => {
   });
 
   it('stores events in the stored form the schema accepts', () => {
-    const log = sampleLog();
-    const again = toStoredEvent(log.events[0]!, 1);
+    const again = toStoredEvent(built.events[0]!, 1);
     expect(again.seq).toBe(1);
   });
 });

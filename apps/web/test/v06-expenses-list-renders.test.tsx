@@ -6,8 +6,8 @@ import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/f
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
-import { seedWithDan } from './expenses-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Every expense row draws its label with formatShortDate, once per render. Counting its calls
@@ -23,7 +23,7 @@ const l = en.expenses.list;
 const rowRenders = vi.mocked(formatShortDate);
 
 beforeEach(async () => {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const ids = [g.ana, g.ben, g.chloe];
   for (let i = 0; i < ROWS; i += 1) {
     const day = String(1 + (i % 6)).padStart(2, '0');

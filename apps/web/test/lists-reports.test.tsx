@@ -22,9 +22,9 @@ import { formatWholePercent } from '../src/features/summary/view';
 import { PAGE_SIZE } from '../src/features/day-list';
 import type { ActivityEntry } from '../src/features/activity';
 import { resetAll } from './helpers';
-import { seedWithDan } from './expenses-support';
 import { fakeScreenWatch } from './near-view-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -146,7 +146,7 @@ describe('expense list model', () => {
 });
 
 async function seedMany(count: number) {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const ids = [g.ana, g.ben, g.chloe];
   for (let i = 0; i < count; i += 1) {
     const month = String(1 + (i % 4)).padStart(2, '0');
@@ -254,7 +254,7 @@ describe('expenses list screen', () => {
   });
 
   it('marks skipped days with a gap line, except while searching', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben];
     for (const [title, date] of [
       ['Dinner', '2025-12-08'],

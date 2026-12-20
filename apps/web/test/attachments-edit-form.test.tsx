@@ -7,16 +7,11 @@ import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments
 import { preparePdf } from '../src/features/attachments/pdf-file';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
-import {
-  fakePrepared,
-  outboxTypes,
-  storedExpenseWithPhoto,
-  type World,
-} from './attachments-support';
-import { seedWithDan } from './expenses-support';
+import { fakePrepared, outboxTypes, storedExpenseWithPhoto } from './attachments-support';
 import { fileServer } from './file-server';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 /*
  * Photos and PDFs on the Edit expense form: they are kept only when the edit is saved, and the
@@ -46,10 +41,10 @@ vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fi
 
 const a = en.attachments;
 const e = en.expenses;
-let g: World;
+let g: WithDan;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
   vi.mocked(prepareImage).mockReset();
   vi.mocked(preparePdf).mockReset();
   fileServer.reset();

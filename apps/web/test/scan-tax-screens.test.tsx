@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
 import { costcoDraft } from './costco-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll, chooseOption } from './helpers';
 import { scanServer, serverAnswers, useScanClock } from './scan-edges';
 import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
@@ -19,6 +18,7 @@ import {
   totalCheckSentence,
 } from './scanned-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * A receipt with tax codes, read by the scan server. Only the edges are fakes: the server
@@ -32,7 +32,7 @@ vi.mock('../src/features/attachments/image', async (importOriginal) => ({
 }));
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   scanServer.reset();
   useScanClock();

@@ -13,7 +13,6 @@ import {
   until,
   type FakeCamera,
 } from './camera-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { itemRowNames } from './scanned-support';
 import {
@@ -27,6 +26,7 @@ import {
 import { readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * The guided receipt camera on the scan screen. The edges are fakes: a camera that shows a drawn
@@ -60,7 +60,7 @@ let camera: FakeCamera;
 const shown = new Map<string, Blob>();
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.sessionStorage.clear();
   scanServer.reset({ enabled: false });

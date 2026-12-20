@@ -18,7 +18,6 @@ import {
   totalCheckSentence,
   useItems,
 } from './scanned-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import {
   deviceOcr,
@@ -32,6 +31,7 @@ import {
 import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import { gbpDraft } from './scan-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Several photos of one long receipt, read and joined on the device. Only the edges are fakes:
@@ -53,7 +53,7 @@ const r = s.review;
 const st = s.stitch;
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();

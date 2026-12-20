@@ -18,9 +18,10 @@ import { categoryRow, chosenCategory, openCategorySheet } from './category-row-s
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { getSyncStatus, setOnline } from '../src/state/sync-status';
 import { addEveryoneToSplit, resetAll, expectHeading } from './helpers';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { findHeroAmount } from './hero-support';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -31,7 +32,7 @@ afterEach(async () => {
 const e = en.expenses;
 
 /** Save an expense the way the form does, for tests that start from the list or the detail. */
-async function seedExpense(g: Awaited<ReturnType<typeof seedWithDan>>, title = 'Groceries') {
+async function seedExpense(g: WithDan, title = 'Groceries') {
   const ids = [g.ana, g.ben, g.chloe];
   const draft = {
     ...newExpenseDraft({ date: '2025-11-01', payerId: g.ben, participantIds: ids }),
@@ -54,7 +55,7 @@ async function amountField() {
 
 describe('add expense form', () => {
   it('says the expense was not saved when the phone is offline and its storage is full', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12.50');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Lunch');
@@ -76,7 +77,7 @@ describe('add expense form', () => {
   });
 
   it('shows field errors beside the fields, keeps typed data, and saves nothing', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     const amount = await amountField();
     await addEveryoneToSplit();
@@ -97,7 +98,7 @@ describe('add expense form', () => {
   });
 
   it('names the description field when it is empty', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12.50');
     await addEveryoneToSplit();
@@ -116,7 +117,7 @@ describe('add expense form', () => {
   });
 
   it('money input rejects bad input: letters, a minus sign, too many decimals', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     const amount = await amountField();
     expect(amount).toHaveAttribute('inputmode', 'decimal');
@@ -144,7 +145,7 @@ describe('add expense form', () => {
   });
 
   it('starts in the group currency with a currency picker and no rate section', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     const currency = await screen.findByRole('button', {
       name: en.currency.picker.openLabel('GBP British pound'),
@@ -154,7 +155,7 @@ describe('add expense form', () => {
   });
 
   it('keeps the form dense: hints on focus, a placeholder, options closed, scan as a description', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     const amount = await amountField();
     const description = screen.getByLabelText(en.common.description);
@@ -174,7 +175,7 @@ describe('add expense form', () => {
   });
 
   it('shows an amount error without focus', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '1.234');
     await userEvent.tab();
@@ -182,7 +183,7 @@ describe('add expense form', () => {
   });
 
   it('saves an equal split among members active today and opens the list', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const router = renderAt('/group/add');
     await userEvent.type(await amountField(), '48');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Groceries');
@@ -208,7 +209,7 @@ describe('add expense form', () => {
   });
 
   it('a stored refund entered on its own still edits as a refund and saves a negative amount', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe, g.dan];
     const draft = {
       ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),
@@ -243,7 +244,7 @@ describe('add expense form', () => {
   it('the Date sheet offers today as the day to use', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-06-10T12:00:00Z'));
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
 
     fireEvent.click(await screen.findByLabelText(en.common.date));
@@ -256,7 +257,7 @@ describe('add expense form', () => {
   });
 
   it('starts with nobody in the split; Everyone adds those in the group on the date', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '30');
     expect(screen.queryByRole('list', { name: en.sheets.split.rows })).toBeNull();
@@ -290,7 +291,7 @@ describe('split card', () => {
   }
 
   it('Shares tab: steppers, each percent, the total, saved as a weight split (D50)', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     await openEditor();
     await userEvent.click(screen.getByRole('tab', { name: e.methods.weight }));
     const fields = ['Ana', 'Ben', 'Chloe', 'Dan'].map((n) =>
@@ -326,7 +327,7 @@ describe('split card', () => {
   });
 
   it('Exact tab says what is left or over, and Save waits until it adds up', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await openEditor('48');
     await userEvent.click(screen.getByRole('tab', { name: e.methods.exact }));
     const ana = screen.getByLabelText(e.split.exactLabel('Ana'));
@@ -351,7 +352,7 @@ describe('split card', () => {
   });
 
   it('× takes a person out; the last one stays; Equal rows are read-only', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     const rows = await openEditor('30');
     expect(
       screen.getByRole('heading', { name: `${en.common.split} · ${c.people(4)}` }),
@@ -367,7 +368,7 @@ describe('split card', () => {
   });
 
   it('adds people back with the Add a member chips', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     const rows = await openEditor('40');
     expect(screen.queryByRole('group', { name: en.common.addAMember })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
@@ -392,7 +393,7 @@ describe('split card', () => {
   });
 
   it('marks a person in the split who is not in the group on the date', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await openEditor('40');
     await userEvent.click(screen.getByRole('button', { name: c.remove('Ana') }));
     await pickFormDate('2025-10-01');
@@ -401,7 +402,7 @@ describe('split card', () => {
   });
 
   it('says "or" when equal shares differ by the rounding', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await openEditor('10');
     await userEvent.click(screen.getByRole('button', { name: c.remove('Dan') }));
     expect(footer()).toHaveTextContent(
@@ -410,7 +411,7 @@ describe('split card', () => {
   });
 
   it('tabs work with the arrow keys', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await openEditor();
     const equal = screen.getByRole('tab', { name: e.methods.equal });
     equal.focus();
@@ -495,7 +496,7 @@ describe('split card', () => {
 
 describe('expenses list', () => {
   it('shows the empty state with an add action', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/expenses');
     expect(await screen.findByText(e.list.empty)).toBeVisible();
     expect(screen.getByRole('link', { name: e.list.emptyAction })).toHaveAttribute(
@@ -505,7 +506,7 @@ describe('expenses list', () => {
   });
 
   it('reflects a saved expense without a reload, newest first, with your share', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/expenses');
     expect(await screen.findByText(e.list.empty)).toBeVisible();
 
@@ -530,7 +531,7 @@ describe('category picker', () => {
   const list = () => screen.getByRole('listbox', { name: pk.chooser(en.common.category) });
 
   it('is one field, starts on Other, and lists every category in a sheet when opened', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await amountField();
     // Details card B3: one Category row showing the chosen one with its coloured tile, and ›.
@@ -594,7 +595,7 @@ describe('category picker', () => {
   });
 
   it('creates a category from the search on the New category page, and the form keeps what was typed', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await userEvent.type(await amountField(), '12');
     await userEvent.type(screen.getByLabelText(en.common.description), 'Kayak');
@@ -637,7 +638,7 @@ describe('category picker', () => {
   });
 
   it('stores the entity ID of the picked category, closes at once, and returns focus', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await amountField();
     await openCategorySheet(more());
@@ -657,7 +658,7 @@ describe('category picker', () => {
   });
 
   it('filters by search, moves with arrow keys, and Escape or Close dismiss without a change', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/group/add');
     await amountField();
     const user = userEvent.setup();
@@ -720,7 +721,7 @@ describe('category picker', () => {
   });
 
   it('shows the icon and name in the list and on the detail screen', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedExpense(g, 'Groceries');
     renderAt('/expenses');
     const row = await screen.findByRole('link', { name: /^Groceries, £\u202f48.00/ });
@@ -756,7 +757,7 @@ describe('item names', () => {
 
 describe('expense detail', () => {
   it('shows fields and shares, edits with base_version, and deletes after confirmation', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedExpense(g, 'Groceries');
     const router = renderAt(`/expenses/${created.entity_id}`);
 
@@ -799,7 +800,7 @@ describe('expense detail', () => {
   });
 
   it('keep expense closes the confirmation without writing an event', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const created = await seedExpense(g);
     renderAt(`/expenses/${created.entity_id}`);
     await userEvent.click(await screen.findByRole('button', { name: e.detail.delete }));
@@ -809,7 +810,7 @@ describe('expense detail', () => {
   });
 
   it('a deleted or unknown expense shows a not-found message', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');
     await expectHeading({ name: en.common.expenseNotFound });
   });
@@ -817,7 +818,7 @@ describe('expense detail', () => {
 
 describe('edit expense (board EditExpense)', () => {
   it('says Save changes and deletes from the trash in the header after confirmation', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben, g.chloe];
     const draft = {
       ...newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids }),

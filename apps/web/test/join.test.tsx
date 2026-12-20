@@ -7,19 +7,12 @@ import { getDb } from '../src/db/store';
 import { formatShortDate } from '../src/group/format';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import {
-  TOKEN,
-  json,
-  resetAll,
-  sampleLog,
-  seedGroup,
-  GROUP_HOME_TITLE,
-  expectHeading,
-} from './helpers';
+import { TOKEN, json, resetAll, GROUP_HOME_TITLE, expectHeading } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const s = en.screens.whoAreYou;
-const log = sampleLog();
+const log = world();
 
 /** Mock group and pull routes like the server. `deny` answers 401 to everything. */
 function mockServer(options: { deny?: boolean; fail?: () => boolean } = {}) {
@@ -29,7 +22,7 @@ function mockServer(options: { deny?: boolean; fail?: () => boolean } = {}) {
     if (options.deny) return Promise.resolve(json({ error: { code: 'unauthorized' } }, 401));
     if (url.includes('/events')) {
       return Promise.resolve(
-        json({ events: log.stored, next: log.stored.length, has_more: false, head_seq: 4 }),
+        json({ events: log.events, next: log.events.length, has_more: false, head_seq: 4 }),
       );
     }
     return Promise.resolve(
@@ -101,7 +94,7 @@ describe('join by link', () => {
     await user.click(await screen.findByRole('button', { name: /^Ben/ }));
 
     await expectHeading({ level: 1, name: GROUP_HOME_TITLE });
-    const benId = log.events[2]!.entity_id;
+    const benId = log.ids.Ben;
     expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(benId);
     first.unmount();
 
@@ -115,7 +108,7 @@ describe('join by link', () => {
   });
 
   it('a new link for a known group keeps the stored choice and skips the screen', async () => {
-    await seedGroup({ log });
+    await log.save();
     mockServer();
     await openLink();
     renderAt('/g');
@@ -241,7 +234,7 @@ describe('join errors', () => {
       vi.fn((input: RequestInfo | URL) =>
         Promise.resolve(
           String(input).includes('/events')
-            ? json({ events: log.stored.slice(1), next: 4, has_more: false, head_seq: 4 })
+            ? json({ events: log.events.slice(1), next: 4, has_more: false, head_seq: 4 })
             : json({
                 id: log.groupId,
                 name: 'Flat 12',
@@ -266,7 +259,7 @@ describe('route guards', () => {
   });
 
   it('sends a group screen to "Who are you" when no member is selected', async () => {
-    await seedGroup({ selected: false });
+    await world().save({ me: null });
     const router = renderAt('/group');
     await expectHeading({ level: 1, name: en.common.whoAreYou });
     expect(router.state.location.pathname).toBe('/who');
@@ -278,7 +271,7 @@ describe('route guards', () => {
   });
 
   it('lets a device with a chosen member open group screens', async () => {
-    await seedGroup({ log });
+    await log.save();
     renderAt('/expenses');
     await expectHeading({ level: 1, name: en.common.expenses });
   });
@@ -286,7 +279,7 @@ describe('route guards', () => {
 
 describe('settings: this device', () => {
   it('shows who you are and lets you change it', async () => {
-    await seedGroup({ log });
+    await log.save();
     const user = userEvent.setup();
     renderAt('/more');
     const t = en.screens.settings;
@@ -298,9 +291,7 @@ describe('settings: this device', () => {
 
     expect(await screen.findByText(t.youAre('Chloe'))).toBeVisible();
     await waitFor(async () =>
-      expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(
-        log.events[3]!.entity_id,
-      ),
+      expect((await getDb().groups.get(log.groupId))?.selected_member_id).toBe(log.ids.Chloe),
     );
   });
 });
@@ -331,7 +322,7 @@ describe('landing', () => {
   });
 
   it('returning: lists the groups on this device with the balance, and opens one', async () => {
-    await seedGroup({ log });
+    await log.save();
     const t = en.screens.landing;
     const user = userEvent.setup();
     const router = renderAt('/');
@@ -349,7 +340,7 @@ describe('landing', () => {
   });
 
   it('returning: a group without a picked name says "Who are you?" and opens it', async () => {
-    await seedGroup({ selected: false });
+    await world().save({ me: null });
     const t = en.screens.landing;
     const user = userEvent.setup();
     const router = renderAt('/');

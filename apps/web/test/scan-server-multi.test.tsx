@@ -8,7 +8,7 @@ import { loadReviewDraft } from '../src/features/scan/draft-store';
 import type { ScanLimits } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import {
   deviceOcr,
@@ -34,6 +34,7 @@ import {
 } from './scanned-support';
 import { renderAt } from './render-at';
 import { reviewFromScan } from '../src/features/scan/review';
+import { world } from './world';
 
 /*
  * The server scan with several photos (F14): the pick, the limits, the words for each provider,
@@ -73,7 +74,7 @@ const LOCAL_MANY: ScanLimits = {
 };
 
 beforeEach(async () => {
-  await seedWithDan();
+  await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();

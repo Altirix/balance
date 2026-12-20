@@ -8,7 +8,6 @@ import { reviewFromScan } from '../src/features/scan/review';
 import type { ScanLimits } from '../src/features/scan/run';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import {
   deviceOcr,
@@ -33,6 +32,7 @@ import {
   useItems,
 } from './scanned-support';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 /*
  * Compare of the two readings (device and server): the entry in both directions, the missing
@@ -70,10 +70,10 @@ const SERVER: ScanDraft = gbpDraft({
   ],
 });
 
-let world: Awaited<ReturnType<typeof seedWithDan>>;
+let flat: WithDan;
 
 beforeEach(async () => {
-  world = await seedWithDan();
+  flat = await world().member('Dan', { joined: '2025-10-15' }).save();
   resetScanStatus();
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -282,7 +282,7 @@ describe('photos that are gone after a reload', () => {
         suggestServer: false,
       },
     );
-    saveReviewDraft(world.groupId, state);
+    saveReviewDraft(flat.groupId, state);
     renderAt('/group/scan');
     await review();
     await userEvent.click(await screen.findByRole('button', { name: c.entry.toServer }));

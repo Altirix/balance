@@ -10,8 +10,9 @@ import { idsOf } from '../src/features/import';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { resetAll, expectHeading } from './helpers';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { renderAt } from './render-at';
+import { type WithDan, world } from './world';
 
 afterEach(resetAll);
 
@@ -24,7 +25,7 @@ afterEach(resetAll);
 const e = en.expenses;
 const r = en.refunds;
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
+type Seeded = WithDan;
 
 /** Dinner of 60.00 paid by Ana (40.00) and Ben (20.00), equal among Ana, Ben, and Chloe. */
 async function seedDinner(g: Seeded, categoryId?: string) {
@@ -58,7 +59,7 @@ async function created(): Promise<Extract<ClientEvent, { type: 'expense.created'
 
 describe('Refund action and step', () => {
   it('refunds all that is left by default, back to the payers in proportion', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     const router = renderAt(`/expenses/${dinner.entity_id}`);
     const actions = await screen.findByRole('group', { name: e.detail.actions });
@@ -98,7 +99,7 @@ describe('Refund action and step', () => {
   });
 
   it('takes a partial refund, shows the state on the detail and the list, and links back', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     renderAt(`/expenses/${dinner.entity_id}/refund`);
     const amount = await screen.findByLabelText(r.step.amount);
@@ -128,7 +129,7 @@ describe('Refund action and step', () => {
   });
 
   it('shows the tag on the expense list row, in words', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
     renderAt('/expenses');
@@ -144,7 +145,7 @@ describe('Refund action and step', () => {
   });
 
   it('refuses more than is left and saves nothing', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 5000, date: '2025-11-03', note: null });
     renderAt(`/expenses/${dinner.entity_id}/refund`);
@@ -159,7 +160,7 @@ describe('Refund action and step', () => {
   });
 
   it('can give the money back to someone else with the Paid by rules', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     renderAt(`/expenses/${dinner.entity_id}/refund`);
     await userEvent.click(await screen.findByRole('button', { name: r.step.change }));
@@ -178,7 +179,7 @@ describe('Refund action and step', () => {
 
 describe('delete with refunds', () => {
   it('deletes the refunds with the expense in one confirm step', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 1000, date: '2025-11-03', note: null });
     await refundExpense(who(g), dinner.entity_id, { amount: 500, date: '2025-11-04', note: null });
@@ -196,7 +197,7 @@ describe('delete with refunds', () => {
   });
 
   it('a deleted refund gives its amount back to refund', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     const refund = await refundExpense(who(g), dinner.entity_id, {
       amount: 6000,
@@ -214,7 +215,7 @@ describe('delete with refunds', () => {
     expect(screen.queryByText(en.common.refunded, { selector: '.detail-refund-state' })).toBeNull();
   });
   it('closes the delete step when the screen moves to another expense', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     const refund = await refundExpense(who(g), dinner.entity_id, {
       amount: 6000,
@@ -234,7 +235,7 @@ describe('delete with refunds', () => {
 
 describe('edit form, CSV, and restore of linked refunds', () => {
   it('sends the edit route of a refund to its detail, and warns on an original with refunds', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     const refund = await refundExpense(who(g), dinner.entity_id, {
       amount: 2000,
@@ -254,7 +255,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
   });
 
   it('names the original in the last CSV column and keeps the other columns', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
     const rows = buildExpensesCsv(await loadState(g.groupId))
@@ -279,7 +280,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
   });
 
   it('files a refund under the sub-category of its original, in the app and the CSV', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const water = categoryById('water').entityId;
     const dinner = await seedDinner(g, water);
     const refund = await refundExpense(who(g), dinner.entity_id, {
@@ -306,7 +307,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
   });
 
   it('maps the link to the new ID in a JSON restore', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     const refund = await refundExpense(who(g), dinner.entity_id, {
       amount: 2000,

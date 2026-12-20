@@ -10,14 +10,14 @@ import {
   type ReviewTaxGroup,
 } from '../src/features/scan/review';
 import { costcoDraft } from './costco-support';
-import { seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
+import { type WithDan, world } from './world';
 
-type Seeded = Awaited<ReturnType<typeof seedWithDan>>;
+type Seeded = WithDan;
 let g: Seeded;
 
 beforeEach(async () => {
-  g = await seedWithDan();
+  g = await world().member('Dan', { joined: '2025-10-15' }).save();
 });
 afterEach(async () => {
   window.sessionStorage.clear();

@@ -8,7 +8,8 @@ import {
   loadState,
   toStoredEvent,
 } from '../src/group/local';
-import { resetAll, seedGroup } from './helpers';
+import { resetAll } from './helpers';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -28,16 +29,16 @@ function memberEvent(groupId: string, authorId: string, name: string, seq: numbe
 
 describe('confirmed state cache (security review F2)', () => {
   it('does not refold when nothing changed, and folds only new events', async () => {
-    const log = await seedGroup();
+    const log = await world().save();
     const first = await loadConfirmedState(log.groupId);
-    expect(first).toEqual(project(log.stored, log.groupId));
+    expect(first).toEqual(project(log.events, log.groupId));
     // Same object: no fold at all for a re-render or an unrelated change.
     expect(await loadConfirmedState(log.groupId)).toBe(first);
 
-    const next = memberEvent(log.groupId, log.creatorId, 'Dan', log.stored.length + 1);
+    const next = memberEvent(log.groupId, log.creatorId, 'Dan', log.events.length + 1);
     await getDb().events.put(next);
     const second = await loadConfirmedState(log.groupId);
-    expect(second).toEqual(project([...log.stored, next], log.groupId));
+    expect(second).toEqual(project([...log.events, next], log.groupId));
     // Only the new event was folded: maps it did not touch are shared with the cached state.
     expect(second.expenses).toBe(first.expenses);
     expect(second.group).toBe(first.group);
@@ -45,21 +46,21 @@ describe('confirmed state cache (security review F2)', () => {
   });
 
   it('starts over when the event at the cached head changed', async () => {
-    const log = await seedGroup();
+    const log = await world().save();
     const cached = await loadConfirmedState(log.groupId);
-    const head = log.stored[log.stored.length - 1] as StoredEvent;
+    const head = log.events[log.events.length - 1] as StoredEvent;
     await getDb().events.delete(head.id);
     const swapped = memberEvent(log.groupId, log.creatorId, 'Eve', head.seq);
     await getDb().events.put(swapped);
     const rebuilt = await loadConfirmedState(log.groupId);
     expect(rebuilt).not.toEqual(cached);
-    expect(rebuilt).toEqual(project([...log.stored.slice(0, -1), swapped], log.groupId));
+    expect(rebuilt).toEqual(project([...log.events.slice(0, -1), swapped], log.groupId));
   });
 
   it('keeps at most the configured number of groups', async () => {
     const logs = [];
     for (let i = 0; i <= CONFIRMED_STATE_CACHE_MAX_GROUPS; i++) {
-      const log = await seedGroup();
+      const log = await world().save();
       logs.push({ log, state: await loadConfirmedState(log.groupId) });
     }
     const [oldest, ...rest] = logs;

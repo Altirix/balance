@@ -15,9 +15,10 @@ import {
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -151,7 +152,7 @@ describe('fees in the item split draft', () => {
 
 describe('editing a saved receipt', () => {
   it('opens an old service charge as one unnamed fee and saves it as a fee, with the same shares', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const old = receiptPayload({
       payer: g.ana,
       serviceSplit: { mode: 'equal' },
@@ -179,7 +180,7 @@ describe('editing a saved receipt', () => {
   });
 
   it('keeps the choice, and can change it', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const exp = { currency: 'GBP', groupMemberIds: [g.ana, g.ben, g.chloe, g.dan] };
     const start = draftFromExpense(receiptPayload({ payer: g.ana }).payload, 'GBP');
     const saved = buildExpensePayload(

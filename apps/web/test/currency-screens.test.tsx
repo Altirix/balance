@@ -13,10 +13,11 @@ import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { seedBalancesGroup } from './balances-seed';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const e = en.expenses;
 const c = en.currency;
@@ -61,7 +62,7 @@ async function lastCreated() {
 
 describe('currency picker', () => {
   it('lists common currencies first, searches by code and name, and picks with the keyboard', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     const user = userEvent.setup();
     renderAt('/group/add');
     const button = await screen.findByRole('button', {
@@ -90,7 +91,7 @@ describe('currency picker', () => {
   });
 
   it('moves with the arrow keys, closes with Escape, and says when nothing matches', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     const user = userEvent.setup();
     renderAt('/group/add');
     await user.click(await screen.findByRole('button', { name: /^Currency: / }));
@@ -111,7 +112,7 @@ describe('currency picker', () => {
 
 describe('expense form in another currency', () => {
   it('shows the rate line, converts the total, and saves the foreign amount with its rate', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -150,7 +151,7 @@ describe('expense form in another currency', () => {
   });
 
   it('remembers the last currency for the group on this device', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -169,7 +170,7 @@ describe('expense form in another currency', () => {
   });
 
   it('marks a rate from an earlier day as provisional and saves it so', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(YESTERDAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -200,7 +201,7 @@ describe('expense form in another currency', () => {
   });
 
   it('asks for a rate when none is cached, blocks saving, and accepts an own rate', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     const user = userEvent.setup();
     const router = renderAt('/group/add');
     await addEveryoneToSplit(user);
@@ -225,7 +226,7 @@ describe('expense form in another currency', () => {
   });
 
   it('names a bad own rate and lets the person go back to the automatic rate', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     renderAt('/group/add');
@@ -249,7 +250,7 @@ describe('expense form in another currency', () => {
   });
 
   it('JPY has no decimals and converts with the cross rate', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -270,7 +271,7 @@ describe('expense form in another currency', () => {
   });
 
   it('KWD has 3 decimals', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -291,7 +292,7 @@ describe('expense form in another currency', () => {
   });
 
   it('works with several payers: payer lines in euros, base lines add up to the base amount', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/add');
@@ -318,7 +319,7 @@ describe('expense form in another currency', () => {
   });
 
   it('edits a foreign expense and keeps its saved rate', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const ids = [g.ana, g.ben, g.chloe, g.dan];
     const draft = {
@@ -360,7 +361,7 @@ describe('expense form in another currency', () => {
 
 describe('screens with a currency that the list does not know', () => {
   it('shows the plain code for a currency that only core knows', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const ids = [g.ana, g.ben];
     const draft = {
       ...newExpenseDraft({ date: TODAY, payerId: g.ana, participantIds: ids }),
@@ -386,7 +387,7 @@ describe('screens with a currency that the list does not know', () => {
 
 describe('expense detail in another currency', () => {
   it('shows the amounts, the rate, its source, and its date', async () => {
-    const g = await seedWithDan();
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     await seedRates(TODAY);
     const ids = [g.ana, g.ben];
     const draft = {
@@ -509,7 +510,7 @@ describe('settle up in another currency', () => {
 
 describe('group currency', () => {
   it('shows the group currency in settings, read only', async () => {
-    await seedWithDan();
+    await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/more');
     // A plain row with the code and no › (card-reuse sheet 02).
     const row = await screen.findByText(en.common.groupCurrency);

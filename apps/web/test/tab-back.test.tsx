@@ -2,8 +2,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../src/components/BottomNav';
 import { en } from '../src/i18n/en';
-import { expectHeading, resetAll, seedGroup } from './helpers';
+import { expectHeading, resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(async () => {
   await resetAll();
@@ -23,7 +24,7 @@ async function tapBack() {
 
 describe('Back on a group tab', () => {
   it.each(NAV_ITEMS.map((item) => item.to))('leads the header of the %s tab', async (path) => {
-    await seedGroup();
+    await world().save();
     renderAt(path);
     // Waited for as a whole: Expenses draws its header again once the list loads.
     await waitFor(() =>
@@ -32,7 +33,7 @@ describe('Back on a group tab', () => {
   });
 
   it('goes back to the screen the person was on, not to the group list', async () => {
-    await seedGroup();
+    await world().save();
     const router = renderAt('/group');
     await within(header()).findByRole('link', { name: en.common.backToPrevious });
     await router.navigate('/activity');
@@ -46,7 +47,7 @@ describe('Back on a group tab', () => {
   });
 
   it('with no earlier screen, goes to the group home, then from there to the group list', async () => {
-    await seedGroup();
+    await world().save();
     const router = renderAt('/more');
     await expectHeading({ level: 1, name: en.common.moreText });
     await tapBack();
@@ -56,7 +57,7 @@ describe('Back on a group tab', () => {
   });
 
   it('is not on an inner screen, whose Back goes up to its tab', async () => {
-    await seedGroup();
+    await world().save();
     renderAt('/more/members');
     const back = await within(header()).findByRole('link', { name: en.common.back });
     expect(back).toHaveAttribute('href', '/more');

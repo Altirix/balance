@@ -9,11 +9,12 @@ import { buildMemberAdded } from '@balance/core';
 import { toStoredEvent } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';
-import { outboxEvents, seedWithDan } from './expenses-support';
+import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
 import { addExpense } from '../src/features/expenses/data';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -34,7 +35,7 @@ beforeEach(() => {
 
 /** The seeded four members, and eight more: twelve in all, one with a very long name. */
 async function seedTwelve() {
-  const g = await seedWithDan();
+  const g = await world().member('Dan', { joined: '2025-10-15' }).save();
   const names = [
     'Marta',
     'Tiago',
