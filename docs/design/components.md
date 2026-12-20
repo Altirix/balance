@@ -934,7 +934,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 <a id="part-day-list"></a>
 
-Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Activity).
+Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.
 
 Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day-gap`.
 

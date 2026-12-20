@@ -6,9 +6,12 @@
 }
 
 .expense-list > li {
-  /* A row scrolled into view (screens/expenses/found-row.ts) stops clear of the header. */
-  scroll-margin: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--space-6)) 0
-    var(--space-6);
+  /* A row scrolled into view (screens/expenses/found-row.ts) stops clear of the header and of
+     the day head stuck under it (its top room, its line and its fade, components.css). */
+  scroll-margin: calc(
+      var(--size-header-space) + env(safe-area-inset-top) + var(--space-6) + 2 * var(--space-4)
+    )
+    0 var(--space-6);
 }
 
 .expense-list > li + li {
@@ -365,10 +368,6 @@
 .search-offer__close .icon {
   width: 16px;
   height: 16px;
-}
-
-.expense-day__head {
-  margin-top: var(--space-4);
 }
 
 /* Expense detail (board ExpenseDetail): the hero (title as its label), a card of fields, SHARES. */

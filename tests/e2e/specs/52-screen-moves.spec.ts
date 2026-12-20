@@ -90,6 +90,11 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
   if (wide) {
     await tap(page, page.getByRole('link', { name: /^Groceries\b/ }));
     await expect(page.getByRole('heading', { level: 1, name: 'Groceries' })).toBeVisible();
+    // The detail beside the list becomes the edit form (a wider panel) and back: the list
+    // takes a new width each way.
+    await tap(page, page.getByRole('link', { name: 'Edit expense' }));
+    await expect(page.getByLabel('Amount', { exact: true })).toBeVisible();
+    await back(page);
   }
   await back(page);
   await back(page);
