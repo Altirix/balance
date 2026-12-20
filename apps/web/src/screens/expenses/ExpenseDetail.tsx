@@ -12,12 +12,8 @@ import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon, UndoIcon } from '../../components/icons';
 import { formatAmount, formatWithBase } from '../../components/money';
 import { Panel } from '../../components/Panel';
-import {
-  inactiveOnDate,
-  memberName,
-  memberTones,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { inactiveOnDate, memberName } from '../../features/expenses/data';
+import { useGroupView } from '../../features/settlements/group-view';
 import { payerNamesOf } from '../../features/expenses/list';
 import { billOfExpense, estimateBasis } from '../../features/recurring';
 import { dateInZone } from '../../group/events';
@@ -43,7 +39,7 @@ export function ExpenseDetail() {
 }
 
 function DetailScreen({ expenseId }: { expenseId: string }) {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   const { state, memberId, groupId } = ctx;
   const record = state.expenses[expenseId];
@@ -61,7 +57,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   const original = refundOriginal(state, record);
   const open = isOpenReceipt(data.split);
   const payerNames = payerNamesOf(state, data.payers);
-  const tones = memberTones(state);
+  const tones = ctx.tones;
   const money = (lines: readonly MoneyLine[]) =>
     lines.map((line) => {
       const name = memberName(state, line.member_id);

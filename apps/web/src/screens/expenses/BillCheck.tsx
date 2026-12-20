@@ -18,7 +18,7 @@ import {
 import { saveBillCheck } from '../../features/bill-check/save';
 import { formatAmount } from '../../components/money';
 import { CheckMark } from '../../components/CheckMark';
-import { useExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView } from '../../features/settlements/group-view';
 import { navigateUp } from '../../app/up';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
@@ -27,7 +27,7 @@ import { BillLineSheet } from './BillLineSheet';
 import { NotFound } from './NotFound';
 import '../../styles/bill-check.css';
 
-type Ctx = NonNullable<ReturnType<typeof useExpenseScreenContext>>;
+type Ctx = NonNullable<ReturnType<typeof useGroupView>>;
 
 /** A line of the bill, with an ID while it is on the screen. */
 type Line = CheckLine & { id: string };
@@ -43,7 +43,7 @@ type Editing = { id: string | null } | null;
  */
 export function BillCheck() {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   const record = ctx.state.expenses[expenseId];
   if (record === undefined || record.deleted || record.data.recurring_bill_id === null) {

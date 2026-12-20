@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '../../app/router';
 import { Toast, useToast } from '../../components/Toast';
-import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { AddRow, Card, LinkRow, Rows } from '../../components/Card';
@@ -17,9 +17,9 @@ export function ListPage(props: {
   newLabel: string;
   newPath: string;
   hint: string;
-  rows: (ctx: ExpenseScreenContext) => ReactNode;
+  rows: (ctx: GroupView) => ReactNode;
 }) {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const toast = useToast();
   const navigate = useNavigate();
   if (ctx === null)

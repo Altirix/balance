@@ -15,7 +15,6 @@ import {
 } from '@balance/core';
 import { liveCacheFamily, useLiveQuery } from '../../db/live';
 import { loadState } from '../../group/local';
-import { useGroupSession } from '../../group/session';
 
 /**
  * Live current state of a group: the confirmed log with pending outbox events on top
@@ -32,34 +31,6 @@ export function useGroupState(groupId: string | undefined): ProjectionState | un
     KEPT(groupId ?? ''),
   );
 }
-
-/** What every expense screen needs: who and where, once the group and state are loaded. */
-export interface ExpenseScreenContext {
-  groupId: string;
-  memberId: string;
-  state: ProjectionState;
-  /** Group base currency. */
-  currency: string;
-  timeZone: string;
-}
-
-/** Group session plus live state. Null while loading. Group screens sit behind `RequireMember`. */
-export function useExpenseScreenContext(): ExpenseScreenContext | null {
-  const session = useGroupSession();
-  const groupId = session.status === 'ready' ? session.group.group_id : undefined;
-  const state = useGroupState(groupId);
-  if (session.status !== 'ready' || state === undefined || state.group === null) return null;
-  return {
-    groupId: session.group.group_id,
-    memberId: session.memberId,
-    state,
-    currency: state.group.data.base_currency,
-    timeZone: state.group.data.time_zone,
-  };
-}
-
-/** Avatar tones of the members: each one's place in join order. */
-export { memberTones } from '../../group/local';
 
 export interface MemberOption {
   id: string;

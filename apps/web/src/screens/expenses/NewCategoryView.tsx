@@ -1,13 +1,13 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { monthBudgets } from '../../features/categories/pages';
-import type { ExpenseScreenContext } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { todayOf } from '../../group/events';
 import { CategoryEditor } from '../categories/CategoryEditor';
 import '../../styles/categories.css';
 
 interface NewCategoryViewProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   /** The picker's search text, the new category's name to start with. */
   name: string;
   onBack: () => void;

@@ -5,11 +5,8 @@ import type { ItemFee } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
-import {
-  type ExpenseScreenContext,
-  memberName,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { memberName } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import { extraRows, serviceRow } from '../../features/receipt-assign/extras';
 import {
   useAssignController,
@@ -45,7 +42,7 @@ const EDIT_TYPES: ReadonlySet<string> = new Set([
 /** Any member can choose for any member (D21); taps show at once, offline too. */
 export function ReceiptAssign(props: { tapWindowMs?: number }) {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) {
     return (
       <LoadingScreen
@@ -120,7 +117,7 @@ function AssignNotices(props: {
 }
 
 function AssignScreen(props: {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   expenseId: string;
   tapWindowMs: number | undefined;
 }) {

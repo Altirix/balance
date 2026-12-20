@@ -16,12 +16,8 @@ import {
   startForm,
   withItems,
 } from '../../features/expenses/form';
-import {
-  type ExpenseScreenContext,
-  membersForSplit,
-  memberTones,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { membersForSplit } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import type { SplitDraft } from '../../features/expenses/split';
 import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
@@ -46,7 +42,7 @@ const NewCategoryView = lazy(() =>
 
 /** Route "/group/add". */
 export function AddExpense() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   return <ExpenseForm ctx={ctx} />;
 }
@@ -54,7 +50,7 @@ export function AddExpense() {
 /** Route "/expenses/:expenseId/edit". A linked refund is never edited (D39): its detail shows. */
 export function EditExpense() {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   const record = ctx.state.expenses[expenseId];
   if (record === undefined || record.deleted) return <NotFound />;
@@ -73,7 +69,7 @@ function ExpenseForm({
   expense,
   scan,
 }: {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   expense?: ExpenseRecord;
   scan?: ScanStep;
 }) {
@@ -125,7 +121,7 @@ function ExpenseForm({
         ...form.draft.split.included,
         ...form.draft.split.items.lines.flatMap((l) => l.assignees),
       ])}
-      tones={memberTones(ctx.state)}
+      tones={ctx.tones}
       meId={ctx.memberId}
       evaluation={evaluation.split}
       total={amountFollowsItems ? null : evaluation.total}

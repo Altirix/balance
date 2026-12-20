@@ -11,11 +11,8 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
-import {
-  defaultParticipantIds,
-  type ExpenseScreenContext,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { defaultParticipantIds } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import {
   addableMembers,
   draftFromSplit,
@@ -52,7 +49,7 @@ const NAME_ID = 'preset-name';
 /** Routes "/more/presets/new" and "/more/presets/:presetId". */
 export function PresetEditor() {
   const { presetId } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   if (presetId === undefined || presetId === 'new') return <EditorForm ctx={ctx} />;
   const record = ctx.state.presets[presetId];
@@ -70,11 +67,11 @@ export function PresetEditor() {
 }
 
 interface EditorFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   preset?: { id: string; version: number; data: PresetCreatedPayload };
 }
 
-function initialSplit(ctx: ExpenseScreenContext, preset: EditorFormProps['preset']): SplitDraft {
+function initialSplit(ctx: GroupView, preset: EditorFormProps['preset']): SplitDraft {
   if (preset) return draftFromSplit(preset.data.split, ctx.currency, {});
   const ids = defaultParticipantIds(ctx.state, dateInZone(ctx.timeZone));
   // New presets are Shares, one each (D50). A saved percent preset opens as Shares too.

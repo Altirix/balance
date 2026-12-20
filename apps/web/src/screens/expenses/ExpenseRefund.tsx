@@ -1,3 +1,4 @@
+import { memberTones } from '../../features/roster';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import { Card, Row, Rows } from '../../components/Card';
@@ -11,14 +12,8 @@ import {
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
-import {
-  type ExpenseScreenContext,
-  memberName,
-  memberTones,
-  refundExpense,
-  selectableMembers,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { memberName, refundExpense, selectableMembers } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import { currencySymbol, formatAmount } from '../../components/money';
 import {
   newRefundDraft,
@@ -57,7 +52,7 @@ const FIELD_IDS = {
  */
 export function ExpenseRefund() {
   const { expenseId = '' } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   const record = ctx.state.expenses[expenseId];
   const status = refundStatus(ctx.state, expenseId);
@@ -78,7 +73,7 @@ export function ExpenseRefund() {
 }
 
 interface RefundStepProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   record: ExpenseRecord;
   remaining: number;
 }

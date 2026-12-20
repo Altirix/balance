@@ -43,12 +43,8 @@ import {
   presetSplitOf,
 } from '../../features/presets';
 import { PresetNotes } from '../presets/PresetNotes';
-import {
-  type ExpenseScreenContext,
-  memberName,
-  membersForSplit,
-  memberTones,
-} from '../../features/expenses/data';
+import { memberName, membersForSplit } from '../../features/expenses/data';
+import type { GroupView } from '../../features/settlements/group-view';
 import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { formatShortDate, joinNames } from '../../group/format';
@@ -73,7 +69,7 @@ const RateSection = lazy(
 );
 
 export interface FormPageProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   form: Form;
   facts: FormFacts;
   expense: ExpenseRecord | undefined;
@@ -273,7 +269,7 @@ function PaymentCards({ page, errors }: { page: FormPageProps; errors: ExpenseEr
         pickerId={FIELD_IDS.payer}
         error={errors.payer}
         absent={absentOn(ctx.state, draft.date, payerIdsOf(draft, []), today)}
-        tones={memberTones(ctx.state)}
+        tones={ctx.tones}
       />
     </>
   );
@@ -313,7 +309,7 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
       members={members}
       addable={addableMembers(members, split.included, counts)}
       counts={counts}
-      tones={memberTones(state)}
+      tones={ctx.tones}
       absent={absentOn(state, draft.date, split.included, today)}
       presetLabel={p.trigger(livePreset?.data.name ?? p.none)}
       presetMenu={(close) => (
@@ -372,7 +368,7 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
 
 /** "Save as preset" from the preset menu: null when saved, else why not. */
 async function savePreset(
-  ctx: ExpenseScreenContext,
+  ctx: GroupView,
   name: string,
   split: PresetSplit,
 ): Promise<string | null> {

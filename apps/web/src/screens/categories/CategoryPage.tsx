@@ -18,7 +18,7 @@ import {
 } from '../../features/categories/pages';
 import { categoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
-import { useExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView } from '../../features/settlements/group-view';
 import { todayOf } from '../../group/events';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
@@ -76,7 +76,7 @@ function returnOf(editing: Editing): string {
 }
 
 export function CategoryPage() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const { categoryId = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();

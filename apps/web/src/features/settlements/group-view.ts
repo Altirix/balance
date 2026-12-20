@@ -8,48 +8,61 @@ import { useGroupSession } from '../../group/session';
 import { photoRowsOf, releaseDrafts, type PhotoRow } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 import { useGroupState } from '../expenses/data';
+import type { Who } from '../../group/queue';
 import { buildBalanceView, type BalanceView } from './model';
 
-/** What every balances screen reads: the group, me, its state and its balances. */
-export interface GroupView {
+/** What every group screen reads: the group, me, its live state, and its balances on demand. */
+export interface GroupView extends Who {
   group: GroupRow;
-  who: { groupId: string; memberId: string };
+  who: Who;
   state: ProjectionState;
-  view: BalanceView;
+  /** Group base currency. */
+  currency: string;
+  timeZone: string;
   today: string;
   /** Avatar tones by member, in join order (components/MemberAvatar.tsx). */
   tones: ReadonlyMap<string, number>;
+  /** The balances, built on first read: only the screens that show them pay for them. */
+  readonly view: BalanceView;
 }
 
-type Built = Pick<GroupView, 'view' | 'tones'>;
+// A state is replaced, never changed: its tones and each member's view are built once.
+const tonesKept = new WeakMap<ProjectionState, ReadonlyMap<string, number>>();
+const viewsKept = new WeakMap<ProjectionState, Map<string, BalanceView>>();
 
-// A state is replaced, never changed: each view is built once per state and member.
-const built = new WeakMap<ProjectionState, Map<string, Built>>();
+function tonesOf(state: ProjectionState): ReadonlyMap<string, number> {
+  const tones = tonesKept.get(state) ?? memberTones(state);
+  tonesKept.set(state, tones);
+  return tones;
+}
 
-function buildOnce(state: ProjectionState, memberId: string): Built {
-  const views = built.get(state) ?? new Map<string, Built>();
-  built.set(state, views);
-  const view = views.get(memberId) ?? {
-    view: buildBalanceView(state, memberId),
-    tones: memberTones(state),
-  };
+function viewOf(state: ProjectionState, memberId: string): BalanceView {
+  const views = viewsKept.get(state) ?? new Map<string, BalanceView>();
+  viewsKept.set(state, views);
+  const view = views.get(memberId) ?? buildBalanceView(state, memberId);
   views.set(memberId, view);
   return view;
 }
 
-/** The group view, or null while the session or the state loads. */
+/** The group screen's data, or null while the session or the state loads. */
 export function useGroupView(): GroupView | null {
   const session = useGroupSession();
   const ready = session.status === 'ready' ? session : null;
   const state = useGroupState(ready?.group.group_id);
-  if (ready === null || state === undefined) return null;
+  if (ready === null || state === undefined || state.group === null) return null;
   const who = { groupId: ready.group.group_id, memberId: ready.memberId };
   return {
+    ...who,
     group: ready.group,
     who,
     state,
-    ...buildOnce(state, who.memberId),
+    currency: state.group.data.base_currency,
+    timeZone: state.group.data.time_zone,
     today: todayOf(state),
+    tones: tonesOf(state),
+    get view() {
+      return viewOf(state, who.memberId);
+    },
   };
 }
 

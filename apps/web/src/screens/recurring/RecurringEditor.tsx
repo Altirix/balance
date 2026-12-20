@@ -16,11 +16,8 @@ import { useSubmit } from '../../components/useSubmit';
 import { useCategoryGroups } from '../../features/categories';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { currencySymbol } from '../../components/money';
-import {
-  type ExpenseScreenContext,
-  selectableMembers,
-  useExpenseScreenContext,
-} from '../../features/expenses/data';
+import { selectableMembers } from '../../features/expenses/data';
+import { type GroupView, useGroupView } from '../../features/settlements/group-view';
 import { payersCard } from '../../features/expenses/form';
 import { draftFromSplit } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
@@ -62,7 +59,7 @@ const IDS = {
 /** Routes "/more/recurring/new" and "/more/recurring/:billId". */
 export function RecurringEditor() {
   const { billId } = useParams();
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   if (ctx === null) return null;
   if (billId === undefined || billId === 'new') return <EditorForm ctx={ctx} />;
   const record = ctx.state.recurring[billId];
@@ -76,11 +73,11 @@ export function RecurringEditor() {
 }
 
 interface EditorFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   bill?: RecurringRecord;
 }
 
-function initialDraft(ctx: ExpenseScreenContext, bill: EditorFormProps['bill']): RecurringDraft {
+function initialDraft(ctx: GroupView, bill: EditorFormProps['bill']): RecurringDraft {
   if (bill) {
     // A bill split by a preset shows the preset's shares in the split card.
     const draft = draftFromRecurring(bill.data);

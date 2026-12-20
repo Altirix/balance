@@ -30,7 +30,7 @@ import {
 } from '../../features/account/links';
 import { formatAmount } from '../../components/money';
 import { focusOnMount } from '../../features/layout/focus';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { useAccountsAvailable } from '../../features/instance';
 import { useTask } from '../../components/useTask';
 import { notSaved, useSubmit } from '../../components/useSubmit';
@@ -72,7 +72,7 @@ const m = t.members;
 
 /** Members screen (F06, board Members): the roster, add, and each member's own screen. */
 export function Members() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const session = useGroupSession();
   const [view, setView] = useState<View>({ kind: 'list' });
   const toast = useToast();
@@ -169,7 +169,7 @@ export function Members() {
 }
 
 interface MemberListsProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   links: MemberLinksResponse;
   onOpen: (memberId: string) => void;
   onNotice: (message: string | null) => void;
@@ -301,7 +301,7 @@ interface Draft {
 }
 
 interface AddMemberFormProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   /** Every member's, archived ones too. */
   names: readonly string[];
   draft: Draft;
@@ -408,7 +408,7 @@ function AddMemberForm({
 }
 
 interface ImpactStepProps {
-  ctx: ExpenseScreenContext;
+  ctx: GroupView;
   member: MemberRecord;
   change: PeriodChange;
   onBack: () => void;

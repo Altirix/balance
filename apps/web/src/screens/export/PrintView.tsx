@@ -1,6 +1,6 @@
 import { useSearchParams } from '../../app/router';
 import { IsoDate } from '@balance/schema';
-import { useExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView } from '../../features/settlements/group-view';
 import { EXPORT_PATH, PRINT_QUERY, buildPrintModel } from '../../features/export';
 import { todayOf } from '../../group/events';
 import { PageHeader } from '../../components/PageHeader';
@@ -25,7 +25,7 @@ function dateParam(value: string | null): string | null {
  * app frame and the toolbar. No file is made, no library is loaded, nothing is sent.
  */
 export function PrintView() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   const [params] = useSearchParams();
   const from = dateParam(params.get(PRINT_QUERY.from));
   const to = dateParam(params.get(PRINT_QUERY.to));

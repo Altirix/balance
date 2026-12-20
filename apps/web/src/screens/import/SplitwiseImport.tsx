@@ -10,7 +10,7 @@ import {
   useImportSession,
   type LoadedFile,
 } from '../../features/import';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
@@ -36,7 +36,7 @@ const s = t.splitwise;
  * only after the commit event is accepted.
  */
 export function SplitwiseImport() {
-  const ctx = useExpenseScreenContext();
+  const ctx = useGroupView();
   // The public demo group takes no imports (D36). The server refuses the batch as well.
   const demo = useIsDemoGroup();
   if (demo) {
@@ -65,7 +65,7 @@ export function SplitwiseImport() {
   return <Wizard ctx={ctx} />;
 }
 
-function Wizard({ ctx }: { ctx: ExpenseScreenContext }) {
+function Wizard({ ctx }: { ctx: GroupView }) {
   const imported = useImportSession(ctx);
   const { session, view } = imported;
   const { phase } = view;
