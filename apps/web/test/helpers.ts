@@ -1,5 +1,5 @@
 import type { DemoInfo, StoredEvent } from '@balance/schema';
-import { screen, waitFor, within, type ByRoleOptions } from '@testing-library/react';
+import { cleanup, screen, waitFor, within, type ByRoleOptions } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { setActiveGroupId } from '../src/db/identity';
@@ -20,8 +20,13 @@ export const GROUP_HOME_TITLE = new RegExp(`^${en.balances.greeting}`);
 
 export const TOKEN = 'k3Jx9Qw2_Lm-Zt8Rb4VnYp7A';
 
-/** Empty every store and reset shared state between tests. */
+/**
+ * Empty every store and reset shared state between tests. The screens go first: a test file's
+ * afterEach runs before setup's cleanup, and a screen still open could set state again after
+ * the reset (a late sign-in check made a later test start signed in).
+ */
 export async function resetAll(): Promise<void> {
+  cleanup();
   const db = getDb();
   await Promise.all(db.tables.map((table) => table.clear()));
   resetSyncStatus();
