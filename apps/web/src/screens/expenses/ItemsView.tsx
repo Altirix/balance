@@ -44,6 +44,7 @@ import type { ScanDesk } from './scan-step';
 import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from '../../components/form/messages';
+import '../../styles/chip.css';
 import '../../styles/items-view.css';
 
 export type { ItemsOpen };

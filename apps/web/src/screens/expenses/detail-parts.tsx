@@ -20,6 +20,8 @@ import { t } from '../../i18n';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { RatePair } from '../../components/form/RatePair';
 import { Panel } from '../../components/Panel';
+import '../../styles/badge.css';
+import '../../styles/card.css';
 
 /*
  * The parts of an expense shown read-only: the hero, the card of fields and the cards of members

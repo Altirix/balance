@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
 import { usePdfPage } from './usePdfPage';
+import '../../styles/badge.css';
 
 const a = t.attachments;
 

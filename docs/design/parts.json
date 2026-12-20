@@ -191,7 +191,13 @@
           "file": "apps/web/src/components/PeriodControl.tsx"
         }
       ],
-      "css": ["split-card__methods", "segments--scroll", "segments--pills", "period-control"],
+      "css": [
+        "split-card__methods",
+        "segments--scroll",
+        "segments--pills",
+        "segments--large",
+        "period-control"
+      ],
       "measure": [
         {
           "label": "Track",
@@ -833,7 +839,14 @@
       "what": "A whole-row link or entry in a list (a payment, a shared expense, an Activity entry, a balance, an expense): its shape reaches 8px past the text on both sides, so a hover, press or picked tint keeps the text off its edge; --row-reach tells a card's edge tint how far it already reaches. Layout (grid or flex, height, block padding) is the row's own.",
       "components": [],
       "css": ["reach-row"],
-      "measure": []
+      "measure": [],
+      "variants": [
+        {
+          "file": "src/styles/split-card.css",
+          "class": "reach-row",
+          "why": "In a card the row's press tint reaches the card's edges and takes its corners where the row meets them."
+        }
+      ]
     },
     {
       "id": "foot-page",

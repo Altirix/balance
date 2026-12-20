@@ -1,5 +1,6 @@
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
+import '../../styles/badge.css';
 
 /** Board ScanItemsDeskForm: stored at the save; a tap goes back to the keep switches. */
 export function ScanKeptTiles(props: { count: number; picture: Blob | null; onOpen: () => void }) {

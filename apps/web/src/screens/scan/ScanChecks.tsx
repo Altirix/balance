@@ -14,6 +14,7 @@ import { t } from '../../i18n';
 import { CompareEntry } from './CompareEntry';
 import { TotalsMark } from './TotalsMark';
 import { keyed, marksOf, photosOffered, textKey, type ScanFlowState } from './scan-screen';
+import '../../styles/card.css';
 
 /** Every place of a receipt warning: the form's fields are not on this screen. */
 const PLACES = ['general', 'currency', 'tax', 'service', 'tip', 'discount', 'total'] as const;

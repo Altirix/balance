@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { MemberAvatar } from './MemberAvatar';
+import '../styles/chip.css';
 
 interface MemberChipProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,

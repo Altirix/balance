@@ -143,3 +143,21 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* The confirm box of a photo delete (PhotoPage). */
+.confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px solid var(--color-error);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.confirm h2 {
+  margin-top: 0;
+}
+
+.confirm p {
+  margin: 0;
+}

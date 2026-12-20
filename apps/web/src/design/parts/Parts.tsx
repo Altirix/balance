@@ -53,6 +53,7 @@ import { ReadLine } from '../../components/ReadLine';
 import { Panel } from '../../components/Panel';
 import { FootPage } from '../../components/FootPage';
 import { PillActions } from '../../components/PillActions';
+import '../../styles/chip.css';
 import '../../styles/reach-row.css';
 import type { CategoryVisual } from '../../components/category-visual';
 import { MoneyField, SwitchRow } from '../../components/form/fields';

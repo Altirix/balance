@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useRef, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { expenseDates } from '../../components/form/days';
 import { t } from '../../i18n';
+import '../../styles/chip.css';
 import {
   AlertCircleIcon,
   ChevronDownIcon,

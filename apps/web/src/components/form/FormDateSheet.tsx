@@ -6,6 +6,7 @@ import type { ProjectionState } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
 import { addDays, daysAgo, expenseDates, isPickableDay, lastUsedDay, movedMonth } from './days';
 import { t } from '../../i18n';
+import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
 import { longDay, MonthCalendar } from './MonthCalendar';

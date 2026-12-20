@@ -32,6 +32,7 @@ import {
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import '../../styles/badge.css';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 

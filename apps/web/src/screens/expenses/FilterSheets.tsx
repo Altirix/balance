@@ -33,6 +33,7 @@ import {
 import { t } from '../../i18n';
 import { movedMonth } from '../../components/form/days';
 import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
+import '../../styles/category-picker.css';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';
 

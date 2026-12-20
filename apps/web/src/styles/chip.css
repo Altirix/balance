@@ -1,0 +1,152 @@
+/* Chips (part "Chips"): member pickers and filters (components/MemberChip, form/AddChips), and the
+   search chips of the Expenses search. A choice of two or three ways is Segments. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.chip:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-sunken);
+}
+
+/* A chip that starts with an avatar: as much room left of it as above and below (Assign items). */
+.chip:has(> .member-avatar:first-child) {
+  padding-inline-start: calc((var(--size-touch) - 32px) / 2 - 1px);
+}
+
+/* A chosen filter chip is the dark pill. */
+.chip[aria-pressed='true'] {
+  border-color: var(--color-pill-dark-bg);
+  background: var(--color-pill-dark-bg);
+  color: var(--color-pill-dark-text);
+}
+
+/* A member as a pill (components/MemberChip): avatar, then the name, cut short when long. */
+.member-chip {
+  flex: none;
+  max-width: 10rem;
+}
+
+.member-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "All N members…": opens the sheet of everyone who can be added. */
+.chip--more {
+  border-color: var(--color-accent-soft-border);
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-accent-text);
+}
+
+/* "Everyone": the avatars of who can be added, overlapping, then the word. */
+.member-chip__stack {
+  display: inline-flex;
+  flex: none;
+}
+
+.chip:has(> .member-chip__stack:first-child) {
+  padding-inline-start: calc((var(--size-touch) - 24px) / 2 - 1px);
+}
+
+.member-chip__stack > .member-avatar + .member-avatar {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.member-chip__stack > .member-avatar {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.search-add,
+.search-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--text-label);
+}
+
+.search-chip {
+  padding-right: var(--space-1);
+  border: 1px solid var(--color-chip-border);
+  background: var(--color-accent-tint);
+  color: var(--color-chip-text);
+}
+
+.search-chip__label {
+  height: 32px;
+  padding: 0 var(--space-0-5) 0 var(--space-3);
+  font: inherit;
+}
+
+/* A group typed as text ("(taxi OR uber)") shows its own words, in mono. */
+.search-chip[data-raw='true'] {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* A value the search cannot read: red, with an alert icon (gap 56). */
+.search-chip[data-error='true'] {
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-color: var(--color-chip-error-border);
+  background: var(--color-chip-error-bg);
+  color: var(--color-chip-error-text);
+}
+
+.search-chip[data-error='true'] .search-chip__label {
+  padding-left: 0;
+}
+
+.search-chip .search-chip__alert {
+  width: 14px;
+  height: 14px;
+}
+
+.search-chip__remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+}
+
+.search-chip__remove .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.search-chip--back {
+  gap: var(--space-0-5);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  cursor: pointer;
+}
+
+.search-chip--back .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.search-add {
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--color-token-dashed);
+  color: var(--color-accent-text);
+  font-weight: 500;
+}

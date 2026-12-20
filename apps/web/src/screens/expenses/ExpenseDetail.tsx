@@ -29,6 +29,7 @@ import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
 import { NotFound } from './NotFound';
 import { Fields, Hero, Rows, type MoneyLine } from './detail-parts';
+import '../../styles/card.css';
 
 /**
  * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of

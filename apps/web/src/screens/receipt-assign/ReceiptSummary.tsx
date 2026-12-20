@@ -14,6 +14,8 @@ import { Panel } from '../../components/Panel';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
 import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
+import '../../styles/badge.css';
+import '../../styles/card.css';
 
 /** Receipt part of the expense detail; nothing for an expense not split by item. */
 export function ReceiptSummary(props: {

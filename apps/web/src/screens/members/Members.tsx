@@ -60,6 +60,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { FieldError, Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
 import { Panel } from '../../components/Panel';
+import '../../styles/badge.css';
+import '../../styles/card.css';
 
 type View =
   | { kind: 'list' }

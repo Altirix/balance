@@ -357,3 +357,11 @@ input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobo
   border-radius: var(--radius-pill);
   color: var(--color-accent-text);
 }
+
+select.input {
+  appearance: auto;
+}
+
+.input:disabled {
+  opacity: 0.75;
+}
