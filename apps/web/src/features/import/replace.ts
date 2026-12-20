@@ -328,16 +328,6 @@ function startPlanning(
   };
 }
 
-/** Why a backup cannot replace this group's data before any planning, or null. */
-function refusalBefore(
-  prepared: PreparedImport,
-  current: ProjectionState,
-  mapping: readonly MemberMapping[],
-): ReplaceRefusal | null {
-  if (prepared.file.group.base_currency !== current.group?.data.base_currency) return 'currency';
-  return mappedTwice(mapping).size > 0 ? 'members' : null;
-}
-
 /**
  * Plans a restore of a checked backup into the open group ("Replace, can be undone"). The group
  * keeps its ID, link, PIN and members; its expenses, payments, own categories, presets and bills
@@ -354,8 +344,10 @@ export function planReplace(
   who: ReplaceAuthor,
   fileSha256: string,
 ): ReplaceResult {
-  const refusal = refusalBefore(prepared, current, mapping);
-  if (refusal !== null) return { ok: false, code: refusal };
+  if (prepared.file.group.base_currency !== current.group?.data.base_currency) {
+    return { ok: false, code: 'currency' };
+  }
+  if (mappedTwice(mapping).size > 0) return { ok: false, code: 'members' };
   const batchId = newId();
   const p = startPlanning(prepared, current, mapping, who, batchId);
   const own = ownData(current);
@@ -378,13 +370,6 @@ export function planReplace(
   if (failed !== undefined) {
     return { ok: false, code: 'replay', detail: `${failed.event.type}: ${failed.error.message}` };
   }
-  const replacedCounts = {
-    expenses: own.expenses.length,
-    payments: own.payments.length,
-    categories: own.categories.length,
-    presets: own.presets.length,
-    bills: own.bills.length,
-  };
   return {
     ok: true,
     plan: {
@@ -394,7 +379,13 @@ export function planReplace(
       batch,
       after,
       photos: mapPhotos(prepared, p.toHere, () => who.memberId),
-      replaced: replacedCounts,
+      replaced: {
+        expenses: own.expenses.length,
+        payments: own.payments.length,
+        categories: own.categories.length,
+        presets: own.presets.length,
+        bills: own.bills.length,
+      },
       balances: balanceRows(view.state),
     },
   };
