@@ -3,7 +3,7 @@ import { buildExportFile } from '../src/features/export';
 import { prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 
-/** prepareImport (features/export/restore.ts): the device ID of the restore goes on every event. */
+/** prepareImport (features/import/backup-check.ts): the device ID of the restore goes on every event. */
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
 
