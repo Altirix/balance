@@ -925,6 +925,13 @@ function CodeCardPart() {
       <State name="The check digits of a device code">
         <CodeCard id="parts-check" title="Check" code="482 913" />
       </State>
+      <State name="A link as a QR code to scan">
+        <CodeCard
+          id="parts-scan"
+          title="Scan to join"
+          qr={{ link: '/g#t=demo&g=parts', label: 'QR code of the group link' }}
+        />
+      </State>
     </Part>
   );
 }
