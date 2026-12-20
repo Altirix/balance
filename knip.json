@@ -32,8 +32,7 @@
     },
     "tools/ci": {
       "entry": ["src/coverage-summary.ts"],
-      "ignore": ["test/fixtures/**"],
-      "ignoreBinaries": ["vite"]
+      "ignore": ["test/fixtures/**"]
     },
     "tools/docs": {
       "ignoreDependencies": ["@mermaid-js/mermaid-cli"]
