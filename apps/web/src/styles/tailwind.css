@@ -1,0 +1,85 @@
+/*
+ * Tailwind utilities for the shared components (components/*.tsx carry the classes, screens only
+ * compose them). No preflight: base.css stays the reset. The theme is tokens.css by name and
+ * nothing else, so a class can only say a token (`bg-accent-soft` is var(--color-accent-soft),
+ * dark included) and an off-token value has to be written as an arbitrary one, in brackets.
+ * `inline reference`: utilities read the tokens' own variables; Tailwind emits no :root copies.
+ */
+@tailwind utilities source(none);
+@source '../components';
+@source '../screens';
+/* Words of comments and copy that read as utilities, kept out: sr-only is components.css's own. */
+@source not inline('{sr-only,visible,fixed,sticky,isolate,block,hidden,inline,table,transform,ring,outline,filter,grow}');
+
+/* Plain :hover, as the stylesheets write it (Tailwind's own waits for a (hover: hover) device). */
+@custom-variant hover (&:hover);
+
+@theme inline reference {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-sunken: var(--color-sunken);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-soft: var(--color-text-soft);
+  --color-primary: var(--color-primary);
+  --color-on-primary: var(--color-on-primary);
+  --color-accent-text: var(--color-accent-text);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-accent-soft-border: var(--color-accent-soft-border);
+  --color-accent-tint: var(--color-accent-tint);
+  --color-chip-border: var(--color-chip-border);
+  --color-error: var(--color-error);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+
+  --spacing-0: 0px;
+  --spacing-0\.5: var(--space-0-5);
+  --spacing-1: var(--space-1);
+  --spacing-2: var(--space-2);
+  --spacing-3: var(--space-3);
+  --spacing-4: var(--space-4);
+  --spacing-5: var(--space-5);
+  --spacing-6: var(--space-6);
+  --spacing-7: var(--space-7);
+  --spacing-8: var(--space-8);
+  --spacing-touch: var(--size-touch);
+  --spacing-button: var(--size-button);
+  --spacing-icon-xs: var(--size-icon-xs);
+  --spacing-icon-sm: var(--size-icon-sm);
+  --spacing-icon: var(--size-icon);
+  --spacing-icon-lg: var(--size-icon-lg);
+  --spacing-tile-sm: var(--size-tile-sm);
+  --spacing-tile: var(--size-tile);
+
+  --radius-pill: var(--radius-pill);
+  --radius-card: var(--radius-card);
+  --radius-row: var(--radius-row);
+  --radius-lg: var(--radius-lg);
+  --radius-sm: var(--radius-sm);
+
+  --text-2xs: var(--text-2xs);
+  --text-xs: var(--text-xs);
+  --text-label: var(--text-label);
+  --text-sm: var(--text-sm);
+  --text-body: var(--text-body);
+  --text-md: var(--text-md);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+
+  --font-weight-regular: var(--weight-regular);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-semibold);
+  --font-weight-bold: var(--weight-bold);
+
+  --leading-none: var(--leading-none);
+  --leading-tight: var(--leading-tight);
+  --leading-body: var(--leading-body);
+  --tracking-caps: var(--tracking-caps);
+}

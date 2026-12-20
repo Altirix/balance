@@ -9,11 +9,13 @@ import {
   type StyleDecl,
   type ThemeName,
 } from './css-model.ts';
+import { tailwindUtilities } from './tailwind.ts';
 
 /**
  * How the stylesheets and components use the tokens, checked without a browser: every var()
  * names a property that exists, colours come from tokens, text set on a background in one rule
- * reads in both themes, and every class a component writes is styled. Allowed exceptions:
+ * reads in both themes, and every class a component writes is styled, by a stylesheet or as a
+ * Tailwind utility of the token theme (styles/tailwind.css). Allowed exceptions:
  * apps/web/style-check.config.json.
  */
 
@@ -184,19 +186,30 @@ describe('class names', () => {
     }
   }
   const known = new Set(config.unstyledClasses.known);
+  const tailwind = tailwindUtilities(model.webRoot, [...written.keys()]);
 
-  it('are styled by some stylesheet', () => {
+  it('are styled by some stylesheet or are Tailwind utilities', async () => {
+    const utilities = await tailwind;
     const unstyled = [...written]
-      .filter(([c]) => !styled.has(c) && !known.has(c))
+      .filter(([c]) => !styled.has(c) && !utilities.has(c) && !known.has(c))
       .map(([c, file]) => `${c} (${file})`);
     expect(unstyled, 'a typo or a missing rule; or list it under unstyledClasses.known').toEqual(
       [],
     );
   });
 
-  it('lists no stale unstyledClasses entry', () => {
-    const stale = [...known].filter((c) => styled.has(c) || !written.has(c));
+  it('lists no stale unstyledClasses entry', async () => {
+    const utilities = await tailwind;
+    const stale = [...known].filter((c) => styled.has(c) || utilities.has(c) || !written.has(c));
     expect(stale, 'now styled or gone: remove from unstyledClasses.known').toEqual([]);
+  });
+
+  it('are never both a stylesheet class and a Tailwind utility', async () => {
+    const both = await tailwindUtilities(model.webRoot, [...styled]);
+    expect(
+      [...both],
+      'rename the class, or keep the word out with @source not inline() in styles/tailwind.css',
+    ).toEqual([]);
   });
 });
 

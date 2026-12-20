@@ -18,6 +18,7 @@ import './styles/components.css';
 import './styles/forms.css';
 import './styles/theme.css';
 import './styles/motion.css';
+import './styles/tailwind.css';
 
 // Light or dark before the first paint: the member's pick, else the system's.
 startTheme();
