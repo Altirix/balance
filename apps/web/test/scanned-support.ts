@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expect } from 'vitest';
 import { en } from '../src/i18n/en';
 import { addEveryoneToSplit, expectHeading } from './helpers';
 
@@ -98,9 +99,12 @@ export async function saveScannedAsItems(title: string, user = userEvent.setup()
   await useItems(user);
   await user.type(screen.getByLabelText(en.common.description), title);
   await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
+  // The Items screen loads on first use: wait for it, or no row is there yet to tap.
+  await screen.findByRole('button', { name: en.sheets.items.done });
   const rows = screen
     .getAllByRole('button')
     .filter((b) => b.classList.contains('items-view__line'));
+  expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) await user.click(row);
   await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
   await user.click(screen.getByRole('button', { name: en.expenses.form.save }));

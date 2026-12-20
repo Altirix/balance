@@ -176,7 +176,7 @@ describe('handing over and keeping the review', () => {
       { code: 'A', rate: '20', amount: 3274 },
       { code: 'Z', rate: '0', amount: 0 },
     ]);
-    expect(inputs.items.every((i) => i.tax_code === 'A' || i.tax_code === 'Z')).toBe(true);
+    expect(['A', 'Z']).toEqual(expect.arrayContaining(inputs.items.map((i) => i.tax_code)));
     expect(inputs.items.some((i) => i.coupon !== undefined)).toBe(true);
     expect(payload.amount).toBe(45475);
   });
@@ -217,6 +217,9 @@ describe('handing over and keeping the review', () => {
     window.sessionStorage.setItem(key, JSON.stringify(old));
     const back = loadReviewDraft(g.groupId);
     expect(back?.taxGroups).toEqual([]);
-    expect(back?.lines.every((l) => l.taxCode === '' && l.coupon === '')).toBe(true);
+    const lines = back?.lines ?? [];
+    expect(lines.map(({ taxCode, coupon }) => ({ taxCode, coupon }))).toEqual(
+      lines.map(() => ({ taxCode: '', coupon: '' })),
+    );
   });
 });

@@ -9,7 +9,7 @@ import { ClientEvent } from '@balance/schema';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
 import { buildEnvelope } from '../../group/events';
-import { saveMember } from '../../group/queue';
+import { EventRejectedError, saveMember } from '../../group/queue';
 import { loadEvents, loadOutbox, loadState } from '../../group/local';
 import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
@@ -202,6 +202,7 @@ export async function continueImport(
  * so their own history does not show them as not active. A batch only creates entities (D30), so
  * these are ordinary `member.period_changed` events that the next sync sends. Run again after a
  * reload, it finds nothing left to move. A change the state refuses is skipped: the import stands.
+ * Any other failure is reported, and the import stands too.
  */
 async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
   const memberId = job.commit.author_member_id;
@@ -211,7 +212,11 @@ async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
     const member = state.members[fix.memberId];
     if (member === undefined) continue;
     const change = { type: 'member.period_changed' as const, payload: { periods: fix.periods } };
-    await saveMember({ groupId: job.groupId, memberId }, member, change, db).catch(() => {});
+    await saveMember({ groupId: job.groupId, memberId }, member, change, db).catch(
+      (error: unknown) => {
+        if (!(error instanceof EventRejectedError)) reportError(error);
+      },
+    );
   }
 }
 

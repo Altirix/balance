@@ -486,7 +486,7 @@ function PickedPhotos({ g, ownerId }: { g: GroupView; ownerId: string }) {
           item={item}
           number={i + 1}
           onRemove={() => {
-            removePhoto(g.who, item.photo.id, null).catch(() => undefined);
+            removePhoto(g.who, item.photo.id, null).catch(reportError);
           }}
         />
       ))}

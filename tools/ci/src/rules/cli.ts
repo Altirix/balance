@@ -1,8 +1,10 @@
 /**
  * The checks of the six 0.6 rules (CONTRIBUTING.md, "The six rules").
  *
- * Usage: tsx src/rules/cli.ts [lint|duplication|one-offs|boundary|areas ...] [--base <ref>]
+ * Usage: tsx src/rules/cli.ts [lint|duplication|one-offs|boundary|areas|flaky ...] [--base <ref>]
  *        tsx src/rules/cli.ts --write-baseline
+ *
+ * `flaky` is not one of the six: it keeps tools/ci/known-flaky.json from growing.
  *
  * With no check named, runs them all. Exits 1 when a check has an error. Warnings (stale
  * bookkeeping) never fail. `--base` names the commit to compare with (CI: HEAD^1, the pull
@@ -12,6 +14,7 @@
 import process from 'node:process';
 import { areasCheck } from './areas';
 import { boundaryRatchet, KNOWN_VIOLATIONS_FILE, knownViolationsOf } from './boundary-ratchet';
+import { flakyRatchet } from './flaky-ratchet';
 import { duplicationRatchet, JSCPD_CONFIG, scan } from './duplication-ratchet';
 import { lintRatchet, lintTotals } from './lint-ratchet';
 import { oneOffsOf, oneOffsRatchet, PARTS_FILE } from './one-offs-ratchet';
@@ -36,6 +39,7 @@ const CHECKS = {
   'one-offs': oneOffsRatchet,
   boundary: boundaryRatchet,
   areas: (git: Git) => areasCheck(git),
+  flaky: flakyRatchet,
 } satisfies Record<string, (git: Git, base: Base, baseline: Baseline) => Report>;
 
 type CheckName = keyof typeof CHECKS;

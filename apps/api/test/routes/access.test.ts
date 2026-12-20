@@ -20,17 +20,86 @@ import {
 } from './v06-app-fixture';
 
 /**
- * The access test, generated from the route table (`src/routes/table.ts`): every route of the app
- * is a row of the table, and every row proves its access class through the real app, with every
- * optional part on. No credentials are refused, another group's credentials are refused, and the
- * right credentials get past the gate.
+ * The access test. `ACCESS` below is a fixed list of every `/v1` route of the app and its access
+ * class, written here and not read from the code: the route table (`src/routes/table.ts`) must
+ * match it both ways, so a new route or a changed class fails until this list is edited on
+ * purpose. Every class then proves itself through the real app, with every optional part on: no
+ * credentials are refused, another group's credentials are refused, and the right credentials get
+ * past the gate.
  */
+
+const ACCESS: Record<string, AccessClass> = {
+  'GET /v1/healthz': 'public',
+  'GET /v1/instance': 'public',
+  'GET /v1/rates': 'public',
+  'GET /v1/scan/status': 'public',
+  'GET /v1/demo': 'demo',
+  'POST /v1/groups': 'group-create',
+
+  'POST /v1/groups/:id/unlock': 'group-token',
+
+  'GET /v1/groups/:id': 'group-grant',
+  'POST /v1/groups/:id/events': 'group-grant',
+  'GET /v1/groups/:id/events': 'group-grant',
+  'GET /v1/groups/:id/stream': 'group-grant',
+  'GET /v1/groups/:id/security-log': 'group-grant',
+  'POST /v1/groups/:id/pin': 'group-grant',
+  'POST /v1/groups/:id/pin/remove': 'group-grant',
+  'POST /v1/groups/:id/link': 'group-grant',
+  'POST /v1/groups/:id/delete': 'group-grant',
+  'POST /v1/groups/:id/keep': 'group-grant',
+  'POST /v1/groups/:id/scan': 'group-grant',
+  'GET /v1/groups/:id/scan/:jobId': 'group-grant',
+  'PUT /v1/groups/:id/attachments/:attachmentId': 'group-grant',
+  'GET /v1/groups/:id/attachments/:attachmentId': 'group-grant',
+  // A reset may be started by any holder of the link (D52): the account is optional.
+  'POST /v1/groups/:id/members/:memberId/reset': 'group-grant',
+
+  'POST /v1/groups/:id/members/:memberId/link': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/unlink': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/claim-link': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/admin': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/admin/leave': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/reset/vote': 'group-grant-session',
+  'POST /v1/groups/:id/members/:memberId/reset/cancel': 'group-grant-session',
+
+  // Sign-in routes of a device with no session yet: each has the account IP budget.
+  'POST /v1/accounts/options/create': 'public',
+  'POST /v1/accounts': 'public',
+  'POST /v1/accounts/options/sign-in': 'public',
+  'POST /v1/accounts/sign-in': 'public',
+  'POST /v1/accounts/recover': 'public',
+  'POST /v1/accounts/pair': 'public',
+  'POST /v1/accounts/device-code': 'public',
+  'POST /v1/accounts/device-code/claim': 'public',
+  'POST /v1/accounts/sso/start': 'public',
+  'GET /v1/accounts/sso/callback': 'public',
+
+  // Any session, a link-only (SSO-only) one too: read, leave, and link the account.
+  'GET /v1/accounts/me': 'account-any-session',
+  'POST /v1/accounts/me/sign-out': 'account-any-session',
+  'POST /v1/accounts/me/delete': 'account-any-session',
+  'POST /v1/accounts/me/sso/start': 'account-any-session',
+
+  // A full session only: what adds a way in, or moves the account.
+  'POST /v1/accounts/me/options/passkey': 'account-session',
+  'POST /v1/accounts/me/passkeys': 'account-session',
+  'POST /v1/accounts/me/passkeys/:passkeyId/remove': 'account-session',
+  'POST /v1/accounts/me/recovery': 'account-session',
+  'POST /v1/accounts/me/pair': 'account-session',
+  'POST /v1/accounts/me/device-code/peek': 'account-session',
+  'POST /v1/accounts/me/device-code/approve': 'account-session',
+  'POST /v1/accounts/me/sso/unlink': 'account-session',
+  'POST /v1/accounts/me/sso/move': 'account-session',
+};
 
 /** `METHOD /v1/path` of a row of the table. */
 const keyOf = (r: Route) => `${r.method} /v1${r.path}`;
 
 const routesOf = (...classes: AccessClass[]) =>
-  ROUTES.filter((r) => classes.includes(r.access)).map(keyOf);
+  Object.entries(ACCESS)
+    .filter(([, c]) => classes.includes(c))
+    .map(([key]) => key);
 
 /** The error codes of a refusal by a gate: what a right credential never gets. */
 const GATE_CODES = ['unauthorized', 'pin_required', 'group_deleted', 'session_invalid', 'sso_only'];
@@ -81,6 +150,13 @@ beforeEach(async () => {
 afterEach(() => full.scan.close());
 
 describe('route table', () => {
+  it('gives every route the class of the fixed list, and lists no other route', () => {
+    const table = Object.fromEntries(ROUTES.map((r) => [keyOf(r), r.access]));
+    expect(table).toEqual(ACCESS);
+    expect(ROUTES).toHaveLength(52);
+    expect(Object.keys(ACCESS)).toHaveLength(52);
+  });
+
   it('holds every route of the app once, and no route that is gone', () => {
     const keys = ROUTES.map(keyOf);
     expect(new Set(keys).size).toBe(keys.length);

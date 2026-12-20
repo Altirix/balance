@@ -43,12 +43,34 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   stopEngines();
   vi.unstubAllGlobals();
   a.db.close();
 });
 
 describe('pull', () => {
+  it('keeps the pulled events and reports a conflict review that fails', async () => {
+    remote(2);
+    const reported = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    // IndexedDB fails to read the conflict notices (the browser storage is the edge).
+    const index = IDBObjectStore.prototype.index;
+    vi.spyOn(IDBObjectStore.prototype, 'index').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['index']>
+    ) {
+      if (this.name === 'conflicts') throw new DOMException('The read failed.', 'UnknownError');
+      return index.apply(this, args);
+    });
+    const engine = engineFor(w, a);
+
+    const outcome = await engine.syncNow();
+
+    expect(outcome).toBe('done');
+    expect(await log(a.db, w.groupId)).toEqual(w.server.log);
+    expect(reported.mock.calls.map(([error]) => (error as Error).name)).toEqual(['UnknownError']);
+  });
+
   it('follows has_more page by page and stores the cursor with each page', async () => {
     remote(7);
     const engine = engineFor(w, a, { pullLimit: 3 });

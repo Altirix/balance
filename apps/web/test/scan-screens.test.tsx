@@ -743,8 +743,10 @@ describe('the Scanned receipt screen', () => {
     // Typed by hand: no photo, compare or keep, so no Receipt card.
     expect(screen.queryByRole('region', { name: new RegExp(`^${sc.receipt}`) })).toBeNull();
     await useItems(user);
-    // No amount typed yet: the items make it.
-    expect(screen.getByRole('button', { name: new RegExp(en.sheets.items.open) })).toBeVisible();
+    // No amount typed yet: the items make it. The items part of the form loads on first use.
+    expect(
+      await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }),
+    ).toBeVisible();
   });
 
   it('keeps the screen in the tab session and brings it back after a reload', async () => {

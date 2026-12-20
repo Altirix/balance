@@ -232,7 +232,8 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job.
+      # --retry 2: a test that passes only on a retry is listed as flaky by the coverage job, which
+      # fails unless the test is in tools/ci/known-flaky.json (a list that may only shrink).
       # --sequence.shuffle: the tests of each file run in a new order on each run, so a test that
       # leans on another one fails (TR8). Replay the order locally with --sequence.seed=<the run ID>.
       # The files run longest first (tools/ci/src/unit-shards.ts), each in a fresh worker.
@@ -281,7 +282,8 @@ jobs:
           path: .vitest/blob
           merge-multiple: true
 
-      # Fails when a test failed in any part or the coverage is under the thresholds.
+      # Fails when a test failed in any part, a test not in tools/ci/known-flaky.json passed only
+      # on a retry, or the coverage is under the thresholds.
       - name: Merge the unit test reports
         run: pnpm vitest run --merge-reports --coverage
 

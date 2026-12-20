@@ -41,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   stopEngines();
   vi.unstubAllGlobals();
 });
@@ -101,6 +102,29 @@ describe('a 410 group_deleted removes the group from the device', () => {
     expect(await engine.syncNow('manual')).toBe('deleted');
     expect(engine.status.get().deleted).toBe(true);
     await expectGone(dev.db, w.groupId);
+  });
+
+  it('reports a clean-up that fails, and the sync still ends as deleted', async () => {
+    const dev = await makeDevice(w, w.ben, 'device-b');
+    await fill(dev.db, w.groupId);
+    w.server.mode = GONE;
+    const reported = vi.spyOn(globalThis, 'reportError').mockImplementation(() => undefined);
+    // IndexedDB fails to delete the group's photos (the browser storage is the edge).
+    const remove = IDBObjectStore.prototype.delete;
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['delete']>
+    ) {
+      if (this.name === 'blobs') throw new DOMException('The write failed.', 'UnknownError');
+      return remove.apply(this, args);
+    });
+    const engine = engineFor(w, dev);
+
+    const outcome = await engine.syncNow('manual');
+
+    expect(outcome).toBe('deleted');
+    expect(engine.status.get().deleted).toBe(true);
+    expect(reported.mock.calls.map(([error]) => (error as Error).name)).toEqual(['UnknownError']);
   });
 
   it('on a push of a device that was offline with a pending expense', async () => {
