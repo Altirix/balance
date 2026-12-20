@@ -249,13 +249,6 @@ select.input {
   height: 14px;
 }
 
-.owes {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
 /* Rows with rules between them, no box. A hovered row is an accent-tint shape. */
 .expense-list {
   padding: 0 0 var(--space-4);

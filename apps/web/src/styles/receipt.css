@@ -31,16 +31,23 @@
   margin-bottom: var(--space-3);
 }
 
+/* The member strip under the header and the footer (below): they stay in view out to the page's
+   edges while the lines scroll. */
+.assign-sticky,
+.assign-bar {
+  position: sticky;
+  margin-inline: calc(var(--space-6) * -1);
+  padding: var(--space-2) var(--space-6);
+  background: var(--color-bg);
+}
+
 /* Member strip: one row that scrolls sideways and stays under the header, so changing member
    never means scrolling back up. */
 .assign-sticky {
-  position: sticky;
   top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 6;
-  margin: 0 calc(var(--space-6) * -1) var(--space-2);
-  padding: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-2);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
 }
 
 .assign-strip {
@@ -261,10 +268,6 @@
 .assign-extras,
 .assign-totals {
   margin: var(--space-3) 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 
 .assign-extras h2,
@@ -303,8 +306,6 @@
 
 .assign-totals__parts {
   display: block;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
 }
 
 .assign-totals__amount {
@@ -329,16 +330,12 @@
 /* Footer: how many lines are left, the shortcut, and Done. It sits after the last block, so it
    never covers one, and stays above the bottom navigation while the lines scroll. */
 .assign-bar {
-  position: sticky;
   bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
   z-index: 5;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 calc(var(--space-6) * -1);
-  padding: var(--space-2) var(--space-6);
   border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
 }
 
 .assign-bar__left {
@@ -368,9 +365,6 @@ html:has(.assign-sticky) {
 .assign-picker {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 .assign-picker__row {
@@ -387,10 +381,4 @@ html:has(.assign-sticky) {
 
 .receipt-open-note {
   margin: var(--space-3) 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .assign-line__toggle {
-    transition: none;
-  }
 }

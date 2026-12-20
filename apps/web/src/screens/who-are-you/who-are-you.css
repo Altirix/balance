@@ -1,17 +1,7 @@
 /* "Who are you?" (boards Join, JoinAddMe, JoinAddMeError, JoinNoMatch, JoinFromSettings).
    */
 
-/* The page fills the screen so the note sits at the bottom, as the boards draw it. */
-.app-main:has(> .who) {
-  display: flex;
-  flex-direction: column;
-}
-
-.who {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
+/* The page fills the screen with the note at the bottom (FootPage). */
 
 .who__head {
   padding-top: var(--space-1);
@@ -245,18 +235,4 @@
 
 .add-me__submit {
   flex: 1;
-}
-
-.who__foot {
-  margin: auto 0 0;
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--color-border-strong);
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-
-.who > :nth-last-child(2) {
-  margin-bottom: var(--space-7);
 }

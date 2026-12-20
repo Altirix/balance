@@ -39,6 +39,7 @@ import { Notice } from '../../components/Notice';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
+import { PillActions } from '../../components/PillActions';
 import '../../styles/details-card.css';
 
 const NAME_ID = 'category-name';
@@ -361,33 +362,27 @@ function EditorActions(props: {
     return (
       <div className="cat-editor__confirm" role="group" aria-label={props.question}>
         <p>{props.question}</p>
-        <div className="cat-editor__actions">
-          <button type="button" className="budget-sheet__remove" onClick={() => setConfirm(false)}>
-            {t.common.keepIt}
-          </button>
-          <button type="button" className="cat-editor__delete" onClick={() => props.onDelete(own)}>
-            {e.confirmYes}
-          </button>
-        </div>
+        <PillActions
+          way={{ label: t.common.keepIt, danger: true, onClick: () => setConfirm(false) }}
+          main={{ label: e.confirmYes, danger: true, onClick: () => props.onDelete(own) }}
+        />
       </div>
     );
   }
   return (
-    <div className="cat-editor__actions">
-      {props.own === null ? null : (
-        <button
-          type="button"
-          className="budget-sheet__remove"
-          aria-label={e.deleteLabel(props.own.data.name)}
-          onClick={() => setConfirm(true)}
-        >
-          {t.common.delete}
-        </button>
-      )}
-      <button type="submit" className="budget-sheet__save" disabled={props.busy}>
-        {props.own === null ? props.create : t.common.save}
-      </button>
-    </div>
+    <PillActions
+      way={
+        own === null
+          ? null
+          : {
+              label: t.common.delete,
+              danger: true,
+              name: e.deleteLabel(own.data.name),
+              onClick: () => setConfirm(true),
+            }
+      }
+      main={{ label: own === null ? props.create : t.common.save, disabled: props.busy }}
+    />
   );
 }
 

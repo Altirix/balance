@@ -9,7 +9,8 @@ import {
 import { Magnifier } from '../../components/Magnifier';
 import { t } from '../../i18n';
 import { useMadePictures } from '../receipt-pictures/useViewer';
-import { JoinedStrip, lineRectsOf, svgButton } from '../receipt-pictures/ViewerParts';
+import { ReadLine, svgButton } from '../../components/ReadLine';
+import { JoinedStrip, lineRectsOf } from '../receipt-pictures/ViewerParts';
 import '../../styles/receipt-pane.css';
 
 /**
@@ -78,24 +79,21 @@ export function ReceiptPane(props: {
             const open = line.key === openId;
             const state = open
               ? place === props.placeAt
-                ? ' receipt-pane__line--open'
-                : ' receipt-pane__line--place'
+                ? 'open'
+                : 'place'
               : line.key === hoverId
-                ? ' receipt-pane__line--hover'
-                : '';
+                ? 'hover'
+                : null;
             return (
-              <rect
+              <ReadLine
                 key={key}
                 ref={(el) => {
                   if (el === null) outlines.current.delete(key);
                   else outlines.current.set(key, el);
                 }}
-                className={`receipt-pane__line${state}`}
+                box={box}
+                state={state}
                 data-line={line.key}
-                x={box.x}
-                y={box.y}
-                width={box.w}
-                height={box.h}
                 {...svgButton(t.pictures.viewer.lineButton(line.name || t.common.unnamedLine), () =>
                   props.onLine(line.key),
                 )}

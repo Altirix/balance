@@ -48,10 +48,10 @@ export function FailureView({
   const f = t.scan.failure;
   const text = failureText(failure);
   return (
-    <section aria-labelledby="scan-title" className="scan">
+    <section aria-labelledby="scan-title" className="stack">
       <PageHeader title={text.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
-        <p role="alert" className="notice scan-failure" data-failure={failure.kind}>
+        <p role="alert" className="notice" data-failure={failure.kind}>
           {text.body}
         </p>
         <button type="button" className="button button--block" onClick={onByHand}>

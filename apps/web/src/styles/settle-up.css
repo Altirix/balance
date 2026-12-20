@@ -140,7 +140,9 @@
 .settle__sheet-pair {
   font-family: var(--font-mono);
 }
-.settle-after {
+/* "After this payment" and "Last payment": a surface card, 16 in, its title in accent mono. */
+.settle-after,
+.settled-last {
   padding: var(--space-4);
 }
 .settle h2.settle-after__title,
@@ -189,9 +191,6 @@
 }
 .settle-after__transfer--rest {
   color: var(--color-accent-text);
-}
-.settled-last {
-  padding: var(--space-4) var(--space-4);
 }
 .settle h2.settled-last__title {
   margin-bottom: var(--space-3);
@@ -336,11 +335,4 @@
 }
 .pay__prompt h2:focus {
   outline: none;
-}
-.warning {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-error);
-  border-radius: var(--radius-card);
-  background: var(--color-error-bg);
 }

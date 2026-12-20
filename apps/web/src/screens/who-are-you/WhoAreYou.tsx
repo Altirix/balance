@@ -6,6 +6,7 @@ import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SearchIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { FootPage } from '../../components/FootPage';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
@@ -97,7 +98,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
   const me = members.find((m) => m.id === current);
 
   return (
-    <section aria-labelledby="screen-title" className="who">
+    <FootPage labelledBy="screen-title" note={changing ? s.footChange : s.foot}>
       <WhoHead
         changing={changing}
         groupName={group.name}
@@ -172,9 +173,7 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
           <FieldError>{choosing.problem}</FieldError>
         </>
       ) : null}
-
-      <p className="who__foot">{changing ? s.footChange : s.foot}</p>
-    </section>
+    </FootPage>
   );
 }
 

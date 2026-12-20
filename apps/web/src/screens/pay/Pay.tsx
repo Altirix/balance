@@ -230,11 +230,9 @@ function PayPrompt({
       {form.preview && ok ? (
         <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
       ) : null}
-      {form.confirming && ok ? (
-        <p role="alert" className="warning">
-          {s.overTitle}
-        </p>
-      ) : null}
+      <Notice tone="warning" role="alert">
+        {form.confirming && ok && s.overTitle}
+      </Notice>
       <FieldError>{form.failed && t.balances.settle.saveFailed}</FieldError>
       <div className="button-row">
         <button type="button" className="button button--secondary" onClick={props.onNotYet}>

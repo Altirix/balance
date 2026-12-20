@@ -19,16 +19,15 @@
 
 /* One entry, in the Expenses list's language (board Activity): the tile, the sentence over a mono
    line of facts, and the amount at the end. Rules between rows, as on Expenses; the row's shape
-   reaches 8px past the text on both sides, so a tinted (picked) row keeps the tile off its edge. */
+   reaches 8px past the text on both sides (reach-row.css), so a tinted (picked) row keeps the tile
+   off its edge. */
 .activity-row {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   min-height: 62px;
-  margin-inline: calc(-1 * var(--space-2));
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--radius-row);
+  padding-block: var(--space-3);
   overflow-wrap: break-word;
 }
 
@@ -292,42 +291,20 @@
   text-decoration: line-through;
 }
 
-.rollback-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgb(27 31 36 / 60%);
-}
-
-.rollback {
-  display: grid;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: var(--size-content-max);
-  max-height: 90vh;
+/* An undo's confirm sheet (screens/activity/UndoDialog.tsx, BottomSheet look confirm): its blocks
+   are spaced by the sheet, and a long table of changes scrolls inside it. */
+.sheet.rollback {
+  max-height: calc(100dvh - 64px);
   overflow-y: auto;
-  padding: var(--space-4);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  background: var(--color-surface);
-  color: var(--color-text);
 }
 
 .rollback p,
-.rollback h2,
 .rollback h3,
 .rollback ul {
   margin: 0;
 }
 
-.rollback__title {
-  font-size: var(--text-lg);
-}
-
 .rollback__subtitle {
-  margin-bottom: var(--space-1);
   font-size: var(--text-md);
 }
 
@@ -357,30 +334,9 @@
 }
 
 .rollback__effects {
-  margin: 1em 0;
   padding-left: var(--space-4);
   list-style: disc;
   font-variant-numeric: tabular-nums;
-}
-
-.rollback__note {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-.rollback__error {
-  color: var(--color-error);
-  font-weight: 700;
-}
-
-@media (min-width: 640px) {
-  .rollback-backdrop {
-    align-items: center;
-  }
-
-  .rollback {
-    border-radius: var(--radius-md);
-  }
 }
 
 /* A wide window (board DesktopActivity): the picked row is tinted, and its changes are the rows of

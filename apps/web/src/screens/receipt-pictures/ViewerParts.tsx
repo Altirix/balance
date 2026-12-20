@@ -1,5 +1,6 @@
-import { Fragment, type KeyboardEvent } from 'react';
+import { Fragment } from 'react';
 import { Magnifier } from '../../components/Magnifier';
+import { ReadLine, svgButton } from '../../components/ReadLine';
 import { Segments } from '../../components/Segments';
 import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
@@ -16,21 +17,6 @@ import {
 import type { Processed } from './useViewer';
 
 export type ViewerMode = 'original' | 'processed' | 'joined';
-
-/** An SVG shape as a button: Enter and Space press it too. */
-export function svgButton(label: string, onPress: () => void) {
-  return {
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': label,
-    onClick: onPress,
-    onKeyDown: (event: KeyboardEvent<SVGElement>) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      onPress();
-    },
-  };
-}
 
 const v = t.pictures.viewer;
 
@@ -171,18 +157,7 @@ function LineRect({
     onLine === undefined || !first
       ? {}
       : svgButton(v.lineButton(line.name || t.common.unnamedLine), () => onLine(line.key));
-  return (
-    <rect
-      className="receipt-viewer__line"
-      data-testid="receipt-viewer-line"
-      data-line={line.key}
-      x={box.x}
-      y={box.y}
-      width={box.w}
-      height={box.h}
-      {...button}
-    />
-  );
+  return <ReadLine box={box} data-testid="receipt-viewer-line" data-line={line.key} {...button} />;
 }
 
 interface ViewerPictureProps {
@@ -346,11 +321,13 @@ export function ViewerNotes({
   return (
     <>
       {mode === 'original' && ready?.outline != null ? (
-        <p className="receipt-viewer__note">{v.outlineNote}</p>
+        <p className="field__hint receipt-viewer__note">{v.outlineNote}</p>
       ) : null}
-      {mode === 'processed' && sent ? <p className="receipt-viewer__note">{v.sentNote}</p> : null}
-      {steps !== null ? <p className="receipt-viewer__note">{steps}</p> : null}
-      {lineButtons ? <p className="receipt-viewer__note">{v.linesNote}</p> : null}
+      {mode === 'processed' && sent ? (
+        <p className="field__hint receipt-viewer__note">{v.sentNote}</p>
+      ) : null}
+      {steps !== null ? <p className="field__hint receipt-viewer__note">{steps}</p> : null}
+      {lineButtons ? <p className="field__hint receipt-viewer__note">{v.linesNote}</p> : null}
     </>
   );
 }

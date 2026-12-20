@@ -1,22 +1,19 @@
 /* Balances, member and payments screens. Settle up and Pay add styles/settle-up.css. */
 
 /* Shared parts: lists without bullets, surface cards, soft accent cards, money in mono. */
-.transfer-list,
 .payment-list,
 .shared-list {
   display: grid;
   /* One column no wider than the card: a long name is cut, not pushed past the screen. */
   grid-template-columns: minmax(0, 1fr);
 }
-.member-transfer,
-.transfer-card {
+.member-transfer {
   border: 1px solid var(--color-accent-soft-border);
   border-radius: var(--radius-card);
   background: var(--color-accent-soft);
   color: var(--color-text);
   text-decoration: none;
 }
-.transfer-card__amount,
 .shared-row__amount {
   font-weight: 700;
   white-space: nowrap;
@@ -26,22 +23,6 @@
 }
 .shared-row[data-direction='owed'] .shared-row__amount {
   color: var(--color-success);
-}
-/* Whole-row links: the hover tint reaches 8px past the text on both sides. */
-.payment-row,
-.shared-row {
-  --row-reach: var(--space-2);
-  min-height: 54px;
-  margin-inline: calc(-1 * var(--row-reach));
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-row);
-  color: var(--color-text);
-  text-decoration: none;
-}
-.payment-row:hover,
-a.shared-row:hover {
-  background: var(--color-accent-tint);
-  color: var(--color-text);
 }
 /* Balances (board Main): the blocks keep the board's own gaps (20 or 24), not one grid gap. */
 .balances {
@@ -69,54 +50,17 @@ a.shared-row:hover {
   margin-top: var(--space-5);
 }
 
-/* My transfers as cards on my member screen, each with a round accent chevron. */
-.transfer-list {
-  gap: var(--space-2);
-}
-.transfer-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 60px;
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-}
-.transfer-card:hover {
-  border-color: var(--color-heat-1);
-  color: var(--color-text);
-}
-.transfer-card::after {
-  content: '\203A';
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: var(--leading-none);
-}
-.transfer-card__text {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  overflow-wrap: break-word;
-}
-
 /* Payments: compact rows that open the payment. */
 .payment-list > li + li {
   border-top: 1px solid var(--color-border);
 }
+/* Whole-row links (reach-row.css). */
 .payment-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 20px;
   align-items: center;
   gap: 0 var(--space-3);
+  min-height: 54px;
   padding-block: var(--space-2);
 }
 .payment-row__avatar {

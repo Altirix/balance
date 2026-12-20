@@ -101,7 +101,7 @@ export function ReadsCard({
             <li key={reader} className="read-row" data-look={reader === 'device' ? 'ocr' : 'llm'}>
               <span className="read-row__text">
                 <span>{name}</span>
-                <span className="read-row__value">
+                <span className="split-line__sub">
                   {value === null ? s.readNone : s.readValue(moneyText(value.price, currency))}
                 </span>
               </span>

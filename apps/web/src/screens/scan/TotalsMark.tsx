@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CompareSide } from '@balance/receipt-reader';
 import { t } from '../../i18n';
+import { Panel } from '../../components/Panel';
 import type { ReviewMarks } from '../../features/scan/compare';
 import { TotalsTable } from './CompareParts';
 
@@ -42,14 +43,15 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
         </span>
       </button>
       {open ? (
-        <div
+        <Panel
           id={panelId}
+          look="tight"
           className="compare-panel"
           role="group"
           aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         >
           <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
-          <div className="compare-panel__actions">
+          <div className="button-row">
             <button type="button" className="button button--secondary" onClick={() => onPick('a')}>
               {r.totalsDevice}
             </button>
@@ -60,7 +62,7 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
               {r.looksRight}
             </button>
           </div>
-        </div>
+        </Panel>
       ) : null}
     </div>
   );

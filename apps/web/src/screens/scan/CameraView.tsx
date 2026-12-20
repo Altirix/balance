@@ -198,7 +198,7 @@ function LiveView(props: LiveViewProps) {
   const showProgress = !sweeping && scanner.progress !== null && target.kind === 'pan';
 
   return (
-    <section aria-labelledby="scan-title" className="scan scan-camera">
+    <section aria-labelledby="scan-title" className="stack scan-camera">
       <PageHeader
         title={t.common.scanWithCamera}
         titleId="scan-title"

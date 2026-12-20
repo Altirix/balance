@@ -84,13 +84,13 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
 
   if (picture === 'loading') {
     return (
-      <p className="line-peek__note" role="status">
+      <p className="field__hint line-peek__note" role="status">
         {t.pictures.peek.loading}
       </p>
     );
   }
   if (picture === null) {
-    return <p className="line-peek__note">{t.pictures.peek.unavailable}</p>;
+    return <p className="field__hint line-peek__note">{t.pictures.peek.unavailable}</p>;
   }
   return (
     <>
@@ -107,7 +107,7 @@ export function PeekCanvas({ target }: { target: PeekTarget }) {
         height={1}
       />
       {state === 'unavailable' ? (
-        <p className="line-peek__note">{t.pictures.peek.unavailable}</p>
+        <p className="field__hint line-peek__note">{t.pictures.peek.unavailable}</p>
       ) : null}
     </>
   );

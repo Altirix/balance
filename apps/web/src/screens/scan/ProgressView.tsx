@@ -44,7 +44,7 @@ export function ProgressView({
   const p = t.scan.progress;
   const percent = share === null ? null : Math.round(share * 100);
   return (
-    <section aria-labelledby="scan-title" className="scan">
+    <section aria-labelledby="scan-title" className="stack">
       <PageHeader title={p.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
         <ProgressBar label={p.label} value={percent ?? undefined} />

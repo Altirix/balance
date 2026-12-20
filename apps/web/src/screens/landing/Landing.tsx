@@ -1,6 +1,7 @@
 import { useNavigate } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
+import { FootPage } from '../../components/FootPage';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -38,7 +39,11 @@ export function Landing() {
     </ChildLink>
   );
   return (
-    <div className={wide ? 'landing landing--wide' : 'landing'}>
+    <FootPage
+      className={wide ? 'landing landing--wide' : 'landing'}
+      wide={wide}
+      note={s.openLinkHint}
+    >
       <ScreenBar>
         <p className="app-brand landing-bar__brand">
           <BrandMark className="app-brand__mark" />
@@ -53,8 +58,7 @@ export function Landing() {
         <FirstVisit closed={closed} demo={demo} wide={wide} />
       )}
       {wide ? null : restore}
-      <p className="landing__hint">{s.openLinkHint}</p>
-    </div>
+    </FootPage>
   );
 }
 

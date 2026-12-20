@@ -32,6 +32,7 @@ import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import { Totals } from './Totals';
 import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
+import { Panel } from '../../components/Panel';
 import { SheetActions } from '../../components/SheetActions';
 
 /** Not a tap, not a rate check. */
@@ -393,7 +394,7 @@ function Extras(props: {
   const rows = extraRows(inputs, currency, s, view.taxGroups, (fee) => feeRow(fee).label);
   if (rows.length === 0) return null;
   return (
-    <section aria-labelledby="assign-extras-title" className="assign-extras">
+    <Panel as="section" aria-labelledby="assign-extras-title" className="assign-extras">
       <h2 id="assign-extras-title">{ownRule ? s.extrasHeadingFee : s.extrasHeading}</h2>
       <ul>
         {rows.map((r) => (
@@ -404,7 +405,7 @@ function Extras(props: {
         ))}
       </ul>
       {hasService ? <p className="field__hint">{s.feeHint}</p> : null}
-    </section>
+    </Panel>
   );
 }
 
@@ -417,7 +418,7 @@ function SplitPicker(props: {
 }) {
   const s = t.receipt.assign;
   return (
-    <div role="group" aria-label={s.splitRestGroup} className="assign-picker">
+    <Panel role="group" aria-label={s.splitRestGroup} look="tight" plain className="assign-picker">
       {props.members.map((m) => (
         <label key={m.id} className="assign-picker__row">
           <input
@@ -442,6 +443,6 @@ function SplitPicker(props: {
         }}
         secondary={{ label: t.common.cancel, onClick: props.onCancel }}
       />
-    </div>
+    </Panel>
   );
 }

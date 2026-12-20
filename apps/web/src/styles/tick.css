@@ -1,0 +1,29 @@
+/* A round tick (components/Tick.tsx): a ring, filled with the accent and a check when on. */
+.tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tick[data-on='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.tick .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* An unseen input just before the tick takes the keyboard: the ring shows its focus. */
+input:focus-visible + .tick {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

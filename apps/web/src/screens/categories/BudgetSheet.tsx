@@ -6,6 +6,7 @@ import { amountToInputText, currencySymbol, formatAmount } from '../../component
 import { readAmount } from '../../features/settlements/model';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
+import { PillActions } from '../../components/PillActions';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import '../../styles/filter-sheet.css';
 
@@ -140,26 +141,23 @@ export function BudgetSheet(props: BudgetSheetProps) {
         <Notice tone="error" role="alert">
           {saving.problem && t.common.changeNotSaved}
         </Notice>
-        <div className="budget-sheet__actions">
-          {remove === null ? null : (
-            <button
-              type="button"
-              className="budget-sheet__remove"
-              disabled={busy}
-              onClick={() =>
-                saving.run(async () => {
-                  await remove();
-                  props.onDone(b.cleared(label));
-                })
-              }
-            >
-              {t.common.remove}
-            </button>
-          )}
-          <button type="submit" className="budget-sheet__save" disabled={busy}>
-            {s.save}
-          </button>
-        </div>
+        <PillActions
+          way={
+            remove === null
+              ? null
+              : {
+                  label: t.common.remove,
+                  danger: true,
+                  disabled: busy,
+                  onClick: () =>
+                    saving.run(async () => {
+                      await remove();
+                      props.onDone(b.cleared(label));
+                    }),
+                }
+          }
+          main={{ label: s.save, disabled: busy }}
+        />
       </form>
     </BottomSheet>
   );
