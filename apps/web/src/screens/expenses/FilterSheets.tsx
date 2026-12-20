@@ -3,6 +3,7 @@ import type { ProjectionState } from '@balance/core';
 import { BottomSheet } from '../../components/BottomSheet';
 import { CategoryTile } from '../../components/CategoryTile';
 import { MemberAvatar } from '../../components/MemberAvatar';
+import { PillActions } from '../../components/PillActions';
 import { SearchIcon, TickIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { categoryVisual } from '../../components/category-visual';
@@ -326,22 +327,17 @@ function Foot(props: {
           </span>
         </div>
       )}
-      <div className="filter-sheet__actions">
-        <button type="button" className="filter-sheet__clear" onClick={props.onClear}>
-          {s.clear}
-        </button>
-        <button
-          type="button"
-          className="filter-sheet__show"
-          disabled={props.waiting === true || (none && props.operator !== '')}
-          onClick={() => {
+      <PillActions
+        way={{ label: s.clear, onClick: props.onClear }}
+        main={{
+          label: none && props.operator !== '' ? d.showNone : s.show(props.total),
+          disabled: props.waiting === true || (none && props.operator !== ''),
+          onClick: () => {
             props.onShow();
             props.onClose();
-          }}
-        >
-          {none && props.operator !== '' ? d.showNone : s.show(props.total)}
-        </button>
-      </div>
+          },
+        }}
+      />
     </>
   );
 }
