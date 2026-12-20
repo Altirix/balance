@@ -15,10 +15,12 @@ import {
   markSending,
   pushOutbox,
   rejectLocally,
+  saveEvent,
   selectBatch,
   type PushFn,
 } from '../../src/sync/outbox';
 import { sameClientEvent, storePulledPage } from '../../src/sync/pull';
+import { syncInputs } from '../../src/state/sync-status';
 import {
   anyEvent,
   engineFor,
@@ -110,6 +112,16 @@ describe('selectBatch', () => {
     expect(selectBatch(rows, 10, one * 2)).toHaveLength(2);
     expect(selectBatch(rows, 10, one * 2 - 1)).toHaveLength(1);
     expect(selectBatch(rows, 10, 1)).toHaveLength(1);
+  });
+});
+
+describe('saveEvent', () => {
+  it('counts only the waiting rows into the pill, not a rejected one', async () => {
+    await a.db.outbox.put(row(settle(100), 1, 'rejected'));
+
+    await saveEvent(settle(200), a.db);
+
+    expect(syncInputs.get().pending).toBe(1);
   });
 });
 
