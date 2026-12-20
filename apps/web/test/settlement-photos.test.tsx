@@ -6,11 +6,11 @@ import { ImageError, prepareImage } from '../src/features/attachments/image';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
 import { fakePrepared, outboxTypes } from './attachments-support';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { fileServer } from './file-server';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world, type Saved } from './world';
 
 vi.mock('../src/features/attachments/image', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/features/attachments/image')>()),
@@ -21,18 +21,18 @@ vi.mock('../src/api/attachments', () => import('./file-server').then((m) => m.fi
 const a = en.attachments;
 const g = en.balances.settle;
 const prepare = vi.mocked(prepareImage);
-let seeded: Seeded;
+let seeded: Saved<string>;
 let urls = 0;
 
 beforeEach(async () => {
   // Ana paid 120.00 for three. Ben (this device) owes Ana 40.00.
-  seeded = await seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    me: 'Ben',
-    expenses: [
-      { title: 'Groceries', payers: { Ana: 12000 }, shares: { Ana: 4000, Ben: 4000, Chloe: 4000 } },
-    ],
-  });
+  seeded = await world()
+    .expense({
+      title: 'Groceries',
+      payers: { Ana: 12000 },
+      shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
+    })
+    .save({ me: 'Ben' });
   prepare.mockReset();
   fileServer.reset();
   urls = 0;

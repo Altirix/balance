@@ -2,27 +2,24 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 afterEach(resetAll);
 
 const m = en.members;
 
 async function seed() {
-  return seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    expenses: [
-      {
-        title: 'Dinner',
-        date: '2025-11-20',
-        payers: { Ana: 6000 },
-        shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
-      },
-    ],
-  });
+  return world()
+    .expense({
+      title: 'Dinner',
+      date: '2025-11-20',
+      payers: { Ana: 6000 },
+      shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
+    })
+    .save();
 }
 
 async function manage(name: string) {

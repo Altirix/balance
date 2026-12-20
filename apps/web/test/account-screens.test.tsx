@@ -8,9 +8,9 @@ import { codeLink } from '../src/features/account/account';
 import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world, type Saved } from './world';
 
 const getPasskey = vi.fn(async () => ({ id: 'credential' }));
 
@@ -24,10 +24,10 @@ const a = en.account;
 const SESSION = 'AAAAAAAAAAAAAAAAAAAAAA';
 const CODE = '4F7K9TQ2';
 let server: AccountServer;
-let seeded: Seeded;
+let seeded: Saved<string>;
 
 async function seed() {
-  seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'], me: 'Ben' });
+  seeded = await world().save({ me: 'Ben' });
   server = new AccountServer(seeded.groupId);
   vi.stubGlobal('fetch', server.fetch);
 }

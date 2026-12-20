@@ -25,10 +25,8 @@ afterEach(resetAll);
 const e = en.expenses;
 const r = en.refunds;
 
-type Seeded = WithDan;
-
 /** Dinner of 60.00 paid by Ana (40.00) and Ben (20.00), equal among Ana, Ben, and Chloe. */
-async function seedDinner(g: Seeded, categoryId?: string) {
+async function seedDinner(g: WithDan, categoryId?: string) {
   const ids = [g.ana, g.ben, g.chloe];
   const base = newExpenseDraft({ date: '2025-11-01', payerId: g.ana, participantIds: ids });
   const draft = {
@@ -49,7 +47,7 @@ async function seedDinner(g: Seeded, categoryId?: string) {
   return addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
 }
 
-const who = (g: Seeded) => ({ groupId: g.groupId, memberId: g.ana });
+const who = (g: WithDan) => ({ groupId: g.groupId, memberId: g.ana });
 
 async function created(): Promise<Extract<ClientEvent, { type: 'expense.created' }>[]> {
   return (await outboxEvents()).filter(

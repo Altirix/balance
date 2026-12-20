@@ -14,9 +14,9 @@ import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
 import { findCategoryRow } from './category-row-support';
 import { LogBuilder } from './activity-seed';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const c = en.categories;
 const b = en.budget;
@@ -75,7 +75,7 @@ describe('category helpers', () => {
 describe('categories screen', () => {
   it('adds, renames, deletes and restores a custom category; the expense form follows', async () => {
     const e = c.editor;
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     const router = renderAt('/more/categories');
     expect(await screen.findByText(c.pages.noOwn)).toBeInTheDocument();
 
@@ -153,20 +153,22 @@ describe('categories screen', () => {
 describe('monthly budget', () => {
   const PETS = newId();
   const seed = () =>
-    seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: [{ id: PETS, name: 'Pets', icon: '🐶' }],
-      expenses: [
-        {
-          title: 'Vet',
-          date: TODAY,
-          categoryId: PETS,
-          payers: { Ana: 9000 },
-          shares: { Ana: 4500, Ben: 4500 },
-        },
-        { title: 'Bus', date: TODAY, payers: { Ben: 3000 }, shares: { Ana: 1000, Ben: 2000 } },
-      ],
-    });
+    world({ members: ['Ana', 'Ben'] })
+      .category({ id: PETS, name: 'Pets', icon: '🐶' })
+      .expense({
+        title: 'Vet',
+        date: TODAY,
+        categoryId: PETS,
+        payers: { Ana: 9000 },
+        shares: { Ana: 4500, Ben: 4500 },
+      })
+      .expense({
+        title: 'Bus',
+        date: TODAY,
+        payers: { Ben: 3000 },
+        shares: { Ana: 1000, Ben: 2000 },
+      })
+      .save();
 
   it('budgets set on the category pages show in By category on Summary, and clear', async () => {
     await seed();

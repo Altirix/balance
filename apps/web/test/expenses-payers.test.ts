@@ -31,14 +31,12 @@ import { type WithDan, world } from './world';
 
 afterEach(resetAll);
 
-type Seeded = WithDan;
-
-const ctxOf = (g: Seeded) => ({
+const ctxOf = (g: WithDan) => ({
   currency: 'GBP',
   groupMemberIds: [g.ana, g.ben, g.chloe, g.dan],
 });
 
-function draftOf(g: Seeded, patch: Partial<ExpenseDraft>, payers: Partial<PayersDraft>) {
+function draftOf(g: WithDan, patch: Partial<ExpenseDraft>, payers: Partial<PayersDraft>) {
   const base = newExpenseDraft({
     date: '2025-11-01',
     payerId: g.ana,
@@ -54,7 +52,7 @@ function draftOf(g: Seeded, patch: Partial<ExpenseDraft>, payers: Partial<Payers
 }
 
 /** Ana and Ben pay, both pinned to a typed amount. */
-const exact = (g: Seeded, ana: string, ben: string): Partial<PayersDraft> => ({
+const exact = (g: WithDan, ana: string, ben: string): Partial<PayersDraft> => ({
   included: [g.ana, g.ben],
   amounts: { [g.ana]: ana, [g.ben]: ben },
 });

@@ -12,7 +12,6 @@ import { loadState } from '../src/group/local';
 import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
@@ -421,24 +420,22 @@ describe('expense detail in another currency', () => {
 });
 
 describe('settle up in another currency', () => {
-  const FLAT = {
-    names: ['Ana', 'Ben', 'Chloe'],
-    me: 'Ben',
-    expenses: [
-      {
+  /** Ana paid 120.00 for the three; Ben (this device) owes Ana 40.00. */
+  const flat = () =>
+    world()
+      .expense({
         title: 'Groceries',
         payers: { Ana: 12000 },
         shares: { Ana: 4000, Ben: 4000, Chloe: 4000 },
-      },
-    ],
-  } as const;
+      })
+      .save({ me: 'Ben' });
 
   async function stateOf(groupId: string): Promise<ProjectionState> {
     return loadState(groupId);
   }
 
   it('records a payment in euros with the rate, and the balances stay in pounds', async () => {
-    const seeded = await seedBalancesGroup(FLAT);
+    const seeded = await flat();
     await seedRates(TODAY);
     const user = userEvent.setup();
     const router = renderAt('/group/settle');
@@ -476,7 +473,7 @@ describe('settle up in another currency', () => {
   });
 
   it('needs a rate when none is cached, and records a provisional rate from an earlier day', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat();
     const user = userEvent.setup();
     renderAt('/group/settle');
     await pickCurrency(user, 'EUR');
@@ -490,7 +487,7 @@ describe('settle up in another currency', () => {
   });
 
   it('records a provisional payment when only an earlier rate is cached', async () => {
-    await seedBalancesGroup(FLAT);
+    await flat();
     await seedRates(YESTERDAY);
     const user = userEvent.setup();
     const router = renderAt('/group/settle');

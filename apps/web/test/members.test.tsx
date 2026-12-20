@@ -2,36 +2,38 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading } from './helpers';
 import { renderAt } from './render-at';
+import { world, type Saved } from './world';
 
 afterEach(resetAll);
 
 const m = en.members;
 
 /** Ana, Ben and Chloe. Dinner (20 Nov) names Chloe, and so does Early (before she joined). */
-async function seedFlat(): Promise<Seeded> {
-  return seedBalancesGroup({
-    names: ['Ana', 'Ben', 'Chloe'],
-    expenses: [
-      {
-        title: 'Dinner',
-        date: '2025-11-20',
-        payers: { Ana: 6000 },
-        shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
-      },
-      {
-        title: 'Early',
-        date: '2025-08-15',
-        payers: { Ana: 2000 },
-        shares: { Ana: 1000, Chloe: 1000 },
-      },
-      { title: 'Cleaning', date: '2025-09-10', payers: { Ben: 1000 }, shares: { Ben: 1000 } },
-    ],
-  });
+async function seedFlat(): Promise<Saved<string>> {
+  return world()
+    .expense({
+      title: 'Dinner',
+      date: '2025-11-20',
+      payers: { Ana: 6000 },
+      shares: { Ana: 2000, Ben: 2000, Chloe: 2000 },
+    })
+    .expense({
+      title: 'Early',
+      date: '2025-08-15',
+      payers: { Ana: 2000 },
+      shares: { Ana: 1000, Chloe: 1000 },
+    })
+    .expense({
+      title: 'Cleaning',
+      date: '2025-09-10',
+      payers: { Ben: 1000 },
+      shares: { Ben: 1000 },
+    })
+    .save();
 }
 
 async function manage(name: string) {
@@ -195,7 +197,7 @@ describe('members screen', () => {
   });
 
   it('says that no expense is affected when a leave touches none', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/more/members');
     await manage('Ben');
     await pickFormDate('2025-12-31', m.detail.leaveLabel);
@@ -305,7 +307,7 @@ describe('a big roster', () => {
   });
 
   it('filters by name when there are more than twelve members', async () => {
-    await seedBalancesGroup({ names });
+    await world({ members: names }).save();
     renderAt('/more/members');
     const filter = await screen.findByLabelText(en.common.findAMember);
     const list = screen.getByRole('list', { name: m.listLabel });
@@ -320,7 +322,7 @@ describe('a big roster', () => {
   });
 
   it('has no filter for twelve members', async () => {
-    await seedBalancesGroup({ names: names.slice(0, 12) });
+    await world({ members: names.slice(0, 12) }).save();
     renderAt('/more/members');
     await screen.findByRole('button', { name: en.common.addAMember });
     expect(screen.queryByLabelText(en.common.findAMember)).not.toBeInTheDocument();
@@ -332,7 +334,7 @@ describe('Who are you with a big group', () => {
   const w = en.screens.whoAreYou;
 
   it('filters the member list by name, and shows the chevron icon, not a ">"', async () => {
-    await seedBalancesGroup({ names });
+    await world({ members: names }).save();
     renderAt('/who', { change: true });
     const filter = await screen.findByLabelText(w.filterLabel);
     const list = screen.getByRole('list', { name: en.common.members });
@@ -344,7 +346,7 @@ describe('Who are you with a big group', () => {
   });
 
   it('with no match, offers to add the typed name and opens the card filled in', async () => {
-    await seedBalancesGroup({ names });
+    await world({ members: names }).save();
     renderAt('/who', { change: true });
     const filter = await screen.findByLabelText(w.filterLabel);
     await userEvent.type(filter, 'rui');
@@ -354,7 +356,7 @@ describe('Who are you with a big group', () => {
   });
 
   it('from More: marks this device, says who you are, and goes back to More', async () => {
-    await seedBalancesGroup({ names: names.slice(0, 3) });
+    await world({ members: names.slice(0, 3) }).save();
     renderAt('/who', { change: true });
     const list = await screen.findByRole('list', { name: en.common.members });
     expect(screen.getByText(w.changeEyebrow)).toBeVisible();
@@ -364,7 +366,7 @@ describe('Who are you with a big group', () => {
   });
 
   it('has no filter for a small group', async () => {
-    await seedBalancesGroup({ names: names.slice(0, 3) });
+    await world({ members: names.slice(0, 3) }).save();
     renderAt('/who', { change: true });
     await screen.findByRole('list', { name: en.common.members });
     expect(screen.queryByLabelText(w.filterLabel)).not.toBeInTheDocument();

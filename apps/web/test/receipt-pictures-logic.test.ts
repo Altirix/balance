@@ -45,8 +45,7 @@ import { type WithDan, world } from './world';
  * viewer.
  */
 
-type Seeded = WithDan;
-let g: Seeded;
+let g: WithDan;
 
 beforeEach(async () => {
   g = await world().member('Dan', { joined: '2025-10-15' }).save();

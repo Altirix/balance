@@ -22,7 +22,8 @@ import {
 import { loadState } from '../src/group/local';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
-import { postRun, rentPayload, saveBill, seedFlat, type Flat } from './recurring-support';
+import { postRun, rentPayload, saveBill, type Flat } from './recurring-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
@@ -48,7 +49,7 @@ function draftOf(g: Flat, over: Partial<RecurringDraft> = {}): RecurringDraft {
 
 describe('evaluateRecurring', () => {
   it('builds a valid bill payload', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const out = evaluateRecurring(draftOf(g, { dayOfMonth: '15' }), ctxOf(g));
     expect(out.valid).toBe(true);
     expect(out.payload).toMatchObject({
@@ -66,13 +67,13 @@ describe('evaluateRecurring', () => {
   });
 
   it('ignores the day of month for a weekly bill', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const out = evaluateRecurring(draftOf(g, { frequency: 'weekly', dayOfMonth: '15' }), ctxOf(g));
     expect(out.payload?.day_of_month).toBeNull();
   });
 
   it('flags each bad field', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const ctx = ctxOf(g);
     expect(evaluateRecurring(draftOf(g, { anchor: '' }), ctx).dateError).toBe(true);
     expect(evaluateRecurring(draftOf(g, { dayOfMonth: '32' }), ctx).dayError).toBe('invalid');
@@ -85,7 +86,7 @@ describe('evaluateRecurring', () => {
   });
 
   it('refuses an exact split with pro-rata and an item split', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const base = draftOf(g);
     const exact = {
       ...base.split,
@@ -103,7 +104,7 @@ describe('evaluateRecurring', () => {
   });
 
   it('needs shares that add up for an exact split and a live preset', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const base = draftOf(g);
     const exact = {
       ...base.split,
@@ -117,7 +118,7 @@ describe('evaluateRecurring', () => {
   });
 
   it('accepts a bill in another currency and parses the amount with its minor units', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const eur = evaluateRecurring(draftOf(g, { currency: 'EUR', amount: '40.50' }), ctxOf(g));
     expect(eur.valid).toBe(true);
     expect(eur.payload).toMatchObject({ currency: 'EUR', amount: 4050 });
@@ -130,7 +131,7 @@ describe('evaluateRecurring', () => {
   });
 
   it('keeps the currency when a saved bill opens in the form', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const payload = rentPayload(g, { currency: 'EUR', amount: 4000 });
     const draft = draftFromRecurring(payload);
     expect(draft).toMatchObject({ currency: 'EUR', amount: '40.00' });
@@ -138,7 +139,7 @@ describe('evaluateRecurring', () => {
   });
 
   it('round trips a saved bill through the draft', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const payload = rentPayload(g, { day_of_month: 31, end_date: '2027-12-31', pro_rata: true });
     const out = evaluateRecurring(draftFromRecurring(payload), ctxOf(g));
     expect(out.payload).toEqual(payload);
@@ -147,7 +148,7 @@ describe('evaluateRecurring', () => {
 
 describe('recurring actions', () => {
   it('queues created, updated, paused, resumed and deleted events', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g);
     let bill = (await loadState(g.groupId)).recurring[id];
     if (bill === undefined) throw new Error('no bill');
@@ -184,7 +185,7 @@ describe('recurring actions', () => {
   });
 
   it('refuses a bill that core cannot post, and queues a bill in another currency', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const item = rentPayload(g, { split: { method: 'item', inputs: { items: [] } } as never });
     await expect(createRecurring(g.who, item)).rejects.toBeInstanceOf(RecurringInvalidError);
     expect(await outboxEvents()).toHaveLength(0);
@@ -195,7 +196,7 @@ describe('recurring actions', () => {
 
 describe('schedule from local state', () => {
   it('lists the next three dates with no network', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2027-01-31' });
     const state = await loadState(g.groupId);
     const bill = state.recurring[id];
@@ -210,7 +211,7 @@ describe('schedule from local state', () => {
   });
 
   it('takes the last posted run from the expenses, so the next one follows it', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     await postRun(g, id, '2026-09-15');
     await postRun(g, id, '2026-10-15');
@@ -225,7 +226,7 @@ describe('schedule from local state', () => {
   });
 
   it('shows paused, a resume date that skips runs, and an ended bill', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15', end_date: '2027-01-20' });
     let state = await loadState(g.groupId);
     let bill = state.recurring[id];
@@ -255,7 +256,7 @@ describe('schedule from local state', () => {
   });
 
   it('counts past runs with the worker cap', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const payload = rentPayload(g, { anchor_date: '2026-09-15' });
     const none = { paused: false, resumeFrom: null };
     expect(pastRuns(payload, none, null, TODAY)).toEqual({ count: 3, capped: false });
@@ -268,7 +269,7 @@ describe('schedule from local state', () => {
   });
 
   it('previews dates from today', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const payload = rentPayload(g, { anchor_date: '2026-09-15' });
     expect(previewDates(payload, null, TODAY)).toEqual(['2026-12-15', '2027-01-15', '2027-02-15']);
   });
@@ -276,7 +277,7 @@ describe('schedule from local state', () => {
 
 describe('expense link to a bill', () => {
   it('finds the bill of a posted expense, live or deleted', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-10-01' });
     await postRun(g, id, '2026-10-01');
     let state = await loadState(g.groupId);

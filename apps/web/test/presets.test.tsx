@@ -6,21 +6,17 @@ import { createPreset, deletePreset } from '../src/features/presets';
 import { saveMember } from '../src/group/queue';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
 import { addEveryoneToSplit, resetAll, expectHeading, chooseOption } from './helpers';
 import { renderAt } from './render-at';
+import { type Flat } from './recurring-support';
+import { world } from './world';
 
 afterEach(resetAll);
 
 const p = en.presets;
 const e = en.expenses;
-
-async function seedFlat(): Promise<Seeded & { who: { groupId: string; memberId: string } }> {
-  const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'] });
-  return { ...seeded, who: { groupId: seeded.groupId, memberId: seeded.ids.Ana as string } };
-}
 
 /** Percent preset: Ana 50, Ben 30, Chloe 20. */
 /** Opens the compact preset field and picks one preset by name. */
@@ -33,7 +29,7 @@ async function choosePreset(name: string) {
   );
 }
 
-async function savePercentPreset(g: Awaited<ReturnType<typeof seedFlat>>, name = 'Rent 50/30/20') {
+async function savePercentPreset(g: Flat, name = 'Rent 50/30/20') {
   return createPreset(g.who, {
     name,
     split: {
@@ -50,7 +46,7 @@ async function savePercentPreset(g: Awaited<ReturnType<typeof seedFlat>>, name =
 }
 
 /** Chloe's last day is 15 Nov 2025. */
-async function chloeLeaves(g: Awaited<ReturnType<typeof seedFlat>>) {
+async function chloeLeaves(g: Flat) {
   const state = await loadState(g.groupId);
   const chloe = state.members[g.ids.Chloe as string];
   if (chloe === undefined) throw new Error('no Chloe');
@@ -64,7 +60,7 @@ const setDate = pickFormDate;
 
 describe('preset screens', () => {
   it('shows the Presets card with New preset as a row and the hint', async () => {
-    await seedFlat();
+    await world().save();
     const router = renderAt('/more/presets');
     expect(await screen.findByText(p.hint)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: en.common.newPreset }));
@@ -72,14 +68,14 @@ describe('preset screens', () => {
   });
 
   it('is linked from More', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more');
     await userEvent.click(await screen.findByRole('link', { name: en.common.presets }));
     await expectHeading({ level: 1, name: en.common.presets });
   });
 
   it('lists presets with their rows and leaves out deleted ones', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g, 'Rent');
     await savePercentPreset(g, 'Old');
     const state = await loadState(g.groupId);
@@ -96,7 +92,7 @@ describe('preset screens', () => {
   });
 
   it('creates a Shares preset, one share each by default (D50)', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/presets/new');
     await userEvent.type(await screen.findByLabelText(en.common.name), 'Nights');
     // Presets hold shares only: no choice of method.
@@ -115,7 +111,7 @@ describe('preset screens', () => {
   });
 
   it('saves Equal as one share each, for the members in the split', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/presets/new');
     await userEvent.type(await screen.findByLabelText(en.common.name), 'Even');
     await userEvent.click(screen.getByRole('tab', { name: e.methods.equal }));
@@ -130,7 +126,7 @@ describe('preset screens', () => {
   });
 
   it('asks for a name before it saves', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/more/presets/new');
     await userEvent.click(await screen.findByRole('button', { name: en.common.savePreset }));
     expect(screen.getByText(p.form.errorName(MAX_PRESET_NAME_LENGTH))).toBeVisible();
@@ -140,7 +136,7 @@ describe('preset screens', () => {
   });
 
   it('opens a percent preset as Shares and keeps it percent until the shares change', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets');
     await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
@@ -163,7 +159,7 @@ describe('preset screens', () => {
   });
 
   it('refuses a name that another preset has', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets/new');
     await userEvent.type(await screen.findByLabelText(en.common.name), 'rent');
@@ -171,7 +167,7 @@ describe('preset screens', () => {
   });
 
   it('edits a preset with preset.updated and deletes it after a confirm step', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g, 'Rent');
     renderAt('/more/presets');
     await userEvent.click(await screen.findByRole('link', { name: p.edit('Rent') }));
@@ -202,7 +198,7 @@ describe('preset screens', () => {
 
 describe('preset in the expense form', () => {
   it('fills the split, warns about a member who left, and saves preset_id', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const presetId = await savePercentPreset(g);
     await chloeLeaves(g);
     renderAt('/group/add');
@@ -244,7 +240,7 @@ describe('preset in the expense form', () => {
   });
 
   it('falls back to an equal split when no member of the preset is active', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await createPreset(g.who, {
       name: 'Chloe only',
       split: {
@@ -264,7 +260,7 @@ describe('preset in the expense form', () => {
   });
 
   it('lets the person edit the split from the preset, and then stops re-applying it', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g);
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
@@ -288,7 +284,7 @@ describe('preset in the expense form', () => {
   });
 
   it('warns softly when a payer is not active on the date, and still saves', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await chloeLeaves(g);
     renderAt('/group/add');
     await userEvent.type(await screen.findByLabelText(en.common.amount), '9.00');
@@ -304,7 +300,7 @@ describe('preset in the expense form', () => {
   });
 
   it('saves a Shares split as a preset from the Preset menu, and only Shares', async () => {
-    await seedFlat();
+    await world().save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await userEvent.type(await screen.findByLabelText(en.common.amount), '100.00');
@@ -348,7 +344,7 @@ describe('preset in the expense form', () => {
   });
 
   it('saves an Equal split as one share each, and says how each preset splits', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     await savePercentPreset(g, 'Ana and Ben');
     renderAt('/group/add');
     await addEveryoneToSplit();

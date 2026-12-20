@@ -7,10 +7,10 @@ import { formatPercent, rangeFor } from '../src/features/summary';
 import { longDay } from '../src/components/form/MonthCalendar';
 import { dateInZone } from '../src/group/events';
 import { en } from '../src/i18n/en';
-import { seedBalancesGroup, type SeedOptions } from './balances-seed';
 import { resetAll } from './helpers';
 import { findHeroAmount } from './hero-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 const s = en.summary;
 
@@ -26,35 +26,30 @@ const PETS = newId();
 const TRIPS = newId();
 
 /** Ana paid 90.00 (Pets), Ben paid 30.00 (Trips) this month, and 50.00 last month. */
-const GROUP: SeedOptions = {
-  names: ['Ana', 'Ben'],
-  categories: [
-    { id: PETS, name: 'Pets', icon: '🐶' },
-    { id: TRIPS, name: 'Trips', icon: '🚌' },
-  ],
-  expenses: [
-    {
+const group = () =>
+  world({ members: ['Ana', 'Ben'] })
+    .category({ id: PETS, name: 'Pets', icon: '🐶' })
+    .category({ id: TRIPS, name: 'Trips', icon: '🚌' })
+    .expense({
       title: 'Vet',
       date: TODAY,
       categoryId: PETS,
       payers: { Ana: 9000 },
       shares: { Ana: 4500, Ben: 4500 },
-    },
-    {
+    })
+    .expense({
       title: 'Bus',
       date: TODAY,
       categoryId: TRIPS,
       payers: { Ben: 3000 },
       shares: { Ana: 1000, Ben: 2000 },
-    },
-    {
+    })
+    .expense({
       title: 'Old',
       date: lastMonthDate(),
       payers: { Ana: 5000 },
       shares: { Ana: 5000 },
-    },
-  ],
-};
+    });
 
 beforeEach(resetAll);
 afterEach(resetAll);
@@ -90,12 +85,14 @@ describe('summary helpers', () => {
 
 describe('summary screen', () => {
   it('shows the empty state and moves to this year', async () => {
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      expenses: [
-        { title: 'Old', date: lastMonthDate(), payers: { Ana: 5000 }, shares: { Ana: 5000 } },
-      ],
-    });
+    await world({ members: ['Ana', 'Ben'] })
+      .expense({
+        title: 'Old',
+        date: lastMonthDate(),
+        payers: { Ana: 5000 },
+        shares: { Ana: 5000 },
+      })
+      .save();
     renderAt('/summaries');
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
@@ -107,13 +104,13 @@ describe('summary screen', () => {
   });
 
   it('shows the empty state for a group with no expenses', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/summaries');
     expect(await screen.findByText(s.emptyTitle)).toBeInTheDocument();
   });
 
   it('shows the total, category bars and member rows for this month (board Summaries)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
     expect(screen.getByText(s.spentTogether)).toBeVisible();
@@ -147,7 +144,7 @@ describe('summary screen', () => {
   });
 
   it('switches to all time and lists every month in By month', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
@@ -167,7 +164,7 @@ describe('summary screen', () => {
   });
 
   it('opens a month from By month and goes back (gap 86, board SummaryMonthOpened)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.all }));
@@ -191,7 +188,7 @@ describe('summary screen', () => {
   });
 
   it('opens a week, then a day, and goes back (gap 95, boards SummaryWeekOpened, SummaryDayOpened)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: /^Week of .*£\u202f120/ }));
@@ -222,7 +219,7 @@ describe('summary screen', () => {
   });
 
   it('opens on a view another screen asks for (wide Balances, board Desktop)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries', { open: { kind: 'day', date: TODAY } });
     const card = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(card).getByText('Vet')).toBeInTheDocument();
@@ -232,7 +229,7 @@ describe('summary screen', () => {
   });
 
   it('shows a custom range from the 1st of this month to today (gap 95, board SummaryCustom)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
@@ -245,7 +242,7 @@ describe('summary screen', () => {
   });
 
   it('picks the From day on the app date sheet, widening the range', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     await findHeroAmount('£ 120.00');
     await userEvent.click(screen.getByRole('button', { name: s.ranges.custom }));
@@ -266,7 +263,7 @@ describe('summary screen', () => {
   });
 
   it('offers four periods, with the period in the header pill (gap 82)', async () => {
-    await seedBalancesGroup(GROUP);
+    await group().save();
     renderAt('/summaries');
     const periods = await screen.findByRole('group', { name: s.rangeLabel });
     expect(
@@ -281,18 +278,15 @@ describe('summary screen', () => {
 
 describe('legacy category ids', () => {
   it('show the seed icon and name', async () => {
-    await seedBalancesGroup({
-      names: ['Ana'],
-      expenses: [
-        {
-          title: 'Shop',
-          date: TODAY,
-          categoryId: categoryById('food').entityId,
-          payers: { Ana: 4000 },
-          shares: { Ana: 4000 },
-        },
-      ],
-    });
+    await world({ members: ['Ana'] })
+      .expense({
+        title: 'Shop',
+        date: TODAY,
+        categoryId: categoryById('food').entityId,
+        payers: { Ana: 4000 },
+        shares: { Ana: 4000 },
+      })
+      .save();
     renderAt('/summaries');
     const card = await screen.findByRole('region', { name: s.byCategory });
     const row = within(card).getByRole('listitem');

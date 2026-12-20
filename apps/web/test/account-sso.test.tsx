@@ -5,9 +5,9 @@ import { keepSession, signedIn } from '../src/features/account/session';
 import { startSsoSignIn } from '../src/features/account/account';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
-import { seedBalancesGroup } from './balances-seed';
 import { resetAll } from './helpers';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 vi.mock('@simplewebauthn/browser', () => ({
   browserSupportsWebAuthn: () => true,
@@ -29,7 +29,7 @@ async function signInHere() {
 
 beforeEach(async () => {
   await resetAll();
-  const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben'], me: 'Ben' });
+  const seeded = await world({ members: ['Ana', 'Ben'] }).save({ me: 'Ben' });
   server = new AccountServer(seeded.groupId);
   server.sso = { name: 'Kanidm', only: false };
   vi.stubGlobal('fetch', server.fetch);

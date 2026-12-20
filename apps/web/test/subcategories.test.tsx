@@ -15,11 +15,11 @@ import { listExpenseRows } from '../src/features/expenses/list';
 import { en } from '../src/i18n/en';
 import { categoryRow, chosenCategory, openCategorySheet } from './category-row-support';
 import { dateInZone } from '../src/group/events';
-import { seedBalancesGroup } from './balances-seed';
 import { outboxEvents } from './expenses-support';
 import { addEveryoneToSplit, resetAll } from './helpers';
 import { subcategoryLog } from './export-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Sub-categories in the web app (D37): the category picker list, the categories
@@ -71,7 +71,7 @@ afterEach(resetAll);
 
 describe('category picker with sub-categories', () => {
   it('lists the sub-categories under their parent and saves one category', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
@@ -122,7 +122,7 @@ describe('category picker with sub-categories', () => {
   });
 
   it('picks the parent itself, and a search keeps a parent or its sub-categories in view', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
@@ -171,7 +171,7 @@ describe('category picker with sub-categories', () => {
   });
 
   it('picks a sub-category under its parent and saves the parent when chosen', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     renderAt('/group/add');
     await addEveryoneToSplit();
     await screen.findByLabelText(en.common.amount);
@@ -191,13 +191,10 @@ describe('category picker with sub-categories', () => {
   it('shows a custom sub-category of a custom parent under it, not at the top level', async () => {
     const pets = newId();
     const vet = newId();
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: [
-        { id: pets, name: 'Pets', icon: '🐶' },
-        { id: vet, name: 'Vet', icon: '🩺', parentId: pets },
-      ],
-    });
+    await world({ members: ['Ana', 'Ben'] })
+      .category({ id: pets, name: 'Pets', icon: '🐶' })
+      .category({ id: vet, name: 'Vet', icon: '🩺', parentId: pets })
+      .save();
     renderAt('/group/add');
     await screen.findByLabelText(en.common.amount);
     await openCategorySheet(openFrom('Other'));
@@ -250,7 +247,7 @@ describe('category picker with sub-categories', () => {
 
 describe('categories screen with sub-categories', () => {
   it('lists the defaults with theirs, adds sub-categories, moves one, and deletes', async () => {
-    await seedBalancesGroup({ names: ['Ana', 'Ben'] });
+    await world({ members: ['Ana', 'Ben'] }).save();
     const router = renderAt('/more/categories');
     const p = c.pages;
     const ed = c.editor;
@@ -379,43 +376,38 @@ describe('summary breakdown and filters', () => {
   it('rolls sub-categories up and opens the breakdown with the remainder last', async () => {
     const pets = newId();
     const vet = newId();
-    await seedBalancesGroup({
-      names: ['Ana', 'Ben'],
-      categories: [
-        { id: pets, name: 'Pets', icon: '🐶' },
-        { id: vet, name: 'Vet', icon: '🩺', parentId: pets },
-      ],
-      expenses: [
-        {
-          title: 'Water',
-          date: TODAY,
-          categoryId: WATER,
-          payers: { Ana: 3000 },
-          shares: { Ana: 3000 },
-        },
-        {
-          title: 'Power',
-          date: TODAY,
-          categoryId: ELECTRICITY,
-          payers: { Ana: 6000 },
-          shares: { Ana: 6000 },
-        },
-        {
-          title: 'Meter',
-          date: TODAY,
-          categoryId: UTILITIES,
-          payers: { Ana: 1000 },
-          shares: { Ana: 1000 },
-        },
-        {
-          title: 'Jabs',
-          date: TODAY,
-          categoryId: vet,
-          payers: { Ben: 2000 },
-          shares: { Ben: 2000 },
-        },
-      ],
-    });
+    await world({ members: ['Ana', 'Ben'] })
+      .category({ id: pets, name: 'Pets', icon: '🐶' })
+      .category({ id: vet, name: 'Vet', icon: '🩺', parentId: pets })
+      .expense({
+        title: 'Water',
+        date: TODAY,
+        categoryId: WATER,
+        payers: { Ana: 3000 },
+        shares: { Ana: 3000 },
+      })
+      .expense({
+        title: 'Power',
+        date: TODAY,
+        categoryId: ELECTRICITY,
+        payers: { Ana: 6000 },
+        shares: { Ana: 6000 },
+      })
+      .expense({
+        title: 'Meter',
+        date: TODAY,
+        categoryId: UTILITIES,
+        payers: { Ana: 1000 },
+        shares: { Ana: 1000 },
+      })
+      .expense({
+        title: 'Jabs',
+        date: TODAY,
+        categoryId: vet,
+        payers: { Ben: 2000 },
+        shares: { Ben: 2000 },
+      })
+      .save();
     renderAt('/summaries');
     const card = await screen.findByRole('region', { name: s.byCategory });
     // Sub-categories roll up into their parent and open in place (gap 84, board SummaryBudgets).

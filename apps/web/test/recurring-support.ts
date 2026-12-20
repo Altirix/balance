@@ -3,15 +3,10 @@ import { StoredEvent, SYSTEM_DEVICE_ID, type RecurringCreatedPayload } from '@ba
 import { getDb } from '../src/db/store';
 import { createRecurring } from '../src/features/recurring';
 import { loadState } from '../src/group/local';
-import { seedBalancesGroup, type Seeded } from './balances-seed';
+import { type Saved } from './world';
 
-export type Flat = Seeded & { who: { groupId: string; memberId: string } };
-
-/** Ana, Ben, Chloe in GBP, all joined 2025-09-01. This device is Ana. */
-export async function seedFlat(): Promise<Flat> {
-  const seeded = await seedBalancesGroup({ names: ['Ana', 'Ben', 'Chloe'] });
-  return { ...seeded, who: { groupId: seeded.groupId, memberId: seeded.ids.Ana as string } };
-}
+/** The default group of `world()`, saved. */
+export type Flat = Saved<'Ana' | 'Ben' | 'Chloe'>;
 
 /** A monthly rent bill paid by Ana, split equally between the three. */
 export function rentPayload(g: Flat, over: Partial<RecurringCreatedPayload> = {}) {
@@ -24,7 +19,7 @@ export function rentPayload(g: Flat, over: Partial<RecurringCreatedPayload> = {}
     split: {
       method: 'equal',
       inputs: {
-        participants: ['Ana', 'Ben', 'Chloe'].map((n) => ({ member_id: g.ids[n] as string })),
+        participants: [g.ana, g.ben, g.chloe].map((member_id) => ({ member_id })),
       },
     },
     category_id: '00000000-0000-7000-8000-000000000005',

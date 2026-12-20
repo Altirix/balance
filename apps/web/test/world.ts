@@ -95,9 +95,9 @@ export interface WorldOptions<N extends string> {
   at?: string;
 }
 
-export interface SaveOptions<N extends string> {
+export interface SaveOptions {
   /** The member this device is. Default: the creator; null: nobody chosen yet. */
-  me?: N | null;
+  me?: string | null;
   token?: string;
   demo?: DemoInfo;
 }
@@ -109,7 +109,11 @@ export type Saved<N extends string> = {
   readonly ids: Readonly<Record<N, string>>;
   readonly events: StoredEvent[];
   readonly lastSeq: number;
-} & { readonly [K in N as Lowercase<K>]: string };
+  /** The group and the member this device is, as the app's commands take them. */
+  readonly who: { groupId: string; memberId: string };
+  /** The settlement IDs, in the order they were added. */
+  readonly settlementIds: readonly string[];
+} & (string extends N ? unknown : { readonly [K in N as Lowercase<K>]: string });
 
 const day = (iso: string) => iso.slice(0, 10);
 const nextDay = (date: string) =>
@@ -119,6 +123,7 @@ export class World<N extends string> {
   readonly groupId = newId();
   readonly events: StoredEvent[] = [];
   readonly ids = {} as Record<N, string>;
+  readonly settlementIds: string[] = [];
   state: ProjectionState;
   /** The client time of the next event; each event moves it on a minute. */
   clock: string;
@@ -128,16 +133,18 @@ export class World<N extends string> {
   constructor(options: WorldOptions<N>) {
     this.state = emptyState(this.groupId);
     const on = options.on ?? '2025-09-01';
-    this.clock = `${on}T10:00:00.000Z`;
-    this.add(this.groupId, 'group.created', 'group', {
+    // The group and its first members are one creation, at one time.
+    const made = { ts: `${on}T10:00:00.000Z` };
+    this.clock = options.at ?? `${nextDay(on)}T10:00:00.000Z`;
+    const group = {
       name: options.name ?? 'Flat 12',
       base_currency: options.currency ?? 'GBP',
       time_zone: options.timeZone ?? 'Europe/London',
-    });
+    };
+    this.add(this.groupId, 'group.created', 'group', group, made);
     for (const name of options.members ?? (['Ana', 'Ben', 'Chloe'] as N[])) {
-      this.member(name, { joined: on });
+      this.member(name, { joined: on, ...made });
     }
-    this.clock = options.at ?? `${nextDay(on)}T10:00:00.000Z`;
   }
 
   /** The ID of a member by name. An ID is returned as it is. */
@@ -313,8 +320,10 @@ export class World<N extends string> {
     const baseCurrency = this.state.group?.data.base_currency ?? 'GBP';
     const currency = input.currency ?? baseCurrency;
     const rate = input.rate ?? '1';
+    const id = newId();
+    this.settlementIds.push(id);
     this.add(
-      newId(),
+      id,
       'settlement.created',
       'settlement',
       {
@@ -352,7 +361,7 @@ export class World<N extends string> {
   }
 
   /** Puts the group and its log on this device as the active group. */
-  async save(options: SaveOptions<N> = {}): Promise<Saved<N>> {
+  async save(options: SaveOptions = {}): Promise<Saved<N>> {
     const me = options.me === undefined ? this.creatorId : options.me && this.id(options.me);
     await saveGroup({
       groupId: this.groupId,
@@ -374,6 +383,8 @@ export class World<N extends string> {
       ids: this.ids,
       events: this.events,
       lastSeq: this.events.length,
+      settlementIds: this.settlementIds,
+      who: { groupId: this.groupId, memberId: me ?? '' },
     } as Saved<N>;
   }
 }

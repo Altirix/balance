@@ -20,11 +20,9 @@ afterEach(resetAll);
 const e = en.expenses;
 const p = e.form.payers;
 
-type Seeded = WithDan;
-
 /** Save a 60.00 dinner with the given payer lines (minor units), equal among Ana, Ben, Chloe. */
 async function seedPayers(
-  g: Seeded,
+  g: WithDan,
   lines: Record<string, string>,
   extraIds: string[] = [],
   equal = false,

@@ -13,8 +13,7 @@ import { resetAll } from './helpers';
 import { gbpDraft, restaurantDraft, withLine } from './scan-support';
 import { type WithDan, world } from './world';
 
-type Seeded = WithDan;
-let g: Seeded;
+let g: WithDan;
 
 beforeEach(async () => {
   g = await world().member('Dan', { joined: '2025-10-15' }).save();

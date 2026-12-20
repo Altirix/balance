@@ -6,8 +6,9 @@ import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
-import { postRun, saveBill, seedFlat, type Flat } from './recurring-support';
+import { postRun, saveBill, type Flat } from './recurring-support';
 import { renderAt } from './render-at';
+import { world } from './world';
 
 /*
  * Check the bill (17 Dec): a supplier's bill read from a PDF and put on the runs of a varying
@@ -96,7 +97,7 @@ async function openWithBill(runId: string) {
 
 describe('Check the bill', () => {
   it('replaces the estimate, spreads a credit onto the month it is for, and saves the runs', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     pdf.lines = BILL_OF_DECEMBER;
     const router = await openWithBill(runId);
@@ -117,7 +118,7 @@ describe('Check the bill', () => {
   });
 
   it('holds Save while a fixed line no longer adds up, unless Save anyway', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     pdf.lines = BILL_OF_DECEMBER;
     await openWithBill(runId);
@@ -132,7 +133,7 @@ describe('Check the bill', () => {
   });
 
   it('says when a PDF has no lines to read', async () => {
-    const g = await seedFlat();
+    const g = await world().save();
     const { runId } = await estimateRun(g);
     await openWithBill(runId);
     expect(await screen.findByText(s.failed.no_text)).toBeVisible();
