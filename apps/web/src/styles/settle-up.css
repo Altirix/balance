@@ -137,9 +137,6 @@
   font-size: var(--text-label);
   text-align: center;
 }
-.settle__sheet-pair {
-  font-family: var(--font-mono);
-}
 /* "After this payment" and "Last payment": a surface card, 16 in, its title in accent mono. */
 .settle-after,
 .settled-last {

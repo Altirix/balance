@@ -1,8 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Transfer } from '@balance/core';
 import { newId } from '@balance/schema';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
-import { BottomSheet } from '../../components/BottomSheet';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
@@ -13,7 +13,6 @@ import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import { useModal } from '../../components/useModal';
 import { removePhoto } from '../../features/attachments/photos';
 import {
   amountToInputText,
@@ -36,7 +35,6 @@ import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile
 import { ALL_PAYMENTS } from './shared';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
-import '../../styles/delete-sheet.css';
 import { FieldBlock } from '../../components/FieldBlock';
 
 const s = t.balances.settle;
@@ -388,45 +386,28 @@ function OverSheet({
   amount,
   form,
 }: NonNullable<PaymentForm['overConfirm']> & { view: BalanceView; pair: Pair; form: PaymentForm }) {
-  const uid = useId();
-  const { rootRef, keepRef, onKeyDown } = useModal(form.cancelConfirm, form.busy);
   const money = (n: number) => formatAmount(n, view.currency);
   return (
-    <BottomSheet
-      look="confirm"
-      modal={{ rootRef, onKeyDown }}
-      role="alertdialog"
-      titleId={`${uid}-title`}
+    <ConfirmSheet
+      tone="primary"
+      portal
       title={s.overSheetTitle}
-      describedBy={`${uid}-body`}
       closeLabel={s.overSheetClose}
-      closeRef={keepRef}
+      name={s.arrow(view.nameOf(pair.from), view.nameOf(pair.to))}
+      mono
+      amount={amount}
+      yes={s.overSheetYes(amount)}
+      yesIcon={<CheckIcon className="icon" />}
       busy={form.busy}
+      onYes={form.save}
       onClose={form.cancelConfirm}
     >
-      <div className="delete-sheet__card">
-        <span className="delete-sheet__text settle__sheet-pair">
-          {s.arrow(view.nameOf(pair.from), view.nameOf(pair.to))}
-        </span>
-        <span className="delete-sheet__amount">{amount}</span>
-      </div>
-      <p id={`${uid}-body`} className="delete-sheet__body">
-        {(over.who === 'to' ? s.overSheetTo : s.overSheetFrom)(
-          view.nameOf(over.id),
-          money(over.owed),
-          money(over.after),
-        )}
-      </p>
-      <button
-        type="button"
-        className="button button--block delete-sheet__yes"
-        disabled={form.busy}
-        onClick={form.save}
-      >
-        <CheckIcon className="icon" />
-        {s.overSheetYes(amount)}
-      </button>
-    </BottomSheet>
+      {(over.who === 'to' ? s.overSheetTo : s.overSheetFrom)(
+        view.nameOf(over.id),
+        money(over.owed),
+        money(over.after),
+      )}
+    </ConfirmSheet>
   );
 }
 
