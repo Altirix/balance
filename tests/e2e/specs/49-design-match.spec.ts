@@ -910,6 +910,12 @@ const REACH: Record<string, Reach> = {
   'settings-link': async (page) => {
     await openSettings(page);
     await page.getByRole('button', { name: /^Group link/ }).click();
+    await page.getByRole('img', { name: 'QR code of the group link' }).waitFor();
+  },
+  'settings-link-new': async (page) => {
+    await REACH['settings-link']!(page);
+    const sheet = page.getByRole('dialog', { name: 'Group link' });
+    await sheet.getByRole('button', { name: 'Get a new link' }).click();
   },
   'settings-leave': async (page) => {
     await openSettings(page);
@@ -990,7 +996,7 @@ const REACH: Record<string, Reach> = {
   'more-link-desktop': async (page) => {
     await page.goto('/more');
     await page.getByRole('link', { name: 'Group link' }).click();
-    await page.getByRole('heading', { level: 1, name: 'Get a new link?' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: 'Group link' }).waitFor();
   },
   'more-leave-desktop': async (page) => {
     await page.goto('/more');

@@ -1,11 +1,10 @@
 import {
   addExpense,
   expenseRow,
+  getNewLink,
   goOffline,
   openTab,
-  parseLink,
   pill,
-  shownLink,
   startFlat,
   syncByReload,
 } from '../support/app.ts';
@@ -48,10 +47,7 @@ test('A sets a PIN and gets a new link; held B pastes it, enters the PIN, and it
     .click();
 
   // A gets a new link. The old link stops working at once.
-  await a.page.getByRole('button', { name: /^Group link/ }).click();
-  await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
-  await expect(a.page.getByText(/^New link ready\./)).toBeVisible();
-  const fresh = parseLink(await shownLink(a.page, 'Copy new group link'));
+  const fresh = await getNewLink(a.page);
   watch.secrets.add(fresh.token);
   expect(fresh.groupId).toBe(link.groupId);
   expect(fresh.token).not.toBe(link.token);

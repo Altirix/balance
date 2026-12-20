@@ -36,12 +36,8 @@
   text-align: right;
 }
 
-/* The one payer (G122): the name with a ▾ picks who paid (the dropdown opens under it), then the
+/* The one payer (G122): the name with a ▾ picks who paid (PersonPick, split-card.css), then the
    whole amount on the right. */
-.payer-one {
-  position: relative;
-}
-
 .payer-one__amount {
   margin-left: auto;
 }
@@ -49,36 +45,6 @@
 .payer-one__amount--none {
   color: var(--color-text-muted);
   font-weight: 400;
-}
-
-.payer-one__caret {
-  color: var(--color-text-muted);
-  /* The size of the other ▾ carets of a details row (.details-card__caret). */
-  font-size: var(--text-sm);
-}
-
-.payer-one__pick {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  font: inherit;
-  text-align: start;
-}
-
-.payer-one__pick:focus-visible {
-  border-radius: var(--radius-cell);
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* The dropdown lines up with the name it changes, not with the amount. */
-.payer-one__pick ~ .dropdown {
-  right: auto;
-  left: 0;
 }
 
 .payer-one__error {

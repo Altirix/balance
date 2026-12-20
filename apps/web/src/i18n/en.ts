@@ -319,7 +319,7 @@ const eager = {
       pinSub: 'An extra check on new devices',
       pinOn: 'On',
       pinOff: 'None',
-      linkSub: 'Get a new link if it leaked',
+      linkSub: 'Scan or copy to invite',
       leaveHeading: 'Leave or delete',
       leaveSub: 'The group stays for the others',
       deleteSub: 'For every member. Cannot be undone',

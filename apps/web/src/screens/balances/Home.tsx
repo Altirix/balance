@@ -1,7 +1,7 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState, type ComponentProps } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { partOnUse } from '../../app/lazy';
-import { Link, useSearchParams } from '../../app/router';
+import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BalanceRow } from '../../components/BalanceRow';
 import { Card, Rows } from '../../components/Card';
@@ -17,6 +17,7 @@ import { TabBack } from '../../components/TabBack';
 import { GroupName } from '../../components/GroupName';
 import { OtherTransfer, TransferCard, TransferRow } from '../../components/TransferCard';
 import { formatAmount, formatSigned } from '../../components/money';
+import { useIsDemoGroup } from '../../features/demo';
 import { useWide } from '../../features/layout/wide';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
@@ -28,6 +29,7 @@ import {
 } from '../../features/settlements/group-view';
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
+import { createStore, useOwned } from '../../state/store';
 import { PaymentDetail, PaymentList } from './Payments';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
@@ -47,7 +49,12 @@ const Recently = partOnUse<{ g: GroupView }>(() =>
     .then(() => import('./Recently'))
     .then((part) => ({ default: part.Recently })),
 );
+// The Group link sheet draws a QR code: its encoder loads after the start page, not with it.
+const GroupLinkSheet = partOnUse<ComponentProps<typeof import('../security').GroupLinkSheet>>(() =>
+  import('../security/GroupLinkSheet').then((part) => ({ default: part.GroupLinkSheet })),
+);
 DeskSide.preload().catch(() => undefined);
+GroupLinkSheet.preload().catch(() => undefined);
 Recently.preload().catch(() => undefined);
 
 /**
@@ -70,7 +77,19 @@ function HomeBody({ g }: { g: GroupView }) {
   const open = openReceiptIds(g.state);
   const fresh = view.expenses.length === 0 && view.payments.length === 0;
   const wide = useWide();
+  const demo = useIsDemoGroup();
+  const navigate = useNavigate();
+  const linkOpen = useOwned(() => createStore(false));
+  const opener = useRef<HTMLElement | null>(null);
+  // The QR code and the link to copy: the Group link sheet, beside More on a wide window. The
+  // demo group has no Group link page (D36), so its button shares or copies at once.
   const share = () => {
+    if (!demo) {
+      if (wide) return void navigate('/more/link').catch(reportError);
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement ? active : null;
+      return linkOpen.set(true);
+    }
     shareGroup(group, s.shareMessage(group.name)).then(
       (result) =>
         setShareNote(
@@ -101,6 +120,15 @@ function HomeBody({ g }: { g: GroupView }) {
         {wide ? <p className="page-header__title">{t.common.balances}</p> : null}
         <HeaderButton label={s.shareGroupLink} Icon={LinkIcon} onClick={share} />
       </ScreenBar>
+      {linkOpen.use() ? (
+        <Suspense fallback={null}>
+          <GroupLinkSheet
+            groupId={group.group_id}
+            returnRef={opener}
+            onClose={() => linkOpen.set(false)}
+          />
+        </Suspense>
+      ) : null}
       <Hero g={g} fresh={fresh} />
       <p role="status" className="sr-only">
         {shareNote}

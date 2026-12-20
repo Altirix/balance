@@ -109,7 +109,7 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await settled(page);
   await tap(page, page.getByRole('link', { name: 'Back to previous screen' }));
-  await expect(page.getByRole('heading', { name: /^YOUR GROUPS/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your groups' })).toBeVisible();
   await tap(page, page.getByRole('link', { name: /^Flat\b/ }).first());
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return [...moves, ...(await takeMoves(page))];

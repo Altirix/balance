@@ -962,7 +962,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `GreetingHero`
 
-[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 2 files: screens/balances, screens/who-are-you.
+[components/GreetingHero.tsx](../../apps/web/src/components/GreetingHero.tsx). 3 files: screens/balances, screens/landing, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1204,14 +1204,14 @@ Canvas board: **PartCodeCard** (page "Shared parts"). Classes: `.account-code`.
 
 ### `CodeCard`
 
-[components/CodeCard.tsx](../../apps/web/src/components/CodeCard.tsx). 1 files: screens/account.
+[components/CodeCard.tsx](../../apps/web/src/components/CodeCard.tsx). 3 files: screens/account, screens/create-group, screens/security.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `id` | `string` |  |
 | `title` | `string` |  |
-| `code` | `string` | The code or the check digits, in large mono type; never translated. |
-| `before?` | `ReactNode` | Shown above the code, such as its QR code. |
+| `code?` | `string` | The code or the check digits, in large mono type; never translated. |
+| `qr?` | `{ link: string; label: string }` | A link to show as a QR code above the code, and the picture's accessible name. |
 | `children?` | `ReactNode` | Shown under the code: how long it lasts, its rows. |
 
 ## Round tick

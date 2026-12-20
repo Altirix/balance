@@ -7,8 +7,9 @@ import { useAsyncEffect } from '../../components/useTask';
 /*
  * What this server offers, asked once per page load (`GET /v1/instance`). Unknown creation mode
  * (null: not asked yet, offline, older server) reads as open, so a stale or missing answer never
- * blocks a person; a refused create (403) closes it. Demo (D36), accounts (D52) and SSO (D57) read
- * as off while unknown.
+ * blocks a person; a refused create (403) closes it. While the first answer is on its way the
+ * creation mode reads as undefined, so the start screen waits instead of flashing closed choices.
+ * Demo (D36), accounts (D52) and SSO (D57) read as off while unknown.
  */
 
 export interface SsoInfo {
@@ -22,9 +23,11 @@ interface Instance {
   demo: boolean;
   accounts: boolean;
   sso: SsoInfo | null;
+  /** The server answered, or could not be asked this time. */
+  asked: boolean;
 }
 
-const UNKNOWN: Instance = { mode: null, demo: false, accounts: false, sso: null };
+const UNKNOWN: Instance = { mode: null, demo: false, accounts: false, sso: null, asked: false };
 const instance = createStore<Instance>(UNKNOWN);
 
 let loading: Promise<void> | null = null;
@@ -39,10 +42,12 @@ function load(): Promise<void> {
         demo: answer.demo === true,
         accounts: answer.accounts === true,
         sso: answer.accounts === true ? (answer.sso ?? null) : null,
+        asked: true,
       }),
     )
     .catch(() => {
       if (loading === pending) loading = null;
+      instance.set((known) => ({ ...known, asked: true }));
     });
   loading = pending;
   return pending;
@@ -62,17 +67,24 @@ export function resetGroupCreation(): void {
   loading = null;
 }
 
-/** What is known, asking the server when the device is online and the mode is unknown. */
-function useInstance(): Instance {
+/**
+ * What is known, asking the server when the device is online and the mode is unknown. `waiting`:
+ * online and not answered yet, so a screen can hold back choices the answer may take away.
+ */
+function useInstance(): Instance & { waiting: boolean } {
   const online = syncInputs.use().online;
   const known = instance.use();
   useAsyncEffect(() => {
     if (online && known.mode === null) return load();
   }, [online, known.mode]);
-  return known;
+  return { ...known, waiting: online && !known.asked && known.mode === null };
 }
 
-export const useGroupCreationClosed = (): boolean => useInstance().mode === 'operator';
+/** Undefined while the server's first answer is on its way, so closed choices never flash. */
+export const useGroupCreationClosed = (): boolean | undefined => {
+  const known = useInstance();
+  return known.waiting ? undefined : known.mode === 'operator';
+};
 
 /** Never asks the server: the create and restore screens add no request of their own. */
 export const useKnownGroupCreationClosed = (): boolean => instance.use().mode === 'operator';

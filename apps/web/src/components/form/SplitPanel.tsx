@@ -14,6 +14,7 @@ import type { SplitDraft, SplitEdit, SplitEvaluation } from '../../features/expe
 import { t } from '../../i18n';
 import { AbsentWho } from './absent';
 import { AddChips, personChips } from './AddChips';
+import { PersonPick } from './PersonPick';
 
 import { FIELD_IDS } from './field-ids';
 import { percentText, sharesOf, sharesText, totalShares } from './split-card-model';
@@ -54,8 +55,8 @@ interface SplitPanelProps {
 /**
  * The split card of Add expense (boards AddExpense, AddExpenseShares, AddExpenseExact,
  * AddExpenseAddPerson, AddExpenseAddMany, AddExpenseNoAmount): "Split · N people" with Preset ▾,
- * the Equal / Shares / Exact / Items switch, one row per person in the split with × to take them out,
- * and "Add a member". Equal rows are read-only; Shares rows have a stepper and their percent;
+ * the Equal / Shares / Exact / Items switch, one row per person in the split with × to take them out
+ * (one person alone is "Name ▾" instead, swapped like the one payer), and "Add a member". Equal rows are read-only; Shares rows have a stepper and their percent;
  * Exact rows an amount, with the total line saying what is left or over.
  */
 export function SplitPanel(props: SplitPanelProps) {
@@ -117,30 +118,13 @@ export function SplitPanel(props: SplitPanelProps) {
           ) : rows.length === 0 ? null : (
             <ul aria-label={c.rows} className="split-card__rows">
               {rows.map((m) => (
-                <li key={m.id} className="split-line">
-                  <AbsentWho name={m.name} id={m.id} absent={props.absent} />
-                  <RowValue
-                    split={split}
-                    member={m}
-                    share={shareOf(m.id)}
-                    currency={currency}
-                    onValue={(field, text) =>
-                      props.onEdit({ kind: 'value', field, id: m.id, text })
-                    }
-                  />
-                  {rows.length > 1 ? (
-                    <button
-                      type="button"
-                      className="split-line__remove"
-                      aria-label={c.remove(m.name)}
-                      onClick={() => props.onEdit({ kind: 'toggle', ids: [m.id] })}
-                    >
-                      <CloseIcon className="icon" />
-                    </button>
-                  ) : (
-                    <span className="split-line__remove" aria-hidden="true" />
-                  )}
-                </li>
+                <SplitRow
+                  key={m.id}
+                  {...props}
+                  member={m}
+                  alone={rows.length === 1}
+                  share={shareOf(m.id)}
+                />
               ))}
             </ul>
           )}
@@ -166,6 +150,55 @@ export function SplitPanel(props: SplitPanelProps) {
         </Notice>
       ))}
     </>
+  );
+}
+
+/**
+ * One person's row: their name, their part, and × to take them out. One person alone is
+ * "Name ▾", which swaps them for someone else like the one payer, with no ×.
+ */
+function SplitRow(
+  props: SplitPanelProps & { member: MemberOption; alone: boolean; share: number | null },
+) {
+  const { member: m, alone } = props;
+  const c = t.sheets.split;
+  const who = <AbsentWho name={m.name} id={m.id} absent={props.absent} />;
+  return (
+    <li className={alone ? 'split-line person-pick-row' : 'split-line'}>
+      {alone ? (
+        <PersonPick
+          id="split-one-pick"
+          label={c.swapLabel}
+          value={m.id}
+          members={props.members}
+          others={props.addable}
+          onChange={(by) => props.onEdit({ kind: 'replace', id: m.id, by })}
+        >
+          {who}
+        </PersonPick>
+      ) : (
+        who
+      )}
+      <RowValue
+        split={props.split}
+        member={m}
+        share={props.share}
+        currency={props.currency}
+        onValue={(field, text) => props.onEdit({ kind: 'value', field, id: m.id, text })}
+      />
+      {alone ? (
+        <span className="split-line__remove" aria-hidden="true" />
+      ) : (
+        <button
+          type="button"
+          className="split-line__remove"
+          aria-label={c.remove(m.name)}
+          onClick={() => props.onEdit({ kind: 'toggle', ids: [m.id] })}
+        >
+          <CloseIcon className="icon" />
+        </button>
+      )}
+    </li>
   );
 }
 
