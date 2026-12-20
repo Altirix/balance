@@ -2,7 +2,7 @@ import { SectionLabel } from '../../components/Card';
 import { useState } from 'react';
 import { Link } from '../../app/router';
 import { MAX_CUSTOM_CATEGORIES } from '@balance/schema';
-import { CategoryTile } from '../../components/CategoryTile';
+import { CategoryTile, IconTile } from '../../components/CategoryTile';
 import { PageHeader } from '../../components/PageHeader';
 import { Toast, useToast } from '../../components/Toast';
 import { LoadingScreen } from '../../components/LoadingScreen';
@@ -76,11 +76,7 @@ export function Categories() {
       <SectionLabel id="categories-group">{t.common.groupBudget}</SectionLabel>
       <RowCard labelledBy="categories-group">
         <CatRow
-          lead={
-            <span className="cat-tile" data-tone="group" data-size="sheet" aria-hidden="true">
-              <WalletIcon className="cat-tile__icon" />
-            </span>
-          }
+          lead={<IconTile Icon={WalletIcon} size="sheet" />}
           name={t.common.wholeGroup}
           meta={groupRowMeta(budgets)}
           onClick={() => setGroupSheet(true)}
@@ -91,9 +87,7 @@ export function Categories() {
         {full ? p.limitHeading(count, MAX_CUSTOM_CATEGORIES) : p.yourCategories}
       </SectionLabel>
       {own.length === 0 ? (
-        <div className="split-card">
-          <p className="empty-line">{p.noOwn}</p>
-        </div>
+        <p className="empty-line">{p.noOwn}</p>
       ) : (
         <RowCard labelledBy="categories-custom">
           {own.map((row) => (

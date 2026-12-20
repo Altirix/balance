@@ -13,6 +13,31 @@
   background: var(--color-surface);
 }
 
+/*
+ * A list (List, PlainRows): the rows on the page with no box and no lines between them. The press
+ * tint reaches 8px past the text and is round at every corner.
+ */
+.plain-list {
+  --card-pad-x: var(--space-2);
+  --row-top-corner: var(--radius-lg);
+  --row-bottom-corner: var(--radius-lg);
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+.plain-list :is(.split-line, .add-row) {
+  border-top: 0;
+}
+
+/* The add row's + tile is as big as the tiles of the rows above it. */
+.plain-list:has(.cat-tile) {
+  --lead-size: 36px;
+}
+
+.plain-list:has(.cat-tile[data-size='sheet']) {
+  --lead-size: 32px;
+}
+
 /* A card that opens on its content, not on rows: as much room at the top as at the sides. */
 .split-card--roomy-top {
   padding-top: var(--space-4);
@@ -96,13 +121,15 @@
  * over the card's padding; a row that already sticks out past the text (--row-reach) reaches
  * that much less.
  */
-.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item) {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item),
+.plain-list :where(.link-row, .reach-row, .add-row) {
   position: relative;
   isolation: isolate;
 }
 
 .split-card
-  :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item)::before {
+  :where(.link-row, .reach-row, .add-row, .month-bars__row--button, .items-view__item)::before,
+.plain-list :where(.link-row, .reach-row, .add-row)::before {
   --row-reach-x: calc(var(--card-pad-x) - var(--row-reach, 0px));
   content: '';
   position: absolute;
@@ -117,7 +144,8 @@
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button):active::before {
+.split-card :where(.link-row, .reach-row, .add-row, .month-bars__row--button):active::before,
+.plain-list :where(.link-row, .reach-row, .add-row):active::before {
   opacity: 1;
   transition: none;
 }
@@ -472,9 +500,9 @@ li:not(:first-child) > .add-row {
 .add-row .icon {
   box-sizing: border-box;
   flex: none;
-  width: 28px;
-  height: 28px;
-  padding: var(--space-2);
+  width: var(--lead-size, 28px);
+  height: var(--lead-size, 28px);
+  padding: calc((var(--lead-size, 28px) - 12px) / 2);
   border-radius: 50%;
   background: var(--color-accent-tint);
   color: var(--color-accent-strong);

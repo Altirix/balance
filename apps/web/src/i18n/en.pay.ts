@@ -18,6 +18,7 @@ const screen = {
   amountLabel: 'Amount to send',
   amountHint: 'Edit the amount to pay part of it.',
   waysTitle: (name: string) => `Pay ${name} with`,
+  otherWays: 'Other ways',
   noHandles: (name: string) =>
     `${name} has not saved payment details. Pay in another way, then mark it as paid.`,
   handlesChangedLabel: 'Check first.',

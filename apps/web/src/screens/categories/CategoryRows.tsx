@@ -7,7 +7,7 @@ import { ChevronRightIcon } from '../../components/icons';
 
 export function RowCard({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
   return (
-    <ul className="cat-page__card" aria-labelledby={labelledBy}>
+    <ul className="plain-list cat-page__rows" aria-labelledby={labelledBy}>
       {children}
     </ul>
   );

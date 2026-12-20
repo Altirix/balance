@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
-import { ActionRow, AddRow, Card, Row, RowGroup, Rows } from '../../components/Card';
+import { ActionRow, AddRow, Card, List, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import {
   CameraIcon,
@@ -130,7 +130,7 @@ export function SignedIn(props: {
     <>
       {alert}
       {account === null || account.passkeys.length === 0 ? null : (
-        <Card id="passkeys-title" title={a.passkeys.heading} count={account.passkeys.length}>
+        <List id="passkeys-title" title={a.passkeys.heading} count={account.passkeys.length}>
           <Rows>
             {account.passkeys.map((key) => (
               <Row
@@ -154,7 +154,7 @@ export function SignedIn(props: {
             ))}
           </Rows>
           {only ? null : <AddRow label={a.passkeys.add} disabled={busy} onClick={add} />}
-        </Card>
+        </List>
       )}
       {sso === null || account === null ? null : (
         <SsoSection
