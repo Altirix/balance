@@ -2884,7 +2884,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "More: new link sheet",
+   "title": "More: Group link sheet, QR code and link",
    "w": 390,
    "x": 940,
    "y": 1100
@@ -2893,7 +2893,7 @@
    "h": 900,
    "is_interactive": true,
    "page": "settings",
-   "title": "More: new link sheet, dark",
+   "title": "More: Group link sheet, QR code and link, dark",
    "w": 390,
    "x": 1410,
    "y": 1100
@@ -3304,6 +3304,24 @@
    "title": "More: Group PIN remove, dark",
    "w": 390,
    "x": 1410,
+   "y": 2200
+  },
+  "SettingsLinkNew.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "More: Group link, get a new link",
+   "w": 390,
+   "x": 1880,
+   "y": 2200
+  },
+  "SettingsLinkNewDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "More: Group link, get a new link, dark",
+   "w": 390,
+   "x": 2350,
    "y": 2200
   },
   "ScanItemsChargesTwo.dc.html": {
@@ -6480,6 +6498,8 @@
   "SettingsPinDark.dc.html",
   "SettingsLink.dc.html",
   "SettingsLinkDark.dc.html",
+  "SettingsLinkNew.dc.html",
+  "SettingsLinkNewDark.dc.html",
   "SettingsLeave.dc.html",
   "SettingsLeaveDark.dc.html",
   "SettingsDelete.dc.html",

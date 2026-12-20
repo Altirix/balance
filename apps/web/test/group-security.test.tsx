@@ -349,20 +349,32 @@ describe('Settings', () => {
     expect(server.pin).toBe(PIN);
   });
 
+  it('shows the group link as a QR code to scan and a pill to copy', async () => {
+    await deviceB();
+    renderAt('/more');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Group link/ }));
+    // Board SettingsLink: the link to join, made into a picture on this device.
+    expect(await screen.findByRole('img', { name: sec.link.qrLabel })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: en.screens.createGroup.shareCopy }),
+    ).toHaveTextContent(buildGroupLink(w.groupId, SYNC_TOKEN));
+  });
+
   it('gets a new link from its sheet and shows it', async () => {
     const db = await deviceB();
     renderAt('/more');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Group link/ }));
-    // The sheet asks once (board SettingsLink); the × keeps the old link.
+    await user.click(await screen.findByRole('button', { name: sec.link.getNew }));
+    // The sheet asks once (board SettingsLinkNew); the × keeps the old link.
     expect(await screen.findByText(sec.link.rotateAbout)).toBeVisible();
     await user.click(screen.getByRole('button', { name: sec.link.confirm }));
     expect(await screen.findByText(sec.link.done)).toBeVisible();
-    const row = await db.groups.get(w.groupId);
     // The link pill (D43) is a button that shows the link and copies it on tap.
-    expect(screen.getByRole('button', { name: sec.link.copy })).toHaveTextContent(
-      buildGroupLink(w.groupId, String(row?.token)),
-    );
+    const pill = await screen.findByRole('button', { name: sec.link.copy });
+    const row = await db.groups.get(w.groupId);
+    expect(pill).toHaveTextContent(buildGroupLink(w.groupId, String(row?.token)));
     expect(row?.token).not.toBe(SYNC_TOKEN);
   });
 

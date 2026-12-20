@@ -137,6 +137,21 @@ export function parseLink(url: string): GroupLink {
   return { url, token, groupId };
 }
 
+/**
+ * On More: opens Group link (the QR code and the link), asks for a new link, and returns it once
+ * the sheet shows it.
+ */
+export async function getNewLink(page: Page): Promise<GroupLink> {
+  await page.getByRole('button', { name: /^Group link/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Group link' })
+    .getByRole('button', { name: 'Get a new link' })
+    .click();
+  await page.getByRole('button', { name: 'Yes, get a new link' }).click();
+  await expect(page.getByText(/^New link ready\./)).toBeVisible();
+  return parseLink(await shownLink(page, 'Copy new group link'));
+}
+
 /** Device creates a group on the Create group form and returns the link from the share step. */
 export async function createGroup(
   { page }: Pick<Device, 'page'>,

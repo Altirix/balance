@@ -358,11 +358,16 @@
         "light": "DesktopMoreLink",
         "dark": "DesktopMoreLinkDark"
       },
+      "mask": [".qr-code"],
       "elements": [
         {
           "role": "heading",
-          "name": "Get a new link?",
+          "name": "Group link",
           "level": 1
+        },
+        {
+          "role": "img",
+          "name": "QR code of the group link"
         }
       ]
     },
@@ -3217,10 +3222,34 @@
     {
       "id": "settings-link",
       "route": "/more",
-      "state": "the Group link row on More: the new link sheet",
+      "state": "the Group link row on More: the link as a QR code to scan and a pill to copy",
       "boards": {
         "light": "SettingsLink",
         "dark": "SettingsLinkDark"
+      },
+      "mask": [".qr-code"],
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Group link"
+        },
+        {
+          "role": "img",
+          "name": "QR code of the group link"
+        },
+        {
+          "role": "button",
+          "name": "Get a new link"
+        }
+      ]
+    },
+    {
+      "id": "settings-link-new",
+      "route": "/more",
+      "state": "Get a new link on the Group link sheet: the new link sheet",
+      "boards": {
+        "light": "SettingsLinkNew",
+        "dark": "SettingsLinkNewDark"
       },
       "elements": [
         {
