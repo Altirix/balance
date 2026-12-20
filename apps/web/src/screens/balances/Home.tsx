@@ -1,4 +1,4 @@
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useRef, useState, type ComponentProps } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { partOnUse } from '../../app/lazy';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
@@ -29,7 +29,6 @@ import {
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { createStore, useOwned } from '../../state/store';
-import { GroupLinkSheet } from '../security';
 import { PaymentDetail, PaymentList } from './Payments';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/balances.css';
@@ -48,6 +47,10 @@ const Recently = partOnUse<{ g: GroupView }>(() =>
   loadLazyCopy()
     .then(() => import('./Recently'))
     .then((part) => ({ default: part.Recently })),
+);
+// The Group link sheet draws a QR code: its encoder loads on the first tap, not with the start page.
+const GroupLinkSheet = partOnUse<ComponentProps<typeof import('../security').GroupLinkSheet>>(() =>
+  import('../security/GroupLinkSheet').then((part) => ({ default: part.GroupLinkSheet })),
 );
 DeskSide.preload().catch(() => undefined);
 Recently.preload().catch(() => undefined);
@@ -118,11 +121,13 @@ function HomeBody({ g }: { g: GroupView }) {
         <HeaderButton label={s.shareGroupLink} Icon={LinkIcon} onClick={share} />
       </ScreenBar>
       {linkOpen.use() ? (
-        <GroupLinkSheet
-          groupId={group.group_id}
-          returnRef={opener}
-          onClose={() => linkOpen.set(false)}
-        />
+        <Suspense fallback={null}>
+          <GroupLinkSheet
+            groupId={group.group_id}
+            returnRef={opener}
+            onClose={() => linkOpen.set(false)}
+          />
+        </Suspense>
       ) : null}
       <Hero g={g} fresh={fresh} />
       <p role="status" className="sr-only">
