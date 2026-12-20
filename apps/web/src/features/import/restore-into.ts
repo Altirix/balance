@@ -1,7 +1,13 @@
 import { suggestMemberMapping, type MemberMapping, type ProjectionState } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { ViewStore } from '../../state/store';
-import { checkBackupFile, sendPhotos, type BackupPhotos, type CheckedBackup } from './backup-file';
+import {
+  checkBackupFile,
+  sendPhotos,
+  type BackupPhotos,
+  type CheckedBackup,
+  type RestoreStop,
+} from './backup-file';
 import { backupMembers, planReplace, type ReplacePlan } from './replace';
 import { sendInOrder } from './run';
 import { existingMembersOf } from './wizard';
@@ -17,12 +23,7 @@ export type RestoreIntoPhase =
       readonly total: number;
       readonly photos: boolean;
     }
-  | {
-      readonly name: 'incomplete';
-      readonly refused: number;
-      readonly stalled: boolean;
-      readonly code: string | null;
-    }
+  | ({ readonly name: 'incomplete' } & RestoreStop)
   | { readonly name: 'done'; readonly photoNote: string | null };
 
 export interface RestoreIntoView {

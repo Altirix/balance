@@ -3,10 +3,21 @@ import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { formatSigned } from '../../components/money';
 import { FieldError } from '../../components/Notice';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressBar } from '../../components/ProgressBar';
+import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
 
 type RowIcon = ComponentType<{ className?: string }>;
+
+/** The header of both restore screens, with the way back to Your data. */
+export const restoreHeader = (
+  <PageHeader
+    title={t.common.restoreABackup}
+    backTo={EXPORT_PATH}
+    backLabel={t.common.backToYourData}
+  />
+);
 
 /** A grey hint line, read out as it changes with `status`. Nothing when `children` is empty. */
 export function Hint({ children, status = false }: { children: ReactNode; status?: boolean }) {

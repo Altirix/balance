@@ -1,7 +1,6 @@
 import { useNavigate } from '../../app/router';
 import { inBackground } from '../../app/background';
 import { useKnownGroupCreationClosed } from '../../features/instance';
-import { EXPORT_PATH } from '../../features/export/constants';
 import {
   NewGroupRestore,
   restoreStoppedText,
@@ -16,6 +15,7 @@ import {
   PickStep,
   RestoreProgress,
   RestoreStopped,
+  restoreHeader,
   type Fact,
 } from './BackupParts';
 import { FieldError } from '../../components/Notice';
@@ -29,7 +29,6 @@ import {
 } from '../../components/icons';
 import { ProgressBar } from '../../components/ProgressBar';
 import { t } from '../../i18n';
-import { PageHeader } from '../../components/PageHeader';
 import { useOwned, useView } from '../../state/store';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
@@ -49,14 +48,6 @@ export function JsonImport() {
   const { phase, error, photos } = useView(restore);
   const openGroups = () => inBackground(navigate('/who'));
 
-  const header = (
-    <PageHeader
-      title={t.common.restoreABackup}
-      backTo={EXPORT_PATH}
-      backLabel={t.common.backToYourData}
-    />
-  );
-
   if (phase.name === 'done') {
     return (
       <ShareStep
@@ -70,7 +61,7 @@ export function JsonImport() {
 
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
-      {header}
+      {restoreHeader}
       {closed ? (
         <p role="status" className="notice notice--info">
           {s.creationClosed}

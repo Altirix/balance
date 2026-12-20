@@ -3,7 +3,7 @@ import { inBackground } from '../../app/background';
 import { buildGroupLink, newGroupToken } from '../../group/link';
 import { ViewStore } from '../../state/store';
 import { markGroupCreationClosed } from '../instance';
-import { checkBackupFile, sendPhotos, type BackupPhotos } from './backup-file';
+import { checkBackupFile, sendPhotos, type BackupPhotos, type RestoreStop } from './backup-file';
 import type { PreparedImport } from './backup-check';
 import { planNewGroup, type NewGroupPlan } from './backup-ids';
 import { ImportError, restoreNewGroup } from './run';
@@ -21,13 +21,7 @@ export type NewGroupPhase =
   | { readonly name: 'checking' }
   | { readonly name: 'preview'; readonly prepared: PreparedImport }
   | ({ readonly name: 'running'; readonly prepared: PreparedImport } & NewGroupRunning)
-  | {
-      readonly name: 'incomplete';
-      readonly prepared: PreparedImport;
-      readonly refused: number;
-      readonly stalled: boolean;
-      readonly code: string | null;
-    }
+  | ({ readonly name: 'incomplete'; readonly prepared: PreparedImport } & RestoreStop)
   | { readonly name: 'create-failed'; readonly prepared: PreparedImport }
   | {
       readonly name: 'done';

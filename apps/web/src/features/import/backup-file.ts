@@ -97,9 +97,16 @@ async function readBackupFile(file: File): Promise<CheckedBackup | ImportRefusal
   return { prepared, photos, sha256: await sha256Hex(bytes), deviceId };
 }
 
+/** Where a restore stopped: changes the server refused for good, or no answer (`stalled`). */
+export interface RestoreStop {
+  readonly refused: number;
+  readonly stalled: boolean;
+  readonly code: string | null;
+}
+
 /** Why a restore did not finish: no answer, no rates on the server, or refused changes. */
 export function restoreStoppedText(
-  stop: { readonly stalled: boolean; readonly code: string | null; readonly refused: number },
+  stop: RestoreStop,
   words: { readonly stalled: string; readonly refused: (count: number) => string },
 ): string {
   if (stop.stalled) return words.stalled;

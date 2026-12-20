@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -14,7 +14,6 @@ import {
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { FieldError, Notice } from '../../components/Notice';
-import { PageHeader } from '../../components/PageHeader';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
@@ -36,6 +35,7 @@ import {
   PickStep,
   RestoreProgress,
   RestoreStopped,
+  restoreHeader,
   type Fact,
 } from './BackupParts';
 import { MembersStep } from './MembersStep';
@@ -94,11 +94,7 @@ export function RestoreInto() {
   if (demo) {
     return (
       <section aria-labelledby="screen-title" className="export-rows stack">
-        <PageHeader
-          title={t.common.restoreABackup}
-          backTo={EXPORT_PATH}
-          backLabel={t.common.backToYourData}
-        />
+        {restoreHeader}
         <p role="status" className="notice notice--info">
           {t.demo.refused.restore}
         </p>
@@ -124,21 +120,14 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
   const { phase, file, mapping } = view;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const groupName = ctx.state.group?.data.name ?? '';
-  const header = (
-    <PageHeader
-      title={t.common.restoreABackup}
-      backTo={EXPORT_PATH}
-      backLabel={t.common.backToYourData}
-    />
-  );
 
   if (phase.name === 'done') {
-    return <DoneStep header={header} groupName={groupName} photoNote={phase.photoNote} />;
+    return <DoneStep groupName={groupName} photoNote={phase.photoNote} />;
   }
   if (file === null || planned === null) {
     return (
       <section aria-labelledby="screen-title" className="export-rows stack">
-        {header}
+        {restoreHeader}
         <PickStep
           intro={s.intro}
           quiet={phase.name === 'checking' && phase.handed === true}
@@ -153,7 +142,7 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
   const firstStep = phase.name === 'members';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
-      {header}
+      {restoreHeader}
       <p className="import__progress-text">{s.step(firstStep ? 1 : 2)}</p>
       {firstStep ? (
         <MembersStep
@@ -224,16 +213,15 @@ function RunStatus({ phase, onRetry }: { phase: RestoreIntoPhase; onRetry: () =>
 }
 
 interface DoneProps {
-  header: ReactNode;
   groupName: string;
   photoNote: string | null;
 }
 
 /** The restore went out: where to undo it, and the way back. */
-function DoneStep({ header, groupName, photoNote }: DoneProps) {
+function DoneStep({ groupName, photoNote }: DoneProps) {
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
-      {header}
+      {restoreHeader}
       <h2 className="import__step-title">{s.doneTitle}</h2>
       <p role="status">{s.doneBody(groupName)}</p>
       <Notice tone="warning" role="status">
