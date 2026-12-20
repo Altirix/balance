@@ -83,6 +83,12 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
     await tap(page, page.getByRole('button', { name: period, exact: true }));
   }
   await tap(page, page.getByRole('button', { name: /^\w{3} \d+ \w+, nothing$/ }).first());
+  // Into the week with the spending, one of its days, and back to the periods: only the cards
+  // that change go and come.
+  await page.locator('.heat__week:not(.heat__week--none)').first().click();
+  await settled(page);
+  await tap(page, page.getByRole('button', { name: /Show its expenses$/ }).first());
+  await tap(page, page.getByRole('button', { name: 'Close, back to periods' }));
 
   await tab(page, 'Expenses');
   await tap(page, page.getByRole('link', { name: /^Pizza night\b/ }));
