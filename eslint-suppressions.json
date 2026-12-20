@@ -47,11 +47,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/CategoryPicker.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/CategoryRow.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -131,11 +126,6 @@
       "count": 2
     }
   },
-  "apps/web/src/components/category-groups.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/form/AddChips.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -151,7 +141,7 @@
       "count": 1
     },
     "react-risk/no-prop-drilling": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/web/src/components/form/FormDateSheet.tsx": {
