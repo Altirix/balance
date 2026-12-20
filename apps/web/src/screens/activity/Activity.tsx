@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { swapContent, swapSide } from '../../app/screen-move';
 import { DayGap } from '../../components/DayGap';
 import { EmptyState } from '../../components/EmptyState';
+import { Notice } from '../../components/Notice';
 import { ActivityIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { useMoreOnScroll } from '../../components/useNearView';
@@ -84,9 +85,9 @@ export function Activity() {
         ))}
       </div>
       {undo?.kind === 'unavailable' ? (
-        <p className="activity-notice" role="alert">
+        <Notice tone="error" look="bar" role="alert" className="activity__alert">
           {a.undo.unavailable}
-        </p>
+        </Notice>
       ) : null}
       {model === undefined || rowsOf === undefined ? null : filtered.length === 0 ? (
         <EmptyState

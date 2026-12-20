@@ -483,7 +483,7 @@
       "id": "notices",
       "name": "Notices and errors",
       "board": "PartNotices",
-      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short \"done\" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices.",
+      "what": "A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short \"done\" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. Looks for a place of their own: bar (Notice look=\"bar\", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).",
       "components": [
         {
           "name": "Notice",
@@ -781,30 +781,6 @@
       "class": "activity-pill",
       "part": "tabs",
       "followUp": "Same row: one Segments option each."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "activity-notice",
-      "part": "notices",
-      "followUp": "Own notice box: use Notice."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "receipt-home-notice",
-      "part": "notices",
-      "followUp": "Own notice box on the scan home: use Notice."
-    },
-    {
-      "file": "src/styles/conflict-notice.css",
-      "class": "conflict-notice",
-      "part": "notices",
-      "followUp": "Conflict card has its own title/body/actions: build it as a Notice with actions."
-    },
-    {
-      "file": "src/styles/conflict-notice.css",
-      "class": "notice",
-      "part": "notices",
-      "followUp": "Restyles the notice list inside the conflict box."
     },
     {
       "file": "src/styles/settle-up.css",

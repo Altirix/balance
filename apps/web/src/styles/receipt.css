@@ -400,18 +400,6 @@ html:has(.assign-sticky) {
   margin: var(--space-3) 0;
 }
 
-.receipt-home-notice {
-  display: block;
-  margin: var(--space-3) 0;
-  padding: var(--space-3) var(--space-4);
-  border: 2px dashed var(--color-error);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .assign-line__toggle {
     transition: none;

@@ -119,7 +119,7 @@ function HomeBody({ g }: { g: GroupView }) {
       </MainActions>
       {open.length > 0 ? (
         <Link
-          className="receipt-home-notice"
+          className="notice notice--error notice--link"
           to={open.length === 1 ? assignPath(open[0] ?? '') : '/expenses'}
         >
           {t.receipt.homeNotice(open.length)}

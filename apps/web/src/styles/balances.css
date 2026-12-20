@@ -55,6 +55,9 @@ a.shared-row:hover {
 .balances > .card-section {
   margin-top: var(--space-6);
 }
+.balances > .notice {
+  margin: var(--space-3) 0;
+}
 /* Settle up's section titles: Maple Mono 13, muted. */
 .settle h2 {
   margin: 0;
