@@ -32,9 +32,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [export](#export) | light | 24.7% |
 | [account-sso-signed-in](#account-sso-signed-in) | dark | 23.8% |
 | [account-sso-signed-in](#account-sso-signed-in) | light | 23.4% |
-| [pay](#pay) | dark | 21.2% |
 | [account-sso-unlinked](#account-sso-unlinked) | dark | 20.9% |
-| [pay](#pay) | light | 20.9% |
 | [account-sso-unlinked](#account-sso-unlinked) | light | 20.8% |
 | [categories-limit](#categories-limit) | dark | 19.6% |
 | [drop-data](#drop-data) | dark | 19.1% |
@@ -43,6 +41,8 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [account-signed-in](#account-signed-in) | light | 18.4% |
 | [categories-limit](#categories-limit) | light | 17.7% |
 | [scan-scanned-clear](#scan-scanned-clear) | light | 17.5% |
+| [pay](#pay) | dark | 17.4% |
+| [pay](#pay) | light | 17.4% |
 | [scan-scanned-clear](#scan-scanned-clear) | dark | 16.6% |
 | [scan-receipt](#scan-receipt) | dark | 15.8% |
 | [scan-receipt](#scan-receipt) | light | 15.8% |
@@ -1508,8 +1508,8 @@ Route `/group/pay` · Ben's Revolut, PayPal, two UK accounts (Food, Use for Food
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="320" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="320" alt="App, pay, light"></td><td>20.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="320" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="320" alt="App, pay, dark"></td><td>21.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Pay.png" width="320" alt="Board Pay"></td><td><img src="app/light/mobile/pay.webp" width="320" alt="App, pay, light"></td><td>17.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayDark.png" width="320" alt="Board PayDark"></td><td><img src="app/dark/mobile/pay.webp" width="320" alt="App, pay, dark"></td><td>17.4%</td></tr>
 </table>
 
 ### pay-copy-sheet
@@ -1518,8 +1518,8 @@ Route `/group/pay` · Ben's Food account opened
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="320" alt="Board PayCopySheet"></td><td><img src="app/light/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, light"></td><td>7%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="320" alt="Board PayCopySheetDark"></td><td><img src="app/dark/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, dark"></td><td>7.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PayCopySheet.png" width="320" alt="Board PayCopySheet"></td><td><img src="app/light/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, light"></td><td>2.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PayCopySheetDark.png" width="320" alt="Board PayCopySheetDark"></td><td><img src="app/dark/mobile/pay-copy-sheet.webp" width="320" alt="App, pay-copy-sheet, dark"></td><td>2.1%</td></tr>
 </table>
 
 ## Refund

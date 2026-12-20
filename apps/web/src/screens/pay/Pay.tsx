@@ -3,7 +3,7 @@ import { readUkBank, ukBankText } from '@balance/core';
 import type { PaymentHandle } from '@balance/schema';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
-import { ActionRow, OpenRow, PlainRows, Rows, SectionLabel } from '../../components/Card';
+import { ActionRow, List, OpenRow, PlainRows, Rows, SectionLabel } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AmountField } from '../../components/form/AmountField';
 import {
@@ -308,20 +308,38 @@ function PayWays(props: {
   onOpen: () => void;
 }) {
   const [open, setOpen] = useState<PayItem | null>(null);
+  const rows = (items: readonly PayItem[]) => (
+    <Rows>
+      {items.map((item) => (
+        <WayRow
+          key={handleKey(item.handle)}
+          item={item}
+          currency={props.currency}
+          onOpen={props.onOpen}
+          onCopy={() => setOpen(item)}
+        />
+      ))}
+    </Rows>
+  );
+  // The suggested way under its own name, the rest under Other ways (20 Dec pick B).
+  const first = props.items.filter((item) => item.handle === props.suggested);
+  const rest = props.items.filter((item) => item.handle !== props.suggested);
   return (
     <>
-      <PlainRows>
-        {props.items.map((item) => (
-          <WayRow
-            key={handleKey(item.handle)}
-            item={item}
-            suggested={item.handle === props.suggested}
-            currency={props.currency}
-            onOpen={props.onOpen}
-            onCopy={() => setOpen(item)}
-          />
-        ))}
-      </PlainRows>
+      {first.length === 0 ? (
+        <PlainRows>{rows(rest)}</PlainRows>
+      ) : (
+        <>
+          <List id="pay-suggested" title={t.common.suggested}>
+            {rows(first)}
+          </List>
+          {rest.length === 0 ? null : (
+            <List id="pay-other" title={s.otherWays}>
+              {rows(rest)}
+            </List>
+          )}
+        </>
+      )}
       {open === null ? null : (
         <CopySheet item={open} iban={props.iban} onClose={() => setOpen(null)} />
       )}
@@ -331,24 +349,18 @@ function PayWays(props: {
 
 function WayRow(props: {
   item: PayItem;
-  suggested: boolean;
   currency: string;
   onOpen: () => void;
   onCopy: () => void;
 }) {
   const { handle, option } = props.item;
   const name = t.pay.providers[handle.provider];
-  // The tag stays whole; the name and kind give way.
   const label = (
     <span className="pay-way__name">
       <HandleLabel handle={handle} kinds={t.pay.providers} />
     </span>
   );
   const lead = <HandleTile provider={handle.provider} />;
-  // "Suggested" leads the second line rather than a tag beside the name (20 Dec).
-  const mark = props.suggested ? (
-    <span className="pay-way__suggested">{t.common.suggested} · </span>
-  ) : null;
   if (!option.ok) {
     const r = s.refusal;
     const why =
@@ -361,11 +373,8 @@ function WayRow(props: {
   }
   // The account, the IBAN in groups of four, or the details.
   const value = (
-    <span className="pay-way__sub">
-      {mark}
-      <span translate="no">
-        {option.kind === 'copy' && option.field === 'iban' ? option.value : shownValue(handle)}
-      </span>
+    <span className="pay-way__sub" translate="no">
+      {option.kind === 'copy' && option.field === 'iban' ? option.value : shownValue(handle)}
     </span>
   );
   if (option.kind !== 'link')

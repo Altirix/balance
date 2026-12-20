@@ -295,17 +295,13 @@
   display: grid;
   gap: var(--space-2);
 }
-/* A way to pay: its name and its details each stay on one line; "Suggested" leads the details. */
+/* A way to pay: its name and its details each stay on one line. */
 .pay-way__name,
 .pay-way__sub {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.pay-way__suggested {
-  color: var(--color-accent-strong);
-  font-weight: 600;
 }
 .pay__prompt h2:focus {
   outline: none;
