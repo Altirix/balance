@@ -41,14 +41,6 @@ export interface SendDeps {
   readonly wait?: (ms: number) => Promise<void>;
 }
 
-/** The same with the create request of a restore into a new group. */
-interface NewGroupDeps extends SendDeps {
-  readonly createGroup?: (
-    token: string,
-    events: readonly ClientEvent[],
-  ) => Promise<CreateGroupResult>;
-}
-
 export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RoundResult> {
   const engine = new SyncEngine({ groupId, db, reportStatus: false, stream: null, target: null });
   try {
@@ -128,7 +120,7 @@ export async function restoreNewGroup(
   },
   token: string,
   onProgress: Progress = () => {},
-  deps: NewGroupDeps = {},
+  deps: SendDeps & { readonly createGroup?: typeof createGroupCall } = {},
 ): Promise<OutboxTally & { readonly groupId: string }> {
   const send = sendDeps(deps);
   const createGroup = deps.createGroup ?? createGroupCall;
@@ -159,40 +151,30 @@ export async function restoreNewGroup(
     },
     send.db,
   );
-  await appendToOutbox(send.db, plan.groupId, plan.replay);
-  await refreshPendingCount(send.db);
-  const total = plan.replay.length;
-  const tally = await syncOutbox(plan.groupId, { total, onProgress }, send);
+  const tally = await sendInOrder(plan.groupId, plan.replay, onProgress, send);
   return { groupId: plan.groupId, ...tally };
 }
 
 /**
- * Sends a `planReplace` restore through the outbox in order; a retry with the same plan queues
+ * Sends the events of a restore through the outbox in order; a retry with the same events queues
  * only what the outbox does not hold yet. Throws `ImportError('send')` when a round fails.
  */
-export async function replaceGroup(
-  plan: {
-    readonly groupId: string;
-    readonly before: readonly ClientEvent[];
-    readonly batch: readonly ClientEvent[];
-    readonly after: readonly ClientEvent[];
-  },
+export async function sendInOrder(
+  groupId: string,
+  events: readonly ClientEvent[],
   onProgress: Progress = () => {},
   deps: SendDeps = {},
 ): Promise<OutboxTally> {
   const send = sendDeps(deps);
-  const events = [...plan.before, ...plan.batch, ...plan.after];
   const held = await send.db.outbox.bulkGet(events.map((e): string => e.id));
   await appendToOutbox(
     send.db,
-    plan.groupId,
+    groupId,
     events.filter((_, i) => held[i] === undefined),
   );
   await refreshPendingCount(send.db);
   const ids = new Set<string>(events.map((e) => e.id));
-  return syncOutbox(plan.groupId, { total: events.length, onProgress }, send, (row) =>
-    ids.has(row.id),
-  );
+  return syncOutbox(groupId, { total: events.length, onProgress }, send, (row) => ids.has(row.id));
 }
 
 /** Reason code of a run stopped before it began, because the group has no room. */

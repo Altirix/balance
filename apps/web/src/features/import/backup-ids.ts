@@ -52,6 +52,37 @@ export function idsOf(event: ClientEvent): string[] {
   return found;
 }
 
+/** Every ID of a prepared file mapped for group `groupId` (see `buildIdMap`); others stay. */
+export function backupIdMap(
+  prepared: PreparedImport,
+  groupId: string,
+  salt?: string,
+): (id: string) => string {
+  const events = [...prepared.create, ...prepared.replay];
+  const ids = buildIdMap(
+    [...events.flatMap(idsOf), ...prepared.photos.flatMap((p) => [p.id, p.eventId])],
+    prepared.file.group.id,
+    groupId,
+    salt,
+  );
+  return (id) => ids.get(id) ?? id;
+}
+
+/** The file's photos with their IDs here; `sourceId` names the file in a backup zip. */
+export function mapPhotos(
+  prepared: PreparedImport,
+  toHere: (id: string) => string,
+  authorOf: (photo: LivePhoto) => string,
+) {
+  return prepared.photos.map((p) => ({
+    sourceId: p.id,
+    id: toHere(p.id),
+    eventId: toHere(p.eventId),
+    authorMemberId: authorOf(p),
+    payload: { ...p.payload, owner_id: toHere(p.payload.owner_id) },
+  }));
+}
+
 /** The new group, ready to send: the create request, then the replay after the group exists. */
 export interface NewGroupPlan {
   readonly groupId: string;
@@ -60,32 +91,23 @@ export interface NewGroupPlan {
   readonly replay: readonly ClientEvent[];
   /** Old member ID to new member ID. */
   readonly memberIds: ReadonlyMap<string, string>;
-  /** Photos with new IDs; `sourceId` names the file in a backup zip. */
-  readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
+  readonly photos: ReturnType<typeof mapPhotos>;
 }
 
-/** Maps every ID of a prepared file to a new one for the new group (see `buildIdMap`). */
+/** Maps every ID of a prepared file to a new one for the new group. */
 export function planNewGroup(prepared: PreparedImport, newGroupId: string): NewGroupPlan {
-  const all = [...prepared.create, ...prepared.replay];
-  const photoIds = prepared.photos.flatMap((p) => [p.id, p.eventId]);
-  const ids = buildIdMap([...all.flatMap(idsOf), ...photoIds], prepared.file.group.id, newGroupId);
-  const newId = (id: string) => ids.get(id) ?? id;
+  const newId = backupIdMap(prepared, newGroupId);
   const mapEvent = (event: ClientEvent) => mapIds(event, newId);
-  const members = all.filter((e) => e.type === 'member.added').map((e) => e.entity_id);
-  const photos = prepared.photos.map((p) => ({
-    sourceId: p.id,
-    id: newId(p.id),
-    eventId: newId(p.eventId),
-    authorMemberId: newId(p.authorMemberId),
-    payload: { ...p.payload, owner_id: newId(p.payload.owner_id) },
-  }));
+  const members = [...prepared.create, ...prepared.replay]
+    .filter((e) => e.type === 'member.added')
+    .map((e) => e.entity_id);
   return {
     groupId: newGroupId,
     creatorId: newId(prepared.creatorId),
     create: prepared.create.map(mapEvent),
     replay: prepared.replay.map(mapEvent),
     memberIds: new Map(members.map((id) => [id, newId(id)])),
-    photos,
+    photos: mapPhotos(prepared, newId, (p) => newId(p.authorMemberId)),
   };
 }
 

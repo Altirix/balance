@@ -132,7 +132,7 @@ describe('JSON export and batches without a commit', () => {
     const b = build();
     const file = buildExportFile({ confirmed: b.log.events, pending: [], now: NOW });
     const text = JSON.stringify(file);
-    const prepared = prepareImport(text, text.length, DEVICE);
+    const prepared = prepareImport(text, DEVICE);
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.preview.eventCount).toBe(file.events.length);

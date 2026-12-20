@@ -1,5 +1,4 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
-import { mappedTwice } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
@@ -151,7 +150,6 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
     );
   }
 
-  const twice = mappedTwice(mapping);
   const firstStep = phase.name === 'members';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
@@ -189,7 +187,7 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
             ref={firstStep ? undefined : buttonRef}
             type="button"
             className="button"
-            disabled={!planned.ok || twice.size > 0}
+            disabled={!planned.ok}
             onClick={() => (firstStep ? restore.next() : restore.confirm(true))}
           >
             {firstStep ? s.next : s.replace(groupName)}

@@ -149,7 +149,7 @@ describe('JSON export then import', () => {
           now: new Date('2026-12-05T00:00:00Z'),
         }),
       );
-      const prepared = prepareImport(text, text.length, 'device-of-importer');
+      const prepared = prepareImport(text, 'device-of-importer');
       if (!prepared.ok) throw new Error(`seed ${seed}: ${prepared.code}`);
       const plan = planNewGroup(prepared, newId());
       const server = judge(plan);
@@ -194,7 +194,7 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-05T00:00:00Z'),
       }),
     );
-    const first = prepareImport(text, text.length, 'device-of-importer');
+    const first = prepareImport(text, 'device-of-importer');
     if (!first.ok) throw new Error(first.code);
     const server = judge(planNewGroup(first, newId()));
     const again = JSON.stringify(
@@ -204,7 +204,7 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-06T00:00:00Z'),
       }),
     );
-    const second = prepareImport(again, again.length, 'device-of-importer');
+    const second = prepareImport(again, 'device-of-importer');
     if (!second.ok) throw new Error(second.code);
     const plan = planNewGroup(second, newId());
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
@@ -223,7 +223,7 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-05T00:00:00Z'),
       }),
     );
-    const prepared = prepareImport(text, text.length, 'device-of-importer');
+    const prepared = prepareImport(text, 'device-of-importer');
     if (!prepared.ok) throw new Error(prepared.code);
     // The fake server folds every event, so a parent that broke I27 would be refused here.
     const server = judge(planNewGroup(prepared, newId()));

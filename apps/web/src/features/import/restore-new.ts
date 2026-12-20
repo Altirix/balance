@@ -3,7 +3,7 @@ import { inBackground } from '../../app/background';
 import { buildGroupLink, newGroupToken } from '../../group/link';
 import { ViewStore } from '../../state/store';
 import { markGroupCreationClosed } from '../instance';
-import { checkBackupFile, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
+import { checkBackupFile, sendPhotos, type BackupPhotos } from './backup-file';
 import type { PreparedImport } from './backup-check';
 import { planNewGroup, type NewGroupPlan } from './backup-ids';
 import { ImportError, restoreNewGroup } from './run';
@@ -71,17 +71,13 @@ export class NewGroupRestore extends ViewStore<NewGroupView> {
 
   async #check(file: File): Promise<void> {
     this.show({ error: null, phase: { name: 'checking' } });
-    try {
-      const { result, photos } = await checkBackupFile(file);
-      if (!result.ok) {
-        this.show({ error: refusalText(result), phase: { name: 'pick' } });
-        return;
-      }
-      this.#attempt = null;
-      this.show({ photos, phase: { name: 'preview', prepared: result } });
-    } catch {
-      this.show({ error: refusalText({ ok: false, code: 'invalid' }), phase: { name: 'pick' } });
+    const checked = await checkBackupFile(file);
+    if ('error' in checked) {
+      this.show({ error: checked.error, phase: { name: 'pick' } });
+      return;
     }
+    this.#attempt = null;
+    this.show({ photos: checked.photos, phase: { name: 'preview', prepared: checked.prepared } });
   }
 
   #attemptFor(prepared: PreparedImport) {

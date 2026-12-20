@@ -15,6 +15,7 @@ import { asPhotoRow } from '../src/features/attachments/photos';
 import { sha256Hex } from '../src/features/attachments/image';
 import { backupFileName, buildBackupZip } from '../src/features/export';
 import {
+  checkBackupFile,
   matchBackupPhotos,
   planNewGroup,
   prepareImport,
@@ -26,6 +27,7 @@ import {
 import { looksLikeZip } from '../src/features/data-file';
 import { saveGroup } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
+import { t } from '../src/i18n';
 import { ImportServer } from './export-server';
 import { LogMaker } from './export-support';
 import { resetAll, TOKEN } from './helpers';
@@ -149,8 +151,8 @@ async function backupOf(log: LogMaker, kept: readonly Photo[]) {
   return backup;
 }
 
-function prepared(text: string, bytes = text.length): PreparedImport {
-  const result = prepareImport(text, bytes, DEVICE);
+function prepared(text: string): PreparedImport {
+  const result = prepareImport(text, DEVICE);
   if (!result.ok) throw new Error(`refused: ${result.code}`);
   return result;
 }
@@ -226,13 +228,13 @@ describe('reading a backup zip', () => {
     expect(await readBackupZip(other)).toEqual({ ok: false, code: 'not-export' });
   });
 
-  it('refuses a zip over the size limit before it unpacks anything', async () => {
-    const big = new Uint8Array(MAX_BACKUP_FILE_BYTES + 1);
-    expect(await readBackupZip(big)).toEqual({
-      ok: false,
-      code: 'too-large',
-      limit: MAX_BACKUP_FILE_BYTES,
-    });
+  it('refuses a zip over the size limit before it reads it', async () => {
+    const big = new File([zipSync({ [BACKUP_JSON_NAME]: strToU8('{}') })], 'big.zip');
+    Object.defineProperty(big, 'size', { value: MAX_BACKUP_FILE_BYTES + 1 });
+    const read = vi.spyOn(big, 'arrayBuffer');
+    const error = t.exportData.import.errors.tooLarge(MAX_BACKUP_FILE_BYTES / 1024 / 1024);
+    expect(await checkBackupFile(big)).toEqual({ error });
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('reads only balance.json and photo files within their limits', async () => {
@@ -260,7 +262,7 @@ describe('reading a backup zip', () => {
     const backup = await backupOf(log, kept);
     const read = await readBackupZip(backup.bytes);
     if (!read.ok) throw new Error(read.code);
-    const p = prepared(read.jsonText, read.jsonBytes);
+    const p = prepared(read.jsonText);
     expect(p.photos.map((photo) => photo.id)).toEqual(kept.map((photo) => photo.id));
     expect(p.preview.photoCount).toBe(3);
 
@@ -281,7 +283,7 @@ describe('restore from a backup zip', () => {
 
     const read = await readBackupZip(backup.bytes);
     if (!read.ok) throw new Error(read.code);
-    const p = prepared(read.jsonText, read.jsonBytes);
+    const p = prepared(read.jsonText);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
     const plan = planNewGroup(p, newId());
     const server = new ImportServer();
@@ -343,7 +345,7 @@ describe('restore from a backup zip', () => {
     await resetAll();
     const read = await readBackupZip(backup.bytes);
     if (!read.ok) throw new Error(read.code);
-    const p = prepared(read.jsonText, read.jsonBytes);
+    const p = prepared(read.jsonText);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
     const plan = planNewGroup(p, newId());
     const server = new ImportServer();
@@ -378,7 +380,7 @@ describe('restore from a backup zip', () => {
     await resetAll();
     const read = await readBackupZip(backup.bytes);
     if (!read.ok) throw new Error(read.code);
-    const p = prepared(read.jsonText, read.jsonBytes);
+    const p = prepared(read.jsonText);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
     const plan = planNewGroup(p, newId());
     vi.stubGlobal('fetch', new ImportServer().fetch);
@@ -402,7 +404,7 @@ describe('restore from a backup zip', () => {
     await resetAll();
     const read = await readBackupZip(backup.bytes);
     if (!read.ok) throw new Error(read.code);
-    const p = prepared(read.jsonText, read.jsonBytes);
+    const p = prepared(read.jsonText);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
     const plan = planNewGroup(p, newId());
     vi.stubGlobal('fetch', new ImportServer().fetch);

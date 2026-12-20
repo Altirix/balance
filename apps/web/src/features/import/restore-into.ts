@@ -1,25 +1,10 @@
-import type { MemberMapping, ProjectionState } from '@balance/core';
+import { suggestMemberMapping, type MemberMapping, type ProjectionState } from '@balance/core';
 import { inBackground } from '../../app/background';
-import { getDeviceId } from '../../db/identity';
 import { ViewStore } from '../../state/store';
-import {
-  checkBackupFile,
-  fileSha256,
-  refusalText,
-  sendPhotos,
-  type BackupPhotos,
-} from './backup-file';
-import { planReplace, suggestBackupMapping, type ReplacePlan } from './replace';
-import type { PreparedImport } from './backup-check';
-import { replaceGroup } from './run';
-
-/** A checked file, with what the plan needs besides the group state. */
-interface CheckedBackup {
-  readonly prepared: PreparedImport;
-  readonly photos: BackupPhotos;
-  readonly sha256: string;
-  readonly deviceId: string;
-}
+import { checkBackupFile, sendPhotos, type BackupPhotos, type CheckedBackup } from './backup-file';
+import { backupMembers, planReplace, type ReplacePlan } from './replace';
+import { sendInOrder } from './run';
+import { existingMembersOf } from './wizard';
 
 export type RestoreIntoPhase =
   | { readonly name: 'pick' }
@@ -144,31 +129,28 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
 
   async #check(picked: File, handed: boolean): Promise<void> {
     this.show({ error: null, phase: { name: 'checking', handed } });
-    try {
-      const { result, photos } = await checkBackupFile(picked);
-      if (!result.ok) {
-        this.show({ error: refusalText(result), phase: { name: 'pick' } });
-        return;
-      }
-      const [sha256, deviceId] = await Promise.all([fileSha256(picked), getDeviceId()]);
-      this.#sent = null;
-      this.show({
-        mapping: suggestBackupMapping(result, this.context.state),
-        file: { prepared: result, photos, sha256, deviceId },
-        phase: { name: 'members' },
-      });
-    } catch {
-      this.show({ error: refusalText({ ok: false, code: 'invalid' }), phase: { name: 'pick' } });
+    const file = await checkBackupFile(picked);
+    if ('error' in file) {
+      this.show({ error: file.error, phase: { name: 'pick' } });
+      return;
     }
+    this.#sent = null;
+    const members = { members: backupMembers(file.prepared) };
+    this.show({
+      mapping: suggestMemberMapping(members, existingMembersOf(this.context.state)),
+      file,
+      phase: { name: 'members' },
+    });
   }
 
   async #run(plan: ReplacePlan, photos: BackupPhotos): Promise<void> {
     this.#sent = plan;
     const running = (sent: number, total: number, onPhotos = false) =>
       this.show({ phase: { name: 'running', sent, total, photos: onPhotos } });
-    running(0, plan.before.length + plan.batch.length + plan.after.length);
+    const events = [...plan.before, ...plan.batch, ...plan.after];
+    running(0, events.length);
     try {
-      const tally = await replaceGroup(plan, (done, all) => running(done, all));
+      const tally = await sendInOrder(plan.groupId, events, (done, all) => running(done, all));
       if (tally.refused > 0 || tally.waiting > 0) {
         const { refused, code } = tally;
         this.show({ phase: { name: 'incomplete', refused, stalled: false, code } });

@@ -6,7 +6,6 @@ import {
   EXPORT_VERSION,
   SEED_CATEGORIES,
   MAX_EXPORT_EVENTS,
-  MAX_EXPORT_FILE_BYTES,
   MAX_PUSH_EVENTS,
   newId,
 } from '@balance/schema';
@@ -37,7 +36,7 @@ function exported(log: LogMaker): string {
 
 function prepared(log: LogMaker): PreparedImport {
   const text = exported(log);
-  const result = prepareImport(text, text.length, DEVICE);
+  const result = prepareImport(text, DEVICE);
   if (!result.ok) throw new Error(`refused: ${result.code}`);
   return result;
 }
@@ -90,15 +89,10 @@ describe('prepareImport', () => {
     }
   });
 
-  it('refuses a file that is too large before it reads it', () => {
-    const result = prepareImport('{}', MAX_EXPORT_FILE_BYTES + 1, DEVICE);
-    expect(result).toMatchObject({ ok: false, code: 'too-large' });
-  });
-
   it('refuses text that is not JSON, and JSON that is not an export', () => {
-    expect(prepareImport('{nope', 5, DEVICE)).toMatchObject({ ok: false, code: 'not-json' });
-    expect(prepareImport('[]', 2, DEVICE)).toMatchObject({ ok: false, code: 'not-export' });
-    expect(prepareImport('{"format":"x","version":1}', 25, DEVICE)).toMatchObject({
+    expect(prepareImport('{nope', DEVICE)).toMatchObject({ ok: false, code: 'not-json' });
+    expect(prepareImport('[]', DEVICE)).toMatchObject({ ok: false, code: 'not-export' });
+    expect(prepareImport('{"format":"x","version":1}', DEVICE)).toMatchObject({
       ok: false,
       code: 'not-export',
     });
@@ -109,7 +103,7 @@ describe('prepareImport', () => {
     const file = JSON.parse(exported(log)) as Record<string, unknown>;
     file.version = EXPORT_VERSION + 1;
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({
+    expect(prepareImport(text, DEVICE)).toMatchObject({
       ok: false,
       code: 'newer-version',
     });
@@ -120,10 +114,17 @@ describe('prepareImport', () => {
     const file = JSON.parse(exported(log)) as { events: unknown[] };
     file.events = new Array(MAX_EXPORT_EVENTS + 1).fill(file.events[0]);
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({
+    expect(prepareImport(text, DEVICE)).toMatchObject({
       ok: false,
       code: 'too-many-events',
       limit: MAX_EXPORT_EVENTS,
+    });
+  });
+
+  it('refuses a device ID that the server would refuse, before anything is sent', () => {
+    expect(prepareImport(exported(richLog().log), 'bad id')).toEqual({
+      ok: false,
+      code: 'invalid',
     });
   });
 
@@ -131,7 +132,7 @@ describe('prepareImport', () => {
     const { log } = richLog();
     const file = { ...(JSON.parse(exported(log)) as object), token: 'AAAAAAAAAAAAAAAAAAAAAA' };
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false, code: 'invalid' });
+    expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false, code: 'invalid' });
   });
 
   it('refuses a changed balance table, a changed log, and a log that does not replay', () => {
@@ -142,7 +143,7 @@ describe('prepareImport', () => {
     };
     const check = (file: unknown, code: string) => {
       const text = JSON.stringify(file);
-      expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false, code });
+      expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false, code });
     };
 
     const balances = structuredClone(base);
@@ -195,7 +196,7 @@ describe('prepareImport', () => {
       (e) => !(e.type === 'member.added' && e.entity_id === creator),
     );
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false });
+    expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false });
   });
 
   it('keeps import.committed counts right when a photo event leaves a batch', () => {
@@ -516,15 +517,5 @@ describe('restoreNewGroup', () => {
     expect(outcome.refused).toBe(1);
     expect(outcome.waiting).toBe(0);
     expect(outcome.code).toBe('UNKNOWN_REFERENCE');
-  });
-
-  it('reports RATE_UNAVAILABLE first when the server has no rate history', async () => {
-    const { log } = richLog();
-    const plan = planNewGroup(prepared(log), newId());
-    const server = new ImportServer();
-    server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
-    const outcome = await runAgainst(plan, newGroupToken(), server);
-    expect(outcome.refused).toBeGreaterThan(0);
-    expect(outcome.code).toBe('RATE_UNAVAILABLE');
   });
 });

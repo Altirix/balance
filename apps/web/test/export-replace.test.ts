@@ -1,11 +1,12 @@
-import { computeBalances, inactiveMembersIn } from '@balance/core';
+import { computeBalances, inactiveMembersIn, suggestMemberMapping } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId, type ClientEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildExportFile } from '../src/features/export';
 import {
+  backupMembers,
+  existingMembersOf,
   planReplace,
   prepareImport,
-  suggestBackupMapping,
   type PreparedImport,
 } from '../src/features/import';
 import { batchRollbackEvents, prepareBatchRollback } from '../src/features/activity/rollback';
@@ -20,10 +21,14 @@ const SHA = 'a'.repeat(64);
 /** The backup file of a log, checked. */
 function backupOf(log: LogMaker): PreparedImport {
   const text = JSON.stringify(buildExportFile({ confirmed: log.events, pending: [], now: NOW }));
-  const prepared = prepareImport(text, text.length, 'device-of-restorer');
+  const prepared = prepareImport(text, 'device-of-restorer');
   if (!prepared.ok) throw new Error(prepared.code);
   return prepared;
 }
+
+/** The first member mapping, as the restore screen suggests it. */
+const suggestBackupMapping = (backup: PreparedImport, state: LogMaker['state']) =>
+  suggestMemberMapping({ members: backupMembers(backup) }, existingMembersOf(state));
 
 /** A group with its own data: Ana and Ben, an expense, a payment, a category and a preset. */
 function targetGroup(currency = 'GBP'): { log: LogMaker; ana: string; ben: string } {

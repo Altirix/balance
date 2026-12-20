@@ -72,7 +72,7 @@ describe('receipt pictures in the exports', () => {
     const text = JSON.stringify(file);
     expect(text).toContain('receipt_pictures');
     expect(text).toContain('"position"');
-    const prepared = prepareImport(text, text.length, 'device-of-restorer');
+    const prepared = prepareImport(text, 'device-of-restorer');
     if (!prepared.ok) throw new Error(`refused: ${prepared.code}`);
     const created = prepared.replay.find((e) => e.entity_id === expenseId);
     const inputs = (created?.payload as { split: { inputs: Record<string, unknown> } }).split

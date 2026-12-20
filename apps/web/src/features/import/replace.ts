@@ -8,7 +8,6 @@ import {
   joinDateFixes,
   mappedTwice,
   splitMemberIds,
-  suggestMemberMapping,
   validateExpenseInvariants,
   type MemberMapping,
   type ProjectionState,
@@ -24,9 +23,8 @@ import {
 } from '@balance/schema';
 import { eventOf } from '../../group/events';
 import { memberTones } from '../../group/local';
-import type { LivePhoto, PreparedImport } from './backup-check';
-import { buildIdMap, idsOf, mapIds } from './backup-ids';
-import { existingMembersOf } from './wizard';
+import type { PreparedImport } from './backup-check';
+import { backupIdMap, mapIds, mapPhotos } from './backup-ids';
 
 /**
  * The members of a backup, in the order of a member mapping for it: each becomes a member of this
@@ -34,14 +32,6 @@ import { existingMembersOf } from './wizard';
  */
 export function backupMembers(prepared: PreparedImport): { id: string; name: string }[] {
   return Object.values(prepared.state.members).map((m) => ({ id: m.id, name: m.data.name }));
-}
-
-/** The first mapping of a backup's members: by name, the CSV import's rule. */
-export function suggestBackupMapping(
-  prepared: PreparedImport,
-  current: ProjectionState,
-): MemberMapping[] {
-  return suggestMemberMapping({ members: backupMembers(prepared) }, existingMembersOf(current));
 }
 
 /** The events of a restore into this group, checked against its state. */
@@ -55,7 +45,7 @@ export interface ReplacePlan {
   /** Archives and pauses of the new entries, and the budgets, sent after the batch. */
   readonly after: readonly ClientEvent[];
   /** Photos of the file with their IDs in this group, for `restorePhotos`. */
-  readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
+  readonly photos: ReturnType<typeof mapPhotos>;
   /** How many entries of the group the restore deletes. */
   readonly replaced: Readonly<Record<keyof ReturnType<typeof ownData>, number>>;
   /** Balances once every event applies; `tone` is the avatar tone after the restore. */
@@ -302,18 +292,13 @@ function startPlanning(
   batchId: string,
 ): Planning {
   const all = [...prepared.create, ...prepared.replay];
-  const ids = buildIdMap(
-    [...all.flatMap(idsOf), ...prepared.photos.flatMap((x) => [x.id, x.eventId])],
-    prepared.file.group.id,
-    who.groupId,
-    batchId,
-  );
+  const newIdOf = backupIdMap(prepared, who.groupId, batchId);
   const matched = new Map<string, string>();
   backupMembers(prepared).forEach(({ id }, index) => {
     const choice = mapping[index];
     if (choice?.kind === 'existing') matched.set(id, choice.memberId);
   });
-  const toHere = (id: string) => matched.get(id) ?? ids.get(id) ?? id;
+  const toHere = (id: string) => matched.get(id) ?? newIdOf(id);
   const order = new Map<string, number>();
   all.forEach((e, i) => {
     if (!order.has(e.entity_id)) order.set(e.entity_id, i);
@@ -402,13 +387,6 @@ export function planReplace(
     tone: tones.get(memberId) ?? 0,
     amount,
   }));
-  const photos = prepared.photos.map((x) => ({
-    sourceId: x.id,
-    id: p.toHere(x.id),
-    eventId: p.toHere(x.eventId),
-    authorMemberId: who.memberId,
-    payload: { ...x.payload, owner_id: p.toHere(x.payload.owner_id) },
-  }));
   const replacedCounts = {
     expenses: own.expenses.length,
     payments: own.payments.length,
@@ -424,7 +402,7 @@ export function planReplace(
       before,
       batch,
       after,
-      photos,
+      photos: mapPhotos(prepared, p.toHere, () => who.memberId),
       replaced: replacedCounts,
       balances,
     },

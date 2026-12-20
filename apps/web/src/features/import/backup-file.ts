@@ -41,7 +41,7 @@ export async function sendPhotos(
   return parts.length === 0 ? null : parts.join(' ');
 }
 
-export function refusalText(refusal: ImportRefusal): string {
+function refusalText(refusal: ImportRefusal): string {
   const e = t.exportData.import.errors;
   const messages: Record<ImportErrorCode, string> = {
     'too-large': e.tooLarge(Math.floor((refusal.limit ?? MAX_EXPORT_FILE_BYTES) / BYTES_PER_MB)),
@@ -59,27 +59,42 @@ export function refusalText(refusal: ImportRefusal): string {
   return messages[refusal.code];
 }
 
-/** The checked file, and the matching photo files when it is a zip. */
-export async function checkBackupFile(
-  file: File,
-): Promise<{ result: PreparedImport | ImportRefusal; photos: BackupPhotos }> {
-  const zip = looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
-  const limit = zip ? MAX_BACKUP_FILE_BYTES : MAX_EXPORT_FILE_BYTES;
-  if (file.size > limit) return { result: { ok: false, code: 'too-large', limit }, photos: null };
-  if (!zip) {
-    const result = prepareImport(await file.text(), file.size, await getDeviceId());
-    return { result, photos: null };
-  }
-  const contents = await readBackupZip(new Uint8Array(await file.arrayBuffer()));
-  if (!contents.ok) return { result: contents, photos: null };
-  const result = prepareImport(contents.jsonText, contents.jsonBytes, await getDeviceId());
-  if (!result.ok) return { result, photos: null };
-  return { result, photos: await matchBackupPhotos(result.photos, contents.files) };
+/** A backup that passed every check, with what both restores need from the file. */
+export interface CheckedBackup {
+  readonly prepared: PreparedImport;
+  readonly photos: BackupPhotos;
+  /** SHA-256 of the whole file, for `import.committed`. */
+  readonly sha256: string;
+  readonly deviceId: string;
 }
 
-/** SHA-256 of the whole file, for `import.committed`. */
-export async function fileSha256(file: File): Promise<string> {
-  return sha256Hex(new Uint8Array(await file.arrayBuffer()));
+/**
+ * The one check of a picked backup, ZIP or JSON: the size limit of its kind before it is read,
+ * then the whole log. A refusal comes as the sentence the screen shows.
+ */
+export async function checkBackupFile(file: File): Promise<CheckedBackup | { error: string }> {
+  try {
+    const checked = await readBackupFile(file);
+    return 'code' in checked ? { error: refusalText(checked) } : checked;
+  } catch {
+    return { error: refusalText({ ok: false, code: 'invalid' }) };
+  }
+}
+
+async function readBackupFile(file: File): Promise<CheckedBackup | ImportRefusal> {
+  const zip = looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+  const limit = zip ? MAX_BACKUP_FILE_BYTES : MAX_EXPORT_FILE_BYTES;
+  if (file.size > limit) return { ok: false, code: 'too-large', limit };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const contents = zip
+    ? await readBackupZip(bytes)
+    : { ok: true as const, jsonText: new TextDecoder().decode(bytes), files: null };
+  if (!contents.ok) return contents;
+  const deviceId = await getDeviceId();
+  const prepared = prepareImport(contents.jsonText, deviceId);
+  if (!prepared.ok) return prepared;
+  const photos = contents.files && (await matchBackupPhotos(prepared.photos, contents.files));
+  return { prepared, photos, sha256: await sha256Hex(bytes), deviceId };
 }
 
 /** Why a restore did not finish: no answer, no rates on the server, or refused changes. */

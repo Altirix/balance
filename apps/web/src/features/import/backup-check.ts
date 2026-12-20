@@ -5,7 +5,6 @@ import {
   ExportHeader,
   EXPORT_VERSION,
   MAX_EXPORT_EVENTS,
-  MAX_EXPORT_FILE_BYTES,
   type AttachmentAddedPayload,
   type ClientEvent,
   type ExportEvent,
@@ -66,13 +65,8 @@ export interface PreparedImport {
 const refuse = (code: ImportErrorCode, limit?: number): ImportRefusal =>
   limit === undefined ? { ok: false, code } : { ok: false, code, limit };
 
-/** Parses the text of a file and checks everything before anything is written. */
-export function prepareImport(
-  text: string,
-  byteLength: number,
-  deviceId: string,
-): PreparedImport | ImportRefusal {
-  if (byteLength > MAX_EXPORT_FILE_BYTES) return refuse('too-large', MAX_EXPORT_FILE_BYTES);
+/** Parses the text of a file `checkBackupFile` sized, and checks everything before any write. */
+export function prepareImport(text: string, deviceId: string): PreparedImport | ImportRefusal {
   let json: unknown;
   try {
     json = JSON.parse(text);

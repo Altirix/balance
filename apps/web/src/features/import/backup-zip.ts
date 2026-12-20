@@ -9,7 +9,6 @@ import {
   AttachmentMime,
 } from '@balance/schema';
 import { sha256Hex } from '../attachments/image';
-import { looksLikeZip } from '../data-file/kind';
 import type { ImportRefusal, LivePhoto } from './backup-check';
 
 /* Reading a backup zip (F13) that `buildBackupZip` wrote: `balance.json` and the photo files. */
@@ -27,7 +26,6 @@ const MIME_OF_EXTENSION = new Map<string, AttachmentMime>(
 interface BackupContents {
   readonly ok: true;
   readonly jsonText: string;
-  readonly jsonBytes: number;
   readonly files: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
 
@@ -87,15 +85,11 @@ function checkUnpackedSize(
 }
 
 /**
- * Unpacks a backup zip: only `balance.json` and photo files within their declared limits, after
- * the memory bound check, so a crafted zip cannot fill the memory. Refuses a file that is not a
- * zip or holds no `balance.json`.
+ * Unpacks a backup zip that `checkBackupFile` sized: only `balance.json` and photo files within
+ * their declared limits, after the memory bound check, so a crafted zip cannot fill the memory.
+ * Refuses a file that is not a zip or holds no `balance.json`.
  */
 export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents | ImportRefusal> {
-  if (bytes.length > MAX_BACKUP_FILE_BYTES) {
-    return { ok: false, code: 'too-large', limit: MAX_BACKUP_FILE_BYTES };
-  }
-  if (!looksLikeZip(bytes)) return { ok: false, code: 'not-zip' };
   const { unzipSync, strFromU8 } = await import('fflate');
   let entries: Record<string, Uint8Array<ArrayBuffer>>;
   try {
@@ -111,7 +105,7 @@ export async function readBackupZip(bytes: Uint8Array): Promise<BackupContents |
     const id = PHOTO_NAME.exec(name)?.[1];
     if (id !== undefined) files.set(id, data);
   }
-  return { ok: true, jsonText: strFromU8(json), jsonBytes: json.length, files };
+  return { ok: true, jsonText: strFromU8(json), files };
 }
 
 /** The zip's photo files that match the file's photos in size and SHA-256; the rest are missing. */
