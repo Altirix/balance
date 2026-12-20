@@ -50,7 +50,8 @@ export const landing = {
   exampleCurrency: 'EUR',
   exampleFoot: 'Fewest transfers · 3',
   // Returning: the groups on this device.
-  yourGroups: (n: number) => `YOUR GROUPS · ${n}`,
+  onThisDevice: (n: number) => `On this device · ${n}`,
+  yourGroups: 'Your groups',
   groupsLabel: 'Your groups',
   people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
   rowMeta: (people: string, when: string) => `${people} · ${when}`,
