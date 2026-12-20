@@ -321,7 +321,7 @@ const payloadOf = (form: ScanHandOff) => {
 describe('keeping the pictures of a receipt', () => {
   /** Hands the review to the form, keeps its pictures with the switches of the review, stores them. */
   async function keepAndStore(review: ReviewState, photos: ScanPictures, deps: SavePictureDeps) {
-    const form = scanDraftOf(review, { groupMemberIds: groupMemberIds() });
+    const form = scanDraftOf(review);
     const kept = await keepScanPictures(payloadOf(form), form, review, photos, deps);
     await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e1' }, getDb());
     const { split } = kept.payload;
@@ -329,7 +329,7 @@ describe('keeping the pictures of a receipt', () => {
     return { payload: kept.payload, inputs: split.inputs };
   }
   const summaryOf = (review: ReviewState, photos: ScanPictures) =>
-    scanKeepSummary(scanDraftOf(review, { groupMemberIds: groupMemberIds() }), review, photos);
+    scanKeepSummary(scanDraftOf(review), review, photos);
 
   it('keeps the cropped processed picture, names it on the expense, and stores each line position', async () => {
     const cut = vi.fn<NonNullable<SavePictureDeps['cut']>>((image) => Promise.resolve(image));
@@ -561,11 +561,9 @@ describe('peek and viewer geometry', () => {
 });
 
 describe('the expense form keeping the photos of a scan', () => {
-  const ids = groupMemberIds;
-
   it('names the kept picture on the payload, each line in its place, and stores it after the save', async () => {
     const review = placedReview();
-    const form = scanDraftOf(review, { groupMemberIds: ids() });
+    const form = scanDraftOf(review);
     const built = payloadOf(form);
     const photos = { save: pictures(), originals: [new Blob(['original'])] };
     expect(scanKeepSummary(form, review, photos)).toMatchObject({ strips: 1, originals: 0 });
@@ -585,7 +583,7 @@ describe('the expense form keeping the photos of a scan', () => {
 
   it('stores every place of a combined line, the first as its position', async () => {
     const review = placedReview();
-    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const base = scanDraftOf(review);
     const { items } = base.draft.split;
     const [tea, cake] = items.lines;
     if (tea === undefined || cake === undefined) throw new Error('two lines expected');
@@ -608,7 +606,7 @@ describe('the expense form keeping the photos of a scan', () => {
 
   it('follows the switches on the form', async () => {
     const review = placedReview();
-    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const base = scanDraftOf(review);
     const built = payloadOf(base);
     const photos = { save: pictures(), originals: [new Blob(['a'])] };
     const off = { ...base, keep: { keepPicture: false, keepWhole: false, keepOriginals: true } };
@@ -623,7 +621,7 @@ describe('the expense form keeping the photos of a scan', () => {
 
   it('keeps the receipt and leaves the originals out when together they pass the limit', async () => {
     const review = placedReview();
-    const base = scanDraftOf(review, { groupMemberIds: ids() });
+    const base = scanDraftOf(review);
     const built = payloadOf(base);
     const many = {
       save: pictures(),

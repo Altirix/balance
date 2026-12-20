@@ -10,9 +10,10 @@ import {
   type SettlementRecord,
   type SimplifyMethod,
   type Transfer,
+  type AmountError,
+  parseAmountText,
 } from '@balance/core';
 import { cleanAmountText } from '../../components/money';
-import { parseAmountText } from '../expenses/split';
 
 // What the balances, member, settle up and pay screens show. Money maths stays in core; this
 // file only arranges its results.
@@ -195,22 +196,13 @@ export function previewPayment(
   };
 }
 
-export type AmountProblem = 'empty' | 'not-positive' | 'precision' | 'range' | 'invalid';
-
-/** An amount field of a payment: minor units above 0, or why not. */
+/** An amount field of a payment, as pasted or typed: minor units above 0, or why not. */
 export function readAmount(
   text: string,
   currency: string,
-): { minor: number; problem: null } | { minor: null; problem: AmountProblem } {
+): { minor: number; problem: null } | { minor: null; problem: AmountError } {
   const parsed = parseAmountText(cleanAmountText(text), currency);
-  if (parsed.ok) return { minor: parsed.amount, problem: null };
-  const { error } = parsed;
-  // Text with no digits left after cleaning ("abc") is not empty: it is not an amount.
-  const problem =
-    error === 'zero' || error === 'negative'
-      ? 'not-positive'
-      : error === 'empty' && text.trim() !== ''
-        ? 'invalid'
-        : error;
-  return { minor: null, problem };
+  return parsed.ok
+    ? { minor: parsed.amount, problem: null }
+    : { minor: null, problem: parsed.error };
 }

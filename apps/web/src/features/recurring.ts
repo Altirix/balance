@@ -11,6 +11,13 @@ import {
   type RecurringRecord,
   recentRunAmounts,
   termsOn,
+  type AmountCheck,
+  checkAmount,
+  checkExpenseFields,
+  type ExpenseChecks,
+  expenseFieldsOk,
+  newPayersDraft,
+  parseAmountText,
 } from '@balance/core';
 import {
   categoryById,
@@ -22,15 +29,12 @@ import {
 } from '@balance/schema';
 import { amountToInputText } from '../components/money';
 import {
-  type AmountError,
   draftFromSplit,
   evaluateSplit,
   newSplitDraft,
-  parseAmountText,
   type SplitDraft,
   type SplitEvaluation,
 } from './expenses/split';
-import { type TitleError, titleErrorOf } from './expenses/form';
 import { memberTones } from '../group/local';
 import { selectableMembers } from './expenses/data';
 import { queueChange, type Who } from '../group/queue';
@@ -157,13 +161,8 @@ export type StepsError = 'amount' | 'before' | 'twice';
 /** The schedule part of a bill, as core reads it. */
 type BillRule = Parameters<typeof dueOccurrencesOn>[0]['rule'];
 
-export interface RecurringEvaluation {
-  /** Minor units, or null while the amount is not valid. */
-  total: number | null;
-  amountError: { error: AmountError; digits: number } | null;
-  titleError: TitleError | null;
-  payerError: boolean;
-  anchorError: boolean;
+/** `dateError` is the first date of the bill; a bill has one payer, so `payers` is null. */
+export interface RecurringEvaluation extends AmountCheck, ExpenseChecks {
   dayError: 'invalid' | null;
   endError: 'invalid' | 'before' | null;
   /** The chosen preset is deleted or unknown. */
@@ -237,11 +236,14 @@ export function evaluateRecurring(
   draft: RecurringDraft,
   ctx: { groupMemberIds: readonly string[]; livePresetIds: readonly string[] },
 ): RecurringEvaluation {
-  const parsed = parseAmountText(draft.amount, draft.currency);
-  const total = parsed.ok ? parsed.amount : null;
-  const titleError = titleErrorOf(draft.title);
-  const payerError = !ctx.groupMemberIds.includes(draft.payerId);
-  const anchorError = !IsoDate.safeParse(draft.anchor).success;
+  const amount = checkAmount(draft.amount, draft.currency);
+  const { total } = amount;
+  const checks = checkExpenseFields(
+    { title: draft.title, date: draft.anchor, payerId: draft.payerId, payers: newPayersDraft() },
+    total,
+    { currency: draft.currency, groupMemberIds: ctx.groupMemberIds },
+  );
+  const anchorError = checks.dateError;
   const day = draft.frequency === 'weekly' ? null : parseDay(draft.dayOfMonth);
   const dayError = day === 'invalid' ? 'invalid' : null;
   const end = draft.endDate.trim();
@@ -258,9 +260,7 @@ export function evaluateRecurring(
   const fieldsOk =
     total !== null &&
     steps.error === null &&
-    titleError === null &&
-    !payerError &&
-    !anchorError &&
+    expenseFieldsOk(checks) &&
     day !== 'invalid' &&
     endError === null &&
     splitOk;
@@ -295,11 +295,8 @@ export function evaluateRecurring(
     bill = { payload: null, ruleError: 'SPLIT_UNSUPPORTED' };
   }
   return {
-    total,
-    amountError: parsed.ok ? null : { error: parsed.error, digits: parsed.digits },
-    titleError,
-    payerError,
-    anchorError,
+    ...amount,
+    ...checks,
     dayError,
     endError,
     presetError,

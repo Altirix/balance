@@ -1,4 +1,11 @@
-import { computeBalances, splitAmongPayers, validateExpenseInvariants } from '@balance/core';
+import {
+  computeBalances,
+  splitAmongPayers,
+  validateExpenseInvariants,
+  newPayersDraft,
+  type PayersDraft,
+  pinnedOf,
+} from '@balance/core';
 import { ClientEvent, MemberId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addExpense } from '../src/features/expenses/data';
@@ -7,15 +14,11 @@ import {
   buildExpensePayload,
   draftFromExpense,
   evaluateExpense,
-  evaluatePayers,
   type ExpenseDraft,
   ExpenseDraftError,
   leadPayer,
   newExpenseDraft,
-  newPayersDraft,
   payerIdsOf,
-  type PayersDraft,
-  pinnedOf,
   removePayer,
   replacePayer,
   setPayerAmount,
@@ -102,52 +105,6 @@ describe('several payers: paid equally uses core rounding', () => {
       core.map((l) => l.amount),
     );
   });
-
-  it('one pinned payer keeps the typed amount, the others share the rest with core rounding', async () => {
-    const g = await seedWithDan();
-    const ctx = { total: 10001, currency: 'GBP', groupMemberIds: ctxOf(g).groupMemberIds };
-    const payers: PayersDraft = {
-      several: true,
-      included: [g.ana, g.ben, g.chloe],
-      amounts: { [g.ana]: '40.00' },
-    };
-    const evaluation = evaluatePayers(payers, ctx);
-    const rest = splitAmongPayers(6001, [MemberId.parse(g.ben), MemberId.parse(g.chloe)], {
-      memberIds: ctx.groupMemberIds,
-    });
-    const part = (id: string) => rest.find((l) => l.member_id === id)?.amount ?? 0;
-    expect(evaluation.amounts).toEqual({
-      [g.ana]: 4000,
-      [g.ben]: part(g.ben),
-      [g.chloe]: part(g.chloe),
-    });
-    expect(evaluation.balance).toEqual({ kind: 'balanced', gap: 0 });
-    expect(evaluation.valid).toBe(true);
-    // Clearing the typed amount unpins it: all three share equally again.
-    const cleared = setPayerAmount(payers, g.ana, '');
-    expect(pinnedOf(cleared)).toEqual([]);
-    expect(evaluatePayers(cleared, ctx).lines).toEqual(
-      splitAmongPayers(
-        10001,
-        [g.ana, g.ben, g.chloe].map((id) => MemberId.parse(id)),
-        {
-          memberIds: ctx.groupMemberIds,
-        },
-      ),
-    );
-  });
-
-  it('a pinned amount over the total leaves the others at 0 and says how much too much', async () => {
-    const g = await seedWithDan();
-    const ctx = { total: 6000, currency: 'GBP', groupMemberIds: ctxOf(g).groupMemberIds };
-    const evaluation = evaluatePayers(
-      { several: true, included: [g.ana, g.ben], amounts: { [g.ana]: '70.00' } },
-      ctx,
-    );
-    expect(evaluation.amounts).toEqual({ [g.ana]: 7000, [g.ben]: 0 });
-    expect(evaluation.balance).toEqual({ kind: 'over', gap: 1000 });
-    expect(evaluation.valid).toBe(false);
-  });
 });
 
 describe('several payers: save is blocked until the lines add up', () => {
@@ -159,35 +116,6 @@ describe('several payers: save is blocked until the lines add up', () => {
     expect(evaluation.payers?.balance).toEqual({ kind: 'short', gap: 1000 });
     expect(evaluation.payers?.error).toBe('PAYERS_SUM_MISMATCH');
     expect(() => buildExpensePayload(draft, ctxOf(g))).toThrow(ExpenseDraftError);
-
-    const over = evaluateExpense(draftOf(g, {}, exact(g, '40.00', '30.00')), ctxOf(g));
-    expect(over.payers?.balance).toEqual({ kind: 'over', gap: 1000 });
-    expect(over.valid).toBe(false);
-  });
-
-  it('flags a bad field and an empty list', async () => {
-    const g = await seedWithDan();
-    const bad = evaluateExpense(draftOf(g, {}, exact(g, 'abc', '20.00')), ctxOf(g));
-    expect(bad.payers?.fieldErrors[g.ana]).toBe(true);
-    expect(bad.valid).toBe(false);
-
-    const none = evaluateExpense(draftOf(g, {}, { included: [] }), ctxOf(g));
-    expect(none.payers?.error).toBe('NO_PAYERS');
-  });
-
-  it('a payer field with 0 is not a payer line', async () => {
-    const g = await seedWithDan();
-    const evaluation = evaluateExpense(draftOf(g, {}, exact(g, '60.00', '0')), ctxOf(g));
-    expect(evaluation.valid).toBe(true);
-    expect(evaluation.payers?.lines?.map((l) => l.member_id)).toEqual([g.ana]);
-  });
-
-  it('keeps entered amounts when the total changes and shows the difference', async () => {
-    const g = await seedWithDan();
-    const draft = draftOf(g, { amount: '90.00' }, exact(g, '40.00', '20.00'));
-    const evaluation = evaluateExpense(draft, ctxOf(g));
-    expect(draft.payers.amounts).toEqual({ [g.ana]: '40.00', [g.ben]: '20.00' });
-    expect(evaluation.payers?.balance).toEqual({ kind: 'short', gap: 3000 });
   });
 });
 
@@ -266,15 +194,6 @@ describe('several payers: refunds', () => {
       [g.ana]: '40.00',
       [g.ben]: '20.00',
     });
-  });
-
-  it('paid equally on a refund mirrors the sign with core rounding', async () => {
-    const g = await seedWithDan();
-    const ids = [g.ana, g.ben, g.chloe];
-    const draft = draftOf(g, { refund: true, amount: '100.00' }, { included: ids });
-    const lines = evaluateExpense(draft, ctxOf(g)).payers?.lines ?? [];
-    expect(lines.every((l) => l.amount < 0)).toBe(true);
-    expect(lines.reduce((s, l) => s + l.amount, 0)).toBe(-10000);
   });
 });
 

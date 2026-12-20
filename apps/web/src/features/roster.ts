@@ -10,6 +10,7 @@ import {
   sortPeriods,
   type MemberRecord,
   type ProjectionState,
+  nameProblem,
 } from '@balance/core';
 import {
   MAX_MEMBER_NAME_LENGTH,
@@ -22,7 +23,6 @@ import { useLiveQuery } from '../db/live';
 import { dateInZone, deviceTimeZone } from '../group/events';
 import { formatShortDate } from '../group/format';
 import { activeMembers, loadState } from '../group/local';
-import { nameProblem } from '../group/name-check';
 import { saveMember, type Who } from '../group/queue';
 import { t } from '../i18n';
 

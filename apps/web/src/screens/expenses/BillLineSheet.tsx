@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from 'react';
+import { parseAmountText } from '@balance/core';
+import { useId, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Tabs } from '../../components/Card';
@@ -6,10 +7,10 @@ import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useModal } from '../../components/useModal';
 import type { CheckLine } from '../../features/bill-check/plan';
 import { amountToInputText } from '../../components/money';
-import { parseAmountText } from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { DateRow, TextRow } from '../../components/form/DetailsCard';
 import { SheetActions } from '../../components/SheetActions';
+import { notSaved, useSubmit } from '../../components/useSubmit';
 
 const KINDS = ['charge', 'credit'] as const;
 type Kind = (typeof KINDS)[number];
@@ -48,26 +49,23 @@ export function BillLineSheet(props: BillLineSheetProps) {
   );
   const [from, setFrom] = useState(start.from);
   const [to, setTo] = useState(start.to);
-  const [attempted, setAttempted] = useState(false);
-
-  const parsed = parseAmountText(amount, props.currency);
-  const amountError = attempted && !parsed.ok ? t.common.amountErrorEmpty : null;
-  const dateError = to < from ? s.toBeforeFrom : null;
-
-  function done(event: FormEvent) {
-    event.preventDefault();
-    event.stopPropagation();
-    setAttempted(true);
-    if (!parsed.ok || dateError !== null) return;
-    props.onDone({ kind, amount: parsed.amount, from, to, label: label.trim() });
-  }
-
   const ids = {
     amount: `${uid}-amount`,
     label: `${uid}-label`,
     from: `${uid}-from`,
     to: `${uid}-to`,
   };
+
+  const parsed = parseAmountText(amount, props.currency);
+  const dateError = to < from ? s.toBeforeFrom : null;
+  const done = useSubmit(notSaved, () => {
+    if (!parsed.ok) return ids.amount;
+    if (dateError !== null) return ids.to;
+    const line: CheckLine = { kind, amount: parsed.amount, from, to, label: label.trim() };
+    return async () => props.onDone(line);
+  });
+  const { attempted } = done;
+  const amountError = attempted && !parsed.ok ? t.common.amountErrorEmpty : null;
   return (
     <BottomSheet
       modal={{ rootRef, onKeyDown }}
@@ -76,7 +74,7 @@ export function BillLineSheet(props: BillLineSheetProps) {
       closeLabel={t.common.close}
       onClose={props.onClose}
     >
-      <form className="stack" onSubmit={done} noValidate>
+      <form className="stack" onSubmit={done.onSubmit} noValidate>
         <Tabs
           label={s.kind}
           options={KINDS}

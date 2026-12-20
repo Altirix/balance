@@ -97,7 +97,7 @@ describe('add expense form', () => {
     await userEvent.click(save);
 
     expect(amount).toHaveAttribute('aria-invalid', 'true');
-    const message = screen.getByText(e.form.errors.amountInvalid);
+    const message = screen.getByText(e.form.errors.amount);
     expect(amount.getAttribute('aria-describedby')).toContain(message.id);
     expect(screen.getByLabelText(en.common.description)).toHaveValue('Dinner');
     expect(screen.getByRole('alert')).toHaveTextContent(e.form.fixErrors);

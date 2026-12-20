@@ -1,16 +1,11 @@
+import { evaluatePayers } from '@balance/core';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId } from '@balance/schema';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
-import {
-  evaluatePayers,
-  payerIdsOf,
-  payersCard,
-  startSeveral,
-  type PaidBy,
-} from '../src/features/expenses/form';
+import { payerIdsOf, payersCard, startSeveral, type PaidBy } from '../src/features/expenses/form';
 import { PayersCard } from '../src/components/form/PayersCard';
 
 /*

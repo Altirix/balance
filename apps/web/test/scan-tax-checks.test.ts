@@ -30,7 +30,7 @@ const shop = (): ScanDraft =>
 
 function reading(draft = shop()) {
   const review = reviewFromScan(draft, [], { date: '2026-12-15', payerId: ana, currency: 'GBP' });
-  return { review, form: scanDraftOf(review, { groupMemberIds: [ana] }) };
+  return { review, form: scanDraftOf(review) };
 }
 
 const withLines = (form: ScanHandOff, edit: (lines: ItemLineDraft[]) => ItemLineDraft[]) => {

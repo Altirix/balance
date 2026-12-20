@@ -88,12 +88,6 @@ export function MoneyField(props: MoneyFieldProps) {
   );
 }
 
-/** Moves focus to the field of a form by its id, such as the first one with a problem on Save. */
-export function focusField(form: HTMLFormElement, id: string): void {
-  const field = form.elements.namedItem(id);
-  if (field instanceof HTMLElement) field.focus();
-}
-
 interface SwitchRowProps {
   id: string;
   label: string;

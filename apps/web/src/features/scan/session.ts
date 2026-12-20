@@ -294,8 +294,7 @@ export class ScanSession {
     };
   };
 
-  private formOf = (review: ReviewState): ScanHandOff =>
-    scanDraftOf(review, { groupMemberIds: Object.keys(this.env.ctx.state.members) });
+  private formOf = (review: ReviewState): ScanHandOff => scanDraftOf(review);
 
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;

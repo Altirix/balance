@@ -31,6 +31,7 @@ import {
 } from '../../features/expenses/form';
 import { navigateUp } from '../../app/up';
 import { MoneyField } from '../../components/form/fields';
+import { refundErrors } from '../../components/form/messages';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import { NotFound } from './NotFound';
 import { PayersCard } from '../../components/form/PayersCard';
@@ -92,12 +93,10 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
   const [draft, setDraft] = useState(() => newRefundDraft(remaining, currency, today));
   const patch = (change: Partial<RefundDraft>) => setDraft((d) => ({ ...d, ...change }));
   const view = refundView(state, record, remaining, draft);
-  const { noteError, dateError, amountError } = view.errors;
   const money = (n: number) => formatAmount(n, currency);
   const back = `/expenses/${record.id}`;
 
   const saving = useSubmit(notSaved, () => {
-    patch({ attempted: true });
     const request = view.request;
     if (request === null) return view.value === null ? FIELD_IDS.amount : null;
     return async () => {
@@ -105,6 +104,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
       navigateUp(navigate, back);
     };
   });
+  const errors = refundErrors(view, draft, saving.attempted, { remaining, currency });
 
   return (
     <section aria-labelledby="screen-title">
@@ -121,7 +121,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
             hint={s.amountHint}
             value={draft.amount}
             onChange={(amount) => patch({ amount })}
-            error={amountError}
+            error={errors.amount}
           />
         </div>
         <p className="field__hint">{s.context(data.title, money(data.amount), money(remaining))}</p>
@@ -132,7 +132,7 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
               id={FIELD_IDS.date}
               label={t.common.date}
               date={draft.date}
-              error={draft.attempted ? dateError : null}
+              error={errors.date}
               today={today}
               state={state}
               onDate={(date) => patch({ date })}
@@ -142,15 +142,15 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
               label={t.common.note}
               value={draft.note}
               placeholder={s.noteHint}
-              error={noteError}
+              error={errors.note}
               onChange={(note) => patch({ note })}
             />
           </Rows>
         </Card>
         <FieldProblems
           problems={problemsOf([
-            { id: FIELD_IDS.date, error: draft.attempted ? dateError : null },
-            { id: FIELD_IDS.note, value: draft.note, error: noteError },
+            { id: FIELD_IDS.date, error: errors.date },
+            { id: FIELD_IDS.note, value: draft.note, error: errors.note },
           ])}
         />
 

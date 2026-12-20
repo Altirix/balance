@@ -1,5 +1,5 @@
+import { parseAmountText } from '@balance/core';
 import { formatAmount } from '../../components/money';
-import { parseAmountText } from '../../features/expenses/split';
 import { Card, Row, Rows } from '../../components/Card';
 import { FlagPills } from '../../components/FlagPills';
 import type { CopyFacts } from '../../features/scan/duplicates';

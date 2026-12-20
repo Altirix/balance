@@ -1,3 +1,4 @@
+import { type AmountError, parseAmountText } from '@balance/core';
 import { AddRow, Card } from '../../components/Card';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
@@ -9,7 +10,6 @@ import { PencilIcon } from '../../components/icons';
 import { Tick } from '../../components/Tick';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
-  type AmountError,
   type ExtraKey,
   type ExtraKind,
   type ItemLineDraft,
@@ -23,7 +23,6 @@ import {
   lineAfterDelete,
   linePrice,
   newItemLine,
-  parseAmountText,
   patchedLine,
   pickedExtra,
   pricesSum,

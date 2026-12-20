@@ -40,7 +40,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
-import { splitProblem } from '../../components/form/messages';
+import { presetNameMessage, splitProblem } from '../../components/form/messages';
 import { SplitPanel } from '../../components/form/SplitPanel';
 import '../../styles/details-card.css';
 
@@ -195,8 +195,6 @@ function presetNameError(
   attempted: boolean,
   name: string,
 ): string | null {
-  const f = t.presets.form;
   if (problem === null || (!attempted && name === '')) return null;
-  if (problem === 'duplicate') return f.errorDuplicate;
-  return problem === 'chars' ? f.errorChars : f.errorName(MAX_PRESET_NAME_LENGTH);
+  return presetNameMessage(problem);
 }

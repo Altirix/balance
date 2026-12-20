@@ -1,16 +1,24 @@
 import {
+  type AmountCheck,
   type CategoryHistory,
+  checkAmount,
+  checkExpenseFields,
   chooseRate,
   convertExpenseLines,
+  type ExpenseChecks,
+  type ExpenseFields,
+  expenseFieldsOk,
   type ExpenseRecord,
+  evaluatePayers,
   FxError,
   type InvariantViolation,
   lockRate,
-  money,
   MoneyError,
   nearestCachedRate,
-  negate,
-  type PayerLine,
+  newPayersDraft,
+  optionalMinor,
+  parseAmountText,
+  type PayersDraft,
   planRefund,
   type ProjectionState,
   rateIsFinal,
@@ -18,9 +26,7 @@ import {
   receiptFees,
   type RefundRequest,
   splitAmongPayers,
-  type SplitErrorCode,
   validateExpenseInvariants,
-  validatePayerLines,
 } from '@balance/core';
 import {
   categoryById,
@@ -29,32 +35,25 @@ import {
   type Item,
   ItemId,
   MAX_NOTE_LENGTH,
-  MAX_TITLE_LENGTH,
   MemberId,
   newId,
   type RateSource,
 } from '@balance/schema';
 import { type BalanceDb, getDb, StorageFullError } from '../../db/store';
 import { loadRateTable } from '../../fx/cache';
-import { amountToInputText, formatAmount } from '../../components/money';
+import { amountToInputText } from '../../components/money';
 import {
-  type AmountError,
   defaultServiceSplit,
   draftFromSplit,
   evaluateSplit,
   extraAmount,
   feeAmounts,
   feeDraft,
-  gapBalance,
   type ItemsDraft,
   linePrice,
   newSplitDraft,
-  optionalMinor,
-  parseAmountText,
   type SplitDraft,
-  splitErrorCode,
   type SplitEvaluation,
-  sumMinor,
 } from './split';
 import {
   addExpense,
@@ -63,7 +62,6 @@ import {
   selectableMembers,
   updateExpense,
 } from './data';
-import { nameProblem } from '../../group/name-check';
 import { t } from '../../i18n';
 import { dateInZone } from '../../group/events';
 import { discardDrafts, releaseDrafts, removePhoto } from '../attachments/photos';
@@ -141,117 +139,6 @@ export async function chooseCachedRate(
   input: Omit<DraftRateInput, 'table'>,
 ): Promise<RateChoice> {
   return chooseDraftRate({ ...input, table: await loadRateTable(db) });
-}
-
-/**
- * The "Paid by" control. Two or more payers share the total equally; a payer whose amount was
- * typed is pinned to it and the others share what is left (core `splitAmongPayers`). Clearing a
- * typed amount unpins it.
- */
-export interface PayersDraft {
-  /** False: one payer, `ExpenseDraft.payerId`. True: the list below. */
-  several: boolean;
-  /** The payers, in member order. */
-  included: string[];
-  /** Typed text of each pinned payer; no or empty text is not pinned. */
-  amounts: Record<string, string>;
-}
-
-export function newPayersDraft(): PayersDraft {
-  return { several: false, included: [], amounts: {} };
-}
-
-interface PayersContext {
-  /** Signed expense amount in minor units, or null while the amount is not valid. */
-  total: number | null;
-  currency: string;
-  groupMemberIds: readonly string[];
-}
-
-interface PayersBalance {
-  kind: 'balanced' | 'short' | 'over' | 'pending';
-  gap: number;
-}
-
-export interface PayersEvaluation {
-  /** Signed payer lines from core, in member ID order. Null until they are valid. */
-  lines: PayerLine[] | null;
-  /** Positive minor units for each member who pays, for display. */
-  amounts: Record<string, number>;
-  fieldErrors: Record<string, true>;
-  error: SplitErrorCode | null;
-  /** Paid so far, positive. Null while a field is not valid. */
-  paid: number | null;
-  balance: PayersBalance;
-  valid: boolean;
-}
-
-const PENDING: PayersBalance = { kind: 'pending', gap: 0 };
-
-export function pinnedOf(draft: PayersDraft): string[] {
-  return draft.included.filter((id) => (draft.amounts[id] ?? '').trim() !== '');
-}
-
-/**
- * Check the payers with core. With no pinned payer the lines are `splitAmongPayers` of the total.
- * Otherwise the pinned amounts stay, the others share what is left (nothing when nothing is
- * left), and `validatePayerLines` checks the lines as exact amounts are checked.
- */
-export function evaluatePayers(draft: PayersDraft, ctx: PayersContext): PayersEvaluation {
-  const entered: Record<string, number> = {};
-  const fieldErrors: Record<string, true> = {};
-  for (const id of pinnedOf(draft)) {
-    const parsed = parseAmountText(draft.amounts[id] ?? '', ctx.currency, { allowZero: true });
-    if (parsed.ok) entered[id] = parsed.amount;
-    else fieldErrors[id] = true;
-  }
-  const none = { lines: null, amounts: entered, fieldErrors, error: null, paid: null };
-  const fail = (error: SplitErrorCode | null = null) => ({
-    ...none,
-    error,
-    balance: PENDING,
-    valid: false,
-  });
-  if (Object.keys(fieldErrors).length > 0) return fail();
-  const pinnedPaid = sumMinor(Object.values(entered), ctx.currency);
-  if (ctx.total === null || pinnedPaid === null) return { ...fail(), paid: pinnedPaid };
-  const total = ctx.total;
-  const signed = (v: number) => (total < 0 && v !== 0 ? negate(money(v, ctx.currency)).amount : v);
-  const free = draft.included.filter((id) => !(id in entered)).map((id) => MemberId.parse(id));
-  const context = { memberIds: ctx.groupMemberIds };
-  const rest = Math.abs(total) - pinnedPaid;
-  try {
-    if (free.length === draft.included.length) {
-      const lines = splitAmongPayers(total, free, context);
-      const amounts = Object.fromEntries(lines.map((l) => [l.member_id, Math.abs(l.amount)]));
-      const paid = Math.abs(total);
-      return { ...none, amounts, lines, paid, balance: gapBalance(paid, paid), valid: true };
-    }
-    const amounts: Record<string, number> = { ...entered };
-    for (const id of free) amounts[id] = 0;
-    if (free.length > 0 && rest > 0) {
-      for (const part of splitAmongPayers(signed(rest), free, context)) {
-        amounts[part.member_id] = Math.abs(part.amount);
-      }
-    }
-    const paid = sumMinor(Object.values(amounts), ctx.currency);
-    const balance = paid === null ? PENDING : gapBalance(Math.abs(total), paid);
-    const base = { ...none, amounts, paid, balance };
-    try {
-      const lines = validatePayerLines(
-        total,
-        Object.entries(amounts)
-          .filter(([, amount]) => amount > 0)
-          .map(([id, amount]) => ({ member_id: MemberId.parse(id), amount: signed(amount) })),
-        context,
-      );
-      return { ...base, lines, valid: true };
-    } catch (e) {
-      return { ...base, error: splitErrorCode(e), valid: false };
-    }
-  } catch (e) {
-    return fail(splitErrorCode(e));
-  }
 }
 
 /** Two or more payers from one: the one payer so far and the new one share the total equally. */
@@ -414,17 +301,10 @@ export function payersCard(
 const DEFAULT_CATEGORY_ID = categoryById('other').entityId;
 
 /** The add and edit form as the person sees it: text fields and choices. */
-export interface ExpenseDraft {
+export interface ExpenseDraft extends ExpenseFields {
   /** Always positive; `refund` makes it negative (D31), for a saved refund entered on its own. */
   amount: string;
   refund: boolean;
-  title: string;
-  /** The one payer, while `payers.several` is false. */
-  payerId: string;
-  payers: PayersDraft;
-  /** `YYYY-MM-DD` in the group time zone. */
-  date: string;
-  categoryId: string;
   /** False while the category follows the description (D41); a saved expense's never does. */
   categoryTouched: boolean;
   split: SplitDraft;
@@ -491,72 +371,27 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
   };
 }
 
-export type TitleError = 'title' | 'titleLong' | 'titleChars';
-
-export interface ExpenseEvaluation {
-  /** Signed total in minor units, or null while the amount field is not valid. */
-  total: number | null;
-  amountError: { error: AmountError; digits: number } | null;
-  titleError: TitleError | null;
-  dateError: boolean;
-  /** One payer who is not in the group. */
-  payerError: boolean;
-  /** Null while one payer is chosen. */
-  payers: PayersEvaluation | null;
+export interface ExpenseEvaluation extends AmountCheck, ExpenseChecks {
   split: SplitEvaluation;
   valid: boolean;
 }
 
-/** For an expense, a recurring bill or a scanned receipt. */
-export function titleErrorOf(text: string): TitleError | null {
-  const title = text.trim();
-  if (title === '') return 'title';
-  if ([...title].length > MAX_TITLE_LENGTH) return 'titleLong';
-  return nameProblem(title, MAX_TITLE_LENGTH) === 'chars' ? 'titleChars' : null;
-}
-
-/** Check every field of the form. The split is evaluated by core. */
+/** Check every field of the form: the shared fields in core, then the split. */
 export function evaluateExpense(draft: ExpenseDraft, ctx: ExpenseContext): ExpenseEvaluation {
-  const parsed = parseAmountText(draft.amount, ctx.currency);
-  const amountError = parsed.ok ? null : { error: parsed.error, digits: parsed.digits };
-  const total = !parsed.ok
-    ? null
-    : draft.refund
-      ? negate(money(parsed.amount, ctx.currency)).amount
-      : parsed.amount;
-  const titleError = titleErrorOf(draft.title);
-  const dateError = !IsoDate.safeParse(draft.date).success;
-  const several = draft.payers.several;
-  const payerError = !several && !ctx.groupMemberIds.includes(draft.payerId);
-  const payers = several
-    ? evaluatePayers(draft.payers, {
-        total,
-        currency: ctx.currency,
-        groupMemberIds: ctx.groupMemberIds,
-      })
-    : null;
+  const amount = checkAmount(draft.amount, ctx.currency, draft.refund);
+  const checks = checkExpenseFields(draft, amount.total, ctx);
   const split = evaluateSplit(draft.split, {
-    total,
+    total: amount.total,
     refund: draft.refund,
     currency: ctx.currency,
     groupMemberIds: ctx.groupMemberIds,
     ...(ctx.openReceipt === true ? { openReceipt: true } : {}),
   });
   return {
-    total,
-    amountError,
-    titleError,
-    dateError,
-    payerError,
-    payers,
+    ...amount,
+    ...checks,
     split,
-    valid:
-      amountError === null &&
-      titleError === null &&
-      !dateError &&
-      !payerError &&
-      (payers?.valid ?? true) &&
-      split.valid,
+    valid: amount.amountError === null && expenseFieldsOk(checks) && split.valid,
   };
 }
 
@@ -768,8 +603,6 @@ export interface RefundDraft {
   note: string;
   /** Null: back to the payers in proportion. Otherwise the receivers picked by hand. */
   receivers: PaidBy | null;
-  /** True after a save attempt: errors of empty fields show. */
-  attempted: boolean;
 }
 
 /** All that is left, refunded today, to the payers in proportion. */
@@ -779,7 +612,6 @@ export function newRefundDraft(remaining: number, currency: string, today: strin
     date: today,
     note: '',
     receivers: null,
-    attempted: false,
   };
 }
 
@@ -792,7 +624,8 @@ export interface RefundView {
   evaluation: ReturnType<typeof evaluatePayers> | null;
   /** The members, and any payer no longer in the group, so no line is lost. */
   members: MemberOption[];
-  errors: { noteError: string | null; dateError: string | null; amountError: string | null };
+  /** Fields that are not valid: an amount above what is left, a bad date, a long note. */
+  problems: { amount: boolean; date: boolean; note: boolean };
   /** Null while a field is not valid. */
   request: RefundRequest | null;
   /** The default receivers, as core will store them: empty while hand-picked or not valid. */
@@ -819,17 +652,12 @@ export function refundView(
         })
       : null;
   const note = draft.note.trim();
-  const e = t.refunds.step.errors;
-  // The amount shows its error once typed in or after a save attempt.
-  const errors = {
-    noteError: [...note].length > MAX_NOTE_LENGTH ? e.note(MAX_NOTE_LENGTH) : null,
-    dateError: IsoDate.safeParse(date).success ? null : e.date,
-    amountError:
-      value === null && (draft.attempted || draft.amount.trim() !== '')
-        ? e.amount(formatAmount(remaining, currency))
-        : null,
+  const problems = {
+    amount: value === null,
+    date: !IsoDate.safeParse(date).success,
+    note: [...note].length > MAX_NOTE_LENGTH,
   };
-  const fieldsOk = value !== null && errors.noteError === null && errors.dateError === null;
+  const fieldsOk = !problems.amount && !problems.date && !problems.note;
   const who = chosenReceivers(receivers, value, evaluation);
   const live = selectableMembers(state);
   const gone = expense.data.payers
@@ -840,9 +668,9 @@ export function refundView(
     total,
     evaluation,
     members: [...live, ...gone.map((id) => ({ id, name: memberName(state, id) }))],
-    errors,
+    problems,
     request:
-      !fieldsOk || who === null
+      !fieldsOk || value === null || who === null
         ? null
         : {
             amount: value,
@@ -851,7 +679,7 @@ export function refundView(
             ...(who === undefined ? {} : { receivers: who }),
           },
     preview:
-      receivers === null && value !== null && errors.dateError === null
+      receivers === null && value !== null && !problems.date
         ? plannedReceivers(state, expense.id, value, date)
         : [],
   };
@@ -916,9 +744,6 @@ export interface ExpenseForm {
   manual: string;
   manualOpen: boolean;
   view: { kind: 'form' } | { kind: 'items' } | { kind: 'category'; name: string };
-  /** After a save attempt every error shows. */
-  attempted: boolean;
-  save: 'idle' | 'saving' | SaveFailure;
   /** Photos of the saved expense removed in the form: they go when it is saved. */
   held: readonly HeldPhoto[];
   /** A new expense has its ID from the start, so photos picked in the form can name their owner. */
@@ -956,8 +781,6 @@ export function startForm(
     manual: parked?.manual ?? ownRate,
     manualOpen: false,
     view: { kind: 'form' },
-    attempted: false,
-    save: 'idle',
     held: [],
     photoOwnerId: expense?.id ?? parked?.photoOwnerId ?? newId(),
     baseVersion: expense?.version ?? 0,

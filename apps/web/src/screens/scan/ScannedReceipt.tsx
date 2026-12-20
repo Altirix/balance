@@ -1,3 +1,4 @@
+import { parseAmountText } from '@balance/core';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import type { LineFlag } from '../../features/scan/flags';
 import { LineFlags } from './FlagPills';
@@ -11,7 +12,6 @@ import {
   type ItemsDraft,
   lineAfterDelete,
   newItemLine,
-  parseAmountText,
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';

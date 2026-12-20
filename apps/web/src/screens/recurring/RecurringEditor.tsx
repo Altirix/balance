@@ -1,3 +1,4 @@
+import { newPayersDraft } from '@balance/core';
 import { BillActions } from './BillActions';
 import { NotFound } from '../presets/PresetActions';
 import { SaveRow } from '../../components/SaveRow';
@@ -20,7 +21,7 @@ import {
   selectableMembers,
   useExpenseScreenContext,
 } from '../../features/expenses/data';
-import { newPayersDraft, payersCard } from '../../features/expenses/form';
+import { payersCard } from '../../features/expenses/form';
 import { draftFromSplit } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
 import {
@@ -43,7 +44,7 @@ import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
-import { shownAmountMessage, splitProblem, titleMessage } from '../../components/form/messages';
+import { recurringErrors } from '../../components/form/messages';
 import { PayersCard } from '../../components/form/PayersCard';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
@@ -259,36 +260,6 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
     [evaluation.payerError, IDS.payer],
   ];
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
-}
-
-/** The messages of the form. Some show only once the person tried to save. */
-function recurringErrors(
-  draft: RecurringDraft,
-  evaluation: RecurringEvaluation,
-  attempted: boolean,
-) {
-  const f = t.recurring.form;
-  return {
-    amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, draft.currency),
-    title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
-    end: evaluation.endError === null ? null : f.errors.endBefore,
-    payer: attempted && evaluation.payerError ? f.errors.payer : null,
-    split: splitErrorOf(draft, evaluation, attempted),
-    rule: evaluation.ruleError !== null ? t.recurring.issues[evaluation.ruleError] : null,
-  };
-}
-
-function splitErrorOf(
-  draft: RecurringDraft,
-  evaluation: RecurringEvaluation,
-  attempted: boolean,
-): string | null {
-  const f = t.recurring.form;
-  if (draft.presetId !== null) return evaluation.presetError ? f.errors.preset : null;
-  if (evaluation.total === null) return attempted ? f.errors.needAmount : null;
-  // A new bill starts with nobody: that is no problem until Save.
-  if (draft.split.included.length === 0 && !attempted) return null;
-  return splitProblem(evaluation.split, draft.currency);
 }
 
 /** Runs that post at once, and the next dates of the bill as drafted. */

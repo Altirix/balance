@@ -317,7 +317,7 @@ describe('selectMethod and validation', () => {
     expect(none.error).toBe('NO_PARTICIPANTS');
   });
 
-  it('validates the form fields', () => {
+  it('checks the shared fields of the form', () => {
     const ids = [newId()];
     const empty = evaluateExpense(
       { ...base(ids, ids[0] as string), amount: '', title: '  ' },
@@ -326,16 +326,6 @@ describe('selectMethod and validation', () => {
     expect(empty.valid).toBe(false);
     expect(empty.amountError?.error).toBe('empty');
     expect(empty.titleError).toBe('title');
-    expect(
-      evaluateExpense({ ...base(ids, ids[0] as string), amount: '5.001' }, CTX(ids)).amountError
-        ?.error,
-    ).toBe('precision');
-    expect(
-      evaluateExpense({ ...base(ids, ids[0] as string), payerId: 'nobody' }, CTX(ids)).payerError,
-    ).toBe(true);
-    expect(
-      evaluateExpense({ ...base(ids, ids[0] as string), date: '2025-13-40' }, CTX(ids)).dateError,
-    ).toBe(true);
   });
 
   it('a refund is negative with negative shares (D31) and cannot use the item method', async () => {

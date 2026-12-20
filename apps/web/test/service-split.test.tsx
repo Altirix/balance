@@ -10,7 +10,6 @@ import {
   newItemLine,
   newSplitDraft,
   restoreServiceSplit,
-  serviceSplitProblem,
   type SplitDraft,
 } from '../src/features/expenses/split';
 import { serviceRow } from '../src/features/receipt-assign/extras';
@@ -122,7 +121,7 @@ describe('fees in the item split draft', () => {
     expect(evaluateSplit(order(ana, ben, rule), ctx(ids)).error).toBe('UNKNOWN_MEMBER');
   });
 
-  it('helpers: mode taps, the fallback member, restore, and the checks', () => {
+  it('helpers: mode taps, the fallback member, restore, and the charge check', () => {
     const one = chooseServiceMode({ mode: 'equal' }, 'member', ben);
     expect(one).toEqual({ mode: 'member', member_id: ben });
     expect(chooseServiceMode(one, 'member', ana)).toEqual(one);
@@ -130,9 +129,6 @@ describe('fees in the item split draft', () => {
     expect(restoreServiceSplit(undefined)).toEqual({ mode: 'proportional' });
     expect(restoreServiceSplit({ mode: 'half' })).toEqual({ mode: 'proportional' });
     expect(restoreServiceSplit(one)).toEqual(one);
-    expect(serviceSplitProblem(one, 400, [ana])).toBe(true);
-    expect(serviceSplitProblem(one, 0, [ana])).toBe(false);
-    expect(serviceSplitProblem(one, 400, [ana, ben])).toBe(false);
     expect(hasServiceCharge('4.00', 'GBP')).toBe(true);
     expect(hasServiceCharge('0', 'GBP')).toBe(false);
     expect(hasServiceCharge('x', 'GBP')).toBe(false);

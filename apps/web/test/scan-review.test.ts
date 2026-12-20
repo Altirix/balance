@@ -25,7 +25,6 @@ afterEach(async () => {
 });
 
 const defaults = () => ({ date: '2025-11-02', payerId: g.ana, currency: 'GBP' });
-const ctx = () => ({ groupMemberIds: [g.ana, g.ben, g.chloe, g.dan] });
 const withTitle = (s: ReviewState): ReviewState => ({ ...s, title: 'Dinner' });
 
 describe('reviewFromScan', () => {
@@ -98,101 +97,72 @@ describe('reviewFromScan', () => {
 describe('evaluateReview', () => {
   it('matches the printed total of the restaurant receipt', () => {
     const s = withTitle(reviewFromScan(restaurantDraft(), [], defaults()));
-    const e = evaluateReview(s, ctx());
+    const e = evaluateReview(s);
     expect(e.check).toEqual({ kind: 'match', computed: 3990, stated: 3990 });
-    expect(e.ready).toBe(true);
   });
 
   it('adds tax unless the prices include it', () => {
     const s = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
-    expect(evaluateReview(s, ctx()).computed).toBe(840);
-    expect(evaluateReview({ ...s, taxIncluded: true }, ctx()).computed).toBe(700);
-    expect(evaluateReview({ ...s, taxIncluded: true }, ctx()).check?.kind).toBe('mismatch');
+    expect(evaluateReview(s).computed).toBe(840);
+    expect(evaluateReview({ ...s, taxIncluded: true }).computed).toBe(700);
+    expect(evaluateReview({ ...s, taxIncluded: true }).check?.kind).toBe('mismatch');
   });
 
-  it('reports a mismatch with the difference and blocks saving', () => {
+  it('reports a mismatch with the difference', () => {
     const base = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
     const s = withLine(base, base.lines[0]?.key ?? '', { price: '4.00' });
-    const e = evaluateReview(s, ctx());
+    const e = evaluateReview(s);
     expect(e.check).toMatchObject({ kind: 'mismatch', difference: 100 });
-    expect(e.ready).toBe(false);
   });
 
   it('has no check problem when no total is printed', () => {
     const s = withTitle(reviewFromScan(gbpDraft({ total_minor: null }), [], defaults()));
-    const e = evaluateReview(s, ctx());
-    expect(e.check?.kind).toBe('no_stated_total');
-    expect(e.ready).toBe(true);
+    expect(evaluateReview(s).check?.kind).toBe('no_stated_total');
   });
 
-  it('flags bad prices, quantities, and names beside their field', () => {
-    let s = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
-    s = withLine(s, s.lines[0]?.key ?? '', { price: '', quantity: '0' });
-    s = withLine(s, s.lines[1]?.key ?? '', { name: 'bad‮text' });
-    const e = evaluateReview(s, ctx());
-    expect(e.lineIssues[s.lines[0]?.key ?? '']).toMatchObject({
-      price: { error: 'empty' },
-      quantity: true,
-    });
-    expect(e.lineIssues[s.lines[1]?.key ?? '']).toMatchObject({ name: true });
-    expect(e.input).toBeNull();
-    expect(e.ready).toBe(false);
+  it.each([
+    ['an empty price', { price: '' }],
+    ['too many decimals', { price: '1.234' }],
+    ['a quantity of 0', { quantity: '0' }],
+    ['a name with hidden characters', { name: 'bad‮text' }],
+    ['a coupon above the price', { coupon: '99.00' }],
+  ])('makes no draft with %s on a line', (_, change) => {
+    const s = reviewFromScan(gbpDraft(), [], defaults());
+    expect(evaluateReview(withLine(s, s.lines[0]?.key ?? '', change)).input).toBeNull();
   });
 
-  it('flags too many decimals and a bad tax field', () => {
-    let s = withTitle(reviewFromScan(gbpDraft(), [], defaults()));
-    s = withLine(s, s.lines[0]?.key ?? '', { price: '1.234' });
-    s = { ...s, tax: '1.234' };
-    const e = evaluateReview(s, ctx());
-    expect(e.lineIssues[s.lines[0]?.key ?? '']?.price?.error).toBe('precision');
-    expect(e.fieldIssues.tax?.error).toBe('precision');
+  it('makes no draft with a tax field that does not read', () => {
+    const s = reviewFromScan(gbpDraft(), [], defaults());
+    expect(evaluateReview({ ...s, tax: '1.234' }).input).toBeNull();
   });
 
-  it('needs a line, a title, a date, and a payer', () => {
-    const e = evaluateReview(emptyReview(defaults()), ctx());
-    expect(e.structure).toBe('RECEIPT_NO_ITEMS');
-    const s = {
-      ...reviewFromScan(gbpDraft(), [], defaults()),
-      title: '',
-      date: 'x',
-      payerId: 'nobody',
-    };
-    const f = evaluateReview(s, ctx());
-    expect([f.titleError, f.dateError, f.payerError, f.ready]).toEqual([
-      'title',
-      true,
-      true,
-      false,
-    ]);
+  it('needs a line', () => {
+    expect(evaluateReview(emptyReview(defaults())).structure).toBe('RECEIPT_NO_ITEMS');
   });
 
-  it('sends discount lines into the receipt discount and refuses a discount over the items', () => {
+  it('sends discount lines into the receipt discount', () => {
     const s = withTitle(reviewFromScan(restaurantDraft(), [], defaults()));
-    const big = withLine(s, s.lines[3]?.key ?? '', { price: '99.00' });
-    expect(evaluateReview(big, ctx()).ready).toBe(false);
-    expect(evaluateReview(s, ctx()).draft?.discount).toBe(300);
+    expect(evaluateReview(s).draft?.discount).toBe(300);
   });
 
-  it('does not save a receipt that adds up to nothing', () => {
+  it('adds a receipt down to nothing with a discount line', () => {
     let s = withTitle(
       reviewFromScan(gbpDraft({ total_minor: null, tax_minor: 0 }), [], defaults()),
     );
-    const sum = evaluateReview(s, ctx()).computed ?? 0;
+    const sum = evaluateReview(s).computed ?? 0;
     s = newLine(s, 'discount');
     s = withLine(s, s.lines[s.lines.length - 1]?.key ?? '', { price: (sum / 100).toFixed(2) });
-    const e = evaluateReview(s, ctx());
+    const e = evaluateReview(s);
     expect(e.computed).toBe(0);
-    expect(e.ready).toBe(false);
   });
 
   it('lets a coupon take a line down to zero, but not below', () => {
     const s = withTitle(reviewFromScan(gbpDraft({ total_minor: null }), [], defaults()));
     const line = s.lines[1] as ReviewState['lines'][number];
-    const equal = evaluateReview(withLine(s, line.key, { coupon: line.price }), ctx());
-    expect(equal.lineIssues[line.key]).toBeUndefined();
-    expect(equal.ready).toBe(true);
+    const equal = evaluateReview(withLine(s, line.key, { coupon: line.price }));
+    expect(equal.draft).not.toBeNull();
     const over = withLine(s, line.key, { coupon: (Number(line.price) + 0.01).toFixed(2) });
-    expect(evaluateReview(over, ctx()).lineIssues[line.key]?.coupon).toBe(true);
+    expect(evaluateReview(over).input).toBeNull();
   });
 });
 

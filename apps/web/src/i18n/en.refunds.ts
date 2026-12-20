@@ -29,7 +29,6 @@ export const refunds = {
     failed: 'The refund was not saved. Try again.',
     errors: {
       amount: (left: string) => `Amount: enter a number above 0, at most ${left}.`,
-      date: 'Date: enter a valid date.',
       note: (max: number) => `Note: use ${max} characters or fewer.`,
     },
     notRefundable: 'Nothing is left to refund on this expense.',

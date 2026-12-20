@@ -17,7 +17,6 @@ import { reviewFromScan, type ReviewState } from '../src/features/scan/review';
 import { gbpDraft } from './scan-support';
 
 const ana = MemberId.parse(newId());
-const ctx = { groupMemberIds: [ana] };
 const defaults = { date: '2026-12-15', payerId: ana, currency: 'GBP' };
 const item = (name: string, line_minor: number) => ({
   name,
@@ -44,7 +43,7 @@ function scanned(device: ScanDraft, server: ScanDraft | null, checkItems: number
     source: 'device',
   };
   const review = compare === null ? base : attachRows(base, compare);
-  return { review, compare, form: scanDraftOf(review, ctx) };
+  return { review, compare, form: scanDraftOf(review) };
 }
 
 const named = (form: ScanHandOff, flags: Record<string, readonly LineFlag[]>) =>
