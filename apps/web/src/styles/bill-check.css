@@ -5,7 +5,7 @@
 
 .bill-check__was {
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .bill-check__actions {

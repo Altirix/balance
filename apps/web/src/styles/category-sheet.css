@@ -84,7 +84,7 @@
   padding-inline-start: 52px;
   border-top: 1px solid var(--color-border);
   font-size: var(--text-sm);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .cat-item--sub .cat-glyph {

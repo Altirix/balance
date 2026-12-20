@@ -343,7 +343,7 @@
   height: 30px;
   padding: var(--space-2) 0;
   text-align: start;
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 /* The member's avatar leads the name, as on the Balances rows. */

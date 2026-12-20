@@ -125,7 +125,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .item-places__chips .icon {

@@ -34,7 +34,7 @@
 
 .field--quiet > .field__label {
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .input {

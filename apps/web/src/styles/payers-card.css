@@ -43,7 +43,7 @@
 
 .payer-one__amount--none {
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .payer-one__error {

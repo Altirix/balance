@@ -60,7 +60,7 @@
 
 .date-sheet__grid th {
   padding-bottom: var(--space-0-5);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 /* Each in-range day is its own rounded tile with a hairline gap (board ExpensesDatePickerAfter). */

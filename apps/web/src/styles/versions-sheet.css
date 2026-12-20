@@ -27,13 +27,13 @@
   border-top: 0;
   color: var(--color-text-muted);
   font-size: var(--text-2xs);
-  font-weight: 400;
+  font-weight: var(--weight-text);
   text-transform: uppercase;
 }
 
 .versions-sheet__table tbody th {
   color: var(--color-text-muted);
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .versions-sheet__actions {

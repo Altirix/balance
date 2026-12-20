@@ -42,7 +42,7 @@
 }
 
 .add-split__sub {
-  font-weight: 400;
+  font-weight: var(--weight-text);
 }
 
 .add-split__row input {

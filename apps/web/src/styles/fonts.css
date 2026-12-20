@@ -1,7 +1,15 @@
 /* Self-hosted web fonts, served from the app's own origin (CSP font-src 'self'). The files and
    how they are made: src/assets/fonts (subset.sh, maple-features.txt, licences). Maple Mono v7.9
-   with the plainer forms in maple-features.txt frozen in (D48): upright 400, 500, 700 and
-   italic 400, 500, for emphasis. It is the only family the app uses. */
+   with the plainer forms in maple-features.txt frozen in (D48): upright 300 (plain text, D59),
+   400, 500, 700 and italic 400, 500, for emphasis. It is the only family the app uses. */
+@font-face {
+  font-family: 'Maple Mono';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('../assets/fonts/maple-mono-300.woff2') format('woff2');
+}
+
 @font-face {
   font-family: 'Maple Mono';
   font-style: normal;
