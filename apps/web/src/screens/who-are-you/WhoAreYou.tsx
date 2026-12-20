@@ -5,7 +5,8 @@ import type { GroupRow } from '../../db/store';
 import { formatShortDate } from '../../group/format';
 import { useGroupSession } from '../../group/session';
 import { ChevronLeftIcon, SearchIcon } from '../../components/icons';
-import { PersonAddTile, PersonRow } from '../../components/PersonRow';
+import { PersonRow } from '../../components/PersonRow';
+import { AddRow } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { FootPage } from '../../components/FootPage';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
@@ -144,35 +145,37 @@ function MemberPicker(props: { group: GroupRow; changing: boolean; current: stri
               {s.filterNone(query.trim())}
             </p>
           ) : null}
-          <ul className="person-list" aria-label={t.common.members}>
-            {shown.map((m) => (
-              <li key={m.id}>
-                <MemberRow
-                  member={m}
-                  since={formatShortDate(m.since, list.today)}
-                  current={m.id === current}
-                  locked={lockedForMe(links, m.id)}
-                  disabled={busy}
-                  onChoose={() => choose(m.id)}
-                />
-              </li>
-            ))}
-          </ul>
-          {adding !== null ? (
-            <AddMe
-              key="add"
-              groupId={group.group_id}
-              members={members}
-              initial={adding}
-              onCancel={() => setAdding(null)}
-              onAdded={done}
-            />
-          ) : (
-            <NotListedRow
-              typed={noMatch ? asName(query) : null}
-              onOpen={(name) => setAdding(name)}
-            />
-          )}
+          <div className="plain-list">
+            <ul aria-label={t.common.members}>
+              {shown.map((m) => (
+                <li key={m.id}>
+                  <MemberRow
+                    member={m}
+                    since={formatShortDate(m.since, list.today)}
+                    current={m.id === current}
+                    locked={lockedForMe(links, m.id)}
+                    disabled={busy}
+                    onChoose={() => choose(m.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+            {adding !== null ? (
+              <AddMe
+                key="add"
+                groupId={group.group_id}
+                members={members}
+                initial={adding}
+                onCancel={() => setAdding(null)}
+                onAdded={done}
+              />
+            ) : (
+              <NotListedRow
+                typed={noMatch ? asName(query) : null}
+                onOpen={(name) => setAdding(name)}
+              />
+            )}
+          </div>
           <FieldError>{choosing.problem}</FieldError>
         </>
       ) : null}
@@ -253,12 +256,10 @@ function MemberRow(props: {
 /** "I'm not listed", or with a search that found no one, "Add "Rui" to the group". */
 function NotListedRow({ typed, onOpen }: { typed: string | null; onOpen: (name: string) => void }) {
   return (
-    <PersonRow
-      add
-      lead={<PersonAddTile />}
-      name={typed === null ? s.notListed : s.addNamed(typed)}
+    <AddRow
+      label={typed === null ? s.notListed : s.addNamed(typed)}
       sub={typed === null ? s.notListedSub : s.addNamedSub}
-      label={typed === null ? s.notListedLabel : s.addNamedLabel(typed)}
+      name={typed === null ? s.notListedLabel : s.addNamedLabel(typed)}
       onClick={() => onOpen(typed ?? '')}
     />
   );
