@@ -46,6 +46,10 @@ export const security = {
     bannerAction: 'Enter PIN',
   },
   link: {
+    title: 'Group link',
+    scanTitle: 'Scan to join',
+    qrLabel: 'QR code of the group link',
+    getNew: 'Get a new link',
     rotateAbout:
       'Get a new link if the link reached someone who should not have it. The old link stops ' +
       'working at once on every device. Members must open the new link.',
