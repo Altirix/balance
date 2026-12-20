@@ -254,7 +254,7 @@ function NavRowsPart() {
               <IconFieldRow Icon={PencilIcon} label={<label htmlFor="parts-from">From</label>}>
                 <input
                   id="parts-from"
-                  className="export__date"
+                  className="more__row-input"
                   type="date"
                   defaultValue="2026-12-01"
                 />

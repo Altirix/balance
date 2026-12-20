@@ -604,6 +604,17 @@ li:not(:first-child) > .add-row {
   border-radius: 0;
 }
 
+/* A bare input as an icon row's value (FieldRow): the From and To days of Export's custom period
+   sit on the right like a value. */
+.more__row-input {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: right;
+}
+
 /* A whole-width button in a card frame: Delete item, Clear all (board ScanItemsSheet). */
 .card-button {
   display: flex;
