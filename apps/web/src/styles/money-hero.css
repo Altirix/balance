@@ -144,3 +144,35 @@
 .money-hero .money-field__input::placeholder {
   opacity: 0.5;
 }
+
+/* The amount box of Pay and a payment (components/form/AmountField.tsx, board Pay): the currency
+   symbol before the value, "edit" after it, in a field box. */
+.amount-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.amount-field__symbol {
+  position: absolute;
+  left: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  pointer-events: none;
+}
+.amount-field .amount-field__input {
+  padding-left: calc(var(--space-4) + 1.2em);
+  padding-right: calc(var(--space-4) + 2.5em);
+  min-height: 56px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.amount-field__edit {
+  position: absolute;
+  right: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
