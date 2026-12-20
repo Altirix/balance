@@ -849,7 +849,7 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.st
 
 ### `StatusPage`
 
-[components/StatusPage.tsx](../../apps/web/src/components/StatusPage.tsx). 2 files: screens/RecordPage.tsx, screens/settings.
+[components/StatusPage.tsx](../../apps/web/src/components/StatusPage.tsx). 2 files: screens/NotFound.tsx, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
