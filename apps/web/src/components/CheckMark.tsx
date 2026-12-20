@@ -20,13 +20,15 @@ function Mark({ state }: { state: CheckState }) {
 
 /**
  * The mark before a check's result or a warning: ✓ passed, ✗ failed, ⚠ a warning, • nothing to
- * check. It takes the colour of its line, which says the state in words for screen readers. With
- * `children` it lays out the whole line, so wrapped lines start under the text, not the mark.
+ * check. Alone it takes the colour of its line. With `children` it lays out the whole line in the
+ * state's colour (a warning orange, like failed red and passed green; in a notice, the notice's
+ * colour), and wrapped lines start under the text, not the mark. The words say the state for
+ * screen readers.
  */
 export function CheckMark({ state, children }: { state: CheckState; children?: ReactNode }) {
   if (children === undefined) return <Mark state={state} />;
   return (
-    <span className="check-line">
+    <span className="check-line" data-state={state}>
       <Mark state={state} />
       <span>{children}</span>
     </span>

@@ -21,12 +21,14 @@
   flex: none;
 }
 
-/* A warning's mark is amber; inside a notice every mark takes the notice's colour, while the
-   notice's text keeps the normal colour (forms.css: contrast must not depend on the tint). */
-.check-mark[data-state='warn'] {
+/* A warning is orange, like a failed check red and a passed one green (person, 20 Dec): its mark
+   alone, or its whole line. Inside a notice the line takes the notice's colour. */
+.check-mark[data-state='warn'],
+.check-line[data-state='warn'] {
   color: var(--color-warning);
 }
 
+.notice .check-line,
 .notice .check-mark {
   color: var(--notice-color, currentcolor);
 }
