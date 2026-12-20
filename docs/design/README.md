@@ -392,8 +392,8 @@ Route `/group/scan`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>13.2%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>13.1%<br>accepted 16%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanReceipt.png" width="320" alt="Board ScanReceipt"></td><td><img src="app/light/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, light"></td><td>13.2%<br>accepted 19%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanReceiptDark.png" width="320" alt="Board ScanReceiptDark"></td><td><img src="app/dark/mobile/scan-receipt.webp" width="320" alt="App, scan-receipt, dark"></td><td>13.1%<br>accepted 19%:<br><em>Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, muted sub lines, card at the page's 24px inset.</em></td></tr>
 </table>
 
 ### scan-scanned
@@ -402,8 +402,8 @@ Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croiss
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>0.2%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>0.1%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### scan-scanned-clear
@@ -532,7 +532,7 @@ Route `/group/scan` · All N members… opened: everyone who did not have the it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>4.2%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>4.2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="320" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, dark"></td><td>4.4%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
 </table>
 
@@ -1022,8 +1022,8 @@ Route `/activity` · a desktop window: a deleted expense shown read-only in the 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%<br>accepted 6%:<br><em>Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%</td></tr>
 </table>
 
 ## Summary
@@ -1158,8 +1158,8 @@ Route `/expenses/:expenseId` · two saved photos before the + tile
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>2.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>2.7%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>2.1%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>2.7%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
 </table>
 
 ### expense-detail-files
@@ -1168,8 +1168,8 @@ Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PD
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.9%<br>accepted 5%:<br><em>The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3).</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3.1%<br>accepted 9%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.9%<br>accepted 11%:<br><em>The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3).</em></td></tr>
 </table>
 
 ### expense-photos-pdf
@@ -1178,8 +1178,8 @@ Route `/expenses/:expenseId` · the Photos sheet on a bill PDF: Page 1 of 3, Dow
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>3.8%<br>accepted 6%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>5.5%<br>accepted 7%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensePhotosPdf.png" width="320" alt="Board ExpensePhotosPdf"></td><td><img src="app/light/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, light"></td><td>3.8%<br>accepted 22%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensePhotosPdfDark.png" width="320" alt="Board ExpensePhotosPdfDark"></td><td><img src="app/dark/mobile/expense-photos-pdf.webp" width="320" alt="App, expense-photos-pdf, dark"></td><td>5.5%<br>accepted 52%:<br><em>The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page.</em></td></tr>
 </table>
 
 ### expense-photos-zoom
@@ -1218,8 +1218,8 @@ Route `/expenses/:expenseId` · a run that counts an estimate
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="320" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, light"></td><td>8.6%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.7%<br>accepted 9%:<br><em>Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="320" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, light"></td><td>8.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.7%</td></tr>
 </table>
 
 ## Member
