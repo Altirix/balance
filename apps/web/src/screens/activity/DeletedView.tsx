@@ -16,10 +16,10 @@ import {
 } from '../../features/activity';
 import { keyedLines } from '../../features/activity/lines';
 import type { PreparedRollback } from '../../features/activity/rollback';
-import { formatWithBase } from '../../features/currency/format';
-import { memberName } from '../../features/expenses/members';
-import { payerNamesOf } from '../../features/expenses/view';
-import { navigateUp } from '../../features/navigation/up';
+import { formatWithBase } from '../../components/money';
+import { memberName } from '../../features/expenses/data';
+import { payerNamesOf } from '../../features/expenses/list';
+import { navigateUp } from '../../app/up';
 import { t } from '../../i18n';
 import { Fields, Hero, Rows } from '../expenses/detail-parts';
 import { RollbackDialog } from './UndoDialog';

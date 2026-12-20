@@ -5,7 +5,7 @@ import { Card, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { FieldRow } from '../../components/FieldRow';
 import { TrashIcon } from '../../components/icons';
-import { useGroupState } from '../../features/expenses/state';
+import { useGroupState } from '../../features/expenses/data';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { deleteGroup, type DeleteOutcome } from '../../features/retention/planned-date';
 import { useUnsentCount } from '../../features/security';

@@ -5,20 +5,20 @@ import { useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { ActionRow, OpenRow, Rows } from '../../components/Card';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
+import { AmountField } from '../../components/form/AmountField';
 import {
-  AmountField,
   amountError,
   usePaymentForm,
   type PaymentForm,
-} from '../../components/form/payment-form';
+} from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { HandleLabel } from '../../components/HandleLabel';
 import { CopyIcon, Icon, type IconProps } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
-import { amountToInputText, formatAmount, formatWithBase } from '../../features/currency/format';
-import { navigateUp } from '../../features/navigation/up';
+import { amountToInputText, formatAmount, formatWithBase } from '../../components/money';
+import { navigateUp } from '../../app/up';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { handleKey, shownValue } from '../../features/settlements/handle-text';
 import { payTarget, readAmount } from '../../features/settlements/model';

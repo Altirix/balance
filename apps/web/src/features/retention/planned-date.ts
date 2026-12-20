@@ -2,7 +2,7 @@ import { ApiError, getGroup, groupAuth, postToGroup, type GroupAuth } from '../.
 import { getDb, type BalanceDb } from '../../db/store';
 import { forgetDeletedGroup } from '../../group/deleted';
 import { createStore } from '../../state/store';
-import { useAsyncEffect } from '../layout/task';
+import { useAsyncEffect } from '../../components/useTask';
 
 // A deleted group on this device (D27, O3, T7), for the Settings screens.
 export {

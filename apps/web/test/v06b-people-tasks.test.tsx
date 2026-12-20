@@ -1,7 +1,7 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccount } from '../src/features/account/account';
-import { useAsyncEffect, useTask } from '../src/features/layout/task';
+import { useAsyncEffect, useTask } from '../src/components/useTask';
 import { ScanCode } from '../src/screens/account/Codes';
 
 const startRegistration = vi.fn(async () => ({ id: 'credential' }));

@@ -1,7 +1,7 @@
 import { deriveReceiptShares } from '@balance/core';
 import { MemberId, newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildExpensePayload, evaluateExpense } from '../src/features/expenses/expense-draft';
+import { buildExpensePayload, evaluateExpense } from '../src/features/expenses/form';
 import { scanDraftOf } from '../src/features/scan/hand-off';
 import { reviewFromScan } from '../src/features/scan/review';
 import { gbpDraft } from './scan-support';

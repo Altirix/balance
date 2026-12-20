@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type ItemLineDraft,
   itemNumbers,
   withDiscount,
   withEach,
   withQuantity,
   withTotal,
-} from '../src/features/expenses/item-numbers';
-import type { ItemLineDraft } from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 
 const line = (patch: Partial<ItemLineDraft> = {}): ItemLineDraft => ({
   id: 'i1',

@@ -20,7 +20,7 @@ import {
 } from '../src/features/expenses/query';
 import { lex } from '../src/features/expenses/query/parse';
 import { parseDateRange, parseDateValue } from '../src/features/expenses/query/values';
-import type { ExpenseRow, PaymentRow } from '../src/features/expenses/view';
+import type { ExpenseRow, PaymentRow } from '../src/features/expenses/list';
 
 /** A Sunday. */
 const TODAY = '2026-12-13';

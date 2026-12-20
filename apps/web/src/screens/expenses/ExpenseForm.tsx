@@ -1,25 +1,29 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react';
 import type { ExpenseRecord } from '@balance/core';
 import { Navigate, useLocation, useNavigate, useParams } from '../../app/router';
-import type { ExpenseDraft } from '../../features/expenses/expense-draft';
 import {
   changeDraftDate,
   changeDraftSplit,
   changeFormCurrency,
   chooseDraftPreset,
   discardFormPhotos,
+  type DraftRules,
+  type ExpenseDraft,
   itemsDone,
   patchDraft,
   saveExpenseForm,
   saveFailureOf,
   startForm,
   withItems,
-  type DraftRules,
-} from '../../features/expenses/form-draft';
-import { memberTones, membersForSplit } from '../../features/expenses/members';
-import type { SplitDraft } from '../../features/expenses/split-draft';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
-import { navigateUp } from '../../features/navigation/up';
+} from '../../features/expenses/form';
+import {
+  type ExpenseScreenContext,
+  membersForSplit,
+  memberTones,
+  useExpenseScreenContext,
+} from '../../features/expenses/data';
+import type { SplitDraft } from '../../features/expenses/split';
+import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { ExpenseFormPage } from './ExpenseFormPage';

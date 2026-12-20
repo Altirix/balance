@@ -1,16 +1,9 @@
 import { useId, useState } from 'react';
 import { useModal } from '../useModal';
 import { BottomSheet } from '../BottomSheet';
-import { addDays } from '../../features/expenses/query/values';
-import { movedMonth } from '../../features/expenses/query';
 import type { ProjectionState } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
-import {
-  daysAgo,
-  expenseDates,
-  isPickableDay,
-  lastUsedDay,
-} from '../../features/expenses/date-chips';
+import { addDays, daysAgo, expenseDates, isPickableDay, lastUsedDay, movedMonth } from './days';
 import { t } from '../../i18n';
 import '../../styles/filter-sheet.css';
 import '../../styles/date-sheet.css';

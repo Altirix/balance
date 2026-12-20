@@ -3,8 +3,8 @@ import { Notice } from '../../components/Notice';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount, formatDeduction } from '../../features/expenses/format';
-import { memberName } from '../../features/expenses/members';
+import { formatAmount } from '../../components/money';
+import { memberName } from '../../features/expenses/data';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
@@ -68,7 +68,7 @@ export function ReceiptSummary(props: {
               <span className="field__hint card__sub" data-testid="receipt-line-tax">
                 {[
                   line.taxCode === null ? null : d.taxCode(line.taxCode, line.rate),
-                  line.coupon > 0 ? d.coupon(formatDeduction(line.coupon, currency)) : null,
+                  line.coupon > 0 ? d.coupon(`-${formatAmount(line.coupon, currency)}`) : null,
                 ]
                   .filter((x): x is string => x !== null)
                   .join(', ')}

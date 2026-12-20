@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  newItemLine,
-  type ItemLineDraft,
-  type ItemsDraft,
-} from '../src/features/expenses/split-draft';
+import { newItemLine, type ItemLineDraft, type ItemsDraft } from '../src/features/expenses/split';
 import {
   combineSameItems,
   combineWith,

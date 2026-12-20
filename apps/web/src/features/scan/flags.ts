@@ -1,8 +1,7 @@
 import type { CompareRow } from '@balance/receipt-reader';
 import { newId, type ScanDraft, type ScanWarning } from '@balance/schema';
-import { amountToInputText } from '../expenses/format';
-import { parseAmountText } from '../expenses/money-input';
-import type { ItemLineDraft, ItemsDraft } from '../expenses/split-draft';
+import { amountToInputText } from '../../components/money';
+import { type ItemLineDraft, type ItemsDraft, parseAmountText } from '../expenses/split';
 import { partsOf } from './combine';
 import type { CompareSession } from './compare';
 import { copyRuns, type DuplicateGroup } from './duplicates';

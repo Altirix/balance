@@ -3,7 +3,7 @@ import { Notice } from '../../components/Notice';
 import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
 import { isGroupPinFormat } from '@balance/schema';
-import { useAsyncEffect, useTask } from '../../features/layout/task';
+import { useAsyncEffect, useTask } from '../../components/useTask';
 import {
   refreshPinState,
   removePin,

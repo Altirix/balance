@@ -5,7 +5,7 @@ import { newGroupToken } from '../../group/link';
 import { t } from '../../i18n';
 import { createStore } from '../../state/store';
 import { syncInputs } from '../../state/sync-status';
-import { useAsyncEffect } from '../layout/task';
+import { useAsyncEffect } from '../../components/useTask';
 import { buildClaimLink } from './pending';
 import { signedIn } from './session';
 

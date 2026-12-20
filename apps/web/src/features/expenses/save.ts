@@ -1,9 +1,8 @@
 import { ClientEvent } from '@balance/schema';
 import { groupAuth, pushEvents } from '../../api/client';
-import { getDb, type BalanceDb } from '../../db/store';
+import { getDb, isStorageFull, StorageFullError, type BalanceDb } from '../../db/store';
 import { appendToOutbox } from '../../sync/outbox';
 import { setPendingCount, setStorageFull, syncInputs } from '../../state/sync-status';
-import { isStorageFull, StorageFullError } from '../../db/store';
 
 /**
  * Write one client event to the outbox (state `pending`) and update the sync pill count.

@@ -1,28 +1,26 @@
 import { computeBalances, splitAmongPayers, validateExpenseInvariants } from '@balance/core';
 import { ClientEvent, MemberId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addExpense } from '../src/features/expenses/actions';
+import { addExpense } from '../src/features/expenses/data';
 import {
-  ExpenseDraftError,
+  addPayer,
   buildExpensePayload,
   draftFromExpense,
   evaluateExpense,
-  newExpenseDraft,
-  type ExpenseDraft,
-} from '../src/features/expenses/expense-draft';
-import {
-  addPayer,
   evaluatePayers,
+  type ExpenseDraft,
+  ExpenseDraftError,
   leadPayer,
+  newExpenseDraft,
   newPayersDraft,
   payerIdsOf,
+  type PayersDraft,
   pinnedOf,
   removePayer,
   replacePayer,
   setPayerAmount,
   startSeveral,
-  type PayersDraft,
-} from '../src/features/expenses/payers-draft';
+} from '../src/features/expenses/form';
 import { loadState } from '../src/group/local';
 import { resetAll } from './helpers';
 import { outboxEvents, seedWithDan } from './expenses-support';

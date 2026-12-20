@@ -9,9 +9,9 @@ import {
   buildExpensePayload,
   draftFromExpense,
   type ExpenseDraft,
-} from '../src/features/expenses/expense-draft';
-import { updateExpense } from '../src/features/expenses/actions';
-import { evaluateSplit, draftFromSplit } from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/form';
+import { updateExpense } from '../src/features/expenses/data';
+import { evaluateSplit, draftFromSplit } from '../src/features/expenses/split';
 import { receiptLines, type ItemInputs } from '../src/features/receipt-assign/model';
 import { lineCouponText, lineTaxText } from '../src/features/receipt-assign/line-text';
 import { loadState } from '../src/group/local';

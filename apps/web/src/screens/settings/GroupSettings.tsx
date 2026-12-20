@@ -20,7 +20,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { SheetAsPage } from '../../components/SheetAsPage';
 import { useIsDemoGroup } from '../../features/demo';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { useAccountsAvailable } from '../../features/instance';
 import { useWide } from '../../features/layout/wide';

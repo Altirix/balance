@@ -1,6 +1,5 @@
 import { findRepeatedRuns, type RepeatLine } from '@balance/core';
-import { parseAmountText } from '../expenses/money-input';
-import type { ItemLineDraft } from '../expenses/split-draft';
+import { type ItemLineDraft, parseAmountText } from '../expenses/split';
 import { partsOf, withParts } from './combine';
 import type { ScanHandOff } from './hand-off';
 import type { ReviewState } from './review';

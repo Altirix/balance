@@ -4,10 +4,11 @@ import type { FetchRates, RatesRange } from '../../src/api/client';
 import { BalanceDb } from '../../src/db/store';
 import {
   buildExpensePayload,
-  newExpenseDraft,
+  chooseDraftRate,
   type ExpenseContext,
-} from '../../src/features/expenses/expense-draft';
-import { chooseDraftRate, type ReadyRate } from '../../src/features/expenses/rate-draft';
+  newExpenseDraft,
+  type ReadyRate,
+} from '../../src/features/expenses/form';
 import { addDays, loadRateTable, mergeRanges, pruneRates, storeRates } from '../../src/fx/cache';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';

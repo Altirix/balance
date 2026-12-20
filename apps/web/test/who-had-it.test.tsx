@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import type { PresetRecord } from '@balance/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  type ItemLineDraft,
   presetOnLine,
   withCount,
   withPeople,
   withPreset,
-} from '../src/features/expenses/item-people';
-import type { ItemLineDraft } from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
 import { resetAll } from './helpers';
 import { chooseFor, itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';

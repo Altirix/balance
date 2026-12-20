@@ -6,19 +6,19 @@ import {
   type ProjectionState,
   type SettlementRecord,
 } from '@balance/core';
-import { COMMON_CURRENCIES, CURRENCIES } from '@balance/schema';
-import { ClientEvent, newId } from '@balance/schema';
+import { ClientEvent, COMMON_CURRENCIES, CURRENCIES, newId } from '@balance/schema';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { diffLines, createdLines } from '../src/features/activity/lines';
 import {
   amountToInputText,
+  COMMON_CHOICES,
   currencyName,
   currencyPrefix,
   formatAmount,
   formatWithBase,
-} from '../src/features/currency/format';
+  searchCurrencies,
+} from '../src/components/money';
 import { loadLastCurrency, saveLastCurrency } from '../src/features/currency/last';
-import { COMMON_CHOICES, searchCurrencies } from '../src/features/currency/list';
 import {
   baseTotalOf,
   rateErrorMessage,
@@ -26,9 +26,13 @@ import {
   invertedRateText,
   shortRate,
   rateTextForCore,
-} from '../src/features/currency/rate-text';
-import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/expense-draft';
-import { chooseDraftRate, type ReadyRate } from '../src/features/expenses/rate-draft';
+} from '../src/components/rate-text';
+import {
+  buildExpensePayload,
+  chooseDraftRate,
+  newExpenseDraft,
+  type ReadyRate,
+} from '../src/features/expenses/form';
 import { settlementEvent } from '../src/features/settlements/actions';
 import { en } from '../src/i18n/en';
 

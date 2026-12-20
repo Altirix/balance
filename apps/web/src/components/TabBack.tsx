@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from '../app/router';
-import { previousPath } from '../features/navigation/up';
+import { previousPath } from '../app/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon } from './icons';
 

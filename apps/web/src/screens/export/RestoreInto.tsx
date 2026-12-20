@@ -19,7 +19,7 @@ import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import {
   EXPORT_PATH,
   RestoreIntoGroup,

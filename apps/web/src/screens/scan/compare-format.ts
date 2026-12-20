@@ -1,6 +1,6 @@
 import type { CompareTotalsField } from '@balance/receipt-reader';
 import type { ScanDraft } from '@balance/schema';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 
 /** One part of the totals block of a draft as text, for the side by side of the totals. */

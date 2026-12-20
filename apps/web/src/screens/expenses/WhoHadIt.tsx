@@ -6,20 +6,19 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
 import {
   countOf,
+  type ItemLineDraft,
   presetOnLine,
   toggleAssignee,
   withCount,
   withoutPerson,
   withPeople,
   withPreset,
-} from '../../features/expenses/item-people';
-import type { MemberOption } from '../../features/expenses/members';
-import type { ItemLineDraft } from '../../features/expenses/split-draft';
+} from '../../features/expenses/split';
+import type { MemberOption } from '../../features/expenses/data';
 import { presetLine } from '../../features/presets';
 import { t } from '../../i18n';
 import PresetMenu from '../presets/PresetMenu';
-import { AddChips } from '../../components/form/AddChips';
-import { personChips } from '../../features/expenses/split-people';
+import { AddChips, personChips } from '../../components/form/AddChips';
 import { CountStepper } from './ItemSheet';
 import { DropdownPanel } from '../../components/Dropdown';
 

@@ -1,6 +1,6 @@
 import { MemberId, newId, type ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import type { ItemLineDraft } from '../src/features/expenses/split-draft';
+import type { ItemLineDraft } from '../src/features/expenses/split';
 import { scanFlags } from '../src/features/scan/flags';
 import { scanDraftOf, type ScanHandOff } from '../src/features/scan/hand-off';
 import { reviewFromScan } from '../src/features/scan/review';

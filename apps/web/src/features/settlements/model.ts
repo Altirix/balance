@@ -11,7 +11,8 @@ import {
   type SimplifyMethod,
   type Transfer,
 } from '@balance/core';
-import { parseAmountText, cleanAmountText } from '../expenses/money-input';
+import { cleanAmountText } from '../../components/money';
+import { parseAmountText } from '../expenses/split';
 
 // What the balances, member, settle up and pay screens show. Money maths stays in core; this
 // file only arranges its results.

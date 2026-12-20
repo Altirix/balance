@@ -1,6 +1,6 @@
 import type { ProjectionState } from '@balance/core';
 import { memberTones } from '../../group/local';
-import { selectableMembers, type MemberOption } from '../expenses/members';
+import { selectableMembers, type MemberOption } from '../expenses/data';
 
 /** The members a charge of the scanned receipt can go to, and the avatar tone of each. */
 export interface ScanPeople {

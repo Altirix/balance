@@ -17,7 +17,8 @@ import {
 } from '@balance/schema';
 import { ActionRow, AddRow, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { Field } from '../../components/Field';
+import { FieldBlock } from '../../components/FieldBlock';
+import { SheetActions } from '../../components/SheetActions';
 import { UsersIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { PageHeader } from '../../components/PageHeader';
@@ -27,12 +28,12 @@ import {
   useMemberLinks,
   type SecurityLogEntry,
 } from '../../features/account/links';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { focusOnMount } from '../../features/layout/focus';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import { useAccountsAvailable } from '../../features/instance';
-import { useTask } from '../../features/layout/task';
-import { notSaved, useSubmit } from '../../features/layout/submit';
+import { useTask } from '../../components/useTask';
+import { notSaved, useSubmit } from '../../components/useSubmit';
 import {
   addMember,
   changePeriods,
@@ -223,7 +224,7 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
   return (
     <>
       {filtering ? (
-        <Field id="member-filter" label={t.common.findAMember}>
+        <FieldBlock id="member-filter" label={t.common.findAMember}>
           {(aria) => (
             <input
               id="member-filter"
@@ -236,7 +237,7 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
               {...aria}
             />
           )}
-        </Field>
+        </FieldBlock>
       ) : null}
       <div className="split-card">
         <Rows label={m.listLabel}>
@@ -346,12 +347,17 @@ function AddMemberForm({
       aria-labelledby="add-member-title"
     >
       <h2 id="add-member-title">{t.common.addAMember}</h2>
-      <Field
+      <FieldBlock
         id="member-name"
         label={t.common.name}
         hint={m.add.nameHint}
         error={nameError}
         ask={{ value: name, text: t.common.ask.name }}
+        notice={
+          check.lookAlike === null
+            ? null
+            : { id: 'member-name-lookalike', text: m.add.lookAlike(check.lookAlike) }
+        }
       >
         {(aria) => (
           <input
@@ -365,20 +371,10 @@ function AddMemberForm({
               onDraft({ ...draft, name: stripForbiddenChars(e.target.value, false) })
             }
             {...aria}
-            aria-describedby={
-              [aria['aria-describedby'], check.lookAlike === null ? null : 'member-name-lookalike']
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
           />
         )}
-      </Field>
-      {check.lookAlike === null ? null : (
-        <Notice tone="warning" id="member-name-lookalike" role="status">
-          {m.add.lookAlike(check.lookAlike)}
-        </Notice>
-      )}
-      <Field id="member-move-in" label={t.common.moveInDate} error={dateError}>
+      </FieldBlock>
+      <FieldBlock id="member-move-in" label={t.common.moveInDate} error={dateError}>
         {(aria) => (
           <input
             ref={dateRef}
@@ -392,19 +388,18 @@ function AddMemberForm({
             {...aria}
           />
         )}
-      </Field>
+      </FieldBlock>
       <FieldError>{atLimit && m.add.errorLimit(MAX_MEMBERS_PER_GROUP)}</FieldError>
       <Notice tone="error" role="alert">
         {adding.problem && m.add.errorFailed}
       </Notice>
-      <div className="button-row">
-        <button type="submit" className="button" disabled={adding.busy || atLimit}>
-          {adding.busy ? t.common.saving : m.add.submit}
-        </button>
-        <button type="button" className="button button--secondary" onClick={onClose}>
-          {t.common.cancel}
-        </button>
-      </div>
+      <SheetActions
+        primary={{
+          label: adding.busy ? t.common.saving : m.add.submit,
+          disabled: adding.busy || atLimit,
+        }}
+        secondary={{ label: t.common.cancel, onClick: onClose }}
+      />
     </form>
   );
 }
@@ -520,14 +515,10 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
       <Notice tone="error" role="alert">
         {saving.problem}
       </Notice>
-      <div className="button-row">
-        <button type="button" className="button" disabled={busy} onClick={save}>
-          {busy ? t.common.saving : i.confirm}
-        </button>
-        <button type="button" className="button button--secondary" disabled={busy} onClick={onBack}>
-          {t.common.goBack}
-        </button>
-      </div>
+      <SheetActions
+        primary={{ label: busy ? t.common.saving : i.confirm, disabled: busy, onClick: save }}
+        secondary={{ label: t.common.goBack, disabled: busy, onClick: onBack }}
+      />
     </section>
   );
 }

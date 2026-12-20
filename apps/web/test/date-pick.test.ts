@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { daysAgo, lastUsedDay } from '../src/features/expenses/date-chips';
+import { daysAgo, lastUsedDay, monthWeeks, movedMonth } from '../src/components/form/days';
 import {
   dateOperatorOf,
   isHalf,
   isInside,
-  monthWeeks,
-  movedMonth,
   pickOfPreset,
   presetsOf,
   rangeOutside,

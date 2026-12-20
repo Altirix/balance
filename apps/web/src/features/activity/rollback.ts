@@ -22,9 +22,8 @@ import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { queueEvent, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { formatAmount } from '../expenses/format';
-import { memberName } from '../expenses/members';
-import { formatSigned } from '../currency/format';
+import { formatAmount, formatSigned } from '../../components/money';
+import { memberName } from '../expenses/data';
 import type { RemovableType } from './types';
 import {
   STATUS_FLAGS,

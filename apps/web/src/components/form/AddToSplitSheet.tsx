@@ -3,8 +3,8 @@ import { SearchIcon } from '../icons';
 import { MemberAvatar } from '../MemberAvatar';
 import { useModal } from '../useModal';
 import { BottomSheet } from '../BottomSheet';
-import { membersMatching } from '../../features/expenses/members';
-import type { PersonChip } from '../../features/expenses/split-people';
+import { normalizeLabel } from '@balance/schema';
+import type { PersonChip } from './AddChips';
 import { t } from '../../i18n';
 import '../../styles/category-sheet.css';
 import '../../styles/add-split.css';
@@ -126,4 +126,19 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
       </div>
     </BottomSheet>
   );
+}
+
+const searchKey = (name: string) =>
+  normalizeLabel(name).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+
+/** The members whose name holds the search, case and accents ignored; all while it is empty. */
+export function membersMatching<M extends { name: string }>(
+  members: readonly M[],
+  query: string,
+): { searching: boolean; shown: M[] } {
+  const needle = searchKey(query.trim());
+  return {
+    searching: needle !== '',
+    shown: members.filter((m) => needle === '' || searchKey(m.name).includes(needle)),
+  };
 }

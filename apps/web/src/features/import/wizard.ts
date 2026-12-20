@@ -5,8 +5,8 @@ import type {
   RepeatAmountMode,
   RepeatChoice,
 } from '@balance/core';
-import { rateTextForCore } from '../currency/rate-text';
-import { chooseDraftRate } from '../expenses/rate-draft';
+import { rateTextForCore } from '../../components/rate-text';
+import { chooseDraftRate } from '../expenses/form';
 import { sourceFor, type ImportFile, type PlanInput, type SourceId } from './source';
 
 /** Steps of the wizard before the import starts. Import and done are phases of the screen. */

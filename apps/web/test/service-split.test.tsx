@@ -2,19 +2,17 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { newId, type ServiceSplit } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/expense-draft';
+import { buildExpensePayload, draftFromExpense } from '../src/features/expenses/form';
 import {
   chooseServiceMode,
-  hasServiceCharge,
-  restoreServiceSplit,
-  serviceSplitProblem,
-} from '../src/features/expenses/service-split';
-import {
   evaluateSplit,
+  hasServiceCharge,
   newItemLine,
   newSplitDraft,
+  restoreServiceSplit,
+  serviceSplitProblem,
   type SplitDraft,
-} from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';

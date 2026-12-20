@@ -16,9 +16,9 @@ import {
   type RunPlan,
 } from '../../features/bill-check/plan';
 import { saveBillCheck } from '../../features/bill-check/save';
-import { formatAmount } from '../../features/expenses/format';
-import { useExpenseScreenContext } from '../../features/expenses/state';
-import { navigateUp } from '../../features/navigation/up';
+import { formatAmount } from '../../components/money';
+import { useExpenseScreenContext } from '../../features/expenses/data';
+import { navigateUp } from '../../app/up';
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';

@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react';
 import type { ProjectionState } from '@balance/core';
 import type { SplitMethod } from '@balance/schema';
-import { memberName } from '../../features/expenses/members';
-import { draftFromSplit } from '../../features/expenses/split-draft';
+import { memberName } from '../../features/expenses/data';
+import { draftFromSplit, splitPanel } from '../../features/expenses/split';
 import { livePresets, presetLine } from '../../features/presets';
 import {
   billPeople,
@@ -49,10 +49,13 @@ export function BillSplit({ draft, evaluation, state, error, onChange }: BillSpl
 
   return (
     <SplitPanel
-      split={draft.split}
+      {...splitPanel(
+        draft.split,
+        members,
+        { total: evaluation.total, currency: draft.currency },
+        (split) => onChange({ split, presetId: null }),
+      )}
       evaluation={evaluation.split}
-      total={evaluation.total}
-      currency={draft.currency}
       members={members}
       addable={members.filter((m) => !draft.split.included.includes(m.id))}
       counts={NO_COUNTS}
@@ -85,7 +88,6 @@ export function BillSplit({ draft, evaluation, state, error, onChange }: BillSpl
         )
       }
       error={error}
-      onChange={(split) => onChange({ split, presetId: null })}
     />
   );
 }

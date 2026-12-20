@@ -1,14 +1,18 @@
 import { computeShares } from '@balance/core';
 import { categoryById, ClientEvent, newId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addExpense, deleteExpense, updateExpense } from '../src/features/expenses/actions';
+import {
+  addExpense,
+  defaultParticipantIds,
+  deleteExpense,
+  updateExpense,
+} from '../src/features/expenses/data';
 import {
   buildExpensePayload,
   evaluateExpense,
   newExpenseDraft,
   type ExpenseDraft,
-} from '../src/features/expenses/expense-draft';
-import { defaultParticipantIds } from '../src/features/expenses/members';
+} from '../src/features/expenses/form';
 import {
   draftFromSplit,
   evaluateSplit,
@@ -16,7 +20,7 @@ import {
   selectMethod,
   toggleIncluded,
   type SplitDraft,
-} from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 import { loadState } from '../src/group/local';
 import { getSyncStatus } from '../src/state/sync-status';
 import { resetAll } from './helpers';

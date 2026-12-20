@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { encode } from 'uqr';
 import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
@@ -10,32 +10,11 @@ import {
   type DeviceClaim,
   type OfferedCode,
 } from '../../features/account/account';
-import { useAsyncEffect, useTask } from '../../features/layout/task';
+import { useAsyncEffect, useTask } from '../../components/useTask';
 import { t } from '../../i18n';
 import { problemText, useCopy } from './parts';
+import { CodeCard } from '../../components/CodeCard';
 import { Notice } from '../../components/Notice';
-
-/** The digits both devices show once a device code is approved (Fable review, A3). */
-function DeviceCheckCard({
-  title,
-  check,
-  children,
-}: {
-  title: string;
-  check: string;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <Card id="check-title" title={title} className="account-code split-card--roomy-top">
-        <p className="account-code__code" translate="no">
-          {check}
-        </p>
-      </Card>
-      <div className="account__foot">{children}</div>
-    </>
-  );
-}
 
 /**
  * A new code on open and on each `newCode`. A device code then waits for its approval, and its
@@ -107,7 +86,9 @@ export function ShowCode(props: {
         <Notice tone="error" role="alert">
           {problem}
         </Notice>
-        <DeviceCheckCard title={c.heading} check={claim.check}>
+        {/* The digits both devices show once a device code is approved (Fable review, A3). */}
+        <CodeCard id="check-title" title={c.heading} code={claim.check} />
+        <div className="account__foot">
           <button type="button" className="button" disabled={busy} onClick={() => answer(true)}>
             {c.same}
           </button>
@@ -119,7 +100,7 @@ export function ShowCode(props: {
           >
             {c.differ}
           </button>
-        </DeviceCheckCard>
+        </div>
       </>
     );
   }
@@ -131,11 +112,12 @@ export function ShowCode(props: {
       </Notice>
       <Notice tone="info">{note}</Notice>
       {offered === null ? null : (
-        <Card id="code-title" title={title} className="account-code split-card--roomy-top">
-          {left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
-          <p className="account-code__code" translate="no">
-            {formatSignInCode(offered.code)}
-          </p>
+        <CodeCard
+          id="code-title"
+          title={title}
+          code={formatSignInCode(offered.code)}
+          before={left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
+        >
           <p role="status" className="field__hint">
             {left > 0
               ? d.left(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`)
@@ -166,7 +148,7 @@ export function ShowCode(props: {
               </li>
             )}
           </Rows>
-        </Card>
+        </CodeCard>
       )}
       <p className="field__hint">{hint}</p>
       <div className="account__foot">
@@ -402,11 +384,14 @@ export function ApproveDevice(props: { code: string; onDone: (message: string | 
 
   if (check !== null) {
     return (
-      <DeviceCheckCard title={t.account.check.approved} check={check}>
-        <button type="button" className="button" onClick={() => onDone(a.done(label ?? ''))}>
-          {t.common.done}
-        </button>
-      </DeviceCheckCard>
+      <>
+        <CodeCard id="check-title" title={t.account.check.approved} code={check} />
+        <div className="account__foot">
+          <button type="button" className="button" onClick={() => onDone(a.done(label ?? ''))}>
+            {t.common.done}
+          </button>
+        </div>
+      </>
     );
   }
 

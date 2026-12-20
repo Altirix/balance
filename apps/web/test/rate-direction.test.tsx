@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flipRateDirection, useRateDirection } from '../src/features/currency/rate-direction';
-import { invertedRateText, ratePair, shortRate } from '../src/features/currency/rate-text';
+import { flipRateDirection, useRateDirection } from '../src/components/rate-direction';
+import { invertedRateText, ratePair, shortRate } from '../src/components/rate-text';
 
 const RATE = { status: 'ready', rate: '0.8', source: 'provider', rateDate: null } as const;
 

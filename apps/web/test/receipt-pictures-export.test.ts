@@ -1,8 +1,8 @@
 import { newId, type ReceiptPicture } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
-import { draftFromExpense, buildExpensePayload } from '../src/features/expenses/expense-draft';
-import { evaluateSplit } from '../src/features/expenses/split-draft';
+import { draftFromExpense, buildExpensePayload } from '../src/features/expenses/form';
+import { evaluateSplit } from '../src/features/expenses/split';
 import {
   buildExportFile,
   buildExpensesCsv,

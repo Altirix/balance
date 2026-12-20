@@ -6,18 +6,33 @@ import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { ScanIcon } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
-import { absentOn } from '../../components/form/absent';
+import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
 import { MoneyField } from '../../components/form/fields';
 import { PayersCard } from '../../components/form/PayersCard';
-import { splitFooter, type SplitFooter } from '../../components/form/split-card-model';
+import {
+  absentOn,
+  addableMembers,
+  splitCounts,
+  type SplitDraft,
+  splitFooter,
+  type SplitFooter,
+  splitPanel,
+} from '../../features/expenses/split';
+import { useCategoryGroups } from '../../features/categories';
 import { isSuggestedCategory } from '../../features/categories/history';
-import { currencySymbol } from '../../features/currency/format';
+import { currencySymbol, formatAmount } from '../../components/money';
 import type { PresetSplit } from '@balance/schema';
 import { SplitPanel } from '../../components/form/SplitPanel';
-import type { ExpenseDraft } from '../../features/expenses/expense-draft';
-import { addableMembers, splitCounts } from '../../features/expenses/split-people';
+import {
+  type ExpenseDraft,
+  type ExpenseForm as Form,
+  parkForm,
+  payerIdsOf,
+  payersCard,
+  type SaveFailure,
+} from '../../features/expenses/form';
 import {
   createPreset,
   presetIssueMessage,
@@ -28,16 +43,12 @@ import {
 } from '../../features/presets';
 import { PresetNotes } from '../presets/PresetNotes';
 import {
-  parkForm,
-  type ExpenseForm as Form,
-  type SaveFailure,
-} from '../../features/expenses/form-draft';
-import { formatAmount } from '../../features/expenses/format';
-import { memberName, memberTones, membersForSplit } from '../../features/expenses/members';
-import { payerIdsOf, type PaidBy } from '../../features/expenses/payers-draft';
-import type { SplitDraft } from '../../features/expenses/split-draft';
-import type { ExpenseScreenContext } from '../../features/expenses/state';
-import { originState } from '../../features/navigation/up';
+  type ExpenseScreenContext,
+  memberName,
+  membersForSplit,
+  memberTones,
+} from '../../features/expenses/data';
+import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
 import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
@@ -96,6 +107,7 @@ export function ExpenseFormPage(props: FormPageProps) {
     currency,
     draft.amount.trim() === '',
   );
+  const categories = useCategoryGroups(state, draft.categoryId);
   const page = (
     <form
       className="stack"
@@ -126,16 +138,24 @@ export function ExpenseFormPage(props: FormPageProps) {
       <DetailsCard
         title={draft.title}
         date={draft.date}
-        categoryId={draft.categoryId}
         errors={{ title: errors.title, date: errors.date }}
         today={today}
         state={state}
-        recent={facts.recentCategories}
-        suggested={isSuggestedCategory(draft)}
+        category={
+          <CategoryRow
+            id="expense-category"
+            legend={t.common.category}
+            categoryId={draft.categoryId}
+            state={state}
+            groups={categories}
+            recent={facts.recentCategories}
+            suggested={isSuggestedCategory(draft)}
+            onCategory={(categoryId) => props.onPatch({ categoryId, categoryTouched: true })}
+            onCreate={(name) => props.onForm((f) => ({ ...f, view: { kind: 'category', name } }))}
+          />
+        }
         onTitle={(title) => props.onPatch({ title })}
         onDate={props.onDate}
-        onCategory={(categoryId) => props.onPatch({ categoryId, categoryTouched: true })}
-        onCreate={(name) => props.onForm((f) => ({ ...f, view: { kind: 'category', name } }))}
       />
 
       <PaymentCards page={props} errors={errors} />
@@ -248,17 +268,19 @@ function PaymentCards({ page, errors }: { page: FormPageProps; errors: ExpenseEr
         </Suspense>
       )}
       <PayersCard
-        value={{ payerId: draft.payerId, payers: draft.payers }}
+        {...payersCard(
+          { payerId: draft.payerId, payers: draft.payers },
+          payerOptionsOf(facts.payers, draft, ctx.state),
+          (next) => page.onPatch({ payerId: next.payerId, payers: next.payers }),
+        )}
         evaluation={evaluation.payers}
         total={evaluation.total}
         currency={form.currency}
-        members={payerOptionsOf(facts.payers, draft, ctx.state)}
         addable={facts.payers}
         pickerId={FIELD_IDS.payer}
         error={errors.payer}
         absent={absentOn(ctx.state, draft.date, payerIdsOf(draft, []), today)}
         tones={memberTones(ctx.state)}
-        onChange={(next: PaidBy) => page.onPatch({ payerId: next.payerId, payers: next.payers })}
       />
     </>
   );
@@ -293,10 +315,8 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
   const p = t.presets.picker;
   return (
     <SplitPanel
-      split={split}
+      {...splitPanel(split, members, { total: evaluation.total, currency }, page.onSplit)}
       evaluation={evaluation.split}
-      total={evaluation.total}
-      currency={currency}
       members={members}
       addable={addableMembers(members, split.included, counts)}
       counts={counts}
@@ -353,7 +373,6 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
         </Suspense>
       }
       error={error}
-      onChange={page.onSplit}
     />
   );
 }

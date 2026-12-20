@@ -1,7 +1,7 @@
 import { useContext, type ReactNode, type Ref } from 'react';
 import { Link, useLocation, useNavigate } from '../app/router';
-import { isMorePage } from '../features/layout/panels';
-import { upTarget } from '../features/navigation/up';
+import { isMorePage } from '../app/panels';
+import { upTarget } from '../app/up';
 import { t } from '../i18n';
 import { ChevronLeftIcon, CloseIcon } from './icons';
 import { TabBack } from './TabBack';

@@ -1,6 +1,6 @@
 import type { ReceiptAssignView } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 
 import { MemberAvatar } from '../../components/MemberAvatar';
 

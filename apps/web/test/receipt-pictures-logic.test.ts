@@ -10,7 +10,7 @@ import {
   storedPosition,
 } from '../src/features/scan/keep-pictures';
 import { reviewFromScan, type ReviewState } from '../src/features/scan/review';
-import { buildExpensePayload } from '../src/features/expenses/expense-draft';
+import { buildExpensePayload } from '../src/features/expenses/form';
 import { combineWith } from '../src/features/scan/combine';
 import { scanDraftOf, type ScanHandOff } from '../src/features/scan/hand-off';
 import {

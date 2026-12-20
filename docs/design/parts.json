@@ -207,7 +207,7 @@
       "board": "PartButtons",
       "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity.",
       "components": [],
-      "css": ["button", "icon-button", "header-add", "button-row", "card-button"],
+      "css": ["button", "icon-button", "header-add", "card-button"],
       "measure": [
         {
           "label": "Button",
@@ -319,7 +319,7 @@
       "id": "fields",
       "name": "Text field",
       "board": "PartFields",
-      "what": "Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. Any other field you type a value into (amount heroes, Pay amount, split amounts, shares, rates, budget, item name) has one line under it, never a box or ring: a typed .input gets it, others add `typed-line` (18 Dec). An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card (\"Tip: enter an amount like 12.50.\"), while the footer says \"Fix the fields marked in red.\" The pill Field (label above a box) is being retired: screens move onto FieldRow.",
+      "what": "Typed fields are rows of a card (16 Dec): the label on the left, the value typed in place on the right, a unit after it if any. Focus draws the row's line in the focus colour. Any other field you type a value into (amount heroes, Pay amount, split amounts, shares, rates, budget, item name) has one line under it, never a box or ring: a typed .input gets it, others add `typed-line` (18 Dec). An error turns only the input red, never the label: an empty field shows its ask in red where the value goes; a typed value that is wrong turns red and FieldProblems lists what is wrong in one red centred line under the card (\"Tip: enter an amount like 12.50.\"), while the footer says \"Fix the fields marked in red.\" The field with its label above a box is FieldBlock (its own part); new forms use FieldRow.",
       "components": [
         {
           "name": "FieldRow",
@@ -328,13 +328,9 @@
         {
           "name": "FieldProblems",
           "file": "apps/web/src/components/FieldRow.tsx"
-        },
-        {
-          "name": "Field",
-          "file": "apps/web/src/components/Field.tsx"
         }
       ],
-      "css": ["details-card", "field", "input", "typed-line", "fieldset"],
+      "css": ["details-card", "input", "typed-line", "fieldset"],
       "measure": [
         {
           "label": "Row",
@@ -345,6 +341,31 @@
           "label": "Problems line",
           "selector": "#part-fields .details-card__problems",
           "props": ["font-size", "color"]
+        }
+      ]
+    },
+    {
+      "id": "field-block",
+      "name": "Field with hint and error",
+      "board": "PartFieldBlock",
+      "what": "A label above its control, a muted hint under it, the error in red under the hint, and an optional warning after the field that the control points to (a name that looks like a member's). An empty field with an error asks in place, as FieldRow does. Forms outside a card use it: add a member, settle with others, a passkey's name.",
+      "components": [
+        {
+          "name": "FieldBlock",
+          "file": "apps/web/src/components/FieldBlock.tsx"
+        }
+      ],
+      "css": ["field"],
+      "measure": [
+        {
+          "label": "Label",
+          "selector": "#part-field-block .field__label",
+          "props": ["font-size", "margin-bottom"]
+        },
+        {
+          "label": "Hint",
+          "selector": "#part-field-block .field__hint",
+          "props": ["font-size", "margin-top"]
         }
       ]
     },
@@ -605,6 +626,26 @@
       ]
     },
     {
+      "id": "sheet-actions",
+      "name": "Sheet button row",
+      "board": "PartSheetActions",
+      "what": "The buttons that end a sheet, card or short form: the main action first (accent, or the error fill for a delete), then the way out (Cancel, Back, Keep it) in secondary grey. With no click handler the main action is the form's submit button.",
+      "components": [
+        {
+          "name": "SheetActions",
+          "file": "apps/web/src/components/SheetActions.tsx"
+        }
+      ],
+      "css": ["button-row"],
+      "measure": [
+        {
+          "label": "Row",
+          "selector": "#part-sheet-actions .button-row",
+          "props": ["gap"]
+        }
+      ]
+    },
+    {
       "id": "dropdown",
       "name": "Dropdown",
       "board": "PartDropdown",
@@ -650,6 +691,26 @@
           "label": "Count",
           "selector": "#part-progress .progress__status",
           "props": ["font-size"]
+        }
+      ]
+    },
+    {
+      "id": "code-card",
+      "name": "Code card",
+      "board": "PartCodeCard",
+      "what": "A code to read out or type on another device (a sign-in code, the check digits of a device code) in large mono type in a card, never translated: its QR code above it, and its rows (time left, Copy, New code) under it.",
+      "components": [
+        {
+          "name": "CodeCard",
+          "file": "apps/web/src/components/CodeCard.tsx"
+        }
+      ],
+      "css": ["account-code"],
+      "measure": [
+        {
+          "label": "Code",
+          "selector": "#part-code-card .account-code__code",
+          "props": ["font-size", "letter-spacing"]
         }
       ]
     }
@@ -752,12 +813,6 @@
       "followUp": "Avatar resized to 48px: snap to lg."
     },
     {
-      "file": "src/styles/category-picker.css",
-      "class": "cat-field",
-      "part": "rows",
-      "followUp": "Category row drawn by hand: use OpenRow with a CategoryTile."
-    },
-    {
       "file": "src/styles/compare.css",
       "class": "compare-footer",
       "part": "footer",
@@ -814,7 +869,7 @@
     {
       "file": "src/styles/settle-up.css",
       "class": "field",
-      "part": "fields",
+      "part": "field-block",
       "followUp": "Settle pick restyles field label and hint."
     },
     {

@@ -1,8 +1,7 @@
-import { SectionLabel } from '../../components/Card';
+import { Rows, SectionLabel } from '../../components/Card';
 import { useRef, useState, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
 import { CategoryId, MAX_CATEGORY_NAME_LENGTH, newId, normalizeLabel } from '@balance/schema';
-import { Rows } from '../../components/Card';
 import { CategoryTile } from '../../components/CategoryTile';
 import { ChevronRightIcon } from '../../components/icons';
 import { setBudget, type BudgetTarget } from '../../features/budget';
@@ -27,9 +26,9 @@ import {
   draftVisual,
   UNCHOSEN_VISUAL,
   type CategoryVisual,
-} from '../../features/categories/visual';
-import { categoryDisplay } from '../../features/expenses/view';
-import { formatAmount } from '../../features/currency/format';
+} from '../../components/category-visual';
+import { categoryDisplay } from '../../features/expenses/list';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryChooser } from './CategoryChooser';
@@ -37,7 +36,7 @@ import { ButtonRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 import { nameErrorOf } from './name-error';
 import { Notice } from '../../components/Notice';
-import { notSaved, useSubmit } from '../../features/layout/submit';
+import { notSaved, useSubmit } from '../../components/useSubmit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
 import '../../styles/details-card.css';

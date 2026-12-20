@@ -7,7 +7,7 @@ import type {
   WarningCode,
 } from '@balance/core';
 import { useImport, type SourceId } from '../../features/import';
-import { formatSigned } from '../../features/currency/format';
+import { formatSigned } from '../../components/money';
 import { Card, Row, Rows } from '../../components/Card';
 import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';

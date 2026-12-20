@@ -4,7 +4,7 @@ import { createMemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { addExpense } from '../src/features/expenses/actions';
+import { addExpense } from '../src/features/expenses/data';
 import { en } from '../src/i18n/en';
 import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';

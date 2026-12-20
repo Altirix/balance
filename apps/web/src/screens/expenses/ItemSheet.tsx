@@ -1,27 +1,26 @@
-import { stripForbiddenChars } from '@balance/schema';
+import { type ItemTaxGroup, stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ItemTaxGroup } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
-import { amountToInputText, formatAmount } from '../../features/expenses/format';
-import { parseAmountText } from '../../features/expenses/money-input';
+import { amountToInputText, currencySymbol, formatAmount } from '../../components/money';
 import {
+  type ItemLineDraft,
+  itemLineProblems,
   itemNumbers,
   MAX_QUANTITY,
+  parseAmountText,
   withDiscount,
   withEach,
   withQuantity,
   withTotal,
-} from '../../features/expenses/item-numbers';
-import { itemLineProblems, type ItemLineDraft } from '../../features/expenses/split-draft';
+} from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
 import { MoneyField } from '../../components/form/fields';
-import { currencySymbol } from '../../features/currency/format';
 import '../../styles/item-sheet.css';
 
 interface ItemSheetProps {

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices, RowChoice } from '@balance/receipt-reader';
-import type { ExpenseDraft } from '../expenses/expense-draft';
-import type { ExpenseScreenContext } from '../expenses/state';
+import type { ExpenseDraft } from '../expenses/form';
+import type { ExpenseScreenContext } from '../expenses/data';
 import { groupAuth } from '../../api/client';
 import { useGroupSession } from '../../group/session';
 import { useIsDemoGroup } from '../demo/state';

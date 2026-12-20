@@ -1,4 +1,4 @@
-import type { CategoryVisual } from '../categories/visual';
+import type { CategoryVisual } from '../../components/category-visual';
 import type { ProjectionState, RollbackTarget } from '@balance/core';
 import type { PanelRow } from './lines';
 

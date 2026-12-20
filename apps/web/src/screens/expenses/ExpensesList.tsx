@@ -8,18 +8,21 @@ import { PageHeader } from '../../components/PageHeader';
 import { useMoreOnScroll } from '../../components/useNearView';
 import { dateInZone } from '../../group/events';
 import { formatDayHeading } from '../../group/format';
-import { formatAmount } from '../../features/currency/format';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { formatAmount } from '../../components/money';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import {
+  bringIntoView,
   countPayments,
   expenseList,
   groupDays,
   isPayment,
   listAsk,
-  openRowId,
-  sumOf,
   type ListDay,
   type ListEntry,
+  listOnScreen,
+  openRowId,
+  sumOf,
+  useListModel,
 } from '../../features/expenses/list';
 import {
   noResultsText,
@@ -27,7 +30,6 @@ import {
   suggestFilter,
   type NoResults as NoResultsText,
 } from '../../features/expenses/query';
-import { bringIntoView, listOnScreen, useListModel } from '../../features/expenses/list-model';
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from '../app/router';
-import { previousPath } from '../features/navigation/up';
+import { Link, useNavigate } from '../../app/router';
+import { previousPath } from '../../app/up';
 
 interface UpLinkProps {
   /** The parent screen. */

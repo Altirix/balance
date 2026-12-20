@@ -1,9 +1,9 @@
-// Writes src/features/categories/line-icons.ts from the Lucide SVG files (lucide-static, ISC).
+// Writes src/components/category-icons.ts from the Lucide SVG files (lucide-static, ISC).
 // The icon list is the approved category icon spec (project file balance-design/build/category-icons.md).
 //
 // Usage, from apps/web, with lucide-static 1.91.0 unpacked somewhere:
 //   node tools/category-icons.mjs /path/to/lucide-static/icons
-//   pnpm exec prettier --write src/features/categories/line-icons.ts
+//   pnpm exec prettier --write src/components/category-icons.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import console from 'node:console';
@@ -94,5 +94,5 @@ ${lines.join('\n')}
 
 export type LineIconKey = keyof typeof LINE_ICONS;
 `;
-writeFileSync(new URL('../src/features/categories/line-icons.ts', import.meta.url), out);
+writeFileSync(new URL('../src/components/category-icons.ts', import.meta.url), out);
 console.log(`wrote ${KEYS.length} icons`);

@@ -7,11 +7,11 @@ import {
   type RecordByType,
 } from '@balance/core';
 import { ENTITY_TYPES, EntityType } from '@balance/schema';
-import { categoryDisplay } from '../expenses/view';
+import { categoryDisplay } from '../expenses/list';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
-import { formatAmount, formatWithBase } from '../currency/format';
-import { memberName } from '../expenses/members';
+import { formatAmount, formatWithBase } from '../../components/money';
+import { memberName } from '../expenses/data';
 
 const a = t.activity;
 const d = a.diff;

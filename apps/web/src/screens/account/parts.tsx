@@ -8,8 +8,8 @@ import {
   type IconProps,
 } from '../../components/icons';
 import { accountProblem, type AccountProblem } from '../../features/account/account';
-import { useTask } from '../../features/layout/task';
-import { notSaved } from '../../features/layout/submit';
+import { useTask } from '../../components/useTask';
+import { notSaved } from '../../components/useSubmit';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';

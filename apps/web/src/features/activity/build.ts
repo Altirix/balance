@@ -41,8 +41,8 @@ import {
   type DiffLine,
   type LineContext,
 } from './lines';
-import { memberName } from '../expenses/members';
-import { categoryVisual } from '../categories/visual';
+import { memberName } from '../expenses/data';
+import { categoryVisual } from '../../components/category-visual';
 import {
   REMOVABLE_TYPES,
   type ActivityEntry,

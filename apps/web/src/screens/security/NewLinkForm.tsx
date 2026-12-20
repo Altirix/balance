@@ -1,7 +1,7 @@
 import { useRef, type FormEvent } from 'react';
 import { useNavigate } from '../../app/router';
 import { parseGroupLink, storePendingLink } from '../../app/link-token';
-import { useTask } from '../../features/layout/task';
+import { useTask } from '../../components/useTask';
 import { t } from '../../i18n';
 
 const s = t.security.paste;

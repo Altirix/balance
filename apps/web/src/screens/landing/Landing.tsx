@@ -3,8 +3,8 @@ import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
-import { ThemeToggle } from '../../components/ThemeToggle';
-import { formatAmount, formatSigned } from '../../features/currency/format';
+import { ThemeToggle } from './ThemeToggle';
+import { formatAmount, formatSigned } from '../../components/money';
 import { openDemo } from '../../features/demo';
 import { IMPORT_PATH } from '../../features/export/constants';
 import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
@@ -13,8 +13,8 @@ import {
   useDeviceGroups,
   type DeviceGroup,
 } from '../../features/instance/device-groups';
-import { notSaved } from '../../features/layout/submit';
-import { useTask } from '../../features/layout/task';
+import { notSaved } from '../../components/useSubmit';
+import { useTask } from '../../components/useTask';
 import { useWide } from '../../features/layout/wide';
 import { t } from '../../i18n';
 import '../../styles/landing.css';

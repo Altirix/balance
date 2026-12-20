@@ -1,6 +1,6 @@
 // eslint-disable-next-line no-restricted-imports -- the open item is shared by the receipt pane (here) and the items in the form (ItemsView), which only meet in this frame
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { ItemLineDraft } from '../../features/expenses/split-draft';
+import type { ItemLineDraft } from '../../features/expenses/split';
 import { DeskFrame, useDesk } from './ScanDesk';
 import type { ScanDesk } from '../expenses/scan-step';
 import type { ItemsOpen } from '../expenses/ItemsView';

@@ -3,7 +3,7 @@ import '../../styles/roster.css';
 import { Link } from '../../app/router';
 import type { GroupRow } from '../../db/store';
 import { claimProblem, runMemberAction } from '../../features/account/links';
-import { useTask } from '../../features/layout/task';
+import { useTask } from '../../components/useTask';
 import { clearClaim, pendingClaim } from '../../features/account/pending';
 import { signedIn } from '../../features/account/session';
 import { t } from '../../i18n';

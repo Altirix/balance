@@ -24,6 +24,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useOwned, useView } from '../../state/store';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
+import { SheetActions } from '../../components/SheetActions';
 
 /**
  * Restore screen: pick a backup zip or JSON file that Balance exported, see what it holds, and
@@ -105,14 +106,10 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
     case 'preview':
       return (
         <div className="stack">
-          <div className="button-row">
-            <button type="button" className="button" onClick={onStart}>
-              {s.confirm}
-            </button>
-            <button type="button" className="button button--secondary" onClick={onCancel}>
-              {t.common.chooseAnotherFile}
-            </button>
-          </div>
+          <SheetActions
+            primary={{ label: s.confirm, onClick: onStart }}
+            secondary={{ label: t.common.chooseAnotherFile, onClick: onCancel }}
+          />
         </div>
       );
     case 'running':

@@ -15,7 +15,7 @@ import {
 import { signedIn } from '../../features/account/session';
 import { pendingClaim, takePendingApprove } from '../../features/account/pending';
 import { useAccountsAvailable, useSso } from '../../features/instance';
-import { useAsyncEffect } from '../../features/layout/task';
+import { useAsyncEffect } from '../../components/useTask';
 import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ApproveDevice, ScanCode, ShowCode } from './Codes';

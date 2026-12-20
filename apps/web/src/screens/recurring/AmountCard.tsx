@@ -3,7 +3,7 @@ import type { ProjectionState } from '@balance/core';
 import { Card, Row, Rows, AddRow, Tabs } from '../../components/Card';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { CloseIcon } from '../../components/icons';
-import { currencySymbol, formatAmount } from '../../features/currency/format';
+import { currencySymbol, formatAmount } from '../../components/money';
 import {
   type AmountMode,
   type EstimateFrom,

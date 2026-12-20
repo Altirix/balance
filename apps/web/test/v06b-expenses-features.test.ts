@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_TAX,
   addFee,
   addTaxGroup,
+  ALL_TAX,
   amountForRate,
   chargeRows,
   feeKey,
   itemsAtLimit,
+  type ItemsDraft,
   itemsValue,
+  linePrice,
+  optionalMinor,
   patchedLine,
   pickedExtra,
   pricesSum,
@@ -25,13 +28,10 @@ import {
   typeTaxAmount,
   typeTaxRate,
   withoutEmptyExtras,
-} from '../src/features/expenses/item-extras';
-import { optionalMinor } from '../src/features/expenses/money-input';
-import { linePrice } from '../src/features/expenses/split-draft';
+} from '../src/features/expenses/split';
 import { listAsk } from '../src/features/expenses/list';
-import { membersMatching } from '../src/features/expenses/members';
-import { saveFailureOf } from '../src/features/expenses/form-draft';
-import type { ItemsDraft } from '../src/features/expenses/split-draft';
+import { membersMatching } from '../src/components/form/AddToSplitSheet';
+import { saveFailureOf } from '../src/features/expenses/form';
 import { StorageFullError } from '../src/db/store';
 
 const EUR = 'EUR';

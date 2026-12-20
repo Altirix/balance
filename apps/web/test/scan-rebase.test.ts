@@ -1,6 +1,6 @@
 import { MemberId, newId, type ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { newItemLine, type ItemLineDraft } from '../src/features/expenses/split-draft';
+import { newItemLine, type ItemLineDraft } from '../src/features/expenses/split';
 import { combineWith, partsOf } from '../src/features/scan/combine';
 import {
   applyRow,

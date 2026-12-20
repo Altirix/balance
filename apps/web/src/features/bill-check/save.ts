@@ -1,4 +1,4 @@
-import { deleteExpense, updateExpense } from '../expenses/actions';
+import { deleteExpense, updateExpense } from '../expenses/data';
 import { savedRuns, type CheckPlan } from './plan';
 
 /**

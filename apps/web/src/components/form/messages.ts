@@ -1,15 +1,14 @@
 import type { SplitErrorCode } from '@balance/core';
 import { MAX_ITEM_LABEL_LENGTH, MAX_TITLE_LENGTH } from '@balance/schema';
 import { t } from '../../i18n';
-import { formatAmount } from '../../features/expenses/format';
-import { formatScaled, type AmountError } from '../../features/expenses/money-input';
-import type { PayersEvaluation } from '../../features/expenses/payers-draft';
+import { formatAmount, formatScaled } from '../money';
 import type {
+  AmountError,
   ItemLineProblems,
   SplitBalance,
   SplitEvaluation,
-} from '../../features/expenses/split-draft';
-import type { TitleError } from '../../features/expenses/expense-draft';
+} from '../../features/expenses/split';
+import type { PayersEvaluation, TitleError } from '../../features/expenses/form';
 
 const f = t.expenses.form.errors;
 

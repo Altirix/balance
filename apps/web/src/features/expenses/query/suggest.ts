@@ -1,11 +1,11 @@
 import { t } from '../../../i18n';
+import { addDays } from '../../../components/form/days';
 import { findCategory, findMember, type QueryContext } from './keys';
 import { lex, readWord, type Lexeme } from './parse';
 import {
   FIRST_DAY,
   LAST_DAY,
   relativeDays,
-  addDays,
   amountLabel,
   amountToken,
   dayLabel,

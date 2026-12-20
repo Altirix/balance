@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Row } from '../Card';
-import { cleanAmountText } from '../../features/expenses/money-input';
+import { cleanAmountText } from '../money';
 import '../../styles/money-hero.css';
 
 interface MoneyFieldProps {

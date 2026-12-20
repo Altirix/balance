@@ -15,7 +15,7 @@ import { seedCostco } from './costco-support';
 import { outboxEvents, seedWithDan } from './expenses-support';
 import { resetAll } from './helpers';
 import { receiptPayload } from './receipt-support';
-import { addExpense } from '../src/features/expenses/actions';
+import { addExpense } from '../src/features/expenses/data';
 
 afterEach(resetAll);
 

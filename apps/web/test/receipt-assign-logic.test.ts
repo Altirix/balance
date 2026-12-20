@@ -14,7 +14,7 @@ import {
   whoText,
 } from '../src/features/receipt-assign/model';
 import { TapQueue, type QueueClock } from '../src/features/receipt-assign/tap-queue';
-import { deleteExpense } from '../src/features/expenses/actions';
+import { deleteExpense } from '../src/features/expenses/data';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';

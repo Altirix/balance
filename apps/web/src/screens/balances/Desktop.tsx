@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from '../../app/router';
 import { Card } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../../components/money';
 import type { GroupView } from '../../features/settlements/group-view';
 import { rangeFor, summaryOf, type SummaryView } from '../../features/summary';
 import { t } from '../../i18n';

@@ -1,7 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { Link, useLocation } from '../app/router';
-import { panelOf } from '../features/layout/panels';
-import { originState } from '../features/navigation/up';
+import { panelOf } from '../app/panels';
+import { originState } from '../app/up';
 import { InPanel } from './HeaderSlot';
 
 interface ChildLinkProps {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatAmount } from '../../features/currency/format';
+import { formatAmount } from '../money';
 import {
   baseTotalOf,
   cleanRateText,
@@ -7,8 +7,8 @@ import {
   rateErrorMessage,
   rateLine,
   shortRate,
-} from '../../features/currency/rate-text';
-import { useRateDirection, type RateDirection } from '../../features/currency/rate-direction';
+} from '../rate-text';
+import { useRateDirection, type RateDirection } from '../rate-direction';
 import type { DraftRate } from '../../features/currency/use-rate';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';

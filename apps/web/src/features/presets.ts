@@ -20,12 +20,11 @@ import {
   validatePreset,
 } from '@balance/core';
 import { queueEvent, type Who } from '../group/queue';
-import { draftFromSplit, type SplitDraft } from './expenses/split-draft';
-import { selectableMembers, type MemberOption } from './expenses/members';
-import { splitCounts } from './expenses/split-people';
+import { draftFromSplit, splitCounts, type SplitDraft } from './expenses/split';
+import { selectableMembers, type MemberOption } from './expenses/data';
 import { memberTones } from '../group/local';
 import { nameProblem, type NameProblem } from '../group/name-check';
-import { formatScaled } from './expenses/money-input';
+import { formatScaled } from '../components/money';
 import { t } from '../i18n';
 /** `preset.created`: a new saved split with a new entity ID. Base version is 0. */
 function buildPresetCreated(

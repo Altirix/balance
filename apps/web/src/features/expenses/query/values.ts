@@ -1,5 +1,6 @@
 import { t } from '../../../i18n';
-import { currencyPrefix } from '../../currency/format';
+import { currencyPrefix } from '../../../components/money';
+import { addDays } from '../../../components/form/days';
 
 /**
  * The values of the expense search (project file balance-design/build/search-syntax.md): folded
@@ -53,13 +54,6 @@ const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const monthName = (day: string) => t.search.months[Number(day.slice(5, 7)) - 1] ?? '';
 const isYear = (y: number) => y >= MIN_YEAR && y <= MAX_YEAR;
-
-/** `day` moved by `days`. */
-export function addDays(day: string, days: number): string {
-  const [y = 1970, m = 1, d = 1] = day.split('-').map(Number);
-  const at = new Date(Date.UTC(y, m - 1, d + days));
-  return iso(at.getUTCFullYear(), at.getUTCMonth() + 1, at.getUTCDate());
-}
 
 function daySpan(y: number, m: number, d: number): DaySpan | null {
   if (!isYear(y) || m < 1 || m > 12 || d < 1 || d > daysIn(y, m)) return null;

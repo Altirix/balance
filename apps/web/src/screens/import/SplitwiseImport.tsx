@@ -9,7 +9,7 @@ import {
   useImportSession,
   type LoadedFile,
 } from '../../features/import';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import { PageHeader } from '../../components/PageHeader';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';

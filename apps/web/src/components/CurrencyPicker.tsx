@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { currencySymbol } from '../features/currency/format';
-import { currencyLabel, searchCurrencies, type CurrencyChoice } from '../features/currency/list';
+import { currencySymbol } from './money';
+import { currencyLabel, searchCurrencies, type CurrencyChoice } from './money';
 import { t } from '../i18n';
 import '../styles/currency.css';
 

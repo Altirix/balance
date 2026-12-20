@@ -29,12 +29,7 @@
       "count": 1
     }
   },
-  "apps/web/src/app/router.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/web/src/components/AppShell.tsx": {
+  "apps/web/src/app/AppShell.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
@@ -42,13 +37,13 @@
       "count": 2
     }
   },
-  "apps/web/src/components/Card.tsx": {
-    "react-risk/no-prop-drilling": {
+  "apps/web/src/app/router.tsx": {
+    "no-restricted-imports": {
       "count": 1
     }
   },
-  "apps/web/src/components/CategoryPicker.tsx": {
-    "no-restricted-imports": {
+  "apps/web/src/components/Card.tsx": {
+    "react-risk/no-prop-drilling": {
       "count": 1
     }
   },
@@ -131,16 +126,6 @@
       "count": 2
     }
   },
-  "apps/web/src/components/UpLink.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "apps/web/src/components/category-groups.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/form/AddChips.tsx": {
     "no-restricted-imports": {
       "count": 1
@@ -156,7 +141,7 @@
       "count": 1
     },
     "react-risk/no-prop-drilling": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/web/src/components/form/FormDateSheet.tsx": {
@@ -180,11 +165,6 @@
   "apps/web/src/components/form/SplitPanel.tsx": {
     "no-restricted-imports": {
       "count": 2
-    }
-  },
-  "apps/web/src/components/form/payment-form.tsx": {
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "apps/web/src/components/useArrivalNotice.ts": {
@@ -234,7 +214,7 @@
       "count": 1
     }
   },
-  "apps/web/src/features/expenses/list-model.ts": {
+  "apps/web/src/features/expenses/list.ts": {
     "no-restricted-imports": {
       "count": 3
     }
@@ -293,6 +273,11 @@
   "apps/web/src/features/scan/status.ts": {
     "no-restricted-imports": {
       "count": 2
+    }
+  },
+  "apps/web/src/features/settlements/payment-form.ts": {
+    "no-restricted-imports": {
+      "count": 1
     }
   },
   "apps/web/src/i18n/en.currency.ts": {
@@ -552,6 +537,11 @@
   "apps/web/src/screens/receipt-assign/ReceiptAssign.tsx": {
     "no-restricted-imports": {
       "count": 2
+    }
+  },
+  "apps/web/src/screens/receipt-assign/UpLink.tsx": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
     }
   },
   "apps/web/src/screens/receipt-pictures/LinePeek.tsx": {

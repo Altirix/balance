@@ -1,6 +1,6 @@
 import { PresetActions } from './PresetActions';
 import { SaveRow } from '../../components/SaveRow';
-import { useSubmit } from '../../features/layout/submit';
+import { useSubmit } from '../../components/useSubmit';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
 import { validatePreset } from '@balance/core';
@@ -11,16 +11,20 @@ import {
   type SplitMethod,
 } from '@balance/schema';
 import { Card, Rows } from '../../components/Card';
-import { defaultParticipantIds } from '../../features/expenses/members';
-import { type ExpenseScreenContext, useExpenseScreenContext } from '../../features/expenses/state';
 import {
+  defaultParticipantIds,
+  type ExpenseScreenContext,
+  useExpenseScreenContext,
+} from '../../features/expenses/data';
+import {
+  addableMembers,
   draftFromSplit,
   evaluateSplit,
   newSplitDraft,
   selectMethod,
   type SplitDraft,
-} from '../../features/expenses/split-draft';
-import { addableMembers } from '../../features/expenses/split-people';
+  splitPanel,
+} from '../../features/expenses/split';
 import {
   presetIssueMessage,
   presetNameProblem,
@@ -158,10 +162,8 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
         <FieldProblems problems={problemsOf([{ id: NAME_ID, value: name, error: nameError }])} />
 
         <SplitPanel
-          split={split}
+          {...splitPanel(split, members, { total: null, currency }, setSplit)}
           evaluation={evaluation}
-          total={null}
-          currency={currency}
           members={members}
           addable={addable}
           counts={counts}
@@ -169,7 +171,6 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           absent={NO_ABSENT}
           methods={PRESET_METHODS}
           error={splitMessage}
-          onChange={setSplit}
         />
 
         <SaveRow

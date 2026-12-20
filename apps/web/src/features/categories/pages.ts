@@ -8,7 +8,7 @@ import {
 } from '@balance/core';
 import { DEFAULT_CATEGORIES } from '@balance/schema';
 import { storedBudget, type BudgetTarget } from '../budget';
-import { formatAmount } from '../currency/format';
+import { formatAmount } from '../../components/money';
 import { rangeFor } from '../summary/dates';
 import { t } from '../../i18n';
 import {

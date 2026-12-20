@@ -1,7 +1,8 @@
 import { AddRow } from '../../components/Card';
 import { CategoryRow } from '../../components/CategoryRow';
 import { CloseIcon } from '../../components/icons';
-import { useExpenseScreenContext } from '../../features/expenses/state';
+import { useCategoryGroups } from '../../features/categories';
+import { useExpenseScreenContext } from '../../features/expenses/data';
 import { t } from '../../i18n';
 
 const NO_CATEGORIES = { categories: {} };
@@ -16,6 +17,7 @@ export function UseForRows(props: {
   const h = t.members.handles;
   // The group's categories, read here rather than passed down through the payment sheet.
   const state = useExpenseScreenContext()?.state ?? NO_CATEGORIES;
+  const groups = useCategoryGroups(state, value);
   return (
     <>
       <CategoryRow
@@ -23,6 +25,7 @@ export function UseForRows(props: {
         legend={h.useFor}
         categoryId={value}
         state={state}
+        groups={groups}
         empty={h.useForNone}
         onCategory={onChange}
       />

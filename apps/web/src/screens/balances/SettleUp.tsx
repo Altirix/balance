@@ -6,7 +6,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Dropdown } from '../../components/Dropdown';
 import { MoneyField } from '../../components/form/fields';
-import { usePaymentForm, type PaymentForm } from '../../components/form/payment-form';
+import { usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { CheckIcon, CloseIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
@@ -19,8 +19,8 @@ import {
   currencySymbol,
   formatAmount,
   formatSigned,
-} from '../../features/currency/format';
-import { navigateUp } from '../../features/navigation/up';
+} from '../../components/money';
+import { navigateUp } from '../../app/up';
 import {
   releasePaymentPhotos,
   useGroupView,
@@ -36,6 +36,7 @@ import { ALL_PAYMENTS } from './shared';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
 import '../../styles/delete-sheet.css';
+import { FieldBlock } from '../../components/FieldBlock';
 
 const s = t.balances.settle;
 
@@ -587,23 +588,22 @@ function SettlePick(props: {
       <h2 className="settle-pick__head">{s.pickOther}</h2>
       <div className="settle-pick__pair">
         {(['from', 'to'] as const).map((side) => (
-          <div key={side} className="field">
-            <label className="field__label" htmlFor={`settle-${side}`}>
-              {t.common[side]}
-            </label>
-            <span className="settle-pick__select">
-              <Dropdown
-                id={`settle-${side}`}
-                className="input dropdown-field"
-                value={picked[side]}
-                options={view.rows.map((r) => r.memberId)}
-                name={(id) => view.rows.find((r) => r.memberId === id)?.name ?? ''}
-                onChange={(id) =>
-                  props.onPick({ chosen: 'other', other: { ...picked, [side]: id } })
-                }
-              />
-            </span>
-          </div>
+          <FieldBlock key={side} id={`settle-${side}`} label={t.common[side]}>
+            {() => (
+              <span className="settle-pick__select">
+                <Dropdown
+                  id={`settle-${side}`}
+                  className="input dropdown-field"
+                  value={picked[side]}
+                  options={view.rows.map((r) => r.memberId)}
+                  name={(id) => view.rows.find((r) => r.memberId === id)?.name ?? ''}
+                  onChange={(id) =>
+                    props.onPick({ chosen: 'other', other: { ...picked, [side]: id } })
+                  }
+                />
+              </span>
+            )}
+          </FieldBlock>
         ))}
       </div>
       <p className="field__hint">{s.pickOtherHint}</p>

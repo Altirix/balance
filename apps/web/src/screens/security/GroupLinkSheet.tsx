@@ -4,7 +4,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { useModal } from '../../components/useModal';
 import { LinkIcon } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
-import { useTask } from '../../features/layout/task';
+import { useTask } from '../../components/useTask';
 import { groupLink, rotateLink, useGroupAccess } from '../../features/security';
 import { t } from '../../i18n';
 import { outcomeMessage } from './PinEntry';

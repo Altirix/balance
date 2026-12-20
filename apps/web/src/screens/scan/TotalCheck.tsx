@@ -1,5 +1,5 @@
-import type { ItemsGap } from '../../features/expenses/items-card';
-import { formatAmount } from '../../features/expenses/format';
+import type { ItemsGap } from '../../features/expenses/split';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { AddRow } from '../../components/Card';
 

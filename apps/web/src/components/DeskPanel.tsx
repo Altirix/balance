@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useElementAt } from '../app/router';
-import type { PanelLook, panelOf } from '../features/layout/panels';
+import type { PanelLook, panelOf } from '../app/panels';
 import { HeaderSlotProvider, InPanel, useHeaderSlotState } from './HeaderSlot';
 import '../styles/desk-panel.css';
 

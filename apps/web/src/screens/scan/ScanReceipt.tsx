@@ -1,8 +1,8 @@
 import { useContext, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { InPanel } from '../../components/HeaderSlot';
 import { useScanPlace } from '../../features/layout/scan-panel';
-import { useGoUp } from '../../features/navigation/up';
-import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/state';
+import { useGoUp } from '../../app/up';
+import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
 import { useReaderState, type ReaderState } from '../../features/scan/ocr/device';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import { photosInMemory } from '../../features/scan/results';

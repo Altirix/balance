@@ -4,7 +4,7 @@ import { createMemoryRouter, type RouteObject } from '../src/app/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
-import { deleteExpense, updateExpense } from '../src/features/expenses/actions';
+import { deleteExpense, updateExpense } from '../src/features/expenses/data';
 import { ASSIGN_ROUTE_PATTERN } from '../src/features/receipt-assign/constants';
 import { LONG_PRESS_MS } from '../src/components/useLongPress';
 import { ReceiptAssign } from '../src/screens/receipt-assign';

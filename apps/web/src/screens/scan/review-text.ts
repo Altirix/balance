@@ -1,5 +1,5 @@
 import type { ScanWarning } from '@balance/schema';
-import { formatAmount } from '../../features/expenses/format';
+import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 
 /** The fixed sentence for a scan warning. The text of the receipt never goes into it. */
