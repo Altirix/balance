@@ -36,7 +36,7 @@ import {
 } from '@balance/schema';
 import { type BalanceDb, getDb, StorageFullError } from '../../db/store';
 import { loadRateTable } from '../../fx/cache';
-import { amountToInputText, formatAmount } from '../../components/money';
+import { amountToInputText } from '../../components/money';
 import {
   type AmountError,
   defaultServiceSplit,
@@ -768,8 +768,6 @@ export interface RefundDraft {
   note: string;
   /** Null: back to the payers in proportion. Otherwise the receivers picked by hand. */
   receivers: PaidBy | null;
-  /** True after a save attempt: errors of empty fields show. */
-  attempted: boolean;
 }
 
 /** All that is left, refunded today, to the payers in proportion. */
@@ -779,7 +777,6 @@ export function newRefundDraft(remaining: number, currency: string, today: strin
     date: today,
     note: '',
     receivers: null,
-    attempted: false,
   };
 }
 
@@ -792,7 +789,8 @@ export interface RefundView {
   evaluation: ReturnType<typeof evaluatePayers> | null;
   /** The members, and any payer no longer in the group, so no line is lost. */
   members: MemberOption[];
-  errors: { noteError: string | null; dateError: string | null; amountError: string | null };
+  /** Fields that are not valid: an amount above what is left, a bad date, a long note. */
+  problems: { amount: boolean; date: boolean; note: boolean };
   /** Null while a field is not valid. */
   request: RefundRequest | null;
   /** The default receivers, as core will store them: empty while hand-picked or not valid. */
@@ -819,17 +817,12 @@ export function refundView(
         })
       : null;
   const note = draft.note.trim();
-  const e = t.refunds.step.errors;
-  // The amount shows its error once typed in or after a save attempt.
-  const errors = {
-    noteError: [...note].length > MAX_NOTE_LENGTH ? e.note(MAX_NOTE_LENGTH) : null,
-    dateError: IsoDate.safeParse(date).success ? null : e.date,
-    amountError:
-      value === null && (draft.attempted || draft.amount.trim() !== '')
-        ? e.amount(formatAmount(remaining, currency))
-        : null,
+  const problems = {
+    amount: value === null,
+    date: !IsoDate.safeParse(date).success,
+    note: [...note].length > MAX_NOTE_LENGTH,
   };
-  const fieldsOk = value !== null && errors.noteError === null && errors.dateError === null;
+  const fieldsOk = !problems.amount && !problems.date && !problems.note;
   const who = chosenReceivers(receivers, value, evaluation);
   const live = selectableMembers(state);
   const gone = expense.data.payers
@@ -840,9 +833,9 @@ export function refundView(
     total,
     evaluation,
     members: [...live, ...gone.map((id) => ({ id, name: memberName(state, id) }))],
-    errors,
+    problems,
     request:
-      !fieldsOk || who === null
+      !fieldsOk || value === null || who === null
         ? null
         : {
             amount: value,
@@ -851,7 +844,7 @@ export function refundView(
             ...(who === undefined ? {} : { receivers: who }),
           },
     preview:
-      receivers === null && value !== null && errors.dateError === null
+      receivers === null && value !== null && !problems.date
         ? plannedReceivers(state, expense.id, value, date)
         : [],
   };

@@ -54,14 +54,12 @@ import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { DeleteAction } from './DeleteAction';
+import { inactivePayerNames, payerOptionsOf, type FormFacts } from './form-model';
 import {
   expenseErrors,
-  inactivePayerNames,
-  payerOptionsOf,
-  presetNameMessage,
   type ExpenseErrors,
-  type FormFacts,
-} from './form-model';
+  presetNameMessage,
+} from '../../components/form/messages';
 import type { ScanStep } from './scan-step';
 
 const tf = t.expenses.form;

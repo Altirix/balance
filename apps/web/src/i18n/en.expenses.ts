@@ -4,8 +4,12 @@
  */
 import type { SplitErrorCode } from '@balance/core';
 
+/** The two problems every expense-like form has: one text each, used by every table below. */
+const amountAboveZero = 'Amount: enter a number above 0.';
+const choosePayer = 'Paid by: choose who paid.';
+
 const splitErrors = {
-  EXPENSE_ZERO: 'Amount: enter a number above 0.',
+  EXPENSE_ZERO: amountAboveZero,
   NO_PARTICIPANTS: 'Split: tick at least one member who has a share.',
   UNKNOWN_MEMBER: 'Split: a member in this split is not in the group. Remove that member.',
   PAYERS_SUM_MISMATCH: 'Paid by: the payer amounts do not add up to the total.',
@@ -13,7 +17,7 @@ const splitErrors = {
   MONEY_NOT_INTEGER: 'Split: one amount is not valid. Check the numbers.',
   MONEY_OUT_OF_RANGE: 'Split: one amount is too large.',
   DUPLICATE_MEMBER: 'Split: a member appears twice. Remove the copy.',
-  NO_PAYERS: 'Paid by: choose who paid.',
+  NO_PAYERS: choosePayer,
   SHARES_SUM_MISMATCH: 'Split: the shares do not add up to the total.',
   PERCENT_OUT_OF_RANGE: 'Split: each percent must be from 0 to 100.',
   PERCENT_SUM_MISMATCH: 'Split: the percents must add up to 100.',
@@ -50,8 +54,8 @@ type PayerErrorCode = Extract<
 >;
 
 const payerErrors = {
-  EXPENSE_ZERO: 'Amount: enter a number above 0.',
-  NO_PAYERS: 'Paid by: choose who paid.',
+  EXPENSE_ZERO: amountAboveZero,
+  NO_PAYERS: choosePayer,
   UNKNOWN_MEMBER: 'Paid by: a payer is not in the group. Remove that payer.',
   DUPLICATE_MEMBER: 'Paid by: a member appears twice. Remove the copy.',
   MONEY_NOT_INTEGER: 'Paid by: one amount is not valid. Check the numbers.',
@@ -186,10 +190,8 @@ export const expenses = {
       "Not saved: this phone's storage is full. Connect to the internet to save, or free up space.",
     fixErrors: 'Fix the marked fields, then save again.',
     errors: {
-      amountEmpty: 'Amount: enter a number above 0.',
-      amountInvalid: 'Amount: enter a number above 0.',
-      amountNegative:
-        'Amount: enter a number above 0. For money back, use Refund on the saved expense.',
+      amount: amountAboveZero,
+      amountNegative: `${amountAboveZero} For money back, use Refund on the saved expense.`,
       amountRange: 'Amount: this number is too large.',
       amountPrecision: (digits: number, currency: string) =>
         digits === 0
@@ -199,7 +201,7 @@ export const expenses = {
       titleLong: (max: number) => `Description: use ${max} characters or fewer.`,
       titleChars: 'Description: remove hidden characters.',
       date: 'Date: enter a valid date.',
-      payer: 'Paid by: choose who paid.',
+      payer: choosePayer,
     },
   },
   split: {

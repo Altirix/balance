@@ -119,7 +119,6 @@ export const recurring = {
     fixErrors: 'Fix the marked fields, then save again.',
     errors: {
       endBefore: 'Ends: choose a date on or after the first date.',
-      payer: 'Paid by: choose who paid.',
       preset: 'Saved split: this preset was deleted. Choose another split.',
       needAmount: 'Split: enter the amount first.',
     },

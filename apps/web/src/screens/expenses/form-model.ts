@@ -1,12 +1,6 @@
 import type { ExpenseRecord, ProjectionState } from '@balance/core';
-import { IsoDate, MAX_PRESET_NAME_LENGTH } from '@balance/schema';
+import { IsoDate } from '@balance/schema';
 import { FIELD_IDS } from '../../components/form/field-ids';
-import {
-  payersProblem,
-  shownAmountMessage,
-  splitProblem,
-  titleMessage,
-} from '../../components/form/messages';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
 import { rateBlocks } from '../../components/rate-text';
 import { useDraftRate } from '../../features/currency/use-rate';
@@ -24,15 +18,12 @@ import {
   selectableMembers,
 } from '../../features/expenses/data';
 import type { SplitDraft } from '../../features/expenses/split';
-import { applyPresetToExpense, livePresets, type presetNameProblem } from '../../features/presets';
+import { applyPresetToExpense, livePresets } from '../../features/presets';
 import { dateInZone } from '../../group/events';
-import { t } from '../../i18n';
 import { useFormDesk } from '../scan/form-desk';
 import type { ScanStep } from './scan-step';
 
 /* What the expense form derives from its state while rendering, so its parts stay layout. */
-
-const f = t.expenses.form;
 
 export function useFormFacts(
   ctx: ExpenseScreenContext,
@@ -120,42 +111,6 @@ export function payerOptionsOf(
 export function inactivePayerNames(state: ProjectionState, draft: ExpenseDraft): string[] {
   const payerIds = draft.payers.several ? draft.payers.included : [draft.payerId];
   return inactiveOnDate(state, draft.date, payerIds).map((id) => memberName(state, id));
-}
-
-export function presetNameMessage(
-  problem: NonNullable<ReturnType<typeof presetNameProblem>>,
-): string {
-  const p = t.presets.form;
-  if (problem === 'duplicate') return p.errorDuplicate;
-  return problem === 'chars' ? p.errorChars : p.errorName(MAX_PRESET_NAME_LENGTH);
-}
-
-export type ExpenseErrors = ReturnType<typeof expenseErrors>;
-
-/** The messages of the form. Some show only once the person tried to save. */
-export function expenseErrors(
-  draft: ExpenseDraft,
-  evaluation: ExpenseEvaluation,
-  attempted: boolean,
-  currency: string,
-) {
-  const { payers, total, split } = evaluation;
-  const item = draft.split.method === 'item';
-  // A split with nobody yet (a new expense) says nothing until Save: people come with the chips.
-  const splitSilent =
-    !item && (total === null || (draft.split.included.length === 0 && !attempted));
-  return {
-    amount: shownAmountMessage(evaluation.amountError, draft.amount, attempted, currency),
-    title: attempted && evaluation.titleError ? titleMessage(evaluation.titleError) : null,
-    date: attempted && evaluation.dateError ? f.errors.date : null,
-    payer: attempted && evaluation.payerError ? f.errors.payer : null,
-    /** Why several payers block the save. */
-    payers:
-      payers !== null && total !== null && !payers.valid
-        ? payersProblem(payers, currency, true)
-        : null,
-    split: splitSilent ? null : splitProblem(split, currency),
-  };
 }
 
 /** The first field with a problem, in the order of the form. */

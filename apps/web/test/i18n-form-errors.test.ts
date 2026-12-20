@@ -36,8 +36,7 @@ describe('form error wording', () => {
 
   it('asks for the amount the same way everywhere', () => {
     const amount = split.errors.EXPENSE_ZERO;
-    expect(form.errors.amountEmpty).toBe(amount);
-    expect(form.errors.amountInvalid).toBe(amount);
+    expect(form.errors.amount).toBe(amount);
     expect(form.payers.errors.EXPENSE_ZERO).toBe(amount);
     expect(form.errors.amountNegative.startsWith(amount)).toBe(true);
     expect(form.errors.payer).toBe(form.payers.errors.NO_PAYERS);
