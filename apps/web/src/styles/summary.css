@@ -341,9 +341,16 @@
 .member-rows th,
 .member-rows td {
   height: 30px;
-  padding: 0;
+  padding: var(--space-2) 0;
   text-align: start;
   font-weight: 400;
+}
+
+/* The member's avatar leads the name, as on the Balances rows. */
+.member-rows__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .member-rows tr + tr > * {

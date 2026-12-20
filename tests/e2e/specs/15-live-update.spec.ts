@@ -2,12 +2,11 @@ import type { Page } from '@playwright/test';
 import {
   addExpense,
   expenseRow,
+  getNewLink,
   londonToday,
   openTab,
-  parseLink,
   pill,
   serverLog,
-  shownLink,
   startFlat,
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
@@ -75,10 +74,7 @@ test('live update: an expense, a worker post, and a new link reach the other pho
   // Expected in this test: the 401 answers to B's old link, logged by the browser.
   watch.allowConsole.push(/Failed to load resource: the server responded with a status of 401/);
   await openTab(a.page, 'More');
-  await a.page.getByRole('button', { name: /^Group link/ }).click();
-  await a.page.getByRole('button', { name: 'Yes, get a new link' }).click();
-  await expect(a.page.getByText(/^New link ready\./)).toBeVisible();
-  const fresh = parseLink(await shownLink(a.page, 'Copy new group link'));
+  const fresh = await getNewLink(a.page);
   watch.secrets.add(fresh.token);
   await expect(
     b.page.getByText('This link no longer works. Ask a member for the new link.'),

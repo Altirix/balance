@@ -1,9 +1,10 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GROUP_CREATION_CLOSED_CODE } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPublic } from '../src/api/client';
 import { getDb } from '../src/db/store';
+import { useGroupCreationClosed } from '../src/features/instance';
 import { en } from '../src/i18n/en';
 import { json, resetAll } from './helpers';
 import { renderAt } from './render-at';
@@ -68,6 +69,15 @@ describe('group creation closed', () => {
     expect(screen.getByText(landing.closedTitle)).toBeVisible();
     expect(screen.queryByRole('link', { name: en.common.createGroup })).toBeNull();
     expect(screen.queryByRole('link', { name: en.common.restoreABackup })).toBeNull();
+  });
+
+  it('creation reads as unknown, not open, until the server answers', async () => {
+    let answer: (reply: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { result } = renderHook(useGroupCreationClosed);
+    expect(result.current).toBeUndefined();
+    answer(json({ group_creation: 'operator' }));
+    await waitFor(() => expect(result.current).toBe(true));
   });
 
   it('landing keeps "Create group" when the server cannot be asked or is older', async () => {

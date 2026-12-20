@@ -644,3 +644,38 @@ li:not(:first-child) > .add-row {
   border-radius: var(--radius-cell);
   outline-offset: 4px;
 }
+
+/* One person picked by name, "Name ▾" (PersonPick): Paid by with one payer, a split of one. The
+   dropdown opens under the name it changes, not across the row. */
+.person-pick-row {
+  position: relative;
+}
+
+.person-pick {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  text-align: start;
+}
+
+.person-pick:focus-visible {
+  border-radius: var(--radius-cell);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.person-pick__caret {
+  color: var(--color-text-muted);
+  /* The size of the other ▾ carets of a details row (.details-card__caret). */
+  font-size: var(--text-sm);
+}
+
+.person-pick ~ .dropdown {
+  right: auto;
+  left: 0;
+}

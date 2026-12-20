@@ -7,8 +7,8 @@ import type { PaidBy, PayersEdit } from '../../features/expenses/form';
 import { t } from '../../i18n';
 import { AbsentWho } from './absent';
 import { AddChips, personChips } from './AddChips';
+import { PersonPick } from './PersonPick';
 
-import { Dropdown } from '../Dropdown';
 import { payersProblem } from './messages';
 import { Card } from '../Card';
 import '../../styles/payers-card.css';
@@ -241,31 +241,26 @@ function PaidProblem(
  * change who paid, and the whole amount on the right, muted while there is none.
  */
 function OnePayer(props: PayersCardProps & { id: string }) {
-  const { members, id, currency } = props;
-  const own = members.find((m) => m.id === id);
-  const options = [
-    ...(own !== undefined && !props.addable.some((a) => a.id === id) ? [own] : []),
-    ...props.addable,
-  ];
+  const { id, currency } = props;
   const errorId = `${props.pickerId}-error`;
   return (
-    <li className="split-line payer-one">
-      <Dropdown
+    <li className="split-line person-pick-row">
+      <PersonPick
         id={props.pickerId}
-        className="payer-one__pick"
         label={t.common.paidBy}
         invalid={Boolean(props.error)}
         describedBy={props.error ? errorId : undefined}
         value={id}
-        options={options.map((o) => o.id)}
-        name={(o) => options.find((m) => m.id === o)?.name ?? ''}
+        members={props.members}
+        others={props.addable}
         onChange={(by) => props.onEdit({ kind: 'replace', id, by })}
       >
-        <AbsentWho name={own?.name ?? ''} absent={props.absent} id={id} />
-        <span className="payer-one__caret" aria-hidden="true">
-          ▾
-        </span>
-      </Dropdown>
+        <AbsentWho
+          name={props.members.find((m) => m.id === id)?.name ?? ''}
+          absent={props.absent}
+          id={id}
+        />
+      </PersonPick>
       <span
         className={
           props.total === null

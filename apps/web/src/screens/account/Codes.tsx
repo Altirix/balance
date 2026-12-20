@@ -1,5 +1,4 @@
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { encode } from 'uqr';
 import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
 import { CopyIcon, RepeatIcon } from '../../components/icons';
@@ -116,7 +115,7 @@ export function ShowCode(props: {
           id="code-title"
           title={title}
           code={formatSignInCode(offered.code)}
-          before={left > 0 ? <QrCode value={offered.link} label={d.qrLabel} /> : null}
+          qr={left > 0 ? { link: offered.link, label: d.qrLabel } : undefined}
         >
           <p role="status" className="field__hint">
             {left > 0
@@ -175,39 +174,6 @@ function everySecond(listener: () => void): () => void {
 function useSecondsLeft(until: number | null): number {
   useSyncExternalStore(everySecond, () => ticks);
   return until === null ? 0 : Math.max(0, Math.ceil((until - Date.now()) / 1000));
-}
-
-/** The QR picture of the last link drawn: the code card draws again each second. */
-let drawn: { value: string; size: number; path: string } | null = null;
-
-function qrPicture(value: string): { size: number; path: string } {
-  if (drawn?.value === value) return drawn;
-  const qr = encode(value, { ecc: 'M', border: 4 });
-  const modules = qr.data.flatMap((row, y) =>
-    row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')),
-  );
-  drawn = { value, size: qr.size, path: modules.join('') };
-  return drawn;
-}
-
-/**
- * One SVG path with the standard 4-module quiet zone, made on this device: the link never goes to
- * a QR service. Dark on light whatever the theme, so every camera can read it.
- */
-function QrCode({ value, label }: { value: string; label: string }) {
-  const { size, path } = qrPicture(value);
-  return (
-    <svg
-      className="qr-code"
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${size} ${size}`}
-      shapeRendering="crispEdges"
-    >
-      <rect width={size} height={size} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
 }
 
 /**
