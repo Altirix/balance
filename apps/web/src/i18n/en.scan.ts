@@ -288,7 +288,6 @@ export const scan = {
     hours: (n: number) => `about ${n} ${n === 1 ? 'hour' : 'hours'}`,
   },
   review: {
-    heading: 'Check the receipt',
     checkTitle: 'Check these lines',
     checkHint: 'The reader was not sure about these lines of the receipt:',
     tryServer: 'Check with the external LLM',
@@ -296,28 +295,10 @@ export const scan = {
       'The photos and the text this phone read are uploaded to this server to be read. Lines where the two readings differ are marked.',
     tryServerHintHosted: (to: string) =>
       `The photos and the text this phone read are uploaded to this server and sent on to ${to} to be read. Lines where the two readings differ are marked.`,
-    startOver: 'Start over',
-    lineLabel: (n: number) => `Line ${n}`,
     adjustmentName: 'Adjustment',
-    taxIncluded: 'Prices include tax',
-    totalsHeading: 'What the receipt adds up to',
-    titleHint: 'For example: Dinner at Luigi',
     keepPhoto: 'Keep the scanned lines',
     keepPhotoHint:
       'They are uploaded and stored on the server with the expense, so the group can view them later from the expense.',
-    save: 'Save and choose who had what',
-    fixErrors: 'Fix the fields marked above, then save.',
-    saveFailed: 'We could not save the receipt. Your changes are still here. Try again.',
-    discountTooBig: 'The discounts are more than the items. Lower the discount or add items.',
-    restored: 'This draft was kept for you after you left the screen.',
-    errors: {
-      amountInvalid: 'Enter a number, or leave the field empty.',
-      amountRange: 'This number is too big.',
-      amountPrecision: (digits: number, currency: string) =>
-        digits === 0
-          ? `${currency} has no decimals.`
-          : `At most ${digits} decimals for ${currency}.`,
-    },
   },
   warnings: {
     total_mismatch: (diff: string | null) =>
@@ -360,7 +341,6 @@ export const scan = {
     subtotal_mismatch: 'The printed subtotal differs from the sum of the items.',
     input_truncated: 'The receipt had more text than the app reads. The rest was left out.',
   },
-  itemCheck: 'The reader was not sure about this line. Check it against the receipt.',
   warningFields: {
     tax: 'tax',
     service: 'service charge',

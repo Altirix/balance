@@ -51,7 +51,6 @@ export const exportData = {
     columnLeft: 'Left',
   },
   screen: {
-    intro: 'Take your data out of Balance.',
     csvTitle: 'Spreadsheet (CSV)',
     csvExpenses: 'Expenses and payments',
     csvExpensesSub: 'One column per member',

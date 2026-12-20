@@ -8,7 +8,6 @@ export const recurring = {
   back: 'Back to recurring bills',
   mark: 'Recurring',
   markDeleted: 'The bill was deleted.',
-  detailLabel: 'Made by',
   detailLink: (title: string) => `Recurring bill ${title}`,
   /** The Repeats row of a run (16 Dec): "Energy · monthly · varies". */
   repeatsLabel: 'Repeats',

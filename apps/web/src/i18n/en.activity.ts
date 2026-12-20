@@ -31,8 +31,6 @@ export const activity = {
   },
   /** The change panel that a tap on a row opens. */
   panel: {
-    /** The side card of a wide window (board DesktopActivity), with the time of the change. */
-    whatChanged: (time: string) => `What changed · ${time}`,
     openExpense: 'Open expense',
     viewDeleted: 'View deleted',
     restoreBefore: 'Restore the version before',

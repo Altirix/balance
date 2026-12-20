@@ -143,7 +143,6 @@ export const members = {
     saved: (name: string) => `${name} was archived.`,
     errorFailed: 'The member was not archived. Try again.',
     listLabel: 'Archived members',
-    restoreHeading: 'Restore this member',
     restoreIntro:
       'Restoring brings the member back into the lists you pick people from. Their balance and history stay as they are.',
     restore: 'Restore member',

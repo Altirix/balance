@@ -56,9 +56,5 @@ export const currency = {
     currency: 'Currency of the payment',
     needsRate: 'Enter a valid exchange rate to record this payment.',
   },
-  group: {
-    body: (name: string, code: string) =>
-      `Balances show in ${name} (${code}). The group currency cannot change after the group is created.`,
-  },
   summaryNote: (code: string) => `Amounts in other currencies are converted to ${code}.`,
 } as const;

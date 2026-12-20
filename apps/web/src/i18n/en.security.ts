@@ -70,7 +70,6 @@ export const security = {
     about:
       'This removes the group, its link, and its data from this device only. The group stays ' +
       'on the server for the other members. You can join again with the link.',
-    action: 'Leave group on this device',
     confirmTitle: 'Leave the group on this device?',
     confirmSynced: 'All your changes are on the server.',
     confirmUnsynced: (n: number) =>
