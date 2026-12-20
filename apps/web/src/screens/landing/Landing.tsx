@@ -63,9 +63,8 @@ function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolea
   const { groups, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
-      <p className="landing__eyebrow landing-groups__count">{s.yourGroups(groups.length)}</p>
-      <h1 id="screen-title" className="landing-groups__title">
-        {s.welcomeBack}
+      <h1 id="screen-title" className="landing__eyebrow landing-groups__count">
+        {s.yourGroups(groups.length)}
       </h1>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
         {groups.map((group) => (
