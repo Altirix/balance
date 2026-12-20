@@ -62,6 +62,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # The images by digest, as deploy/README.md pins them ("Update the pinned images"): 19 is the
     # server of deploy/compose.yaml, 17 the old server of the 17 to 19 upgrade.
     services:

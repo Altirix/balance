@@ -290,6 +290,16 @@ BALANCE_TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres p
 
 Each pull request runs these checks in CI. Each one has a command, so you can run it before you push.
 
+CI has three tiers, each with an aim and a limit. Every job of a tier has the limit as its `timeout-minutes`, so a job that runs longer fails. At the end, `tools/ci/tier-time.sh` prints the run's time from its start and how long it waited for a free runner, and warns past the aim or the limit. That check never fails the run, because other pull requests can fill the runners.
+
+| Tier | Runs | Aim | Limit | What it checks |
+|---|---|---|---|---|
+| Dev (`.github/workflows/dev.yml`) | Every push to a branch other than `main`, and `pnpm ci:dev` on your machine | 1 min | 3 min | Only what the branch changed since `main`: format and lint of the changed files, the typecheck of every package from a cached build state, and at most 25 unit test files that are changed, import a changed file, or carry its name (`tools/ci/src/dev-check.ts`). It is not a required check. |
+| Pull request (`ci.yml` and the Database, Mutation and CodeQL workflows) | Every pull request | 5 min | 15 min | The table below. Main's ruleset requires it. |
+| Release (`release.yml`) | A `v` tag, or by hand | 30 min | 60 min | The pull request set in full (both themes), the whole mutation run, images, Lighthouse and the history scans. |
+
+`pnpm ci:dev` takes the merge base with `origin/main` as its base, or the commit you name (`pnpm ci:dev HEAD~1`). It keeps the typecheck state in `node_modules/.cache/balance-dev`, so the first run is slower. The workflow keeps that folder in the Actions cache, seeded nightly from `main`.
+
 A pull request runs only the checks that are fast or that its changes can break. So it starts few jobs and waits less for a free runner. The rest run nightly on `main` and in the release. A merge into `main` starts no CI run of its own, because the pull request already ran on the change. To get a fresh `main` run sooner, open Actions, then CI, then Run workflow on `main`, or run `gh workflow run ci.yml --repo Altirix/balance --ref main`:
 
 | Check | Pull request | Nightly on `main` and release |
@@ -447,7 +457,7 @@ Some mutants change nothing a caller can see, for example a fast path that gives
 // Stryker disable next-line ConditionalExpression: the slow path gives the same result
 ```
 
-A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. It runs in three parallel parts (`changed-mutants <base> <part>/3`), and the `mutation-changed` job passes when all three pass. The reports are the `mutation-changed-1` to `-3` artifacts. Run the same on your machine:
+A pull request that changes `packages/core` runs Stryker on its changed lines in the shard modules. The Mutation (changed lines) workflow runs it (`.github/workflows/mutation-changed.yml`). `tools/ci/src/changed-mutants.ts` turns the diff into `file:from-to` ranges, and `stryker.config.mjs` reads them from `STRYKER_MUTATE`. It runs in five parallel parts (`changed-mutants <base> <part>/5`), so each part ends within the pull request tier's 15 minute limit, and the `mutation-changed` job passes when all five pass. The reports are the `mutation-changed-1` to `-5` artifacts. Run the same on your machine:
 
 ```bash
 STRYKER_MUTATE="$(pnpm --silent --filter @balance/tools-ci changed-mutants origin/main)" pnpm mutation
