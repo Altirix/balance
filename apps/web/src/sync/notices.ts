@@ -10,7 +10,7 @@ import type { BalanceDb, ConflictRow } from '../db/store';
 import { getDeviceId } from '../db/identity';
 import { isRecord } from '../db/record';
 import { fieldRows, type ChangeRow } from '../features/activity/rollback';
-import { dateInZone, eventOf } from '../group/events';
+import { changeOf, dateInZone, eventOf } from '../group/events';
 import { loadOutbox, loadState } from '../group/local';
 import { analyzeConflict, type ConflictAnalysis, type ConflictRole } from './conflict-analysis';
 
@@ -198,16 +198,7 @@ export async function restoreDeletedExpense(
   const [state, deviceId] = await Promise.all([loadState(who.groupId, db), getDeviceId(db)]);
   const record = state.expenses[expenseId];
   if (record === undefined || !record.deleted) return false;
-  const event = eventOf(
-    { groupId: who.groupId, deviceId, authorMemberId: who.memberId },
-    {
-      entity_type: 'expense',
-      type: 'expense.restored',
-      id: expenseId,
-      version: record.version,
-      payload: {},
-    },
-  );
-  await saveEvent(event, db);
+  const author = { groupId: who.groupId, deviceId, authorMemberId: who.memberId };
+  await saveEvent(eventOf(author, changeOf('expense', 'restored', record)), db);
   return true;
 }

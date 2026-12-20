@@ -1,7 +1,7 @@
 import { applyPending, closesOpenBatch, type ProjectionState } from '@balance/core';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
-import { eventOf } from '../../group/events';
+import { changeOf, eventOf } from '../../group/events';
 import { loadEvents, loadOutbox, loadState } from '../../group/local';
 import { refreshPendingCount, saveEvent } from '../../sync/outbox';
 import { clearJob, type ImportJob } from './job';
@@ -30,16 +30,15 @@ async function rollBackBatch(
   known?: ProjectionState,
 ): Promise<boolean> {
   const [state, deviceId] = await Promise.all([known ?? loadState(groupId, db), getDeviceId(db)]);
-  const event = eventOf(
-    { groupId, deviceId, authorMemberId: memberId },
+  const change = changeOf(
+    'batch',
+    'rolled_back',
+    { id: batchId, version: 0 },
     {
-      entity_type: 'batch',
-      type: 'batch.rolled_back',
-      id: batchId,
-      version: 0,
-      payload: { target_batch_id: batchId },
+      target_batch_id: batchId,
     },
   );
+  const event = eventOf({ groupId, deviceId, authorMemberId: memberId }, change);
   if (applyPending(state, [event]).failed.length > 0) return false;
   await saveEvent(event, db);
   return true;

@@ -33,7 +33,7 @@ import {
 import { type TitleError, titleErrorOf } from './expenses/form';
 import { memberTones } from '../group/local';
 import { selectableMembers } from './expenses/data';
-import { queueEvents, type Who } from '../group/queue';
+import { queueChange, type Who } from '../group/queue';
 import { t } from '../i18n';
 
 /**
@@ -317,23 +317,11 @@ function check(payload: RecurringCreatedPayload): void {
   if (code !== null) throw new RecurringInvalidError(code);
 }
 
-type BillEvent = 'created' | 'updated' | 'paused' | 'resumed' | 'deleted';
-
-async function queueBill(who: Who, id: string, version: number, type: BillEvent, payload: object) {
-  await queueEvents(who, {
-    entity_type: 'recurring',
-    type: `recurring.${type}`,
-    id,
-    version,
-    payload,
-  });
-}
-
 /** Returns the new bill ID. */
 export async function createRecurring(who: Who, payload: RecurringCreatedPayload): Promise<string> {
   check(payload);
   const billId = newId();
-  await queueBill(who, billId, 0, 'created', payload);
+  await queueChange(who, 'recurring', 'created', { id: billId, version: 0 }, payload);
   return billId;
 }
 
@@ -345,19 +333,19 @@ export async function updateRecurring(
   payload: RecurringCreatedPayload,
 ): Promise<void> {
   check(payload);
-  await queueBill(who, billId, baseVersion, 'updated', payload);
+  await queueChange(who, 'recurring', 'updated', { id: billId, version: baseVersion }, payload);
 }
 
 export const pauseRecurring = (who: Who, bill: RecurringRecord) =>
-  queueBill(who, bill.id, bill.version, 'paused', {});
+  queueChange(who, 'recurring', 'paused', bill);
 
 /** Runs before `resumeFrom` are skipped for good. */
 export const resumeRecurring = (who: Who, bill: RecurringRecord, resumeFrom: string) =>
-  queueBill(who, bill.id, bill.version, 'resumed', { resume_from: resumeFrom });
+  queueChange(who, 'recurring', 'resumed', bill, { resume_from: resumeFrom });
 
 /** Expenses the bill already posted stay. */
 export const deleteRecurring = (who: Who, bill: RecurringRecord) =>
-  queueBill(who, bill.id, bill.version, 'deleted', {});
+  queueChange(who, 'recurring', 'deleted', bill);
 
 /** A new bill, or an edit of `bill` from the version it opened with. */
 export async function saveRecurring(

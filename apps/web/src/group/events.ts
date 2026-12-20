@@ -92,6 +92,14 @@ export interface EntityChange {
   batch_id?: string;
 }
 
+/** A change of `entity_type`; `type` is the short name (`created` for `category.created`). */
+export const changeOf = (
+  entity_type: string,
+  type: string,
+  { id, version }: { id: string; version: number },
+  payload: unknown = {},
+): EntityChange => ({ entity_type, type: `${entity_type}.${type}`, id, version, payload });
+
 /** A change as a checked client event of `author`. */
 export function eventOf(author: EventAuthor, { id, version, ...body }: EntityChange): ClientEvent {
   return ClientEvent.parse({ ...buildEnvelope(author, id, version), ...body });

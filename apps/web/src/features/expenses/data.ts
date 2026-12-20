@@ -1,5 +1,5 @@
 import { type ClientEvent, type ExpenseCreatedPayload, IsoDate, newId } from '@balance/schema';
-import type { EntityChange } from '../../group/events';
+import { changeOf } from '../../group/events';
 import { queueEvents, type Who } from '../../group/queue';
 import { type BalanceDb, getDb } from '../../db/store';
 import {
@@ -16,16 +16,6 @@ import {
 import { liveCacheFamily, useLiveQuery } from '../../db/live';
 import { loadState } from '../../group/local';
 import { useGroupSession } from '../../group/session';
-
-type ExpenseEvent = 'created' | 'updated' | 'deleted';
-
-/** An expense change; `version` is the version the edit started from (D07), 0 for a new one. */
-export const expenseChange = (
-  type: ExpenseEvent,
-  id: string,
-  version: number,
-  payload: ExpenseCreatedPayload | Record<string, never> = {},
-): EntityChange => ({ entity_type: 'expense', type: `expense.${type}`, id, version, payload });
 
 /**
  * Live current state of a group: the confirmed log with pending outbox events on top
@@ -130,7 +120,11 @@ export function addExpense(
   /** A fixed expense ID, for a form that already holds photos of the new expense. */
   expenseId?: string,
 ): Promise<ClientEvent> {
-  return queueEvents(who, expenseChange('created', expenseId ?? newId(), 0, payload), db);
+  return queueEvents(
+    who,
+    changeOf('expense', 'created', { id: expenseId ?? newId(), version: 0 }, payload),
+    db,
+  );
 }
 
 /** `baseVersion` is the version the form opened with (D07). */
@@ -141,7 +135,11 @@ export function updateExpense(
   payload: ExpenseCreatedPayload,
   db: BalanceDb = getDb(),
 ): Promise<ClientEvent> {
-  return queueEvents(who, expenseChange('updated', expenseId, baseVersion, payload), db);
+  return queueEvents(
+    who,
+    changeOf('expense', 'updated', { id: expenseId, version: baseVersion }, payload),
+    db,
+  );
 }
 
 /**
@@ -157,8 +155,8 @@ export function deleteExpense(
   return queueEvents(
     who,
     (state) => [
-      ...liveRefunds(state, expenseId).map((r) => expenseChange('deleted', r.id, r.version)),
-      expenseChange('deleted', expenseId, baseVersion),
+      ...liveRefunds(state, expenseId).map((r) => changeOf('expense', 'deleted', r)),
+      changeOf('expense', 'deleted', { id: expenseId, version: baseVersion }),
     ],
     db,
   );
@@ -176,7 +174,13 @@ export function refundExpense(
 ): Promise<ClientEvent> {
   return queueEvents(
     who,
-    (state) => expenseChange('created', newId(), 0, planRefund(state, expenseId, request)),
+    (state) =>
+      changeOf(
+        'expense',
+        'created',
+        { id: newId(), version: 0 },
+        planRefund(state, expenseId, request),
+      ),
     db,
   );
 }
