@@ -422,6 +422,27 @@ a.app-brand:hover {
   padding-inline-start: 0;
 }
 
+/* A text back link in place of the framed back button, where the way back is a place in words:
+   "‹ More" (board JoinFromSettings). */
+.screen-bar__text-back {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-touch);
+  padding-inline-start: var(--space-3);
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.screen-bar__text-back-icon {
+  width: 18px;
+  height: 18px;
+}
+
 /* The one add action of a header (sweep 04): a framed round + (Expenses, Categories). */
 .header-add .icon {
   width: 20px;

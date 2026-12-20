@@ -559,7 +559,7 @@
       "id": "header",
       "name": "Screen header",
       "board": "PartHeader",
-      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack).",
+      "what": "The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place (\"‹ More\", board JoinFromSettings). The group home's head is GreetingHero (meta line, \"Hi, <name>\", the amount), and a framed icon button at the end of the pill is HeaderButton.",
       "components": [
         {
           "name": "PageHeader",
@@ -784,12 +784,6 @@
     }
   ],
   "oneOffs": [
-    {
-      "file": "src/screens/who-are-you/who-are-you.css",
-      "class": "screen-bar",
-      "part": "header",
-      "followUp": "Text back link instead of the framed back button."
-    },
     {
       "file": "src/styles/balances.css",
       "class": "amount-field",
