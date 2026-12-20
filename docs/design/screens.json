@@ -49,10 +49,7 @@
         {
           "role": "heading",
           "level": 1,
-          "name": "Welcome back"
-        },
-        {
-          "text": "/^YOUR GROUPS · \\d+$/"
+          "name": "/^YOUR GROUPS · \\d+$/"
         },
         {
           "role": "link",

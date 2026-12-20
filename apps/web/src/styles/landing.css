@@ -58,6 +58,7 @@
 
 .landing__eyebrow {
   margin: 0;
+  line-height: inherit;
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -70,8 +71,7 @@
   letter-spacing: var(--tracking-tight);
 }
 
-.landing__title em,
-.landing-groups__title em {
+.landing__title em {
   color: var(--color-primary);
   font-style: normal;
 }
@@ -172,16 +172,8 @@
   margin-inline: calc(var(--space-2) * -1);
 }
 
-.landing-groups__count,
-.landing-groups__title {
+.landing-groups__count {
   margin-inline: var(--space-2);
-}
-
-.landing-groups__title {
-  margin-top: var(--space-3);
-  margin-bottom: 0;
-  font-size: var(--text-2xl);
-  letter-spacing: var(--tracking-tight);
 }
 
 /* The cards: the group list, How it works, the invite. */
@@ -482,13 +474,6 @@
   width: 100%;
   max-width: 760px;
   margin-inline: auto;
-}
-
-.landing-groups--wide .landing-groups__title {
-  margin-top: var(--space-3);
-  font-size: var(--text-heading-wide);
-  line-height: var(--leading-none);
-  letter-spacing: var(--tracking-tight);
 }
 
 .landing-groups--wide .landing-groups__list {

@@ -669,7 +669,7 @@ The pill shows only when the group is not synced (D49). When it shows, it always
 |---|---|
 | App bar | A floating pill. The mark and the word "Balance", as a link to the landing. Group screens show the mark and the group name. |
 | Landing | One heading: "Split bills with friends". Then one line on what the app does, "Scan a receipt, split the bill, and settle the tab.", and six points on what it does. A theme switch (light or dark) sits at the top; it shows only here, and the pick is kept on the device. From 960 pixels wide the landing is a two-column desktop page with "How it works" and a drawn example group. |
-| Actions | Open server: "Create group" and "Restore from a file". Closed server: an invite card, "Groups are made by invite here", in its place. A device with groups shows "Welcome back" and "Your groups", each with its people, when it was last opened and where you stand; a group with no name picked yet says "Who are you?". With the demo on, "Try the demo" follows (D36). "Have a group link? Open it in this browser." closes the page. |
+| Actions | Open server: "Create group" and "Restore from a file". Closed server: an invite card, "Groups are made by invite here", in its place. A device with groups shows "Your groups", each with its people, when it was last opened and where you stand; a group with no name picked yet says "Who are you?". With the demo on, "Try the demo" follows (D36). "Have a group link? Open it in this browser." closes the page. |
 | Layout | The app bar, the notices and the content share one column with the same left edge. Entry screens have a soft wash and a faint dot pattern behind them. Group screens have a plain background. |
 
 ### Back

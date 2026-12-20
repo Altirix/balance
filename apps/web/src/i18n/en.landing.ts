@@ -51,7 +51,6 @@ export const landing = {
   exampleFoot: 'Fewest transfers · 3',
   // Returning: the groups on this device.
   yourGroups: (n: number) => `YOUR GROUPS · ${n}`,
-  welcomeBack: 'Welcome back',
   groupsLabel: 'Your groups',
   people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
   rowMeta: (people: string, when: string) => `${people} · ${when}`,

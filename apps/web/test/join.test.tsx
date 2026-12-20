@@ -345,8 +345,7 @@ describe('landing', () => {
     const t = en.screens.landing;
     const user = userEvent.setup();
     const { router } = renderAt('/');
-    await expectHeading({ level: 1, name: t.welcomeBack });
-    expect(screen.getByText(t.yourGroups(1))).toBeVisible();
+    await expectHeading({ level: 1, name: t.yourGroups(1) });
     const list = screen.getByRole('list', { name: t.groupsLabel });
     const row = within(list).getByRole('link', { name: /^Flat 12/ });
     expect(row).toHaveTextContent(/3 people/);
@@ -364,7 +363,7 @@ describe('landing', () => {
     const t = en.screens.landing;
     const user = userEvent.setup();
     const { router } = renderAt('/');
-    await screen.findByRole('heading', { level: 1, name: t.welcomeBack });
+    await screen.findByRole('heading', { level: 1, name: t.yourGroups(1) });
     const row = within(screen.getByRole('list', { name: t.groupsLabel })).getByRole('link', {
       name: /^Flat 12/,
     });
