@@ -1044,8 +1044,8 @@ Route `/summaries` · This year picked: months as bars
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryYear.png" width="320" alt="Board SummaryYear"></td><td><img src="app/light/mobile/summary-year.webp" width="320" alt="App, summary-year, light"></td><td>2.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryYearDark.png" width="320" alt="Board SummaryYearDark"></td><td><img src="app/dark/mobile/summary-year.webp" width="320" alt="App, summary-year, dark"></td><td>2.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryYear.png" width="320" alt="Board SummaryYear"></td><td><img src="app/light/mobile/summary-year.webp" width="320" alt="App, summary-year, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryYearDark.png" width="320" alt="Board SummaryYearDark"></td><td><img src="app/dark/mobile/summary-year.webp" width="320" alt="App, summary-year, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-month-opened
@@ -1054,8 +1054,8 @@ Route `/summaries` · a month opened from By month
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryMonthOpened.png" width="320" alt="Board SummaryMonthOpened"></td><td><img src="app/light/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, light"></td><td>2.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryMonthOpenedDark.png" width="320" alt="Board SummaryMonthOpenedDark"></td><td><img src="app/dark/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, dark"></td><td>2.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryMonthOpened.png" width="320" alt="Board SummaryMonthOpened"></td><td><img src="app/light/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryMonthOpenedDark.png" width="320" alt="Board SummaryMonthOpenedDark"></td><td><img src="app/dark/mobile/summary-month-opened.webp" width="320" alt="App, summary-month-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-week-opened
@@ -1064,8 +1064,8 @@ Route `/summaries` · a week opened from the Week column
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryWeekOpened.png" width="320" alt="Board SummaryWeekOpened"></td><td><img src="app/light/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, light"></td><td>2.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryWeekOpenedDark.png" width="320" alt="Board SummaryWeekOpenedDark"></td><td><img src="app/dark/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, dark"></td><td>2.6%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryWeekOpened.png" width="320" alt="Board SummaryWeekOpened"></td><td><img src="app/light/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryWeekOpenedDark.png" width="320" alt="Board SummaryWeekOpenedDark"></td><td><img src="app/dark/mobile/summary-week-opened.webp" width="320" alt="App, summary-week-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-day-opened
@@ -1074,8 +1074,8 @@ Route `/summaries` · a day opened from the day grid
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryDayOpened.png" width="320" alt="Board SummaryDayOpened"></td><td><img src="app/light/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, light"></td><td>2.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryDayOpenedDark.png" width="320" alt="Board SummaryDayOpenedDark"></td><td><img src="app/dark/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, dark"></td><td>2.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryDayOpened.png" width="320" alt="Board SummaryDayOpened"></td><td><img src="app/light/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryDayOpenedDark.png" width="320" alt="Board SummaryDayOpenedDark"></td><td><img src="app/dark/mobile/summary-day-opened.webp" width="320" alt="App, summary-day-opened, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### summary-custom
@@ -1084,8 +1084,8 @@ Route `/summaries` · Custom picked: From and To
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SummaryCustom.png" width="320" alt="Board SummaryCustom"></td><td><img src="app/light/mobile/summary-custom.webp" width="320" alt="App, summary-custom, light"></td><td>3.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryCustomDark.png" width="320" alt="Board SummaryCustomDark"></td><td><img src="app/dark/mobile/summary-custom.webp" width="320" alt="App, summary-custom, dark"></td><td>3.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SummaryCustom.png" width="320" alt="Board SummaryCustom"></td><td><img src="app/light/mobile/summary-custom.webp" width="320" alt="App, summary-custom, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummaryCustomDark.png" width="320" alt="Board SummaryCustomDark"></td><td><img src="app/dark/mobile/summary-custom.webp" width="320" alt="App, summary-custom, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### summary-empty
@@ -1324,8 +1324,8 @@ Route `/summaries`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/Summaries.png" width="320" alt="Board Summaries"></td><td><img src="app/light/mobile/summaries.webp" width="320" alt="App, summaries, light"></td><td>3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SummariesDark.png" width="320" alt="Board SummariesDark"></td><td><img src="app/dark/mobile/summaries.webp" width="320" alt="App, summaries, dark"></td><td>3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/Summaries.png" width="320" alt="Board Summaries"></td><td><img src="app/light/mobile/summaries.webp" width="320" alt="App, summaries, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SummariesDark.png" width="320" alt="Board SummariesDark"></td><td><img src="app/dark/mobile/summaries.webp" width="320" alt="App, summaries, dark"></td><td>0.1%</td></tr>
 </table>
 
 ## Who
