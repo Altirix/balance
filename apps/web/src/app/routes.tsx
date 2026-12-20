@@ -79,13 +79,13 @@ const Export = lazyScreen(() =>
   import('../screens/export/Export').then((m) => ({ default: m.Export })),
 );
 const JsonImport = lazyScreen(() =>
-  import('../screens/export/JsonImport').then((m) => ({ default: m.JsonImport })),
+  import('../screens/import/JsonImport').then((m) => ({ default: m.JsonImport })),
 );
 const PrintView = lazyScreen(() =>
   import('../screens/export/PrintView').then((m) => ({ default: m.PrintView })),
 );
 const RestoreInto = lazyScreen(() =>
-  import('../screens/export/RestoreInto').then((m) => ({ default: m.RestoreInto })),
+  import('../screens/import/RestoreInto').then((m) => ({ default: m.RestoreInto })),
 );
 const ReceiptAssign = lazyScreen(() =>
   import('../screens/receipt-assign').then((m) => ({ default: m.ReceiptAssign })),

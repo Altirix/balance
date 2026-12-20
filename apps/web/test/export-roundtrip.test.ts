@@ -9,7 +9,8 @@ import {
 } from '@balance/core';
 import { MAX_PUSH_EVENTS, categoryById, newId, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildExportFile, planImport, prepareImport } from '../src/features/export';
+import { buildExportFile } from '../src/features/export';
+import { backupIdMap, planNewGroup, prepareImport } from '../src/features/import';
 import { FakeServer } from './sync/fake-server';
 import { LogMaker, prng, subcategoryLog } from './export-support';
 
@@ -117,7 +118,7 @@ function randomLog(seed: number): LogMaker {
 }
 
 /** The server stays the judge: a fake server takes the create request and the pushes. */
-function judge(plan: ReturnType<typeof planImport>): FakeServer {
+function judge(plan: ReturnType<typeof planNewGroup>): FakeServer {
   let state = emptyState(plan.groupId);
   const stored: StoredEvent[] = [];
   for (const [index, e] of plan.create.entries()) {
@@ -148,16 +149,16 @@ describe('JSON export then import', () => {
           now: new Date('2026-12-05T00:00:00Z'),
         }),
       );
-      const prepared = prepareImport(text, text.length, 'device-of-importer');
+      const prepared = prepareImport(text, 'device-of-importer');
       if (!prepared.ok) throw new Error(`seed ${seed}: ${prepared.code}`);
-      const plan = planImport(prepared, newId());
+      const plan = planNewGroup(prepared, newId());
       const server = judge(plan);
 
       const source = computeBalances(log.state);
       const target = computeBalances(server.state);
       expect(target.size, `seed ${seed}`).toBe(source.size);
       for (const [oldId, amount] of source) {
-        expect(target.get(plan.memberIds.get(oldId) as string), `seed ${seed}`).toBe(amount);
+        expect(target.get(backupIdMap(prepared, plan.groupId)(oldId)), `seed ${seed}`).toBe(amount);
       }
 
       // The same people, the same live entries, the same sums.
@@ -177,7 +178,7 @@ describe('JSON export then import', () => {
       expect(liveOf(server.state), `seed ${seed}`).toEqual(liveOf(log.state));
 
       // Importing the same file again into the same new group gives the same events.
-      expect(planImport(prepared, plan.groupId), `seed ${seed}`).toEqual(plan);
+      expect(planNewGroup(prepared, plan.groupId), `seed ${seed}`).toEqual(plan);
     }
     // The seeds make small and large logs, so the property is not checked on one shape only.
     expect(Math.min(...stats)).toBeLessThan(15);
@@ -193,9 +194,9 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-05T00:00:00Z'),
       }),
     );
-    const first = prepareImport(text, text.length, 'device-of-importer');
+    const first = prepareImport(text, 'device-of-importer');
     if (!first.ok) throw new Error(first.code);
-    const server = judge(planImport(first, newId()));
+    const server = judge(planNewGroup(first, newId()));
     const again = JSON.stringify(
       buildExportFile({
         confirmed: server.log,
@@ -203,9 +204,9 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-06T00:00:00Z'),
       }),
     );
-    const second = prepareImport(again, again.length, 'device-of-importer');
+    const second = prepareImport(again, 'device-of-importer');
     if (!second.ok) throw new Error(second.code);
-    const plan = planImport(second, newId());
+    const plan = planNewGroup(second, newId());
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
     expect([...computeBalances(view.state).values()]).toEqual([
@@ -222,10 +223,10 @@ describe('JSON export then import', () => {
         now: new Date('2026-12-05T00:00:00Z'),
       }),
     );
-    const prepared = prepareImport(text, text.length, 'device-of-importer');
+    const prepared = prepareImport(text, 'device-of-importer');
     if (!prepared.ok) throw new Error(prepared.code);
     // The fake server folds every event, so a parent that broke I27 would be refused here.
-    const server = judge(planImport(prepared, newId()));
+    const server = judge(planNewGroup(prepared, newId()));
 
     // Custom categories get new IDs, so the comparison is by name.
     const parents = (state: typeof log.state) => {

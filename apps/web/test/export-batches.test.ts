@@ -5,11 +5,9 @@ import {
   buildExportFile,
   buildExportResult,
   keepCommittedBatches,
-  planImport,
-  prepareFile,
-  prepareImport,
   toExportEvent,
 } from '../src/features/export';
+import { planNewGroup, prepareFile, prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
@@ -134,7 +132,7 @@ describe('JSON export and batches without a commit', () => {
     const b = build();
     const file = buildExportFile({ confirmed: b.log.events, pending: [], now: NOW });
     const text = JSON.stringify(file);
-    const prepared = prepareImport(text, text.length, DEVICE);
+    const prepared = prepareImport(text, DEVICE);
     expect(prepared.ok).toBe(true);
     if (!prepared.ok) return;
     expect(prepared.preview.eventCount).toBe(file.events.length);
@@ -170,10 +168,11 @@ describe('restore from an older file that holds such batches', () => {
     const b = build();
     const prepared = prepareFile(oldFile(b), DEVICE);
     if (!prepared.ok) throw new Error('refused');
-    const plan = planImport(prepared, newId());
+    const plan = planNewGroup(prepared, newId());
     expect(plan.replay.some((e) => e.type === 'batch.rolled_back')).toBe(false);
     expect(plan.replay.filter((e) => e.type === 'import.committed')).toHaveLength(1);
-    expect(plan.memberIds.size).toBe(2);
+    const members = [...plan.create, ...plan.replay].filter((e) => e.type === 'member.added');
+    expect(members).toHaveLength(2);
   });
 });
 

@@ -2,6 +2,7 @@ import { inBackground } from '../../app/background';
 import {
   canLeaveMembers,
   canLeaveRates,
+  columnIsEmpty,
   existingMembersOf,
   ImportProvider,
   stepNumber,
@@ -23,6 +24,7 @@ import { PreviewStep } from './PreviewStep';
 import { RatesStep } from './RatesStep';
 import { RepeatsStep } from './RepeatsStep';
 import { RunStep } from './RunStep';
+import { StepTitle } from './StepHeading';
 import '../../styles/import.css';
 
 const s = t.splitwise;
@@ -135,9 +137,16 @@ function LoadedStep({ loaded }: { loaded: LoadedFile }) {
     case 'members':
       return (
         <MembersStep
-          file={loaded.file}
+          id="import-step-title"
+          title={<StepTitle>{s.members.title}</StepTitle>}
+          members={loaded.file.members.map((m, index) => ({
+            name: m.name,
+            rowId: `import-member-${index}`,
+          }))}
           mapping={wizard.mapping}
           existing={existingMembersOf(ctx.state)}
+          canSkip={(index) => columnIsEmpty(loaded.file, index)}
+          words={s.members}
           onChange={(index, mapping) => session.dispatch({ type: 'map', index, mapping })}
         />
       );

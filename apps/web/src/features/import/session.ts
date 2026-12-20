@@ -6,17 +6,8 @@ import { getDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb } from '../../db/store';
 import { loadJob, planTooLarge, type ImportCapacity, type ImportJob } from './job';
-import { readFileBytes } from './read-file';
-import {
-  closeOpenBatch,
-  continueImport,
-  discardImport,
-  loadForeignOpenBatches,
-  startImport,
-  type OpenBatch,
-  type RunOutcome,
-  type RunResult,
-} from './run';
+import { closeOpenBatch, discardImport, loadForeignOpenBatches, type OpenBatch } from './batches';
+import { continueImport, startImport, type RunOutcome, type RunResult } from './run';
 import { createImportRunner, type ImportRunner } from './runner';
 import { sourceFor, type SourceId } from './source';
 import {
@@ -307,7 +298,11 @@ export class ImportSession {
     }
     this.setFile({ busy: true, problem: null });
     try {
-      const picked = { name: file.name, size: file.size, data: await readFileBytes(file) };
+      const picked = {
+        name: file.name,
+        size: file.size,
+        data: new Uint8Array(await file.arrayBuffer()),
+      };
       this.setFile({ picked });
       await this.parse(picked, this.view.file.source);
     } catch {

@@ -8,7 +8,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { formatAmount, formatSigned } from '../../components/money';
 import { formatMonth, formatWeekdayName } from '../../group/format';
 import { openDemo } from '../../features/demo';
-import { IMPORT_PATH } from '../../features/export/constants';
+import { IMPORT_PATH } from '../../features/import/constants';
 import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
 import {
   openGroup,

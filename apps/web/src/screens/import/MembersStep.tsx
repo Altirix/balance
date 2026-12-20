@@ -1,16 +1,32 @@
-import type { ExistingMember, MemberMapping } from '@balance/core';
-import { columnIsEmpty, duplicateColumns, type ImportFile } from '../../features/import';
+import type { ReactNode } from 'react';
+import { mappedTwice, type ExistingMember, type MemberMapping } from '@balance/core';
 import { Card, Rows, SelectRow } from '../../components/Card';
-import { t } from '../../i18n';
-import { StepTitle } from './StepHeading';
 import { FieldError } from '../../components/Notice';
 
-const s = t.splitwise.members;
+/** The words of a member step (`splitwise.members`, `exportData.into.members`). */
+interface MemberStepWords {
+  readonly tableLabel: string;
+  readonly choiceLabel: (name: string) => string;
+  readonly optionNew: (name: string) => string;
+  readonly optionTaken: (name: string) => string;
+  readonly twice: string;
+  readonly about: string;
+  /** With `canSkip`: the skip option, and the line under a member that cannot be left out. */
+  readonly optionSkip?: string;
+  readonly skipDisabled?: string;
+}
 
 interface Props {
-  file: ImportFile;
+  /** The card's ID and title. */
+  id: string;
+  title: ReactNode;
+  /** The members of the file, in mapping order, with the ID of each row's select. */
+  members: readonly { readonly name: string; readonly rowId: string }[];
   mapping: readonly MemberMapping[];
   existing: readonly ExistingMember[];
+  /** Offers "leave out", allowed for the members it is true for. */
+  canSkip?: (index: number) => boolean;
+  words: MemberStepWords;
   onChange: (index: number, mapping: MemberMapping) => void;
 }
 
@@ -24,49 +40,53 @@ function valueOf(mapping: MemberMapping | undefined): string {
 }
 
 /**
- * Step 2: match each column of the file to a new member, an existing member, or nothing. The
- * start comes from `suggestMemberMapping`. A name in the file is shown as text only. A column
- * can be left out only when it has no amount; a member can be used by one column only.
+ * The member step of an import, from a CSV file or a backup: each member of the file becomes a new
+ * member, a member of this group, or (CSV) nothing. The start comes from `suggestMemberMapping`. A
+ * name in the file is shown as text only. A member of the group can be used by one row only.
  */
-export function MembersStep({ file, mapping, existing, onChange }: Props) {
-  const twice = duplicateColumns(mapping);
-  const taken = new Map<string, number>();
-  mapping.forEach((m, index) => {
-    if (m.kind === 'existing') taken.set(m.memberId, index);
-  });
+export function MembersStep(props: Props) {
+  const { members, mapping, existing, canSkip, words, onChange } = props;
+  const twice = mappedTwice(mapping);
+  const values = members.map((_, index) => valueOf(mapping[index]));
 
   function choose(index: number, value: string) {
-    const name = file.members[index]?.name ?? '';
+    const name = members[index]?.name ?? '';
     if (value === NEW) onChange(index, { kind: 'new', name });
     else if (value === SKIP) onChange(index, { kind: 'skip' });
     else onChange(index, { kind: 'existing', memberId: value.slice(MEMBER_PREFIX.length) });
   }
 
-  const options = [NEW, ...existing.map((m) => `${MEMBER_PREFIX}${m.id}`), SKIP];
-  const names = new Map(existing.map((m) => [`${MEMBER_PREFIX}${m.id}`, m]));
+  const options = [
+    NEW,
+    ...existing.map((m) => `${MEMBER_PREFIX}${m.id}`),
+    ...(canSkip === undefined ? [] : [SKIP]),
+  ];
+  const names = new Map(existing.map((m) => [`${MEMBER_PREFIX}${m.id}`, m.name]));
   return (
     <>
-      <Card id="import-step-title" title={<StepTitle>{s.title}</StepTitle>}>
-        <Rows label={s.tableLabel}>
-          {file.members.map((member, index) => {
-            const empty = columnIsEmpty(file, index);
+      <Card id={props.id} title={props.title}>
+        <Rows label={words.tableLabel}>
+          {members.map((member, index) => {
+            const skippable = canSkip?.(index) ?? true;
             const nameOf = (value: string) => {
-              const m = names.get(value);
-              if (m === undefined) return value === SKIP ? s.optionSkip : s.optionNew(member.name);
-              const owner = taken.get(m.id);
-              return owner !== undefined && owner !== index ? s.optionTaken(m.name) : m.name;
+              const name = names.get(value);
+              if (name === undefined) {
+                return value === SKIP ? (words.optionSkip ?? '') : words.optionNew(member.name);
+              }
+              const taken = values.some((other, i) => i !== index && other === value);
+              return taken ? words.optionTaken(name) : name;
             };
             return (
               <SelectRow
-                key={member.index}
-                id={`import-member-${index}`}
+                key={member.rowId}
+                id={member.rowId}
                 label={member.name}
-                sub={empty ? undefined : s.skipDisabled}
-                selectLabel={s.choiceLabel(member.name)}
-                value={valueOf(mapping[index])}
+                sub={skippable ? undefined : words.skipDisabled}
+                selectLabel={words.choiceLabel(member.name)}
+                value={values[index] ?? NEW}
                 options={options}
                 name={nameOf}
-                optionDisabled={(o) => o === SKIP && !empty}
+                optionDisabled={canSkip === undefined ? undefined : (o) => o === SKIP && !skippable}
                 invalid={twice.has(index)}
                 onChange={(value) => choose(index, value)}
               />
@@ -74,8 +94,8 @@ export function MembersStep({ file, mapping, existing, onChange }: Props) {
           })}
         </Rows>
       </Card>
-      <FieldError>{twice.size > 0 && s.twice}</FieldError>
-      <p className="field__hint">{s.about}</p>
+      <FieldError>{twice.size > 0 && words.twice}</FieldError>
+      <p className="field__hint">{words.about}</p>
     </>
   );
 }

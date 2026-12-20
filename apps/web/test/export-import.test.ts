@@ -6,23 +6,23 @@ import {
   EXPORT_VERSION,
   SEED_CATEGORIES,
   MAX_EXPORT_EVENTS,
-  MAX_EXPORT_FILE_BYTES,
   MAX_PUSH_EVENTS,
   newId,
 } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
 import { memberTones, loadEvents, loadOutbox } from '../src/group/local';
+import { buildExportFile } from '../src/features/export';
 import {
   ImportError,
-  buildExportFile,
+  backupIdMap,
   buildIdMap,
-  planImport,
+  planNewGroup,
   prepareImport,
-  runImport,
-  type ImportPlan,
+  restoreNewGroup,
+  type NewGroupPlan,
   type PreparedImport,
-} from '../src/features/export';
+} from '../src/features/import';
 import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
 import { LogMaker, richLog, subcategoryLog } from './export-support';
@@ -37,7 +37,7 @@ function exported(log: LogMaker): string {
 
 function prepared(log: LogMaker): PreparedImport {
   const text = exported(log);
-  const result = prepareImport(text, text.length, DEVICE);
+  const result = prepareImport(text, DEVICE);
   if (!result.ok) throw new Error(`refused: ${result.code}`);
   return result;
 }
@@ -77,7 +77,6 @@ describe('prepareImport', () => {
   it('moves the creator member to the create request and drops photo events', () => {
     const { log, ana } = richLog();
     const result = prepared(log);
-    expect(result.creatorId).toBe(ana);
     expect(result.create.map((e) => e.type)).toEqual(['group.created', 'member.added']);
     expect(result.create[1]?.entity_id).toBe(ana);
     expect(result.replay.some((e) => e.entity_type === 'attachment')).toBe(false);
@@ -90,15 +89,10 @@ describe('prepareImport', () => {
     }
   });
 
-  it('refuses a file that is too large before it reads it', () => {
-    const result = prepareImport('{}', MAX_EXPORT_FILE_BYTES + 1, DEVICE);
-    expect(result).toMatchObject({ ok: false, code: 'too-large' });
-  });
-
   it('refuses text that is not JSON, and JSON that is not an export', () => {
-    expect(prepareImport('{nope', 5, DEVICE)).toMatchObject({ ok: false, code: 'not-json' });
-    expect(prepareImport('[]', 2, DEVICE)).toMatchObject({ ok: false, code: 'not-export' });
-    expect(prepareImport('{"format":"x","version":1}', 25, DEVICE)).toMatchObject({
+    expect(prepareImport('{nope', DEVICE)).toMatchObject({ ok: false, code: 'not-json' });
+    expect(prepareImport('[]', DEVICE)).toMatchObject({ ok: false, code: 'not-export' });
+    expect(prepareImport('{"format":"x","version":1}', DEVICE)).toMatchObject({
       ok: false,
       code: 'not-export',
     });
@@ -109,7 +103,7 @@ describe('prepareImport', () => {
     const file = JSON.parse(exported(log)) as Record<string, unknown>;
     file.version = EXPORT_VERSION + 1;
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({
+    expect(prepareImport(text, DEVICE)).toMatchObject({
       ok: false,
       code: 'newer-version',
     });
@@ -120,10 +114,17 @@ describe('prepareImport', () => {
     const file = JSON.parse(exported(log)) as { events: unknown[] };
     file.events = new Array(MAX_EXPORT_EVENTS + 1).fill(file.events[0]);
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({
+    expect(prepareImport(text, DEVICE)).toMatchObject({
       ok: false,
       code: 'too-many-events',
       limit: MAX_EXPORT_EVENTS,
+    });
+  });
+
+  it('refuses a device ID that the server would refuse, before anything is sent', () => {
+    expect(prepareImport(exported(richLog().log), 'bad id')).toEqual({
+      ok: false,
+      code: 'invalid',
     });
   });
 
@@ -131,7 +132,7 @@ describe('prepareImport', () => {
     const { log } = richLog();
     const file = { ...(JSON.parse(exported(log)) as object), token: 'AAAAAAAAAAAAAAAAAAAAAA' };
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false, code: 'invalid' });
+    expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false, code: 'invalid' });
   });
 
   it('refuses a changed balance table, a changed log, and a log that does not replay', () => {
@@ -142,7 +143,7 @@ describe('prepareImport', () => {
     };
     const check = (file: unknown, code: string) => {
       const text = JSON.stringify(file);
-      expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false, code });
+      expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false, code });
     };
 
     const balances = structuredClone(base);
@@ -195,7 +196,7 @@ describe('prepareImport', () => {
       (e) => !(e.type === 'member.added' && e.entity_id === creator),
     );
     const text = JSON.stringify(file);
-    expect(prepareImport(text, text.length, DEVICE)).toMatchObject({ ok: false });
+    expect(prepareImport(text, DEVICE)).toMatchObject({ ok: false });
   });
 
   it('keeps import.committed counts right when a photo event leaves a batch', () => {
@@ -306,10 +307,10 @@ describe('id mapping', () => {
   });
 });
 
-describe('planImport', () => {
+describe('planNewGroup', () => {
   it('maps the parent of a custom sub-category and keeps a default parent (D37)', () => {
     const { log, ids } = subcategoryLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const events = [...plan.create, ...plan.replay];
     const created = events.filter((e) => e.type === 'category.created');
     const byName = (name: string) =>
@@ -329,7 +330,7 @@ describe('planImport', () => {
     const { log, ana, ben } = richLog();
     // A title that looks like a member ID is text. It must stay as it is.
     const p = prepared(log);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     const olds = new Set<string>();
     for (const e of log.events) {
       olds.add(e.id);
@@ -358,21 +359,23 @@ describe('planImport', () => {
     const { log } = richLog();
     const p = prepared(log);
     const group = newId();
-    expect(planImport(p, group)).toEqual(planImport(p, group));
-    const other = planImport(p, newId());
-    expect(other.replay[0]?.id).not.toBe(planImport(p, group).replay[0]?.id);
+    expect(planNewGroup(p, group)).toEqual(planNewGroup(p, group));
+    const other = planNewGroup(p, newId());
+    expect(other.replay[0]?.id).not.toBe(planNewGroup(p, group).replay[0]?.id);
   });
 
   it('gives the same balances for the mapped members', () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const p = prepared(log);
+    const plan = planNewGroup(p, newId());
+    const newIdOf = backupIdMap(p, plan.groupId);
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
     const source = computeBalances(log.state);
     const target = computeBalances(view.state);
     expect(target.size).toBe(source.size);
     for (const [oldId, amount] of source) {
-      expect(target.get(plan.memberIds.get(oldId) as string)).toBe(amount);
+      expect(target.get(newIdOf(oldId))).toBe(amount);
     }
     // The rolled back batch stays rolled back, and deleted entries stay deleted.
     const live = (s: typeof log.state) => Object.values(s.expenses).filter((e) => !e.deleted);
@@ -389,12 +392,12 @@ describe('planImport', () => {
 });
 
 /** Runs an import against the fake API with the real sync engine. */
-async function runAgainst(plan: ImportPlan, token: string, server: ImportServer) {
+async function runAgainst(plan: NewGroupPlan, token: string, server: ImportServer) {
   vi.stubGlobal('fetch', server.fetch);
-  return runImport(plan, token);
+  return restoreNewGroup(plan, token);
 }
 
-describe('runImport', () => {
+describe('restoreNewGroup', () => {
   beforeEach(resetAll);
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -414,12 +417,13 @@ describe('runImport', () => {
       });
     }
     const p = prepared(log);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
+    const newIdOf = backupIdMap(p, plan.groupId);
     const token = newGroupToken();
     const server = new ImportServer();
     const progress: number[] = [];
     vi.stubGlobal('fetch', server.fetch);
-    const outcome = await runImport(plan, token, (sent) => progress.push(sent));
+    const outcome = await restoreNewGroup(plan, token, (sent) => progress.push(sent));
     expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0, code: null });
 
     const remote = server.groups.get(plan.groupId);
@@ -431,7 +435,7 @@ describe('runImport', () => {
     const source = computeBalances(log.state);
     const target = computeBalances(remote!.state);
     for (const [oldId, amount] of source) {
-      expect(target.get(plan.memberIds.get(oldId) as string)).toBe(amount);
+      expect(target.get(newIdOf(oldId))).toBe(amount);
     }
 
     // The device holds the group, the token, the full log, and an empty outbox.
@@ -456,21 +460,22 @@ describe('runImport', () => {
       payers: { [ana]: 2000 },
       shares: { [ana]: 1000, [ben]: 1000 },
     });
-    const plan = planImport(prepared(log), newId());
+    const p = prepared(log);
+    const plan = planNewGroup(p, newId());
     const server = new ImportServer();
 
     await runAgainst(plan, newGroupToken(), server);
 
     const remote = server.groups.get(plan.groupId)!.state;
     const periodsOf = (oldId: string) =>
-      remote.members[plan.memberIds.get(oldId) as string]?.data.periods;
+      remote.members[backupIdMap(p, plan.groupId)(oldId)]?.data.periods;
     expect(periodsOf(ana)).toEqual([{ join_date: '2023-08-01', leave_date: null }]);
     expect(periodsOf(ben)).toEqual([{ join_date: '2023-08-14', leave_date: null }]);
   });
 
   it('keeps the new group and continues after a stall, with the same event IDs', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const token = newGroupToken();
     const server = new ImportServer();
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -478,7 +483,7 @@ describe('runImport', () => {
       if (/\/events/.test(url)) throw new TypeError('offline');
       return server.fetch(input, init);
     });
-    await expect(runImport(plan, token)).rejects.toMatchObject({ stage: 'send' });
+    await expect(restoreNewGroup(plan, token)).rejects.toMatchObject({ stage: 'send' });
     expect(await getDb().groups.get(plan.groupId)).toBeDefined();
     expect((await loadOutbox(plan.groupId)).length).toBe(plan.replay.length);
 
@@ -492,7 +497,7 @@ describe('runImport', () => {
 
   it('writes nothing when the group cannot be made', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const server = new ImportServer();
     server.failCreate = 500;
     await expect(runAgainst(plan, newGroupToken(), server)).rejects.toBeInstanceOf(ImportError);
@@ -503,12 +508,12 @@ describe('runImport', () => {
 
   it('leaves the judgement to the server: a refused event is counted, not hidden', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     // Change one event after the local check, as a tampered plan would.
     const bad = plan.replay.findIndex((e) => e.type === 'settlement.created');
-    const broken = structuredClone(plan.replay[bad]) as ImportPlan['replay'][number];
+    const broken = structuredClone(plan.replay[bad]) as NewGroupPlan['replay'][number];
     (broken.payload as { from_member_id: string }).from_member_id = newId();
-    const tampered: ImportPlan = {
+    const tampered: NewGroupPlan = {
       ...plan,
       replay: plan.replay.map((e, i) => (i === bad ? broken : e)),
     };
@@ -516,15 +521,5 @@ describe('runImport', () => {
     expect(outcome.refused).toBe(1);
     expect(outcome.waiting).toBe(0);
     expect(outcome.code).toBe('UNKNOWN_REFERENCE');
-  });
-
-  it('reports RATE_UNAVAILABLE first when the server has no rate history', async () => {
-    const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
-    const server = new ImportServer();
-    server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
-    const outcome = await runAgainst(plan, newGroupToken(), server);
-    expect(outcome.refused).toBeGreaterThan(0);
-    expect(outcome.code).toBe('RATE_UNAVAILABLE');
   });
 });

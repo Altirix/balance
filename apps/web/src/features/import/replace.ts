@@ -1,62 +1,35 @@
 import {
   applyPending,
   budgetIdFor,
-  computeBalances,
   computeShares,
   convertExpenseLines,
   itemShareOutcome,
   joinDateFixes,
+  mappedTwice,
   splitMemberIds,
-  suggestMemberMapping,
   validateExpenseInvariants,
+  type MemberMapping,
   type ProjectionState,
 } from '@balance/core';
 import {
-  ClientEvent,
   MAX_IMPORT_BATCH_EVENTS,
+  type ClientEvent,
   isSeedCategory,
   newId,
   type EntityType,
   type ExpenseCreatedPayload,
   type MemberPeriod,
 } from '@balance/schema';
-import { buildEnvelope } from '../../group/events';
-import { memberTones } from '../../group/local';
-import { buildIdMap, idsOf, mapIds } from './plan';
-import type { LivePhoto, PreparedImport } from './restore';
+import { eventOf } from '../../group/events';
+import { balanceRows, type PreparedImport } from './backup-check';
+import { backupIdMap, mapIds, mapPhotos } from './backup-ids';
 
-/** What one member of the backup becomes here: a member of this group, or a new one. */
-export type BackupMemberChoice =
-  { readonly kind: 'existing'; readonly memberId: string } | { readonly kind: 'new' };
-
-type BackupMember = { readonly id: string; readonly name: string };
-
-export function backupMembers(prepared: PreparedImport): BackupMember[] {
+/**
+ * The members of a backup, in the order of a member mapping for it: each becomes a member of this
+ * group or a new one, as in the CSV import (`suggestMemberMapping`, `mappedTwice`).
+ */
+export function backupMembers(prepared: PreparedImport): { id: string; name: string }[] {
   return Object.values(prepared.state.members).map((m) => ({ id: m.id, name: m.data.name }));
-}
-
-/** First choices: the one member here with the same name, else new (the Splitwise import rule). */
-export function suggestBackupChoices(
-  members: readonly BackupMember[],
-  current: ProjectionState,
-): Map<string, BackupMemberChoice> {
-  const existing = Object.values(current.members).map((m) => ({
-    id: m.id,
-    name: m.data.name,
-    archived: m.archived,
-  }));
-  const suggested = suggestMemberMapping(
-    { members: members.map((m, index) => ({ name: m.name, index, column: index })) },
-    existing,
-  );
-  return new Map(
-    members.map((m, i) => {
-      const s = suggested[i];
-      const choice: BackupMemberChoice =
-        s?.kind === 'existing' ? { kind: 'existing', memberId: s.memberId } : { kind: 'new' };
-      return [m.id, choice];
-    }),
-  );
 }
 
 /** The events of a restore into this group, checked against its state. */
@@ -70,11 +43,11 @@ export interface ReplacePlan {
   /** Archives and pauses of the new entries, and the budgets, sent after the batch. */
   readonly after: readonly ClientEvent[];
   /** Photos of the file with their IDs in this group, for `restorePhotos`. */
-  readonly photos: readonly (LivePhoto & { readonly sourceId: string })[];
+  readonly photos: ReturnType<typeof mapPhotos>;
   /** How many entries of the group the restore deletes. */
   readonly replaced: Readonly<Record<keyof ReturnType<typeof ownData>, number>>;
   /** Balances once every event applies; `tone` is the avatar tone after the restore. */
-  readonly balances: readonly { memberId: string; name: string; tone: number; amount: number }[];
+  readonly balances: ReturnType<typeof balanceRows>;
 }
 
 /** Another currency, two members matched to one, too large for a batch, or an event that fails. */
@@ -312,22 +285,18 @@ function budgets(p: Planning): ClientEvent[] {
 function startPlanning(
   prepared: PreparedImport,
   current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
+  mapping: readonly MemberMapping[],
   who: ReplaceAuthor,
   batchId: string,
 ): Planning {
   const all = [...prepared.create, ...prepared.replay];
-  const ids = buildIdMap(
-    [...all.flatMap(idsOf), ...prepared.photos.flatMap((x) => [x.id, x.eventId])],
-    prepared.file.group.id,
-    who.groupId,
-    batchId,
-  );
+  const newIdOf = backupIdMap(prepared, who.groupId, batchId);
   const matched = new Map<string, string>();
-  for (const [id, choice] of choices) {
-    if (choice.kind === 'existing') matched.set(id, choice.memberId);
-  }
-  const toHere = (id: string) => matched.get(id) ?? ids.get(id) ?? id;
+  backupMembers(prepared).forEach(({ id }, index) => {
+    const choice = mapping[index];
+    if (choice?.kind === 'existing') matched.set(id, choice.memberId);
+  });
+  const toHere = (id: string) => matched.get(id) ?? newIdOf(id);
   const order = new Map<string, number>();
   all.forEach((e, i) => {
     if (!order.has(e.entity_id)) order.set(e.entity_id, i);
@@ -348,25 +317,15 @@ function startPlanning(
     map: <T>(value: T): T => mapIds(value, toHere),
     order,
     event: (entityType, entityId, type, payload, baseVersion, inBatch = false) =>
-      ClientEvent.parse({
-        ...buildEnvelope(author, entityId, baseVersion),
-        batch_id: inBatch ? batchId : null,
-        type,
+      eventOf(author, {
         entity_type: entityType,
+        type,
+        id: entityId,
+        version: baseVersion,
         payload,
+        ...(inBatch ? { batch_id: batchId } : {}),
       }),
   };
-}
-
-/** Why a backup cannot replace this group's data before any planning, or null. */
-function refusalBefore(
-  prepared: PreparedImport,
-  current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
-): ReplaceRefusal | null {
-  if (prepared.file.group.base_currency !== current.group?.data.base_currency) return 'currency';
-  const picked = [...choices.values()].flatMap((c) => (c.kind === 'existing' ? [c.memberId] : []));
-  return new Set(picked).size < picked.length ? 'members' : null;
 }
 
 /**
@@ -375,19 +334,22 @@ function refusalBefore(
  * are deleted (categories archived) with the normal events. The backup's live entries come in one
  * import batch written by the member who restores (D29), and `import.committed` lists every event
  * sent outside the batch, so Activity shows one entry whose Undo brings this group's data back.
- * Backup members are matched by `choices`. Nothing is written: a dry run on `current` checks it.
+ * Backup members are matched by `mapping`, in `backupMembers` order.
+ * Nothing is written: a dry run on `current` checks it.
  */
 export function planReplace(
   prepared: PreparedImport,
   current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
+  mapping: readonly MemberMapping[],
   who: ReplaceAuthor,
   fileSha256: string,
 ): ReplaceResult {
-  const refusal = refusalBefore(prepared, current, choices);
-  if (refusal !== null) return { ok: false, code: refusal };
+  if (prepared.file.group.base_currency !== current.group?.data.base_currency) {
+    return { ok: false, code: 'currency' };
+  }
+  if (mappedTwice(mapping).size > 0) return { ok: false, code: 'members' };
   const batchId = newId();
-  const p = startPlanning(prepared, current, choices, who, batchId);
+  const p = startPlanning(prepared, current, mapping, who, batchId);
   const own = ownData(current);
   const before = [...deleteOwnData(p, own), ...matchMembers(p)];
   const batch = backupBatch(p);
@@ -408,27 +370,6 @@ export function planReplace(
   if (failed !== undefined) {
     return { ok: false, code: 'replay', detail: `${failed.event.type}: ${failed.error.message}` };
   }
-  const tones = memberTones(view.state);
-  const balances = [...computeBalances(view.state)].map(([memberId, amount]) => ({
-    memberId,
-    name: view.state.members[memberId]?.data.name ?? '?',
-    tone: tones.get(memberId) ?? 0,
-    amount,
-  }));
-  const photos = prepared.photos.map((x) => ({
-    sourceId: x.id,
-    id: p.toHere(x.id),
-    eventId: p.toHere(x.eventId),
-    authorMemberId: who.memberId,
-    payload: { ...x.payload, owner_id: p.toHere(x.payload.owner_id) },
-  }));
-  const replacedCounts = {
-    expenses: own.expenses.length,
-    payments: own.payments.length,
-    categories: own.categories.length,
-    presets: own.presets.length,
-    bills: own.bills.length,
-  };
   return {
     ok: true,
     plan: {
@@ -437,9 +378,15 @@ export function planReplace(
       before,
       batch,
       after,
-      photos,
-      replaced: replacedCounts,
-      balances,
+      photos: mapPhotos(prepared, p.toHere, () => who.memberId),
+      replaced: {
+        expenses: own.expenses.length,
+        payments: own.payments.length,
+        categories: own.categories.length,
+        presets: own.presets.length,
+        bills: own.bills.length,
+      },
+      balances: balanceRows(view.state),
     },
   };
 }

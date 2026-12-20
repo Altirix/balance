@@ -1,7 +1,8 @@
 import { BACKUP_JSON_NAME, MAX_ATTACHMENT_BYTES, newId } from '@balance/schema';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { backupFileName, readBackupZip } from '../src/features/export';
+import { backupFileName } from '../src/features/export';
+import { readBackupZip } from '../src/features/import';
 
 /*
  * Crafted backup zips (0.6 security review): a zip that declares small sizes, or whose entries

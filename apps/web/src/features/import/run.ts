@@ -1,17 +1,13 @@
-import {
-  applyPending,
-  closesOpenBatch,
-  joinDateFixes,
-  type ImportPlan,
-  type ProjectionState,
-} from '@balance/core';
-import { getDeviceId } from '../../db/identity';
-import { getDb, type BalanceDb } from '../../db/store';
-import { changeOf, eventOf } from '../../group/events';
+import { joinDateFixes, type ImportPlan } from '@balance/core';
+import type { ClientEvent } from '@balance/schema';
+import { ApiError, createGroup as createGroupCall, type CreateGroupResult } from '../../api/client';
+import { getDb, type BalanceDb, type OutboxRow } from '../../db/store';
+import { inBackground } from '../../app/background';
+import { loadOutbox, loadState, saveGroup, toStoredEvent } from '../../group/local';
 import { EventRejectedError, saveMember } from '../../group/queue';
-import { loadEvents, loadOutbox, loadState } from '../../group/local';
-import { appendToOutbox, refreshPendingCount, saveEvent } from '../../sync/outbox';
-import { ImportError, sendDeps, syncOutbox, type ImportDeps } from '../export/run-import';
+import { appendToOutbox, countWaiting, refreshPendingCount } from '../../sync/outbox';
+import { SyncEngine, type RunResult as RoundResult } from '../../sync/engine';
+import { RATE_UNAVAILABLE_CODE } from '../../sync/constants';
 import {
   checkImportCapacity,
   clearJob,
@@ -20,6 +16,166 @@ import {
   type ImportCapacity,
   type ImportJob,
 } from './job';
+
+/** Sync rounds before a stall; wait while another engine holds the lock; progress interval. */
+const MAX_ROUNDS = 600;
+export const BUSY_WAIT_MS = 500;
+const PROGRESS_MS = 400;
+
+/** The import could not finish; at stage `send` the group exists. `code`: the server's refusal. */
+export class ImportError extends Error {
+  constructor(
+    readonly stage: 'create' | 'send',
+    readonly code: string | null = null,
+  ) {
+    super(`Import failed at stage ${stage}`);
+    this.name = 'ImportError';
+  }
+}
+
+/** Calls that sending a batch makes. Production values are the defaults; tests pass fakes. */
+export interface SendDeps {
+  readonly db?: BalanceDb;
+  /** Default: a sync engine with no stream and no pill. */
+  readonly syncRound?: (groupId: string, db: BalanceDb) => Promise<RoundResult>;
+  readonly wait?: (ms: number) => Promise<void>;
+}
+
+export async function defaultSyncRound(groupId: string, db: BalanceDb): Promise<RoundResult> {
+  const engine = new SyncEngine({ groupId, db, reportStatus: false, stream: null, target: null });
+  try {
+    return await engine.syncNow('manual');
+  } finally {
+    engine.stop();
+  }
+}
+
+export function sendDeps(deps: SendDeps) {
+  return {
+    db: deps.db ?? getDb(),
+    syncRound: deps.syncRound ?? defaultSyncRound,
+    wait: deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
+  };
+}
+
+export type Progress = (sent: number, total: number) => void;
+
+/** Outbox rows refused for good, still waiting, and a refusal code (`RATE_UNAVAILABLE` first). */
+interface OutboxTally {
+  readonly refused: number;
+  readonly waiting: number;
+  readonly code: string | null;
+}
+
+/**
+ * The one batch-send loop of the restores and the import: sync rounds until no outbox row of the
+ * group waits, with `onProgress(sent, total)` on a timer. Every row goes out in order, but only
+ * rows in `scope` count. Throws `ImportError('send')` when a round fails or the engine stalls.
+ */
+export async function syncOutbox(
+  groupId: string,
+  progress: { readonly total: number; readonly onProgress: Progress },
+  deps: ReturnType<typeof sendDeps>,
+  scope: (row: OutboxRow) => boolean = () => true,
+): Promise<OutboxTally> {
+  const { db, syncRound, wait } = deps;
+  const tally = async (): Promise<OutboxTally> => {
+    const rows = (await loadOutbox(groupId, db)).filter(scope);
+    const codes = rows.filter((r) => r.state === 'rejected').map((r) => r.error_code ?? null);
+    return {
+      refused: codes.length,
+      waiting: rows.filter((r) => r.state !== 'rejected' && r.state !== 'confirmed').length,
+      code: codes.includes(RATE_UNAVAILABLE_CODE) ? RATE_UNAVAILABLE_CODE : (codes[0] ?? null),
+    };
+  };
+  const { total, onProgress } = progress;
+  const report = async () => onProgress(Math.max(0, total - (await tally()).waiting), total);
+  const timer = setInterval(() => inBackground(report()), PROGRESS_MS);
+  try {
+    for (let round = 0; round < MAX_ROUNDS; round += 1) {
+      if ((await countWaiting(groupId, db)) === 0) break;
+      const result = await syncRound(groupId, db);
+      if (result === 'busy') await wait(BUSY_WAIT_MS);
+      else if (result !== 'done') throw new ImportError('send');
+    }
+  } finally {
+    clearInterval(timer);
+  }
+  const end = await tally();
+  await refreshPendingCount(db);
+  onProgress(Math.max(0, total - end.waiting - end.refused), total);
+  return end;
+}
+
+/**
+ * Makes the new group of a restore (`POST /v1/groups` with the create events and a token made
+ * here), saves it, and replays every other event through the outbox, so the server judges each.
+ * Throws `ImportError`. After stage `send` the same plan and token continue: same event IDs.
+ */
+export async function restoreNewGroup(
+  plan: {
+    readonly groupId: string;
+    readonly create: readonly ClientEvent[];
+    readonly replay: readonly ClientEvent[];
+  },
+  token: string,
+  onProgress: Progress = () => {},
+  deps: SendDeps & { readonly createGroup?: typeof createGroupCall } = {},
+): Promise<OutboxTally & { readonly groupId: string }> {
+  const send = sendDeps(deps);
+  const createGroup = deps.createGroup ?? createGroupCall;
+  let created: CreateGroupResult;
+  try {
+    created = await createGroup(token, plan.create);
+  } catch (err) {
+    throw new ImportError('create', err instanceof ApiError ? err.code : null);
+  }
+  const stored = plan.create.map((event, index) =>
+    toStoredEvent(
+      event,
+      created.seqById.get(event.id) ?? index + 1,
+      created.serverById.get(event.id),
+    ),
+  );
+  const first = stored[0];
+  const group = first?.type === 'group.created' ? first.payload : null;
+  await saveGroup(
+    {
+      groupId: plan.groupId,
+      token,
+      name: group?.name ?? '',
+      baseCurrency: group?.base_currency ?? '',
+      events: stored,
+      cursorSeq: Math.max(...stored.map((e) => e.seq)),
+      selectedMemberId: null,
+    },
+    send.db,
+  );
+  const tally = await sendInOrder(plan.groupId, plan.replay, onProgress, send);
+  return { groupId: plan.groupId, ...tally };
+}
+
+/**
+ * Sends the events of a restore through the outbox in order; a retry with the same events queues
+ * only what the outbox does not hold yet. Throws `ImportError('send')` when a round fails.
+ */
+export async function sendInOrder(
+  groupId: string,
+  events: readonly ClientEvent[],
+  onProgress: Progress = () => {},
+  deps: SendDeps = {},
+): Promise<OutboxTally> {
+  const send = sendDeps(deps);
+  const held = await send.db.outbox.bulkGet(events.map((e): string => e.id));
+  await appendToOutbox(
+    send.db,
+    groupId,
+    events.filter((_, i) => held[i] === undefined),
+  );
+  await refreshPendingCount(send.db);
+  const ids = new Set<string>(events.map((e) => e.id));
+  return syncOutbox(groupId, { total: events.length, onProgress }, send, (row) => ids.has(row.id));
+}
 
 /** Reason code of a run stopped before it began, because the group has no room. */
 export const NO_ROOM_CODE = 'IMPORT_NO_ROOM';
@@ -43,9 +199,6 @@ export interface RunResult {
   /** Set when the import cannot fit in the group, so nothing was sent. */
   readonly noRoom: ImportCapacity | null;
 }
-
-type RunDeps = Pick<ImportDeps, 'db' | 'syncRound' | 'wait'>;
-type Progress = (sent: number, total: number) => void;
 
 export class NotReadyError extends Error {
   constructor() {
@@ -92,7 +245,7 @@ async function inspect(db: BalanceDb, job: ImportJob) {
 export async function startImport(
   plan: ImportPlan,
   onProgress: Progress = () => {},
-  deps: RunDeps = {},
+  deps: SendDeps = {},
 ): Promise<RunResult> {
   const { db } = sendDeps(deps);
   const commit = plan.events.at(-1);
@@ -134,7 +287,7 @@ export async function startImport(
 export async function continueImport(
   job: ImportJob,
   onProgress: Progress = () => {},
-  deps: RunDeps = {},
+  deps: SendDeps = {},
 ): Promise<RunResult> {
   const send = sendDeps(deps);
   const { db } = send;
@@ -202,115 +355,4 @@ async function backdateMembers(job: ImportJob, db: BalanceDb): Promise<void> {
       },
     );
   }
-}
-
-/** Queues a `batch.rolled_back` that closes an open batch for everyone; false when not open. */
-export async function closeOpenBatch(
-  groupId: string,
-  batchId: string,
-  memberId: string,
-  db: BalanceDb = getDb(),
-): Promise<boolean> {
-  const state = await loadState(groupId, db);
-  if (!closesOpenBatch(state, { type: 'batch.rolled_back', entity_id: batchId })) return false;
-  return rollBackBatch(groupId, batchId, memberId, db, state);
-}
-
-/** Saves a `batch.rolled_back` for the batch when the state accepts it. */
-async function rollBackBatch(
-  groupId: string,
-  batchId: string,
-  memberId: string,
-  db: BalanceDb,
-  known?: ProjectionState,
-): Promise<boolean> {
-  const [state, deviceId] = await Promise.all([known ?? loadState(groupId, db), getDeviceId(db)]);
-  const change = changeOf(
-    'batch',
-    'rolled_back',
-    { id: batchId, version: 0 },
-    {
-      target_batch_id: batchId,
-    },
-  );
-  const event = eventOf({ groupId, deviceId, authorMemberId: memberId }, change);
-  if (applyPending(state, [event]).failed.length > 0) return false;
-  await saveEvent(event, db);
-  return true;
-}
-
-async function serverHoldsBatch(db: BalanceDb, job: ImportJob): Promise<boolean> {
-  const logged = await db.events.bulkGet(job.eventIds);
-  if (logged.some((row) => row !== undefined)) return true;
-  return (await loadOutbox(job.groupId, db)).some(
-    (row) => row.event.batch_id === job.batchId && row.state === 'confirmed',
-  );
-}
-
-/**
- * Cancels an import: its unsent rows leave the outbox and the job is forgotten. The events the
- * server has still count as one of the few open batches, so with `who` a `batch.rolled_back`
- * closes it, as a best effort.
- */
-export async function discardImport(
-  job: ImportJob,
-  who: { memberId: string } | null = null,
-  deps: RunDeps = {},
-): Promise<void> {
-  const { db } = sendDeps(deps);
-  const unsent = (await loadOutbox(job.groupId, db)).filter(
-    (row) => row.event.batch_id === job.batchId && row.state !== 'confirmed',
-  );
-  await db.outbox.bulkDelete(unsent.map((row) => row.id));
-  if (who !== null && (await serverHoldsBatch(db, job))) {
-    // Closing the batch is a courtesy to the server quota. The cancel does not depend on it.
-    await rollBackBatch(job.groupId, job.batchId, who.memberId, db).catch(() => false);
-  }
-  await clearJob(job.groupId, db);
-  await refreshPendingCount(db);
-}
-
-/** An import batch with events and no commit or rollback; who and when from its first event. */
-export interface OpenBatch {
-  readonly batchId: string;
-  readonly authorMemberId: string | null;
-  readonly startedAt: string | null;
-  readonly events: number;
-}
-
-export function foreignOpenBatches(
-  state: ProjectionState,
-  deviceId: string,
-  startedAt: ReadonlyMap<string, string> = new Map(),
-): OpenBatch[] {
-  const found: OpenBatch[] = [];
-  for (const [batchId, staged] of Object.entries(state.stagedBatches)) {
-    const first = staged[0];
-    if (first === undefined || state.batches[batchId] !== undefined) continue;
-    if (first.device_id === deviceId) continue;
-    found.push({
-      batchId,
-      authorMemberId: first.author_member_id,
-      startedAt: startedAt.get(batchId) ?? null,
-      events: staged.length,
-    });
-  }
-  return found.sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''));
-}
-
-/** Open batches of other devices, with the time of each first event read from the log. */
-export async function loadForeignOpenBatches(
-  groupId: string,
-  state: ProjectionState,
-  deviceId: string,
-  db: BalanceDb = getDb(),
-): Promise<OpenBatch[]> {
-  if (Object.keys(state.stagedBatches).length === 0) return [];
-  const startedAt = new Map<string, string>();
-  for (const row of await loadEvents(groupId, db)) {
-    if (row.batch_id !== null && !startedAt.has(row.batch_id)) {
-      startedAt.set(row.batch_id, row.client_ts);
-    }
-  }
-  return foreignOpenBatches(state, deviceId, startedAt);
 }

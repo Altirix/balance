@@ -3,12 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
 import { draftFromExpense, buildExpensePayload } from '../src/features/expenses/form';
 import { evaluateSplit } from '../src/features/expenses/split';
-import {
-  buildExportFile,
-  buildExpensesCsv,
-  buildPrintModel,
-  prepareImport,
-} from '../src/features/export';
+import { buildExportFile, buildExpensesCsv, buildPrintModel } from '../src/features/export';
+import { prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 import { receiptPayload } from './receipt-support';
 
@@ -76,7 +72,7 @@ describe('receipt pictures in the exports', () => {
     const text = JSON.stringify(file);
     expect(text).toContain('receipt_pictures');
     expect(text).toContain('"position"');
-    const prepared = prepareImport(text, text.length, 'device-of-restorer');
+    const prepared = prepareImport(text, 'device-of-restorer');
     if (!prepared.ok) throw new Error(`refused: ${prepared.code}`);
     const created = prepared.replay.find((e) => e.entity_id === expenseId);
     const inputs = (created?.payload as { split: { inputs: Record<string, unknown> } }).split

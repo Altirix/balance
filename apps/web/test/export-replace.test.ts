@@ -1,14 +1,14 @@
-import { computeBalances, inactiveMembersIn } from '@balance/core';
+import { computeBalances, inactiveMembersIn, suggestMemberMapping } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId, type ClientEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
+import { buildExportFile } from '../src/features/export';
 import {
   backupMembers,
-  buildExportFile,
+  existingMembersOf,
   planReplace,
   prepareImport,
-  suggestBackupChoices,
   type PreparedImport,
-} from '../src/features/export';
+} from '../src/features/import';
 import { batchRollbackEvents, prepareBatchRollback } from '../src/features/activity/rollback';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
 import { memberTones } from '../src/group/local';
@@ -21,10 +21,14 @@ const SHA = 'a'.repeat(64);
 /** The backup file of a log, checked. */
 function backupOf(log: LogMaker): PreparedImport {
   const text = JSON.stringify(buildExportFile({ confirmed: log.events, pending: [], now: NOW }));
-  const prepared = prepareImport(text, text.length, 'device-of-restorer');
+  const prepared = prepareImport(text, 'device-of-restorer');
   if (!prepared.ok) throw new Error(prepared.code);
   return prepared;
 }
+
+/** The first member mapping, as the restore screen suggests it. */
+const suggestBackupMapping = (backup: PreparedImport, state: LogMaker['state']) =>
+  suggestMemberMapping({ members: backupMembers(backup) }, existingMembersOf(state));
 
 /** A group with its own data: Ana and Ben, an expense, a payment, a category and a preset. */
 function targetGroup(currency = 'GBP'): { log: LogMaker; ana: string; ben: string } {
@@ -74,7 +78,7 @@ describe('restore a backup into this group', () => {
     // Arrange: Ana and Ben are here already; Chloe comes in new from the backup.
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     // Act
@@ -95,7 +99,7 @@ describe('restore a backup into this group', () => {
     // Arrange
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     // Act
@@ -141,7 +145,7 @@ describe('restore a backup into this group', () => {
   it('keeps the group, its members and its link: matched members are not added again', () => {
     const backup = backupOf(richLog().log);
     const { log, ana, ben } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     const result = planReplace(backup, log.state, choices, who, SHA);
@@ -164,7 +168,7 @@ describe('restore a backup into this group', () => {
   it('lists the events that replaced the group data in the commit, for undo', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     const result = planReplace(backup, log.state, choices, who, SHA);
@@ -200,7 +204,7 @@ describe('restore a backup into this group', () => {
     });
     const backup = backupOf(old);
     const { log, ana: hereAna } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: hereAna, deviceId: 'device-of-ana', now: NOW };
 
     // Act
@@ -225,7 +229,7 @@ describe('restore a backup into this group', () => {
   it('gives new IDs each time, so the same backup can be restored twice', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     const first = planReplace(backup, log.state, choices, who, SHA);
@@ -241,7 +245,7 @@ describe('restore a backup into this group', () => {
   it('refuses a backup in another group currency', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup('EUR');
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
 
     expect(planReplace(backup, log.state, choices, who, SHA)).toEqual({
@@ -257,7 +261,7 @@ describe('undo of a backup restore', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
     const was = byName(log.state);
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
     const result = planReplace(backup, log.state, choices, who, SHA);
     if (!result.ok) throw new Error(result.code);
@@ -290,7 +294,7 @@ describe('undo of a backup restore', () => {
   it('shows the whole restore as one Activity entry, with its undo', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();
-    const choices = suggestBackupChoices(backupMembers(backup), log.state);
+    const choices = suggestBackupMapping(backup, log.state);
     const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
     const result = planReplace(backup, log.state, choices, who, SHA);
     if (!result.ok) throw new Error(result.code);

@@ -78,6 +78,8 @@ export interface EntityChange {
   id: string;
   version: number;
   payload: unknown;
+  /** The import batch the event belongs to. */
+  batch_id?: string;
 }
 
 /** A change of `entity_type`; `type` is the short name (`created` for `category.created`). */

@@ -5,15 +5,14 @@ import {
   ExportHeader,
   EXPORT_VERSION,
   MAX_EXPORT_EVENTS,
-  MAX_EXPORT_FILE_BYTES,
   type AttachmentAddedPayload,
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
 import { isRecord } from '../../db/record';
 import { memberTones } from '../../group/local';
-import { livePhotoRecords } from './backup';
-import { keepCommittedBatches } from './json';
+import { livePhotoRecords } from '../export/backup';
+import { keepCommittedBatches } from '../export/json';
 
 /** Why a file was refused; the screen says each in a sentence. */
 export type ImportErrorCode =
@@ -52,7 +51,6 @@ export interface LivePhoto {
 export interface PreparedImport {
   readonly ok: true;
   readonly file: ExportFile;
-  readonly creatorId: string;
   /** `group.created` and the creator's `member.added`: the events of the create request. */
   readonly create: readonly [ClientEvent, ClientEvent];
   /** All other events in log order, without photo events. */
@@ -66,13 +64,8 @@ export interface PreparedImport {
 const refuse = (code: ImportErrorCode, limit?: number): ImportRefusal =>
   limit === undefined ? { ok: false, code } : { ok: false, code, limit };
 
-/** Parses the text of a file and checks everything before anything is written. */
-export function prepareImport(
-  text: string,
-  byteLength: number,
-  deviceId: string,
-): PreparedImport | ImportRefusal {
-  if (byteLength > MAX_EXPORT_FILE_BYTES) return refuse('too-large', MAX_EXPORT_FILE_BYTES);
+/** Parses the text of a file `checkBackupFile` sized, and checks everything before any write. */
+export function prepareImport(text: string, deviceId: string): PreparedImport | ImportRefusal {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -238,11 +231,10 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   return {
     ok: true,
     file,
-    creatorId,
     ...split,
     photos,
     state,
-    preview: buildPreview(file, state, balances, counts),
+    preview: buildPreview(file, state, counts),
   };
 }
 
@@ -275,16 +267,25 @@ function livePhotosOf(
   });
 }
 
+/** Each balance of `state` with the member's name and the avatar tone they have on Balances. */
+export function balanceRows(state: ProjectionState) {
+  const tones = memberTones(state);
+  return [...computeBalances(state)].map(([memberId, amount]) => ({
+    memberId,
+    name: state.members[memberId]?.data.name ?? '?',
+    tone: tones.get(memberId) ?? 0,
+    amount,
+  }));
+}
+
 /** What the preview shows, from the dry run of the log. */
 function buildPreview(
   file: ExportFile,
   state: ProjectionState,
-  balances: ReadonlyMap<string, number>,
   counts: { eventCount: number; photoCount: number; systemCount: number },
 ) {
   const expenses = Object.values(state.expenses).filter((e) => !e.deleted);
   const payments = Object.values(state.settlements).filter((p) => !p.deleted);
-  const tones = memberTones(state);
   const dates = [
     ...expenses.map((e) => e.data.expense_date),
     ...payments.map((p) => p.data.settled_date),
@@ -298,11 +299,6 @@ function buildPreview(
     firstDate: dates[0] ?? null,
     lastDate: dates.at(-1) ?? null,
     ...counts,
-    balances: [...balances].map(([memberId, amount]) => ({
-      memberId,
-      name: state.members[memberId]?.data.name ?? '?',
-      tone: tones.get(memberId) ?? 0,
-      amount,
-    })),
+    balances: balanceRows(state),
   };
 }

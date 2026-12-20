@@ -1,9 +1,10 @@
-import type {
-  ExistingMember,
-  MemberMapping,
-  ProjectionState,
-  RepeatAmountMode,
-  RepeatChoice,
+import {
+  mappedTwice,
+  type ExistingMember,
+  type MemberMapping,
+  type ProjectionState,
+  type RepeatAmountMode,
+  type RepeatChoice,
 } from '@balance/core';
 import { rateTextForCore } from '../../components/rate-text';
 import { chooseDraftRate } from '../expenses/form';
@@ -143,21 +144,12 @@ export function columnIsEmpty(file: ImportFile, index: number, source?: SourceId
   );
 }
 
-/** Indexes of the columns that use an existing member that another column also uses. */
-export function duplicateColumns(mapping: readonly MemberMapping[]): ReadonlySet<number> {
-  const columns = new Map<string, number[]>();
-  mapping.forEach((m, index) => {
-    if (m.kind === 'existing') columns.set(m.memberId, [...(columns.get(m.memberId) ?? []), index]);
-  });
-  return new Set([...columns.values()].filter((list) => list.length > 1).flat());
-}
-
 export function membersProblem(
   file: ImportFile,
   mapping: readonly MemberMapping[],
   existing: readonly ExistingMember[],
 ): 'twice' | 'unknown' | 'skip' | null {
-  if (duplicateColumns(mapping).size > 0) return 'twice';
+  if (mappedTwice(mapping).size > 0) return 'twice';
   const known = new Set(existing.map((m) => m.id));
   for (const [index, m] of mapping.entries()) {
     if (m.kind === 'existing' && !known.has(m.memberId)) return 'unknown';

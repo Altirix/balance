@@ -2,10 +2,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
-import { defaultSyncRound } from '../src/features/export';
 import {
   clearJob,
   closeOpenBatch,
+  defaultSyncRound,
   foreignOpenBatches,
   ImportProvider,
   loadForeignOpenBatches,

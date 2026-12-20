@@ -7,7 +7,6 @@ import {
   checkRate,
   columnIsEmpty,
   createImportRunner,
-  duplicateColumns,
   existingMembersOf,
   handleRequest,
   membersProblem,
@@ -121,7 +120,6 @@ describe('member choices', () => {
       { kind: 'existing', memberId: 'm1' },
       { kind: 'new', name: 'Cleo' },
     ] as const;
-    expect([...duplicateColumns(twice)]).toEqual([0, 1]);
     expect(membersProblem(file, twice, existing)).toBe('twice');
     expect(
       membersProblem(

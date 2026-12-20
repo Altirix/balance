@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { categoryById, ClientEvent } from '@balance/schema';
 import {
   computeBalances,
+  mappedTwice,
   parseSplitwiseCsv,
   planSplitwiseImport,
   requiredRates,
@@ -225,6 +226,19 @@ describe('member mapping', () => {
       { kind: 'existing', memberId: ben.id },
       { kind: 'new', name: 'Cleo' },
     ]);
+  });
+
+  it('finds the members that take an existing member another one takes too', () => {
+    const mapping = [
+      { kind: 'existing', memberId: ben.id },
+      { kind: 'new', name: 'Ana' },
+      { kind: 'existing', memberId: ben.id },
+      { kind: 'existing', memberId: old.id },
+    ] as const;
+
+    const twice = mappedTwice(mapping);
+
+    expect([...twice]).toEqual([0, 2]);
   });
 
   it('maps a column to an existing member and imports onto it', () => {

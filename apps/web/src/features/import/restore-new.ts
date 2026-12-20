@@ -3,10 +3,10 @@ import { inBackground } from '../../app/background';
 import { buildGroupLink, newGroupToken } from '../../group/link';
 import { ViewStore } from '../../state/store';
 import { markGroupCreationClosed } from '../instance';
-import { checkBackupFile, refusalText, sendPhotos, type BackupPhotos } from './backup-file';
-import { planImport, type ImportPlan } from './plan';
-import type { PreparedImport } from './restore';
-import { ImportError, runImport } from './run-import';
+import { checkBackupFile, sendPhotos, type BackupPhotos, type RestoreStop } from './backup-file';
+import type { PreparedImport } from './backup-check';
+import { planNewGroup, type NewGroupPlan } from './backup-ids';
+import { ImportError, restoreNewGroup } from './run';
 
 /** Progress of a restore: the history, then the photos of a zip. */
 interface NewGroupRunning {
@@ -21,13 +21,7 @@ export type NewGroupPhase =
   | { readonly name: 'checking' }
   | { readonly name: 'preview'; readonly prepared: PreparedImport }
   | ({ readonly name: 'running'; readonly prepared: PreparedImport } & NewGroupRunning)
-  | {
-      readonly name: 'incomplete';
-      readonly prepared: PreparedImport;
-      readonly refused: number;
-      readonly stalled: boolean;
-      readonly code: string | null;
-    }
+  | ({ readonly name: 'incomplete'; readonly prepared: PreparedImport } & RestoreStop)
   | { readonly name: 'create-failed'; readonly prepared: PreparedImport }
   | {
       readonly name: 'done';
@@ -48,7 +42,7 @@ export interface NewGroupView {
  */
 export class NewGroupRestore extends ViewStore<NewGroupView> {
   // One plan and token for a whole import, so a retry sends the same event IDs.
-  #attempt: { prepared: PreparedImport; plan: ImportPlan; token: string } | null = null;
+  #attempt: { prepared: PreparedImport; plan: NewGroupPlan; token: string } | null = null;
 
   constructor() {
     super({ phase: { name: 'pick' }, error: null, photos: null });
@@ -71,22 +65,18 @@ export class NewGroupRestore extends ViewStore<NewGroupView> {
 
   async #check(file: File): Promise<void> {
     this.show({ error: null, phase: { name: 'checking' } });
-    try {
-      const { result, photos } = await checkBackupFile(file);
-      if (!result.ok) {
-        this.show({ error: refusalText(result), phase: { name: 'pick' } });
-        return;
-      }
-      this.#attempt = null;
-      this.show({ photos, phase: { name: 'preview', prepared: result } });
-    } catch {
-      this.show({ error: refusalText({ ok: false, code: 'invalid' }), phase: { name: 'pick' } });
+    const checked = await checkBackupFile(file);
+    if ('error' in checked) {
+      this.show({ error: checked.error, phase: { name: 'pick' } });
+      return;
     }
+    this.#attempt = null;
+    this.show({ photos: checked.photos, phase: { name: 'preview', prepared: checked.prepared } });
   }
 
   #attemptFor(prepared: PreparedImport) {
     if (this.#attempt?.prepared !== prepared) {
-      this.#attempt = { prepared, plan: planImport(prepared, newId()), token: newGroupToken() };
+      this.#attempt = { prepared, plan: planNewGroup(prepared, newId()), token: newGroupToken() };
     }
     return this.#attempt;
   }
@@ -98,7 +88,7 @@ export class NewGroupRestore extends ViewStore<NewGroupView> {
       this.show({ phase: { name: 'running', prepared, ...step } });
     running({ sent: 0, total, creating: true, photos: false });
     try {
-      const outcome = await runImport(plan, token, (sent) =>
+      const outcome = await restoreNewGroup(plan, token, (sent) =>
         running({ sent, total, creating: false, photos: false }),
       );
       if (outcome.refused > 0 || outcome.waiting > 0) {
