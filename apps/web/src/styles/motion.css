@@ -230,6 +230,22 @@
   animation: motion-fade var(--motion-none) var(--nav-leave) both;
 }
 
+/* A block of a swap that is there before and after but shows new values (the totals of By
+   category when a day opens) is the same part: it never fades. It shows its old values until
+   what leaves has gone, then its new ones at once, inside its box as that box moves to its new
+   place and size. */
+:root:not([data-nav='theme'])::view-transition-group(*.updates) {
+  overflow: clip;
+}
+
+:root:not([data-nav='theme'])::view-transition-old(*.updates) {
+  animation: motion-hide var(--motion-none) var(--nav-leave) both;
+}
+
+:root:not([data-nav='theme'])::view-transition-new(*.updates) {
+  animation: motion-fade var(--motion-none) var(--nav-leave) both;
+}
+
 @keyframes motion-hide {
   to {
     opacity: 0;
