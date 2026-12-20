@@ -1,13 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from '../src/app/router';
-import { ClientEvent, newId, type ItemAssignmentChange, type ItemId } from '@balance/schema';
+import { newId, type ItemAssignmentChange, type ItemId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
 import { routes } from '../src/app/routes';
 import { setActiveGroupId } from '../src/db/identity';
 import { getDb } from '../src/db/store';
-import { buildEnvelope } from '../src/group/events';
+import { changeOf, eventOf } from '../src/group/events';
 import { loadState } from '../src/group/local';
 import { saveAssignments } from '../src/features/receipt-assign/actions';
 import { en } from '../src/i18n/en';
@@ -46,17 +46,9 @@ beforeEach(async () => {
   const built = receiptPayload({ payer: w.ana, date: '2026-01-05' });
   ids = built.lineIds;
   expenseId = newId();
-  w.server.pushDirect([
-    ClientEvent.parse({
-      ...buildEnvelope(
-        { groupId: w.groupId, deviceId: 'device-a', authorMemberId: w.ana },
-        expenseId,
-      ),
-      type: 'expense.created',
-      entity_type: 'expense',
-      payload: built.payload,
-    }),
-  ]);
+  const author = { groupId: w.groupId, deviceId: 'device-a', authorMemberId: w.ana };
+  const change = changeOf('expense', 'created', { id: expenseId, version: 0 }, built.payload);
+  w.server.pushDirect([eventOf(author, change)]);
   await engineFor(w, a).syncNow();
   await engineFor(w, b).syncNow();
 });
@@ -183,17 +175,9 @@ describe('assign screen with a second phone', () => {
     await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     const state = await loadState(w.groupId, b.db);
     const version = state.expenses[expenseId]?.version ?? 1;
+    const author = { groupId: w.groupId, deviceId: 'device-b', authorMemberId: w.ben };
     w.server.pushDirect([
-      ClientEvent.parse({
-        ...buildEnvelope(
-          { groupId: w.groupId, deviceId: 'device-b', authorMemberId: w.ben },
-          expenseId,
-          version,
-        ),
-        type: 'expense.deleted',
-        entity_type: 'expense',
-        payload: {},
-      }),
+      eventOf(author, changeOf('expense', 'deleted', { id: expenseId, version })),
     ]);
     await engineFor(w, a).syncNow();
     await expectHeading({ name: s.deletedTitle });

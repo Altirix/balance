@@ -21,7 +21,7 @@ import {
 import { useRef } from 'react';
 import type { CategoryGroup } from '../../components/category-groups';
 import { useOwned } from '../../state/store';
-import { queueEvents, type Who } from '../../group/queue';
+import { queueChange, type Who } from '../../group/queue';
 
 export type { Who };
 
@@ -30,31 +30,13 @@ type State = Pick<ProjectionState, 'categories'>;
 /** Icon stored for a new custom category until the member picks another one. */
 export const DEFAULT_CUSTOM_ICON = '🏷️';
 
-type CategoryEvent = 'created' | 'updated' | 'archived';
-
-async function queueCategory(
-  who: Who,
-  id: string,
-  version: number,
-  type: CategoryEvent,
-  payload = {},
-): Promise<void> {
-  await queueEvents(who, {
-    entity_type: 'category',
-    type: `category.${type}`,
-    id,
-    version,
-    payload,
-  });
-}
-
 /** Returns the new category's ID. */
 export async function createCategory(
   who: Who,
   payload: CategoryCreatedPayload,
   categoryId: string = newId(),
 ): Promise<string> {
-  await queueCategory(who, categoryId, 0, 'created', payload);
+  await queueChange(who, 'category', 'created', { id: categoryId, version: 0 }, payload);
   return categoryId;
 }
 
@@ -63,11 +45,11 @@ export const updateCategory = (
   who: Who,
   category: CategoryRecord,
   payload: CategoryCreatedPayload,
-) => queueCategory(who, category.id, category.version, 'updated', payload);
+) => queueChange(who, 'category', 'updated', category, payload);
 
 /** Delete a custom category. Expenses that use it keep it. */
 export const archiveCategory = (who: Who, category: CategoryRecord) =>
-  queueCategory(who, category.id, category.version, 'archived');
+  queueChange(who, 'category', 'archived', category);
 
 /** One choice of a category picker. `id` is the stored `category_id`. */
 export interface CategoryOption {

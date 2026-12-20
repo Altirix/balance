@@ -6,8 +6,8 @@ import {
   type ProjectionState,
   type SettlementRecord,
 } from '@balance/core';
-import { ClientEvent, COMMON_CURRENCIES, CURRENCIES, newId } from '@balance/schema';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { COMMON_CURRENCIES, CURRENCIES, newId } from '@balance/schema';
+import { describe, expect, it } from 'vitest';
 import { diffLines, createdLines } from '../src/features/activity/lines';
 import {
   amountToInputText,
@@ -341,24 +341,22 @@ describe('settlements in another currency', () => {
     now: new Date('2026-12-04T10:00:00Z'),
   };
 
-  beforeEach(() => undefined);
+  const payment = (change: Parameters<typeof settlementChange>[1]) =>
+    eventOf(ctx, settlementChange('GBP', change));
 
   it('records the rate, its source and date, and the converted base amount', () => {
-    const event = eventOf(
-      ctx,
-      settlementChange('GBP', {
-        kind: 'created',
-        from: MEMBERS[0]!,
-        to: MEMBERS[1]!,
-        amount: 4000,
-        date: '2026-12-04',
-        foreign: {
-          currency: 'EUR',
-          rate: { ...EUR_RATE, source: 'provisional' },
-          baseAmount: convertMinor(4000, '0.8612', 'EUR', 'GBP'),
-        },
-      }),
-    );
+    const event = payment({
+      kind: 'created',
+      from: MEMBERS[0]!,
+      to: MEMBERS[1]!,
+      amount: 4000,
+      date: '2026-12-04',
+      foreign: {
+        currency: 'EUR',
+        rate: { ...EUR_RATE, source: 'provisional' },
+        baseAmount: convertMinor(4000, '0.8612', 'EUR', 'GBP'),
+      },
+    });
     expect(event.type).toBe('settlement.created');
     if (event.type !== 'settlement.created') return;
     expect(event.payload).toMatchObject({
@@ -373,46 +371,36 @@ describe('settlements in another currency', () => {
   });
 
   it('a payment in the group currency keeps rate 1 and no rate source', () => {
-    const event = eventOf(
-      ctx,
-      settlementChange('GBP', {
-        kind: 'created',
-        from: MEMBERS[0]!,
-        to: MEMBERS[1]!,
-        amount: 2500,
-        date: '2026-12-04',
-      }),
-    );
+    const event = payment({
+      kind: 'created',
+      from: MEMBERS[0]!,
+      to: MEMBERS[1]!,
+      amount: 2500,
+      date: '2026-12-04',
+    });
     if (event.type !== 'settlement.created') throw new Error('type');
     expect(event.payload).toMatchObject({ currency: 'GBP', rate: '1', base_amount: 2500 });
     expect(event.payload.rate_source).toBeUndefined();
   });
 
   it('editing the amount of a foreign payment converts again with the stored rate', () => {
-    const created = eventOf(
-      ctx,
-      settlementChange('GBP', {
-        kind: 'created',
-        from: MEMBERS[0]!,
-        to: MEMBERS[1]!,
-        amount: 4000,
-        date: '2026-12-04',
-        foreign: { currency: 'EUR', rate: EUR_RATE, baseAmount: 3445 },
-      }),
-    );
+    const created = payment({
+      kind: 'created',
+      from: MEMBERS[0]!,
+      to: MEMBERS[1]!,
+      amount: 4000,
+      date: '2026-12-04',
+      foreign: { currency: 'EUR', rate: EUR_RATE, baseAmount: 3445 },
+    });
     if (created.type !== 'settlement.created') throw new Error('type');
     const record = {
       id: created.entity_id,
       version: 1,
       data: created.payload,
     } as unknown as SettlementRecord;
-    const updated = eventOf(
-      ctx,
-      settlementChange('GBP', { kind: 'updated', record, amount: 5000 }),
-    );
-    const parsed = ClientEvent.parse(updated);
-    if (parsed.type !== 'settlement.updated') throw new Error('type');
-    expect(parsed.payload).toMatchObject({ amount: 5000, base_amount: 4306, rate: '0.8612' });
-    expect(validateSettlementRate(parsed.payload, 'GBP')).toEqual([]);
+    const updated = payment({ kind: 'updated', record, amount: 5000 });
+    if (updated.type !== 'settlement.updated') throw new Error('type');
+    expect(updated.payload).toMatchObject({ amount: 5000, base_amount: 4306, rate: '0.8612' });
+    expect(validateSettlementRate(updated.payload, 'GBP')).toEqual([]);
   });
 });
