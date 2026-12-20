@@ -33,7 +33,8 @@ export function Landing() {
   const wide = useWide();
   const closed = useGroupCreationClosed();
   const demo = useDemoAvailable();
-  if (groups === undefined) return null;
+  // Wait for the server's answer too: Create group and Restore must not show, then vanish.
+  if (groups === undefined || closed === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
       {t.common.restoreABackup}
