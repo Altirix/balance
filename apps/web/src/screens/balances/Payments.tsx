@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useParams } from '../../app/router';
+import { useLocation, useParams } from '../../app/router';
 import { Card, Row, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { DateRow } from '../../components/form/DetailsCard';
 import { MoneyField } from '../../components/form/fields';
 import { amountError } from '../../features/settlements/payment-form';
-import { ChevronRightIcon, TrashIcon } from '../../components/icons';
+import { TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -17,18 +17,14 @@ import { readOrigin, useGoUp } from '../../app/up';
 import { saveSettlement } from '../../features/settlements/actions';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { readAmount, type PaymentItem } from '../../features/settlements/model';
-import { formatShortDate, shortDatesFor } from '../../group/format';
+import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { NotFound } from '../NotFound';
-import { ALL_PAYMENTS } from './shared';
 import '../../styles/details-card.css';
-import '../../styles/reach-row.css';
 
 const s = t.balances;
 const c = t.common;
-/** Payments on the home screen before the "All payments" link. */
-const RECENT_PAYMENTS = 3;
 const AMOUNT_ID = 'payment-amount';
 
 /** "Ben paid Ana £25.00", in the payment's currency with the group amount. */
@@ -43,53 +39,6 @@ const dateOf = (p: PaymentItem, day: (isoDate: string) => string) => (
     {p.provisional ? <ProvisionalMark /> : null}
   </>
 );
-
-/** The latest payments on the home screen as rows that open them, then a link to all of them. */
-export function PaymentList({ g }: { g: GroupView }) {
-  const { payments } = g.view;
-  if (payments.length === 0) return null;
-  const recent = payments.slice(0, RECENT_PAYMENTS);
-  // The rows' dates show the year on all or none of them.
-  const day = shortDatesFor(
-    recent.map((p) => p.record.data.settled_date),
-    g.today,
-  );
-  return (
-    <>
-      <Card id="payments-title" title={c.payments}>
-        <ul className="payment-list">
-          {recent.map((p) => {
-            const line = lineOf(p, g.view.currency);
-            return (
-              <li key={p.record.id}>
-                <Link
-                  className="reach-row payment-row"
-                  to={`/group?payment=${encodeURIComponent(p.record.id)}`}
-                  aria-label={s.openPayment(line)}
-                >
-                  <MemberAvatar
-                    name={p.fromName}
-                    index={g.tones.get(p.record.data.from_member_id) ?? 0}
-                    size="row"
-                    className="payment-row__avatar"
-                  />
-                  <span className="payment-row__line">{line}</span>
-                  <span className="payment-row__date">{dateOf(p, day)}</span>
-                  <ChevronRightIcon className="payment-row__chevron" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      {payments.length > RECENT_PAYMENTS ? (
-        <Link className="button button--secondary button--block" {...ALL_PAYMENTS}>
-          {s.allPayments(payments.length)}
-        </Link>
-      ) : null}
-    </>
-  );
-}
 
 /**
  * One payment, laid out like Edit expense (board PaymentDetail): the trash in the header, the

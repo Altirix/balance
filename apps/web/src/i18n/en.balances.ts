@@ -44,7 +44,6 @@ const home = {
   showFewer: 'Show fewer',
   allPayments: (n: number) => `All payments (${n})`,
   paymentMissing: 'This payment no longer exists.',
-  openPayment: (line: string) => `Open ${line}`,
   loading: 'Loading balances',
   paymentLine: (from: string, to: string, amount: string) => `${from} paid ${to} ${amount}`,
   deletePayment: 'Delete payment',

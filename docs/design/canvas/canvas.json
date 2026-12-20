@@ -5476,7 +5476,7 @@
   "gap-BalancesPayments": {
    "fill": "blue",
    "page": "balances",
-   "text": "New 13 Dec, not reviewed yet. Scrolled down. Under the hero: \"Latest: …\" line (last expense, who paid, when). Above Balances: open receipts notice, opens the receipt. Under your transfers: Payments, the latest three; \"All payments ›\" opens the full list; a row opens the payment.",
+   "text": "Scrolled down. Recently, then Payments: the latest three as rows of the Expenses list (mirrored payment row, 16 Dec pick B), plain rows with no box (20 Dec). \"All payments (n)\" under them when there are more; a row opens the payment.",
    "w": 360,
    "x": 940,
    "y": 5400

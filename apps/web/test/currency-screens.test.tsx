@@ -468,8 +468,10 @@ describe('settle up in another currency', () => {
     expect(balances.get(seeded.ids.Ben!)).toBe(-4000 + 3428);
     expect([...balances.values()].reduce((n, v) => n + v, 0)).toBe(0);
     expect(project(seeded.events, seeded.groupId).group?.data.base_currency).toBe('GBP');
-    // The payment list shows both amounts.
-    expect(await screen.findByText(/Ben paid Ana € 40.00 \(£ 34.28\)/)).toBeInTheDocument();
+    // The payment's row on Balances names both amounts.
+    expect(
+      await screen.findByRole('link', { name: /^Ben paid Ana €.40\.00 \(£.34\.28\), / }),
+    ).toBeInTheDocument();
   });
 
   it('needs a rate when none is cached, and records a provisional rate from an earlier day', async () => {
@@ -501,7 +503,9 @@ describe('settle up in another currency', () => {
     const event = ClientEvent.parse((await outboxEvents())[0]);
     if (event.type !== 'settlement.created') throw new Error('type');
     expect(event.payload).toMatchObject({ rate_source: 'provisional', rate_date: YESTERDAY });
-    expect(await screen.findByText(c.rate.provisionalBadge)).toBeVisible();
+    // Its row on Balances marks the pound amount as approximate, as the Expenses list does.
+    const row = await screen.findByRole('link', { name: /^Ben paid Ana €.40\.00/ });
+    expect(within(row).getByText(/^≈ £/)).toBeVisible();
   });
 });
 
