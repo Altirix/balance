@@ -133,6 +133,22 @@ input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobo
   gap: var(--space-2);
 }
 
+/* Stack: one button under the other, each the full width, with what goes with them (Assign items:
+   Split the rest, Clear). */
+.button-row--stack {
+  display: grid;
+}
+
+/* Fill: two buttons side by side, sharing the width (Refund and Delete at the foot of an expense). */
+.button-row--fill {
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+}
+
+.button-row--fill > * {
+  flex: 1;
+}
+
 .notice {
   margin: 0;
   padding: var(--space-4);

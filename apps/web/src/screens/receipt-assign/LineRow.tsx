@@ -81,7 +81,7 @@ export function LineRow(props: LineRowProps) {
         </button>
         <button
           type="button"
-          className="button button--secondary assign-line__shares"
+          className="button button--secondary button--icon"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           aria-label={s.sharesButton(item)}

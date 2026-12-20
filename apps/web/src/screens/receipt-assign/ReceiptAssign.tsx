@@ -314,7 +314,7 @@ function AssignFooter(props: {
 
   return (
     <>
-      <div className="assign-actions">
+      <div className="button-row button-row--stack assign-tools">
         <button
           type="button"
           className="button button--secondary"

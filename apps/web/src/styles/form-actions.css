@@ -44,6 +44,12 @@ html:has(.app-shell--sheet .form-actions) {
   scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
 }
 
+/* End: the foot of a screen that is not a form (an expense, a deleted item) sits at the bottom of
+   its column wherever the screen is shown. */
+.form-actions--end {
+  margin-top: auto;
+}
+
 /* One line above the main action: the total and the split, or what the action records. */
 .form-actions__summary {
   margin: 0 0 var(--space-2);

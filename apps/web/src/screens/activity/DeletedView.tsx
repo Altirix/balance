@@ -112,7 +112,7 @@ export function DeletedItem({
       )}
       {children}
       {item.restore === null ? null : (
-        <div className="form-actions detail-actions">
+        <div className="form-actions form-actions--end">
           <button
             type="button"
             className="button button--block"

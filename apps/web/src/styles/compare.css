@@ -265,30 +265,6 @@
   border-radius: var(--radius-md);
 }
 
-.compare-footer {
-  position: sticky;
-  bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
-  z-index: 5;
-  display: grid;
-  gap: var(--space-2);
-  margin: 0 calc(var(--space-6) * -1);
-  padding: var(--space-2) var(--space-6);
-  border-top: 2px solid var(--color-border);
-  background: var(--color-bg);
-}
-
-.compare-footer__sum {
-  margin: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-height: 480px) {
-  .compare-footer {
-    position: static;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .compare-mark__toggle,
   .compare-agree__toggle,

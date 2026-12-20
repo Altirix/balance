@@ -771,42 +771,6 @@
   ],
   "oneOffs": [
     {
-      "file": "src/styles/compare.css",
-      "class": "compare-footer",
-      "part": "footer",
-      "followUp": "Own sticky footer: use form-actions."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "assign-actions",
-      "part": "footer",
-      "followUp": "Assign items bottom bar: use form-actions."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "detail-actions",
-      "part": "footer",
-      "followUp": "Expense detail footer adds its own button row: use form-actions."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "expense-empty",
-      "part": "card",
-      "followUp": "Own empty line: use .empty-line."
-    },
-    {
-      "file": "src/styles/expenses.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Restyles .button for detail delete and the list: use button--danger / button--ghost."
-    },
-    {
-      "file": "src/styles/receipt.css",
-      "class": "button",
-      "part": "buttons",
-      "followUp": "Shares button in an Assign items row restyles .button."
-    },
-    {
       "file": "src/styles/scan-flags.css",
       "class": "flag-pills",
       "part": "chips",

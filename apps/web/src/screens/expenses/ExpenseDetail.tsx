@@ -136,11 +136,11 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
       />
 
       {/* Refund and Delete in the foot; Delete opens the sheet of Edit expense (EditExpenseDelete). */}
-      <div className="form-actions detail-actions" role="group" aria-label={d.actions}>
+      <div className="form-actions form-actions--end" role="group" aria-label={d.actions}>
         {original === undefined ? null : (
           <p className="form-actions__summary">{t.refunds.noEdit}</p>
         )}
-        <div className="detail-actions__row">
+        <div className="button-row button-row--fill">
           {refunds !== null && refunds.remaining > 0 && !open ? (
             <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
               <UndoIcon className="icon" />

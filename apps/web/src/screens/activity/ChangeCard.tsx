@@ -95,7 +95,7 @@ export function ChangeCard({
         </dl>
       </section>
       {undo === null && opens === null ? null : (
-        <div className="detail-actions__row">
+        <div className="button-row button-row--fill">
           {undo === null ? null : (
             <button
               type="button"

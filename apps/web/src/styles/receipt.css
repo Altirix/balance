@@ -214,15 +214,6 @@
   white-space: nowrap;
 }
 
-.button.assign-line__shares {
-  flex: none;
-  min-width: var(--size-touch);
-  min-height: var(--size-touch);
-  padding: 0;
-  /* A bare icon on the row: the row's tint shows through, no pill of its own. */
-  background: transparent;
-}
-
 .assign-shares {
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--color-border);
@@ -331,9 +322,7 @@
   border-top: 1px solid var(--color-border);
 }
 
-.assign-actions {
-  display: grid;
-  gap: var(--space-2);
+.assign-tools {
   margin-bottom: var(--space-4);
 }
 

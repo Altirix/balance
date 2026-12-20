@@ -204,8 +204,8 @@ export function CompareView({
         )}
       </fieldset>
 
-      <div className="compare-footer" data-testid="compare-footer">
-        <p role="status" aria-live="polite" className="compare-footer__sum">
+      <div className="form-actions" data-testid="compare-footer">
+        <p role="status" aria-live="polite" className="form-actions__summary">
           {check === null || check.computedTotal === null
             ? v.footerNone
             : footerText(check, check.computedTotal, currency)}
