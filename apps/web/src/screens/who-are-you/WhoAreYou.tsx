@@ -9,6 +9,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FootPage } from '../../components/FootPage';
 import { InPanel, ScreenBar } from '../../components/HeaderSlot';
 import { PageHeader } from '../../components/PageHeader';
+import { GreetingHero, GreetingHint } from '../../components/GreetingHero';
 import { t } from '../../i18n';
 import { useTask } from '../../components/useTask';
 import { useSubmit } from '../../components/useSubmit';
@@ -208,17 +209,18 @@ function WhoHead(props: {
           </Link>
         </ScreenBar>
       ) : null}
-      <div className="who__head">
-        {inPanel ? null : (
-          <p className="who__eyebrow">{changing ? s.changeEyebrow : s.opened(groupName)}</p>
-        )}
-        <h1 id="screen-title" className="who__title">
-          {s.titleStart}
-          <em>{t.common.you}</em>
-          {s.titleEnd}
-        </h1>
-        {hint === '' ? null : <p className="who__hint">{hint}</p>}
-      </div>
+      <GreetingHero
+        meta={inPanel ? null : changing ? s.changeEyebrow : s.opened(groupName)}
+        title={
+          <>
+            {s.titleStart}
+            <em>{t.common.you}</em>
+            {s.titleEnd}
+          </>
+        }
+      >
+        {hint === '' ? null : <GreetingHint>{hint}</GreetingHint>}
+      </GreetingHero>
     </>
   );
 }

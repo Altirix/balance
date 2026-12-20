@@ -3,34 +3,6 @@
 
 /* The page fills the screen with the note at the bottom (FootPage). */
 
-.who__head {
-  padding-top: var(--space-1);
-}
-
-.who__eyebrow {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-
-.who__title {
-  margin: var(--space-3) 0 0;
-  font-size: var(--text-2xl);
-}
-
-.who__title em {
-  color: var(--color-primary);
-  font-style: normal;
-}
-
-.who__hint {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-muted);
-}
-
 .who__search {
   display: flex;
   align-items: center;

@@ -1,5 +1,5 @@
-/* The head of the group home (components/GreetingHero.tsx): meta line, "Hi, <name>", where the
-   member stands, and the balance. */
+/* The head of a page (components/GreetingHero.tsx): meta line, a large title ("Hi, <name>"), then
+   where the member stands, or a hint. */
 .greeting-hero {
   padding-top: var(--space-1);
 }
@@ -19,6 +19,11 @@
   overflow-wrap: break-word;
 }
 
+/* No meta line (Who are you beside the More list): the title keeps its room under the bar. */
+.greeting-hero__title:first-child {
+  margin-top: var(--space-3);
+}
+
 /* The name in the accent: 34px text, so large-text contrast (3:1) applies. */
 .greeting-hero__title em {
   color: var(--color-primary);
@@ -27,4 +32,9 @@
 
 .greeting-hero .amount-hero-text {
   margin-top: var(--space-3);
+}
+
+.greeting-hero__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
 }
