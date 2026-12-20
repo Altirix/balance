@@ -177,7 +177,7 @@ describe('photos on a payment in the history', () => {
     renderAt('/group/settle?from=' + seeded.ids.Ben + '&to=' + seeded.ids.Ana);
     await userEvent.click(await screen.findByRole('button', { name: en.common.markAsPaid }));
     // The payment is a compact row. Photos are on the payment itself.
-    await userEvent.click(await screen.findByRole('link', { name: /^Open Ben paid Ana/ }));
+    await userEvent.click(await screen.findByRole('link', { name: /^Ben paid Ana/ }));
     // The title sits in the header pill; the payment is in the main landmark.
     const detail = async () => {
       await screen.findByRole('heading', { name: en.common.payment });
