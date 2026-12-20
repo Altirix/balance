@@ -1,6 +1,6 @@
 import { convertMinor, type MemberRecord, type SettlementRecord } from '@balance/core';
 import { newId, type PaymentHandle } from '@balance/schema';
-import { type EntityChange, todayOf } from '../../group/events';
+import { changeOf, type EntityChange, todayOf } from '../../group/events';
 import { queueEvents, type Who, saveMember } from '../../group/queue';
 import type { ReadyRate } from '../expenses/form';
 
@@ -26,52 +26,39 @@ type SettlementChange =
  * in the log (D05).
  */
 export function settlementChange(baseCurrency: string, change: SettlementChange): EntityChange {
-  const entity_type = 'settlement';
   if (change.kind === 'created') {
     const { foreign: f, amount } = change;
-    return {
-      entity_type,
-      type: 'settlement.created',
-      id: change.id ?? newId(),
-      version: 0,
-      payload: {
-        from_member_id: change.from,
-        to_member_id: change.to,
-        amount,
-        ...(f === undefined
-          ? { currency: baseCurrency, rate: '1', base_amount: amount }
-          : {
-              currency: f.currency,
-              rate: f.rate.rate,
-              rate_source: f.rate.source,
-              ...(f.rate.rateDate === null ? {} : { rate_date: f.rate.rateDate }),
-              base_amount: f.baseAmount,
-            }),
-        settled_date: change.date,
-        method: 'manual',
-        note: null,
-      },
+    const payload = {
+      from_member_id: change.from,
+      to_member_id: change.to,
+      amount,
+      ...(f === undefined
+        ? { currency: baseCurrency, rate: '1', base_amount: amount }
+        : {
+            currency: f.currency,
+            rate: f.rate.rate,
+            rate_source: f.rate.source,
+            ...(f.rate.rateDate === null ? {} : { rate_date: f.rate.rateDate }),
+            base_amount: f.baseAmount,
+          }),
+      settled_date: change.date,
+      method: 'manual',
+      note: null,
     };
+    return changeOf('settlement', 'created', { id: change.id ?? newId(), version: 0 }, payload);
   }
-  const { id, version, data } = change.record;
-  if (change.kind === 'deleted') {
-    return { entity_type, type: 'settlement.deleted', id, version, payload: {} };
-  }
-  return {
-    entity_type,
-    type: 'settlement.updated',
-    id,
-    version,
-    payload: {
-      ...data,
-      ...(change.date === undefined ? {} : { settled_date: change.date }),
-      amount: change.amount,
-      base_amount:
-        data.currency === baseCurrency
-          ? change.amount
-          : convertMinor(change.amount, data.rate, data.currency, baseCurrency),
-    },
-  };
+  const { record } = change;
+  if (change.kind === 'deleted') return changeOf('settlement', 'deleted', record);
+  const { data } = record;
+  return changeOf('settlement', 'updated', record, {
+    ...data,
+    ...(change.date === undefined ? {} : { settled_date: change.date }),
+    amount: change.amount,
+    base_amount:
+      data.currency === baseCurrency
+        ? change.amount
+        : convertMinor(change.amount, data.rate, data.currency, baseCurrency),
+  });
 }
 
 /** Queues a payment change. A new payment gets today's date in the group time zone. */

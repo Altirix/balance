@@ -118,11 +118,8 @@ function confirmationEvent(
   memberId: string,
   now: number,
 ): ClientEvent {
-  const { type, entity_type, payload } = plan;
-  return eventOf(
-    { groupId, deviceId, authorMemberId: memberId, now: new Date(now) },
-    { type, entity_type, payload, id: plan.entity_id, version: plan.base_version },
-  );
+  const author = { groupId, deviceId, authorMemberId: memberId, now: new Date(now) };
+  return eventOf(author, { ...plan, id: plan.entity_id, version: plan.base_version });
 }
 
 /**
