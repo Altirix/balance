@@ -561,8 +561,6 @@ describe('peek and viewer geometry', () => {
 });
 
 describe('the expense form keeping the photos of a scan', () => {
-  const ids = groupMemberIds;
-
   it('names the kept picture on the payload, each line in its place, and stores it after the save', async () => {
     const review = placedReview();
     const form = scanDraftOf(review);
