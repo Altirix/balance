@@ -553,7 +553,9 @@ describe('open an entry', () => {
     expect(within(view).getByText(a.deleted.readOnly)).toBeInTheDocument();
     expect(within(view).getByText(a.deleted.deletedBy('You', '22 Nov 11:00'))).toBeInTheDocument();
     expect(view).toHaveTextContent('£ 20.00');
-    expect(view).toHaveTextContent(/Paid by\s*Ben/);
+    expect(
+      within(view).getByText('Paid by', { selector: 'dt' }).nextElementSibling,
+    ).toHaveTextContent(/Ben$/);
     expect(screen.queryByRole('link', { name: /edit/i })).not.toBeInTheDocument();
 
     await userEvent.click(within(view).getByRole('button', { name: a.deleted.restoreExpense }));

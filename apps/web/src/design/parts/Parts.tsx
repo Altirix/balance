@@ -61,6 +61,7 @@ import { Panel } from '../../components/Panel';
 import { FootPage } from '../../components/FootPage';
 import { PillActions } from '../../components/PillActions';
 import { CheckMark } from '../../components/CheckMark';
+import { DetailField } from '../../components/DetailField';
 import '../../styles/chip.css';
 import '../../styles/reach-row.css';
 import type { CategoryVisual } from '../../components/category-visual';
@@ -1220,7 +1221,35 @@ const PARTS: Record<string, () => ReactNode> = {
   'foot-page': FootPagePart,
   'pill-actions': PillActionsPart,
   'check-mark': CheckMarkPart,
+  'detail-list': DetailListPart,
 };
+
+function DetailListPart() {
+  return (
+    <Part id="detail-list" title="Detail list: DetailField">
+      <State name="Plain, members, category">
+        <dl className="detail-list">
+          <DetailField label="Date">12 Nov</DetailField>
+          <DetailField
+            label="Paid by"
+            lead={{
+              kind: 'members',
+              members: [
+                { id: 'ana', name: 'Ana', tone: 0 },
+                { id: 'ben', name: 'Ben', tone: 1 },
+              ],
+            }}
+          >
+            Ana and Ben
+          </DetailField>
+          <DetailField label="Category" lead={{ kind: 'category', visual: FOOD }}>
+            Eating out
+          </DetailField>
+        </dl>
+      </State>
+    </Part>
+  );
+}
 
 function ProgressPart() {
   return (

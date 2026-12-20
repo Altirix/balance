@@ -9,6 +9,8 @@ import {
   refundStatus,
   resolveCategory,
 } from '@balance/core';
+import type { FieldLead } from '../../components/field-lead';
+import { memberTones } from '../../group/local';
 import { t } from '../../i18n';
 import { memberName } from './data';
 import { matchPath } from '../../app/router';
@@ -196,6 +198,28 @@ export function payerNamesOf(
 ): string[] {
   return payersByAmount(payers).map((p) => memberName(state, p.member_id));
 }
+
+/** A category field's lead: its tile. */
+export const categoryLead = (state: ProjectionState, categoryId: string): FieldLead => ({
+  kind: 'category',
+  visual: categoryVisual(state, categoryId),
+});
+
+/** A field naming members (Paid by, From, To): their avatars, in the order given. */
+export function membersLead(state: ProjectionState, ids: readonly string[]): FieldLead {
+  const tones = memberTones(state);
+  return {
+    kind: 'members',
+    members: ids.map((id) => ({ id, name: memberName(state, id), tone: tones.get(id) ?? 0 })),
+  };
+}
+
+/** The payers' lead, in the order `payerNamesOf` names them. */
+export const payersLead = (state: ProjectionState, payers: ExpenseRecord['data']['payers']) =>
+  membersLead(
+    state,
+    payersByAmount(payers).map((p) => p.member_id),
+  );
 
 /** Everyone whose balance the expense moves, its payers and its shares, in group order. */
 export function touchedNames(state: ProjectionState, record: ExpenseRecord): string[] {

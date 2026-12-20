@@ -407,3 +407,26 @@
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
 }
+
+/* A value led by its category tile or member avatars (DetailField), as the form's rows show it. */
+.detail-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The lead is taller than a line of text: it overhangs, so every field keeps one height. */
+.detail-value > .cat-tile,
+.detail-value__avatars {
+  margin-block: -4px;
+}
+
+/* Several payers: each avatar after the first tucks under the one before, ringed in the card. */
+.detail-value__avatars {
+  display: flex;
+}
+
+.detail-value__avatars > * + * {
+  margin-inline-start: -6px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}

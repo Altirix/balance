@@ -20,10 +20,6 @@
       "max": 9,
       "why": "Board drawn from the app on 17 Dec and 0.2-0.6% from it locally; CI scores this pair about 8-10% higher and its pictures cannot be fetched from the cloud box to see why. Not reviewed yet."
     },
-    "expense-detail-files.dark": {
-      "max": 5,
-      "why": "The dark board draws the photo and PDF thumbnails on a lighter tile with a different PDF tag than the app. The light pair matches (2.3)."
-    },
     "expense-photos-pdf.dark": {
       "max": 7,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."

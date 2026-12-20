@@ -46,6 +46,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Page with a foot note](#part-foot-page)
 - [Sheet pill buttons](#part-pill-actions)
 - [Check mark](#part-check-mark)
+- [Detail list](#part-detail-list)
 
 ## Card and section label
 
@@ -613,7 +614,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 22 files: components (4), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/settings, screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 23 files: components (5), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/settings, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -624,7 +625,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 13 files: components (3), screens/activity, screens/categories (5), screens/expenses (2), screens/recurring, screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 14 files: components (4), screens/activity, screens/categories (5), screens/expenses (2), screens/recurring, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1441,4 +1442,29 @@ Canvas board: **BillCheck** (page "Shared parts"). Classes: `.check-mark`.
 | Prop | Type | |
 | --- | --- | --- |
 | `state` | `CheckState` |  |
+| `children?` | `ReactNode` |  |
+
+## Detail list
+
+<a id="part-detail-list"></a>
+
+The read-only fields of an item (Expense detail, a deleted item, Activity's change card): label on the left, value on the right in mono, divided by a line. A category value leads with its tile (chip size) and a value that names members (Paid by, From, To) with their avatars (mini, overlapping), as the form's rows show them.
+
+Canvas board: **ExpenseDetail** (page "Shared parts"). Classes: `.detail-list`, `.detail-value`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/detail-list.light.webp" width="300" alt="Detail list, light"></td><td><img src="parts/detail-list.dark.webp" width="300" alt="Detail list, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Field | padding 12px 0px · gap 12px |
+
+### `DetailField`
+
+[components/DetailField.tsx](../../apps/web/src/components/DetailField.tsx). 2 files: screens/activity, screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `ReactNode` |  |
+| `lead?` | `FieldLead \| undefined` |  |
 | `children?` | `ReactNode` |  |
