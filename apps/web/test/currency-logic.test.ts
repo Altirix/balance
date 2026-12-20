@@ -8,11 +8,10 @@ import {
 } from '@balance/core';
 import { COMMON_CURRENCIES, CURRENCIES, newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { diffLines, createdLines } from '../src/features/activity/lines';
+import { createdLines, diffChanges, lineText } from '../src/features/activity/lines';
 import {
   amountToInputText,
   COMMON_CHOICES,
-  currencyName,
   currencyPrefix,
   formatAmount,
   formatWithBase,
@@ -75,7 +74,6 @@ describe('money formatter', () => {
     const unlisted = ['BOV', 'CHE'].filter((code) => !CURRENCIES.some((c) => c.code === code));
     expect(unlisted.length).toBeGreaterThan(0);
     expect(formatAmount(1050, unlisted[0]!)).toBe(`${unlisted[0]}\u202f10.50`);
-    expect(currencyName(unlisted[0]!)).toBe(unlisted[0]);
   });
 
   it('shows a code that core does not know as a plain integer', () => {
@@ -307,7 +305,7 @@ describe('activity lines', () => {
   it('formats a changed base amount with the base currency, not the expense currency', () => {
     const before = foreignExpense('40', 'EUR', { ...EUR_RATE, source: 'provisional' });
     const after = foreignExpense('40', 'EUR', { ...EUR_RATE, rate: '0.8571' });
-    const lines = diffLines('expense', record(before), record(after), ctx);
+    const lines = diffChanges('expense', record(before), record(after), ctx).map(lineText);
     const base = lines.find((l) => l.includes(en.activity.diff.labels.baseAmount));
     expect(base).toBeDefined();
     expect(base).toContain('£\u202f34.45');

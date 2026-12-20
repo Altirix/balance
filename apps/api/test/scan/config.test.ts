@@ -3,7 +3,6 @@ import { SCAN_MAX_PHOTOS } from '@balance/schema';
 import { DEFAULT_LIMITS, loadConfig } from '../../src/config';
 import type { AnthropicScanConfig } from '../../src/scan/anthropic';
 import { parseScanConfig, scanLimitIssues } from '../../src/scan/config';
-import { SCAN_PROVIDERS } from '../../src/scan/config';
 
 function read(env: Record<string, string>) {
   const issues: string[] = [];
@@ -24,7 +23,6 @@ describe('parseScanConfig', () => {
   });
 
   it('lists the providers of the registry, and refuses any other', () => {
-    expect(SCAN_PROVIDERS).toEqual(['anthropic', 'openai-compatible']);
     for (const name of ['openai', 'local', 'x']) {
       expect(read({ SCAN_PROVIDER: name }).issues).toEqual([
         'SCAN_PROVIDER must be one of: anthropic, openai-compatible',

@@ -11,7 +11,6 @@ import {
 } from '@balance/core';
 import { t } from '../../i18n';
 import { memberName } from './data';
-import type { ExpenseCreatedPayload, Item } from '@balance/schema';
 import { matchPath } from '../../app/router';
 import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import {
@@ -290,24 +289,6 @@ export function categoryDisplay(
     label: t.categories.path(info.parent.name, info.name),
     topLabel: info.parent.name,
     subLabel: info.name,
-  };
-}
-
-export interface SavedItemList {
-  lines: Item[];
-  /** Discount, tax, service and tip rows above 0. */
-  charges: Item[];
-}
-
-/**
- * The saved list of an expense split another way than by items (a scanned receipt split
- * equally); an item split shows its lines through the split.
- */
-export function savedItemList(data: ExpenseCreatedPayload): SavedItemList | null {
-  if (data.split.method === 'item' || data.items.length === 0) return null;
-  return {
-    lines: data.items.filter((i) => i.kind === 'item'),
-    charges: data.items.filter((i) => i.kind !== 'item'),
   };
 }
 

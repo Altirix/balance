@@ -1,7 +1,7 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MoneyError, currencyCodes, formatMoney, money, parseMoney } from '../../src/index';
+import { CURRENCY_EXPONENTS, MoneyError, formatMoney, money, parseMoney } from '../../src/index';
 import { codeOfFor } from '../support/errors';
 
 const codeOf = codeOfFor(MoneyError);
@@ -89,7 +89,7 @@ describe('formatMoney', () => {
 });
 
 describe('round trip properties', () => {
-  const codes = currencyCodes();
+  const codes = Object.keys(CURRENCY_EXPONENTS);
   const anyCurrency = fc.constantFrom(...codes);
   const anyAmount = fc.integer({ min: -MAX_MINOR_AMOUNT, max: MAX_MINOR_AMOUNT });
 

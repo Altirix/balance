@@ -17,7 +17,6 @@ import { openAiCompatibleProvider } from './openai-compatible';
 export const SCAN_PROVIDER_REGISTRY: ReadonlyMap<string, ScanProvider> = new Map(
   [anthropicProvider, openAiCompatibleProvider].map((p) => [p.id, p]),
 );
-export const SCAN_PROVIDERS: readonly string[] = [...SCAN_PROVIDER_REGISTRY.keys()];
 
 const SHARED_KEYS = [
   'SCAN_TIMEOUT_SECONDS',

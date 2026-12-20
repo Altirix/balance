@@ -1,6 +1,6 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
-import { currencyCodes, money, type Money } from '../../src/index';
+import { CURRENCY_EXPONENTS, money, type Money } from '../../src/index';
 
 /** A member ID. Any non-empty string is valid; generated ones are short for readable failures. */
 export type MemberId = string;
@@ -64,7 +64,7 @@ export const currencyCode: fc.Arbitrary<string> = fc.oneof(
   { weight: 4, arbitrary: fc.constantFrom('GBP', 'EUR', 'USD') },
   { weight: 3, arbitrary: fc.constant('JPY') },
   { weight: 3, arbitrary: fc.constant('KWD') },
-  { weight: 2, arbitrary: fc.constantFrom(...currencyCodes()) },
+  { weight: 2, arbitrary: fc.constantFrom(...Object.keys(CURRENCY_EXPONENTS)) },
 );
 
 /** Small amount in minor units, -1000 to 1000. */

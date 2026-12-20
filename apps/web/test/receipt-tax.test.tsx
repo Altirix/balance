@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { receiptAssignView } from '@balance/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { diffLines } from '../src/features/activity/lines';
+import { diffChanges, lineText } from '../src/features/activity/lines';
 import {
   buildExpensePayload,
   draftFromExpense,
@@ -149,7 +149,9 @@ describe('the receipt in the activity log', () => {
     const ctx = { state, today: '2025-11-02' };
     const change = (edit: (inputs: ItemInputs) => ItemInputs) => {
       const data = { ...before.data, split: { ...before.data.split, inputs: edit(inputs) } };
-      return diffLines('expense', before, { ...before, version: 2, data } as never, ctx);
+      return diffChanges('expense', before, { ...before, version: 2, data } as never, ctx).map(
+        lineText,
+      );
     };
     return { change, inputs, before, ctx };
   }

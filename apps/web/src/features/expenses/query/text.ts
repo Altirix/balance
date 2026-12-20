@@ -111,12 +111,6 @@ export function hintParts(hint: QueryHint): { lead: string; code: string } {
     : t.search.hints[hint.kind];
 }
 
-/** A hint as one line of text. */
-export function hintText(hint: QueryHint): string {
-  const { lead, code } = hintParts(hint);
-  return lead + code;
-}
-
 /**
  * What the empty list says (gap 57, approved 13 Dec): with a red chip, what is wrong; with only
  * words, that no expense has them; with only plain filters, the filters in words ("No groceries
