@@ -1108,6 +1108,15 @@ details[open] > summary::after {
   font-variant-numeric: tabular-nums;
 }
 
+/* Sticky (Activity): the head sticks under the header pill, on the page colour. */
+.day-head--sticky {
+  position: sticky;
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  z-index: 2;
+  padding: var(--space-6) 0 var(--space-0-5);
+  background: var(--color-bg);
+}
+
 /* Days with no entries between two day heads: a dashed rule with a "···" in the middle. */
 .day-gap {
   display: flex;

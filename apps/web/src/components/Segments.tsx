@@ -12,6 +12,11 @@ interface SegmentsProps<T extends string> {
   disabled?: (option: T) => boolean;
   /** Lets a long row (five periods) scroll sideways instead of squeezing. */
   scroll?: boolean;
+  /**
+   * `pills`: separate outlined pills, the chosen one dark (board Activity: All / Mine / Edits),
+   * for a filter over a list rather than a choice in a form.
+   */
+  look?: 'pills';
   /** A class for where the screen places the row, such as `period-control`. */
   className?: string;
   onChange: (option: T) => void;
@@ -29,7 +34,7 @@ export function Segments<T extends string>(props: SegmentsProps<T>) {
       role="group"
       aria-label={props.label}
       className={[
-        'split-card__methods',
+        props.look === 'pills' ? 'segments--pills' : 'split-card__methods',
         props.scroll === true ? 'segments--scroll' : '',
         props.className ?? '',
       ]

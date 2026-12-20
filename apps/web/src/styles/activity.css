@@ -1,60 +1,16 @@
 /* Activity screen (F08). */
 /* Filter pills (board Activity): one row that scrolls sideways out to the screen edge and fades
    there. */
-.activity-pills {
-  display: flex;
-  gap: var(--space-2);
-  /* 14px under the header pill, as drawn: the main area's own top padding is taken back. */
+/* The filter row (Segments look pills) runs to the screen edges and fades out at the end, 14px
+   under the header pill, as drawn: the main area's own top padding is taken back. */
+.activity__filters {
   margin: calc(14px - var(--space-6)) calc(-1 * var(--space-6)) 0;
   padding: 0 var(--space-6);
-  overflow-x: auto;
-  scrollbar-width: none;
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-}
-
-.activity-pill {
-  flex: none;
-  height: 34px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  font: inherit;
-  font-size: var(--text-label);
-  /* Press and pick, as the shared parts do (styles/motion.css). */
-  transition:
-    transform var(--motion-press) var(--ease-out),
-    background-color var(--motion-quick) var(--ease-out),
-    border-color var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
-}
-
-.activity-pill:active {
-  transform: scale(var(--press-scale));
-}
-
-.activity-pill:hover {
-  border-color: var(--color-border-strong);
-}
-
-/* The chosen filter is the dark pill. */
-.activity-pill[aria-pressed='true'] {
-  border-color: var(--color-pill-dark-bg);
-  background: var(--color-pill-dark-bg);
-  color: var(--color-pill-dark-text);
 }
 
 .activity-day {
   min-width: 0;
-}
-
-/* The look is .day-head in components.css; here it sticks under the header. */
-.day-head.activity-day__head {
-  position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 2;
-  padding: var(--space-6) 0 var(--space-0-5);
-  background: var(--color-bg);
 }
 
 .activity-day .day-gap {
@@ -444,6 +400,6 @@
 }
 
 /* The filters stay where they are while the list under them changes (motion.css). */
-:root[data-nav='swap'] .activity-pills {
+:root[data-nav='swap'] .activity__filters {
   view-transition-name: swap-controls;
 }

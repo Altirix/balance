@@ -220,6 +220,45 @@
   outline-offset: 1px;
 }
 
+/* Pills (board Activity): separate outlined pills in a row that scrolls, the chosen one dark. */
+.segments--pills {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segments--pills > button {
+  flex: none;
+  height: 34px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: var(--text-label);
+  /* Press and pick, as the shared parts do (styles/motion.css). */
+  transition:
+    transform var(--motion-press) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.segments--pills > button:active {
+  transform: scale(var(--press-scale));
+}
+
+.segments--pills > button:hover {
+  border-color: var(--color-border-strong);
+}
+
+.segments--pills > button[aria-pressed='true'] {
+  border-color: var(--color-pill-dark-bg);
+  background: var(--color-pill-dark-bg);
+  color: var(--color-pill-dark-text);
+}
+
 .split-card__note {
   margin: 0 0 var(--space-2);
   color: var(--color-text-muted);

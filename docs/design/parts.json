@@ -176,7 +176,7 @@
       "id": "tabs",
       "name": "Tabs and Segments",
       "board": "PartTabs",
-      "what": "One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on.",
+      "what": "One segmented row: a grey track, the chosen option a raised white pill. Tabs switch a panel under them (Equal / Shares / Exact / Items, Repeats every). Segments are the same row for a choice with no panel (period, All / Some items, scan readers), single or several on. Segments look=\"pills\" is the filter row over a list (board Activity: All / Mine / Edits): separate outlined pills that scroll, the chosen one dark.",
       "components": [
         {
           "name": "Tabs",
@@ -191,7 +191,7 @@
           "file": "apps/web/src/components/PeriodControl.tsx"
         }
       ],
-      "css": ["split-card__methods", "segments--scroll", "period-control"],
+      "css": ["split-card__methods", "segments--scroll", "segments--pills", "period-control"],
       "measure": [
         {
           "label": "Track",
@@ -597,7 +597,7 @@
       "id": "day-list",
       "name": "Day head and day gap",
       "board": "PartDayList",
-      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other.",
+      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Activity).",
       "components": [
         {
           "name": "DayGap",
@@ -771,18 +771,6 @@
   ],
   "oneOffs": [
     {
-      "file": "src/styles/activity.css",
-      "class": "activity-pills",
-      "part": "tabs",
-      "followUp": "Activity filter (All / Mine / Edits) is its own pill row: use Segments."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "activity-pill",
-      "part": "tabs",
-      "followUp": "Same row: one Segments option each."
-    },
-    {
       "file": "src/styles/settle-up.css",
       "class": "settled-hero",
       "part": "empty",
@@ -877,12 +865,6 @@
       "class": "split-line",
       "part": "rows",
       "followUp": "Item sheet rows restyle the row label."
-    },
-    {
-      "file": "src/styles/activity.css",
-      "class": "day-head",
-      "part": "day-list",
-      "followUp": "Activity day head changes size."
     },
     {
       "file": "src/styles/delete-sheet.css",
