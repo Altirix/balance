@@ -165,7 +165,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | Row | min-height 46px · padding 0px · gap 12px |
 | Row label | font-size 15px · line-height 22.5px |
 | Second line | font-size 12px · color rgb(102, 100, 110) |
-| AddRow | min-height 0px · gap 12px · padding 0px |
+| AddRow | min-height 52px · gap 12px · padding 0px |
 | AddRow tile | width 28px · height 28px · border-radius 50% |
 
 ### `Rows`
@@ -266,11 +266,12 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 15 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (2), screens/presets (2), screens/recurring (2), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
 | `label` | `ReactNode` |  |
+| `sub?` | `ReactNode` | A muted second line under the label ("I'm not listed"). |
 | `Icon?` | `ComponentType<{ className?: string }>` | The mark in the round tile; + by default. |
 | `disabled?` | `boolean` |  |
 | `danger?` | `boolean` | A red row for Delete; it opens the confirm sheet. |
@@ -635,9 +636,9 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 <a id="part-person-rows"></a>
 
-People as plain rows, no card: avatar, name, a line under it, and a tag ("This device") or a chevron at the end. Members and Who are you use it; an add row ("Add a member", "I'm not listed", "Change who you are") is muted with its icon in a dashed circle (PersonAddTile). Rows sit in a `person-list`.
+A person as a row of a plain list (List, PlainRows or `plain-list`): avatar, name, a line under it, and a tag ("This device") or a chevron at the end. Members and Who are you use it; their actions ("Add a member", "I'm not listed", "Change who you are") are AddRows, with the + tile as big as the avatars.
 
-Canvas board: **Members** (page "Shared parts"). Classes: `.person-list`, `.person-row`.
+Canvas board: **Members** (page "Shared parts"). Classes: `.person-row`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/person-rows.light.webp" width="300" alt="People list, light"></td><td><img src="parts/person-rows.dark.webp" width="300" alt="People list, dark"></td></tr></table>
@@ -648,23 +649,14 @@ Canvas board: **Members** (page "Shared parts"). Classes: `.person-list`, `.pers
 
 | Prop | Type | |
 | --- | --- | --- |
-| `lead` | `ReactNode` | The avatar, or for an add row the icon drawn in a dashed circle. |
+| `lead` | `ReactNode` | The avatar. |
 | `name` | `ReactNode` |  |
 | `sub?` | `ReactNode` |  |
 | `tag?` | `string` | A short tag at the end, such as "This device". |
 | `chevron?` | `boolean` | The end chevron. Default: shown unless there is a tag. |
-| `add?` | `boolean` | A row that adds or changes something, not a person: muted, its lead in a dashed circle. |
 | `label` | `string` |  |
 | `disabled?` | `boolean` |  |
 | `onClick` | `() => void` |  |
-
-### `PersonAddTile`
-
-[components/PersonRow.tsx](../../apps/web/src/components/PersonRow.tsx). 2 files: screens/members, screens/who-are-you.
-
-| Prop | Type | |
-| --- | --- | --- |
-| `Icon?` | `ComponentType<{ className?: string }>` |  |
 
 ## Text field
 

@@ -426,18 +426,14 @@
       "id": "person-rows",
       "name": "People list",
       "board": "Members",
-      "what": "People as plain rows, no card: avatar, name, a line under it, and a tag (\"This device\") or a chevron at the end. Members and Who are you use it; an add row (\"Add a member\", \"I'm not listed\", \"Change who you are\") is muted with its icon in a dashed circle (PersonAddTile). Rows sit in a `person-list`.",
+      "what": "A person as a row of a plain list (List, PlainRows or `plain-list`): avatar, name, a line under it, and a tag (\"This device\") or a chevron at the end. Members and Who are you use it; their actions (\"Add a member\", \"I'm not listed\", \"Change who you are\") are AddRows, with the + tile as big as the avatars.",
       "components": [
         {
           "name": "PersonRow",
           "file": "apps/web/src/components/PersonRow.tsx"
-        },
-        {
-          "name": "PersonAddTile",
-          "file": "apps/web/src/components/PersonRow.tsx"
         }
       ],
-      "css": ["person-list", "person-row"],
+      "css": ["person-row"],
       "measure": []
     },
     {

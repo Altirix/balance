@@ -118,7 +118,3 @@
 .add-me__submit {
   flex: 1;
 }
-
-.who__none + .person-list {
-  margin-top: 0;
-}

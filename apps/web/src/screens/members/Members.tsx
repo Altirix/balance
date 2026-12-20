@@ -19,7 +19,8 @@ import {
   type MemberLinksResponse,
 } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
-import { PersonAddTile, PersonRow } from '../../components/PersonRow';
+import { PersonRow } from '../../components/PersonRow';
+import { AddRow } from '../../components/Card';
 import { FieldBlock } from '../../components/FieldBlock';
 import { SheetActions } from '../../components/SheetActions';
 import { SwapIcon, UsersIcon } from '../../components/icons';
@@ -243,21 +244,15 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
           )}
         </FieldBlock>
       ) : null}
-      <ul className="person-list" aria-label={m.listLabel}>
-        {shown.map((member) => (
-          <li key={member.id}>{row(member, statusText(member, today))}</li>
-        ))}
-      </ul>
-      {adding ? null : (
-        <PersonRow
-          add
-          lead={<PersonAddTile />}
-          name={t.common.addAMember}
-          label={t.common.addAMember}
-          onClick={() => setAdding(true)}
-        />
-      )}
-      <ChangeWhoRow />
+      <div className="plain-list">
+        <ul aria-label={m.listLabel}>
+          {shown.map((member) => (
+            <li key={member.id}>{row(member, statusText(member, today))}</li>
+          ))}
+        </ul>
+        {adding ? null : <AddRow label={t.common.addAMember} onClick={() => setAdding(true)} />}
+        <ChangeWhoRow />
+      </div>
       {filtering && search.trim() !== '' && shown.length + shownArchived.length === 0 ? (
         <p role="status" className="field__hint">
           {t.common.noMatch}
@@ -277,9 +272,9 @@ function MemberLists({ ctx, links, onOpen, onNotice, onProblem }: MemberListsPro
       {shownArchived.length === 0 ? null : (
         <section aria-labelledby="archived-title" className="stack">
           <h2 id="archived-title">{t.common.archived}</h2>
-          <ul className="person-list" aria-label={m.archive.listLabel}>
+          <ul className="plain-list" aria-label={m.archive.listLabel}>
             {shownArchived.map((member) => (
-              <li key={member.id} className="person-list__item--with-action">
+              <li key={member.id} className="person-row-with-action">
                 {row(member, t.common.archived)}
                 <button
                   type="button"
@@ -309,10 +304,8 @@ function ChangeWhoRow() {
   const navigate = useNavigate();
   const wide = useWide();
   return (
-    <PersonRow
-      add
-      lead={<PersonAddTile Icon={SwapIcon} />}
-      name={t.screens.whoAreYou.changeEyebrow}
+    <AddRow
+      Icon={SwapIcon}
       label={t.screens.whoAreYou.changeEyebrow}
       onClick={() => {
         const to = wide ? navigate('/more/who') : navigate('/who', { state: CHANGE_STATE });
