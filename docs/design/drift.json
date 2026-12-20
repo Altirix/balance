@@ -4,30 +4,6 @@
   "tighten": 3,
   "default": 3,
   "accepted": {
-    "activity-desktop-deleted.dark": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
-    "activity-desktop-deleted.light": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
-    "activity-undo.dark": {
-      "max": 6,
-      "why": "Board snapped from the app with the search bar (20 Dec): the snap draws the search field's placeholder about 1px lower, and the times on the feed are the run's own clock."
-    },
-    "activity-undo.light": {
-      "max": 6,
-      "why": "Board snapped from the app with the search bar (20 Dec): the snap draws the search field's placeholder about 1px lower, and the times on the feed are the run's own clock."
-    },
-    "activity.dark": {
-      "max": 6,
-      "why": "Board snapped from the app with the search bar (20 Dec): the snap draws the search field's placeholder about 1px lower, and the times on the feed are the run's own clock."
-    },
-    "activity.light": {
-      "max": 6,
-      "why": "Board snapped from the app with the search bar (20 Dec): the snap draws the search field's placeholder about 1px lower, and the times on the feed are the run's own clock."
-    },
     "deleted-item.dark": {
       "max": 8,
       "why": "Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry."
@@ -55,10 +31,6 @@
     "expense-photos-pdf.light": {
       "max": 6,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
-    },
-    "expenses-waiting.dark": {
-      "max": 5,
-      "why": "Board snapped from the app with the search bar (20 Dec): the snap draws the search field's placeholder about 1px lower, and the times on the feed are the run's own clock."
     },
     "scan-desk-item.dark": {
       "max": 11,
