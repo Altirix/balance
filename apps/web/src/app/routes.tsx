@@ -5,7 +5,7 @@ import { CrashScreen } from './ErrorBoundary';
 import { SyncNotices } from './SyncNotices';
 import { RequireMember } from './guards';
 import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance } from '../screens';
-import { NotFound } from '../screens/RecordPage';
+import { NotFound } from '../screens/NotFound';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
 import { PAYMENT_FROM_EXPENSES } from './panels';
 import { lazyScreen } from './lazy';

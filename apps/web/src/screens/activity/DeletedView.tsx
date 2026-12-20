@@ -22,7 +22,7 @@ import { payerNamesOf } from '../../features/expenses/list';
 import { navigateUp } from '../../app/up';
 import { t } from '../../i18n';
 import { Fields, Hero, Rows } from '../expenses/detail-parts';
-import { NotFound } from '../RecordPage';
+import { NotFound } from '../NotFound';
 import { RollbackDialog } from './UndoDialog';
 
 const d = t.activity.deleted;

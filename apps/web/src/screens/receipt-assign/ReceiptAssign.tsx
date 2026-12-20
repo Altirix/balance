@@ -3,7 +3,7 @@ import { useParams } from '../../app/router';
 import { receiptFees, type ReceiptAssignView } from '@balance/core';
 import type { ItemFee } from '@balance/schema';
 import { PageHeader } from '../../components/PageHeader';
-import { NotFound } from '../RecordPage';
+import { NotFound } from '../NotFound';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 import { memberName } from '../../features/expenses/data';

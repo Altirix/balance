@@ -1,4 +1,4 @@
-import { memberTones } from '../../features/roster';
+import { memberTones } from '../../group/local';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import { Card, Row, Rows } from '../../components/Card';

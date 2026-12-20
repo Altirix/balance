@@ -54,11 +54,13 @@ export const SCREEN_BACK = /^Back(?! to previous screen)/;
  * Sheets have no tab bar, so a test leaves one before it opens a tab.
  */
 export async function leaveSheet(page: Page): Promise<void> {
-  // Back sits in the header pill (the banner landmark), beside the screen title.
+  // Back sits in the header pill (the banner landmark), beside the screen title; the 404 page of
+  // a record that went has its "Back to …" button in the page instead.
   const bar = page.getByRole('banner');
   const back = bar
     .getByRole('link', { name: SCREEN_BACK })
-    .or(bar.getByRole('button', { name: SCREEN_BACK }));
+    .or(bar.getByRole('button', { name: SCREEN_BACK }))
+    .or(page.getByRole('main').getByRole('link', { name: SCREEN_BACK }));
   const nav = page.getByRole('navigation', { name: 'Group' });
   await back.first().click();
   // Edit expense goes back to the expense detail, itself a sheet (board ExpenseDetail): once more.

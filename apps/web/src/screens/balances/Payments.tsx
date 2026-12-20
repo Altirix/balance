@@ -20,7 +20,7 @@ import { readAmount, type PaymentItem } from '../../features/settlements/model';
 import { formatShortDate, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
-import { NotFound } from '../RecordPage';
+import { NotFound } from '../NotFound';
 import { ALL_PAYMENTS } from './shared';
 import '../../styles/details-card.css';
 import '../../styles/reach-row.css';

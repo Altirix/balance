@@ -1,38 +1,7 @@
 import type { ReactElement } from 'react';
-import { Link } from '../app/router';
-import { StatusPage } from '../components/StatusPage';
 import { useGroupView, type GroupView } from '../features/settlements/group-view';
 import { t } from '../i18n';
-
-interface Gone {
-  /** The page's heading; "Page not found" when the body says what is gone. */
-  title?: string;
-  body: string;
-  back: { to: string; label: string };
-  /** The record went while the screen was open: the line is read out at once. */
-  alert?: boolean;
-}
-
-/** The 404 page (board NotFound): an unknown path, or a record of the group that is gone. */
-export function NotFound({
-  title = t.screens.notFound.title,
-  body = t.screens.notFound.body,
-  back = { to: '/', label: t.common.goToStart },
-  alert = false,
-}: Partial<Gone>) {
-  return (
-    <StatusPage
-      mark={{ code: '404' }}
-      title={title}
-      text={<p role={alert ? 'alert' : undefined}>{body}</p>}
-      action={
-        <Link className="button" to={back.to}>
-          {back.label}
-        </Link>
-      }
-    />
-  );
-}
+import { NotFound, type Gone } from './NotFound';
 
 /** An expense of the route that is not in the group, or was deleted. */
 export const EXPENSE_GONE: Gone = {

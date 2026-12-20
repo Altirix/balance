@@ -19,7 +19,7 @@ import {
 import { categoryVisual } from '../../components/category-visual';
 import { formatAmount } from '../../components/money';
 import { useGroupView } from '../../features/settlements/group-view';
-import { NotFound } from '../RecordPage';
+import { NotFound } from '../NotFound';
 import { t } from '../../i18n';
 import { BudgetSheet } from './BudgetSheet';
 import { CategoryEditor, type Editing } from './CategoryEditor';
