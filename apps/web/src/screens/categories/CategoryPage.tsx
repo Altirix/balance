@@ -117,8 +117,10 @@ export function CategoryPage() {
         who={who}
         budgets={budgets}
         editing={editing}
-        onDone={(notice, deleted) => {
-          navigate(deleted ? LIST : back, { state: { notice } }).catch(reportError);
+        onDone={(notice, deleted, id, parent) => {
+          // After an edit, the page of where the category is now: a move changes its parent.
+          const saved = parent === undefined ? back : categoryPath(parent ?? id ?? categoryId);
+          navigate(deleted ? LIST : saved, { state: { notice } }).catch(reportError);
         }}
       />
     </section>
