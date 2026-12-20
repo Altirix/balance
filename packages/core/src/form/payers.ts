@@ -23,15 +23,13 @@ export function newPayersDraft(): PayersDraft {
   return { several: false, included: [], amounts: {} };
 }
 
-export interface PayersContext {
-  /** Signed expense amount in minor units, or null while the amount is not valid. */
-  total: number | null;
+export interface FieldContext {
   currency: string;
   groupMemberIds: readonly string[];
 }
 
 /** How a sum stands against its target; `pending` while there is nothing to compare yet. */
-export interface GapBalance {
+interface GapBalance {
   kind: 'balanced' | 'short' | 'over' | 'pending';
   /** 0 or more. */
   gap: number;
@@ -82,11 +80,15 @@ export function pinnedOf(draft: PayersDraft): string[] {
 }
 
 /**
- * Checks the payers. With no pinned payer the lines are `splitAmongPayers` of the total.
+ * Checks the payers against `total`, the signed expense amount (null while it is not valid).
+ * With no pinned payer the lines are `splitAmongPayers` of the total.
  * Otherwise the pinned amounts stay, the others share what is left (nothing when nothing is
  * left), and `validatePayerLines` checks the lines as exact amounts are checked.
  */
-export function evaluatePayers(draft: PayersDraft, ctx: PayersContext): PayersEvaluation {
+export function evaluatePayers(
+  draft: PayersDraft,
+  ctx: FieldContext & { total: number | null },
+): PayersEvaluation {
   const entered: Record<string, number> = {};
   const fieldErrors: Record<string, true> = {};
   for (const id of pinnedOf(draft)) {

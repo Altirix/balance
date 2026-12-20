@@ -3,7 +3,7 @@ import { currencyExponent, readDecimal } from '../money/index';
 /** Why an amount field is not valid. */
 export type AmountError = 'empty' | 'invalid' | 'negative' | 'zero' | 'range' | 'precision';
 
-export type AmountResult =
+type AmountResult =
   { ok: true; amount: number } | { ok: false; error: AmountError; digits: number };
 
 const AMOUNT_ERRORS = { invalid: 'invalid', precision: 'precision', range: 'range' } as const;

@@ -14,9 +14,10 @@ import {
   type AmountCheck,
   checkAmount,
   checkExpenseFields,
+  type ExpenseChecks,
+  expenseFieldsOk,
   newPayersDraft,
   parseAmountText,
-  type TitleError,
 } from '@balance/core';
 import {
   categoryById,
@@ -160,10 +161,8 @@ export type StepsError = 'amount' | 'before' | 'twice';
 /** The schedule part of a bill, as core reads it. */
 type BillRule = Parameters<typeof dueOccurrencesOn>[0]['rule'];
 
-export interface RecurringEvaluation extends AmountCheck {
-  titleError: TitleError | null;
-  payerError: boolean;
-  anchorError: boolean;
+/** `dateError` is the first date of the bill; a bill has one payer, so `payers` is null. */
+export interface RecurringEvaluation extends AmountCheck, ExpenseChecks {
   dayError: 'invalid' | null;
   endError: 'invalid' | 'before' | null;
   /** The chosen preset is deleted or unknown. */
@@ -237,14 +236,14 @@ export function evaluateRecurring(
   draft: RecurringDraft,
   ctx: { groupMemberIds: readonly string[]; livePresetIds: readonly string[] },
 ): RecurringEvaluation {
-  const { total, amountError } = checkAmount(draft.amount, draft.currency);
-  // The shared checks: a bill has one payer, and its first date is the expense date.
+  const amount = checkAmount(draft.amount, draft.currency);
+  const { total } = amount;
   const checks = checkExpenseFields(
     { title: draft.title, date: draft.anchor, payerId: draft.payerId, payers: newPayersDraft() },
     total,
     { currency: draft.currency, groupMemberIds: ctx.groupMemberIds },
   );
-  const { titleError, payerError, dateError: anchorError } = checks;
+  const anchorError = checks.dateError;
   const day = draft.frequency === 'weekly' ? null : parseDay(draft.dayOfMonth);
   const dayError = day === 'invalid' ? 'invalid' : null;
   const end = draft.endDate.trim();
@@ -261,9 +260,7 @@ export function evaluateRecurring(
   const fieldsOk =
     total !== null &&
     steps.error === null &&
-    titleError === null &&
-    !payerError &&
-    !anchorError &&
+    expenseFieldsOk(checks) &&
     day !== 'invalid' &&
     endError === null &&
     splitOk;
@@ -298,11 +295,8 @@ export function evaluateRecurring(
     bill = { payload: null, ruleError: 'SPLIT_UNSUPPORTED' };
   }
   return {
-    total,
-    amountError,
-    titleError,
-    payerError,
-    anchorError,
+    ...amount,
+    ...checks,
     dayError,
     endError,
     presetError,

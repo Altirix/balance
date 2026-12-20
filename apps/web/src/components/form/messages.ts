@@ -1,5 +1,11 @@
-import { type AmountError, type PayersEvaluation, type TitleError } from '@balance/core';
-import type { SplitErrorCode } from '@balance/core';
+import type {
+  AmountCheck,
+  AmountError,
+  ExpenseChecks,
+  PayersEvaluation,
+  SplitErrorCode,
+  TitleError,
+} from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
   MAX_NOTE_LENGTH,
@@ -46,7 +52,7 @@ export function amountMessage(error: AmountError, digits: number, currency: stri
  * amount already while typing. Null when the amount is fine or not shown yet.
  */
 function shownAmountMessage(
-  issue: { error: AmountError; digits: number } | null,
+  issue: AmountCheck['amountError'],
   text: string,
   attempted: boolean,
   currency: string,
@@ -59,10 +65,6 @@ function shownAmountMessage(
 function titleMessage(error: TitleError): string {
   if (error === 'title') return f.title;
   return error === 'titleChars' ? f.titleChars : f.titleLong(MAX_TITLE_LENGTH);
-}
-
-function splitErrorMessage(code: SplitErrorCode): string {
-  return t.expenses.split.errors[code];
 }
 
 /** Text of the totals bar for a balance that is not 0. Null when balanced or pending. */
@@ -83,14 +85,8 @@ function gapMessage(balance: SplitBalance, currency: string): string | null {
 /** The one message that explains why a split is not valid, or null. */
 export function splitProblem(evaluation: SplitEvaluation, currency: string): string | null {
   const gap = gapMessage(evaluation.balance, currency);
-  if (gap !== null) return gap;
-  if (evaluation.error !== null) return splitErrorMessage(evaluation.error);
-  return null;
-}
-
-function payerErrorMessage(code: SplitErrorCode): string {
-  const known: Partial<Record<SplitErrorCode, string>> = t.expenses.form.payers.errors;
-  return known[code] ?? t.expenses.form.payers.errors.PAYERS_SUM_MISMATCH;
+  if (gap !== null || evaluation.error === null) return gap;
+  return t.expenses.split.errors[evaluation.error];
 }
 
 /**
@@ -103,13 +99,15 @@ export function payersProblem(
   hasAmount: boolean,
 ): string | null {
   const p = t.expenses.form.payers;
+  const known: Partial<Record<SplitErrorCode, string>> = p.errors;
   if (!hasAmount) return t.common.enterTheAmountFirst;
   if (Object.keys(evaluation.fieldErrors).length > 0) return p.fieldInvalid;
   const { kind, gap } = evaluation.balance;
   if (kind === 'short') return p.short(formatAmount(gap, currency));
   if (kind === 'over') return p.over(formatAmount(gap, currency));
-  if (evaluation.error !== null) return payerErrorMessage(evaluation.error);
-  return null;
+  return evaluation.error === null
+    ? null
+    : (known[evaluation.error] ?? p.errors.PAYERS_SUM_MISMATCH);
 }
 
 /** Message for a receipt line name that is not accepted. */
@@ -128,15 +126,8 @@ export function presetNameMessage(
 }
 
 /** The checks every expense-like form shares, as text. An empty field speaks after Save only. */
-interface SharedChecks {
-  amountError: { error: AmountError; digits: number } | null;
-  titleError: TitleError | null;
-  dateError?: boolean;
-  payerError: boolean;
-}
-
 function sharedMessages(
-  checks: SharedChecks,
+  checks: AmountCheck & ExpenseChecks,
   amountText: string,
   attempted: boolean,
   currency: string,
@@ -144,7 +135,7 @@ function sharedMessages(
   return {
     amount: shownAmountMessage(checks.amountError, amountText, attempted, currency),
     title: attempted && checks.titleError ? titleMessage(checks.titleError) : null,
-    date: attempted && checks.dateError === true ? f.date : null,
+    date: attempted && checks.dateError ? f.date : null,
     payer: attempted && checks.payerError ? f.payer : null,
   };
 }

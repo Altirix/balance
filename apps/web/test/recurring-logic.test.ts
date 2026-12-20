@@ -74,7 +74,7 @@ describe('evaluateRecurring', () => {
   it('flags each bad field', async () => {
     const g = await seedFlat();
     const ctx = ctxOf(g);
-    expect(evaluateRecurring(draftOf(g, { anchor: '' }), ctx).anchorError).toBe(true);
+    expect(evaluateRecurring(draftOf(g, { anchor: '' }), ctx).dateError).toBe(true);
     expect(evaluateRecurring(draftOf(g, { dayOfMonth: '32' }), ctx).dayError).toBe('invalid');
     expect(evaluateRecurring(draftOf(g, { dayOfMonth: '0' }), ctx).dayError).toBe('invalid');
     expect(evaluateRecurring(draftOf(g, { endDate: '2026-11-30' }), ctx).endError).toBe('before');

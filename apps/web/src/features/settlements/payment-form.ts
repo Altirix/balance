@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { currencyExponent } from '@balance/core';
+import { type AmountError, currencyExponent } from '@balance/core';
 import { formatWithBase } from '../../components/money';
 import { baseTotalOf } from '../../components/rate-text';
 import { useDraftRate } from '../currency/use-rate';
 import { saveSettlement } from './actions';
 import type { GroupView } from './group-view';
-import { previewPayment, readAmount, type AmountProblem } from './model';
+import { previewPayment, readAmount } from './model';
 import { t } from '../../i18n';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 
@@ -15,7 +15,7 @@ import { notSaved, useSubmit } from '../../components/useSubmit';
  */
 
 /** The message beside an amount field, or null when the amount is fine. */
-export function amountError(problem: AmountProblem | null, currency: string): string | null {
+export function amountError(problem: AmountError | null, currency: string): string | null {
   const s = t.balances.settle;
   if (problem === null) return null;
   if (problem === 'precision') return s.amountErrorPrecision(currencyExponent(currency));

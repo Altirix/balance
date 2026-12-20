@@ -1,11 +1,9 @@
-export { type AmountError, type AmountResult, optionalMinor, parseAmountText } from './amount';
+export { type AmountError, optionalMinor, parseAmountText } from './amount';
 export { nameProblem, type NameProblem, titleErrorOf, type TitleError } from './name';
 export {
   evaluatePayers,
   gapBalance,
-  type GapBalance,
   newPayersDraft,
-  type PayersContext,
   type PayersDraft,
   type PayersEvaluation,
   pinnedOf,
@@ -19,5 +17,4 @@ export {
   type ExpenseChecks,
   type ExpenseFields,
   expenseFieldsOk,
-  type FieldContext,
 } from './expense';

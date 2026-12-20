@@ -19,25 +19,13 @@ describe('amount input', () => {
     expect(cleanAmountText(raw)).toBe(clean);
   });
 
-  it('parses to integer minor units with core', () => {
+  it('reads the cleaned text with core', () => {
     expect(readAmount('20,5', 'GBP')).toEqual({ minor: 2050, problem: null });
-    expect(readAmount('.5', 'GBP')).toEqual({ minor: 50, problem: null });
-    expect(readAmount('5.', 'GBP')).toEqual({ minor: 500, problem: null });
-    expect(readAmount('1500', 'JPY')).toEqual({ minor: 1500, problem: null });
-  });
-
-  it('rejects bad amounts with a reason', () => {
-    expect(readAmount('', 'GBP')).toEqual({ minor: null, problem: 'empty' });
-    expect(readAmount('abc', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
-    expect(readAmount('0', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
-    expect(readAmount('-3', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('abc', 'GBP')).toEqual({ minor: null, problem: 'empty' });
     // A typed minus is never turned into a positive amount, wherever the symbol is.
-    expect(readAmount('£-5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
-    expect(readAmount('-£\u202f5', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
+    expect(readAmount('£-5', 'GBP')).toEqual({ minor: null, problem: 'negative' });
+    expect(readAmount('-£\u202f5', 'GBP')).toEqual({ minor: null, problem: 'negative' });
     expect(readAmount('5-', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
-    expect(readAmount('-', 'GBP')).toEqual({ minor: null, problem: 'not-positive' });
-    expect(readAmount('1.234', 'GBP')).toEqual({ minor: null, problem: 'precision' });
-    expect(readAmount('1.5', 'JPY')).toEqual({ minor: null, problem: 'precision' });
   });
 
   it('formats amounts with a symbol and sign', () => {

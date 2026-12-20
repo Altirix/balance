@@ -271,12 +271,9 @@ function AmountBlock(props: {
   const money = (n: number) => formatAmount(n, view.currency);
   const partial =
     suggested && form.currency === view.currency && minor !== null && minor < suggested.amount;
+  const zero = form.amount.problem === 'zero' || form.amount.problem === 'negative';
   return (
-    <div
-      className={
-        form.amount.problem === 'not-positive' ? 'amount-hero amount-hero--zero' : 'amount-hero'
-      }
-    >
+    <div className={zero ? 'amount-hero amount-hero--zero' : 'amount-hero'}>
       <MoneyField
         id="settle-amount"
         hero

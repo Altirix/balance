@@ -2,7 +2,12 @@ import { IsoDate } from '@balance/schema';
 import { money, negate } from '../money/index';
 import { type AmountError, parseAmountText } from './amount';
 import { titleErrorOf, type TitleError } from './name';
-import { evaluatePayers, type PayersDraft, type PayersEvaluation } from './payers';
+import {
+  evaluatePayers,
+  type FieldContext,
+  type PayersDraft,
+  type PayersEvaluation,
+} from './payers';
 
 /*
  * The checks every expense-like form shares: Add and Edit expense (and a refund entered on its
@@ -19,11 +24,6 @@ export interface ExpenseFields {
   /** The one payer, while `payers.several` is false. */
   payerId: string;
   payers: PayersDraft;
-}
-
-export interface FieldContext {
-  currency: string;
-  groupMemberIds: readonly string[];
 }
 
 export interface AmountCheck {
