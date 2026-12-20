@@ -19,7 +19,13 @@ import type { Hono } from 'hono';
 import { newGroupToken } from '../../src/auth/token';
 import { finishDueResets } from '../../src/accounts/reset-worker';
 import { createFoldingStateLoader } from '../../src/sync/state-loader';
-import { accountPasskeys, accountSessions, memberLinks } from '../../src/db/schema/index';
+import {
+  accountPasskeys,
+  accountSessions,
+  groupSecurityLog,
+  memberLinks,
+} from '../../src/db/schema/index';
+import { SECURITY_LOG_KEPT } from '../../src/db/member-access';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import { createGroup, makeApp, post, socket, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
@@ -834,5 +840,21 @@ describe('group admins and claim links (D52)', () => {
       ['admin_added', CREATOR, null],
       ['linked', CREATOR, CREATOR],
     ]);
+  });
+
+  it('keeps only the newest entries, so repeated actions cannot fill the disk', async () => {
+    const old = { groupId: g.id, on: '2026-12-01', kind: 'linked' as const, memberId: cy };
+    await t.db
+      .insert(groupSecurityLog)
+      .values(Array.from({ length: SECURITY_LOG_KEPT }, () => old));
+
+    await claimLink(g, bob, ana.session);
+
+    const rows = await t.db
+      .select({ kind: groupSecurityLog.kind })
+      .from(groupSecurityLog)
+      .where(eq(groupSecurityLog.groupId, g.id));
+    expect(rows).toHaveLength(SECURITY_LOG_KEPT);
+    expect(rows.filter((r) => r.kind === 'claim_link')).toHaveLength(1);
   });
 });

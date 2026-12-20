@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, isNull, type Column } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lt, type Column } from 'drizzle-orm';
 import { z } from 'zod/mini';
 import {
   type ClientEvent,
@@ -32,6 +32,8 @@ const CLAIM_LINK_TTL_MS = 7 * 24 * HOUR_MS;
 /** Fewest other linked members for a vote. With fewer, the reset waits instead. */
 const MIN_VOTERS = 2;
 const SECURITY_LOG_READ_LIMIT = 100;
+/** Rows kept for each group: every member action adds one, and no quota counts them. */
+export const SECURITY_LOG_KEPT = 1_000;
 
 type Reader = Pick<Database, 'select'>;
 export type SecurityLogKind = (typeof SECURITY_LOG_KINDS)[number];
@@ -144,14 +146,25 @@ export function memberLockProblem(
   return null;
 }
 
+/** Keeps the newest `SECURITY_LOG_KEPT` rows of the group, so a loop of actions cannot fill the disk. */
 async function logSecurity(tx: Transaction, entry: LogEntry, actor: string | null) {
+  const { groupId } = entry;
   await tx.insert(groupSecurityLog).values({
-    groupId: entry.groupId,
+    groupId,
     on: entry.date,
     kind: entry.kind,
     memberId: entry.memberId,
     actorMemberId: actor,
   });
+  const ofGroup = eq(groupSecurityLog.groupId, groupId);
+  const oldestKept = tx
+    .select({ id: groupSecurityLog.id })
+    .from(groupSecurityLog)
+    .where(ofGroup)
+    .orderBy(desc(groupSecurityLog.id))
+    .offset(SECURITY_LOG_KEPT - 1)
+    .limit(1);
+  await tx.delete(groupSecurityLog).where(and(ofGroup, lt(groupSecurityLog.id, oldestKept)));
 }
 
 export async function readSecurityLog(db: Reader, groupId: string) {
