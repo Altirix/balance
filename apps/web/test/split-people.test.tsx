@@ -3,7 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectionState } from '@balance/core';
-import { byOftenSplit, leftBefore, splitCounts } from '../src/features/expenses/split';
+import {
+  byOftenSplit,
+  evaluateSplit,
+  leftBefore,
+  newSplitDraft,
+  splitCounts,
+  splitPanel,
+  type SplitDraft,
+} from '../src/features/expenses/split';
+import { SplitPanel } from '../src/components/form/SplitPanel';
+import { chooseOption } from './helpers';
 import { personChips } from '../src/components/form/AddChips';
 import { en } from '../src/i18n/en';
 import { AddToSplitSheet } from '../src/components/form/AddToSplitSheet';
@@ -66,6 +76,48 @@ describe('split people', () => {
     expect(leftBefore(state, 'rui', '2025-05-10')).toBeNull();
     expect(leftBefore(state, 'rui', '2024-12-01')).toBeNull();
     expect(leftBefore(state, 'nobody', '2025-05-10')).toBeNull();
+  });
+});
+
+describe('split of one person', () => {
+  it('swaps the one person from their name, keeping their exact amount', async () => {
+    // Arrange
+    const alex = '00000000-0000-7000-8000-000000000000';
+    const cleo = '00000002-0000-7000-8000-000000000000';
+    const members = [
+      { id: alex, name: 'Alex' },
+      { id: '00000001-0000-7000-8000-000000000000', name: 'Ben' },
+      { id: cleo, name: 'Cleo' },
+    ];
+    const ids = members.map((m) => m.id);
+    const ctx = { total: 10_000, refund: false, currency: 'GBP', groupMemberIds: ids };
+    const split: SplitDraft = {
+      ...newSplitDraft([alex]),
+      method: 'exact',
+      exact: { [alex]: '100' },
+    };
+    const onChange = vi.fn();
+    render(
+      <SplitPanel
+        {...splitPanel(split, members, ctx, onChange)}
+        evaluation={evaluateSplit(split, ctx)}
+        members={members}
+        addable={members.slice(1)}
+        counts={new Map()}
+        tones={new Map()}
+        absent={new Map()}
+        error={null}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: c.remove('Alex') })).not.toBeInTheDocument();
+
+    // Act
+    await chooseOption(screen.getByRole('combobox', { name: c.swapLabel }), 'Cleo');
+
+    // Assert
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ included: [cleo], exact: { [cleo]: '100' } }),
+    );
   });
 });
 

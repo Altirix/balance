@@ -8,6 +8,7 @@ import {
 } from '../../components/icons';
 import { TOP_CATEGORIES, type CategoryRow } from '../../features/summary';
 import { t } from '../../i18n';
+import { swapContent } from '../../app/screen-move';
 
 interface Props {
   rows: readonly CategoryRow[];
@@ -39,7 +40,7 @@ export function CategoryBars({ rows, group }: Props) {
           type="button"
           className="summary-card__more"
           aria-expanded={all}
-          onClick={() => setAll(!all)}
+          onClick={() => swapContent(() => setAll(!all))}
         >
           {all ? s.topCategories : s.allCategories(rows.length)}
           {all ? null : <ChevronRightIcon className="icon" />}

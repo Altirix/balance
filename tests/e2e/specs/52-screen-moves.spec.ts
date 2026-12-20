@@ -83,6 +83,12 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
     await tap(page, page.getByRole('button', { name: period, exact: true }));
   }
   await tap(page, page.getByRole('button', { name: /^\w{3} \d+ \w+, nothing$/ }).first());
+  // Into the week with the spending, one of its days, and back to the periods: only the cards
+  // that change go and come.
+  await page.locator('.heat__week:not(.heat__week--none)').first().click();
+  await settled(page);
+  await tap(page, page.getByRole('button', { name: /Show its expenses$/ }).first());
+  await tap(page, page.getByRole('button', { name: 'Close, back to periods' }));
 
   await tab(page, 'Expenses');
   await tap(page, page.getByRole('link', { name: /^Pizza night\b/ }));
@@ -114,7 +120,7 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await settled(page);
   await tap(page, page.getByRole('link', { name: 'Back to previous screen' }));
-  await expect(page.getByRole('heading', { name: /^YOUR GROUPS/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your groups' })).toBeVisible();
   await tap(page, page.getByRole('link', { name: /^Flat\b/ }).first());
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return [...moves, ...(await takeMoves(page))];

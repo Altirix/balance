@@ -1,5 +1,6 @@
 import { focusOnMount } from '../../features/layout/focus';
 import { t } from '../../i18n';
+import { CodeCard } from '../../components/CodeCard';
 import { LinkPill } from '../../components/LinkPill';
 import { Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
@@ -7,8 +8,8 @@ import { PageHeader } from '../../components/PageHeader';
 const s = t.screens.createGroup;
 
 /**
- * Step after create (and restore): the group link as a pill that copies on tap and, where the
- * browser has it, the share sheet. `notice`: a status line above the link, such as restore photos
+ * Step after create (and restore): the group link as a QR code to scan, a pill that copies on tap
+ * and, where the browser has it, the share sheet. `notice`: a status line above the link, such as restore photos
  * that still wait.
  */
 export function ShareStep(props: {
@@ -34,6 +35,11 @@ export function ShareStep(props: {
       <Notice tone="warning" role="status">
         {notice}
       </Notice>
+      <CodeCard
+        id="share-scan"
+        title={t.security.link.scanTitle}
+        qr={{ link, label: t.security.link.qrLabel }}
+      />
       <LinkPill
         link={link}
         label={t.common.groupLink}

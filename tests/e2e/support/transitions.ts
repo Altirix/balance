@@ -9,7 +9,9 @@ import type { BrowserContext, Page } from '@playwright/test';
  * moment after the move. The checks below turn that into the glitches people notice:
  *
  * - doubles up: two different pictures of one part show at once, one over the other;
- * - flickers: a part that did not change fades out and in anyway (the page beside a panel);
+ * - flickers: a part that did not change fades out and in anyway (the page beside a panel), or
+ *   a block of the screen that did not change fades with the part around it (a period or a
+ *   filter that changes one card redraws the whole screen);
  * - jumps: a picture moves up or down as it comes in;
  * - fills in late: a screen moves in before its content is there, and the content pops in after;
  * - out of order: every move runs leave, then move, then enter (styles/motion.css). A part comes
@@ -27,6 +29,12 @@ interface Part {
   top: number;
   width: number;
   height: number;
+}
+
+interface Block {
+  text: string;
+  /** The named part the block is drawn in: its own name, or its nearest named parent's. */
+  part: string;
 }
 
 interface Sample {
@@ -48,6 +56,9 @@ export interface RecordedMove {
   to: string;
   old: Record<string, Part>;
   new: Record<string, Part> | null;
+  /** The screen's blocks (each child of its section and of the side column) before and after,
+   * by key: what each showed and the part it is drawn in. */
+  blocks: { old: Record<string, Block>; new: Record<string, Block> | null };
   /** The new parts' text a moment after the move ended. */
   later: Record<string, string> | null;
   /** Each step: per `old:name` / `new:name`, what the picture showed; per `group:name`, where
@@ -95,6 +106,34 @@ function recorder(settleMs: number): void {
         ];
       }),
     );
+
+  const partOf = (element: Element | null): string => {
+    for (let at = element; at !== null; at = at.parentElement) {
+      const name = getComputedStyle(at).viewTransitionName;
+      if (name !== '' && name !== 'none') return name;
+    }
+    return 'root';
+  };
+  // The same blocks, and keys, as app/screen-move.ts: a test that reads them another way would
+  // miss a block the app leaves out.
+  const blocks = () => {
+    const found: Record<string, { text: string; part: string }> = {};
+    const holders = document.querySelectorAll(
+      '#main > :not(.app-desk), #main > .app-desk > .app-desk__main > *, #main > .app-desk > .app-side',
+    );
+    for (const holder of holders) {
+      for (const block of holder.children) {
+        const base =
+          block.id ||
+          block.getAttribute('aria-labelledby') ||
+          `${block.tagName}.${block.classList[0] ?? ''}`;
+        let key = base;
+        for (let n = 1; key in found; n++) key = `${base}-${n}`;
+        found[key] = { text: textOf(block), part: partOf(block) };
+      }
+    }
+    return found;
+  };
 
   const sample = (move: { old: object; new: object | null; samples: object[] }) => {
     const animations = document.documentElement.getAnimations({ subtree: true }).filter((a) => {
@@ -163,6 +202,7 @@ function recorder(settleMs: number): void {
       to: '',
       old: describe(named()),
       new: null as Record<string, unknown> | null,
+      blocks: { old: blocks(), new: null as Record<string, unknown> | null },
       later: null as Record<string, string> | null,
       samples: [] as object[],
       skipped: false,
@@ -174,6 +214,7 @@ function recorder(settleMs: number): void {
       after = named();
       move.to = location.pathname;
       move.new = describe(after);
+      move.blocks.new = blocks();
     });
     transition.ready.then(
       () => sample(move),
@@ -270,6 +311,7 @@ export function glitchesOf(move: RecordedMove): string[] {
         found.add(`${at}: ${name} doubles up, old and new at once (${both.toFixed(2)})`);
     }
   }
+  for (const glitch of blocksOf(move, at)) found.add(glitch);
   for (const glitch of orderOf(move, at)) found.add(glitch);
   for (const glitch of overlapsOf(move, at)) found.add(glitch);
   for (const [name, part] of Object.entries(move.new)) {
@@ -282,6 +324,28 @@ export function glitchesOf(move: RecordedMove): string[] {
     }
   }
   return [...found];
+}
+
+/**
+ * A change in place (a swap, a pick in the side column): a block of the screen that shows the
+ * same after it stays in view all through, the part it is drawn in does not fade out and in
+ * around it. A move to another screen fades the whole screen on purpose.
+ */
+function blocksOf(move: RecordedMove, at: string): string[] {
+  const found: string[] = [];
+  if (move.kind !== 'swap' && move.kind !== 'side') return found;
+  for (const [key, block] of Object.entries(move.blocks.new ?? {})) {
+    if (move.blocks.old[key]?.text !== block.text || block.text === '') continue;
+    const part = block.part;
+    if (move.old[part] === undefined && (move.new ?? {})[part] === undefined) continue;
+    const dip = Math.min(
+      ...move.samples.map((row) => (row[`old:${part}`]?.o ?? 0) + (row[`new:${part}`]?.o ?? 0)),
+    );
+    if (dip < 0.9) {
+      found.push(`${at}: ${key} did not change but fades with ${part} (down to ${dip.toFixed(2)})`);
+    }
+  }
+  return found;
 }
 
 /** A picture shows when it is drawn at more than this opacity. */

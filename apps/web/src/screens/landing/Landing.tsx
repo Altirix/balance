@@ -2,6 +2,7 @@ import { useNavigate } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
 import { FootPage } from '../../components/FootPage';
+import { GreetingHero } from '../../components/GreetingHero';
 import { ScreenBar } from '../../components/HeaderSlot';
 import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -33,7 +34,8 @@ export function Landing() {
   const wide = useWide();
   const closed = useGroupCreationClosed();
   const demo = useDemoAvailable();
-  if (groups === undefined) return null;
+  // Wait for the server's answer too: Create group and Restore must not show, then vanish.
+  if (groups === undefined || closed === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
       {t.common.restoreABackup}
@@ -68,9 +70,9 @@ function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolea
   const { groups, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
-      <h1 id="screen-title" className="text-meta text-caps landing__eyebrow landing-groups__count">
-        {s.yourGroups(groups.length)}
-      </h1>
+      <div className="landing-groups__head">
+        <GreetingHero meta={s.onThisDevice(groups.length)} title={s.yourGroups} />
+      </div>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
         {groups.map((group) => (
           <li key={group.groupId} className="landing-groups__item">

@@ -383,8 +383,12 @@ export function ssoResultIn(search: string): SsoResult | null {
 
 /** A sign-in that worked keeps its session; any other end forgets it. Used once either way. */
 export async function finishSso(result: SsoResult, db: BalanceDb = getDb()): Promise<void> {
-  const row = await db.meta.get(SSO_PENDING_KEY);
-  await db.meta.delete(SSO_PENDING_KEY);
+  // Taken in one step, so a second return (the screen opened twice) finds nothing to keep.
+  const row = await db.transaction('rw', ['meta'], async (tx) => {
+    const pending = await tx.meta.get(SSO_PENDING_KEY);
+    await tx.meta.delete(SSO_PENDING_KEY);
+    return pending;
+  });
   const session = typeof row?.value === 'string' ? row.value : null;
   if (session !== null && (result === 'signed_in' || result === 'created')) {
     await keepSession(session, db);
