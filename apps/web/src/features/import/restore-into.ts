@@ -1,4 +1,4 @@
-import type { ProjectionState } from '@balance/core';
+import type { MemberMapping, ProjectionState } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { getDeviceId } from '../../db/identity';
 import { ViewStore } from '../../state/store';
@@ -9,15 +9,9 @@ import {
   sendPhotos,
   type BackupPhotos,
 } from './backup-file';
-import {
-  backupMembers,
-  planReplace,
-  suggestBackupChoices,
-  type BackupMemberChoice,
-  type ReplacePlan,
-} from './replace';
-import type { PreparedImport } from './restore';
-import { replaceGroup } from './run-import';
+import { planReplace, suggestBackupMapping, type ReplacePlan } from './replace';
+import type { PreparedImport } from './backup-check';
+import { replaceGroup } from './run';
 
 /** A checked file, with what the plan needs besides the group state. */
 interface CheckedBackup {
@@ -50,7 +44,8 @@ export interface RestoreIntoView {
   readonly phase: RestoreIntoPhase;
   readonly error: string | null;
   readonly file: CheckedBackup | null;
-  readonly choices: ReadonlyMap<string, BackupMemberChoice>;
+  /** What each of `backupMembers` becomes here. */
+  readonly mapping: readonly MemberMapping[];
   /** The red sheet before anything is sent is open. */
   readonly confirming: boolean;
 }
@@ -66,7 +61,7 @@ type Planned = ReturnType<typeof planReplace>;
 
 /**
  * A restore into the group that is open (one visit of its screen): check the file, match its
- * members, plan the replace again whenever the choices or the group change, and send it.
+ * members, plan the replace again whenever the mapping or the group change, and send it.
  */
 export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
   /** The latest group, set on each render; a change of it alone plans nothing until read. */
@@ -80,17 +75,17 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
       phase: handed ? { name: 'checking', handed: true } : { name: 'pick' },
       error: null,
       file: null,
-      choices: new Map(),
+      mapping: [],
       confirming: false,
     });
     this.context = context;
   }
 
-  /** The plan for the file, the choices and the group now, or null before a file is checked. */
+  /** The plan for the file, the mapping and the group now, or null before a file is checked. */
   planned(): Planned | null {
-    const { file, choices } = this.snapshot();
+    const { file, mapping } = this.snapshot();
     const { groupId, memberId, state } = this.context;
-    const key = [file, choices, groupId, memberId, state];
+    const key = [file, mapping, groupId, memberId, state];
     const last = this.#planned;
     if (last !== null && key.every((part, i) => Object.is(part, last.key[i]))) return last.value;
     const value =
@@ -99,7 +94,7 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
         : planReplace(
             file.prepared,
             state,
-            choices,
+            mapping,
             { groupId, memberId, deviceId: file.deviceId, now: new Date() },
             file.sha256,
           );
@@ -121,8 +116,9 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
   /** The same for the file handed to the screen, which shows only the check until it is read. */
   readonly pickHanded = (picked: File): Promise<void> => this.#check(picked, true);
 
-  readonly choose = (backupId: string, choice: BackupMemberChoice): void => {
-    this.show({ choices: new Map(this.snapshot().choices).set(backupId, choice) });
+  readonly choose = (index: number, choice: MemberMapping): void => {
+    const mapping = this.snapshot().mapping.map((m, i) => (i === index ? choice : m));
+    this.show({ mapping });
   };
 
   /** From the member step to the check step. */
@@ -157,7 +153,7 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
       const [sha256, deviceId] = await Promise.all([fileSha256(picked), getDeviceId()]);
       this.#sent = null;
       this.show({
-        choices: suggestBackupChoices(backupMembers(result), this.context.state),
+        mapping: suggestBackupMapping(result, this.context.state),
         file: { prepared: result, photos, sha256, deviceId },
         phase: { name: 'members' },
       });

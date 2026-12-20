@@ -7,7 +7,7 @@ import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
 import { ThemeToggle } from './ThemeToggle';
 import { formatAmount, formatSigned } from '../../components/money';
 import { openDemo } from '../../features/demo';
-import { IMPORT_PATH } from '../../features/export/constants';
+import { IMPORT_PATH } from '../../features/import/constants';
 import { useDemoAvailable, useGroupCreationClosed } from '../../features/instance';
 import {
   openGroup,

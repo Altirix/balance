@@ -179,7 +179,7 @@ export async function addPhoto(
   return row;
 }
 
-/** A photo of a backup zip, with the IDs of the new group (`ImportPlan.photos`). */
+/** A photo of a backup zip, with the IDs of the new group (`NewGroupPlan.photos`). */
 export interface RestoredPhoto {
   readonly groupId: string;
   readonly id: string;

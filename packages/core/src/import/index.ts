@@ -3,6 +3,7 @@ export { CSV_LIMITS, decodeText, parseCsv, utf8ByteLength, type CsvLimits } from
 export { parseSplitwiseCsv, type SplitwiseFile } from './splitwise';
 export { rebuildExpense, rebuildTransfer, type RebuiltLines } from './rebuild';
 export {
+  mappedTwice,
   planSplitwiseImport,
   requiredRates,
   suggestMemberMapping,

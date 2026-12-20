@@ -1,8 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- a handed file is read once when its screen opens: the effect syncs with the hand-off below, which lives outside React (a File cannot live in the address)
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from '../../app/router';
-import { RESTORE_PATH } from '../export/constants';
-import { SPLITWISE_IMPORT_PATH } from '../import/constants';
+import { RESTORE_PATH, SPLITWISE_IMPORT_PATH } from '../import/constants';
 import { SCAN_ROUTE } from '../scan/constants';
 import { dataFileKind, type DataFileKind } from './kind';
 

@@ -3,6 +3,7 @@ import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { formatSigned } from '../../components/money';
 import { FieldError } from '../../components/Notice';
+import { ProgressBar } from '../../components/ProgressBar';
 import { t } from '../../i18n';
 
 type RowIcon = ComponentType<{ className?: string }>;
@@ -109,5 +110,52 @@ export function PickStep({ intro, quiet = false, checking, error, onFile }: Pick
       <Hint status>{checking && s.checking}</Hint>
       <FieldError>{error}</FieldError>
     </>
+  );
+}
+
+/** Progress of a restore: the history, then the photos of a zip. */
+export function RestoreProgress(props: {
+  sent: number;
+  total: number;
+  photos: boolean;
+  /** The status line while the history goes out. */
+  working: (sent: number, total: number) => string;
+}) {
+  const s = t.exportData.import;
+  return (
+    <ProgressBar
+      label={s.progressLabel}
+      max={props.total}
+      value={props.sent}
+      status={(props.photos ? s.workingPhotos : props.working)(props.sent, props.total)}
+    />
+  );
+}
+
+interface StoppedProps {
+  why: string;
+  /** Offers Try again. */
+  stalled: boolean;
+  onRetry: () => void;
+  /** The way on without the rest: open Activity, or the group. */
+  other: { label: string; onClick: () => void };
+}
+
+/** What stopped a restore, with the ways on. */
+export function RestoreStopped({ why, stalled, onRetry, other }: StoppedProps) {
+  return (
+    <div className="stack">
+      <FieldError>{why}</FieldError>
+      <div className="button-row">
+        {stalled ? (
+          <button type="button" className="button" onClick={onRetry}>
+            {t.common.tryAgain}
+          </button>
+        ) : null}
+        <button type="button" className="button button--secondary" onClick={other.onClick}>
+          {other.label}
+        </button>
+      </div>
+    </div>
   );
 }

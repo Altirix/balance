@@ -3,18 +3,18 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from '../src/app/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
-import { defaultSyncRound } from '../src/features/export';
 import {
   checkImportCapacity,
   countedEventBytes,
   countedPlanBytes,
-  planTooLarge,
+  defaultSyncRound,
   discardImport,
+  ImportProvider,
+  ImportSession,
   loadJob,
   NO_ROOM_CODE,
   OPEN_LIMIT_CODE,
-  ImportProvider,
-  ImportSession,
+  planTooLarge,
   startImport,
 } from '../src/features/import';
 import { loadOutbox, loadState } from '../src/group/local';

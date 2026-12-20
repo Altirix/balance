@@ -1,15 +1,23 @@
 import { useNavigate } from '../../app/router';
 import { inBackground } from '../../app/background';
 import { useKnownGroupCreationClosed } from '../../features/instance';
+import { EXPORT_PATH } from '../../features/export/constants';
 import {
-  EXPORT_PATH,
   NewGroupRestore,
-  refusedForRates,
+  restoreStoppedText,
   type BackupPhotos,
   type NewGroupPhase,
   type PreparedImport,
-} from '../../features/export';
-import { BalancesAfterCard, FactsCard, Hint, PickStep, type Fact } from './BackupParts';
+} from '../../features/import';
+import {
+  BalancesAfterCard,
+  FactsCard,
+  Hint,
+  PickStep,
+  RestoreProgress,
+  RestoreStopped,
+  type Fact,
+} from './BackupParts';
 import { FieldError } from '../../components/Notice';
 import {
   ActivityIcon,
@@ -117,11 +125,11 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
       return phase.creating ? (
         <ProgressBar label={s.progressLabel} status={s.creating} />
       ) : (
-        <ProgressBar
-          label={s.progressLabel}
-          max={phase.total}
-          value={phase.sent}
-          status={(phase.photos ? s.workingPhotos : s.working)(phase.sent, phase.total)}
+        <RestoreProgress
+          sent={phase.sent}
+          total={phase.total}
+          photos={phase.photos}
+          working={s.working}
         />
       );
     case 'create-failed':
@@ -135,28 +143,14 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
       );
     case 'incomplete':
       return (
-        <div className="stack">
-          <FieldError>{incompleteText(phase)}</FieldError>
-          <div className="button-row">
-            {phase.stalled ? (
-              <button type="button" className="button" onClick={onStart}>
-                {t.common.tryAgain}
-              </button>
-            ) : null}
-            <button type="button" className="button button--secondary" onClick={onOpen}>
-              {s.openAnyway}
-            </button>
-          </div>
-        </div>
+        <RestoreStopped
+          why={restoreStoppedText(phase, s)}
+          stalled={phase.stalled}
+          onRetry={onStart}
+          other={{ label: s.openAnyway, onClick: onOpen }}
+        />
       );
   }
-}
-
-/** Why the import did not finish: no answer, no rates, or refused changes. */
-function incompleteText(phase: Extract<NewGroupPhase, { name: 'incomplete' }>): string {
-  const s = t.exportData.import;
-  if (phase.stalled) return s.stalled;
-  return refusedForRates(phase.code) ? s.refusedRates : s.refused(phase.refused);
 }
 
 /** What the photos of the file become: back from a zip, or missing. */

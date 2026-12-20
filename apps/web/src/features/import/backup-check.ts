@@ -12,8 +12,8 @@ import {
 } from '@balance/schema';
 import { isRecord } from '../../db/record';
 import { memberTones } from '../../group/local';
-import { livePhotoRecords } from './backup';
-import { keepCommittedBatches } from './json';
+import { livePhotoRecords } from '../export/backup';
+import { keepCommittedBatches } from '../export/json';
 
 /** Why a file was refused; the screen says each in a sentence. */
 export type ImportErrorCode =

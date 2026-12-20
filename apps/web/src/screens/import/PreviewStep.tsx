@@ -9,7 +9,7 @@ import type {
 import { useImport, type SourceId } from '../../features/import';
 import { formatSigned } from '../../components/money';
 import { Card, Row, Rows } from '../../components/Card';
-import { Hint } from '../export/BackupParts';
+import { Hint } from './BackupParts';
 import { StepTitle } from './StepHeading';
 import { t } from '../../i18n';
 import { FieldError, Notice } from '../../components/Notice';

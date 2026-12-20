@@ -13,16 +13,16 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
 import { memberTones, loadEvents, loadOutbox } from '../src/group/local';
+import { buildExportFile } from '../src/features/export';
 import {
   ImportError,
-  buildExportFile,
   buildIdMap,
-  planImport,
+  planNewGroup,
   prepareImport,
-  runImport,
-  type ImportPlan,
+  restoreNewGroup,
+  type NewGroupPlan,
   type PreparedImport,
-} from '../src/features/export';
+} from '../src/features/import';
 import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
 import { LogMaker, richLog, subcategoryLog } from './export-support';
@@ -306,10 +306,10 @@ describe('id mapping', () => {
   });
 });
 
-describe('planImport', () => {
+describe('planNewGroup', () => {
   it('maps the parent of a custom sub-category and keeps a default parent (D37)', () => {
     const { log, ids } = subcategoryLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const events = [...plan.create, ...plan.replay];
     const created = events.filter((e) => e.type === 'category.created');
     const byName = (name: string) =>
@@ -329,7 +329,7 @@ describe('planImport', () => {
     const { log, ana, ben } = richLog();
     // A title that looks like a member ID is text. It must stay as it is.
     const p = prepared(log);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     const olds = new Set<string>();
     for (const e of log.events) {
       olds.add(e.id);
@@ -358,14 +358,14 @@ describe('planImport', () => {
     const { log } = richLog();
     const p = prepared(log);
     const group = newId();
-    expect(planImport(p, group)).toEqual(planImport(p, group));
-    const other = planImport(p, newId());
-    expect(other.replay[0]?.id).not.toBe(planImport(p, group).replay[0]?.id);
+    expect(planNewGroup(p, group)).toEqual(planNewGroup(p, group));
+    const other = planNewGroup(p, newId());
+    expect(other.replay[0]?.id).not.toBe(planNewGroup(p, group).replay[0]?.id);
   });
 
   it('gives the same balances for the mapped members', () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
     const source = computeBalances(log.state);
@@ -389,12 +389,12 @@ describe('planImport', () => {
 });
 
 /** Runs an import against the fake API with the real sync engine. */
-async function runAgainst(plan: ImportPlan, token: string, server: ImportServer) {
+async function runAgainst(plan: NewGroupPlan, token: string, server: ImportServer) {
   vi.stubGlobal('fetch', server.fetch);
-  return runImport(plan, token);
+  return restoreNewGroup(plan, token);
 }
 
-describe('runImport', () => {
+describe('restoreNewGroup', () => {
   beforeEach(resetAll);
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -414,12 +414,12 @@ describe('runImport', () => {
       });
     }
     const p = prepared(log);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     const token = newGroupToken();
     const server = new ImportServer();
     const progress: number[] = [];
     vi.stubGlobal('fetch', server.fetch);
-    const outcome = await runImport(plan, token, (sent) => progress.push(sent));
+    const outcome = await restoreNewGroup(plan, token, (sent) => progress.push(sent));
     expect(outcome).toEqual({ groupId: plan.groupId, refused: 0, waiting: 0, code: null });
 
     const remote = server.groups.get(plan.groupId);
@@ -456,7 +456,7 @@ describe('runImport', () => {
       payers: { [ana]: 2000 },
       shares: { [ana]: 1000, [ben]: 1000 },
     });
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const server = new ImportServer();
 
     await runAgainst(plan, newGroupToken(), server);
@@ -470,7 +470,7 @@ describe('runImport', () => {
 
   it('keeps the new group and continues after a stall, with the same event IDs', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const token = newGroupToken();
     const server = new ImportServer();
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -478,7 +478,7 @@ describe('runImport', () => {
       if (/\/events/.test(url)) throw new TypeError('offline');
       return server.fetch(input, init);
     });
-    await expect(runImport(plan, token)).rejects.toMatchObject({ stage: 'send' });
+    await expect(restoreNewGroup(plan, token)).rejects.toMatchObject({ stage: 'send' });
     expect(await getDb().groups.get(plan.groupId)).toBeDefined();
     expect((await loadOutbox(plan.groupId)).length).toBe(plan.replay.length);
 
@@ -492,7 +492,7 @@ describe('runImport', () => {
 
   it('writes nothing when the group cannot be made', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const server = new ImportServer();
     server.failCreate = 500;
     await expect(runAgainst(plan, newGroupToken(), server)).rejects.toBeInstanceOf(ImportError);
@@ -503,12 +503,12 @@ describe('runImport', () => {
 
   it('leaves the judgement to the server: a refused event is counted, not hidden', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     // Change one event after the local check, as a tampered plan would.
     const bad = plan.replay.findIndex((e) => e.type === 'settlement.created');
-    const broken = structuredClone(plan.replay[bad]) as ImportPlan['replay'][number];
+    const broken = structuredClone(plan.replay[bad]) as NewGroupPlan['replay'][number];
     (broken.payload as { from_member_id: string }).from_member_id = newId();
-    const tampered: ImportPlan = {
+    const tampered: NewGroupPlan = {
       ...plan,
       replay: plan.replay.map((e, i) => (i === bad ? broken : e)),
     };
@@ -520,7 +520,7 @@ describe('runImport', () => {
 
   it('reports RATE_UNAVAILABLE first when the server has no rate history', async () => {
     const { log } = richLog();
-    const plan = planImport(prepared(log), newId());
+    const plan = planNewGroup(prepared(log), newId());
     const server = new ImportServer();
     server.rejectWhen = (e) => (e.type === 'expense.created' ? 'RATE_UNAVAILABLE' : null);
     const outcome = await runAgainst(plan, newGroupToken(), server);

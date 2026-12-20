@@ -41,7 +41,7 @@ import { t } from '../../i18n';
 import { useOwned, useView } from '../../state/store';
 import { HowSheet } from '../import/HowSheet';
 import { FieldError } from '../../components/Notice';
-import { Hint } from './BackupParts';
+import { Hint } from '../import/BackupParts';
 import '../../styles/export.css';
 
 const s = t.exportData.screen;

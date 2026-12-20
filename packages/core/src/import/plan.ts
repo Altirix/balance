@@ -169,6 +169,15 @@ export function suggestMemberMapping(
   });
 }
 
+/** Indexes of the source members mapped to an existing member that another one also takes. */
+export function mappedTwice(mapping: readonly MemberMapping[]): ReadonlySet<number> {
+  const indexes = new Map<string, number[]>();
+  mapping.forEach((m, index) => {
+    if (m.kind === 'existing') indexes.set(m.memberId, [...(indexes.get(m.memberId) ?? []), index]);
+  });
+  return new Set([...indexes.values()].filter((list) => list.length > 1).flat());
+}
+
 /** Currencies of the file rows other than the base currency, in code order: each needs a rate. */
 export function requiredRates(file: Pick<SplitwiseFile, 'rows'>, baseCurrency: string): string[] {
   const codes = new Set(file.rows.map((r) => r.currency));

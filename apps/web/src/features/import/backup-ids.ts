@@ -1,5 +1,5 @@
 import { SEED_CATEGORIES, type ClientEvent } from '@balance/schema';
-import type { LivePhoto, PreparedImport } from './restore';
+import type { LivePhoto, PreparedImport } from './backup-check';
 
 /** Keys that hold an ID: only these are mapped, never a title or note that looks like an ID. */
 const ID_KEYS: ReadonlySet<string> = new Set([
@@ -53,7 +53,7 @@ export function idsOf(event: ClientEvent): string[] {
 }
 
 /** The new group, ready to send: the create request, then the replay after the group exists. */
-export interface ImportPlan {
+export interface NewGroupPlan {
   readonly groupId: string;
   readonly creatorId: string;
   readonly create: readonly ClientEvent[];
@@ -65,7 +65,7 @@ export interface ImportPlan {
 }
 
 /** Maps every ID of a prepared file to a new one for the new group (see `buildIdMap`). */
-export function planImport(prepared: PreparedImport, newGroupId: string): ImportPlan {
+export function planNewGroup(prepared: PreparedImport, newGroupId: string): NewGroupPlan {
   const all = [...prepared.create, ...prepared.replay];
   const photoIds = prepared.photos.flatMap((p) => [p.id, p.eventId]);
   const ids = buildIdMap([...all.flatMap(idsOf), ...photoIds], prepared.file.group.id, newGroupId);

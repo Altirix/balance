@@ -5,7 +5,7 @@ import { useImport, type FileProblem, type SourceId } from '../../features/impor
 import { t } from '../../i18n';
 import { useOnHandedFile } from '../../features/data-file';
 import { FieldError } from '../../components/Notice';
-import { Hint } from '../export/BackupParts';
+import { Hint } from './BackupParts';
 import { HowSheet } from './HowSheet';
 import { StepTitle } from './StepHeading';
 

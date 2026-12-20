@@ -88,6 +88,8 @@ export interface EntityChange {
   id: string;
   version: number;
   payload: unknown;
+  /** The import batch the event belongs to. */
+  batch_id?: string;
 }
 
 /** A change as a checked client event of `author`. */

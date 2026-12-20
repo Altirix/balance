@@ -1,3 +1,8 @@
+/** Restore a backup that makes a new group (start page). */
+export const IMPORT_PATH = '/import';
+/** Restore a backup into the group that is open. */
+export const RESTORE_PATH = '/more/restore';
+
 /** Route of the import wizard. It runs inside a group, so it sits with the group screens. */
 export const SPLITWISE_IMPORT_PATH = '/more/import';
 

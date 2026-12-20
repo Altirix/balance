@@ -3,12 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
 import { draftFromExpense, buildExpensePayload } from '../src/features/expenses/form';
 import { evaluateSplit } from '../src/features/expenses/split';
-import {
-  buildExportFile,
-  buildExpensesCsv,
-  buildPrintModel,
-  prepareImport,
-} from '../src/features/export';
+import { buildExportFile, buildExpensesCsv, buildPrintModel } from '../src/features/export';
+import { prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 import { receiptPayload } from './receipt-support';
 

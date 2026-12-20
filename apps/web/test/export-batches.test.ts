@@ -5,11 +5,9 @@ import {
   buildExportFile,
   buildExportResult,
   keepCommittedBatches,
-  planImport,
-  prepareFile,
-  prepareImport,
   toExportEvent,
 } from '../src/features/export';
+import { planNewGroup, prepareFile, prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 
 const NOW = new Date('2026-12-05T10:00:00.000Z');
@@ -170,7 +168,7 @@ describe('restore from an older file that holds such batches', () => {
     const b = build();
     const prepared = prepareFile(oldFile(b), DEVICE);
     if (!prepared.ok) throw new Error('refused');
-    const plan = planImport(prepared, newId());
+    const plan = planNewGroup(prepared, newId());
     expect(plan.replay.some((e) => e.type === 'batch.rolled_back')).toBe(false);
     expect(plan.replay.filter((e) => e.type === 'import.committed')).toHaveLength(1);
     expect(plan.memberIds.size).toBe(2);

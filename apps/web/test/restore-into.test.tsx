@@ -65,7 +65,7 @@ describe('restore a backup into this group', () => {
 
     await expectHeading({ level: 1, name: en.common.restoreABackup });
     expect(await screen.findByText(s.step(1))).toBeVisible();
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: s.members.choiceLabel('Ana') })).toBeVisible();
     expect(screen.queryByLabelText(en.exportData.import.fileLabel, { exact: true })).toBeNull();
   });
 
@@ -116,10 +116,12 @@ describe('restore a backup into this group', () => {
     );
 
     expect(await screen.findByText(s.step(1))).toBeVisible();
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Ana') })).toHaveTextContent(/^Ana$/);
-    expect(screen.getByRole('combobox', { name: s.choiceLabel('Chloe') })).toHaveTextContent(
-      s.optionNew('Chloe'),
+    expect(screen.getByRole('combobox', { name: s.members.choiceLabel('Ana') })).toHaveTextContent(
+      /^Ana$/,
     );
+    expect(
+      screen.getByRole('combobox', { name: s.members.choiceLabel('Chloe') }),
+    ).toHaveTextContent(s.members.optionNew('Chloe'));
     expect(screen.queryByRole('region', { name: s.replacedTitle('Flat 12') })).toBeNull();
     expect(await getDb().outbox.count()).toBe(0);
   });
@@ -148,7 +150,10 @@ describe('restore a backup into this group', () => {
       await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
       backupFile(),
     );
-    await chooseOption(await screen.findByRole('combobox', { name: s.choiceLabel('Ana') }), /^New/);
+    await chooseOption(
+      await screen.findByRole('combobox', { name: s.members.choiceLabel('Ana') }),
+      /^New/,
+    );
     await userEvent.click(screen.getByRole('button', { name: s.next }));
 
     const balances = screen.getByRole('list', { name: en.exportData.import.previewBalances });
@@ -184,11 +189,11 @@ describe('restore a backup into this group', () => {
       await screen.findByLabelText(en.exportData.import.fileLabel, { exact: true }),
       backupFile(),
     );
-    const ben = await screen.findByRole('combobox', { name: s.choiceLabel('Ben') });
+    const ben = await screen.findByRole('combobox', { name: s.members.choiceLabel('Ben') });
 
     await chooseOption(ben, /^Ana/);
 
-    expect(screen.getByText(s.twice)).toBeVisible();
+    expect(screen.getByText(s.members.twice)).toBeVisible();
     expect(screen.getByRole('button', { name: s.next })).toBeDisabled();
   });
 

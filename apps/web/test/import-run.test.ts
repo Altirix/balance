@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
 import { loadActivity } from '../src/features/activity';
 import { prepareBatchRollback, submitBatchRollback } from '../src/features/activity/rollback';
-import { defaultSyncRound } from '../src/features/export';
 import {
   clearJob,
   continueImport,
+  defaultSyncRound,
   discardImport,
   loadJob,
   NotReadyError,

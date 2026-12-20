@@ -13,18 +13,17 @@ import { ApiError } from '../src/api/client';
 import { getDb } from '../src/db/store';
 import { asPhotoRow } from '../src/features/attachments/photos';
 import { sha256Hex } from '../src/features/attachments/image';
+import { backupFileName, buildBackupZip } from '../src/features/export';
 import {
-  backupFileName,
-  buildBackupZip,
-  looksLikeZip,
   matchBackupPhotos,
-  planImport,
+  planNewGroup,
   prepareImport,
   readBackupZip,
   restorePhotos,
-  runImport,
+  restoreNewGroup,
   type PreparedImport,
-} from '../src/features/export';
+} from '../src/features/import';
+import { looksLikeZip } from '../src/features/data-file';
 import { saveGroup } from '../src/group/local';
 import { newGroupToken } from '../src/group/link';
 import { ImportServer } from './export-server';
@@ -284,10 +283,10 @@ describe('restore from a backup zip', () => {
     if (!read.ok) throw new Error(read.code);
     const p = prepared(read.jsonText, read.jsonBytes);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     const server = new ImportServer();
     vi.stubGlobal('fetch', server.fetch);
-    await runImport(plan, newGroupToken());
+    await restoreNewGroup(plan, newGroupToken());
 
     const uploads: UploadInput[] = [];
     const upload = vi.fn(async (input: UploadInput) => {
@@ -346,10 +345,10 @@ describe('restore from a backup zip', () => {
     if (!read.ok) throw new Error(read.code);
     const p = prepared(read.jsonText, read.jsonBytes);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     const server = new ImportServer();
     vi.stubGlobal('fetch', server.fetch);
-    await runImport(plan, newGroupToken());
+    await restoreNewGroup(plan, newGroupToken());
 
     // A server that takes one file a minute: every other try in the minute is refused with 429.
     let clock = Date.now();
@@ -381,9 +380,9 @@ describe('restore from a backup zip', () => {
     if (!read.ok) throw new Error(read.code);
     const p = prepared(read.jsonText, read.jsonBytes);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     vi.stubGlobal('fetch', new ImportServer().fetch);
-    await runImport(plan, newGroupToken());
+    await restoreNewGroup(plan, newGroupToken());
 
     const [first, second] = plan.photos;
     const upload = vi.fn(async (input: UploadInput) => {
@@ -405,9 +404,9 @@ describe('restore from a backup zip', () => {
     if (!read.ok) throw new Error(read.code);
     const p = prepared(read.jsonText, read.jsonBytes);
     const { blobs } = await matchBackupPhotos(p.photos, read.files);
-    const plan = planImport(p, newId());
+    const plan = planNewGroup(p, newId());
     vi.stubGlobal('fetch', new ImportServer().fetch);
-    await runImport(plan, newGroupToken());
+    await restoreNewGroup(plan, newGroupToken());
 
     // The group fills up after the first file.
     const [first] = plan.photos;

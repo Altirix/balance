@@ -6,7 +6,7 @@ import { Card, Row, Rows, SelectRow } from '../../components/Card';
 import { SwitchRow } from '../../components/form/fields';
 import { t } from '../../i18n';
 import { FieldError } from '../../components/Notice';
-import { Hint } from '../export/BackupParts';
+import { Hint } from './BackupParts';
 import { StepHeading } from './StepHeading';
 
 const s = t.splitwise.repeats;

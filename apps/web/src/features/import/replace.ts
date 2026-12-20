@@ -6,57 +6,42 @@ import {
   convertExpenseLines,
   itemShareOutcome,
   joinDateFixes,
+  mappedTwice,
   splitMemberIds,
   suggestMemberMapping,
   validateExpenseInvariants,
+  type MemberMapping,
   type ProjectionState,
 } from '@balance/core';
 import {
-  ClientEvent,
   MAX_IMPORT_BATCH_EVENTS,
+  type ClientEvent,
   isSeedCategory,
   newId,
   type EntityType,
   type ExpenseCreatedPayload,
   type MemberPeriod,
 } from '@balance/schema';
-import { buildEnvelope } from '../../group/events';
+import { eventOf } from '../../group/events';
 import { memberTones } from '../../group/local';
-import { buildIdMap, idsOf, mapIds } from './plan';
-import type { LivePhoto, PreparedImport } from './restore';
+import type { LivePhoto, PreparedImport } from './backup-check';
+import { buildIdMap, idsOf, mapIds } from './backup-ids';
+import { existingMembersOf } from './wizard';
 
-/** What one member of the backup becomes here: a member of this group, or a new one. */
-export type BackupMemberChoice =
-  { readonly kind: 'existing'; readonly memberId: string } | { readonly kind: 'new' };
-
-type BackupMember = { readonly id: string; readonly name: string };
-
-export function backupMembers(prepared: PreparedImport): BackupMember[] {
+/**
+ * The members of a backup, in the order of a member mapping for it: each becomes a member of this
+ * group or a new one, as in the CSV import (`suggestMemberMapping`, `mappedTwice`).
+ */
+export function backupMembers(prepared: PreparedImport): { id: string; name: string }[] {
   return Object.values(prepared.state.members).map((m) => ({ id: m.id, name: m.data.name }));
 }
 
-/** First choices: the one member here with the same name, else new (the Splitwise import rule). */
-export function suggestBackupChoices(
-  members: readonly BackupMember[],
+/** The first mapping of a backup's members: by name, the CSV import's rule. */
+export function suggestBackupMapping(
+  prepared: PreparedImport,
   current: ProjectionState,
-): Map<string, BackupMemberChoice> {
-  const existing = Object.values(current.members).map((m) => ({
-    id: m.id,
-    name: m.data.name,
-    archived: m.archived,
-  }));
-  const suggested = suggestMemberMapping(
-    { members: members.map((m, index) => ({ name: m.name, index, column: index })) },
-    existing,
-  );
-  return new Map(
-    members.map((m, i) => {
-      const s = suggested[i];
-      const choice: BackupMemberChoice =
-        s?.kind === 'existing' ? { kind: 'existing', memberId: s.memberId } : { kind: 'new' };
-      return [m.id, choice];
-    }),
-  );
+): MemberMapping[] {
+  return suggestMemberMapping({ members: backupMembers(prepared) }, existingMembersOf(current));
 }
 
 /** The events of a restore into this group, checked against its state. */
@@ -312,7 +297,7 @@ function budgets(p: Planning): ClientEvent[] {
 function startPlanning(
   prepared: PreparedImport,
   current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
+  mapping: readonly MemberMapping[],
   who: ReplaceAuthor,
   batchId: string,
 ): Planning {
@@ -324,9 +309,10 @@ function startPlanning(
     batchId,
   );
   const matched = new Map<string, string>();
-  for (const [id, choice] of choices) {
-    if (choice.kind === 'existing') matched.set(id, choice.memberId);
-  }
+  backupMembers(prepared).forEach(({ id }, index) => {
+    const choice = mapping[index];
+    if (choice?.kind === 'existing') matched.set(id, choice.memberId);
+  });
   const toHere = (id: string) => matched.get(id) ?? ids.get(id) ?? id;
   const order = new Map<string, number>();
   all.forEach((e, i) => {
@@ -348,12 +334,13 @@ function startPlanning(
     map: <T>(value: T): T => mapIds(value, toHere),
     order,
     event: (entityType, entityId, type, payload, baseVersion, inBatch = false) =>
-      ClientEvent.parse({
-        ...buildEnvelope(author, entityId, baseVersion),
-        batch_id: inBatch ? batchId : null,
-        type,
+      eventOf(author, {
         entity_type: entityType,
+        type,
+        id: entityId,
+        version: baseVersion,
         payload,
+        ...(inBatch ? { batch_id: batchId } : {}),
       }),
   };
 }
@@ -362,11 +349,10 @@ function startPlanning(
 function refusalBefore(
   prepared: PreparedImport,
   current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
+  mapping: readonly MemberMapping[],
 ): ReplaceRefusal | null {
   if (prepared.file.group.base_currency !== current.group?.data.base_currency) return 'currency';
-  const picked = [...choices.values()].flatMap((c) => (c.kind === 'existing' ? [c.memberId] : []));
-  return new Set(picked).size < picked.length ? 'members' : null;
+  return mappedTwice(mapping).size > 0 ? 'members' : null;
 }
 
 /**
@@ -375,19 +361,20 @@ function refusalBefore(
  * are deleted (categories archived) with the normal events. The backup's live entries come in one
  * import batch written by the member who restores (D29), and `import.committed` lists every event
  * sent outside the batch, so Activity shows one entry whose Undo brings this group's data back.
- * Backup members are matched by `choices`. Nothing is written: a dry run on `current` checks it.
+ * Backup members are matched by `mapping`, in `backupMembers` order.
+ * Nothing is written: a dry run on `current` checks it.
  */
 export function planReplace(
   prepared: PreparedImport,
   current: ProjectionState,
-  choices: ReadonlyMap<string, BackupMemberChoice>,
+  mapping: readonly MemberMapping[],
   who: ReplaceAuthor,
   fileSha256: string,
 ): ReplaceResult {
-  const refusal = refusalBefore(prepared, current, choices);
+  const refusal = refusalBefore(prepared, current, mapping);
   if (refusal !== null) return { ok: false, code: refusal };
   const batchId = newId();
-  const p = startPlanning(prepared, current, choices, who, batchId);
+  const p = startPlanning(prepared, current, mapping, who, batchId);
   const own = ownData(current);
   const before = [...deleteOwnData(p, own), ...matchMembers(p)];
   const batch = backupBatch(p);

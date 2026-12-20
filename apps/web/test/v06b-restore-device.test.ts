@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildExportFile, prepareImport } from '../src/features/export';
+import { buildExportFile } from '../src/features/export';
+import { prepareImport } from '../src/features/import';
 import { LogMaker } from './export-support';
 
 /** prepareImport (features/export/restore.ts): the device ID of the restore goes on every event. */

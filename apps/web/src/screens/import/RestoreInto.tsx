@@ -1,7 +1,7 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
+import { mappedTwice } from '@balance/core';
 import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
-import { Card, Rows, SelectRow } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import {
   BookmarkIcon,
@@ -13,41 +13,41 @@ import {
   TagIcon,
   UsersIcon,
 } from '../../components/icons';
-import { ProgressBar } from '../../components/ProgressBar';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { useExpenseScreenContext, type ExpenseScreenContext } from '../../features/expenses/data';
+import { EXPORT_PATH } from '../../features/export/constants';
 import {
-  EXPORT_PATH,
   RestoreIntoGroup,
   backupMembers,
-  refusedForRates,
-  type BackupMemberChoice,
+  restoreStoppedText,
   type PreparedImport,
   type ReplacePlan,
   type ReplaceRefusal,
   type RestoreIntoPhase,
-} from '../../features/export';
+} from '../../features/import';
 import { t } from '../../i18n';
 import { useOwned, useView } from '../../state/store';
-import { BalancesAfterCard, FactsCard, PickStep, type Fact } from './BackupParts';
+import {
+  BalancesAfterCard,
+  FactsCard,
+  PickStep,
+  RestoreProgress,
+  RestoreStopped,
+  type Fact,
+} from './BackupParts';
+import { MembersStep } from './MembersStep';
 import '../../styles/import.css';
 import '../../styles/export.css';
 
 const s = t.exportData.into;
 
-const NEW = 'new';
-const MEMBER_PREFIX = 'member:';
-
-const valueOf = (choice: BackupMemberChoice | undefined) =>
-  choice === undefined || choice.kind === 'new' ? NEW : `${MEMBER_PREFIX}${choice.memberId}`;
-
 function replaceRefusalText(code: ReplaceRefusal, prepared: PreparedImport, here: string) {
   if (code === 'currency') return s.errors.currency(prepared.preview.currency, here);
-  if (code === 'members') return s.twice;
+  if (code === 'members') return s.members.twice;
   return code === 'too-large' ? s.errors.tooLarge : s.errors.replay;
 }
 
@@ -122,7 +122,7 @@ function useRestore(ctx: ExpenseScreenContext) {
 
 function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
   const { restore, view, planned, plan } = useRestore(ctx);
-  const { phase, file, choices } = view;
+  const { phase, file, mapping } = view;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const groupName = ctx.state.group?.data.name ?? '';
   const header = (
@@ -151,7 +151,7 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
     );
   }
 
-  const twice = duplicateChoices(choices);
+  const twice = mappedTwice(mapping);
   const firstStep = phase.name === 'members';
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
@@ -159,10 +159,15 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
       <p className="import__progress-text">{s.step(firstStep ? 1 : 2)}</p>
       {firstStep ? (
         <MembersStep
-          prepared={file.prepared}
-          ctx={ctx}
-          choices={choices}
-          twice={twice}
+          id="restore-members"
+          title={s.members.title}
+          members={backupMembers(file.prepared).map((m) => ({
+            name: m.name,
+            rowId: `restore-member-${m.id}`,
+          }))}
+          mapping={mapping}
+          existing={Object.values(ctx.state.members).map((m) => ({ id: m.id, name: m.data.name }))}
+          words={s.members}
           onChange={restore.choose}
         />
       ) : (
@@ -206,43 +211,17 @@ function RestoreSteps({ ctx }: { ctx: ExpenseScreenContext }) {
 function RunStatus({ phase, onRetry }: { phase: RestoreIntoPhase; onRetry: () => void }) {
   const navigate = useNavigate();
   if (phase.name === 'running') {
-    return (
-      <ProgressBar
-        label={t.exportData.import.progressLabel}
-        max={phase.total}
-        value={phase.sent}
-        status={
-          phase.photos
-            ? t.exportData.import.workingPhotos(phase.sent, phase.total)
-            : s.working(phase.sent, phase.total)
-        }
-      />
-    );
+    const { sent, total, photos } = phase;
+    return <RestoreProgress sent={sent} total={total} photos={photos} working={s.working} />;
   }
   if (phase.name !== 'incomplete') return null;
-  const why = phase.stalled
-    ? s.stalled
-    : refusedForRates(phase.code)
-      ? t.exportData.import.refusedRates
-      : s.refused(phase.refused);
   return (
-    <div className="stack">
-      <FieldError>{why}</FieldError>
-      <div className="button-row">
-        {phase.stalled ? (
-          <button type="button" className="button" onClick={onRetry}>
-            {t.common.tryAgain}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="button button--secondary"
-          onClick={() => inBackground(navigate('/activity'))}
-        >
-          {s.openActivity}
-        </button>
-      </div>
-    </div>
+    <RestoreStopped
+      why={restoreStoppedText(phase, s)}
+      stalled={phase.stalled}
+      onRetry={onRetry}
+      other={{ label: s.openActivity, onClick: () => inBackground(navigate('/activity')) }}
+    />
   );
 }
 
@@ -272,16 +251,6 @@ function DoneStep({ header, groupName, photoNote }: DoneProps) {
       </div>
     </section>
   );
-}
-
-function duplicateChoices(choices: ReadonlyMap<string, BackupMemberChoice>): Set<string> {
-  const byMember = new Map<string, string[]>();
-  for (const [id, choice] of choices) {
-    if (choice.kind === 'existing') {
-      byMember.set(choice.memberId, [...(byMember.get(choice.memberId) ?? []), id]);
-    }
-  }
-  return new Set([...byMember.values()].filter((ids) => ids.length > 1).flat());
 }
 
 interface CheckStepProps {
@@ -326,61 +295,6 @@ function CheckStep({ prepared, plan, groupName, json }: CheckStepProps) {
         <BalancesAfterCard title={i.previewBalances} currency={p.currency} rows={plan.balances} />
       )}
       {json ? <p className="notice notice--info">{i.photosNote}</p> : null}
-    </>
-  );
-}
-
-interface MembersStepProps {
-  prepared: PreparedImport;
-  ctx: ExpenseScreenContext;
-  choices: ReadonlyMap<string, BackupMemberChoice>;
-  twice: ReadonlySet<string>;
-  onChange: (backupId: string, choice: BackupMemberChoice) => void;
-}
-
-/** Step 1: each member of the backup becomes a member of this group, or a new one. */
-function MembersStep({ prepared, ctx, choices, twice, onChange }: MembersStepProps) {
-  const members = backupMembers(prepared);
-  const here = Object.values(ctx.state.members);
-  const options = [NEW, ...here.map((m) => `${MEMBER_PREFIX}${m.id}`)];
-  const names = new Map(here.map((m) => [`${MEMBER_PREFIX}${m.id}`, m.data.name]));
-  return (
-    <>
-      <Card id="restore-members" title={s.matchTitle}>
-        <Rows label={s.matchLabel}>
-          {members.map((member) => {
-            const value = valueOf(choices.get(member.id));
-            const takenElsewhere = (option: string) =>
-              [...choices].some(([id, c]) => id !== member.id && valueOf(c) === option);
-            return (
-              <SelectRow
-                key={member.id}
-                id={`restore-member-${member.id}`}
-                label={member.name}
-                selectLabel={s.choiceLabel(member.name)}
-                value={value}
-                options={options}
-                name={(option) => {
-                  const name = names.get(option);
-                  if (name === undefined) return s.optionNew(member.name);
-                  return takenElsewhere(option) ? s.optionTaken(name) : name;
-                }}
-                invalid={twice.has(member.id)}
-                onChange={(option) =>
-                  onChange(
-                    member.id,
-                    option === NEW
-                      ? { kind: 'new' }
-                      : { kind: 'existing', memberId: option.slice(MEMBER_PREFIX.length) },
-                  )
-                }
-              />
-            );
-          })}
-        </Rows>
-      </Card>
-      <FieldError>{twice.size > 0 && s.twice}</FieldError>
-      <p className="field__hint">{s.matchHint}</p>
     </>
   );
 }

@@ -95,14 +95,17 @@ export const exportData = {
     replacedTitle: (group: string) => `Replaced in ${group}`,
     ownCategories: 'Own categories',
     next: 'Next',
-    matchTitle: 'Match the members',
-    matchLabel: 'Members of the backup',
-    choiceLabel: (name: string) => `Member for ${name}`,
-    optionNew: (name: string) => `New member: ${name}`,
-    optionTaken: (name: string) => `${name} (chosen above)`,
-    twice: 'Two members of the backup use the same member. Change one.',
-    matchHint:
-      'Names that match a member are already chosen. Members who are not in the backup stay in the group.',
+    /** The words of the member step, in the shape of `splitwise.members`. */
+    members: {
+      title: 'Match the members',
+      tableLabel: 'Members of the backup',
+      choiceLabel: (name: string) => `Member for ${name}`,
+      optionNew: (name: string) => `New member: ${name}`,
+      optionTaken: (name: string) => `${name} (chosen above)`,
+      twice: 'Two members of the backup use the same member. Change one.',
+      about:
+        'Names that match a member are already chosen. Members who are not in the backup stay in the group.',
+    },
     replace: (group: string) => `Replace ${group}’s data`,
     confirmTitle: (group: string) => `Replace ${group}’s data?`,
     confirmBody: (group: string, what: string, others: string | null) =>
