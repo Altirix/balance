@@ -562,7 +562,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (4), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/settings, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 22 files: components (4), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/settings, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
