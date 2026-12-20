@@ -1158,13 +1158,34 @@ details[open] > summary::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* Sticky (Activity): the head sticks under the header pill, on the page colour. */
+/* Sticky (Activity, Expenses): the head sticks under the header pill, on the page colour. Its
+   band reaches as far out as the rows under it (reach-row.css), so a picked or hovered row's tint
+   never shows at its sides; while it is stuck, the rows fade in from under it instead of being
+   cut by its edge. */
 .day-head--sticky {
   position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--search-bar-room, 0px));
   z-index: 2;
-  padding: var(--space-6) 0 var(--space-0-5);
+  container-type: scroll-state;
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-2) var(--space-0-5);
   background: var(--color-bg);
+}
+
+.day-head--sticky::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--space-4);
+  background: linear-gradient(var(--color-bg), transparent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+@container scroll-state(stuck: top) {
+  .day-head--sticky::after {
+    opacity: 1;
+  }
 }
 
 /* Days with no entries between two day heads: a dashed rule with a "···" in the middle. */

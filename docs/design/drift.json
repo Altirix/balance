@@ -4,14 +4,6 @@
   "tighten": 3,
   "default": 3,
   "accepted": {
-    "activity-desktop-deleted.dark": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
-    "activity-desktop-deleted.light": {
-      "max": 6,
-      "why": "Board snapped in a short run; the full run's feed on the left has more rows (the late screens' changes). The change card matches."
-    },
     "deleted-item.dark": {
       "max": 8,
       "why": "Board is the source of truth here: the app leaves about 13px more room above the struck-out title, so the amount, details and shares sit lower. Fix the app's gap, then remove this entry."

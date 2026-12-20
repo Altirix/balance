@@ -8,7 +8,6 @@ import { ImageError, prepareImage, sha256Hex } from '../src/features/attachments
 import { addPhoto } from '../src/features/attachments/photos';
 import { cancelUploadRetry } from '../src/features/attachments/queue';
 import { en } from '../src/i18n/en';
-import { TOUCH_HOLD_MS } from '../src/components/Magnifier';
 import {
   fakePrepared,
   outboxTypes,
@@ -231,17 +230,16 @@ describe('photos on the expense detail', () => {
     await userEvent.click(thumb);
     const dialog = await screen.findByRole('dialog', { name: a.section.title });
     // The sheet reads the stored photo itself, so the picture comes a moment after the dialog.
-    const picture = await within(dialog).findByRole('group', { name: a.viewer.alt });
+    const picture = await within(dialog).findByRole('img', { name: a.viewer.alt });
     expect(picture.querySelector('image')?.getAttribute('href')).toMatch(/^blob:/);
     // The × is for screen readers only (the sheet closes by its backdrop or a swipe).
     expect(within(dialog).getByRole('button', { name: en.common.done })).toHaveFocus();
-    // A tap on the photo opens it full screen over the sheet; Escape goes back to the sheet.
-    await userEvent.click(picture);
-    const zoom = await screen.findByRole('dialog', { name: a.viewer.title });
-    expect(await within(zoom).findByRole('group', { name: a.viewer.alt })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(zoom).not.toBeInTheDocument());
-    expect(within(dialog).getByRole('button', { name: a.viewer.enlarge })).toHaveFocus();
+    // A double click zooms in place, and a second one fits the photo again.
+    const fitted = picture.getAttribute('viewBox');
+    await userEvent.dblClick(picture);
+    expect(picture.getAttribute('viewBox')).not.toBe(fitted);
+    await userEvent.dblClick(picture);
+    expect(picture.getAttribute('viewBox')).toBe(fitted);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(thumb).toHaveFocus();
@@ -273,12 +271,12 @@ describe('photos on the expense detail', () => {
 
     await userEvent.click(tile);
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    expect(await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) })).toBeVisible();
+    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) })).toBeVisible();
     // The pager learns the page count one render after the page shows: wait for it.
     expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
     // The pager turns the pages of the PDF, and stops at its last page when nothing follows.
     await userEvent.keyboard('{ArrowRight}');
-    expect(await within(sheet).findByRole('group', { name: a.pdf.alt(2, 3) })).toBeVisible();
+    expect(await within(sheet).findByRole('img', { name: a.pdf.alt(2, 3) })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: en.common.next }));
     expect(await within(sheet).findByText(a.pdf.page(3, 3))).toBeVisible();
     expect(within(sheet).getByRole('button', { name: en.common.next })).toBeDisabled();
@@ -299,44 +297,7 @@ describe('photos on the expense detail', () => {
     expect(screen.getByRole('alertdialog', { name: a.pdf.confirmTitle })).toBeVisible();
   });
 
-  it('enlarges a PDF page full screen to zoom and turn pages, and goes back to the same page', async () => {
-    const bytes = new TextEncoder().encode('%PDF-1.4 made-up bill %%EOF');
-    const pdf = {
-      blob: new Blob([bytes], { type: PDF_MIME }),
-      mime: PDF_MIME,
-      bytes: bytes.length,
-      width: 595,
-      height: 842,
-      sha256: await sha256Hex(bytes),
-    };
-    const { expenseId, attachmentId } = await storedExpenseWithPhoto(g, pdf as never, 'Bill');
-    fileServer.holds(attachmentId, pdf.blob);
-    renderAt(`/expenses/${expenseId}`);
-    await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
-    const sheet = await screen.findByRole('dialog', { name: a.section.title });
-    // The pager learns the page count one render after the page shows: wait for it.
-    expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: en.common.next }));
-    expect(await within(sheet).findByText(a.pdf.page(2, 3))).toBeVisible();
-
-    await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.enlarge }));
-    const zoom = await screen.findByRole('dialog', { name: a.pdf.kind });
-    const page = await within(zoom).findByRole('group', { name: a.pdf.alt(2, 3) });
-    expect(within(zoom).getByText(a.pdf.page(2, 3))).toBeVisible();
-    const fitted = page.getAttribute('viewBox');
-    await userEvent.click(within(zoom).getByRole('button', { name: en.pictures.viewer.zoomIn }));
-    expect(page.getAttribute('viewBox')).not.toBe(fitted);
-
-    await userEvent.click(within(zoom).getByRole('button', { name: en.common.next }));
-    expect(await within(zoom).findByRole('group', { name: a.pdf.alt(3, 3) })).toBeVisible();
-    expect(within(zoom).getByRole('button', { name: en.common.next })).toBeDisabled();
-
-    await userEvent.click(within(zoom).getByRole('button', { name: en.common.close }));
-    await waitFor(() => expect(zoom).not.toBeInTheDocument());
-    expect(within(sheet).getByText(a.pdf.page(3, 3))).toBeVisible();
-  });
-
-  it('does not turn the page or enlarge it when a finger is held on it for the magnifier', async () => {
+  it('zooms a PDF page in place with the wheel, draws it sharper, and pans it on a drag instead of turning', async () => {
     const bytes = new TextEncoder().encode('%PDF-1.4 made-up bill %%EOF');
     const pdf = {
       blob: new Blob([bytes], { type: PDF_MIME }),
@@ -352,32 +313,39 @@ describe('photos on the expense detail', () => {
     await userEvent.click(await screen.findByRole('button', { name: a.section.openPdf(1, 1) }));
     const sheet = await screen.findByRole('dialog', { name: a.section.title });
     // The counter shows before the page is drawn: wait for the picture itself.
-    const page = await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) });
-
+    await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) });
+    const zoomBox = within(sheet).getByTestId('photo-zoom');
     // jsdom has no PointerEvent: one with the finger's type and place.
     class FingerEvent extends MouseEvent {
       readonly pointerType = 'touch';
     }
     vi.stubGlobal('PointerEvent', FingerEvent);
-    // A quick swipe turns the page.
-    fireEvent.pointerDown(page, { clientX: 220, clientY: 100 });
-    fireEvent.pointerUp(page, { clientX: 100, clientY: 100 });
+    // jsdom knows no live pointers, so it refuses to capture one.
+    const capture = vi.spyOn(Element.prototype, 'setPointerCapture').mockReturnValue(undefined);
+    // Fitted, a quick swipe turns the page.
+    fireEvent.pointerDown(zoomBox, { clientX: 220, clientY: 100 });
+    fireEvent.pointerUp(zoomBox, { clientX: 100, clientY: 100 });
     expect(await within(sheet).findByText(a.pdf.page(2, 3))).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: a.viewer.previous }));
     expect(await within(sheet).findByText(a.pdf.page(1, 3))).toBeVisible();
 
-    // Held past the wait, then moved sideways as far as a swipe, then let go: the lens only.
-    // The page is drawn again after turning back, so wait for its picture, not only its label.
-    const held = await within(sheet).findByRole('group', { name: a.pdf.alt(1, 3) });
-    fireEvent.pointerDown(held, { clientX: 220, clientY: 100 });
-    await act(() => new Promise((done) => setTimeout(done, TOUCH_HOLD_MS + 50)));
-    fireEvent.pointerMove(held, { clientX: 100, clientY: 100 });
-    fireEvent.pointerUp(held, { clientX: 100, clientY: 100 });
-    fireEvent.click(held);
-    vi.unstubAllGlobals();
+    // The wheel zooms in place; the page is then drawn again, sharper, over the sheet's drawing.
+    const first = await within(sheet).findByRole('img', { name: a.pdf.alt(1, 3) });
+    const box = within(sheet).getByTestId('photo-zoom');
+    const fitted = first.getAttribute('viewBox');
+    fireEvent.wheel(box, { deltaY: -300 });
+    const zoomed = first.getAttribute('viewBox');
+    expect(zoomed).not.toBe(fitted);
+    await waitFor(() => expect(first.querySelectorAll('image')).toHaveLength(2));
 
+    // Zoomed in, the same drag pans the page and does not turn it.
+    fireEvent.pointerDown(box, { clientX: 220, clientY: 100 });
+    fireEvent.pointerMove(box, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(box, { clientX: 100, clientY: 100 });
+    vi.unstubAllGlobals();
+    capture.mockRestore();
+    expect(first.getAttribute('viewBox')).not.toBe(zoomed);
     expect(within(sheet).getByText(a.pdf.page(1, 3))).toBeVisible();
-    expect(screen.queryByRole('dialog', { name: a.pdf.kind })).toBeNull();
   });
 
   it('says "This photo is not available." for a 404', async () => {

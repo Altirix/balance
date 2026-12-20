@@ -666,7 +666,7 @@
       "id": "day-list",
       "name": "Day head and day gap",
       "board": "PartDayList",
-      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Activity).",
+      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.",
       "components": [
         {
           "name": "DayGap",
@@ -679,6 +679,26 @@
           "label": "Day head",
           "selector": "#part-day-list .day-head",
           "props": ["font-size", "letter-spacing", "color"]
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "name": "Search bar",
+      "board": "PartSearch",
+      "what": "A list's search (Expenses, Activity): a pill field with the search icon on a band that stays stuck under the header pill while the list scrolls, with what belongs to it (Expenses' suggestions and filter chips, Activity's filter pills) under the field. Day heads stick under it; while stuck, the rows fade in from under it.",
+      "components": [
+        {
+          "name": "SearchBar",
+          "file": "apps/web/src/components/SearchBar.tsx"
+        }
+      ],
+      "css": ["search-bar"],
+      "measure": [
+        {
+          "label": "Field",
+          "selector": "#part-search .search-bar__field",
+          "props": ["height", "border-radius", "padding"]
         }
       ]
     },

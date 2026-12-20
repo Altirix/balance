@@ -350,11 +350,6 @@
       "count": 3
     }
   },
-  "apps/web/src/screens/attachments/ZoomView.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/web/src/screens/attachments/usePdfPage.ts": {
     "no-restricted-imports": {
       "count": 2

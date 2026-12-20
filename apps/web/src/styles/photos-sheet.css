@@ -23,8 +23,24 @@
   right: var(--space-2);
 }
 
-/* The page with the shared magnifier: it fills the page box, letterboxed. */
-.magnifier.photos-sheet__picture {
+/*
+ * A page that zooms in place (screens/attachments/ZoomPicture): it fills the page box,
+ * letterboxed, and takes every finger so two can pinch.
+ */
+.photos-sheet__zoom {
+  width: 100%;
+  height: 100%;
+  cursor: zoom-in;
+  touch-action: none;
+}
+
+.photos-sheet__zoom[data-zoomed='true'] {
+  cursor: grab;
+}
+
+.photos-sheet__zoom svg {
+  display: block;
+  width: 100%;
   height: 100%;
 }
 
