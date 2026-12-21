@@ -2,6 +2,7 @@ import { MAX_ATTACHMENTS_PER_OWNER, type ScanWarning } from '@balance/schema';
 import { formatAmount } from '../../components/money';
 import { Notice } from '../../components/Notice';
 import { SCAN_FAILURE_KINDS, type ScanFailureKind } from '../../features/scan/failure';
+import { totalsDiffer } from '../../features/scan/compare';
 import { appliedOf } from '../../features/scan/results';
 import {
   LIVE_TAX_WARNINGS,
@@ -13,7 +14,7 @@ import type { KeepSummary } from '../../features/scan/save';
 import { t } from '../../i18n';
 import { CompareEntry } from './CompareEntry';
 import { TotalsMark } from './TotalsMark';
-import { keyed, marksOf, photosOffered, textKey, type ScanFlowState } from './scan-screen';
+import { keyed, photosOffered, textKey, type ScanFlowState } from './scan-screen';
 import '../../styles/card.css';
 
 /** Every place of a receipt warning: the form's fields are not on this screen. */
@@ -66,7 +67,8 @@ export function ScanChecks(props: {
 }) {
   const { state, flow, compareByPick, checks } = props;
   const { session, snapshot, reader } = flow;
-  const marks = marksOf(appliedOf(snapshot.compare), state);
+  const applied = appliedOf(snapshot.compare);
+  const differ = applied === null ? null : totalsDiffer(applied);
   const compare = session.compareActions();
   const showPhotos = photosOffered(state, reader.serverMax, snapshot.list, snapshot.pieces);
   const photosGone =
@@ -92,12 +94,8 @@ export function ScanChecks(props: {
       {checks.length === 0 ? null : (
         <TextList texts={checks.map((w) => warningText(w, state.currency))} testId="scan-checks" />
       )}
-      {marks === null || compare === undefined ? null : (
-        <TotalsMark
-          marks={marks}
-          onPick={compare.onTotals}
-          onSettle={() => compare.onSettle('totals')}
-        />
+      {differ === null || compare === undefined ? null : (
+        <TotalsMark totals={differ} onPick={compare.onTotals} onSettle={compare.onSettle} />
       )}
       {state.merge !== null ? (
         <MergeSummary

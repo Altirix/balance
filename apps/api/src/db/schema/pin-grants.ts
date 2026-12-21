@@ -23,5 +23,3 @@ export const pinGrants = pgTable(
     check('pin_grants_device_id_len', sql`length(${t.deviceId}) between 1 and 64`),
   ],
 );
-
-export type PinGrantRow = typeof pinGrants.$inferSelect;

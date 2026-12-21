@@ -11,6 +11,7 @@ import {
   offerPairCode,
   passkeysSupported,
   ssoResultIn,
+  claimPair,
 } from '../../features/account/account';
 import { signedIn } from '../../features/account/session';
 import { pendingClaim, takePendingApprove } from '../../features/account/pending';
@@ -20,7 +21,7 @@ import { useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { ApproveDevice, ScanCode, ShowCode } from './Codes';
 import { RecoveryCodeView, useStep, type AccountView } from './parts';
-import { RecoverForm, SignedOut, redeemPairCode } from './SignedOut';
+import { RecoverForm, SignedOut } from './SignedOut';
 import { SignedIn } from './SignedIn';
 
 const HOME: AccountView = { kind: 'home' };
@@ -53,7 +54,7 @@ export function Account() {
   const [opened, setOpened] = useState({ view: HOME, signedIn: isSignedIn });
   const view = opened.signedIn === isSignedIn ? opened.view : HOME;
   const toast = useToast();
-  const { run, alert } = useStep(a.pair.expired);
+  const { run, alert } = useStep(a.pairExpired);
   const location = useLocation();
   // Back from the SSO provider (D57): `?sso=<result>`. Read once, then taken out of the address.
   const [ssoReturn] = useState<SsoResult | null>(() => ssoResultIn(location.search));
@@ -83,7 +84,7 @@ export function Account() {
       go({ kind: 'approve', code: found });
     } else {
       go(HOME);
-      run(() => redeemPairCode(found));
+      run(() => claimPair(found));
     }
     return true;
   }

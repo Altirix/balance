@@ -1202,7 +1202,7 @@ Canvas board: **PartSheetActions** (page "Shared parts"). Classes: `.button-row`
 
 ### `SheetActions`
 
-[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 9 files: screens/account, screens/attachments, screens/expenses, screens/import (2), screens/members, screens/presets, screens/receipt-assign, screens/scan.
+[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 8 files: screens/attachments, screens/expenses, screens/import (2), screens/members, screens/presets, screens/receipt-assign, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |

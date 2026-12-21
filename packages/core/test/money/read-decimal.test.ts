@@ -12,6 +12,7 @@ describe('readDecimal', () => {
     ['-3.33', -333],
     ['-0.00', 0],
     ['0007.1', 710],
+    [`${'0'.repeat(40)}12.50`, 1250],
   ])('reads %j in any mode', (text, value) => {
     expect(readDecimal(text, 2)).toEqual({ ok: true, value });
     expect(readDecimal(text, 2, { loose: true, extraZeros: true })).toEqual({ ok: true, value });
@@ -35,15 +36,27 @@ describe('readDecimal', () => {
     });
   });
 
-  it.each(['', '.', '-', '--1', '+1', '1,000', '1e3', ' 1', '1.2.3'])(
-    'refuses %j in every mode',
-    (text) => {
-      expect(readDecimal(text, 2, { loose: true, extraZeros: true })).toEqual({
-        ok: false,
-        problem: 'invalid',
-      });
-    },
-  );
+  it.each([
+    '',
+    '.',
+    '-',
+    '--1',
+    '+1',
+    '1,000',
+    '1e3',
+    ' 1',
+    '1 ',
+    '12,50',
+    '0x10',
+    'NaN',
+    '١٢',
+    '1.2.3',
+  ])('refuses %j in every mode', (text) => {
+    expect(readDecimal(text, 2, { loose: true, extraZeros: true })).toEqual({
+      ok: false,
+      problem: 'invalid',
+    });
+  });
 
   it('refuses the first amount past the money limit, and long text without reading it all', () => {
     expect(readDecimal('99999999999.99', 2)).toEqual({ ok: true, value: 9_999_999_999_999 });

@@ -231,7 +231,6 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     payerNames: ['Ana'],
     payerIds: ['ana'],
     categoryId: 'food',
-    categoryParentId: null,
     yourShare: null,
     category: { icon: 'F', label: 'Food', topLabel: 'Food', subLabel: '' },
     pending: false,
@@ -314,7 +313,6 @@ describe('search text', () => {
       row({
         id: 'w',
         title: 'Bill',
-        categoryParentId: 'utilities',
         category: {
           icon: 'U',
           label: 'Utilities › Water',

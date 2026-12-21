@@ -3,28 +3,11 @@ import { MAX_PASSKEY_LABEL_LENGTH } from '@balance/schema';
 import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { CameraIcon, KeyIcon, ShieldIcon, UndoIcon } from '../../components/icons';
 
-import {
-  claimPair,
-  createAccount,
-  recover,
-  signIn,
-  startSsoSignIn,
-} from '../../features/account/account';
-import { clearPair, pendingPair } from '../../features/account/pending';
+import { createAccount, recover, signIn, startSsoSignIn } from '../../features/account/account';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
 import { QrCodeIcon, useStep, type AccountView } from './parts';
-import { SheetActions } from '../../components/SheetActions';
 import { FieldBlock } from '../../components/FieldBlock';
-
-/** Signs in with a pairing code, which works once: used or refused, it is gone. */
-export async function redeemPairCode(code: string): Promise<void> {
-  try {
-    await claimPair(code);
-  } finally {
-    await clearPair();
-  }
-}
 
 const a = t.account;
 
@@ -35,11 +18,10 @@ export function SignedOut(props: {
   onView: (view: AccountView) => void;
 }) {
   const { onCode, onView } = props;
-  const pair = pendingPair.use();
   const sso = useSso();
   // Read when the form is sent: nothing else shows what is typed.
   const label = useRef<HTMLInputElement>(null);
-  const { busy, run, alert } = useStep(pair === null ? null : a.pair.expired);
+  const { busy, run, alert } = useStep();
 
   const create = (event: FormEvent) => {
     event.preventDefault();
@@ -50,25 +32,6 @@ export function SignedOut(props: {
   return (
     <>
       {alert}
-      {pair === null ? null : (
-        <Card id="pair-title" title={a.pair.heading}>
-          <p className="split-card__note">{a.pair.hint}</p>
-          <SheetActions
-            primary={{
-              label: a.pair.submit,
-              disabled: busy,
-              onClick: () => run(() => redeemPairCode(pair)),
-            }}
-            secondary={{
-              label: a.pair.dismiss,
-              onClick: () => {
-                clearPair().catch(reportError);
-              },
-            }}
-          />
-        </Card>
-      )}
-
       {/* With SSO only, the SSO card carries the account intro, as the create card does. */}
       {sso === null ? null : (
         <section className="member-card" aria-labelledby="sso-title">

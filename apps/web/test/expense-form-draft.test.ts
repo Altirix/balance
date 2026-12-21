@@ -53,7 +53,6 @@ describe('the first draft', () => {
     const draft = startDraft({ state, timeZone: 'Europe/London', memberId: id('Ben') }, null);
     expect(draft.payerId).toBe(id('Ben'));
     expect(draft.split.included).toEqual([]);
-    expect(draft.splitTouched).toBe(false);
   });
 
   it('the form parked for a scan opens again on the same history entry only', async () => {
@@ -124,7 +123,7 @@ describe('changes to the draft', () => {
     const draft = { ...draftOn('2025-10-01', g.id('Ana'), [g.id('Ana')]), amount: '30.00' };
 
     const chosen = chooseDraftPreset(draft, presetId, rules);
-    expect(chosen).toMatchObject({ presetId, presetEdited: false, splitTouched: true });
+    expect(chosen).toMatchObject({ presetId, presetEdited: false });
     expect(chosen.split.included.sort()).toEqual([g.id('Ana'), g.id('Chloe')].sort());
 
     // The same split again is not a change by hand; a different one is.
@@ -135,7 +134,7 @@ describe('changes to the draft', () => {
 
     // No preset: the split starts again with nobody in it.
     const none = chooseDraftPreset(edited, null, rules);
-    expect(none).toMatchObject({ presetId: null, presetEdited: false, splitTouched: false });
+    expect(none).toMatchObject({ presetId: null, presetEdited: false });
     expect(none.split.included).toEqual([]);
   });
 });
