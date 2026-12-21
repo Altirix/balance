@@ -4494,6 +4494,148 @@
    "x": 2350,
    "y": 0
   },
+  "AddExpenseUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "New expense, dated in the future",
+   "w": 390,
+   "x": 0,
+   "y": 16960
+  },
+  "AddExpenseUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "New expense, dated in the future, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16960
+  },
+  "ExpensesUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, one upcoming",
+   "w": 390,
+   "x": 0,
+   "y": 17520
+  },
+  "ExpensesUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, one upcoming, dark",
+   "w": 390,
+   "x": 470,
+   "y": 17520
+  },
+  "ExpenseDetailUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, upcoming",
+   "w": 390,
+   "x": 0,
+   "y": 8880
+  },
+  "ExpenseDetailUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, upcoming, dark",
+   "w": 390,
+   "x": 470,
+   "y": 8880
+  },
+  "RecurringEditorDaily.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, every day",
+   "w": 390,
+   "x": 0,
+   "y": 5703
+  },
+  "RecurringEditorDailyDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, every day, dark",
+   "w": 390,
+   "x": 470,
+   "y": 5703
+  },
+  "ExpenseDetailComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with comments",
+   "w": 390,
+   "x": 0,
+   "y": 7580
+  },
+  "ExpenseDetailCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with comments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7580
+  },
+  "ExpensesComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a comment count on a row",
+   "w": 390,
+   "x": 0,
+   "y": 16320
+  },
+  "ExpensesCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a comment count on a row, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16320
+  },
+  "ActivityComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, comments",
+   "w": 390,
+   "x": 0,
+   "y": 7700
+  },
+  "ActivityCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, comments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7700
+  },
+  "AddExpenseSum.dc.html": {
+   "page": "add",
+   "x": 2820,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, a sum typed as the amount"
+  },
+  "AddExpenseSumDark.dc.html": {
+   "page": "add",
+   "x": 3290,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, a sum typed as the amount, dark"
+  },
   "LandingReturningTotal.dc.html": {
    "page": "landing",
    "x": 0,
@@ -6690,6 +6832,14 @@
   "DesktopMoreLeaveDark.dc.html",
   "DesktopMoreDelete.dc.html",
   "DesktopMoreDeleteDark.dc.html",
+  "ExpenseDetailComments.dc.html",
+  "ExpenseDetailCommentsDark.dc.html",
+  "ExpensesComments.dc.html",
+  "ExpensesCommentsDark.dc.html",
+  "ActivityComments.dc.html",
+  "ActivityCommentsDark.dc.html",
+  "AddExpenseSum.dc.html",
+  "AddExpenseSumDark.dc.html",
   "LandingReturningTotal.dc.html",
   "LandingReturningTotalDark.dc.html",
   "LandingDesktopReturningTotal.dc.html",

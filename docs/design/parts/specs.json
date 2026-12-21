@@ -40,7 +40,7 @@
       "color": "rgb(102, 100, 110)"
     },
     "AddRow": {
-      "min-height": "0px",
+      "min-height": "52px",
       "gap": "12px",
       "padding": "0px"
     },

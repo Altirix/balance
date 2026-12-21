@@ -6,7 +6,7 @@ import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
-import { amountToInputText, currencySymbol, formatAmount } from '../../components/money';
+import { amountToInputText, formatAmount } from '../../components/money';
 import {
   type ItemLineDraft,
   itemLineProblems,
@@ -309,12 +309,9 @@ function ItemHero(props: {
       ) : null}
       <MoneyField
         id={total.id}
-        hero
         hideLabel
         label={s.total}
-        unit=""
-        prefix={currencySymbol(currency)}
-        placeholder="0.00"
+        currency={currency}
         value={total.value}
         error={total.error}
         onChange={total.onChange}

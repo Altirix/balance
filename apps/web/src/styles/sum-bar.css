@@ -1,0 +1,39 @@
+/* The + − × ÷ a phone's number keypad lacks, and the total, over the label of an amount that is
+   typed in (components/form/SumField.tsx). It lies over the page, so nothing moves. */
+.sum-bar {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-nav);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.sum-bar__mark {
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.sum-bar__total {
+  font-size: var(--text-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sum-bar__total:not(:empty) {
+  padding: 0 var(--space-3) 0 var(--space-2);
+}

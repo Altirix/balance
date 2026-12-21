@@ -54,6 +54,14 @@ export const refundState = {
   ],
 };
 
+/** Valid comment. */
+const comment = {
+  expense_id: ids.expense,
+  member_id: ids.ana,
+  written_at: '2026-10-26T18:00:00.000Z',
+  text: 'Was this the big shop?',
+};
+
 /** Valid settlement state payload. */
 const settlementState = {
   from_member_id: ids.ben,
@@ -293,7 +301,7 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
     'recurring.updated': {
       entity_type: 'recurring',
       valid: { ...recurringState, preset_id: null, split: expenseState.split, frequency: 'weekly' },
-      invalid: [{ ...recurringState, frequency: 'daily' }],
+      invalid: [{ ...recurringState, frequency: 'hourly' }],
     },
     'recurring.paused': { entity_type: 'recurring', valid: {}, invalid: [{ b: 2 }] },
     'recurring.resumed': {
@@ -324,6 +332,18 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       ],
     },
     'budget.cleared': { entity_type: 'budget', valid: {}, invalid: [{ amount: 1 }] },
+    'comment.added': {
+      entity_type: 'comment',
+      valid: comment,
+      invalid: [
+        { ...comment, text: '' },
+        { ...comment, text: '   ' },
+        { ...comment, text: 'x'.repeat(2001) },
+        { ...comment, written_at: 'yesterday' },
+        { ...comment, expense_id: undefined },
+      ],
+    },
+    'comment.removed': { entity_type: 'comment', valid: {}, invalid: [{ text: 'x' }] },
     'attachment.added': {
       entity_type: 'attachment',
       valid: {

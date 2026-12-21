@@ -1,6 +1,8 @@
 import { Link, useParams } from '../../app/router';
 import {
+  countsFrom,
   isOpenReceipt,
+  isUpcoming,
   refundOriginal,
   refundStatus,
   type ExpenseRecord,
@@ -18,6 +20,7 @@ import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
+import { Comments } from './Comments';
 import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
 import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
@@ -26,7 +29,7 @@ import '../../styles/card.css';
 
 /**
  * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of
- * fields, the payers and shares, the linked refunds (D39), the receipt, the photos, and Refund and
+ * fields, the payers and shares, the linked refunds (D39), the receipt, the photos, the comments, and Refund and
  * Delete at the foot. A delete takes the live refunds with it, in the same step.
  */
 export function ExpenseDetail() {
@@ -52,6 +55,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   const refunded = refunds !== null && refunds.kind !== 'none' ? refunds : null;
   const original = refundOriginal(state, record);
   const open = isOpenReceipt(data.split);
+  const upcoming = isUpcoming(state, record, today);
   const payerNames = payerNamesOf(state, data.payers);
   const tones = ctx.tones;
   const money = (lines: readonly MoneyLine[]) =>
@@ -82,6 +86,11 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         }
       />
       <Hero record={record} refunded={refunded} both={both} foreign={foreign} />
+      {upcoming ? (
+        <Notice role="status">
+          {d.upcoming(formatShortDate(countsFrom(state, record), today))}
+        </Notice>
+      ) : null}
       <EstimateNotice state={state} record={record} />
       <InactiveNotice state={state} record={record} today={today} />
 
@@ -128,6 +137,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         ownerType="expense"
         ownerId={record.id}
       />
+      <Comments g={ctx} expenseId={record.id} />
 
       {/* Refund and Delete in the foot; Delete opens the sheet of Edit expense (EditExpenseDelete). */}
       <div className="form-actions form-actions--end" role="group" aria-label={d.actions}>
@@ -135,7 +145,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
           <p className="text-meta form-actions__summary">{t.refunds.noEdit}</p>
         )}
         <div className="button-row button-row--fill">
-          {refunds !== null && refunds.remaining > 0 && !open ? (
+          {refunds !== null && refunds.remaining > 0 && !open && !upcoming ? (
             <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
               <UndoIcon className="icon" />
               {t.common.refund}

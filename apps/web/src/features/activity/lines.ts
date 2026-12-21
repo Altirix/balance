@@ -64,6 +64,9 @@ const groupMoney = (ctx: LineContext, amount: number) =>
 /** Line art only (gap 96): a line of text names the category without an icon. */
 export const categoryName = (ctx: LineContext, id: string) => categoryDisplay(ctx.state, id).label;
 
+export const expenseTitle = (ctx: LineContext, id: string) =>
+  ctx.state.expenses[id]?.data.title ?? t.common.anItem;
+
 /** Name of a custom category state, with its parent for a sub-category (D37). */
 export function categoryStateLabel(
   ctx: LineContext,
@@ -434,6 +437,7 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
   recurring: { label: (x) => x.title },
   category: { label: (x, ctx) => categoryStateLabel(ctx, x) },
   attachment: { label: (x) => x.mime, created: (x) => [a.facts.file(x.mime)] },
+  comment: { label: (x, ctx) => expenseTitle(ctx, x.expense_id), created: (x) => [x.text] },
   budget: {
     label: (x, ctx) =>
       x.category_id === null ? t.common.wholeGroup : categoryName(ctx, x.category_id),

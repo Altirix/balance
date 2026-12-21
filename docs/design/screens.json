@@ -659,6 +659,16 @@
       ]
     },
     {
+      "id": "add-expense-sum",
+      "route": "/group/add",
+      "state": "a sum typed as the amount",
+      "boards": { "light": "AddExpenseSum", "dark": "AddExpenseSumDark" },
+      "elements": [
+        { "role": "button", "name": "Plus" },
+        { "role": "button", "name": "Divided by" }
+      ]
+    },
+    {
       "id": "add-expense-shares",
       "route": "/group/add",
       "state": "an amount typed, the Shares tab",
@@ -749,6 +759,20 @@
         },
         {
           "text": "My rate: 1 GBP ="
+        }
+      ]
+    },
+    {
+      "id": "add-expense-upcoming",
+      "route": "/group/add",
+      "state": "an expense dated after today",
+      "boards": {
+        "light": "AddExpenseUpcoming",
+        "dark": "AddExpenseUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "Counts from this day"
         }
       ]
     },
@@ -1477,6 +1501,27 @@
         {
           "role": "button",
           "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-upcoming",
+      "route": "/expenses",
+      "state": "an expense dated after today: listed, not in the total",
+      "boards": {
+        "light": "ExpensesUpcoming",
+        "dark": "ExpensesUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming · /"
+        },
+        {
+          "text": "/1 upcoming/"
+        },
+        {
+          "role": "link",
+          "name": "/^Train tickets/"
         }
       ]
     },
@@ -2586,6 +2631,80 @@
       ]
     },
     {
+      "id": "expense-detail-upcoming",
+      "route": "/expenses/:expenseId",
+      "state": "an expense dated after today: no Refund until its date",
+      "boards": {
+        "light": "ExpenseDetailUpcoming",
+        "dark": "ExpenseDetailUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming\\. It counts towards balances from /"
+        }
+      ]
+    },
+    {
+      "id": "expense-detail-comments",
+      "route": "/expenses/:expenseId",
+      "state": "two comments: theirs on the left, mine on the right",
+      "boards": {
+        "light": "ExpenseDetailComments",
+        "dark": "ExpenseDetailCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Comments"
+        },
+        {
+          "role": "textbox",
+          "name": "Add a comment"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        },
+        {
+          "role": "button",
+          "name": "/^Delete your comment: /"
+        }
+      ]
+    },
+    {
+      "id": "expenses-comments",
+      "route": "/expenses",
+      "state": "an expense with two comments",
+      "boards": {
+        "light": "ExpensesComments",
+        "dark": "ExpensesCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "/^Groceries, .*, 2 comments$/"
+        }
+      ]
+    },
+    {
+      "id": "activity-comments",
+      "route": "/activity",
+      "state": "comments quoted in the feed",
+      "boards": {
+        "light": "ActivityComments",
+        "dark": "ActivityCommentsDark"
+      },
+      "mask": [
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
+      "elements": [
+        {
+          "text": "/^“Yes please, I had none of it.” · /"
+        }
+      ]
+    },
+    {
       "id": "expense-detail-photos",
       "route": "/expenses/:expenseId",
       "state": "two saved photos before the + tile",
@@ -3126,6 +3245,21 @@
         "light": "RecurringEditor",
         "dark": "RecurringEditorDark"
       }
+    },
+    {
+      "id": "recurring-editor-daily",
+      "route": "/more/recurring/:billId",
+      "state": "a bill that repeats every day: no day of the month, no pro-rata",
+      "boards": {
+        "light": "RecurringEditorDaily",
+        "dark": "RecurringEditorDailyDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Day"
+        }
+      ]
     },
     {
       "id": "recurring-bills",

@@ -378,6 +378,15 @@ describe('landing', () => {
       expect(await head()).toContain(`${t.youAreOwed}${formatAmount(1200, 'GBP')}`);
     });
 
+    it('leaves out an expense dated in the future', async () => {
+      const later = { title: 'Hotel', payers: { Ana: 9000 }, shares: { Ben: 9000 } };
+      await owed('Flat', 'GBP', 1000).save();
+      await owed('Trip', 'GBP', 2000)
+        .expense({ ...later, date: '2099-01-01' })
+        .save();
+      expect(await head()).toContain(`${t.youAreOwed}${formatAmount(3000, 'GBP')}`);
+    });
+
     it('leaves out the demo group and a group where I have no name', async () => {
       const demo = { resets_at: '2026-12-07T18:00:00.000Z', reset_hours: 6 };
       await owed('Flat', 'GBP', 1000).save();

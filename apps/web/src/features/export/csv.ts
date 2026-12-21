@@ -183,10 +183,11 @@ const currencyOf = (state: ProjectionState) => state.group?.data.base_currency ?
 /**
  * CSV of all expenses and payments (F13-A1), oldest first: the ledger columns, each member's net
  * effect in base currency, "Refund of", and a last row of balances that ties out with the app.
+ * Expenses dated after today are listed, but the balances (from `counted`) leave them out.
  */
-export function buildExpensesCsv(state: ProjectionState): CsvResult {
+export function buildExpensesCsv(state: ProjectionState, counted: ProjectionState): CsvResult {
   const entries = ledgerRows(state);
-  const balances = computeBalances(state);
+  const balances = computeBalances(counted);
   const involved = entries.flatMap((entry) => [...entry.net.keys()]);
   const memberColumns = columnMembers(state, balances, involved).map((m): CsvColumn<LedgerRow> => ({
     header: m.header,

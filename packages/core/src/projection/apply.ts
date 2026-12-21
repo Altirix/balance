@@ -41,6 +41,7 @@ import {
   type AppliedEventOf,
   type BatchRecord,
   type CategoryRecord,
+  type CommentRecord,
   type EntityRecord,
   type EntityRef,
   type ExpenseRecord,
@@ -61,6 +62,7 @@ const CREATE_EVENT_TYPES: ReadonlySet<EventType> = new Set<EventType>([
   'recurring.created',
   'category.created',
   'attachment.added',
+  'comment.added',
   'import.committed',
 ]);
 
@@ -229,6 +231,16 @@ function checkRefundLinks(
   throwIfViolations(violations, event.id);
 }
 
+/**
+ * I30: only its writer adds or removes a comment. An import batch keeps the writers
+ * of the backup, so there the event's author may be another member.
+ */
+function checkCommentWriter(comment: CommentRecord['data'], event: AppliedEvent): void {
+  if (event.batch_id === null && event.author_member_id !== comment.member_id) {
+    violate('I30', 'only its writer changes a comment', event);
+  }
+}
+
 // Rate confirmations (D13, 04 Algorithms section 4.5)
 
 /**
@@ -381,6 +393,7 @@ const INITIAL_FLAGS = {
   category: { archived: false },
   attachment: { removed: false },
   budget: { cleared: false },
+  comment: { removed: false },
 } as const satisfies { [K in DataEntity]: Flags<K> };
 
 const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
@@ -466,6 +479,18 @@ const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
     check: (state, data, event) => checkBudgetScope(state, data.category_id, event),
   },
   'budget.cleared': { flags: () => ({ cleared: true }) },
+  // On a deleted expense too: another device may have deleted it meanwhile.
+  'comment.added': {
+    check: (state, data, event) => {
+      requireEntity(state, 'expense', data.expense_id, event);
+      requireMembers(state, [data.member_id], event);
+      checkCommentWriter(data, event);
+    },
+  },
+  'comment.removed': {
+    stored: (_state, next, _prev, event) => checkCommentWriter(next.data, event),
+    flags: () => ({ removed: true }),
+  },
 };
 
 type AnyRecord = RecordByType[DataEntity];
@@ -629,6 +654,7 @@ const RETIRED_FLAGS = {
   member: { archived: true, archiveReason: IMPORT_ROLLBACK_REASON },
   category: { archived: true },
   attachment: { removed: true },
+  comment: { removed: true },
   expense: { deleted: true },
   settlement: { deleted: true },
   preset: { deleted: true },

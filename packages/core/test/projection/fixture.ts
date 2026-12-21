@@ -50,6 +50,16 @@ export function attachmentPayload(ownerType: 'expense' | 'settlement', ownerId: 
   };
 }
 
+/** A comment on an expense, by its writer. */
+export function commentPayload(expenseId: string, writer: string, text = 'Was this the big shop?') {
+  return {
+    expense_id: expenseId,
+    member_id: writer,
+    written_at: '2026-01-11T09:30:00.000Z',
+    text,
+  };
+}
+
 /** IDs of the rich fixture entities. */
 export const IDS = {
   expense: uid(KIND.entity, 101),

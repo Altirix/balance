@@ -3,6 +3,7 @@ export * from './projection/index';
 export * from './split/index';
 export * from './form/index';
 export * from './balance';
+export * from './counted';
 export * from './preset';
 export * from './roster';
 export * from './join-dates';

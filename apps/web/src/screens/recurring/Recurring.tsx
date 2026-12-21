@@ -47,11 +47,12 @@ export function Recurring() {
   );
 }
 
-/** "Monthly · 19th", "Weekly · Mon" or "Yearly · 19 Aug": how often the bill runs. */
+/** "Daily", "Monthly · 19th", "Weekly · Mon" or "Yearly · 19 Aug": how often the bill runs. */
 function everyText(bill: RecurringRecord, today: string): string {
   const r = t.recurring.row;
   const { frequency, anchor_date: anchor, day_of_month: day } = bill.data;
   const every = r.every[frequency];
+  if (frequency === 'daily') return every;
   if (frequency === 'weekly') return `${every} · ${formatWeekday(anchor)}`;
   if (frequency === 'yearly')
     return `${every} · ${formatShortDate(anchor, today.slice(0, 4) + anchor.slice(4))}`;

@@ -192,11 +192,11 @@ describe(
           const periods = toPeriods(rows);
           const snapshot = structuredClone(state);
           deepFreeze(state);
-          const impact = periodChangeImpact(state, memberId, periods);
+          const impact = periodChangeImpact(state, memberId, periods, '9999-12-31');
           expect(state).toEqual(snapshot);
           expect(validateStateInvariants(state)).toEqual([]);
           // Repeating gives the same answer.
-          expect(periodChangeImpact(state, memberId, periods)).toEqual(impact);
+          expect(periodChangeImpact(state, memberId, periods, '9999-12-31')).toEqual(impact);
           expect(impact.memberId).toBe(memberId);
           expect(impact.balance).toBe(computeBalances(state).get(memberId) ?? 0);
           const open = periods.some((p) => p.leave_date === null);

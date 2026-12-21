@@ -56,6 +56,11 @@ async function expenseLabels(page: Page): Promise<string[]> {
   );
 }
 
+/** Moves the phones to the worker's time: a run counts, and is not upcoming, from its date. */
+async function phonesAt(pages: Page[], now: string): Promise<void> {
+  for (const page of pages) await page.clock.setFixedTime(new Date(now));
+}
+
 /** The label that the app shows for dates, made by the same browser, oldest date first. */
 async function dateLabels(page: Page, dates: string[]): Promise<string[]> {
   return page.evaluate((list) => {
@@ -134,6 +139,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   // The first tick posts the three missed runs.
   const first1 = await runWorkerTick(noon(afterThree), link.groupId);
   expect(first1).toMatchObject({ posted: 3, failures: [] });
+  await phonesAt([a.page, b.page], noon(afterThree));
 
   await syncByReload(a.page);
   await syncByReload(b.page);
@@ -177,6 +183,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   const later = noon(addDays(resumeFrom, 1));
   expect(await runWorkerTick(later, link.groupId)).toMatchObject({ posted: 1, failures: [] });
   expect(await runWorkerTick(later, link.groupId)).toMatchObject({ posted: 0 });
+  await phonesAt([a.page, b.page], later);
 
   await syncByReload(a.page);
   await syncByReload(b.page);

@@ -51,16 +51,16 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 
 - [Landing](#landing) (7)
 - [Balances](#balances) (7)
-- [Add](#add) (16)
+- [Add](#add) (18)
 - [Scan](#scan) (16)
 - [Settle](#settle) (9)
-- [Expenses](#expenses) (19)
+- [Expenses](#expenses) (21)
 - [Edit](#edit) (7)
 - [More](#more) (8)
-- [Activity](#activity) (5)
+- [Activity](#activity) (6)
 - [Summary](#summary) (7)
 - [Payment](#payment) (3)
-- [Expense](#expense) (8)
+- [Expense](#expense) (10)
 - [Member](#member) (7)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
@@ -79,7 +79,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Preset](#preset) (1)
 - [Categories](#categories) (4)
 - [Category](#category) (5)
-- [Recurring](#recurring) (6)
+- [Recurring](#recurring) (7)
 - [Settings](#settings) (7)
 - [Export](#export) (1)
 - [Drop](#drop) (2)
@@ -254,6 +254,16 @@ Route `/group/add`
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDark.png" width="320" alt="Board AddExpenseDark"></td><td><img src="app/dark/mobile/add-expense.webp" width="320" alt="App, add-expense, dark"></td><td>0.7%</td></tr>
 </table>
 
+### add-expense-sum
+
+Route `/group/add` · a sum typed as the amount
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseSum.png" width="320" alt="Board AddExpenseSum"></td><td><img src="app/light/mobile/add-expense-sum.webp" width="320" alt="App, add-expense-sum, light"></td><td>0.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseSumDark.png" width="320" alt="Board AddExpenseSumDark"></td><td><img src="app/dark/mobile/add-expense-sum.webp" width="320" alt="App, add-expense-sum, dark"></td><td>1.3%</td></tr>
+</table>
+
 ### add-expense-shares
 
 Route `/group/add` · an amount typed, the Shares tab
@@ -292,6 +302,16 @@ Route `/group/add` · another currency with an own rate
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseRateOwn.png" width="320" alt="Board AddExpenseRateOwn"></td><td><img src="app/light/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, light"></td><td>0.3%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="320" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, dark"></td><td>0.2%</td></tr>
+</table>
+
+### add-expense-upcoming
+
+Route `/group/add` · an expense dated after today
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ### add-expense-date
@@ -656,8 +676,8 @@ Route `/expenses/:expenseId` · a desktop window: the list, the expense on the r
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopExpenses.png" width="320" alt="Board DesktopExpenses"></td><td><img src="app/light/desktop/expenses-desktop.webp" width="320" alt="App, expenses-desktop, light"></td><td>3.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopExpensesDark.png" width="320" alt="Board DesktopExpensesDark"></td><td><img src="app/dark/desktop/expenses-desktop.webp" width="320" alt="App, expenses-desktop, dark"></td><td>3.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopExpenses.png" width="320" alt="Board DesktopExpenses"></td><td><img src="app/light/desktop/expenses-desktop.webp" width="320" alt="App, expenses-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopExpensesDark.png" width="320" alt="Board DesktopExpensesDark"></td><td><img src="app/dark/desktop/expenses-desktop.webp" width="320" alt="App, expenses-desktop, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### expenses
@@ -698,6 +718,16 @@ Route `/expenses` · operators typed, shown as chips
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="320" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, light"></td><td>4.2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="320" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, dark"></td><td>4.4%</td></tr>
+</table>
+
+### expenses-upcoming
+
+Route `/expenses` · an expense dated after today: listed, not in the total
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
 </table>
 
 ### expenses-payments
@@ -828,6 +858,16 @@ Route `/expenses` · a group with no expenses yet
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesEmpty.png" width="320" alt="Board ExpensesEmpty"></td><td><img src="app/light/mobile/expenses-empty.webp" width="320" alt="App, expenses-empty, light"></td><td>2.5%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesEmptyDark.png" width="320" alt="Board ExpensesEmptyDark"></td><td><img src="app/dark/mobile/expenses-empty.webp" width="320" alt="App, expenses-empty, dark"></td><td>2.5%</td></tr>
+</table>
+
+### expenses-comments
+
+Route `/expenses` · an expense with two comments
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesComments.png" width="320" alt="Board ExpensesComments"></td><td><img src="app/light/mobile/expenses-comments.webp" width="320" alt="App, expenses-comments, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesCommentsDark.png" width="320" alt="Board ExpensesCommentsDark"></td><td><img src="app/dark/mobile/expenses-comments.webp" width="320" alt="App, expenses-comments, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### expenses-estimate
@@ -1036,6 +1076,16 @@ Route `/activity` · a search with no entries (is:payment)
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ActivityEmptyDark.png" width="320" alt="Board ActivityEmptyDark"></td><td><img src="app/dark/mobile/activity-empty.webp" width="320" alt="App, activity-empty, dark"></td><td>4.8%</td></tr>
 </table>
 
+### activity-comments
+
+Route `/activity` · comments quoted in the feed
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ActivityComments.png" width="320" alt="Board ActivityComments"></td><td><img src="app/light/mobile/activity-comments.webp" width="320" alt="App, activity-comments, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ActivityCommentsDark.png" width="320" alt="Board ActivityCommentsDark"></td><td><img src="app/dark/mobile/activity-comments.webp" width="320" alt="App, activity-comments, dark"></td><td>0.2%</td></tr>
+</table>
+
 ### activity-desktop-deleted
 
 Route `/activity/:entryKey` · a desktop window: a deleted expense shown read-only in the change card
@@ -1168,8 +1218,28 @@ Route `/expenses/:expenseId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetail.png" width="320" alt="Board ExpenseDetail"></td><td><img src="app/light/mobile/expense-detail.webp" width="320" alt="App, expense-detail, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDark.png" width="320" alt="Board ExpenseDetailDark"></td><td><img src="app/dark/mobile/expense-detail.webp" width="320" alt="App, expense-detail, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetail.png" width="320" alt="Board ExpenseDetail"></td><td><img src="app/light/mobile/expense-detail.webp" width="320" alt="App, expense-detail, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDark.png" width="320" alt="Board ExpenseDetailDark"></td><td><img src="app/dark/mobile/expense-detail.webp" width="320" alt="App, expense-detail, dark"></td><td>0%</td></tr>
+</table>
+
+### expense-detail-upcoming
+
+Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
+</table>
+
+### expense-detail-comments
+
+Route `/expenses/:expenseId` · two comments: theirs on the left, mine on the right
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailComments.png" width="320" alt="Board ExpenseDetailComments"></td><td><img src="app/light/mobile/expense-detail-comments.webp" width="320" alt="App, expense-detail-comments, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailCommentsDark.png" width="320" alt="Board ExpenseDetailCommentsDark"></td><td><img src="app/dark/mobile/expense-detail-comments.webp" width="320" alt="App, expense-detail-comments, dark"></td><td>0.4%</td></tr>
 </table>
 
 ### expense-detail-photos
@@ -1178,8 +1248,8 @@ Route `/expenses/:expenseId` · two saved photos before the + tile
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>2.1%<br>accepted 6%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>2.7%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailPhotos.png" width="320" alt="Board ExpenseDetailPhotos"></td><td><img src="app/light/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailPhotosDark.png" width="320" alt="Board ExpenseDetailPhotosDark"></td><td><img src="app/dark/mobile/expense-detail-photos.webp" width="320" alt="App, expense-detail-photos, dark"></td><td>0%</td></tr>
 </table>
 
 ### expense-detail-files
@@ -1188,8 +1258,8 @@ Route `/expenses/:expenseId` · a bill PDF next to a photo: first page with a PD
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>3.1%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>4.9%<br>accepted 7%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailFiles.png" width="320" alt="Board ExpenseDetailFiles"></td><td><img src="app/light/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, light"></td><td>0.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailFilesDark.png" width="320" alt="Board ExpenseDetailFilesDark"></td><td><img src="app/dark/mobile/expense-detail-files.webp" width="320" alt="App, expense-detail-files, dark"></td><td>0.7%</td></tr>
 </table>
 
 ### expense-photos-pdf
@@ -1748,6 +1818,16 @@ Route `/more/recurring/:billId`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditor.png" width="320" alt="Board RecurringEditor"></td><td><img src="app/light/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="320" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, dark"></td><td>0.1%</td></tr>
+</table>
+
+### recurring-editor-daily
+
+Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### recurring-bills

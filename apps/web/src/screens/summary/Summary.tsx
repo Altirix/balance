@@ -56,7 +56,7 @@ type End = 'from' | 'to';
  */
 export function Summary() {
   const g = useGroupView();
-  const state = g?.state;
+  const state = g?.counted;
   const s = t.summary;
   // Another screen may open a view on top of this month (the By day card on wide Balances).
   const asked = askedView(useLocation().state);

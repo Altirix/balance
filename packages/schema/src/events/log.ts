@@ -34,9 +34,10 @@ export type BatchRolledBackPayload = z.infer<typeof BatchRolledBackPayload>;
 
 /**
  * Entity types that `entity.rolled_back` cannot target (D05, D30). A batch has its own undo,
- * `batch.rolled_back`, which archives members and deletes the other entities of the batch.
+ * `batch.rolled_back`, which archives members and deletes the other entities of the batch. A
+ * removed comment stays removed, so nobody else can bring it back (I30).
  */
-export const NON_ROLLBACK_ENTITY_TYPES = ['batch'] as const;
+export const NON_ROLLBACK_ENTITY_TYPES = ['batch', 'comment'] as const;
 
 /** Entity types that `entity.rolled_back` can target: all except `NON_ROLLBACK_ENTITY_TYPES`. */
 type NonRollbackEntityType = (typeof NON_ROLLBACK_ENTITY_TYPES)[number];

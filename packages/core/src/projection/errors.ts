@@ -21,6 +21,7 @@ export type InvariantId =
   | 'I25'
   | 'I27'
   | 'I29'
+  | 'I30'
   | 'SHARES_MATCH_SPLIT'
   | 'BASE_MATCHES_RATE'
   | 'RATE_DATE_IN_WINDOW';

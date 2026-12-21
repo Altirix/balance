@@ -72,9 +72,9 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await expect(a.page.getByText('The preset Flat 50/30/20 was saved.')).toBeVisible();
 
   // New expense dated tomorrow: Chloe is not a default participant. The preset drops her, and
-  // Ana and Ben keep their shares, 50 to 30 (D50). The form's Date sheet greys later days, so
-  // the phone's clock moves to tomorrow and the form opens on that day.
-  await a.page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00`));
+  // Ana and Ben keep their shares, 50 to 30 (D50). An expense counts from its
+  // date, so both phones' clocks move to tomorrow and the form opens on that day.
+  for (const { page } of [a, b]) await page.clock.setFixedTime(new Date(`${tomorrow}T12:00:00`));
   await openTab(a.page, 'Expenses');
   await a.page
     .getByRole('link', { name: /^Add expense$/ })
@@ -114,7 +114,7 @@ test('a member leaves, new expenses skip her, old ones stay, and a preset fills 
   await openTab(b.page, 'More');
   await b.page.getByRole('link', { name: 'Members' }).click();
   await expect(
-    b.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Active\. Last day /),
+    b.page.getByRole('list', { name: 'Members of this group' }).getByText(/^Left\. Last day /),
   ).toBeVisible();
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Groceries').click();

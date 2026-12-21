@@ -73,6 +73,25 @@ describe('planRollback: event body and preview (F08, D05)', () => {
     expect(plan.preview.before).toBe(log.state.expenses[e]);
   });
 
+  it('leaves out of the balance effect what is upcoming before or after it', () => {
+    const { log, ana, ben } = flatGroup();
+    const e = uid(KIND.entity, 1);
+    const on = (expense_date: string) =>
+      expensePayload(2000, ana, halves(ana, ben, 2000), { expense_date });
+    const v1 = log.add(e, body('expense.created', on('2026-12-24')));
+    log.add(e, body('expense.updated', on('2026-12-01')));
+    const effectOn = (today: string) => [
+      ...planRollback(log.state, v1, { today }).preview.balanceEffect,
+    ];
+
+    expect(effectOn('2026-11-30')).toEqual([]);
+    expect(effectOn('2026-12-10')).toEqual([
+      [ana, -1000],
+      [ben, 1000],
+    ]);
+    expect(effectOn('2026-12-24')).toEqual([]);
+  });
+
   it('previews before and after fields and the balance effect in integer minor units', () => {
     const { log, ana, ben, v1 } = editedExpense();
     const { preview } = planRollback(log.state, v1);

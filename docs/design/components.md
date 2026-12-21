@@ -47,6 +47,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Sheet pill buttons](#part-pill-actions)
 - [Check mark](#part-check-mark)
 - [Detail list](#part-detail-list)
+- [Chat bubble](#part-chat-bubble)
 
 ## Card and section label
 
@@ -80,7 +81,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `SectionLabel`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/attachments, screens/categories (4), screens/expenses (2), screens/pay.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/attachments, screens/categories (4), screens/expenses (3), screens/pay.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -166,7 +167,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | Row | min-height 46px · padding 0px · gap 12px |
 | Row label | font-size 15px · line-height 22.5px |
 | Second line | font-size 12px · color rgb(102, 100, 110) |
-| AddRow | min-height 0px · gap 12px · padding 0px |
+| AddRow | min-height 52px · gap 12px · padding 0px |
 | AddRow tile | width 28px · height 28px · border-radius 50% |
 
 ### `Rows`
@@ -615,7 +616,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (4), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -739,9 +740,9 @@ Canvas board: **PartFieldBlock** (page "Shared parts"). Classes: `.field`.
 
 <a id="part-amounts"></a>
 
-Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and "edit" after it, in a field box.
+Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField). It and AmountField take a sum (SumField): while one is typed in on a phone, or holds a sum, a bar over its label has + − × ÷ and the total, and leaving the field leaves the total in it. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and "edit" after it, in a field box.
 
-Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`, `.amount-field`.
+Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`, `.amount-field`, `.sum-bar`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/amounts.light.webp" width="300" alt="Amount field and amount hero, light"></td><td><img src="parts/amounts.dark.webp" width="300" alt="Amount field and amount hero, dark"></td></tr></table>
@@ -756,20 +757,14 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 | Prop | Type | |
 | --- | --- | --- |
+| `id?` | `string` |  |
 | `label` | `string` |  |
 | `value` | `string` |  |
+| `currency` | `string` |  |
 | `onChange` | `(value: string) => void` |  |
-| `unit` | `string` | Unit shown beside the number: a currency code or "%". Empty for none. |
-| `hint?` | `string` |  |
+| `hint?` | `string` | For screen readers: shown on focus it would move the form under the finger that is tapping. |
 | `error?` | `string \| null` |  |
-| `id?` | `string` |  |
-| `large?` | `boolean` |  |
-| `hero?` | `boolean` | The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. |
-| `prefix?` | `string` |  |
-| `placeholder?` | `string` |  |
 | `hideLabel?` | `boolean` | Hide the visible label. The label stays for screen readers. |
-| `disabled?` | `boolean` |  |
-| `onFocus?` | `(input: HTMLInputElement) => void` |  |
 | `onBlur?` | `() => void` |  |
 
 ### `AmountHero`
@@ -817,7 +812,19 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `onChange` | `(value: string) => void` |  |
 | `error?` | `string \| null` |  |
 | `hint?` | `string` |  |
-| `inputRef?` | `Ref<HTMLInputElement>` |  |
+
+### `SumField`
+
+[components/form/SumField.tsx](../../apps/web/src/components/form/SumField.tsx). 2 files: components (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `className` | `string` |  |
+| `value` | `string` |  |
+| `currency` | `string` |  |
+| `onChange` | `(value: string) => void` |  |
+| `onBlur?` | `() => void` |  |
+| `children` | `( input: { value: string; onChange: (e: { target: { value: string } }) => void }, ref: RefObject<HTMLInputElement \| null>, ) => ReactNode` | The field around its input, which takes `input` and the ref. |
 
 **Variants** (part of the design):
 
@@ -879,7 +886,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (4), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 44 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1158,7 +1165,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 10 files: screens/account, screens/balances (2), screens/expenses, screens/import, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 11 files: screens/account, screens/balances (2), screens/expenses (2), screens/import, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1485,3 +1492,25 @@ Canvas board: **ExpenseDetail** (page "Shared parts"). Classes: `.detail-list`, 
 | `label` | `ReactNode` |  |
 | `lead?` | `FieldLead \| undefined` |  |
 | `children?` | `ReactNode` |  |
+
+## Chat bubble
+
+<a id="part-chat-bubble"></a>
+
+One message of a conversation: the comments on an expense. Someone else's sits on the left in white with their avatar at its foot, and names them before the time; mine sits on the right in the accent tint, with no name and its trash beside it. The conversation is a `plain-list`.
+
+Canvas board: **ExpenseDetailComments** (page "Shared parts"). Classes: `.chat-bubble`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+
+### `ChatBubble`
+
+[components/ChatBubble.tsx](../../apps/web/src/components/ChatBubble.tsx). 1 files: screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `mine` | `boolean` | Mine sits on the right in the accent tint; anyone else's on the left in white. |
+| `beside?` | `ReactNode` | Beside the bubble, at its foot: the writer's avatar, or what I can do with my own. |
+| `meta` | `ReactNode` | The small line under the text: who and when. |
+| `children` | `ReactNode` |  |

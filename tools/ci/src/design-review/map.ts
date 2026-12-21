@@ -71,6 +71,8 @@ export interface DesignFixture {
   viewports: { phone: Viewport; desktop: Viewport };
   group: { name: string; currency: string; you: string; others: string[]; secondPhone: string };
   expenses: { title: string; amount: string; paidBy: string }[];
+  /** Member name to what they say about the first expense. */
+  comments: Record<string, string>;
   laterMembers: { name: string; movedInDaysAgo?: number }[];
   paymentDetails: Record<
     string,
@@ -112,6 +114,14 @@ export interface DesignFixture {
     shared: string;
   };
   stressGroup: { name: string; you: string; others: string[]; expenses: DesignExpense[] };
+  upcomingGroup: {
+    name: string;
+    you: string;
+    others: string[];
+    expenses: DesignExpense[];
+    upcoming: { title: string; amount: string; date: string };
+    daily: { title: string; amount: string };
+  };
   bigGroup: { name: string; you: string; others: string[]; search: string };
   categoryNames: { parent: string; names: string[] };
   billsGroup: {

@@ -87,9 +87,9 @@ Tap **"Share link"** on the Balances tab, or on the Members screen. Send it only
 To add an expense:
 
 1. Tap **"Add expense"** on the Balances tab, or **+** on the Expenses tab.
-2. Enter the **Amount** at the top. Use a dot or a comma for decimals. To change the currency, tap the small currency button under the amount.
+2. Enter the **Amount** at the top. Use a dot or a comma for decimals. You can type a sum, such as `12.50+8`: on a phone, the **+ − × ÷** keys show above the amount while you type, with the total beside them. To change the currency, tap the small currency button under the amount.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
+4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. You can pick a day in the future: the expense shows as **Upcoming** and counts towards balances from that day.
 5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
 6. Check **Category**, in the Details card. The app picks one from the description and marks it **Suggested**. Tap the row to see every category, search them, or create a new one.
 7. Check the **Split** card, then tap **"Save expense"**. The line above the button sums it up, for example "€38.00 · split 4 ways · €9.50 each".
@@ -101,6 +101,8 @@ To add a photo of the bill, tap the grey **+** tile under **Photos** (or **"Take
 A bill PDF that came in with a backup or an import shows its first page with a **PDF** tag, and the section reads **Photos · Files**. Tap it to read its pages (**"Page 1 of 3"**) and use **"Download PDF"** to open it in another app.
 
 To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
+
+To ask or say something about an expense, open it and type under **Comments**. Yours show on the right, everyone else's on the left. The Expenses tab shows a small bubble with the number of comments, and Activity quotes each one. To delete your own comment, tap the trash beside it. It goes for everyone, and it cannot be undone.
 
 To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
 

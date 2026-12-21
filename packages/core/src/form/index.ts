@@ -1,4 +1,5 @@
 export { type AmountError, optionalMinor, parseAmountText } from './amount';
+export { readSum, SUM_MARKS } from './sum';
 export { nameProblem, type NameProblem, titleErrorOf, type TitleError } from './name';
 export {
   evaluatePayers,

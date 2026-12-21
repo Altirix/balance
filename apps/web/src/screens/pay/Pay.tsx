@@ -91,7 +91,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   const ways =
     send.minor === null || change === undefined
       ? null
-      : payWays(g.state, from, to, {
+      : payWays(g.counted, from, to, {
           amount: send.minor,
           currency: form.currency,
           note: s.linkNote,
