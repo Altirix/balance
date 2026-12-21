@@ -11,6 +11,7 @@ export * from './recurrence';
 export * from './summary/index';
 export * from './budget/index';
 export * from './fx';
+export * from './overall';
 export * from './import/index';
 export * from './payment';
 export * from './uk-bank';

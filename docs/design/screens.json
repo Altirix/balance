@@ -96,6 +96,25 @@
       }
     },
     {
+      "id": "landing-returning-total",
+      "route": "/",
+      "state": "returning, several groups: one total over all of them",
+      "boards": {
+        "light": "LandingReturningTotal",
+        "dark": "LandingReturningTotalDark"
+      }
+    },
+    {
+      "id": "landing-returning-total-desktop",
+      "route": "/",
+      "wide": true,
+      "state": "returning, several groups, on a wide window",
+      "boards": {
+        "light": "LandingDesktopReturningTotal",
+        "dark": "LandingDesktopReturningTotalDark"
+      }
+    },
+    {
       "id": "balances",
       "route": "/group",
       "boards": {

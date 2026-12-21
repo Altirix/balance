@@ -4493,6 +4493,42 @@
    "w": 390,
    "x": 2350,
    "y": 0
+  },
+  "LandingReturningTotal.dc.html": {
+   "page": "landing",
+   "x": 0,
+   "y": 6900,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, several groups",
+   "is_interactive": true
+  },
+  "LandingReturningTotalDark.dc.html": {
+   "page": "landing",
+   "x": 470,
+   "y": 6900,
+   "w": 390,
+   "h": 900,
+   "title": "Landing, returning, several groups, dark",
+   "is_interactive": true
+  },
+  "LandingDesktopReturningTotal.dc.html": {
+   "page": "landing",
+   "x": 940,
+   "y": 6900,
+   "w": 1280,
+   "h": 1080,
+   "title": "Landing, desktop, several groups",
+   "is_interactive": true
+  },
+  "LandingDesktopReturningTotalDark.dc.html": {
+   "page": "landing",
+   "x": 2300,
+   "y": 6900,
+   "w": 1280,
+   "h": 1080,
+   "title": "Landing, desktop, several groups, dark",
+   "is_interactive": true
   }
  },
  "createdOnFiles": {
@@ -6653,7 +6689,11 @@
   "DesktopMoreLeave.dc.html",
   "DesktopMoreLeaveDark.dc.html",
   "DesktopMoreDelete.dc.html",
-  "DesktopMoreDeleteDark.dc.html"
+  "DesktopMoreDeleteDark.dc.html",
+  "LandingReturningTotal.dc.html",
+  "LandingReturningTotalDark.dc.html",
+  "LandingDesktopReturningTotal.dc.html",
+  "LandingDesktopReturningTotalDark.dc.html"
  ],
  "pages": [
   {

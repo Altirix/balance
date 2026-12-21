@@ -81,6 +81,8 @@ export interface DesignFixture {
   offlineExpense: { title: string; amount: string; paidBy: string };
   newcomer: string;
   receipts: Record<'desk' | 'phone' | 'groceries', { photos: ReceiptRow[][] }>;
+  /** The groups of one phone, for the total on the start page. */
+  severalGroups: { name: string; you: string; others: string[]; expenses: DesignExpense[] }[];
   aloneGroup: { name: string; you: string };
   balancesGroup: {
     name: string;

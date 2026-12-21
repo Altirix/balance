@@ -79,6 +79,20 @@
     "$comment": "A Settle Up file with rows that come back each month (boards ImportRepeats, ImportCheckRepeats): Rent with two steps, Electricity that varies (one month has a second row), Internet that ended, and Pizza and Big shop with no set day. Written by hand for the boards; its members are the fixture group's.",
     "path": "tests/fixtures/settleup/design-repeats.csv"
   },
+  "severalGroups": [
+    {
+      "name": "Ski weekend",
+      "you": "Ana",
+      "others": ["Dan", "Eve"],
+      "expenses": [{ "title": "Ski hire", "amount": "36.75", "paidBy": "Ana" }]
+    },
+    {
+      "name": "Flat 12",
+      "you": "Ana",
+      "others": ["Ben", "Chloe"],
+      "expenses": [{ "title": "Groceries", "amount": "48.00", "paidBy": "Ben" }]
+    }
+  ],
   "aloneGroup": {
     "name": "Flat 12",
     "you": "Ana"
