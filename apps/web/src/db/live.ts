@@ -178,6 +178,15 @@ export function whenLoaded(limitMs: number): Promise<void> {
   });
 }
 
+/**
+ * Data a screen draws from that no live query reads (a server's answer): moves wait for it too.
+ * `work` ends once the answer is in the store the screen reads, so the screen has it when shown.
+ */
+export function loadsWith(work: Promise<void>): void {
+  loading += 1;
+  void work.then(settle, settle);
+}
+
 interface Shown<T> {
   value: T;
   error: unknown;

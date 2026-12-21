@@ -1,5 +1,6 @@
 import { GROUP_CREATION_CLOSED_CODE, type GroupCreationMode } from '@balance/schema';
 import { getPublic, ApiError } from '../../api/client';
+import { loadsWith } from '../../db/live';
 import { createStore } from '../../state/store';
 import { syncInputs } from '../../state/sync-status';
 import { useAsyncEffect } from '../../components/useTask';
@@ -50,6 +51,8 @@ function load(): Promise<void> {
       instance.set((known) => ({ ...known, asked: true }));
     });
   loading = pending;
+  // A screen with a row that hangs on the answer (More's Your account) moves in with it.
+  loadsWith(pending);
   return pending;
 }
 

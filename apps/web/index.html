@@ -10,34 +10,35 @@
     <meta name="description" content="Split bills with friends. Works offline. No accounts." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <!-- Light or dark before the first paint: the boot screen shows in the app's own theme. -->
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/src/styles/boot.css" />
     <title>Balance</title>
   </head>
   <body>
-    <div id="root">
-      <div class="boot" aria-hidden="true">
-        <div class="boot__bar">
-          <div class="boot__bar-inner">
-            <svg
-              class="boot__mark"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 3.5V20M7.5 20h9M3 7h18M5 7l-3.5 6.5h7zM19 7l-3.5 6.5h7z" />
-            </svg>
-            <p class="boot__name">Balance</p>
-          </div>
+    <div id="root"></div>
+    <div class="boot" aria-hidden="true">
+      <div class="boot__bar">
+        <div class="boot__bar-inner">
+          <svg
+            class="boot__mark"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3.5V20M7.5 20h9M3 7h18M5 7l-3.5 6.5h7zM19 7l-3.5 6.5h7z" />
+          </svg>
+          <p class="boot__name">Balance</p>
         </div>
-        <div class="boot__body">
-          <div class="boot__row boot__row--title"></div>
-          <div class="boot__row boot__row--card"></div>
-          <div class="boot__row boot__row--card"></div>
-          <div class="boot__row boot__row--card"></div>
-        </div>
+      </div>
+      <div class="boot__body">
+        <div class="boot__row boot__row--title"></div>
+        <div class="boot__row boot__row--card"></div>
+        <div class="boot__row boot__row--card"></div>
+        <div class="boot__row boot__row--card"></div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

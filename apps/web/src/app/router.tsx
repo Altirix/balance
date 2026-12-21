@@ -214,13 +214,22 @@ function createRouter(routes: RouteObject[], entries: Entries, options: RouterOp
       return;
     }
     // The old screen stays, and answers taps, until the new one's code is in: then it moves to a
-    // whole screen, never to a loading block. A slow chunk (a bad connection) waits no longer
-    // than SCREEN_WAIT_MS, then the screen shows its own loading state.
-    const elements = matchRoutes(routes, state.location.pathname)?.branch.map((r) => r.element);
-    const ready = options.ready(elements ?? []);
-    Promise.race([ready, delay(SCREEN_WAIT_MS)]).then(go, go);
+    // whole screen, never to a loading block.
+    readyFor(state.location).then(go, go);
   };
-  return router;
+  /**
+   * Resolves when the screen at `location` can draw whole. A slow chunk (a bad connection) waits
+   * no longer than SCREEN_WAIT_MS, then the screen shows its own loading state.
+   */
+  const readyFor = (location: Location): Promise<void> => {
+    if (options.ready === undefined) return Promise.resolve();
+    const elements = matchRoutes(routes, location.pathname)?.branch.map((r) => r.element);
+    return Promise.race([options.ready(elements ?? []), delay(SCREEN_WAIT_MS)]);
+  };
+  return Object.assign(router, {
+    /** The first screen's code is in (main.tsx draws it behind the boot screen until then). */
+    firstScreenReady: () => readyFor(first.location),
+  });
 }
 
 /**
