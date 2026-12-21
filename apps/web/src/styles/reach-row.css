@@ -16,3 +16,9 @@ button.reach-row:enabled:hover {
   background: var(--color-accent-tint);
   color: var(--color-text);
 }
+
+/* The row open beside the list on a wide window (an Activity entry, an expense or payment) stays
+   tinted while it is open (boards DesktopActivity, DesktopExpenses). */
+.reach-row[aria-current='true'] {
+  background: var(--color-sunken);
+}

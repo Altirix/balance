@@ -33,7 +33,8 @@
 }
 
 /* The row open in the panel beside the list (screens/expenses/found-row.ts) flashes the accent
-   once as it opens, then settles back. Reduced motion skips it (base.css). */
+   once as it opens, then settles to the open row's tint (reach-row.css). Reduced motion skips the
+   flash (base.css). */
 .expense-row[aria-current='true'] {
   animation: expense-row-found var(--motion-found) var(--ease-in);
 }

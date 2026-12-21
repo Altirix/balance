@@ -87,14 +87,19 @@ test('opening expenses beside the list on a wide window keeps the list where it 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
 });
 
-test('an expense opened from Activity is brought into view in the list beside it, and marked', async ({
+test('an expense opened from Activity is brought into view in the list beside it, and marked as the picked entry was', async ({
   page,
 }) => {
   await addShops(page, 10);
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.goto('/activity');
   // The oldest expense is last in the list, far below a short window.
-  await activityEntry(page, /added Shop 1\b/).click();
+  const entry = activityEntry(page, /added Shop 1\b/);
+  await entry.click();
+  // The picked entry and, below, the open expense carry the same mark and the same tint.
+  await expect(entry).toHaveAttribute('aria-current', 'true');
+  const tint = await entry.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(tint).not.toBe('rgba(0, 0, 0, 0)');
   await page
     .getByRole('region', { name: /^What changed · / })
     .getByRole('link', { name: /Shop 1\b/ })
@@ -111,6 +116,7 @@ test('an expense opened from Activity is brought into view in the list beside it
   });
   expect(gap).toBeGreaterThanOrEqual(0);
   await expect(page.locator('.expense-row[aria-current]')).toHaveCount(1);
+  await expect(row).toHaveCSS('background-color', tint);
 });
 
 test('a long expense title beside the list wraps clear of the edit and close buttons', async ({

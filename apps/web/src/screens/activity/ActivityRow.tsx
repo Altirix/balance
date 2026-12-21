@@ -89,6 +89,11 @@ function linkOf(target: ActivityEntry['target']): Opens {
   );
 }
 
+/** The entry picked on a wide window is the row open beside the list, tinted as on Expenses. */
+function pickedMark(pick: { on: boolean } | undefined): 'true' | undefined {
+  return pick?.on === true ? 'true' : undefined;
+}
+
 /**
  * One entry of the feed (boards Activity, ActivityUndo, ActivityStates), in the Expenses list's
  * language: the category or payment tile (else the author's avatar), the sentence with the names
@@ -125,7 +130,7 @@ export const ActivityRow = memo(function ActivityRow({
   const subjectLinks = parts.some((p) => p.subject === true) && link !== null;
   const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
   return (
-    <li className="reach-row activity-row" data-open={open}>
+    <li className="reach-row activity-row" aria-current={pickedMark(pick)}>
       {canOpen ? (
         // Covers the row, under the name link and the buttons: a tap anywhere opens the panel.
         <button
