@@ -23,7 +23,7 @@ test('phone A imports a Settle Up file, phone B sees the balances, and A undoes 
   const buffer = await readFile(FIXTURE);
 
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Group data/ }).click();
   // The row opens the file picker; the file goes straight to the members.
   await a.page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: 'transfers.csv',

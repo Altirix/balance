@@ -39,7 +39,7 @@ function problemText(problem: FileProblem, megabytes: number): string {
 }
 
 /**
- * Choose the file. A file handed from Your data or a drop is read at once, and this step shows
+ * Choose the file. A file handed from Group data or a drop is read at once, and this step shows
  * only when it cannot be (no file, unknown app, a file problem): then with the app choice.
  * The size limit is checked before the file is read. The bytes go to the
  * worker, which parses them (core `parseSplitwiseCsv`, strict UTF-8, hard limits). A file problem

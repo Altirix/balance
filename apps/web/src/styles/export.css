@@ -1,6 +1,6 @@
 /* Export, restore, and print view (F13). */
 
-/* Your data and Restore a backup: card groups with their notes (card-reuse sheet 04). */
+/* Group data and Restore a backup: card groups with their notes (card-reuse sheet 04). */
 .export-rows {
   gap: var(--space-3);
 }

@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe('restore a backup into this group', () => {
-  it('opens the file picker on Your data and goes straight to matching the members', async () => {
+  it('opens the file picker on Group data and goes straight to matching the members', async () => {
     await flat12();
     renderAt('/more/export');
     await userEvent.upload(await screen.findByLabelText(en.common.restoreABackup), backupFile());

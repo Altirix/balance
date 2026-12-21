@@ -27,14 +27,8 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | Screen | Theme | Drift |
 | --- | --- | --- |
 | [account-scan](#account-scan) | light | 32.9% |
-| [settings-delete](#settings-delete) | light | 29.1% |
-| [settings-leave](#settings-leave) | light | 26.3% |
 | [expense-photos](#expense-photos) | dark | 25.8% |
-| [settings-pin](#settings-pin) | light | 22.8% |
-| [settings-pin-set](#settings-pin-set) | light | 21% |
-| [settings-pin](#settings-pin) | dark | 19% |
 | [scan-scanned-clear](#scan-scanned-clear) | light | 17.5% |
-| [settings-pin-set](#settings-pin-set) | dark | 17.5% |
 | [scan-scanned-clear](#scan-scanned-clear) | dark | 16.6% |
 | [preset-editor](#preset-editor) | dark | 15.3% |
 | [preset-editor](#preset-editor) | light | 15.2% |
@@ -46,6 +40,12 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [category-edit](#category-edit) | dark | 11.5% |
 | [category-edit](#category-edit) | light | 11.5% |
 | [category-new](#category-new) | light | 11.3% |
+| [account-approve](#account-approve) | light | 10.4% |
+| [expense-photos](#expense-photos) | light | 10.1% |
+| [categories](#categories) | dark | 10% |
+| [categories](#categories) | light | 9.6% |
+| [expenses-search-suggest](#expenses-search-suggest) | light | 9.4% |
+| [expense-detail-estimate](#expense-detail-estimate) | dark | 8.7% |
 
 ## Screens
 
@@ -901,7 +901,7 @@ Route `/more/members` · a desktop window: the More list 40%, Members 60%
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### more-account-desktop
@@ -930,8 +930,8 @@ Route `/more/pin` · a desktop window: the More list 40%, Group PIN 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.4%</td></tr>
 </table>
 
 ### more-link-desktop
@@ -940,8 +940,8 @@ Route `/more/link` · a desktop window: the More list 40%, Group link 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>5.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>5.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.3%</td></tr>
 </table>
 
 ### more-leave-desktop
@@ -970,8 +970,8 @@ Route `/more`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>2.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>2.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>0%</td></tr>
 </table>
 
 ## Activity
@@ -1778,8 +1778,8 @@ Route `/more` · the Group PIN row on More: the PIN sheet, no PIN yet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPin.png" width="320" alt="Board SettingsPin"></td><td><img src="app/light/mobile/settings-pin.webp" width="320" alt="App, settings-pin, light"></td><td>22.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinDark.png" width="320" alt="Board SettingsPinDark"></td><td><img src="app/dark/mobile/settings-pin.webp" width="320" alt="App, settings-pin, dark"></td><td>19%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPin.png" width="320" alt="Board SettingsPin"></td><td><img src="app/light/mobile/settings-pin.webp" width="320" alt="App, settings-pin, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinDark.png" width="320" alt="Board SettingsPinDark"></td><td><img src="app/dark/mobile/settings-pin.webp" width="320" alt="App, settings-pin, dark"></td><td>0.7%</td></tr>
 </table>
 
 ### settings-link
@@ -1798,8 +1798,8 @@ Route `/more` · Get a new link on the Group link sheet: the new link sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLinkNew.png" width="320" alt="Board SettingsLinkNew"></td><td><img src="app/light/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, light"></td><td>7.7%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkNewDark.png" width="320" alt="Board SettingsLinkNewDark"></td><td><img src="app/dark/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, dark"></td><td>7.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLinkNew.png" width="320" alt="Board SettingsLinkNew"></td><td><img src="app/light/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkNewDark.png" width="320" alt="Board SettingsLinkNewDark"></td><td><img src="app/dark/mobile/settings-link-new.webp" width="320" alt="App, settings-link-new, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### settings-leave
@@ -1808,8 +1808,8 @@ Route `/more` · the Leave row on More: the leave confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLeave.png" width="320" alt="Board SettingsLeave"></td><td><img src="app/light/mobile/settings-leave.webp" width="320" alt="App, settings-leave, light"></td><td>26.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLeaveDark.png" width="320" alt="Board SettingsLeaveDark"></td><td><img src="app/dark/mobile/settings-leave.webp" width="320" alt="App, settings-leave, dark"></td><td>1.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLeave.png" width="320" alt="Board SettingsLeave"></td><td><img src="app/light/mobile/settings-leave.webp" width="320" alt="App, settings-leave, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLeaveDark.png" width="320" alt="Board SettingsLeaveDark"></td><td><img src="app/dark/mobile/settings-leave.webp" width="320" alt="App, settings-leave, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### settings-delete
@@ -1818,8 +1818,8 @@ Route `/more` · the Delete row on More: the delete confirm sheet
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsDelete.png" width="320" alt="Board SettingsDelete"></td><td><img src="app/light/mobile/settings-delete.webp" width="320" alt="App, settings-delete, light"></td><td>29.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsDeleteDark.png" width="320" alt="Board SettingsDeleteDark"></td><td><img src="app/dark/mobile/settings-delete.webp" width="320" alt="App, settings-delete, dark"></td><td>2.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsDelete.png" width="320" alt="Board SettingsDelete"></td><td><img src="app/light/mobile/settings-delete.webp" width="320" alt="App, settings-delete, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsDeleteDark.png" width="320" alt="Board SettingsDeleteDark"></td><td><img src="app/dark/mobile/settings-delete.webp" width="320" alt="App, settings-delete, dark"></td><td>0.5%</td></tr>
 </table>
 
 ### settings-pin-set
@@ -1828,8 +1828,8 @@ Route `/more` · the Group PIN row on More with a PIN: change it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinSet.png" width="320" alt="Board SettingsPinSet"></td><td><img src="app/light/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, light"></td><td>21%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinSetDark.png" width="320" alt="Board SettingsPinSetDark"></td><td><img src="app/dark/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, dark"></td><td>17.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinSet.png" width="320" alt="Board SettingsPinSet"></td><td><img src="app/light/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinSetDark.png" width="320" alt="Board SettingsPinSetDark"></td><td><img src="app/dark/mobile/settings-pin-set.webp" width="320" alt="App, settings-pin-set, dark"></td><td>0.8%</td></tr>
 </table>
 
 ### settings-pin-remove
@@ -1838,8 +1838,8 @@ Route `/more` · the Group PIN row on More with a PIN: remove it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinRemove.png" width="320" alt="Board SettingsPinRemove"></td><td><img src="app/light/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, light"></td><td>1.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinRemoveDark.png" width="320" alt="Board SettingsPinRemoveDark"></td><td><img src="app/dark/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, dark"></td><td>1.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsPinRemove.png" width="320" alt="Board SettingsPinRemove"></td><td><img src="app/light/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinRemoveDark.png" width="320" alt="Board SettingsPinRemoveDark"></td><td><img src="app/dark/mobile/settings-pin-remove.webp" width="320" alt="App, settings-pin-remove, dark"></td><td>0.1%</td></tr>
 </table>
 
 ## Export
@@ -1902,7 +1902,7 @@ Route `/more/import` · without a file (opened again, or the app cannot be told)
 
 ### import-members
 
-Route `/more/import` · step 1: match the members (the file picked on Your data)
+Route `/more/import` · step 1: match the members (the file picked on Group data)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>

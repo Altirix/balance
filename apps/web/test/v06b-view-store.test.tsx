@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { printPathFor, YourData } from '../src/features/export';
 import { ViewStore, useOwned, useView } from '../src/state/store';
 
-/** ViewStore, useView and useOwned (state/view-store.ts), and the Your data visit store. */
+/** ViewStore, useView and useOwned (state/view-store.ts), and the Group data visit store. */
 
 class Counter extends ViewStore<{ count: number; label: string }> {
   constructor() {
@@ -70,7 +70,7 @@ describe('ViewStore', () => {
   });
 });
 
-describe('Your data visit', () => {
+describe('Group data visit', () => {
   it('changes one end of the custom period and keeps the other', () => {
     // Arrange
     const data = new YourData();

@@ -106,7 +106,7 @@ export function RestoreInto() {
 
 /** One visit of the restore steps: the file, the member matches, and the run. */
 function useRestore(ctx: GroupView) {
-  // A file picked on Your data or dropped on the app is checked at once.
+  // A file picked on Group data or dropped on the app is checked at once.
   const handed = useHandedFile() !== null;
   const restore = useOwned(() => new RestoreIntoGroup(ctx, handed));
   restore.context = ctx;

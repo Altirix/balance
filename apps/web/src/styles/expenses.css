@@ -414,16 +414,6 @@
 
 /* The lead is taller than a line of text: it overhangs, so every field keeps one height. */
 .detail-value > .cat-tile,
-.detail-value__avatars {
+.detail-value > .member-stack {
   margin-block: -4px;
-}
-
-/* Several payers: each avatar after the first tucks under the one before, ringed in the card. */
-.detail-value__avatars {
-  display: flex;
-}
-
-.detail-value__avatars > * + * {
-  margin-inline-start: -6px;
-  box-shadow: 0 0 0 2px var(--color-surface);
 }

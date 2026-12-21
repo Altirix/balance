@@ -163,9 +163,9 @@ async function dragOver(page: Page, name: string, type: string): Promise<() => P
   };
 }
 
-/** Your data › Splitwise or Settle Up: the row opens the file picker, and the file the import. */
+/** Group data › Splitwise or Settle Up: the row opens the file picker, and the file the import. */
 async function importFile(page: Page, path: string): Promise<void> {
-  await moreLink(page, 'Your data');
+  await moreLink(page, 'Group data');
   await page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: basename(path),
     mimeType: 'text/csv',
@@ -739,11 +739,11 @@ const REACH: Record<string, Reach> = {
     await page.getByLabel('Description').fill('Rent');
   },
   export: async (page) => {
-    await moreLink(page, 'Your data');
+    await moreLink(page, 'Group data');
   },
   // A file dragged over More's pages: the drop restores a backup or imports a CSV.
   'drop-data': async (page) => {
-    await moreLink(page, 'Your data');
+    await moreLink(page, 'Group data');
     return dragOver(page, 'payments.csv', 'text/csv');
   },
   // A file dragged over Expenses (or Balances): the drop scans the receipt.
@@ -752,7 +752,7 @@ const REACH: Record<string, Reach> = {
     return dragOver(page, 'receipt.jpg', 'image/jpeg');
   },
   'print-summary': async (page) => {
-    await moreLink(page, 'Your data');
+    await moreLink(page, 'Group data');
     await page.getByRole('link', { name: /^Open the summary/ }).click();
     await page.getByRole('button', { name: 'Print or save as PDF' }).waitFor();
   },
@@ -1820,9 +1820,9 @@ async function photosOnGroceries(page: Page): Promise<void> {
     await expenseWithPhotos(page);
 }
 
-/** Downloads the group's backup ZIP with its photos (Your data). */
+/** Downloads the group's backup ZIP with its photos (Group data). */
 async function downloadPhotosZip(page: Page): Promise<{ name: string; bytes: Buffer }> {
-  await moreLink(page, 'Your data');
+  await moreLink(page, 'Group data');
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download with photos' }).click(),
@@ -1941,7 +1941,7 @@ const RESTORED: Record<string, Reach> = {
 };
 
 /**
- * Restore a backup into a group of its own phone (Your data › Restore a backup): the fixture
+ * Restore a backup into a group of its own phone (Group data › Restore a backup): the fixture
  * group with one expense of its own, then `fullCopy` replaces its data, step by step.
  */
 const RESTORE_INTO: Record<string, Reach> = {
@@ -1950,9 +1950,9 @@ const RESTORE_INTO: Record<string, Reach> = {
     await page.goto('/more/restore');
     await page.getByRole('heading', { level: 1, name: 'Restore a backup' }).waitFor();
   },
-  // Your data › Restore a backup opens the file picker; the file goes straight to step 1.
+  // Group data › Restore a backup opens the file picker; the file goes straight to step 1.
   'restore-into-members': async (page) => {
-    await moreLink(page, 'Your data');
+    await moreLink(page, 'Group data');
     await page.getByLabel('Restore a backup', { exact: true }).setInputFiles({
       name: fullCopy.name,
       mimeType: 'application/json',
@@ -2439,7 +2439,7 @@ for (let part = 1; part <= PARTS; part++)
     for (const expense of FIXTURE.expenses) await addExpense(page, expense);
     // The full copy that the restore boards read: the fixture group as the boards draw it, before
     // the screens below add members, expenses and photos.
-    await moreLink(page, 'Your data');
+    await moreLink(page, 'Group data');
     fullCopy = await downloadFile(page, 'Download without photos');
     groupLink = link.url;
 

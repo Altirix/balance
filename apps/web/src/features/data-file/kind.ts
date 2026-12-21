@@ -36,5 +36,5 @@ export async function dataFileKind(file: Blob): Promise<DataFileKind> {
   return looksLikeZip(head) || looksLikeJson(head) ? 'backup' : 'csv';
 }
 
-/** What the file pickers of Your data offer: both kinds. */
+/** What the file pickers of Group data offer: both kinds. */
 export const DATA_FILE_ACCEPT = '.zip,.json,.csv,application/zip,application/json,text/csv';

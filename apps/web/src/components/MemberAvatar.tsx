@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** How many avatar tones the tokens define (`--color-avatar-N-bg`, `--color-avatar-N-text`). */
 const AVATAR_TONES = 4;
 
@@ -33,6 +35,30 @@ export function MemberAvatar({ name, index, size, className }: MemberAvatarProps
       aria-hidden="true"
     >
       {Array.from(name)[0]?.toUpperCase()}
+    </span>
+  );
+}
+
+/**
+ * People as mini avatars, each tucked under the one before (Paid by on an expense's details, the
+ * Members row of More). Past `max`, a "+N" circle stands for the rest. Decorative, as each avatar.
+ */
+export function MemberStack({
+  members,
+  max = Infinity,
+}: {
+  members: readonly { id: string; name: string; tone: number }[];
+  max?: number;
+}) {
+  const rest = members.length - max;
+  return (
+    <span className="member-stack" aria-hidden="true">
+      {members.slice(0, max).map((m) => (
+        <MemberAvatar key={m.id} name={m.name} index={m.tone} size="mini" />
+      ))}
+      {rest > 0 ? (
+        <span className="member-stack__more text-meta">{t.common.plusMore(rest)}</span>
+      ) : null}
     </span>
   );
 }
