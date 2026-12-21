@@ -71,6 +71,8 @@
   "add-expense-shares.light": 0.1,
   "add-expense-upcoming.dark": 0,
   "add-expense-upcoming.light": 0,
+  "add-expense-sum.dark": 1.3,
+  "add-expense-sum.light": 0.6,
   "add-expense.dark": 0.7,
   "add-expense.light": 0.7,
   "assign-items-shares.dark": 0.5,

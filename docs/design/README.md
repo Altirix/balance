@@ -51,7 +51,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 
 - [Landing](#landing) (5)
 - [Balances](#balances) (7)
-- [Add](#add) (17)
+- [Add](#add) (18)
 - [Scan](#scan) (16)
 - [Settle](#settle) (9)
 - [Expenses](#expenses) (20)
@@ -232,6 +232,16 @@ Route `/group/add`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpense.png" width="320" alt="Board AddExpense"></td><td><img src="app/light/mobile/add-expense.webp" width="320" alt="App, add-expense, light"></td><td>0.7%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseDark.png" width="320" alt="Board AddExpenseDark"></td><td><img src="app/dark/mobile/add-expense.webp" width="320" alt="App, add-expense, dark"></td><td>0.7%</td></tr>
+</table>
+
+### add-expense-sum
+
+Route `/group/add` · a sum typed as the amount
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseSum.png" width="320" alt="Board AddExpenseSum"></td><td><img src="app/light/mobile/add-expense-sum.webp" width="320" alt="App, add-expense-sum, light"></td><td>0.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseSumDark.png" width="320" alt="Board AddExpenseSumDark"></td><td><img src="app/dark/mobile/add-expense-sum.webp" width="320" alt="App, add-expense-sum, dark"></td><td>1.3%</td></tr>
 </table>
 
 ### add-expense-shares

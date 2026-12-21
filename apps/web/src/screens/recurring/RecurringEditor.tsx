@@ -15,7 +15,6 @@ import { PageHeader } from '../../components/PageHeader';
 import { useSubmit } from '../../components/useSubmit';
 import { useCategoryGroups } from '../../features/categories';
 import { recentCategories, useCategoryHistory } from '../../features/categories/history';
-import { currencySymbol } from '../../components/money';
 import { selectableMembers } from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
 import { payersCard } from '../../features/expenses/form';
@@ -217,11 +216,8 @@ function BillAmount(props: { form: BillForm; error: string | null; groupCurrency
       <div className="amount-hero">
         <MoneyField
           id={IDS.amount}
-          hero
           label={draft.amountMode === 'varies' ? f.amountEstimate : t.common.amount}
-          unit=""
-          prefix={currencySymbol(draft.currency)}
-          placeholder="0.00"
+          currency={draft.currency}
           value={value}
           onChange={setValue}
           error={props.error}
