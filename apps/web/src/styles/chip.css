@@ -9,6 +9,7 @@
   padding: 0 var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
+  --member-stack-ring: var(--color-surface);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -16,6 +17,7 @@
 }
 
 .chip:hover {
+  --member-stack-ring: var(--color-sunken);
   border-color: var(--color-border-strong);
   background: var(--color-sunken);
 }
@@ -53,22 +55,9 @@
   color: var(--color-accent-text);
 }
 
-/* "Everyone": the avatars of who can be added, overlapping, then the word. */
-.member-chip__stack {
-  display: inline-flex;
-  flex: none;
-}
-
-.chip:has(> .member-chip__stack:first-child) {
+/* "Everyone": the avatars of who can be added (MemberStack), then the word. */
+.chip:has(> .member-stack:first-child) {
   padding-inline-start: calc((var(--size-touch) - 24px) / 2 - 1px);
-}
-
-.member-chip__stack > .member-avatar + .member-avatar {
-  margin-inline-start: calc(var(--space-2) * -1);
-}
-
-.member-chip__stack > .member-avatar {
-  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 .search-add,

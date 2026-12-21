@@ -46,7 +46,7 @@ import {
   UsersIcon,
 } from '../../components/icons';
 import { LinkPill } from '../../components/LinkPill';
-import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberAvatar, MemberStack } from '../../components/MemberAvatar';
 import { PersonRow } from '../../components/PersonRow';
 import { ProgressBar } from '../../components/ProgressBar';
 import { MemberChip } from '../../components/MemberChip';
@@ -481,10 +481,12 @@ function ChipsPart() {
           <MemberChip name="Ben" tone={1} aria-pressed="false" />
           <MemberChip name="Chloe" tone={2} />
           <button type="button" className="chip member-chip">
-            <span className="member-chip__stack" aria-hidden="true">
-              <MemberAvatar name="Ana" index={0} size="mini" />
-              <MemberAvatar name="Ben" index={1} size="mini" />
-            </span>
+            <MemberStack
+              members={[
+                { id: 'a', name: 'Ana', tone: 0 },
+                { id: 'b', name: 'Ben', tone: 1 },
+              ]}
+            />
             <span className="member-chip__name">Everyone</span>
           </button>
           <button type="button" className="chip chip--more">
