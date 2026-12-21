@@ -57,6 +57,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     openReceipt: false,
     refunded: null,
     items: null,
+    comments: 0,
     ...over,
   };
 }

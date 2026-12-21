@@ -34,6 +34,7 @@ import {
   diffChanges,
   entityLabel,
   entityTypeOf,
+  expenseTitle,
   factLines,
   lineText,
   removedLines,
@@ -140,9 +141,7 @@ const ownChange = (e: LooseEvent) =>
   e.author_member_id !== null && String(e.author_member_id) === String(e.entity_id);
 
 function ownerTitle(ctx: LineContext, owner: { owner_type: string; owner_id: string } | undefined) {
-  if (owner?.owner_type === 'expense') {
-    return ctx.state.expenses[owner.owner_id]?.data.title ?? t.common.anItem;
-  }
+  if (owner?.owner_type === 'expense') return expenseTitle(ctx, owner.owner_id);
   return owner?.owner_type === 'settlement' ? a.facts.paymentCount(1) : t.common.anItem;
 }
 
@@ -256,6 +255,15 @@ const EVENTS: { [K in EventType]: EventKind<K> } = {
         isRecordOf(feed.ctx.state, 'attachment', after) ? after.data : undefined,
       ),
   },
+  'comment.added': {
+    sentence: s.commentAdded,
+    ...created,
+    meta: ({ feed, event }) => {
+      const comment = feed.ctx.state.comments[event.entity_id];
+      return comment?.removed === false ? [a.meta.quoted(comment.data.text)] : [];
+    },
+  },
+  'comment.removed': { sentence: s.commentRemoved, lines: 'none' },
   'import.committed': {
     sentence: (who, _, w) => s.importCommitted(who, w.event.payload.source),
     lines: 'none',
@@ -313,8 +321,9 @@ function authorOf(e: LooseEvent, ctx: LineContext): string {
 
 function targetOf(e: LooseEvent, state: ProjectionState): ActivityEntry['target'] {
   if (!isKnown(e)) return null;
-  const id = e.entity_id;
-  const expense = e.entity_type === 'expense' ? state.expenses[id] : undefined;
+  // A tap on a comment opens the expense it is on.
+  const id = state.comments[e.entity_id]?.data.expense_id ?? e.entity_id;
+  const expense = state.expenses[id];
   if (expense !== undefined) {
     const title = expense.data.title;
     return expense.deleted
@@ -421,6 +430,10 @@ function linesOf(
   return kind === 'removed' ? removedLines(type, after, ctx) : [];
 }
 
+/** What an entry's lines show. The text of a comment that was deleted since is not shown again. */
+const linesKindOf = (e: Known, { state }: LineContext) =>
+  state.comments[e.entity_id]?.removed === true ? 'none' : (EVENTS[e.type].lines ?? 'diff');
+
 /** The sentence of an event, its subject in bold and its short facts. */
 function tell<K extends EventType>(type: K, words: Words<K>, author: string, label: string) {
   const kind = EVENTS[type];
@@ -446,7 +459,7 @@ function single(item: Item, feed: Feed): ActivityEntry {
   const located = feed.versions.get(e.id);
   const after = located?.after.record;
   const facts = type !== null && after !== undefined ? { type, after } : null;
-  const linesKind = kind.lines ?? 'diff';
+  const linesKind = linesKindOf(e, ctx);
   const lines = facts === null ? [] : linesOf(linesKind, facts, located?.before?.record, ctx);
   const label = facts === null ? '' : entityLabel(facts.type, facts.after, ctx);
   const next = located?.next && feed.events.get(located.next.record.lastEventId);

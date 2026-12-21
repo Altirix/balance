@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Link } from '../../app/router';
 import { ChildLink } from '../../components/ChildLink';
 import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
-import { RepeatIcon } from '../../components/icons';
+import { CommentIcon, RepeatIcon, SendIcon } from '../../components/icons';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import { useWide } from '../../features/layout/wide';
@@ -14,7 +14,8 @@ import '../../styles/reach-row.css';
 
 /*
  * One row of the Expenses list (boards Expenses and ExpensesRowStates, gaps 61 to 66): the category
- * tile, the title with grey marks for recurring and waiting to send, one mono line of who paid and
+ * tile, the title with grey marks for recurring, waiting to send and
+ * comments, one mono line of who paid and
  * your part, and the amount with the group amount or the refund state under it.
  */
 
@@ -61,31 +62,11 @@ function rowLabel(row: ExpenseRow, today: string): string {
     row.recurringBillId !== null ? t.recurring.mark : null,
     row.estimate ? t.expenses.list.rowEstimate : null,
     row.provisional ? t.common.provisionalRate : null,
+    row.comments > 0 ? t.expenses.comments.count(row.comments) : null,
     row.pending ? t.expenses.common.pendingBadge : null,
   ]
     .filter((x) => x !== null)
     .join(', ');
-}
-
-/** Lucide arrow-up: the change waits to be sent (gap 62). */
-function WaitMark() {
-  return (
-    <svg
-      className="icon expense-row__mark"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="m5 12 7-7 7 7M12 19V5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 /** `open`: the row is open in the panel beside the list (screens/expenses/found-row.ts). */
@@ -115,7 +96,13 @@ export const ExpenseListRow = memo(function ExpenseListRow({
         <span className="expense-row__head">
           <span className="expense-row__title">{rowTitle(row)}</span>
           {row.recurringBillId !== null ? <RepeatIcon className="icon expense-row__mark" /> : null}
-          {row.pending ? <WaitMark /> : null}
+          {row.pending ? <SendIcon className="icon expense-row__mark" /> : null}
+          {row.comments > 0 ? (
+            <span className="text-meta expense-row__comments">
+              <CommentIcon className="icon expense-row__mark" />
+              {row.comments}
+            </span>
+          ) : null}
         </span>
         <span className="text-meta expense-row__meta" data-assign={row.openReceipt || row.estimate}>
           {rowMeta(row)}
@@ -187,7 +174,7 @@ export const PaymentListRow = memo(function PaymentListRow({
       <PaymentTile />
       <span className="expense-row__main" aria-hidden="true">
         <span className="expense-row__head">
-          {row.pending ? <WaitMark /> : null}
+          {row.pending ? <SendIcon className="icon expense-row__mark" /> : null}
           <span className="expense-row__title">{s.paymentTitle(row.fromName, row.toName)}</span>
         </span>
         <span className="text-meta expense-row__meta">

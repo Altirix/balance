@@ -71,6 +71,8 @@ export interface DesignFixture {
   viewports: { phone: Viewport; desktop: Viewport };
   group: { name: string; currency: string; you: string; others: string[]; secondPhone: string };
   expenses: { title: string; amount: string; paidBy: string }[];
+  /** Member name to what they say about the first expense. */
+  comments: Record<string, string>;
   laterMembers: { name: string; movedInDaysAgo?: number }[];
   paymentDetails: Record<
     string,

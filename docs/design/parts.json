@@ -993,6 +993,21 @@
           "props": ["padding", "gap"]
         }
       ]
+    },
+    {
+      "id": "chat-bubble",
+      "name": "Chat bubble",
+      "board": "ExpenseDetailComments",
+      "what": "One message of a conversation: the comments on an expense. Someone else's sits on the left in white with their avatar at its foot, and names them before the time; mine sits on the right in the accent tint, with no name and its trash beside it. The conversation is a `plain-list`.",
+      "components": [{ "name": "ChatBubble", "file": "apps/web/src/components/ChatBubble.tsx" }],
+      "css": ["chat-bubble"],
+      "measure": [
+        {
+          "label": "Bubble",
+          "selector": "#part-chat-bubble .chat-bubble__box",
+          "props": ["padding", "border-radius", "max-width"]
+        }
+      ]
     }
   ],
   "oneOffs": [

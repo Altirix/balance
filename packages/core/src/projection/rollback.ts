@@ -36,7 +36,7 @@ export interface RollbackTarget {
 
 /**
  * Why a target cannot be rolled back to; the UI hides or disables the action.
- * - `NOT_ROLLBACKABLE`: a `batch`, which has `batch.rolled_back`.
+ * - `NOT_ROLLBACKABLE`: a `batch`, which has `batch.rolled_back`, or a `comment` (I30).
  * - `TARGET_NOT_FOUND`: the event made no direct version of this entity in this state (I16).
  * - `NO_CHANGE`: the entity already has the content of the target version.
  * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now.

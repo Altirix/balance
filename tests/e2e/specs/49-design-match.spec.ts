@@ -43,7 +43,7 @@ import {
   SCREEN_BACK,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
-import { expect, test, type Device } from '../support/fixtures.ts';
+import { expect, test, type Device, type Watch } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 import { htmlPdf } from '../support/receipt-pdf.ts';
 
@@ -1149,6 +1149,8 @@ const REACH: Record<string, Reach> = {
     await openExpense(page, 'Groceries');
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+    // The click scrolled the page to the button.
+    await page.evaluate(() => window.scrollTo(0, 0));
   },
   'add-expense-payer-invalid': async (page) => {
     await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
@@ -1921,6 +1923,46 @@ const OPEN_RECEIPT: Record<string, Reach> = {
   },
 };
 
+/** A group of its own whose two phones talked about Groceries (`startComments`). */
+const COMMENTS: Record<string, Reach> = {
+  'expense-detail-comments': async (page) => {
+    await openExpense(page, 'Groceries');
+    await page.getByRole('textbox', { name: 'Add a comment' }).waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  },
+  'expenses-comments': async (page) => {
+    await tab(page, 'Expenses');
+  },
+  'activity-comments': async (page) => {
+    await tab(page, 'Activity');
+  },
+};
+
+/** The fixture's Groceries and its comments, one from each phone. `other` belongs to Ben. */
+async function startComments(device: Device, other: Device, watch: Watch): Promise<void> {
+  const { secondPhone: them, you } = FIXTURE.group;
+  const link = await createGroup(
+    device,
+    { group: FIXTURE.group.name, you, others: FIXTURE.group.others },
+    watch,
+  );
+  await openTab(device.page, 'Expenses');
+  for (const expense of FIXTURE.expenses) await addExpense(device.page, expense);
+  await expect(pill(device.page)).toHaveText('Synced');
+  await joinAs(other, link, them);
+  const say = async (page: Page, text: string) => {
+    await openExpense(page, 'Groceries');
+    await page.getByRole('textbox', { name: 'Add a comment' }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByText(text).waitFor();
+    await leaveSheet(page);
+    await expect(pill(page)).toHaveText('Synced');
+  };
+  await say(other.page, FIXTURE.comments[them] ?? '');
+  await syncByReload(device.page);
+  await say(device.page, FIXTURE.comments[you] ?? '');
+}
+
 /** A phone that restored the backup with the bill PDF, as Ana. */
 const RESTORED: Record<string, Reach> = {
   'expense-detail-files': async (page) => {
@@ -2357,6 +2399,7 @@ function reachable(id: string): boolean {
     STRESS,
     BIG_GROUP,
     RESTORED,
+    COMMENTS,
     RESTORE_INTO,
     OPEN_RECEIPT,
     PIN_PHONE,
@@ -2556,6 +2599,12 @@ for (let part = 1; part <= PARTS; part++)
       ['M', BIG_GROUP, bigGroup, false],
       ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick), false],
       ['P', RESTORED, restoreWithBill, false],
+      [
+        'T',
+        COMMENTS,
+        async (device: Device) => startComments(device, await newDevice('U'), watch),
+        false,
+      ],
       ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch), false],
       ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group), false],
       ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],

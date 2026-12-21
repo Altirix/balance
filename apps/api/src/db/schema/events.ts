@@ -51,7 +51,7 @@ export const events = pgTable(
     check('events_schema_version_positive', sql`${t.schemaVersion} >= 1`),
     check(
       'events_entity_type_known',
-      sql`${t.entityType} in ('group', 'member', 'expense', 'settlement', 'preset', 'recurring', 'category', 'attachment', 'batch', 'budget')`,
+      sql`${t.entityType} in ('group', 'member', 'expense', 'settlement', 'preset', 'recurring', 'category', 'attachment', 'batch', 'budget', 'comment')`,
     ),
     check(
       'events_author',

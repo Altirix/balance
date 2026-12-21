@@ -169,17 +169,21 @@ export function label(max: number) {
 }
 
 /**
- * Free text note of up to 2000 characters (F6, F8). Line feeds are allowed. Null when empty.
- * Normalised to NFC and trimmed; control, format, and invisible characters are refused.
+ * Free text of up to 2000 characters (F6, F8). Line feeds are allowed. Normalised to NFC and
+ * trimmed; control, format, and invisible characters are refused.
  */
-export const Note = z.nullable(
-  z.string().check(
-    z.maxLength(MAX_NOTE_LENGTH, { abort: true }),
-    z.refine(isWellFormedText, { message: 'Malformed text', abort: true }),
-    z.overwrite(normalizeNote),
-    z.refine((t) => !hasForbiddenChars(t, true), 'Control or invisible characters'),
-  ),
+const FreeText = z.string().check(
+  z.maxLength(MAX_NOTE_LENGTH, { abort: true }),
+  z.refine(isWellFormedText, { message: 'Malformed text', abort: true }),
+  z.overwrite(normalizeNote),
+  z.refine((t) => !hasForbiddenChars(t, true), 'Control or invisible characters'),
 );
+
+/** Free text note. Null when empty. */
+export const Note = z.nullable(FreeText);
+
+/** Text of a comment: a note that is never empty. */
+export const CommentText = FreeText.check(z.minLength(1));
 
 /** Lower-case hex SHA-256 digest. */
 export const Sha256Hex = z

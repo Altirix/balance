@@ -1,3 +1,4 @@
+import { commentCounts } from './comments';
 import { type Day, groupByDay } from '../day-list';
 import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import {
@@ -60,6 +61,8 @@ export interface ExpenseRow {
   refunded: 'full' | 'partial' | null;
   /** Receipt lines of an item split (gap 65): all, those you are on, those nobody is on. */
   items: { total: number; mine: number; unassigned: number } | null;
+  /** How many comments it has. */
+  comments: number;
 }
 
 /** Lines of an item split: a line you share counts as yours (gap 65). Null for other splits. */
@@ -124,7 +127,12 @@ export function touchedNames(state: ProjectionState, record: ExpenseRecord): str
     .map((id) => memberName(state, id));
 }
 
-function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string): ExpenseRow {
+function toRow(
+  state: ProjectionState,
+  record: ExpenseRecord,
+  memberId: string,
+  comments: number,
+): ExpenseRow {
   const { data } = record;
   const mine = data.shares.find((s) => s.member_id === memberId);
   const baseCurrency = state.group?.data.base_currency ?? data.currency;
@@ -152,6 +160,7 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     openReceipt: isOpenReceipt(data.split),
     refunded: refundedKind(state, record.id),
     items: itemCounts(data.split, memberId),
+    comments,
   };
 }
 
@@ -170,10 +179,11 @@ export function newestFirst(a: ExpenseRecord, b: ExpenseRecord): number {
 
 /** Expenses that are not deleted, newest date first. Same date: the later entry first. */
 export function listExpenseRows(state: ProjectionState, memberId: string): ExpenseRow[] {
+  const comments = commentCounts(state);
   return Object.values(state.expenses)
     .filter((e) => !e.deleted)
     .sort(newestFirst)
-    .map((e) => toRow(state, e, memberId));
+    .map((e) => toRow(state, e, memberId, comments.get(e.id) ?? 0));
 }
 
 export interface CategoryDisplay {
