@@ -126,7 +126,7 @@ Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`.
 
 ### `PlainRows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/members (2), screens/pay, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/members (2), screens/pay, screens/push, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/push, screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 34 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -635,7 +635,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 14 files: components (4), screens/activity, screens/categories (5), screens/expenses, screens/recurring, screens/search, screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 15 files: components (4), screens/activity, screens/balances, screens/categories (5), screens/expenses, screens/recurring, screens/search, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -1,15 +1,17 @@
 import { useId, type RefObject } from 'react';
 import type { PushKind } from '@balance/schema';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Rows } from '../../components/Card';
+import { PlainRows } from '../../components/Card';
 import { FieldError, Notice } from '../../components/Notice';
 import { SwitchRow } from '../../components/form/fields';
+import { BellIcon, ReceiptIcon, WalletIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { useTask } from '../../components/useTask';
 import { PUSH_KINDS, pushSupport, setPushKind, usePushKinds } from '../../features/push';
 import { t } from '../../i18n';
 
 const s = t.push;
+const ICONS = { expenses: ReceiptIcon, payments: WalletIcon, reminders: BellIcon };
 
 /** What this device is told about in the group (D61): a switch for each kind. */
 export function NotificationsSheet(props: {
@@ -42,19 +44,18 @@ export function NotificationsSheet(props: {
     >
       {support === 'ready' ? (
         <>
-          <div className="split-card">
-            <Rows>
-              {PUSH_KINDS.map((kind) => (
-                <SwitchRow
-                  key={kind}
-                  id={`${uid}-${kind}`}
-                  {...s.kinds[kind]}
-                  checked={kinds?.includes(kind) === true}
-                  onChange={(on) => change(kind, on)}
-                />
-              ))}
-            </Rows>
-          </div>
+          <PlainRows>
+            {PUSH_KINDS.map((kind) => (
+              <SwitchRow
+                key={kind}
+                id={`${uid}-${kind}`}
+                Icon={ICONS[kind]}
+                {...s.kinds[kind]}
+                checked={kinds?.includes(kind) === true}
+                onChange={(on) => change(kind, on)}
+              />
+            ))}
+          </PlainRows>
           <FieldError>{save.problem}</FieldError>
         </>
       ) : (

@@ -205,9 +205,19 @@
         "dark": "DesktopScanPanelDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Read a receipt" },
-        { "role": "button", "name": "Scan with camera" },
-        { "role": "heading", "name": "Recently" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Read a receipt"
+        },
+        {
+          "role": "button",
+          "name": "Scan with camera"
+        },
+        {
+          "role": "heading",
+          "name": "Recently"
+        }
       ]
     },
     {
@@ -358,7 +368,9 @@
         "light": "DesktopMoreLink",
         "dark": "DesktopMoreLinkDark"
       },
-      "mask": [".qr-code"],
+      "mask": [
+        ".qr-code"
+      ],
       "elements": [
         {
           "role": "heading",
@@ -368,6 +380,35 @@
         {
           "role": "img",
           "name": "QR code of the group link"
+        }
+      ]
+    },
+    {
+      "id": "more-notifications-desktop",
+      "route": "/more/notifications",
+      "state": "a desktop window: the More list 40%, Notifications 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreNotifications",
+        "dark": "DesktopMoreNotificationsDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Notifications",
+          "level": 1
+        },
+        {
+          "role": "switch",
+          "name": "New expenses"
+        },
+        {
+          "role": "switch",
+          "name": "Payments"
+        },
+        {
+          "role": "switch",
+          "name": "Reminders to pay"
         }
       ]
     },
@@ -1310,7 +1351,8 @@
       "id": "member",
       "route": "/group/member/:memberId",
       "boards": {
-        "light": "PersonSeveral"
+        "light": "PersonSeveral",
+        "dark": "PersonSeveralDark"
       },
       "elements": [
         {
@@ -1339,6 +1381,67 @@
         }
       ],
       "state": "two transfers with the member, one of them yours"
+    },
+    {
+      "id": "member-owes",
+      "route": "/group/member/:memberId",
+      "state": "a member who owes you: Remind",
+      "boards": {
+        "light": "PersonPaysYou",
+        "dark": "PersonPaysYouDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Dan"
+        },
+        {
+          "role": "button",
+          "name": "Remind Dan"
+        }
+      ]
+    },
+    {
+      "id": "member-remind",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who takes reminders",
+      "boards": {
+        "light": "PersonRemind",
+        "dark": "PersonRemindDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Remind Dan"
+        },
+        {
+          "role": "button",
+          "name": "Send notification"
+        },
+        {
+          "role": "button",
+          "name": "Share a message"
+        }
+      ]
+    },
+    {
+      "id": "member-remind-share",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who does not take reminders",
+      "boards": {
+        "light": "PersonRemindShare",
+        "dark": "PersonRemindShareDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Remind Dan"
+        },
+        {
+          "role": "button",
+          "name": "Share a message"
+        }
+      ]
     },
     {
       "id": "assign-items",
@@ -1399,8 +1502,14 @@
         "dark": "ExpensesWaitingDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Expenses" },
-        { "text": "Taxi home" },
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Expenses"
+        },
+        {
+          "text": "Taxi home"
+        },
         {
           "text": "1 not sent",
           "drift": "The app says \"Offline, 1 waiting\" in grey; the board (from HeaderNotices) says \"1 not sent\" in red. Wording not picked yet."
@@ -2147,14 +2256,38 @@
         "dark": "CreateGroupDark"
       },
       "elements": [
-        { "role": "heading", "name": "Details" },
-        { "role": "textbox", "name": "Group name" },
-        { "role": "combobox", "name": "Currency" },
-        { "role": "combobox", "name": "Time zone" },
-        { "role": "textbox", "name": "Your name" },
-        { "role": "heading", "name": "Members · 1 person" },
-        { "role": "button", "name": "Add a member" },
-        { "role": "button", "name": "Create group" }
+        {
+          "role": "heading",
+          "name": "Details"
+        },
+        {
+          "role": "textbox",
+          "name": "Group name"
+        },
+        {
+          "role": "combobox",
+          "name": "Currency"
+        },
+        {
+          "role": "combobox",
+          "name": "Time zone"
+        },
+        {
+          "role": "textbox",
+          "name": "Your name"
+        },
+        {
+          "role": "heading",
+          "name": "Members · 1 person"
+        },
+        {
+          "role": "button",
+          "name": "Add a member"
+        },
+        {
+          "role": "button",
+          "name": "Create group"
+        }
       ]
     },
     {
@@ -2326,13 +2459,34 @@
         "dark": "ScanItemsListDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Scanned receipt" },
-        { "role": "button", "name": "/^Add item/" },
-        { "role": "button", "name": "/^Add tax, tip or charge/" },
-        { "role": "button", "name": "Use these items" },
-        { "text": "/^Items £\\s25\\.76/" },
-        { "role": "button", "name": "/^Photos\\s*\\d/" },
-        { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Scanned receipt"
+        },
+        {
+          "role": "button",
+          "name": "/^Add item/"
+        },
+        {
+          "role": "button",
+          "name": "/^Add tax, tip or charge/"
+        },
+        {
+          "role": "button",
+          "name": "Use these items"
+        },
+        {
+          "text": "/^Items £\\s25\\.76/"
+        },
+        {
+          "role": "button",
+          "name": "/^Photos\\s*\\d/"
+        },
+        {
+          "text": "Delivery fee",
+          "drift": "Named fees come with the charge sheets (S3)."
+        }
       ]
     },
     {
@@ -2344,9 +2498,18 @@
         "dark": "ScanItemsClearDark"
       },
       "elements": [
-        { "role": "alertdialog", "name": "Clear the scanned receipt?" },
-        { "role": "button", "name": "Yes, clear all" },
-        { "role": "button", "name": "Close, keep the items" }
+        {
+          "role": "alertdialog",
+          "name": "Clear the scanned receipt?"
+        },
+        {
+          "role": "button",
+          "name": "Yes, clear all"
+        },
+        {
+          "role": "button",
+          "name": "Close, keep the items"
+        }
       ]
     },
     {
@@ -2359,9 +2522,19 @@
         "dark": "ScanItemsDeskDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Scanned receipt" },
-        { "role": "button", "name": "Use these items" },
-        { "role": "group", "name": "All processed pictures joined in receipt order" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Scanned receipt"
+        },
+        {
+          "role": "button",
+          "name": "Use these items"
+        },
+        {
+          "role": "group",
+          "name": "All processed pictures joined in receipt order"
+        }
       ]
     },
     {
@@ -2374,9 +2547,18 @@
         "dark": "ScanItemsDeskItemDark"
       },
       "elements": [
-        { "role": "region", "name": "Item" },
-        { "role": "button", "name": "Delete item" },
-        { "role": "button", "name": "Next place" }
+        {
+          "role": "region",
+          "name": "Item"
+        },
+        {
+          "role": "button",
+          "name": "Delete item"
+        },
+        {
+          "role": "button",
+          "name": "Next place"
+        }
       ]
     },
     {
@@ -2388,10 +2570,23 @@
         "dark": "ScanItemsFormDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "tab", "name": "Items" },
-        { "role": "button", "name": "Open items" },
-        { "role": "button", "name": "Save expense" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "New expense"
+        },
+        {
+          "role": "tab",
+          "name": "Items"
+        },
+        {
+          "role": "button",
+          "name": "Open items"
+        },
+        {
+          "role": "button",
+          "name": "Save expense"
+        }
       ]
     },
     {
@@ -2403,8 +2598,15 @@
         "dark": "ScanItemsKeptDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "button", "name": "Open items" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "New expense"
+        },
+        {
+          "role": "button",
+          "name": "Open items"
+        }
       ]
     },
     {
@@ -2416,9 +2618,19 @@
         "dark": "ScanItemsAssignDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Assign items" },
-        { "role": "button", "name": "/^Croissant, .*Ana, Ben/" },
-        { "role": "button", "name": "Done" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Assign items"
+        },
+        {
+          "role": "button",
+          "name": "/^Croissant, .*Ana, Ben/"
+        },
+        {
+          "role": "button",
+          "name": "Done"
+        }
       ]
     },
     {
@@ -2431,10 +2643,23 @@
         "dark": "ScanItemsDeskFormDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "group", "name": "Choosing items for" },
-        { "role": "button", "name": "The scanned receipt, kept when you save" },
-        { "role": "button", "name": "Save expense" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "New expense"
+        },
+        {
+          "role": "group",
+          "name": "Choosing items for"
+        },
+        {
+          "role": "button",
+          "name": "The scanned receipt, kept when you save"
+        },
+        {
+          "role": "button",
+          "name": "Save expense"
+        }
       ]
     },
     {
@@ -2447,12 +2672,31 @@
         "dark": "ScanItemsDeskAssignDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "group", "name": "Choosing items for" },
-        { "role": "region", "name": "Item" },
-        { "role": "region", "name": "Who had it" },
-        { "role": "button", "name": "Save expense" },
-        { "role": "group", "name": "All processed pictures joined in receipt order" }
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "New expense"
+        },
+        {
+          "role": "group",
+          "name": "Choosing items for"
+        },
+        {
+          "role": "region",
+          "name": "Item"
+        },
+        {
+          "role": "region",
+          "name": "Who had it"
+        },
+        {
+          "role": "button",
+          "name": "Save expense"
+        },
+        {
+          "role": "group",
+          "name": "All processed pictures joined in receipt order"
+        }
       ]
     },
     {
@@ -2464,9 +2708,18 @@
         "dark": "ScanItemsWhoDark"
       },
       "elements": [
-        { "role": "region", "name": "Who had it" },
-        { "role": "button", "name": "One more for Ben" },
-        { "role": "button", "name": "Add a person" }
+        {
+          "role": "region",
+          "name": "Who had it"
+        },
+        {
+          "role": "button",
+          "name": "One more for Ben"
+        },
+        {
+          "role": "button",
+          "name": "Add a person"
+        }
       ]
     },
     {
@@ -2478,8 +2731,14 @@
         "dark": "ScanItemsWhoAddDark"
       },
       "elements": [
-        { "role": "group", "name": "Add a person" },
-        { "role": "button", "name": "Add Ben to this item" }
+        {
+          "role": "group",
+          "name": "Add a person"
+        },
+        {
+          "role": "button",
+          "name": "Add Ben to this item"
+        }
       ]
     },
     {
@@ -2491,8 +2750,14 @@
         "dark": "ScanItemsPresetDark"
       },
       "elements": [
-        { "role": "button", "name": "/^Preset: /" },
-        { "role": "button", "name": "One more for Ana" }
+        {
+          "role": "button",
+          "name": "/^Preset: /"
+        },
+        {
+          "role": "button",
+          "name": "One more for Ana"
+        }
       ]
     },
     {
@@ -2503,7 +2768,12 @@
         "light": "ScanItemsBigAdd",
         "dark": "ScanItemsBigAddDark"
       },
-      "elements": [{ "role": "button", "name": "/^All \\d+ members/" }]
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^All \\d+ members/"
+        }
+      ]
     },
     {
       "id": "scan-who-big-sheet",
@@ -2514,8 +2784,14 @@
         "dark": "ScanItemsBigSheetDark"
       },
       "elements": [
-        { "role": "dialog", "name": "Who had it" },
-        { "role": "checkbox", "name": "/^Everyone not on this item/" }
+        {
+          "role": "dialog",
+          "name": "Who had it"
+        },
+        {
+          "role": "checkbox",
+          "name": "/^Everyone not on this item/"
+        }
       ]
     },
     {
@@ -2686,7 +2962,9 @@
         "dark": "DeletedItemDark"
       },
       "elements": [
-        { "text": "Deleted, read only." },
+        {
+          "text": "Deleted, read only."
+        },
         {
           "role": "button",
           "name": "/Restore/"
@@ -2702,7 +2980,11 @@
         "light": "DesktopActivityDeleted",
         "dark": "DesktopActivityDeletedDark"
       },
-      "mask": [".activity-row__meta", ".day-head", ".deleted-item__by"],
+      "mask": [
+        ".activity-row__meta",
+        ".day-head",
+        ".deleted-item__by"
+      ],
       "elements": [
         {
           "text": "Deleted, read only."
@@ -3117,8 +3399,12 @@
         "dark": "RecurringBillsDark"
       },
       "elements": [
-        { "text": "/\\d+ runs since /" },
-        { "text": "/amount varies/" }
+        {
+          "text": "/\\d+ runs since /"
+        },
+        {
+          "text": "/amount varies/"
+        }
       ]
     },
     {
@@ -3130,8 +3416,14 @@
         "dark": "RecurringEditorStepsDark"
       },
       "elements": [
-        { "role": "tab", "name": "Steps" },
-        { "role": "button", "name": "Change the amount from a date" }
+        {
+          "role": "tab",
+          "name": "Steps"
+        },
+        {
+          "role": "button",
+          "name": "Change the amount from a date"
+        }
       ]
     },
     {
@@ -3143,8 +3435,13 @@
         "dark": "RecurringEditorVariesDark"
       },
       "elements": [
-        { "role": "tab", "name": "Last bills" },
-        { "text": "Average of the last 3 bills" }
+        {
+          "role": "tab",
+          "name": "Last bills"
+        },
+        {
+          "text": "Average of the last 3 bills"
+        }
       ]
     },
     {
@@ -3156,8 +3453,13 @@
         "dark": "RecurringEditorVariesSetDark"
       },
       "elements": [
-        { "role": "tab", "name": "Set amount" },
-        { "text": "The amount above, such as a Direct Debit" }
+        {
+          "role": "tab",
+          "name": "Set amount"
+        },
+        {
+          "text": "The amount above, such as a Direct Debit"
+        }
       ]
     },
     {
@@ -3169,7 +3471,10 @@
         "dark": "ExpensesEstimateDark"
       },
       "elements": [
-        { "role": "link", "name": "/^Energy, .*Estimate/" }
+        {
+          "role": "link",
+          "name": "/^Energy, .*Estimate/"
+        }
       ]
     },
     {
@@ -3181,8 +3486,13 @@
         "dark": "ExpenseDetailEstimateDark"
       },
       "elements": [
-        { "role": "link", "name": "Put in the real bill" },
-        { "text": "/^Estimate: /" }
+        {
+          "role": "link",
+          "name": "Put in the real bill"
+        },
+        {
+          "text": "/^Estimate: /"
+        }
       ]
     },
     {
@@ -3213,6 +3523,33 @@
       ]
     },
     {
+      "id": "settings-notifications",
+      "route": "/more",
+      "state": "the Notifications row on More: what this phone is told about, reminders on",
+      "boards": {
+        "light": "SettingsNotifications",
+        "dark": "SettingsNotificationsDark"
+      },
+      "elements": [
+        {
+          "role": "dialog",
+          "name": "Notifications"
+        },
+        {
+          "role": "switch",
+          "name": "New expenses"
+        },
+        {
+          "role": "switch",
+          "name": "Payments"
+        },
+        {
+          "role": "switch",
+          "name": "Reminders to pay"
+        }
+      ]
+    },
+    {
       "id": "settings-link",
       "route": "/more",
       "state": "the Group link row on More: the link as a QR code to scan and a pill to copy",
@@ -3220,7 +3557,9 @@
         "light": "SettingsLink",
         "dark": "SettingsLinkDark"
       },
-      "mask": [".qr-code"],
+      "mask": [
+        ".qr-code"
+      ],
       "elements": [
         {
           "role": "dialog",
@@ -3503,7 +3842,9 @@
         "light": "AccountShowCode",
         "dark": "AccountShowCodeDark"
       },
-      "mask": [".qr-code"],
+      "mask": [
+        ".qr-code"
+      ],
       "elements": [
         {
           "role": "heading",
@@ -3588,7 +3929,9 @@
         "light": "AccountDeviceCode",
         "dark": "AccountDeviceCodeDark"
       },
-      "mask": [".qr-code"],
+      "mask": [
+        ".qr-code"
+      ],
       "elements": [
         {
           "role": "heading",
@@ -3666,10 +4009,22 @@
         "dark": "AccountSsoSignedOutDark"
       },
       "elements": [
-        { "role": "heading", "name": "Use Kanidm" },
-        { "role": "button", "name": "Continue with Kanidm" },
-        { "role": "heading", "name": "No Kanidm? Lock your member" },
-        { "role": "button", "name": "Create account with a passkey" }
+        {
+          "role": "heading",
+          "name": "Use Kanidm"
+        },
+        {
+          "role": "button",
+          "name": "Continue with Kanidm"
+        },
+        {
+          "role": "heading",
+          "name": "No Kanidm? Lock your member"
+        },
+        {
+          "role": "button",
+          "name": "Create account with a passkey"
+        }
       ],
       "state": "signed out, Kanidm SSO and app passkeys (D57)"
     },
@@ -3681,8 +4036,13 @@
         "dark": "AccountSsoRefusedDark"
       },
       "elements": [
-        { "text": "/^Kanidm did not sign you in/" },
-        { "role": "button", "name": "Continue with Kanidm" }
+        {
+          "text": "/^Kanidm did not sign you in/"
+        },
+        {
+          "role": "button",
+          "name": "Continue with Kanidm"
+        }
       ],
       "state": "back from Kanidm, not allowed (D57)"
     },
@@ -3694,10 +4054,22 @@
         "dark": "AccountSsoSignedInDark"
       },
       "elements": [
-        { "role": "heading", "name": "Single sign-on" },
-        { "role": "button", "name": "Unlink Kanidm" },
-        { "role": "heading", "name": "Use Kanidm only" },
-        { "role": "button", "name": "Move to Kanidm only" }
+        {
+          "role": "heading",
+          "name": "Single sign-on"
+        },
+        {
+          "role": "button",
+          "name": "Unlink Kanidm"
+        },
+        {
+          "role": "heading",
+          "name": "Use Kanidm only"
+        },
+        {
+          "role": "button",
+          "name": "Move to Kanidm only"
+        }
       ],
       "state": "signed in, two passkeys, Kanidm linked (D57)"
     },
@@ -3709,8 +4081,13 @@
         "dark": "AccountSsoMoveDark"
       },
       "elements": [
-        { "role": "button", "name": "Remove them" },
-        { "text": "2 passkeys and your recovery code" }
+        {
+          "role": "button",
+          "name": "Remove them"
+        },
+        {
+          "text": "2 passkeys and your recovery code"
+        }
       ],
       "state": "move to Kanidm only, confirm (D57)"
     },
@@ -3722,8 +4099,14 @@
         "dark": "AccountSsoUnlinkedDark"
       },
       "elements": [
-        { "role": "heading", "name": "Single sign-on" },
-        { "role": "button", "name": "Link Kanidm" }
+        {
+          "role": "heading",
+          "name": "Single sign-on"
+        },
+        {
+          "role": "button",
+          "name": "Link Kanidm"
+        }
       ],
       "state": "signed in, Kanidm not linked (D57)"
     },
@@ -3735,9 +4118,18 @@
         "dark": "AccountSsoOnlySignedOutDark"
       },
       "elements": [
-        { "role": "button", "name": "Continue with Kanidm" },
-        { "role": "heading", "name": "Account made before Kanidm?" },
-        { "role": "button", "name": "/^Sign in with a passkey/" }
+        {
+          "role": "button",
+          "name": "Continue with Kanidm"
+        },
+        {
+          "role": "heading",
+          "name": "Account made before Kanidm?"
+        },
+        {
+          "role": "button",
+          "name": "/^Sign in with a passkey/"
+        }
       ],
       "state": "signed out, SSO_ONLY (D57)"
     },
@@ -3749,8 +4141,14 @@
         "dark": "AccountSsoOnlySignedInDark"
       },
       "elements": [
-        { "role": "heading", "name": "Single sign-on" },
-        { "role": "heading", "name": "This account" }
+        {
+          "role": "heading",
+          "name": "Single sign-on"
+        },
+        {
+          "role": "heading",
+          "name": "This account"
+        }
       ],
       "state": "signed in, SSO_ONLY, Kanidm only (D57)"
     },
@@ -3762,14 +4160,21 @@
         "dark": "AccountSsoLinkOnlyDark"
       },
       "elements": [
-        { "text": "/now signs in with Kanidm only/" },
-        { "role": "button", "name": "Link Kanidm" }
+        {
+          "text": "/now signs in with Kanidm only/"
+        },
+        {
+          "role": "button",
+          "name": "Link Kanidm"
+        }
       ],
       "state": "SSO_ONLY, account made before SSO (D57)"
     }
   ],
   "gaps": [
-    { "route": "/more/notifications", "ask": "Notifications: the sheet on a phone, the panel beside More on a desktop" },
-    { "route": "/open/:groupId", "ask": "None: a tapped notification passes through it to the screen it is about" }
+    {
+      "route": "/open/:groupId",
+      "ask": "None: a tapped notification passes through it to the screen it is about"
+    }
   ]
 }

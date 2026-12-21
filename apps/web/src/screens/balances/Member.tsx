@@ -4,6 +4,8 @@ import { partOnUse } from '../../app/lazy';
 import { Link, useLocation, useParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card, List } from '../../components/Card';
+import { categoryVisual } from '../../components/category-visual';
+import { CategoryTile } from '../../components/CategoryTile';
 import { BellIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
@@ -21,6 +23,7 @@ import type { RemindSheet as RemindSheetPart } from '../push/RemindSheet';
 import { useRecord } from '../RecordPage';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/reach-row.css';
+import '../../styles/expenses.css';
 import '../../styles/balances.css';
 
 const m = t.member;
@@ -252,14 +255,15 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
             {shared.map(({ record: { id, data }, payerId, between }) => (
               <li key={id}>
                 <Link
-                  className="reach-row shared-row"
+                  className="reach-row expense-row shared-row"
                   to={`/expenses/${id}`}
                   state={origin}
                   data-direction={between > 0 ? 'owed' : 'owes'}
                 >
-                  <span className="shared-row__main">
-                    <span className="shared-row__title">{data.title}</span>
-                    <span className="text-meta">
+                  <CategoryTile visual={categoryVisual(g.state, data.category_id)} />
+                  <span className="expense-row__main">
+                    <span className="expense-row__title">{data.title}</span>
+                    <span className="text-meta expense-row__meta">
                       {m.paidLine(
                         payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
                         formatAmount(data.amount, data.currency),
@@ -267,7 +271,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
                       )}
                     </span>
                   </span>
-                  <span className="shared-row__amount">
+                  <span className="text-amount expense-row__money shared-row__amount">
                     {formatSigned(between, g.view.currency)}
                   </span>
                 </Link>

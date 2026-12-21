@@ -1,36 +1,20 @@
-import { addExpense, openMember, openTab, pill, startFlat, syncByReload } from '../support/app.ts';
-import { expect, test, type Device } from '../support/fixtures.ts';
-
-/**
- * The headless browser has no push service: it hands out a subscription as a real one looks. The
- * message itself is tested in apps/worker/test/push.test.ts.
- */
-async function withPushService({ context, page }: Device): Promise<void> {
-  await context.grantPermissions(['notifications']);
-  await page.addInitScript(() => {
-    const subscription = {
-      endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
-      options: {},
-      toJSON() {
-        const keys = { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) };
-        return { endpoint: this.endpoint, keys };
-      },
-      unsubscribe: async () => true,
-    };
-    Object.assign(PushManager.prototype, {
-      getSubscription: async () => null,
-      subscribe: async () => subscription,
-    });
-  });
-  await page.reload();
-}
+import {
+  addExpense,
+  openMember,
+  openTab,
+  pill,
+  startFlat,
+  syncByReload,
+  withPushService,
+} from '../support/app.ts';
+import { expect, test } from '../support/fixtures.ts';
 
 test('Ben turns on reminders, and Ana reminds him to pay once a day', async ({
   newDevice,
   watch,
 }) => {
   const { a, b } = await startFlat(newDevice, watch);
-  await withPushService(b);
+  await withPushService(b.page);
   await openTab(a.page, 'Expenses');
   await addExpense(a.page, { title: 'Groceries', amount: '48.00', paidBy: 'Ana' });
   await expect(pill(a.page)).toHaveText('Synced');
