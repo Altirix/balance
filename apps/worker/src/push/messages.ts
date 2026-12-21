@@ -1,6 +1,8 @@
 import {
   computeBalances,
+  countedState,
   formatAmount,
+  localDate,
   ownEntry,
   simplifyDebts,
   type ProjectionState,
@@ -107,17 +109,20 @@ export function newsFor(
   return { ...head(state), ...(lines.length === 1 ? first : several) };
 }
 
-/** "Ana asks for £16.00", or null when the reader no longer owes the one who asked. */
+/** "Ana asks for £16.00", or null when the reader owes the one who asked nothing today. */
 export function reminderFor(
   state: ProjectionState,
   reader: Reader,
   from: string,
 ): PushMessage | null {
-  const debt = simplifyDebts(computeBalances(state)).find(
+  const group = state.group?.data;
+  if (group === undefined) return null;
+  const counted = countedState(state, localDate(group.time_zone, Date.now()));
+  const debt = simplifyDebts(computeBalances(counted)).find(
     (x) => x.from === reader.memberId && x.to === from,
   );
   if (debt === undefined) return null;
-  const amount = formatAmount(debt.amount, state.group?.data.base_currency ?? '');
+  const amount = formatAmount(debt.amount, group.base_currency);
   return {
     ...head(state),
     body: `${nameOf(state, from)} asks you to pay ${amount}.`,

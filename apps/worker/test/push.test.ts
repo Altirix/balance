@@ -48,7 +48,12 @@ async function subscribe(memberId: string, name: string, kinds: PushKind[]): Pro
 }
 
 /** Ana pays €48.00 for all three, €16.00 each. */
-async function addExpense(author = g.ana, title = 'Groceries', shares = [g.ana, g.ben, g.cleo]) {
+async function addExpense(
+  author = g.ana,
+  title = 'Groceries',
+  shares = [g.ana, g.ben, g.cleo],
+  date = '2026-12-01',
+) {
   const id = newId();
   const amount = 1600 * shares.length;
   const event = memberEvent(
@@ -58,7 +63,7 @@ async function addExpense(author = g.ana, title = 'Groceries', shares = [g.ana, 
     {
       title,
       note: null,
-      expense_date: '2026-12-01',
+      expense_date: date,
       category_id: newId(),
       currency: 'EUR',
       amount,
@@ -214,6 +219,17 @@ describe('reminders to pay', () => {
         open: `/group/member/${g.ana}`,
       },
     ]);
+  });
+
+  it('leaves out an expense dated in the future', async () => {
+    await addExpense();
+    await addExpense(g.ana, 'Rent', [g.ana, g.ben], '2099-01-01');
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await ask();
+
+    await run();
+
+    expect(sent.map((s) => s.message.body)).toEqual(['Ana asks you to pay €\u202f16.00.']);
   });
 
   it('sends nothing when nothing is owed', async () => {
