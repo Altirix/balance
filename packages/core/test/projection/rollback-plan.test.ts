@@ -207,6 +207,32 @@ describe('what cannot be rolled back', () => {
     expect(rollbackBlockReason(log.state, created)).toBeNull();
   });
 
+  it('refuses a category version with a parent once the category has sub-categories (I27)', () => {
+    // Arrange: Pets was once under Home, then moved to the top and given a sub-category.
+    const { log } = flatGroup();
+    const [home, pets, cats] = [31, 32, 33].map((n) => uid(KIND.entity, n)) as [
+      string,
+      string,
+      string,
+    ];
+    log.add(home, body('category.created', { name: 'Home', icon: 'tag' }));
+    const underHome = log.add(
+      pets,
+      body('category.created', { name: 'Pets', icon: 'paw', parent_id: home }),
+    );
+    log.add(pets, body('category.updated', { name: 'Pets', icon: 'paw' }));
+    log.add(cats, body('category.created', { name: 'Cats', icon: 'paw', parent_id: pets }));
+
+    // Act
+    const reason = rollbackBlockReason(log.state, underHome);
+
+    // Assert: blocked up front, so planRollback never reaches the fold's invariant check.
+    expect(reason).toBe('CATEGORY_RULES');
+    expect(thrownBy(() => planRollback(log.state, underHome), ProjectionError).code).toBe(
+      'ROLLBACK_TARGET_INVALID',
+    );
+  });
+
   it('is refused by the projection inside an import batch', () => {
     const { log, e, v1 } = editedExpense();
     const opts = { batchId: IDS.batch };
@@ -333,7 +359,9 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
         const target = { id: ev.id, entity_type: ev.entity_type, entity_id: id };
         const reason = rollbackBlockReason(log.state, target);
         // A blocked target has one of the known reasons.
-        expect([null, 'NO_CHANGE', 'NOT_ROLLBACKABLE', 'REFUND_RULES']).toContain(reason);
+        expect([null, 'NO_CHANGE', 'NOT_ROLLBACKABLE', 'REFUND_RULES', 'CATEGORY_RULES']).toContain(
+          reason,
+        );
         if (reason !== null) return;
         const before = computeBalances(log.state);
         const plan = planRollback(log.state, target);
