@@ -330,12 +330,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A wide window (board DesktopActivity): the picked row is tinted, and its changes are the rows of
-   the "What changed" card in the side column. */
-.app-shell--wide .activity-row[data-open='true'] {
-  background: var(--color-sunken);
-}
-
 /* The "What changed" card floats with the window under the header while the list beside it
    scrolls (as the desktop side panel), and scrolls itself when it is taller than the window. */
 .app-side:has(> .activity-card) {
