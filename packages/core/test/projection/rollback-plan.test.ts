@@ -233,6 +233,24 @@ describe('what cannot be rolled back', () => {
     );
   });
 
+  it('allows a category version with a parent while the category has no sub-categories', () => {
+    // Arrange: Pets was under Home, then moved to the top.
+    const { log } = flatGroup();
+    const [home, pets] = [31, 32].map((n) => uid(KIND.entity, n)) as [string, string];
+    log.add(home, body('category.created', { name: 'Home', icon: 'tag' }));
+    const underHome = log.add(
+      pets,
+      body('category.created', { name: 'Pets', icon: 'paw', parent_id: home }),
+    );
+    log.add(pets, body('category.updated', { name: 'Pets', icon: 'paw' }));
+
+    // Act
+    send(log, planRollback(log.state, underHome));
+
+    // Assert
+    expect(log.state.categories[pets]?.data.parent_id).toBe(home);
+  });
+
   it('is refused by the projection inside an import batch', () => {
     const { log, e, v1 } = editedExpense();
     const opts = { batchId: IDS.batch };

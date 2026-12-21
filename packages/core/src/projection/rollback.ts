@@ -146,10 +146,8 @@ function locate(
   ) {
     return { ok: false, reason: 'REFUND_RULES' };
   }
-  if (
-    type === 'category' &&
-    categoryParentProblem(state, target.entity_id, parentOf(revision.record)) !== null
-  ) {
+  // Only a category version names a parent.
+  if (categoryParentProblem(state, target.entity_id, parentOf(revision.record)) !== null) {
     return { ok: false, reason: 'CATEGORY_RULES' };
   }
   return { ok: true, type, record, revision };
