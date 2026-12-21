@@ -1022,7 +1022,7 @@ Route `/activity` · a desktop window: a deleted expense shown read-only in the 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 8%:<br><em>Activity's day list now shares the Expenses spacing between days (PR 359). The Activity boards are redrawn when its change card moves into the side panel.</em></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%</td></tr>
 </table>
 

@@ -437,7 +437,7 @@ export function activityEntry(page: Page, sentence: string | RegExp): Locator {
   const whole = typeof sentence === 'string' ? new RegExp(`^${escapeRegExp(sentence)}$`) : sentence;
   return page
     .getByRole('list', { name: 'Activity, newest first' })
-    .locator('li.activity-row')
+    .locator('.activity-row')
     .filter({ has: page.locator('.activity-row__sentence').filter({ hasText: whole }) });
 }
 

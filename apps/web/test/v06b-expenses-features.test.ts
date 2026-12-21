@@ -29,7 +29,7 @@ import {
   typeTaxRate,
   withoutEmptyExtras,
 } from '../src/features/expenses/split';
-import { listAsk } from '../src/features/expenses/list';
+import { listAsk } from '../src/features/day-list';
 import { membersMatching } from '../src/components/form/AddToSplitSheet';
 import { saveFailureOf } from '../src/features/expenses/form';
 import { StorageFullError } from '../src/db/store';

@@ -1031,9 +1031,9 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 <a id="part-day-list"></a>
 
-Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.
+Dated lists (Expenses, Activity), one DayList with each screen's rows: the day in accent mono caps, rules between the rows of a day, "Show more" under the list, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.
 
-Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day-gap`.
+Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day-gap`, `.day-list__rows`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/day-list.light.webp" width="300" alt="Day head and day gap, light"></td><td><img src="parts/day-list.dark.webp" width="300" alt="Day head and day gap, dark"></td></tr></table>
@@ -1042,9 +1042,26 @@ Canvas board: **PartDayList** (page "Shared parts"). Classes: `.day-head`, `.day
 | --- | --- |
 | Day head | font-size 12px · letter-spacing normal · color rgb(107, 90, 158) |
 
+### `DayList`
+
+[components/DayList.tsx](../../apps/web/src/components/DayList.tsx). 2 files: screens/activity, screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` | What the list is to a screen reader ("Activity, newest first"). |
+| `idBase` | `string` | Starts the day heads' ids, so each day's rows are named by its head. |
+| `days` | `readonly D[]` |  |
+| `dayKey` | `(day: D) => string` |  |
+| `head` | `(day: D) => ReactNode` | What the day head says (the day, and on Expenses its total). |
+| `rowKey` | `(row: D['rows'][number]) => string` |  |
+| `row` | `(row: D['rows'][number]) => ReactNode` |  |
+| `openKey?` | `string \| null` | The row open beside the list: it is brought into view. |
+| `gaps` | `boolean` | Shows the ··· marker above a day with empty days before it (off while a search or filter skips days on purpose). |
+| `more` | `{ text: string; onMore: () => void; ref: Ref<HTMLButtonElement> } \| null` | The "Show more" button, while rows are left to show; `ref` loads them as it nears view. |
+
 ### `DayGap`
 
-[components/DayGap.tsx](../../apps/web/src/components/DayGap.tsx). 2 files: screens/activity, screens/expenses.
+[components/DayGap.tsx](../../apps/web/src/components/DayGap.tsx). 1 files: components.
 
 ## Search bar
 

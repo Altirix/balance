@@ -1,12 +1,9 @@
-import { daysBetween } from '../group/format';
+import { daysBetween } from '../../group/format';
 
 /*
  * A long list of dated rows, newest first (Expenses, Activity): drawn a page at a time and
  * grouped by day, with the ··· marker above a day when days with no rows lie before the newer one.
  */
-
-/** Rows a long list draws first, and how many more each "Show more" adds. */
-export const PAGE_SIZE = 50;
 
 export interface Day<R> {
   /** `YYYY-MM-DD`, or '' for rows with no valid date. */
@@ -32,3 +29,5 @@ export function groupByDay<R>(rows: readonly R[], dateOf: (row: R) => string): D
   }
   return days;
 }
+
+export { listAsk, listOnScreen, PAGE_SIZE, useListModel } from './list-model';

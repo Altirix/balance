@@ -415,7 +415,7 @@
         "dark": "DesktopActivityDark"
       },
       "mask": [
-        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [
@@ -1756,7 +1756,7 @@
         "dark": "ActivityDark"
       },
       "mask": [
-        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [
@@ -1805,7 +1805,7 @@
         "dark": "ActivityUndoDark"
       },
       "mask": [
-        ".activity-day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [

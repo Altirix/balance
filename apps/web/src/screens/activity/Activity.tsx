@@ -1,8 +1,9 @@
 import '../../styles/activity.css';
 import '../../styles/expenses.css';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { useNavigationType } from '../../app/router';
 import { swapContent, swapSide } from '../../app/screen-move';
-import { DayGap } from '../../components/DayGap';
+import { DayList } from '../../components/DayList';
 import { EmptyState } from '../../components/EmptyState';
 import { Notice } from '../../components/Notice';
 import { ActivityIcon } from '../../components/icons';
@@ -25,7 +26,7 @@ import {
   type Undoer,
 } from '../../features/activity';
 import type { PreparedBatchRollback } from '../../features/activity/rollback';
-import { PAGE_SIZE } from '../../features/day-list';
+import { PAGE_SIZE, useListModel } from '../../features/day-list';
 import { useWide } from '../../features/layout/wide';
 import { t } from '../../i18n';
 import { ActivityRow } from './ActivityRow';
@@ -51,12 +52,19 @@ export function Activity() {
   const [ownDeviceId, setOwnDeviceId] = useState<string | null>(null);
   useEffect(() => readOwnDeviceId(setOwnDeviceId), []);
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [search, setSearch] = useState('');
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const [undo, setUndo] = useState<UndoStep | null>(null);
+  const list = useListModel({
+    key: `${who?.groupId ?? ''}/activity`,
+    rowsFor: (words) => (model === undefined ? [] : entriesIn(model, filter, words)),
+    idOf: (entry) => entry.key,
+    comingBack: useNavigationType() === 'POP',
+    askedQuery: null,
+    openId: null,
+    shown: model !== undefined,
+  });
+  const { query: search, filtered, limit } = list;
   // More entries load as the feed's end nears the screen.
-  const { more, ref } = useMoreOnScroll<HTMLButtonElement>(setLimit, PAGE_SIZE, limit);
-  const filtered = model === undefined ? [] : entriesIn(model, filter, search);
+  const { more, ref } = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
   const shown = filtered.slice(0, limit);
   const pickOf = usePick(shown);
   const days = model === undefined ? [] : groupByDay(shown, model.timeZone);
@@ -72,16 +80,13 @@ export function Activity() {
   );
   const close = () => setUndo(null);
   return (
-    <section aria-labelledby="screen-title" className="activity">
+    <section aria-labelledby="screen-title" className="activity" aria-busy={list.busy}>
       <PageHeader title={t.common.activity} tabBack />
       <SearchBar
         label={a.search}
         placeholder={a.search}
-        value={search}
-        onChange={(words) => {
-          setSearch(words);
-          setLimit(PAGE_SIZE);
-        }}
+        value={list.typed}
+        onChange={list.setTyped}
       >
         {/* A pick fades the list over to the new one. */}
         <Segments
@@ -94,7 +99,7 @@ export function Activity() {
           onChange={(key) =>
             swapContent(() => {
               setFilter(key);
-              setLimit(PAGE_SIZE);
+              list.setLimit(PAGE_SIZE);
             })
           }
         />
@@ -107,45 +112,32 @@ export function Activity() {
       {model === undefined || rowsOf === undefined ? null : filtered.length === 0 ? (
         <EmptyState icon={<ActivityIcon className="icon" />} title={emptyTitle(filter, search)} />
       ) : (
-        <ul aria-label={a.listLabel}>
-          {days.map((day, i) => (
-            <li className="activity-day" key={day.key}>
-              {/* A filter or a search skips days on purpose: the gap marker would be noise. */}
-              {filter === 'all' && search.trim() === '' && day.gapBefore ? <DayGap /> : null}
-              <h2
-                className="text-meta text-caps day-head day-head--sticky"
-                id={`activity-day-${i}`}
-              >
-                {day.label}
-              </h2>
-              <ul aria-labelledby={`activity-day-${i}`}>
-                {day.rows.map((entry) => (
-                  <ActivityRow
-                    key={entry.key}
-                    entry={entry}
-                    avatar={rowsOf.avatarOf(entry)}
-                    timeZone={model.timeZone}
-                    ownDeviceId={ownDeviceId}
-                    onUndo={who === null ? undefined : rowsOf.startUndo}
-                    pick={pickOf(entry.key)}
-                  />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+        <DayList
+          label={a.listLabel}
+          idBase="activity-day"
+          days={days}
+          dayKey={(day) => day.key}
+          head={(day) => day.label}
+          rowKey={(entry) => entry.key}
+          row={(entry) => (
+            <ActivityRow
+              entry={entry}
+              avatar={rowsOf.avatarOf(entry)}
+              timeZone={model.timeZone}
+              ownDeviceId={ownDeviceId}
+              onUndo={who === null ? undefined : rowsOf.startUndo}
+              pick={pickOf(entry.key)}
+            />
+          )}
+          // A filter or a search skips days on purpose: the gap marker would be noise.
+          gaps={filter === 'all' && search.trim() === ''}
+          more={
+            shown.length < filtered.length
+              ? { text: a.showMore(shown.length, filtered.length), onMore: more, ref }
+              : null
+          }
+        />
       )}
-      {shown.length < filtered.length ? (
-        <button
-          type="button"
-          className="activity-more"
-          aria-label={a.loadMoreLabel(shown.length, filtered.length)}
-          ref={ref}
-          onClick={more}
-        >
-          {a.loadMore}
-        </button>
-      ) : null}
       {who === null || undo === null || undo.kind === 'unavailable' ? null : (
         <OpenDialog step={undo} who={who} close={close} />
       )}

@@ -16,8 +16,7 @@ export const activity = {
   emptyFiltered: 'No activity for this filter.',
   search: 'Search activity',
   emptySearch: (words: string) => `No activity matches “${words}”.`,
-  loadMore: 'Load more',
-  loadMoreLabel: (shown: number, total: number) => `Load more (${shown} of ${total} shown)`,
+  showMore: (shown: number, total: number) => `Show more activity (${shown} of ${total})`,
   you: YOU,
   /** Short facts on a row, before the time. */
   meta: {
