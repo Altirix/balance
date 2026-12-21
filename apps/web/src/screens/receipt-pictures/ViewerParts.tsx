@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import { Magnifier } from '../../components/Magnifier';
 import { ReadLine, svgButton } from '../../components/ReadLine';
 import { Segments } from '../../components/Segments';
 import { useObjectUrl } from '../../components/useObjectUrl';
@@ -7,7 +6,6 @@ import { t } from '../../i18n';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
 import {
   JOINED_WIDTH,
-  ZOOM_STEP,
   boxRect,
   type JoinedStrip as JoinedStripView,
   type ViewBox,
@@ -186,29 +184,12 @@ export function ViewerPicture({
   onLine,
 }: ViewerPictureProps) {
   return (
-    <Magnifier
-      width={content.width}
-      height={content.height}
-      view={{ x: vb.x, y: vb.y, w: vb.w, h: vb.h }}
-      className="receipt-viewer__svg"
-      label={altText}
-      testId="receipt-viewer-svg"
-      lines={lineRects.map(({ rect }) => rect)}
-      overlay={
-        <>
-          {mode === 'original' && ready !== null ? (
-            <PaperOutline ready={ready} content={content} />
-          ) : null}
-          {lineRects.map(({ line, rect, coupon }) => (
-            <Fragment key={line.key}>
-              <LineRect line={line} box={rect} first onLine={onLine} />
-              {coupon === null ? null : (
-                <LineRect line={line} box={coupon} first={false} onLine={onLine} />
-              )}
-            </Fragment>
-          ))}
-        </>
-      }
+    <svg
+      viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+      preserveAspectRatio="xMidYMid meet"
+      role="group"
+      aria-label={altText}
+      data-testid="receipt-viewer-svg"
     >
       {mode === 'original' ? <FullImage url={originalUrl} content={content} /> : null}
       {mode === 'processed' ? <FullImage url={processedUrl} content={content} /> : null}
@@ -217,7 +198,18 @@ export function ViewerPicture({
             <JoinedStrip key={s.page} picture={s.picture} y={s.y} height={s.height} />
           ))
         : null}
-    </Magnifier>
+      {mode === 'original' && ready !== null ? (
+        <PaperOutline ready={ready} content={content} />
+      ) : null}
+      {lineRects.map(({ line, rect, coupon }) => (
+        <Fragment key={line.key}>
+          <LineRect line={line} box={rect} first onLine={onLine} />
+          {coupon === null ? null : (
+            <LineRect line={line} box={coupon} first={false} onLine={onLine} />
+          )}
+        </Fragment>
+      ))}
+    </svg>
   );
 }
 
@@ -246,63 +238,8 @@ export function ModeButtons({ mode, hasOriginal, hasJoined, sent, onMode }: Mode
       options={options}
       value={mode}
       name={(m) => names[m]}
-      className="receipt-viewer__modes"
       onChange={onMode}
     />
-  );
-}
-
-export function ZoomButtons({ zoom, fit }: { zoom: (factor: number) => void; fit: () => void }) {
-  return (
-    <div className="zoom-view__row">
-      <button
-        type="button"
-        className="button button--secondary"
-        onClick={() => zoom(1 / ZOOM_STEP)}
-      >
-        {v.zoomOut}
-      </button>
-      <button type="button" className="button button--secondary" onClick={fit}>
-        {v.zoomReset}
-      </button>
-      <button type="button" className="button button--secondary" onClick={() => zoom(ZOOM_STEP)}>
-        {v.zoomIn}
-      </button>
-    </div>
-  );
-}
-
-export function PhotoNav({
-  index,
-  total,
-  go,
-}: {
-  index: number;
-  total: number;
-  go: (next: number) => void;
-}) {
-  return (
-    <div className="zoom-view__row">
-      <button
-        type="button"
-        className="button button--secondary"
-        disabled={index === 0}
-        onClick={() => go(index - 1)}
-      >
-        {v.previous}
-      </button>
-      <p className="zoom-view__counter" aria-live="polite">
-        {v.counter(index + 1, total)}
-      </p>
-      <button
-        type="button"
-        className="button button--secondary"
-        disabled={index >= total - 1}
-        onClick={() => go(index + 1)}
-      >
-        {v.next}
-      </button>
-    </div>
   );
 }
 

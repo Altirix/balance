@@ -174,12 +174,12 @@ test('a server that reads one photo keeps the one photo path and its message', a
   await a.page.getByTestId('scan-file-input').setInputFiles(CAFE);
   await expectScanned(a.page);
   await expect(a.page.getByTestId('scan-server-photos')).toHaveCount(0);
-  // No Photos sheet on a one photo server: the Photos row shows the photo as it was sent.
+  // No photos to change on a one photo server: the Photos row shows the photo as it was sent,
+  // with no Retake, Remove or Add a photo.
   await photosRow(a.page).click();
-  await expect(
-    a.page.getByRole('dialog', { name: 'What will be sent to the server' }),
-  ).toBeVisible();
-  await expect(a.page.getByRole('dialog', { name: 'Photos' })).toHaveCount(0);
+  const sent = a.page.getByRole('dialog', { name: 'Photos' });
+  await expect(sent.getByRole('button', { name: 'Sent', exact: true })).toBeVisible();
+  await expect(sent.getByRole('button', { name: 'Add a photo' })).toHaveCount(0);
   await a.page.keyboard.press('Escape');
   expect(types).toHaveLength(1);
   expect(types[0]).toMatch(/^image\/(webp|jpeg|png)$/);

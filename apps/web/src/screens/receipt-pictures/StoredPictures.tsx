@@ -73,7 +73,8 @@ export function StoredReceiptViewer({
   tops: readonly number[];
   lines: readonly StoredLine[];
 }) {
-  const [open, setOpen] = useState(false);
+  // The picture open in the sheet; null while it is closed.
+  const [at, setAt] = useState<number | null>(null);
   const ready = pictures.some((p) => p !== null && p !== 'loading');
   if (!ready) return null;
   const photos: ViewerPhoto[] = pictures.map((p, i) => ({
@@ -98,20 +99,22 @@ export function StoredReceiptViewer({
         type="button"
         className="button button--secondary receipt-viewer-open"
         data-testid="receipt-pictures-open"
-        onClick={() => setOpen(true)}
+        onClick={() => setAt(0)}
       >
         {t.pictures.detail.view}
       </button>
-      {open ? (
+      {at === null ? null : (
         <ReceiptViewer
           photos={photos}
           placements={placements}
           lines={viewerLines}
           kind="stored"
           initialMode="joined"
-          onClose={() => setOpen(false)}
+          index={at}
+          onIndex={setAt}
+          onClose={() => setAt(null)}
         />
-      ) : null}
+      )}
     </>
   );
 }

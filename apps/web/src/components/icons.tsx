@@ -235,5 +235,3 @@ export const LockIcon = lineIcon(
 export const SignOutIcon = lineIcon(
   'm16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
 );
-
-export const ExpandIcon = lineIcon('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7');
