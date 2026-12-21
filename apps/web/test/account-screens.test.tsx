@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRecoveryCode } from '@balance/schema';
 import { getDb } from '../src/db/store';
-import { keepClaim, pendingApprove, pendingPair } from '../src/features/account/pending';
+import { keepClaim, pendingApprove } from '../src/features/account/pending';
 import { codeLink } from '../src/features/account/account';
 import { keepSession, loadAccountSession, signedIn } from '../src/features/account/session';
 import { en } from '../src/i18n/en';
@@ -91,15 +91,6 @@ describe('account screen (D52)', () => {
       await screen.findByRole('heading', { name: en.common.recoveryCode }),
     ).toBeInTheDocument();
     expect(server.recovery).not.toBe('0123456789ABCDEFGHJKMNPQR');
-  });
-
-  it('signs in with a pairing code from a link, once', async () => {
-    server.pairCode = CODE;
-    pendingPair.set(CODE);
-    renderAt('/account');
-    await userEvent.click(await screen.findByRole('button', { name: a.pair.submit }));
-    expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
-    await waitFor(() => expect(pendingPair.get()).toBeNull());
   });
 
   it('manages passkeys, devices, the recovery code, and signs out', async () => {

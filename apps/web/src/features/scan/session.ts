@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { CompareSide, MergeChoices, RowChoice } from '@balance/receipt-reader';
+import type { CompareSide, MergeChoices } from '@balance/receipt-reader';
 import type { ScanOcrLines } from '@balance/schema';
 import type { ExpenseDraft } from '../expenses/form';
 import type { GroupView } from '../settlements/group-view';
@@ -9,18 +9,16 @@ import { useIsDemoGroup } from '../demo/state';
 import { t } from '../../i18n';
 import { syncInputs } from '../../state/sync-status';
 import {
-  applyRow,
   applyTotals,
   attachRows,
-  chooseRow,
   chooseTotals,
   filesKey,
-  lineEdited,
   noReadings,
   reviewFromSession,
   settle,
   startSession,
   syncAfterEdit,
+  TOTALS_ID,
   withReading,
   type CompareSession,
   type Reading,
@@ -773,19 +771,12 @@ export class ScanSession {
     const session = appliedOf(compare);
     if (session === null || review === null) return undefined;
     return {
-      onPick: (rowId: string, choice: RowChoice) => {
-        const next = chooseRow(session, rowId, choice);
-        this.set({ compare: next });
-        this.programmatic(applyRow(review, next, rowId));
-      },
-      isEdited: (rowId: string) => lineEdited(session, review, rowId),
-      onSettle: (id: string) => this.set({ compare: settle(session, id) }),
+      onSettle: () => this.set({ compare: settle(session, TOTALS_ID) }),
       onTotals: (side: CompareSide) => {
         const next = chooseTotals(session, side);
         this.set({ compare: next });
         this.programmatic(applyTotals(review, next));
       },
-      onCompareAll: () => this.set({ phase: { kind: 'compare' } }),
     };
   };
 

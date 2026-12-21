@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItemPosition } from '@balance/receipt-reader';
 import { MAX_ATTACHMENTS_PER_OWNER, MAX_RECEIPT_PICTURES } from '@balance/schema';
 import { getDb } from '../src/db/store';
-import { attachRows, lineEdited, startSession, type Reading } from '../src/features/scan/compare';
+import { attachRows, startSession, type Reading } from '../src/features/scan/compare';
 import {
   keptCount,
   planKeptPictures,
@@ -35,7 +35,7 @@ import {
 } from '../src/features/receipt-pictures/viewer';
 import { fakePrepared } from './attachments-support';
 import { resetAll } from './helpers';
-import { gbpDraft, withLine } from './scan-support';
+import { gbpDraft } from './scan-support';
 import { type WithDan, world } from './world';
 
 /*
@@ -381,8 +381,6 @@ describe('keeping the pictures of a receipt', () => {
     expect(summaryOf(state, { save: many, originals: [] })).toMatchObject({
       strips: 2,
       needed: 2,
-      allStrips: 30,
-      keptStrips: 30,
     });
     const join = vi.fn<NonNullable<SavePictureDeps['join']>>(() =>
       Promise.resolve(new Blob(['joined'])),
@@ -421,8 +419,6 @@ describe('keeping the pictures of a receipt', () => {
     expect(summaryOf(state, { save: many, originals: [] })).toMatchObject({
       strips: MAX_RECEIPT_PICTURES,
       needed: 7,
-      allStrips: 7,
-      keptStrips: MAX_RECEIPT_PICTURES,
     });
     const { inputs } = await keepAndStore(
       state,
@@ -485,19 +481,6 @@ describe('compare rows and positions', () => {
     expect(server.lines.some((l) => l.position)).toBe(false);
     const attached = attachRows(server, session);
     expect(attached.lines.map((l) => l.position)).toEqual([TEA, CAKE]);
-  });
-
-  it('knows when a marked line was changed by hand', () => {
-    const session = startSession(
-      { device: reading(gbpDraft(), PLACES), server: reading(SERVER) },
-      'a',
-    );
-    if (session === null) throw new Error('no session');
-    const attached = attachRows(placedReview(), session);
-    const cake = attached.lines[1]!;
-    expect(lineEdited(session, attached, cake.rowId!)).toBe(false);
-    const edited = withLine(attached, cake.key, { price: '2.20' });
-    expect(lineEdited(session, edited, cake.rowId!)).toBe(true);
   });
 });
 

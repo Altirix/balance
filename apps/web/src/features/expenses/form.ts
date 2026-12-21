@@ -309,7 +309,6 @@ export interface ExpenseDraft extends ExpenseFields {
   categoryTouched: boolean;
   split: SplitDraft;
   /** False while the split is the default. */
-  splitTouched: boolean;
   /** The preset the split came from (F07). */
   presetId: string | null;
   /** The split was changed by hand: the preset is no longer applied. */
@@ -340,7 +339,6 @@ export function newExpenseDraft(input: {
     categoryId: DEFAULT_CATEGORY_ID,
     categoryTouched: false,
     split: newSplitDraft(input.participantIds),
-    splitTouched: false,
     presetId: null,
     presetEdited: false,
   };
@@ -364,7 +362,6 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
             ...draftFromSplit(data.split, currency, labels),
             items: itemsFromRows(data.items, currency),
           },
-    splitTouched: true,
     presetId: data.preset_id,
     // A saved split is never replaced by the preset on its own.
     presetEdited: true,
@@ -895,7 +892,6 @@ export function startDraft(
     date: scan.date,
     ...(typed.categoryTouched ? {} : { categoryId: scan.categoryId }),
     split: scan.split,
-    splitTouched: true,
     presetId: null,
   };
 }
@@ -918,7 +914,7 @@ function reapplyPreset(draft: ExpenseDraft, rules: DraftRules): ExpenseDraft {
     total,
     currency: rules.currency,
   });
-  return applied.ok ? { ...draft, split: applied.split, splitTouched: true } : draft;
+  return applied.ok ? { ...draft, split: applied.split } : draft;
 }
 
 /**
@@ -950,12 +946,8 @@ export function chooseDraftPreset(
   presetId: string | null,
   rules: DraftRules,
 ): ExpenseDraft {
-  const none = { splitTouched: false, split: newSplitDraft([]) };
-  return patchDraft(
-    draft,
-    { presetId, presetEdited: false, ...(presetId === null ? none : {}) },
-    rules,
-  );
+  const split = presetId === null ? newSplitDraft([]) : draft.split;
+  return patchDraft(draft, { presetId, presetEdited: false, split }, rules);
 }
 
 /** A change in the split card or in Assign items. A different split no longer follows a preset. */
@@ -963,7 +955,6 @@ export function changeDraftSplit(draft: ExpenseDraft, split: SplitDraft): Expens
   return {
     ...draft,
     split,
-    splitTouched: true,
     presetEdited: draft.presetEdited || JSON.stringify(split) !== JSON.stringify(draft.split),
   };
 }

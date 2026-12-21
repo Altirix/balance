@@ -6,12 +6,9 @@ import {
   consumePairCode,
   parseClaim,
   pendingApprove,
-  pendingPair,
-  PENDING_PAIR_KEY,
 } from '../src/features/account/pending';
 import { codeLink } from '../src/features/account/account';
 import { parseGroupLink } from '../src/app/link-token';
-import { getDb } from '../src/db/store';
 
 const GROUP = '0190a4b2-7c3d-7e4f-8a1b-2c3d4e5f6a7b';
 const ANA = '0190a4b2-7c3d-7e4f-8a1b-2c3d4e5f6a01';
@@ -82,8 +79,7 @@ describe('claim and pairing links (D52)', () => {
     window.history.replaceState(null, '', `/account${new URL(link).hash}`);
     consumePairCode();
     expect(window.location.hash).toBe('');
-    expect(pendingPair.get()).toBeNull();
-    expect(await getDb().meta.get(PENDING_PAIR_KEY)).toBeUndefined();
+    expect(pendingApprove.get()).toBeNull();
   });
 
   it('keeps the device code of an approve link, as typed forms read too (Fable review, A3)', async () => {
@@ -106,6 +102,5 @@ describe('claim and pairing links (D52)', () => {
     consumePairCode();
     expect(window.location.hash).toBe('');
     expect(pendingApprove.get()).toBeNull();
-    expect(pendingPair.get()).toBeNull();
   });
 });

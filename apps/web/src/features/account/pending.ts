@@ -13,15 +13,13 @@ import { createStore } from '../../state/store';
  * - Claim link: the group link plus `c=<code>&m=<member id>`, made by an admin for a free member.
  */
 
-/** Meta keys (secrets). */
-export const PENDING_PAIR_KEY = 'pending_pair_code';
+/** Meta key (a secret). */
 const PENDING_CLAIM_KEY = 'pending_member_claim';
 
 const PendingClaim = z.object({ groupId: z.string(), memberId: z.string(), code: z.string() });
 export type PendingClaim = z.infer<typeof PendingClaim>;
 
 export const pendingClaim = createStore<PendingClaim | null>(null);
-export const pendingPair = createStore<string | null>(null);
 /** In memory only: a device code is good for 5 minutes. */
 export const pendingApprove = createStore<string | null>(null);
 
@@ -66,23 +64,14 @@ export async function keepClaim(claim: PendingClaim, db: BalanceDb = getDb()): P
   pendingClaim.set(claim);
 }
 
-/** Loads both pending codes into their stores. Call once at start. Never clears a store. */
+/** Loads the pending claim into its store. Call once at start. Never clears the store. */
 export async function loadPending(db: BalanceDb = getDb()): Promise<void> {
-  const [pair, claim] = await Promise.all([
-    db.meta.get(PENDING_PAIR_KEY),
-    db.meta.get(PENDING_CLAIM_KEY),
-  ]);
-  if (typeof pair?.value === 'string') pendingPair.set(pair.value);
+  const claim = await db.meta.get(PENDING_CLAIM_KEY);
   const kept = PendingClaim.safeParse(claim?.value);
   if (kept.success) pendingClaim.set(kept.data);
 }
 
 /** Used, refused, or run out. */
-export async function clearPair(db: BalanceDb = getDb()): Promise<void> {
-  await db.meta.delete(PENDING_PAIR_KEY);
-  pendingPair.set(null);
-}
-
 export async function clearClaim(db: BalanceDb = getDb()): Promise<void> {
   await db.meta.delete(PENDING_CLAIM_KEY);
   pendingClaim.set(null);

@@ -20,8 +20,6 @@ export interface KeepSummary {
   strips: number;
   /** Pictures the whole kept part of the receipt needs. Above `strips` when some is left out. */
   needed: number;
-  allStrips: number;
-  keptStrips: number;
   originals: number;
   /** Original photos asked for but left out: they pass the limit of one expense. */
   originalsLeft: number;
@@ -73,8 +71,6 @@ function summaryOf(plan: KeepPlan | null, choices: KeepChoices, originals: numbe
   return {
     strips,
     needed: plan?.needed ?? 0,
-    allStrips: plan?.strips ?? 0,
-    keptStrips: plan?.cuts.length ?? 0,
     originals: kept,
     originalsLeft: asked - kept,
     cropped: plan?.cropped ?? false,
