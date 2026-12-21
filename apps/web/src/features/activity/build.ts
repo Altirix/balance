@@ -777,12 +777,14 @@ export function buildActivity(input: {
   timeZone?: string;
   /** This device's member: their entries say "You" and match the Mine filter. */
   meId?: string | undefined;
+  /** The state of `events`, when the caller has it. Default: folded here. */
+  confirmed?: ProjectionState | undefined;
 }): ActivityModel {
   const confirmedIds = new Set(input.events.map((e) => e.id));
   const rows = input.outbox
     .filter((r) => r.state !== 'rejected' && !confirmedIds.has(r.id))
     .sort((x, y) => x.local_order - y.local_order);
-  const confirmed = projectSafely(input.groupId, input.events);
+  const confirmed = input.confirmed ?? projectSafely(input.groupId, input.events);
   let state = confirmed;
   try {
     state = applyPending(confirmed, rows.map((r) => r.event).filter(isKnown)).state;
