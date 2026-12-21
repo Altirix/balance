@@ -4,17 +4,7 @@ const YOU = 'You';
 /** Strings of the Activity screen (F08). */
 export const activity = {
   listLabel: 'Activity, newest first',
-  filtersLabel: 'Filter activity',
-  filters: {
-    all: 'All',
-    expenses: 'Expenses',
-    settlements: 'Payments',
-    edits: 'Edits',
-    mine: 'Mine',
-  },
   empty: 'No activity yet.',
-  emptyFiltered: 'No activity for this filter.',
-  search: 'Search activity',
   emptySearch: (words: string) => `No activity matches “${words}”.`,
   showMore: (shown: number, total: number) => `Show more activity (${shown} of ${total})`,
   you: YOU,
@@ -38,6 +28,8 @@ export const activity = {
     editedLater: (who: string) => `Edited again later by ${who}`,
     /** The change card of a wide window (board DesktopActivity). */
     card: {
+      /** The bar of the change panel beside the list. */
+      title: 'Change',
       label: (time: string) => `What changed · ${time}`,
       section: 'Change',
       what: 'What',

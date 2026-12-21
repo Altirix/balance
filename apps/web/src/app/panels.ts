@@ -11,6 +11,9 @@ export const PAYMENT_FROM_EXPENSES = '/expenses/payments/:paymentId';
 
 export const SCAN_PANEL = '/group/scan';
 
+/** An Activity entry's change, beside the list on a wide window (board DesktopActivity). */
+export const ACTIVITY_CHANGE = '/activity/:entryKey';
+
 const MORE = '/more';
 
 const MORE_PAGES = [
@@ -40,6 +43,7 @@ const PANELS: readonly { path: string; behind: string; look: PanelLook }[] = [
   // Until the receipt is read (features/layout/scan-panel.ts).
   { path: SCAN_PANEL, behind: '/group', look: 'form' },
   { path: '/expenses/:expenseId', behind: '/expenses', look: 'side' },
+  { path: ACTIVITY_CHANGE, behind: '/activity', look: 'side' },
   { path: '/expenses/:expenseId/edit', behind: '/expenses', look: 'form' },
   { path: '/expenses/:expenseId/refund', behind: '/expenses', look: 'form' },
   { path: '/expenses/:expenseId/bill', behind: '/expenses', look: 'form' },

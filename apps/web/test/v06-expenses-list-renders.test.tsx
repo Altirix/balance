@@ -55,7 +55,10 @@ describe('expenses list renders', () => {
     await showList();
     rowRenders.mockClear();
 
-    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'shop');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.search.lists.expenses.label }),
+      'shop',
+    );
     await screen.findByText(l.resultLine(ROWS, '£ 186.00'));
 
     expect(document.querySelectorAll('.expense-row')).toHaveLength(ROWS);
@@ -64,7 +67,7 @@ describe('expenses list renders', () => {
 
   it('draws only the rows of a search that change, and draws them all back when cleared', async () => {
     await showList();
-    const box = screen.getByRole('searchbox', { name: l.search });
+    const box = screen.getByRole('searchbox', { name: en.search.lists.expenses.label });
     await userEvent.type(box, 'kiwi');
     await screen.findByText(l.resultLine(3, '£ 33.00'));
 

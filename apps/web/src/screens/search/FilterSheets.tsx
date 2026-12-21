@@ -19,6 +19,7 @@ import {
   pickOfPreset,
   pickOperator,
   pickText,
+  KINDS,
   presetsOf,
   rangeOutside,
   tapDay,
@@ -30,6 +31,7 @@ import {
   type PickKey,
   type QueryContext,
 } from '../../features/expenses/query';
+import type { SearchWords } from './SearchPanel';
 import { t } from '../../i18n';
 import { shiftMonth } from '../../group/format';
 import { longDay, MonthCalendar } from '../../components/form/MonthCalendar';
@@ -45,11 +47,12 @@ import '../../styles/date-sheet.css';
  */
 
 interface SheetProps {
+  words: SearchWords;
   ctx: QueryContext;
   state: ProjectionState;
   query: string;
   parsed: ParsedQuery;
-  /** How many expenses a query shows. */
+  /** How many rows a query shows. */
   countOf: (query: string) => number;
   onSet: (query: string) => void;
   onClose: () => void;
@@ -65,7 +68,15 @@ interface Option {
   lead: ReactNode;
 }
 
-/** The Category or Paid by sheet: tick boxes with counts; several ticks write one OR. */
+/** The sheet's title, by the operator it writes. */
+const TITLES: Record<PickKey, string> = {
+  in: t.common.category,
+  paid: t.common.paidBy,
+  by: t.search.panel.by,
+  kind: t.search.panel.kind,
+};
+
+/** The Category, Paid by, By or Kind sheet: tick boxes with counts; several ticks write one OR. */
 export function PickSheet(props: SheetProps & { pick: PickKey }) {
   const { pick, ctx, query } = props;
   const s = t.search.sheet;
@@ -84,7 +95,9 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
       ? categoryOptions(props.state, ctx).filter(
           (o) => picked.ids.includes(o.id) || props.countOf(pickOperator(pick, o.id, ctx)) > 0,
         )
-      : memberOptions(props.state, ctx);
+      : pick === 'kind'
+        ? kindOptions()
+        : memberOptions(props.state, ctx);
   // Ticks keep the order of the list, so the operator reads the same however they were made.
   const ids = options.filter((o) => ticked.includes(o.id)).map((o) => o.id);
   const needle = find.trim().toLocaleLowerCase();
@@ -95,11 +108,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
   const names = t.search.chips.or(ids.map((id) => options.find((o) => o.id === id)?.short ?? id));
 
   return (
-    <BottomSheet
-      {...useSheet(props.onClose)}
-      titleId={uid}
-      title={pick === 'in' ? t.common.category : t.common.paidBy}
-    >
+    <BottomSheet {...useSheet(props.onClose)} titleId={uid} title={TITLES[pick]}>
       {pick === 'in' ? (
         <label className="filter-sheet__search">
           <SearchIcon className="icon" />
@@ -124,7 +133,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
               type="button"
               role="checkbox"
               aria-checked={checked}
-              aria-label={s.optionLabel(o.name, count)}
+              aria-label={s.optionLabel(o.name, props.words.count(count))}
               className="filter-sheet__row"
               onClick={() =>
                 setTicked(checked ? ticked.filter((x) => x !== o.id) : [...ticked, o.id])
@@ -147,7 +156,8 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
         {shown.length === 0 ? <p className="empty-line">{s.noCategory}</p> : null}
       </div>
       <Foot
-        readback={ids.length === 0 ? null : pick === 'in' ? names : t.search.chips.paid(names)}
+        words={props.words}
+        readback={ids.length === 0 ? null : readbackOf(pick, names)}
         operator={pickText(pick, ids, ctx)}
         total={props.countOf(next)}
         onClear={() => setTicked([])}
@@ -172,6 +182,22 @@ function categoryOptions(state: ProjectionState, ctx: QueryContext): Option[] {
         .join(', '),
       lead: <CategoryTile visual={categoryVisual(state, c.id)} size="sheet" />,
     }));
+}
+
+/** What the ticked names read as: "Paid by Ines or me", "By Ines", "Groceries", "Edits". */
+function readbackOf(pick: PickKey, names: string): string {
+  if (pick === 'paid') return t.search.chips.paid(names);
+  return pick === 'by' ? t.search.chips.by(names) : names;
+}
+
+/** Expenses, Payments and Edits: the kinds of an Activity change. */
+function kindOptions(): Option[] {
+  return KINDS.map((kind) => ({
+    id: kind,
+    name: t.search.kinds[kind],
+    short: t.search.kinds[kind],
+    lead: null,
+  }));
 }
 
 /** This device's member first ("Me (Marta)"), then the others in join order. */
@@ -255,6 +281,7 @@ export function DateSheet(props: SheetProps & { expenseDays: ReadonlySet<string>
         }
       />
       <Foot
+        words={props.words}
         readback={dateReadback(pick)}
         operator={operator}
         total={total}
@@ -294,6 +321,7 @@ function useSheet(onClose: () => void) {
  * and Show N. A date pick that shows nothing says so, and a half range waits for its last day.
  */
 function Foot(props: {
+  words: SearchWords;
   readback: string | null;
   operator: string;
   total: number;
@@ -302,8 +330,7 @@ function Foot(props: {
   onShow: () => void;
   onClose: () => void;
 }) {
-  const s = t.search.sheet;
-  const d = t.search.dateSheet;
+  const w = props.words;
   const dated = props.waiting !== undefined;
   const none = dated && !props.waiting && props.total === 0;
   return (
@@ -317,14 +344,14 @@ function Foot(props: {
             )}
           </span>
           <span className={none ? 'text-meta filter-sheet__count--none' : 'text-meta'}>
-            {none ? d.noExpenses : s.count(props.total)}
+            {none ? w.none : w.count(props.total)}
           </span>
         </div>
       )}
       <PillActions
-        way={{ label: s.clear, onClick: props.onClear }}
+        way={{ label: t.search.sheet.clear, onClick: props.onClear }}
         main={{
-          label: none && props.operator !== '' ? d.showNone : s.show(props.total),
+          label: none && props.operator !== '' ? w.showNone : w.show(props.total),
           disabled: props.waiting === true || (none && props.operator !== ''),
           onClick: () => {
             props.onShow();

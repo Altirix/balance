@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Money, TitleLevel } from '../../components/AmountHero';
+import { AmountHero, Money } from '../../components/AmountHero';
 import { ChildLink } from '../../components/ChildLink';
 import { DetailField } from '../../components/DetailField';
 import { UndoIcon } from '../../components/icons';
@@ -45,7 +45,7 @@ export function Versions({
 }
 
 /**
- * The change card of a wide window (board DesktopActivity), built from the Expense detail parts:
+ * The change panel of a wide window (board DesktopActivity), built from the Expense detail parts:
  * the item's name and amount, its fields (or the changed ones, old value struck through), who
  * made the change and when, then Undo change and the item's link side by side. A deleted item
  * shows in the card as its deleted screen does (struck title, who deleted it, shares, Restore),
@@ -57,12 +57,15 @@ export function ChangeCard({
   ownDevice,
   undo,
   link,
+  onRestored,
 }: {
   entry: ActivityEntry;
   timeZone: string;
   ownDevice: boolean;
   undo: Undo | null;
   link: Opens;
+  /** After a deleted item is restored from the panel. */
+  onRestored: () => void;
 }) {
   const sectionId = useId();
   const conflict = entry.conflict ?? [];
@@ -122,29 +125,18 @@ export function ChangeCard({
     </>
   );
   return (
-    <section
-      className="expense-detail activity-card"
-      id="activity-changed"
-      aria-label={c.label(clockOf(entry.at, timeZone))}
-    >
+    <section className="expense-detail" aria-label={c.label(clockOf(entry.at, timeZone))}>
       {deleted === null ? (
         <>
-          <div className="amount-hero-text">
-            <h2 className="amount-hero__title">{entry.subject ?? entry.sentence}</h2>
-            {entry.amount === null ? null : (
-              <p className="amount-hero__amount">
-                <Money text={entry.amount} />
-              </p>
-            )}
-          </div>
+          <AmountHero label={entry.subject ?? entry.sentence} labelKind={{ title: 'screen-title' }}>
+            {entry.amount === null ? undefined : <Money text={entry.amount} />}
+          </AmountHero>
           {body}
         </>
       ) : (
-        <TitleLevel value={2}>
-          <DeletedItem entityId={deleted} onRestored={() => undefined}>
-            {body}
-          </DeletedItem>
-        </TitleLevel>
+        <DeletedItem entityId={deleted} onRestored={onRestored}>
+          {body}
+        </DeletedItem>
       )}
       {conflict.length === 0 ? null : <Versions conflict={conflict} />}
     </section>

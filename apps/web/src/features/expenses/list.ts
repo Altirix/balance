@@ -15,7 +15,7 @@ import { memberName } from './data';
 import { matchPath } from '../../app/router';
 import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import {
-  asksForPayments,
+  asksFor,
   parseSearch,
   paymentDocOf,
   type QueryContext,
@@ -318,7 +318,7 @@ export function expenseList(state: ProjectionState, memberId: string, today: str
       docs = queryDocs(state, rows);
       for (const p of payments) docs.set(p.id, paymentDocOf(p));
     }
-    const entries = (asksForPayments(parsed) ? all : rows).filter(queryMatcher(docs, parsed));
+    const entries = (asksFor(parsed, 'payment') ? all : rows).filter(queryMatcher(docs, parsed));
     if (found.size >= KEPT_QUERIES) found.clear();
     found.set(query, entries);
     return entries;

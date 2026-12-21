@@ -4,7 +4,11 @@
     {
       "name": "expenses",
       "owner": "P-A expenses",
-      "globs": ["apps/web/src/screens/expenses/**", "apps/web/src/features/expenses/**"]
+      "globs": [
+        "apps/web/src/screens/expenses/**",
+        "apps/web/src/screens/search/**",
+        "apps/web/src/features/expenses/**"
+      ]
     },
     {
       "name": "expense-extras",

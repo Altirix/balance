@@ -69,6 +69,7 @@ function peopleOf(
     involved: new Set([...payers, ...sharers]),
     owes: new Set(everyone.filter((id) => gap(id) > 0)),
     owed: new Set(everyone.filter((id) => gap(id) < 0)),
+    by: new Set<string>(),
   };
 }
 
@@ -104,6 +105,7 @@ export function queryDocOf(
     totals.push({ minor: Math.abs(row.baseAmount), exponent: exponentOf(row.baseCurrency) });
   }
   const flags = Object.entries({
+    expense: true,
     receipt: pictured.has(row.id),
     note: (data?.note ?? '').trim() !== '',
     recurring: row.recurringBillId !== null,
@@ -145,6 +147,7 @@ export function paymentDocOf(row: PaymentRow): QueryDoc {
       involved: new Set([row.fromId, row.toId]),
       owes: none,
       owed: none,
+      by: none,
     },
     flags: new Set(row.pending ? ['payment', 'pending'] : ['payment']),
     items: '',
@@ -153,14 +156,14 @@ export function paymentDocOf(row: PaymentRow): QueryDoc {
 }
 
 /**
- * True when the query asks for payments: an `is:payment` that is not under a minus. Payments
- * join the search only then, so a plain word or filter keeps to expenses as before.
+ * True when the query asks for `is:<word>` (not under a minus): Expenses lists payments only
+ * then, and Activity lists an import's items one by one only then.
  */
-export function asksForPayments(parsed: ParsedQuery): boolean {
+export function asksFor(parsed: ParsedQuery, word: string): boolean {
   const asks = (node: QueryNode): boolean => {
     switch (node.kind) {
       case 'filter':
-        return node.filter.key === 'is' && node.filter.word === 'payment';
+        return node.filter.key === 'is' && node.filter.word === word;
       case 'not':
       case 'text':
         return false;

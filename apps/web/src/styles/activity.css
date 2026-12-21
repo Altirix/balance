@@ -1,19 +1,4 @@
 /* Activity screen (F08). */
-/* Filter pills (board Activity): one row that scrolls sideways out to the screen edge and fades
-   there. */
-/* The filter row (Segments look pills) sits under the search field, stuck with it
-   (search-bar.css), and runs to the screen edges and fades out at the end. */
-.activity__filters {
-  margin: var(--space-3) calc(-1 * var(--space-6)) 0;
-  padding: 0 var(--space-6);
-  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-}
-
-/* The day heads stick under the field and the filter row (34px pills, split-card.css). */
-.activity:has(> .search-bar) {
-  --search-bar-room: calc(var(--space-4) + var(--size-touch) + var(--space-3) + 34px);
-}
-
 /* One entry, in the Expenses list's language (board Activity): the tile, the sentence over a mono
    line of facts, and the amount at the end. Rules between rows are the day list's; the row's shape
    reaches 8px past the text on both sides (reach-row.css), so a tinted (picked) row keeps the tile
@@ -295,14 +280,4 @@
   padding-left: var(--space-4);
   list-style: disc;
   font-variant-numeric: tabular-nums;
-}
-
-/* The "What changed" card floats with the window under the header while the list beside it
-   scrolls (as the desktop side panel), and scrolls itself when it is taller than the window. */
-.app-side:has(> .activity-card) {
-  --activity-side-top: calc(var(--size-header-space) + var(--space-6) + env(safe-area-inset-top));
-  position: sticky;
-  top: var(--activity-side-top);
-  max-height: calc(100dvh - var(--activity-side-top) - var(--space-8));
-  overflow-y: auto;
 }

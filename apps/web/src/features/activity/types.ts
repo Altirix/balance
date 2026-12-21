@@ -3,8 +3,8 @@ import type { ProjectionState, RollbackTarget } from '@balance/core';
 import type { PanelRow } from './lines';
 
 /** Filter chips of the Activity screen (wireframe element 1). */
-export const FILTER_KEYS = ['all', 'expenses', 'settlements', 'edits', 'mine'] as const;
-export type FilterKey = (typeof FILTER_KEYS)[number];
+/** The groups an entry shows in: everything, its kind, and this member's own. */
+export type FilterKey = 'all' | 'expenses' | 'settlements' | 'edits' | 'mine';
 
 /** What an Activity undo can delete when the change made the item. */
 export const REMOVABLE_TYPES = ['expense', 'settlement', 'recurring'] as const;

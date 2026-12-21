@@ -26,8 +26,12 @@ import {
   type NoResults as NoResultsText,
 } from '../../features/expenses/query';
 import { listAsk, listOnScreen, PAGE_SIZE, useListModel } from '../../features/day-list';
-import { SearchPanel } from './SearchPanel';
+import { SearchPanel, type SheetKey } from '../search/SearchPanel';
+import { expenseDates } from '../../components/form/days';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
+
+/** The filter-row chips of Expenses that open a sheet. */
+const EXPENSE_SHEETS: readonly SheetKey[] = ['in', 'paid', 'date'];
 
 /** Router state that a screen sets on its link back to the list, so the list restores its place. */
 export const RESTORE_LIST = { restoreList: true } as const;
@@ -91,6 +95,9 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
         }
       />
       <SearchPanel
+        words={t.search.lists.expenses}
+        sheets={EXPENSE_SHEETS}
+        days={new Set(expenseDates(ctx.state))}
         state={ctx.state}
         ctx={queryCtx}
         countOf={(q) => rowsFor(q).length}

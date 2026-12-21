@@ -978,7 +978,7 @@ Route `/more`
 
 ### activity-desktop
 
-Route `/activity` · a desktop window: the newest change in the side column
+Route `/activity/:entryKey` · a desktop window: the newest change opened in the panel beside the list
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1008,7 +1008,7 @@ Route `/activity` · an edited expense with its change panel open
 
 ### activity-empty
 
-Route `/activity` · a filter with no entries (Payments)
+Route `/activity` · a search with no entries (is:payment)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1018,12 +1018,12 @@ Route `/activity` · a filter with no entries (Payments)
 
 ### activity-desktop-deleted
 
-Route `/activity` · a desktop window: a deleted expense shown read-only in the change card
+Route `/activity/:entryKey` · a desktop window: a deleted expense shown read-only in the change card
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 8%:<br><em>Activity's day list now shares the Expenses spacing between days (PR 359). The Activity boards are redrawn when its change card moves into the side panel.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopActivityDeleted.png" width="320" alt="Board DesktopActivityDeleted"></td><td><img src="app/light/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, light"></td><td>5.5%<br>accepted 8%:<br><em>Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopActivityDeletedDark.png" width="320" alt="Board DesktopActivityDeletedDark"></td><td><img src="app/dark/desktop/activity-desktop-deleted.webp" width="320" alt="App, activity-desktop-deleted, dark"></td><td>5.5%<br>accepted 8%:<br><em>Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap.</em></td></tr>
 </table>
 
 ## Summary

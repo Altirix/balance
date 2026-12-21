@@ -1,6 +1,7 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
+import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { activityQueryContext, searchActivity } from '../src/features/activity/search';
 import type { OutboxRow } from '../src/db/store';
 import { world, type World } from './world';
 
@@ -35,7 +36,7 @@ function feed(log: World<string>, outbox: OutboxRow[] = []): string[] {
     events: log.events as unknown as LooseEvent[],
     outbox,
   });
-  return entriesIn(model, 'all').map((e) => e.sentence);
+  return searchActivity(model, '', activityQueryContext(model, '')).map((e) => e.sentence);
 }
 
 describe('activity feed and import batches', () => {

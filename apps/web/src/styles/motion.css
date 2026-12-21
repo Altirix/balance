@@ -105,27 +105,22 @@
  * as data-nav). Names are set only while a move runs: a named element is its own stacking
  * context, which would trap a sheet drawn inside the page under the tab bar.
  */
-:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .app-main {
+:root[data-nav]:not([data-nav='page'], [data-nav='swap']) .app-main {
   view-transition-name: screen;
 }
 
-:root[data-nav]:not([data-nav='page'], [data-nav='side']) .bottom-nav {
+:root[data-nav]:not([data-nav='page']) .bottom-nav {
   view-transition-name: tab-bar;
-}
-
-/* A new pick on a wide window changes only the side column. */
-:root[data-nav='side'] .app-side {
-  view-transition-name: side;
 }
 
 /* Wide window: the page, and the panel beside it (app/panels.ts). A swap names neither: it moves
    each block of the screen on its own (app/screen-move.ts), and the blocks that show the same
    after it carry the class stays. */
-:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .app-desk__main {
+:root[data-nav]:not([data-nav='page'], [data-nav='swap']) .app-desk__main {
   view-transition-name: desk-page;
 }
 
-:root[data-nav]:not([data-nav='page'], [data-nav='side'], [data-nav='swap']) .desk-panel {
+:root[data-nav]:not([data-nav='page'], [data-nav='swap']) .desk-panel {
   view-transition-name: desk-panel;
 }
 

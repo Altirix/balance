@@ -124,7 +124,6 @@ export const expenses = {
     /** The link name: title, amount, who paid, date. */
     rowLabel: (title: string, amount: string, paid: string, date: string) =>
       `${title}, ${amount}, ${paid}, ${date}`,
-    search: 'Search expenses',
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
     /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments" if any. */
