@@ -1,7 +1,6 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import { currencyExponent } from './currency';
-import { MoneyError } from './errors';
-import { money, assertMoney, type Money } from './money';
+import { assertMoney, type Money } from './money';
 
 /*
  * The one reader of decimal text into minor units, digit by digit (D09, no floating point). Every
@@ -61,24 +60,6 @@ export function formatDecimal(value: number, exponent: number): string {
   const cut = digits.length - exponent;
   const body = exponent === 0 ? digits : `${digits.slice(0, cut)}.${digits.slice(cut)}`;
   return value < 0 ? `-${body}` : body;
-}
-
-const MONEY_CODES = {
-  invalid: 'MONEY_PARSE_INVALID',
-  precision: 'MONEY_TOO_PRECISE',
-  range: 'MONEY_OUT_OF_RANGE',
-} as const;
-
-/**
- * Parses a canonical decimal string into Money. Rejected: "1.", ".5", grouping, "+", spaces,
- * exponents (`MONEY_PARSE_INVALID`); more fraction digits than the currency has, even zeros
- * (`MONEY_TOO_PRECISE`); past the money limit (`MONEY_OUT_OF_RANGE`).
- */
-export function parseMoney(text: string, currency: string): Money {
-  const read = readDecimal(text, currencyExponent(currency));
-  if (read.ok) return money(read.value, currency);
-  const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
-  throw new MoneyError(MONEY_CODES[read.problem], `${JSON.stringify(shown)} for ${currency}`);
 }
 
 /** Money as canonical decimal text, no grouping, no locale (display grouping is a UI concern). */

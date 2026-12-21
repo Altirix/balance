@@ -24,13 +24,7 @@ export const account = {
     submit: 'Sign in with a passkey',
     hint: 'On this device, or your phone via the browser',
   },
-  pair: {
-    heading: 'Sign in with your other device',
-    hint: 'You opened a link from a device that is signed in.',
-    submit: 'Sign in on this device',
-    expired: 'This code ran out or was used. Make a new one on your other device.',
-    dismiss: 'Forget this code',
-  },
+  pairExpired: 'This code ran out or was used. Make a new one on your other device.',
   recover: {
     openHint: '25 letters and numbers',
     hint: 'The 25 letters and numbers you saved when you made the account.',

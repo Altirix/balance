@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { ItemPosition, StripPlacement } from '@balance/receipt-reader';
 import type { GroupView } from '../../features/settlements/group-view';
-import { reviewMarks, type CompareSession, type Readings } from '../../features/scan/compare';
+import type { Readings } from '../../features/scan/compare';
 import type { PhotoList } from '../../features/scan/stitch/photos';
 import type { StitchPieces } from '../../features/scan/stitch/draft';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
@@ -162,10 +162,6 @@ export function photosOffered(
 ): boolean {
   const several = review.source === 'device' || (review.source === 'server' && serverMax > 1);
   return several && list.photos.length > 0 && pieces === null;
-}
-
-export function marksOf(applied: CompareSession | null, review: ReviewState) {
-  return applied === null ? null : reviewMarks(applied, review);
 }
 
 export function maxPhotosOn(path: 'device' | 'server' | 'hand', serverMax: number): number {

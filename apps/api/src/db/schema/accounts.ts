@@ -271,5 +271,3 @@ export const groupSecurityLog = pgTable(
     ),
   ],
 );
-
-export type MemberLinkRow = typeof memberLinks.$inferSelect;

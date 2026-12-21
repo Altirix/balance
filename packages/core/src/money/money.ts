@@ -43,42 +43,11 @@ export function moneyFromBigInt(amount: bigint, currency: string): Money {
   return money(Number(amount), currency);
 }
 
-export function zero(currency: string): Money {
-  return money(0, currency);
-}
-
-function assertSameCurrency(a: Money, b: Money): void {
-  assertMoney(a);
-  assertMoney(b);
-  if (a.currency !== b.currency) {
-    throw new MoneyError('CURRENCY_MISMATCH', `${a.currency} and ${b.currency} differ`);
-  }
-}
-
-/** Returns a + b. Throws `CURRENCY_MISMATCH` for different currencies. */
-export function add(a: Money, b: Money): Money {
-  assertSameCurrency(a, b);
-  return money(a.amount + b.amount, a.currency);
-}
-
-/** Returns a - b. Throws `CURRENCY_MISMATCH` for different currencies. */
+/** Returns -a, with no negative zero. */
 export function negate(a: Money): Money {
   // Stryker disable next-line all: money() below checks the same amount and currency again.
   assertMoney(a);
   return money(0 - a.amount, a.currency);
-}
-
-/** Returns -1, 0 or 1 as a is less than, equal to, or greater than b. Throws `CURRENCY_MISMATCH`. */
-export function compare(a: Money, b: Money): -1 | 0 | 1 {
-  assertSameCurrency(a, b);
-  if (a.amount < b.amount) return -1;
-  if (a.amount > b.amount) return 1;
-  return 0;
-}
-
-/** Returns true if a and b have the same currency and amount. Never throws on mismatch. */
-export function equals(a: Money, b: Money): boolean {
-  return a.currency === b.currency && a.amount === b.amount;
 }
 
 /**

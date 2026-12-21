@@ -25,8 +25,6 @@ export const recurringBills = pgTable(
   ],
 );
 
-export type RecurringBillRow = typeof recurringBills.$inferSelect;
-
 /**
  * One row for each `expense.created` of a recurring bill run (I13): the unique key that refuses a
  * second expense for the same bill and date.
@@ -47,5 +45,3 @@ export const recurringOccurrences = pgTable(
     }),
   ],
 );
-
-export type RecurringOccurrenceRow = typeof recurringOccurrences.$inferSelect;
