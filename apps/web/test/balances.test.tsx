@@ -592,7 +592,7 @@ describe('payments list', () => {
     await user.click(screen.getByRole('link', { name: s.allPayments(5) }));
     // Expenses, searched for payments: every payment and no expense.
     await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
-    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue(
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue(
       'is:payment',
     );
     await waitFor(() => expect(paymentRows()).toHaveLength(5));
@@ -616,7 +616,7 @@ describe('payments list', () => {
     expect(await screen.findByRole('heading', { name: en.common.payment })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: en.common.back }));
     await screen.findByRole('heading', { name: en.common.expenses, level: 1 });
-    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue(
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue(
       'is:payment',
     );
     await waitFor(() => expect(paymentRows()).toHaveLength(5));

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
-import { expenseDates } from '../../components/form/days';
 import { t } from '../../i18n';
 import '../../styles/chip.css';
 import { SearchBar } from '../../components/SearchBar';
@@ -35,14 +34,21 @@ import {
 const PickSheet = lazy(() => import('./FilterSheets').then((m) => ({ default: m.PickSheet })));
 const DateSheet = lazy(() => import('./FilterSheets').then((m) => ({ default: m.DateSheet })));
 
-/** The sheet a filter-row chip opens: Category, Paid by or Date. */
-type SheetKey = PickKey | 'date';
-const SHEETS: readonly SheetKey[] = ['in', 'paid', 'date'];
+/** The sheet a filter-row chip opens: Category, Paid by, By, Kind or Date. */
+export type SheetKey = PickKey | 'date';
+
+/** What one searched list says: its field, filter row and counts (Expenses, Activity). */
+export type SearchWords = (typeof t.search.lists)[keyof typeof t.search.lists];
 
 interface SearchPanelProps {
+  words: SearchWords;
+  /** The chips of the filter row that open a sheet, in order. */
+  sheets: readonly SheetKey[];
+  /** The days that have rows: the Date sheet marks them. */
+  days: ReadonlySet<string>;
   state: ProjectionState;
   ctx: QueryContext;
-  /** How many expenses a query shows: the counts of the filter sheets. */
+  /** How many rows a query shows: the counts of the filter sheets. */
   countOf: (query: string) => number;
   /** What is in the field now. */
   value: string;
@@ -56,7 +62,7 @@ interface SearchPanelProps {
 }
 
 /**
- * The search of the Expenses tab (boards Expenses, SearchB, SearchBApplied): the field with the
+ * The search of a list, Expenses or Activity (boards Expenses, SearchB, SearchBApplied): the field with the
  * Filters button, then, while open, the value suggestions while a member or category is typed,
  * the filter row or the applied filters as chips, hints about what was read in its own way
  * (gap 55), and the "Filter instead?" card.
@@ -87,7 +93,7 @@ export function SearchPanel(props: SearchPanelProps) {
   };
   // A chip of a sheet's operators reopens that sheet; any other chip selects its words (gap 60).
   const editChip = (chip: QueryChip) => {
-    const key = sheetOf(chip, parsed, ctx);
+    const key = sheetOf(chip, parsed, ctx, props.sheets);
     if (key !== null) setSheet(key);
     else {
       input.current?.focus();
@@ -99,8 +105,8 @@ export function SearchPanel(props: SearchPanelProps) {
 
   return (
     <SearchBar
-      label={t.expenses.list.search}
-      placeholder={s.placeholder(example)}
+      label={props.words.label}
+      placeholder={props.words.placeholder(example)}
       value={value}
       inputRef={input}
       id={id}
@@ -127,6 +133,8 @@ export function SearchPanel(props: SearchPanelProps) {
       <Hints id={`${id}-hints`} hints={parsed.hints} />
       {rows && (chips.length === 0 || adding) ? (
         <FilterRow
+          words={props.words}
+          sheets={props.sheets}
           count={adding ? chips.length : 0}
           onBack={() => setAdding(false)}
           onAdd={(token) => write(addToken(value, token))}
@@ -144,7 +152,7 @@ export function SearchPanel(props: SearchPanelProps) {
       {sheet === null ? null : (
         <Suspense fallback={null}>
           {sheet === 'date' ? (
-            <DateSheet {...sheetProps} expenseDays={new Set(expenseDates(props.state))} />
+            <DateSheet {...sheetProps} expenseDays={props.days} />
           ) : (
             <PickSheet {...sheetProps} pick={sheet} />
           )}
@@ -234,14 +242,21 @@ function OfferCard(props: {
 }
 
 /** The sheet whose operators make up a chip, or null. */
-function sheetOf(chip: QueryChip, parsed: ParsedQuery, ctx: QueryContext): SheetKey | null {
+function sheetOf(
+  chip: QueryChip,
+  parsed: ParsedQuery,
+  ctx: QueryContext,
+  sheets: readonly SheetKey[],
+): SheetKey | null {
   const spans = (key: SheetKey) =>
     key === 'date' ? datePickedOf(parsed).picked.spans : pickedOf(parsed, key, ctx).spans;
-  return SHEETS.find((key) => spans(key).some((sp) => sp.start === chip.start)) ?? null;
+  return sheets.find((key) => spans(key).some((sp) => sp.start === chip.start)) ?? null;
 }
 
-/** Mine, then Category, Paid by and Date, then the tokens that start an operator. */
+/** Mine, then the chips that open a sheet, then the tokens that start an operator. */
 function FilterRow(props: {
+  words: SearchWords;
+  sheets: readonly SheetKey[];
   /** Filters already applied, while adding one more: shows the "‹ N filters" chip. */
   count: number;
   onBack: () => void;
@@ -249,9 +264,15 @@ function FilterRow(props: {
   onSheet: (key: SheetKey) => void;
 }) {
   const s = t.search.panel;
-  const names = { in: t.common.category, paid: t.common.paidBy, date: t.common.date };
+  const names = {
+    in: t.common.category,
+    paid: t.common.paidBy,
+    by: s.by,
+    kind: s.kind,
+    date: t.common.date,
+  };
   return (
-    <div className="search-row" role="group" aria-label={s.filterRow}>
+    <div className="search-row" role="group" aria-label={props.words.filterRow}>
       {props.count > 0 ? (
         <button
           type="button"
@@ -266,7 +287,7 @@ function FilterRow(props: {
       <button type="button" className="search-pick" onClick={() => props.onAdd('@me')}>
         {s.mine}
       </button>
-      {SHEETS.map((key) => (
+      {props.sheets.map((key) => (
         <button
           key={key}
           type="button"
@@ -278,7 +299,7 @@ function FilterRow(props: {
           <ChevronDownIcon className="icon" />
         </button>
       ))}
-      {s.tokens.map((token) => (
+      {props.words.tokens.map((token) => (
         <button
           key={token.text}
           type="button"

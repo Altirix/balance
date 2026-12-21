@@ -1,7 +1,6 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDeviceId } from '../src/db/identity';
 import { clockOf } from '../src/group/format';
 import { en } from '../src/i18n/en';
 import { activityRows } from './activity-support';
@@ -43,9 +42,12 @@ async function showFeed() {
   renderAt('/activity');
   const list = await screen.findByRole('list', { name: a.listLabel });
   expect(activityRows(list)).toHaveLength(50);
-  // The device ID labels this device's own rows: let it arrive before counting.
-  await act(async () => {
-    await getDeviceId();
+  // The device ID (it labels this device's own rows) and the live feed arrive after the first
+  // draw: wait until the rows stop drawing before counting.
+  await waitFor(async () => {
+    rowRenders.mockClear();
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(rowRenders).not.toHaveBeenCalled();
   });
   return list;
 }

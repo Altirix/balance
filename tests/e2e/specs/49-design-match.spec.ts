@@ -795,6 +795,8 @@ const REACH: Record<string, Reach> = {
   },
   'activity-desktop-deleted': async (page) => {
     await tab(page, 'Activity');
+    // The newest entry, the delete, opened beside the list.
+    await page.locator('.activity-row__toggle').first().click();
     await page
       .getByRole('region', { name: /^What changed · / })
       .getByText('Deleted, read only.')
@@ -950,6 +952,8 @@ const REACH: Record<string, Reach> = {
   },
   'activity-desktop': async (page) => {
     await page.goto('/activity');
+    // The newest change, opened beside the list.
+    await page.locator('.activity-row__toggle').first().click();
     await page.getByRole('region', { name: /^What changed · / }).waitFor();
   },
   'summary-desktop': async (page) => {

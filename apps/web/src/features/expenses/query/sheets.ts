@@ -47,8 +47,14 @@ export function addToken(query: string, token: string): string {
   return `${base === '' ? '' : `${base} `}${token}${open ? '' : ' '}`;
 }
 
-/** The operator a sheet writes: `in:` for a top-level category, `paid:` for a member. */
-export type PickKey = 'in' | 'paid';
+/**
+ * The operator a sheet writes: `in:` for a top-level category, `paid:` for who paid, `by:` for
+ * who made an Activity change, `is:` for its kind.
+ */
+export type PickKey = 'in' | 'paid' | 'by' | 'kind';
+
+/** The kinds the Kind sheet picks (`is:expense`), in its order. */
+export const KINDS = ['expense', 'payment', 'edit'] as const;
 
 /** What the query picks for one sheet: the ids, and where their operators stand in the query. */
 interface Picked {
@@ -56,10 +62,14 @@ interface Picked {
   spans: { start: number; end: number }[];
 }
 
-/** The member a `paid:` filter names, or the top-level category an `in:` filter names. */
+/** The id a filter picks in the sheet of `key`: a member, a top-level category or a kind. */
 function idOf(filter: Filter, key: PickKey, ctx: QueryContext): string | null {
-  if (filter.key === 'paid' && key === 'paid') return filter.memberId;
-  if (filter.key !== 'in' || key !== 'in') return null;
+  if (key === 'paid' || key === 'by') return filter.key === key ? filter.memberId : null;
+  if (key === 'kind') {
+    const kind = filter.key === 'is' ? KINDS.find((k) => k === filter.word) : undefined;
+    return kind ?? null;
+  }
+  if (filter.key !== 'in') return null;
   // A sub-category's filter does not hold its parent.
   const top = ctx.categories.find((c) => c.parentId === null && filter.categoryIds.has(c.id));
   return top?.id ?? null;
@@ -84,11 +94,12 @@ export function pickedOf(parsed: ParsedQuery, key: PickKey, ctx: QueryContext): 
   return picked;
 }
 
-/** The operator that picks one id: `paid:me`, `paid:ines`, `in:eating-out`. */
+/** The operator that picks one id: `paid:me`, `by:ines`, `in:eating-out`, `is:edit`. */
 export function pickOperator(key: PickKey, id: string, ctx: QueryContext): string {
   if (key === 'in') return `in:${ctx.categories.find((c) => c.id === id)?.handle ?? id}`;
-  if (id === ctx.meId) return 'paid:me';
-  return `paid:${ctx.members.find((m) => m.id === id)?.handle ?? id}`;
+  if (key === 'kind') return `is:${id}`;
+  if (id === ctx.meId) return `${key}:me`;
+  return `${key}:${ctx.members.find((m) => m.id === id)?.handle ?? id}`;
 }
 
 /** The operator text for the ticked ids: one, or several joined with OR. Empty for none. */

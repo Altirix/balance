@@ -56,6 +56,12 @@ afterEach(async () => {
   await resetAll();
 });
 
+/** Opens an Activity entry beside the list and returns its change. */
+async function openChange(sentence: RegExp): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('link', { name: sentence }));
+  return screen.findByRole('region', { name: /^What changed · / });
+}
+
 describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopExpenses)', () => {
   it('opens Add expense beside Balances, which stays in reach, and Escape closes it like Back', async () => {
     const router = renderAt('/group');
@@ -82,7 +88,7 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
 
   it('marks the expense opened from Activity as the current row of the list and brings it into view', async () => {
     const router = renderAt('/activity');
-    const card = await screen.findByRole('region', { name: /^What changed · / });
+    const card = await openChange(/^You added Taxi/);
     await userEvent.click(within(card).getByRole('link', { name: /Taxi/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/expenses/${expenseId(seeded, 'Taxi')}`);
@@ -113,21 +119,25 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
 
   it('keeps the search on the list beside an expense opened from it, and after closing it', async () => {
     const router = renderAt('/expenses');
-    const box = await screen.findByRole('searchbox', { name: en.expenses.list.search });
+    const box = await screen.findByRole('searchbox', { name: en.search.lists.expenses.label });
     await userEvent.type(box, 'taxi');
     await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     await userEvent.click(screen.getByRole('link', { name: /^Taxi/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
     // The list beside the expense is the one that was searched.
-    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue(
+      'taxi',
+    );
     await userEvent.keyboard('{Escape}');
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
-    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('taxi');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue(
+      'taxi',
+    );
   });
 
   it('starts a clean list beside an expense opened from Balances, not the search left earlier', async () => {
     const router = renderAt('/expenses');
-    const box = await screen.findByRole('searchbox', { name: en.expenses.list.search });
+    const box = await screen.findByRole('searchbox', { name: en.search.lists.expenses.label });
     await userEvent.type(box, 'is:payment');
     await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     await userEvent.click(screen.getAllByRole('link', { name: en.common.balances })[0]!);
@@ -136,27 +146,28 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
     const recent = await screen.findByRole('region', { name: en.summary.desk.recently });
     await userEvent.click(within(recent).getByRole('link', { name: /^Taxi/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: en.expenses.list.search })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue('');
   });
 
-  it('shows the changes of the newest Activity entry in the side column, then of the picked one', async () => {
-    renderAt('/activity');
-    const changed = await screen.findByRole('region', { name: /^What changed · / });
-    expect(within(changed).getByRole('heading', { name: 'Taxi' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /created the group/ }));
-    await vi.waitFor(() =>
-      expect(
-        within(screen.getByRole('region', { name: /^What changed · / })).queryByRole('heading', {
-          name: 'Taxi',
-        }),
-      ).toBeNull(),
-    );
-    expect(screen.getAllByRole('region', { name: /^What changed · / })).toHaveLength(1);
+  it('opens an Activity entry beside the list only when picked, and × closes it', async () => {
+    const router = renderAt('/activity');
+    await screen.findByRole('list', { name: en.activity.listLabel });
+    expect(screen.queryByRole('region', { name: /^What changed · / })).toBeNull();
+
+    const changed = await openChange(/^You added Taxi/);
+    expect(within(changed).getByRole('heading', { level: 1, name: 'Taxi' })).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /^You added Taxi/ }).parentElement;
+    expect(row).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.click(screen.getByRole('link', { name: en.common.close }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/activity'));
+    expect(screen.queryByRole('region', { name: /^What changed · / })).toBeNull();
+    expect(screen.getByRole('list', { name: en.activity.listLabel })).toBeInTheDocument();
   });
 
   it('shows the picked change as the Expense detail parts, with its undo and the expense link', async () => {
     renderAt('/activity');
-    const card = await screen.findByRole('region', { name: /^What changed · / });
+    const card = await openChange(/^You added Taxi/);
     const field = (label: string) => within(card).getByText(label).nextElementSibling;
     expect(field(en.common.paidBy)).toHaveTextContent('Ana');
     expect(field(en.activity.panel.card.what)).toHaveTextContent(en.activity.panel.actions.created);
@@ -169,7 +180,7 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
 
   it('shows a deleted expense in the card itself, read-only, with its shares and Restore', async () => {
     renderAt('/activity');
-    const first = await screen.findByRole('region', { name: /^What changed · / });
+    const first = await openChange(/^You added Taxi/);
     await userEvent.click(within(first).getByRole('button', { name: /^Undo this change/ }));
     const dialog = await screen.findByRole('dialog', {
       name: en.activity.undo.remove.title.expense,
@@ -178,9 +189,9 @@ describe('screens as panels on a wide window (boards DesktopAddExpense, DesktopE
       within(dialog).getByRole('button', { name: en.activity.undo.remove.confirm }),
     );
 
-    // The newest entry is now the delete: its card is the deleted expense, not a link to it.
+    // The delete's card is the deleted expense, not a link to it.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const card = await screen.findByRole('region', { name: /^What changed · / });
+    const card = await openChange(/^You deleted Taxi/);
     await within(card).findByText(en.activity.deleted.readOnly);
     expect(within(card).getByText(/^Deleted by You, /)).toBeInTheDocument();
     expect(within(card).getByRole('heading', { name: 'Taxi' })).toBeInTheDocument();

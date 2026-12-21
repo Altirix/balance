@@ -569,34 +569,41 @@ describe('open an entry', () => {
 });
 
 describe('filters', () => {
-  it('shows expenses, settlements and edits only', async () => {
+  it('shows expenses, payments or edits only, picked in the Kind sheet or typed', async () => {
     const { log } = fullLog();
     await log.save();
     renderAt('/activity');
-    await feed();
-    const chip = (name: string) => screen.getByRole('button', { name });
-    expect(chip(a.filters.all)).toHaveAttribute('aria-pressed', 'true');
+    const all = entryTexts(await feed()).length;
+    const texts = async () => entryTexts(await feed()).map((li) => li.textContent ?? '');
+    const box = screen.getByRole('searchbox', { name: en.search.lists.activity.label });
 
-    await userEvent.click(chip(a.filters.expenses));
-    expect(chip(a.filters.expenses)).toHaveAttribute('aria-pressed', 'true');
-    let texts = entryTexts(await feed()).map((li) => li.textContent ?? '');
-    expect(texts.length).toBeGreaterThan(5);
-    expect(texts.some((x) => x.includes('You added Groceries'))).toBe(true);
-    expect(texts.some((x) => x.includes('recorded a payment'))).toBe(false);
-    expect(texts.some((x) => x.includes('joined the group'))).toBe(false);
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole('button', { name: en.search.panel.kind }));
+    const sheet = await screen.findByRole('dialog', { name: en.search.panel.kind });
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /^Expenses, / }));
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Show \d+ change/ }));
+    await waitFor(async () => expect((await texts()).length).toBeLessThan(all));
+    let shown = await texts();
+    expect(shown.length).toBeGreaterThan(5);
+    expect(shown.some((x) => x.includes('You added Groceries'))).toBe(true);
+    expect(shown.some((x) => x.includes('recorded a payment'))).toBe(false);
+    expect(shown.some((x) => x.includes('joined the group'))).toBe(false);
 
-    await userEvent.click(chip(a.filters.settlements));
-    texts = entryTexts(await feed()).map((li) => li.textContent ?? '');
-    expect(texts).toHaveLength(4);
-    expect(texts.every((x) => /payment/.test(x))).toBe(true);
+    await userEvent.clear(box);
+    await userEvent.type(box, 'is:payment');
+    await waitFor(async () => expect(await texts()).toHaveLength(4));
+    expect((await texts()).every((x) => /payment/.test(x))).toBe(true);
 
-    await userEvent.click(chip(a.filters.edits));
-    texts = entryTexts(await feed()).map((li) => li.textContent ?? '');
-    expect(texts.some((x) => x.includes('Ben edited Dinner'))).toBe(true);
-    expect(texts.some((x) => x.includes('You added Groceries'))).toBe(false);
+    await userEvent.clear(box);
+    await userEvent.type(box, 'is:edit');
+    await waitFor(async () =>
+      expect((await texts()).some((x) => x.includes('Ben edited Dinner'))).toBe(true),
+    );
+    shown = await texts();
+    expect(shown.some((x) => x.includes('You added Groceries'))).toBe(false);
 
-    await userEvent.click(chip(a.filters.all));
-    expect(entryTexts(await feed()).length).toBeGreaterThan(texts.length);
+    await userEvent.clear(box);
+    await waitFor(async () => expect(await texts()).toHaveLength(all));
   });
 });
 

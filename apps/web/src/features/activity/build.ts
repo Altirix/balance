@@ -818,19 +818,3 @@ export function buildActivity(input: {
 }
 
 export { isolateRtl };
-
-/**
- * The entries under one filter, newest first. With a search, only those that hold every one of
- * its words, in any order and case, somewhere in what their row and change card say.
- */
-export function entriesIn(model: ActivityModel, filter: FilterKey, search = ''): ActivityEntry[] {
-  const words = search.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return model.entries.filter((e) => {
-    if (!e.filters.includes(filter)) return false;
-    if (words.length === 0) return true;
-    const text = [e.sentence, e.author, ...e.meta, e.amount ?? '', ...e.lines]
-      .join(' ')
-      .toLocaleLowerCase();
-    return words.every((word) => text.includes(word));
-  });
-}

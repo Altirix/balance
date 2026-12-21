@@ -194,27 +194,35 @@ describe('expenses list screen', () => {
     expect(listRows()).toHaveLength(PAGE_SIZE + 5);
     expect(screen.queryByRole('button', { name: /Show more expenses/ })).toBeNull();
 
-    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'Item 007');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.search.lists.expenses.label }),
+      'Item 007',
+    );
     expect(await screen.findByText(l.resultLine(1, '£ 10.00'))).toBeVisible();
     expect(listRows()).toHaveLength(1);
 
-    await userEvent.clear(screen.getByRole('searchbox', { name: l.search }));
-    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), 'nothing like it');
+    await userEvent.clear(screen.getByRole('searchbox', { name: en.search.lists.expenses.label }));
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.search.lists.expenses.label }),
+      'nothing like it',
+    );
     await screen.findByText(en.search.empty.noText('nothing like it'));
     await userEvent.click(screen.getByRole('button', { name: en.search.empty.clear }));
-    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue('');
     expect(listRows()).toHaveLength(PAGE_SIZE);
 
     // Mine writes @me into the field and shows as a chip with its own ×.
-    await userEvent.click(screen.getByRole('searchbox', { name: l.search }));
+    await userEvent.click(screen.getByRole('searchbox', { name: en.search.lists.expenses.label }));
     await userEvent.click(screen.getByRole('button', { name: en.search.panel.mine }));
-    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('@me ');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue(
+      '@me ',
+    );
     expect(screen.getByText(l.resultLine(PAGE_SIZE + 5, '£ 550.00'))).toBeVisible();
     const chips = screen.getByRole('group', { name: en.search.panel.activeRow });
     await userEvent.click(
       within(chips).getByRole('button', { name: en.search.panel.removeFilter('Mine') }),
     );
-    expect(screen.getByRole('searchbox', { name: l.search })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toHaveValue('');
   }, 60_000);
 
   it('loads more expenses while scrolling, before the button is reached', async () => {
@@ -238,12 +246,12 @@ describe('expenses list screen', () => {
     await seedMany(3);
     renderAt('/expenses');
     await screen.findByRole('link', { name: /^Item 000/ });
-    expect(screen.getByRole('searchbox', { name: l.search })).toBeVisible();
-    expect(screen.queryByRole('group', { name: en.search.panel.filterRow })).toBeNull();
+    expect(screen.getByRole('searchbox', { name: en.search.lists.expenses.label })).toBeVisible();
+    expect(screen.queryByRole('group', { name: en.search.lists.expenses.filterRow })).toBeNull();
     const toggle = screen.getByRole('button', { name: en.search.panel.filters });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
-    expect(screen.getByRole('group', { name: en.search.panel.filterRow })).toBeVisible();
+    expect(screen.getByRole('group', { name: en.search.lists.expenses.filterRow })).toBeVisible();
     await userEvent.click(toggle);
     // One day head per day, and no date repeated on the rows.
     expect(dayHeads()).toHaveLength(3);
@@ -286,7 +294,10 @@ describe('expenses list screen', () => {
     expect(gaps[0]?.parentElement?.nextElementSibling).toHaveTextContent(/^Thu 4 Dec/);
 
     // ">=10" finds all three, so the days are still there, without the gap.
-    await userEvent.type(screen.getByRole('searchbox', { name: l.search }), '>=10');
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: en.search.lists.expenses.label }),
+      '>=10',
+    );
     await waitFor(() => expect(screen.queryAllByText(GAP)).toHaveLength(0));
     expect(screen.getByText(l.resultLine(3, '£ 30.00'))).toBeVisible();
     expect(dayHeads()).toHaveLength(3);

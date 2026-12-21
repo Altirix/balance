@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
@@ -173,8 +173,10 @@ describe('activity rows (boards Activity, ActivityUndo, ActivityStates)', () => 
   it('filters to the changes I made with Mine', async () => {
     await rowsLog();
     renderAt('/activity');
-    await feedList();
-    await userEvent.click(screen.getByRole('button', { name: a.filters.mine }));
+    const before = activityRows(await feedList()).length;
+    await userEvent.click(screen.getByRole('searchbox', { name: en.search.lists.activity.label }));
+    await userEvent.click(screen.getByRole('button', { name: en.search.panel.mine }));
+    await waitFor(async () => expect(activityRows(await feedList()).length).toBeLessThan(before));
     const rows = activityRows(await feedList());
     expect(rows.length).toBeGreaterThan(0);
     const sentences = rows.map((li) => li.querySelector('.activity-row__sentence')?.textContent);

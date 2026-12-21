@@ -13,7 +13,7 @@ import {
   type QueryContext,
 } from '../src/features/expenses/query';
 import { en } from '../src/i18n/en';
-import { SearchPanel } from '../src/screens/expenses/SearchPanel';
+import { SearchPanel } from '../src/screens/search/SearchPanel';
 
 const p = en.search.panel;
 
@@ -46,6 +46,9 @@ function Harness({ start = '' }: { start?: string }) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   return (
     <SearchPanel
+      words={en.search.lists.expenses}
+      sheets={['in', 'paid', 'date']}
+      days={new Set()}
       state={STATE}
       ctx={CTX}
       countOf={countOf}
@@ -58,7 +61,7 @@ function Harness({ start = '' }: { start?: string }) {
   );
 }
 
-const field = () => screen.getByRole('searchbox', { name: en.expenses.list.search });
+const field = () => screen.getByRole('searchbox', { name: en.search.lists.expenses.label });
 
 describe('search typing helpers', () => {
   it('suggests members after a member key or @, and categories after in:', () => {
@@ -80,10 +83,10 @@ describe('search typing helpers', () => {
 describe('search panel', () => {
   it('opens the filter row on focus and writes a token, then offers values', async () => {
     render(<Harness />);
-    expect(field()).toHaveAttribute('placeholder', p.placeholder('ines'));
-    expect(screen.queryByRole('group', { name: p.filterRow })).toBeNull();
+    expect(field()).toHaveAttribute('placeholder', en.search.lists.expenses.placeholder('ines'));
+    expect(screen.queryByRole('group', { name: en.search.lists.expenses.filterRow })).toBeNull();
     await userEvent.click(field());
-    const row = screen.getByRole('group', { name: p.filterRow });
+    const row = screen.getByRole('group', { name: en.search.lists.expenses.filterRow });
     await userEvent.click(
       within(row).getByRole('button', { name: p.tokenLabel('paid:', 'who paid') }),
     );
@@ -105,7 +108,7 @@ describe('search panel', () => {
     expect(field()).toHaveValue('taxi >20');
 
     await userEvent.click(screen.getByRole('button', { name: p.addFilter }));
-    const row = screen.getByRole('group', { name: p.filterRow });
+    const row = screen.getByRole('group', { name: en.search.lists.expenses.filterRow });
     await userEvent.click(within(row).getByRole('button', { name: p.backToFilters(1) }));
     expect(screen.getByRole('group', { name: p.activeRow })).toBeVisible();
   });
@@ -165,7 +168,9 @@ describe('filter sheets (gaps 54, 60)', () => {
     const readback = within(sheet).getByRole('status');
     expect(readback).toHaveTextContent('Eating out or Groceries');
     expect(readback).toHaveTextContent('in:eating-out OR in:groceries');
-    await userEvent.click(within(sheet).getByRole('button', { name: en.search.sheet.show(3) }));
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: en.search.lists.expenses.show(3) }),
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(field()).toHaveValue('taxi in:eating-out OR in:groceries ');
   });

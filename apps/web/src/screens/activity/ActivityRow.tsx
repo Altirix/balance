@@ -1,14 +1,13 @@
 import { memo, useState } from 'react';
 import { ChildLink } from '../../components/ChildLink';
 import { CategoryTile, PaymentTile } from '../../components/CategoryTile';
-import { Side } from '../../components/HeaderSlot';
 import { ChevronUpIcon, RepeatIcon, UndoIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { type ActivityEntry, type RowAvatar } from '../../features/activity';
 import { clockOf } from '../../group/format';
 import { keyedLines } from '../../features/activity/lines';
 import { t } from '../../i18n';
-import { ChangeCard, Versions, type Opens, type Undo } from './ChangeCard';
+import { Versions, type Opens, type Undo } from './ChangeCard';
 import '../../styles/reach-row.css';
 
 const a = t.activity;
@@ -65,7 +64,7 @@ function undoOf(entry: ActivityEntry, onUndo: OnUndo) {
 }
 
 /** What the row offers: the undo on the row (a delete) or in the panel, and whether it opens. */
-function rowState(entry: ActivityEntry, onUndo: OnUndo) {
+export function rowState(entry: ActivityEntry, onUndo: OnUndo) {
   const undo = undoOf(entry, onUndo);
   const rowUndo = entry.removal && undo !== null;
   const panelUndo = rowUndo || onUndo === undefined || undo === null ? null : { ...undo, onUndo };
@@ -77,7 +76,7 @@ function rowState(entry: ActivityEntry, onUndo: OnUndo) {
   return { rowUndo, canOpen, panelUndo };
 }
 
-function linkOf(target: ActivityEntry['target']): Opens {
+export function linkOf(target: ActivityEntry['target']): Opens {
   return (
     target && {
       ...target,
@@ -100,8 +99,8 @@ function pickedMark(pick: { on: boolean } | undefined): 'true' | undefined {
  * in bold over one mono line of facts ending in the time, and the amount at the end. A tap opens
  * the change panel with every change and the undo; the bold name opens the expense (gap 89). A
  * delete shows a round undo button on the row. `onUndo` is missing when this device has no member.
- * On a wide window (board DesktopActivity) one entry at a time is picked (`pick.on`) and its
- * changes show in the side column instead of under the row.
+ * On a wide window (board DesktopActivity) a tap opens the entry in the panel beside the list
+ * (`pick.to`, screens/activity/ActivityChange.tsx), and the open one is marked (`pick.on`).
  * Memoized: the feed passes the same entry, avatar and callbacks while they stay the same, so a
  * page more, an unfolded row or an open dialog does not draw every row again.
  */
@@ -118,10 +117,9 @@ export const ActivityRow = memo(function ActivityRow({
   timeZone: string;
   ownDeviceId: string | null;
   onUndo?: OnUndo;
-  pick?: { on: boolean; set: (key: string) => void } | undefined;
+  pick?: { on: boolean; to: string } | undefined;
 }) {
-  const [unfolded, setOpen] = useState(false);
-  const open = pick?.on ?? unfolded;
+  const [open, setOpen] = useState(false);
   const { rowUndo, canOpen, panelUndo } = rowState(entry, onUndo);
   const panelId = `activity-panel-${entry.key}`;
   const parts = sentenceParts(entry.sentence, entry.author, entry.subject);
@@ -131,17 +129,21 @@ export const ActivityRow = memo(function ActivityRow({
   const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
   return (
     <div className="reach-row activity-row" aria-current={pickedMark(pick)}>
-      {canOpen ? (
+      {!canOpen ? null : pick === undefined ? (
         // Covers the row, under the name link and the buttons: a tap anywhere opens the panel.
         <button
           type="button"
           className="activity-row__toggle"
           aria-label={entry.sentence}
           aria-expanded={open}
-          aria-controls={pick === undefined ? panelId : 'activity-changed'}
-          onClick={pick === undefined ? () => setOpen(!open) : () => pick.set(entry.key)}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
         />
-      ) : null}
+      ) : (
+        <ChildLink className="activity-row__toggle" to={pick.to} aria-label={entry.sentence}>
+          {null}
+        </ChildLink>
+      )}
       <Lead entry={entry} avatar={avatar} />
       <div className="activity-row__body">
         <div className="activity-row__head">
@@ -158,7 +160,7 @@ export const ActivityRow = memo(function ActivityRow({
         {entry.conflict === null ? null : (
           <p className="activity-row__conflict">{a.conflict.notice}</p>
         )}
-        {!canOpen ? null : pick === undefined ? (
+        {!canOpen || pick !== undefined ? null : (
           <ChangePanel
             id={panelId}
             open={open}
@@ -167,17 +169,7 @@ export const ActivityRow = memo(function ActivityRow({
             undo={panelUndo}
             link={subjectLinks ? null : link}
           />
-        ) : open ? (
-          <Side>
-            <ChangeCard
-              entry={entry}
-              timeZone={timeZone}
-              ownDevice={ownDevice}
-              undo={panelUndo}
-              link={link}
-            />
-          </Side>
-        ) : null}
+        )}
       </div>
       <RowSide
         entry={entry}

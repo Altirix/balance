@@ -24,6 +24,8 @@ export const search = {
     owesMe: 'I owe',
     owed: (name: string) => `${name} is owed`,
     owedMe: 'I am owed',
+    by: (name: string) => `By ${name}`,
+    byMe: 'By me',
     me: 'me',
     in: (label: string) => `In ${label}`,
     after: (when: string) => `After ${when}`,
@@ -41,6 +43,8 @@ export const search = {
     pending: 'Not synced',
     refund: 'Refunds',
     payment: 'Payments',
+    expense: 'Expenses',
+    edit: 'Edits',
     notText: (text: string) => `Not “${text}”`,
     /** "Ines or Tiago": names joined for one chip of the same key. */
     or: (names: readonly string[]) => names.join(' or '),
@@ -87,6 +91,7 @@ export const search = {
     /** Pieces of the "No ..." sentence, one for each kind of filter. */
     phrase: {
       expenses: 'expenses',
+      edits: 'edits',
       refunds: 'refunds',
       payments: 'payments',
       recurring: 'recurring',
@@ -96,6 +101,8 @@ export const search = {
       involved: (name: string) => `involving ${name}`,
       owes: (name: string) => `where ${name} owes`,
       owed: (name: string) => `where ${name} is owed`,
+      by: (name: string) => `made by ${name}`,
+      byYou: 'made by you',
       you: 'you',
       owesYou: 'where you owe',
       owedYou: 'where you are owed',
@@ -130,32 +137,65 @@ export const search = {
     paid: (name: string) => `Paid by ${name}`,
     in: (label: string) => `In ${label}`,
   },
+  /** What each searched list says (Expenses, Activity): its field, filter row and counts. */
+  lists: {
+    expenses: {
+      label: 'Search expenses',
+      /** Placeholder of the field, with a real member's handle as the example. */
+      placeholder: (handle: string) => `Search, or try paid:${handle}`,
+      filterRow: 'Filter expenses',
+      /** One tappable token of the row under the field: its text and what it filters by. */
+      tokens: [
+        { text: '@', help: 'person involved' },
+        { text: 'paid:', help: 'who paid' },
+        { text: 'with:', help: 'in the split' },
+        { text: 'in:', help: 'category' },
+        { text: 'owes:', help: 'who owes' },
+        { text: 'after:', help: 'date' },
+        { text: 'before:', help: 'date' },
+        { text: '>', help: 'amount over' },
+        { text: 'OR', help: 'either' },
+        { text: '-', help: 'exclude' },
+      ],
+      count: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
+      show: (n: number) => (n === 1 ? 'Show 1 expense' : `Show ${n} expenses`),
+      none: 'No expenses',
+      showNone: 'No expenses on these days',
+    },
+    activity: {
+      label: 'Search activity',
+      placeholder: (handle: string) => `Search, or try by:${handle}`,
+      filterRow: 'Filter activity',
+      tokens: [
+        { text: '@', help: 'who made it' },
+        { text: 'by:', help: 'who made it' },
+        { text: 'is:', help: 'kind' },
+        { text: 'after:', help: 'date' },
+        { text: 'before:', help: 'date' },
+        { text: 'OR', help: 'either' },
+        { text: '-', help: 'exclude' },
+      ],
+      count: (n: number) => (n === 1 ? '1 change' : `${n} changes`),
+      show: (n: number) => (n === 1 ? 'Show 1 change' : `Show ${n} changes`),
+      none: 'No changes',
+      showNone: 'No changes on these days',
+    },
+  },
+  /** The Kind sheet of Activity: what an entry changed. */
+  kinds: { expense: 'Expenses', payment: 'Payments', edit: 'Edits' },
   panel: {
-    /** Placeholder of the field, with a real member's handle as the example. */
-    placeholder: (handle: string) => `Search, or try paid:${handle}`,
     filters: 'Filters',
-    filterRow: 'Filter expenses',
     activeRow: 'Active filters',
     suggestions: 'Suggestions',
     mine: 'Mine',
+    /** Filter-row chips of Activity: who made the change, and its kind. */
+    by: 'By',
+    kind: 'Kind',
     addFilter: '+ Filter',
     /** The back chip while adding a filter: "‹ 2 filters". */
     filterCount: (n: number) => (n === 1 ? '1 filter' : `${n} filters`),
     backToFilters: (n: number) => `Back to ${n === 1 ? 'the filter' : `the ${n} filters`}`,
     removeFilter: (label: string) => `Remove filter ${label}`,
-    /** One tappable token of the row under the field: its text and what it filters by. */
-    tokens: [
-      { text: '@', help: 'person involved' },
-      { text: 'paid:', help: 'who paid' },
-      { text: 'with:', help: 'in the split' },
-      { text: 'in:', help: 'category' },
-      { text: 'owes:', help: 'who owes' },
-      { text: 'after:', help: 'date' },
-      { text: 'before:', help: 'date' },
-      { text: '>', help: 'amount over' },
-      { text: 'OR', help: 'either' },
-      { text: '-', help: 'exclude' },
-    ],
     tokenLabel: (text: string, help: string) => `${text} filters by ${help}`,
     /** A chip that opens its sheet, or selects its words in the field (gap 60). */
     editFilter: (label: string) => `Change filter ${label}`,
@@ -164,10 +204,9 @@ export const search = {
   sheet: {
     noCategory: 'No category matches.',
     me: (name: string) => `Me (${name})`,
-    count: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
-    optionLabel: (name: string, n: number) => `${name}, ${n === 1 ? '1 expense' : `${n} expenses`}`,
+    /** A tick box's name: "Ines, 3 expenses". */
+    optionLabel: (name: string, count: string) => `${name}, ${count}`,
     clear: 'Clear',
-    show: (n: number) => (n === 1 ? 'Show 1 expense' : `Show ${n} expenses`),
   },
   /** The Date sheet (board ExpensesDatePicker). */
   dateSheet: {
@@ -191,7 +230,5 @@ export const search = {
     pickEnd: (day: string) => `${day} – tap the last day`,
     startsOn: (day: string) => `← starts ${day}`,
     endsOn: (day: string) => `ends ${day} →`,
-    noExpenses: 'No expenses',
-    showNone: 'No expenses on these days',
   },
 };

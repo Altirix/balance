@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
+import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { activityQueryContext, searchActivity } from '../src/features/activity/search';
 import type { FilterKey } from '../src/features/activity/types';
+
+/** The query that asks for what an old Activity filter showed. */
+const ASKS: Record<FilterKey, string> = {
+  all: '',
+  expenses: 'is:expense',
+  settlements: 'is:payment',
+  edits: 'is:edit',
+  mine: '@me',
+};
 import { world } from './world';
 
 /** A group with two expenses and a payment. */
@@ -17,7 +27,9 @@ function group() {
 }
 
 function found(search: string, filter: FilterKey = 'all'): string[] {
-  return entriesIn(group(), filter, search).map((e) => e.sentence);
+  const model = group();
+  const ctx = activityQueryContext(model, '');
+  return searchActivity(model, `${ASKS[filter]} ${search}`, ctx).map((e) => e.sentence);
 }
 
 describe('activity search', () => {
@@ -42,6 +54,14 @@ describe('activity search', () => {
     const sentences = found('Ben', 'settlements');
 
     expect(sentences).toEqual(['Ana recorded a payment']);
+  });
+
+  it('finds entries by who made them, and by kind', () => {
+    const byAna = found('by:ana');
+
+    expect(byAna.length).toBeGreaterThan(0);
+    expect(byAna.every((sentence) => sentence.startsWith('Ana '))).toBe(true);
+    expect(found('is:payment')).toEqual(['Ana recorded a payment']);
   });
 
   it('shows every entry under the filter for an empty search', () => {

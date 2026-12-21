@@ -1,10 +1,9 @@
 import '../../styles/activity.css';
 import '../../styles/expenses.css';
 import '../../styles/form-actions.css';
-import { use, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ExpenseRecord } from '@balance/core';
 import { Link, useNavigate, useParams } from '../../app/router';
-import { TitleLevel } from '../../components/AmountHero';
 import { UndoIcon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import {
@@ -69,7 +68,6 @@ export function DeletedItem({
 }) {
   const { who, model } = useGroupActivity();
   const [restoring, setRestoring] = useState<PreparedRollback | null>(null);
-  const level = use(TitleLevel);
   if (model === undefined) return null;
   const item = deletedItemOf(model, entityId);
   if (item === null) {
@@ -83,7 +81,6 @@ export function DeletedItem({
     );
   }
   const { deleter, expense } = item;
-  const Title = level === 2 ? 'h2' : 'h1';
   const restoreLabel = item.type === 'expense' ? d.restoreExpense : d.restorePayment;
   return (
     <>
@@ -97,9 +94,9 @@ export function DeletedItem({
       </div>
       {expense === null ? (
         <>
-          <Title id="deleted-title" className="deleted-item__title">
+          <h1 id="deleted-title" className="deleted-item__title">
             {item.label}
-          </Title>
+          </h1>
           <ul className="activity-entry__lines">
             {keyedLines(item.facts).map((line) => (
               <li key={line.key}>{line.text}</li>

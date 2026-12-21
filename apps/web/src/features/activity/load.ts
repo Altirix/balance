@@ -1,6 +1,6 @@
 import { revisionsOf, type ExpenseRecord } from '@balance/core';
 import type { EntityType } from '@balance/schema';
-import { getDeviceId } from '../../db/identity';
+import { readDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/store';
 import { dateInZone } from '../../group/events';
@@ -31,18 +31,9 @@ export async function loadActivity(
   return buildActivity({ groupId, events, outbox, meId });
 }
 
-/** Hands this device's ID to `use`, to label its own entries. For an effect: returns the stop. */
-export function readOwnDeviceId(use: (id: string) => void): () => void {
-  let live = true;
-  getDeviceId().then(
-    (id) => {
-      if (live) use(id);
-    },
-    () => undefined,
-  );
-  return () => {
-    live = false;
-  };
+/** This device's id, so Activity can mark the changes made here; null until it has one. */
+export function useOwnDeviceId(): string | null {
+  return useLiveQuery(() => readDeviceId(), [], null);
 }
 
 /** The last feed built for each group and member, shown at once when the tab opens again. */

@@ -14,6 +14,12 @@ export async function getDeviceId(db: BalanceDb = getDb()): Promise<string> {
   });
 }
 
+/** This device's id, or null before it has one (it gets one with its first change). */
+export async function readDeviceId(db: BalanceDb = getDb()): Promise<string | null> {
+  const row = await db.meta.get(DEVICE_ID_KEY);
+  return typeof row?.value === 'string' ? row.value : null;
+}
+
 /** Group the member opened: where "/" goes. */
 export const ACTIVE_GROUP_KEY = 'active_group_id';
 

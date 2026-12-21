@@ -7,7 +7,7 @@ import { RequireMember } from './guards';
 import { AddExpense, EditExpense, Expenses, GroupHome, MemberBalance } from '../screens';
 import { NotFound } from '../screens/NotFound';
 import { ASSIGN_ROUTE_PATTERN } from '../features/receipt-assign/constants';
-import { PAYMENT_FROM_EXPENSES } from './panels';
+import { ACTIVITY_CHANGE, PAYMENT_FROM_EXPENSES } from './panels';
 import { lazyScreen } from './lazy';
 
 /*
@@ -35,6 +35,10 @@ const CategoryPage = lazyScreen(() =>
 );
 const CreateGroup = lazyScreen(() =>
   import('../screens/create-group').then((m) => ({ default: m.CreateGroup })),
+);
+const ActivityChange = lazyScreen(
+  () => import('../screens/activity/ActivityChange').then((m) => ({ default: m.ActivityChange })),
+  { prepare: () => import('../features/activity/load').then((m) => m.prepareActivity()) },
 );
 const DeletedView = lazyScreen(() =>
   import('../screens/activity/DeletedView').then((m) => ({ default: m.DeletedView })),
@@ -153,6 +157,7 @@ export const routes: RouteObject[] = [
           { path: '/expenses/:expenseId/bill', element: <BillCheck /> },
           { path: '/activity', element: <Activity /> },
           { path: '/activity/deleted/:entityId', element: <DeletedView /> },
+          { path: ACTIVITY_CHANGE, element: <ActivityChange /> },
           { path: '/summaries', element: <Summaries /> },
           { path: '/more', element: <More /> },
           { path: '/more/members', element: <Members /> },

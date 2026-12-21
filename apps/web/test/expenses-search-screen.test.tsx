@@ -47,7 +47,7 @@ async function seedFew() {
 }
 
 const rowCount = () => document.querySelectorAll('.expense-row').length;
-const box = () => screen.getByRole('searchbox', { name: l.search });
+const box = () => screen.getByRole('searchbox', { name: en.search.lists.expenses.label });
 
 describe('expenses list search', () => {
   it('searches notes, amounts, and dates, with a count and total line', async () => {

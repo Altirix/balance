@@ -5,7 +5,7 @@ import { type Day, groupByDay as groupDaysOf } from '../day-list';
 import type { ActivityEntry } from './types';
 
 /** Calendar day of an event in the group time zone (D28), or '' for an invalid timestamp. */
-function dayOf(iso: string, timeZone: string): string {
+export function dayOf(iso: string, timeZone: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? '' : dateInZone(timeZone, at);
 }

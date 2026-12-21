@@ -413,7 +413,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 ### `Segments`
 
-[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 6 files: components, screens/activity, screens/expenses (2), screens/receipt-pictures, screens/scan.
+[components/Segments.tsx](../../apps/web/src/components/Segments.tsx). 5 files: components, screens/expenses, screens/receipt-pictures, screens/scan, screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -615,7 +615,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (4), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -635,7 +635,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `CategoryTile`
 
-[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 14 files: components (4), screens/activity, screens/categories (5), screens/expenses (2), screens/recurring, screens/summary.
+[components/CategoryTile.tsx](../../apps/web/src/components/CategoryTile.tsx). 14 files: components (4), screens/activity, screens/categories (5), screens/expenses, screens/recurring, screens/search, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -774,7 +774,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `AmountHero`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/balances (2), screens/expenses (2), screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses (2), screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -964,7 +964,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 41 files: components, screens/account, screens/activity (2), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 42 files: components, screens/account, screens/activity (3), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1080,7 +1080,7 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 
 ### `SearchBar`
 
-[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 2 files: screens/activity, screens/expenses.
+[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 1 files: screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1137,7 +1137,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `BottomSheet`
 
-[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 18 files: app, components (5), screens/activity, screens/categories (2), screens/expenses (4), screens/import, screens/members, screens/pay, screens/security (2).
+[components/BottomSheet.tsx](../../apps/web/src/components/BottomSheet.tsx). 18 files: app, components (5), screens/activity, screens/categories (2), screens/expenses (3), screens/import, screens/members, screens/pay, screens/search, screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1434,7 +1434,7 @@ Canvas board: **CategoryBudget** (page "Shared parts"). Classes: `.pill-actions`
 
 ### `PillActions`
 
-[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 4 files: components, screens/categories (2), screens/expenses.
+[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 4 files: components, screens/categories (2), screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 import { emptyState, type ProjectionState } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import {
-  asksForPayments,
+  asksFor,
   filterLabel,
   hintParts,
   memberHandles,
@@ -75,6 +75,7 @@ function doc(over: Partial<QueryDoc> = {}): QueryDoc {
       involved: new Set(['ines', 'me']),
       owes: new Set(['me']),
       owed: new Set(['ines']),
+      by: new Set(),
     },
     flags: new Set(['equal']),
     items: '',
@@ -429,7 +430,7 @@ describe('query context and docs', () => {
     const d = queryDocOf(state, row);
     expect([...d.people.owes]).toEqual(['ben']);
     expect([...d.people.owed]).toEqual(['ana']);
-    expect([...d.flags]).toEqual(['receipt', 'shares']);
+    expect([...d.flags]).toEqual(['expense', 'receipt', 'shares']);
   });
 });
 
@@ -522,7 +523,7 @@ describe('payments in the search (is:payment)', () => {
   });
 
   it('brings payments into a search only when the query asks for them', () => {
-    const asks = (query: string) => asksForPayments(parse(query));
+    const asks = (query: string) => asksFor(parse(query), 'payment');
     expect(asks('is:payment')).toBe(true);
     expect(asks('taxi OR is:payment')).toBe(true);
     expect(asks('(is:payment paid:me)')).toBe(true);

@@ -408,20 +408,20 @@
     {
       "id": "activity-desktop",
       "route": "/activity",
-      "state": "a desktop window: the newest change in the side column",
+      "state": "a desktop window: the newest change opened in the panel beside the list",
       "wide": true,
       "boards": {
         "light": "DesktopActivity",
         "dark": "DesktopActivityDark"
       },
       "mask": [
-        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [
         {
-          "role": "button",
-          "name": "Edits"
+          "role": "searchbox",
+          "name": "Search activity"
         },
         {
           "role": "region",
@@ -1756,7 +1756,7 @@
         "dark": "ActivityDark"
       },
       "mask": [
-        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [
@@ -1766,24 +1766,12 @@
           "name": "Activity"
         },
         {
-          "role": "button",
-          "name": "All"
+          "role": "searchbox",
+          "name": "Search activity"
         },
         {
           "role": "button",
-          "name": "Expenses"
-        },
-        {
-          "role": "button",
-          "name": "Payments"
-        },
-        {
-          "role": "button",
-          "name": "Edits"
-        },
-        {
-          "role": "button",
-          "name": "Mine"
+          "name": "Filters"
         },
         {
           "role": "heading",
@@ -1805,7 +1793,7 @@
         "dark": "ActivityUndoDark"
       },
       "mask": [
-        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .activity-day__head",
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
         ".activity-row:has-text(\"created the group\") .activity-row__meta"
       ],
       "elements": [
@@ -2714,7 +2702,7 @@
         "light": "DesktopActivityDeleted",
         "dark": "DesktopActivityDeletedDark"
       },
-      "mask": [".activity-row__meta", ".activity-day__head", ".deleted-item__by"],
+      "mask": [".activity-row__meta", ".day-head", ".deleted-item__by"],
       "elements": [
         {
           "text": "Deleted, read only."

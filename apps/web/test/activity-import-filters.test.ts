@@ -1,7 +1,17 @@
 import { newId } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { buildActivity, entriesIn, type LooseEvent } from '../src/features/activity/build';
+import { buildActivity, type LooseEvent } from '../src/features/activity/build';
+import { activityQueryContext, searchActivity } from '../src/features/activity/search';
 import type { FilterKey } from '../src/features/activity/types';
+
+/** The query that asks for what an old Activity filter showed. */
+const ASKS: Record<FilterKey, string> = {
+  all: '',
+  expenses: 'is:expense',
+  settlements: 'is:payment',
+  edits: 'is:edit',
+  mine: '@me',
+};
 import { world, type World } from './world';
 
 /** A group, then a committed Settle Up import of one expense and one payment, then a payment. */
@@ -33,7 +43,9 @@ function sentencesIn(log: World<string>, filter: FilterKey): string[] {
     events: log.events as unknown as LooseEvent[],
     outbox: [],
   });
-  return entriesIn(model, filter).map((e) => e.sentence);
+  return searchActivity(model, ASKS[filter], activityQueryContext(model, '')).map(
+    (e) => e.sentence,
+  );
 }
 
 describe('activity filters and imports', () => {
@@ -73,7 +85,9 @@ describe('activity filters and imports', () => {
       outbox: [],
     });
 
-    const imported = entriesIn(model, 'settlements').find((e) => e.sentence.includes('imported'));
+    const imported = searchActivity(model, 'is:payment', activityQueryContext(model, '')).find(
+      (e) => e.sentence.includes('imported'),
+    );
 
     expect(imported?.meta).toEqual(['Ben to Ana', 'dated 30 Nov 2025']);
     expect(imported?.amount).toMatch(/400\.00$/);

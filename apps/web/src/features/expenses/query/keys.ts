@@ -49,7 +49,7 @@ export interface QueryContext {
   currency: string;
 }
 
-type PersonKey = 'paid' | 'with' | 'involved' | 'owes' | 'owed';
+type PersonKey = 'paid' | 'with' | 'involved' | 'owes' | 'owed' | 'by';
 
 /** What the search looks at in one expense. Built once for each version of the list. */
 export interface QueryDoc {
@@ -60,7 +60,8 @@ export interface QueryDoc {
   /** The total in its currency and in the group currency. */
   totals: readonly DocAmount[];
   categoryId: string;
-  /** The members on each side: who paid, shares, is in it at all, owes, or is owed. */
+  /** The members on each side: who paid, shares, is in it at all, owes, is owed, or made the
+   *  change (Activity; no one for an expense). */
   people: Readonly<Record<PersonKey, ReadonlySet<string>>>;
   /** The `has:`, `is:` and `split:` words it meets: `receipt`, `refund`, `payment`, `shares`. */
   flags: ReadonlySet<string>;
@@ -145,6 +146,7 @@ const PEOPLE = {
   involved: { chipMe: c.involvedMe, phraseMe: p.mine },
   owes: { chipMe: c.owesMe, phraseMe: p.owesYou },
   owed: { chipMe: c.owedMe, phraseMe: p.owedYou },
+  by: { chipMe: c.byMe, phraseMe: p.byYou },
 } as const satisfies Record<PersonKey, { chipMe: string; phraseMe: string | null }>;
 
 function person(key: PersonKey, syntax: string): KeySpec<Values['person']> {
@@ -230,6 +232,7 @@ const TABLE = {
   involved: person('involved', '@'),
   owes: person('owes', 'owes:'),
   owed: person('owed', 'owed:'),
+  by: person('by', 'by:'),
   in: key({
     syntax: ['in:'],
     problem: 'category',
@@ -291,9 +294,18 @@ const TABLE = {
   }),
   is: choice(
     'is:',
-    { recurring: c.recurring, pending: c.pending, refund: c.refund, payment: c.payment },
+    {
+      recurring: c.recurring,
+      pending: c.pending,
+      refund: c.refund,
+      payment: c.payment,
+      expense: c.expense,
+      edit: c.edit,
+    },
     {
       recurring: { slot: 'recurring', text: p.recurring },
+      expense: rest(p.expenses),
+      edit: rest(p.edits),
       pending: rest(p.pending),
       refund: { slot: 'refunds', text: p.refunds },
       payment: { slot: 'payments', text: p.payments },
