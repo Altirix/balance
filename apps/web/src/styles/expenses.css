@@ -97,6 +97,14 @@
   color: var(--color-text-muted);
 }
 
+/* How many comments the expense has: the bubble mark, then the number. */
+.expense-row__comments {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+
 /* An open receipt: "4 items to assign" in the accent (gap 65). */
 .expense-row__meta[data-assign='true'] {
   color: var(--color-accent-text);

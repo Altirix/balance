@@ -102,6 +102,8 @@ A bill PDF that came in with a backup or an import shows its first page with a *
 
 To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
 
+To ask or say something about an expense, open it and type under **Comments**. Yours show on the right, everyone else's on the left. The Expenses tab shows a small bubble with the number of comments, and Activity quotes each one. To delete your own comment, tap the trash beside it. It goes for everyone, and it cannot be undone.
+
 To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
 
 | Type | Finds |

@@ -334,6 +334,18 @@ export class World<N extends string> {
     };
   }
 
+  /** A comment on an expense, by its writer (`author`); written when the event is made. */
+  comment(expenseId: string, text: string, by: By & { id?: string } = {}): this {
+    const data = {
+      expense_id: expenseId,
+      member_id: by.author === undefined ? this.creatorId : this.id(by.author),
+      written_at: by.ts ?? this.clock,
+      text,
+    };
+    this.add(by.id ?? newId(), 'comment.added', 'comment', data, by);
+    return this;
+  }
+
   remove(type: 'expense' | 'settlement', id: string, by: By = {}): this {
     this.add(id, `${type}.deleted`, type, {}, by);
     return this;

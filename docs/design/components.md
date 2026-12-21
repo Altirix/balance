@@ -47,6 +47,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Sheet pill buttons](#part-pill-actions)
 - [Check mark](#part-check-mark)
 - [Detail list](#part-detail-list)
+- [Chat bubble](#part-chat-bubble)
 
 ## Card and section label
 
@@ -80,7 +81,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `SectionLabel`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 8 files: screens/attachments, screens/categories (4), screens/expenses (2), screens/pay.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/attachments, screens/categories (4), screens/expenses (3), screens/pay.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -615,7 +616,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (4), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -885,7 +886,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (4), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 44 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1164,7 +1165,7 @@ Canvas board: **PartSheet** (page "Shared parts"). Classes: `.sheet`, `.sheet-ba
 
 ### `ConfirmSheet`
 
-[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 10 files: screens/account, screens/balances (2), screens/expenses, screens/import, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
+[components/ConfirmSheet.tsx](../../apps/web/src/components/ConfirmSheet.tsx). 11 files: screens/account, screens/balances (2), screens/expenses (2), screens/import, screens/members, screens/presets, screens/scan, screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1491,3 +1492,25 @@ Canvas board: **ExpenseDetail** (page "Shared parts"). Classes: `.detail-list`, 
 | `label` | `ReactNode` |  |
 | `lead?` | `FieldLead \| undefined` |  |
 | `children?` | `ReactNode` |  |
+
+## Chat bubble
+
+<a id="part-chat-bubble"></a>
+
+One message of a conversation: the comments on an expense. Someone else's sits on the left in white with their avatar at its foot, and names them before the time; mine sits on the right in the accent tint, with no name and its trash beside it. The conversation is a `plain-list`.
+
+Canvas board: **ExpenseDetailComments** (page "Shared parts"). Classes: `.chat-bubble`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+
+### `ChatBubble`
+
+[components/ChatBubble.tsx](../../apps/web/src/components/ChatBubble.tsx). 1 files: screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `mine` | `boolean` | Mine sits on the right in the accent tint; anyone else's on the left in white. |
+| `beside?` | `ReactNode` | Beside the bubble, at its foot: the writer's avatar, or what I can do with my own. |
+| `meta` | `ReactNode` | The small line under the text: who and when. |
+| `children` | `ReactNode` |  |

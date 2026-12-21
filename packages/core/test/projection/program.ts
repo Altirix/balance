@@ -22,7 +22,7 @@ import {
   settlementPayload,
   uid,
 } from './builders';
-import { presetPayload } from './fixture';
+import { commentPayload, presetPayload } from './fixture';
 import { referenceReceipt } from './reference/item-split';
 
 /** One random step. The interpreter maps it to a valid event, or skips it. */
@@ -38,7 +38,7 @@ export interface Step {
 export function steps(max = 30): fc.Arbitrary<Step[]> {
   return fc.array(
     fc.record({
-      op: fc.nat({ max: 21 }),
+      op: fc.nat({ max: 22 }),
       a: fc.nat({ max: 1000 }),
       b: fc.nat({ max: 1000 }),
       amount: fc.integer({ min: -50_000, max: 50_000 }),
@@ -540,6 +540,21 @@ export function runProgram(
         if (!rec.deleted) add(r, body('expense.deleted'));
         else if (refundLinkViolations(st, { ...rec, deleted: false }, rec).length === 0) {
           add(r, body('expense.restored'));
+        }
+        break;
+      }
+      case 22: {
+        // Comments: any member writes one, on a deleted expense too; only its writer removes it.
+        const live = Object.values(st.comments).filter((c) => !c.removed);
+        const c = pick(live, s.b);
+        const e = pick(Object.keys(st.expenses), s.a);
+        const writer = pick(members, s.b);
+        if (s.flag && c !== undefined) {
+          add(c.id, body('comment.removed'), { author: c.data.member_id });
+        } else if (e !== undefined && writer !== undefined) {
+          add(fresh(KIND.entity), body('comment.added', commentPayload(e, writer)), {
+            author: writer,
+          });
         }
         break;
       }

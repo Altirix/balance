@@ -13,6 +13,7 @@ import {
 } from './batch';
 import { applyBudgetEvent } from './budget';
 import { applyCategoryEvent } from './category';
+import { applyCommentEvent } from './comment';
 import { applyExpenseEvent } from './expense';
 import { applyGroupEvent } from './group';
 import { applyMemberEvent } from './member';
@@ -104,6 +105,9 @@ function dispatch(state: ProjectionState, event: AppliedEvent): ProjectionState 
     case 'budget.set':
     case 'budget.cleared':
       return applyBudgetEvent(state, event);
+    case 'comment.added':
+    case 'comment.removed':
+      return applyCommentEvent(state, event);
     case 'import.committed':
       return commitBatch(state, event, applyDirect);
     case 'entity.rolled_back':

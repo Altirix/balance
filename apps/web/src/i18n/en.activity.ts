@@ -17,6 +17,8 @@ export const activity = {
     /** The own date of an imported item ("dated 3 Mar 2024"). */
     dated: (date: string) => `dated ${date}`,
     notSynced: 'not synced',
+    /** The text of a comment on its row. */
+    quoted: (text: string) => `“${text}”`,
     /** Accessible text of the row preview of an edit. */
     previewLabel: (from: string, to: string) => `was ${from}, now ${to}`,
   },
@@ -103,6 +105,8 @@ export const activity = {
     categoryArchived: (who: string, name: string) => `${who} archived the category ${name}`,
     attachmentAdded: (who: string, owner: string) => `${who} added a file to ${owner}`,
     attachmentRemoved: (who: string, owner: string) => `${who} removed a file from ${owner}`,
+    commentAdded: (who: string, title: string) => `${who} commented on ${title}`,
+    commentRemoved: (who: string, title: string) => `${who} deleted a comment on ${title}`,
     importCommitted: (who: string, source = 'splitwise', what?: string) =>
       source === 'backup'
         ? `${who} restored a backup${what === undefined ? '' : ` of ${what}`}`

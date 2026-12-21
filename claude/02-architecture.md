@@ -328,7 +328,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 |---|---|---|
 | `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks, demo flag | 0000, 0007, 0009, 0010 |
 | `devices` | Device row of the creator, written when the group is created. Dates only. | 0000, 0010 |
-| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008, 0010 |
+| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`, 0016 `comment`. | 0000, 0001, 0008, 0010, 0016 |
 | `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
 | `recurring_bills` | Next due date per bill, for the worker query | 0003 |
 | `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
