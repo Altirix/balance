@@ -29,6 +29,8 @@ import type { lazyCopy } from './en.lazy';
 const eager = {
   /** Words and sentences that several screens show the same way. */
   common: {
+    /** The keys over an amount that is typed in, by the mark they put in it. */
+    sum: { '+': 'Plus', '−': 'Minus', '×': 'Times', '÷': 'Divided by' },
     /** What an empty required field asks in place of its placeholder (FieldRow and Field `ask`). */
     ask: {
       description: 'Enter a description',

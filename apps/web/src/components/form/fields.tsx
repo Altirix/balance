@@ -1,34 +1,29 @@
 import { useId } from 'react';
 import { Row } from '../Card';
-import { cleanAmountText } from '../money';
+import { currencySymbol } from '../money';
+import { SumField } from './SumField';
 import '../../styles/switch.css';
 import '../../styles/money-field.css';
 import '../../styles/money-hero.css';
 
 interface MoneyFieldProps {
+  id?: string;
   label: string;
   value: string;
+  currency: string;
   onChange: (value: string) => void;
-  /** Unit shown beside the number: a currency code or "%". Empty for none. */
-  unit: string;
+  /** For screen readers: shown on focus it would move the form under the finger that is tapping. */
   hint?: string;
   error?: string | null;
-  id?: string;
-  large?: boolean;
-  /** The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. */
-  hero?: boolean;
-  prefix?: string;
-  placeholder?: string;
   /** Hide the visible label. The label stays for screen readers. */
   hideLabel?: boolean;
-  disabled?: boolean;
-  onFocus?: (input: HTMLInputElement) => void;
   onBlur?: () => void;
 }
 
 /**
- * Money input (docs/05 "Money input"): decimal keypad, accepts "." and ",", cleans pasted
- * symbols, always shows the currency code. Parsing happens in the screen with core `parseMoney`.
+ * The big centred amount of a form (docs/05 "Money input", board AddExpense): decimal keypad,
+ * accepts "." and ",", cleans pasted symbols, takes a sum (SumField). Parsing happens in the
+ * screen with core `parseAmountText`.
  */
 export function MoneyField(props: MoneyFieldProps) {
   const auto = useId();
@@ -39,43 +34,40 @@ export function MoneyField(props: MoneyFieldProps) {
     [props.hint ? hintId : null, props.error ? errorId : null].filter(Boolean).join(' ') ||
     undefined;
   return (
-    <div className={props.hero ? 'field money-hero' : 'field'}>
+    <div className="field money-hero">
       <label className={props.hideLabel ? 'sr-only' : 'field__label'} htmlFor={id}>
         {props.label}
       </label>
-      <div className="money-field">
-        {props.prefix ? (
-          <span className="money-field__prefix" aria-hidden="true">
-            {props.prefix}
-          </span>
-        ) : null}
-        <input
-          id={id}
-          className={`input money-field__input${props.large ? ' money-field__input--large' : ''}`}
-          placeholder={props.placeholder}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          enterKeyHint="done"
-          value={props.value}
-          disabled={props.disabled}
-          onChange={(e) => props.onChange(cleanAmountText(e.target.value))}
-          onFocus={(e) => props.onFocus?.(e.currentTarget)}
-          onBlur={() => props.onBlur?.()}
-          aria-invalid={props.error ? true : undefined}
-          aria-describedby={describedBy}
-        />
-        {props.unit ? (
-          <span className="money-field__code" aria-hidden="true">
-            {props.unit}
-          </span>
-        ) : null}
-      </div>
+      <SumField
+        className="money-field"
+        value={props.value}
+        currency={props.currency}
+        onChange={props.onChange}
+        onBlur={props.onBlur}
+      >
+        {(input, ref) => (
+          <>
+            <span className="money-field__prefix" aria-hidden="true">
+              {currencySymbol(props.currency)}
+            </span>
+            <input
+              {...input}
+              id={id}
+              ref={ref}
+              className="input money-field__input"
+              placeholder="0.00"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-invalid={props.error ? true : undefined}
+              aria-describedby={describedBy}
+            />
+          </>
+        )}
+      </SumField>
       {props.hint ? (
-        // The big amount (board AddExpense) keeps its hint for screen readers only: shown on focus
-        // it would move the form when the field is left, under the finger that is tapping. Hidden
-        // visually, it stays in the page, so `aria-describedby` always points at real text.
-        <p id={hintId} className={props.hero === true ? 'sr-only' : 'field__hint'}>
+        <p id={hintId} className="sr-only">
           {props.hint}
         </p>
       ) : null}

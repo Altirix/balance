@@ -95,6 +95,26 @@ export function cleanAmountText(raw: string): string {
   return negative ? `-${text}` : text;
 }
 
+const MARKS: Record<string, string> = { '-': '−', '*': '×', '/': '÷', ':': '÷' };
+
+/**
+ * Clean text typed or pasted into an amount field that takes sums (core `readSum`): "12,50 + 3*2"
+ * gives "12.50+3×2". Each number is cleaned as in `cleanAmountText`; of two marks in a row the
+ * last one counts, as on a calculator; a minus before the first number is its sign.
+ */
+export function cleanSumText(raw: string): string {
+  const marked = raw.replace(/[-*/:]/g, (c) => MARKS[c] ?? c).replace(/[^0-9.,+−×÷]/g, '');
+  const sign = /^[+×÷]*−/.test(marked) ? '-' : '';
+  const body = marked.replace(/^[+−×÷]+/, '').replace(/[+−×÷]+(?=[+−×÷])/g, '');
+  return (
+    sign +
+    body
+      .split(/([+−×÷])/)
+      .map((s) => (/[+−×÷]/.test(s) ? s : cleanAmountText(s)))
+      .join('')
+  );
+}
+
 export type CurrencyChoice = CurrencySeed;
 
 /** Common currencies in display order. */
