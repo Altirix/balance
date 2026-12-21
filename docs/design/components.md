@@ -554,7 +554,7 @@ Canvas board: **Settled** (page "Shared parts"). Classes: `.icon-card`.
 
 <a id="part-chips"></a>
 
-Small pills that add or pick one thing. The member chip (MemberChip: avatar, then the name) is the one look for a person: choosing who in Assign items, and adding people to a split, the payers or an item, with Everyone (their avatars overlapping) and the dashed All N members. The cat-chip picks a category or a day; the search filter chip is its own.
+Small pills that add or pick one thing. The member chip (MemberChip: avatar, then the name) is the one look for a person: choosing who in Assign items, and adding people to a split, the payers or an item, with Everyone (their avatars overlapping, MemberStack) and the dashed All N members. The cat-chip picks a category or a day; the search filter chip is its own.
 
 Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-chips`, `.chip`, `.member-chip`, `.search-chip`, `.search-add`.
 
@@ -615,7 +615,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (4), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -626,7 +626,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberStack`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 2 files: components, screens/settings.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 3 files: components (2), screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |

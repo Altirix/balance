@@ -1164,6 +1164,7 @@ details[open] > summary::after {
    behind it: a card's, the page's in a plain list, or a marked row's tint. "+N" is the rest. */
 .member-stack {
   display: flex;
+  flex: none;
 }
 
 .member-stack > * + * {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
-import { MemberAvatar } from '../MemberAvatar';
+import { MemberStack } from '../MemberAvatar';
 import { MemberChip } from '../MemberChip';
 import { t } from '../../i18n';
 import '../../styles/chip.css';
@@ -78,11 +78,7 @@ export function AddChips(props: AddChipsProps) {
           aria-label={c.everyoneLabel}
           onClick={() => props.onAdd(props.people.map((m) => m.id))}
         >
-          <span className="member-chip__stack" aria-hidden="true">
-            {props.people.slice(0, STACK).map((m) => (
-              <MemberAvatar key={m.id} name={m.name} index={m.tone} size="mini" />
-            ))}
-          </span>
+          <MemberStack members={props.people.slice(0, STACK)} />
           <span className="member-chip__name">{c.everyone}</span>
         </button>
       ) : null}
