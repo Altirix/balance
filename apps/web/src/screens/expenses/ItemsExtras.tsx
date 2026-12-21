@@ -352,7 +352,11 @@ interface ChargeSheetPart {
 
 function DeleteCharge({ onDelete }: { onDelete: () => void }) {
   return (
-    <button type="button" className="card-button card-button--danger" onClick={onDelete}>
+    <button
+      type="button"
+      className="button button--secondary button--delete button--lone"
+      onClick={onDelete}
+    >
       <TrashIcon className="icon" />
       {c().deleteCharge}
     </button>

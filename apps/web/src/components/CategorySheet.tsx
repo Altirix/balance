@@ -124,11 +124,11 @@ export function CategorySheet({
           tabIndex={0}
           aria-label={p.chooser(legend)}
           aria-activedescendant={activeId === undefined ? undefined : optionId(activeId)}
-          className="cat-list"
+          className="cat-list pick-list"
           onKeyDown={onListKey}
         >
           {shown.map((g) => (
-            <div key={g.top.id} role="none" className="cat-card">
+            <div key={g.top.id} role="none">
               {renderOption(g.top, false)}
               {g.subs.length > 0 ? (
                 <div role="group" aria-label={labelOf(g.top)}>
@@ -196,7 +196,7 @@ function SheetOption(props: {
 }) {
   const { option: o, sub, selected } = props;
   const visual = categoryVisual(props.state, o.id);
-  const classes = ['cat-item'];
+  const classes = ['cat-item', 'pick-row'];
   if (sub) classes.push('cat-item--sub');
   if (props.active) classes.push('cat-item--active');
   return (
@@ -264,8 +264,8 @@ function CreateCard({ typed, onCreate }: { typed: string; onCreate: (name: strin
   const p = t.categories.picker;
   return (
     <>
-      <div className="cat-card cat-card--create">
-        <button type="button" className="cat-create" onClick={() => onCreate(typed)}>
+      <div className="pick-list">
+        <button type="button" className="cat-create pick-row" onClick={() => onCreate(typed)}>
           <PlusIcon className="icon" />
           {typed === '' ? t.common.newCategory : p.create(typed)}
         </button>

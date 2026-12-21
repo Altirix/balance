@@ -30,6 +30,21 @@ export function daysBetween(older: string, newer: string): number {
   return Math.round((calendarTime(newer) - calendarTime(older)) / DAY_MS);
 }
 
+const RELATIVE = new Intl.RelativeTimeFormat(LOCALE);
+
+/** How far off a later date is, in its largest whole unit: "in 5 days", "in 2 weeks", "in 1 month". */
+export function formatUntil(today: string, date: string): string {
+  const [from, to] = [new Date(calendarTime(today)), new Date(calendarTime(date))];
+  const months =
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+    (to.getUTCMonth() - from.getUTCMonth()) -
+    (to.getUTCDate() < from.getUTCDate() ? 1 : 0);
+  if (months >= 12) return RELATIVE.format(Math.floor(months / 12), 'year');
+  if (months >= 1) return RELATIVE.format(months, 'month');
+  const days = daysBetween(today, date);
+  return days >= 14 ? RELATIVE.format(Math.floor(days / 7), 'week') : RELATIVE.format(days, 'day');
+}
+
 /** A formatter of calendar dates; '' for a date that does not read. */
 function calendarFormat(options: Intl.DateTimeFormatOptions): (date: string) => string {
   const format = new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' });

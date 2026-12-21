@@ -131,7 +131,7 @@ test('a monthly bill catches up three runs, pauses, and resumes from a date', as
   // A new bill splits among nobody until people are added.
   await a.page.getByRole('button', { name: 'Add everyone to the split' }).click();
   await pickFormDate(a.page, first, 'First date');
-  await expect(a.page.getByRole('heading', { name: 'Next 3 dates' })).toBeVisible();
+  await expect(a.page.getByRole('heading', { name: 'Next 3 runs' })).toBeVisible();
   await a.page.getByRole('button', { name: 'Save recurring bill' }).click();
   await expect(a.page.getByText('The recurring bill Rent was saved.')).toBeVisible();
   await expectOnServer(apiUrl, link, 'recurring.created');

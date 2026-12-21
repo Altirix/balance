@@ -340,7 +340,11 @@ function SaveOrDelete(props: Pick<ItemSheetProps, 'onSave' | 'onDelete'>) {
   const s = t.sheets.item;
   if (props.onSave === undefined) {
     return (
-      <button type="button" className="card-button card-button--danger" onClick={props.onDelete}>
+      <button
+        type="button"
+        className="button button--secondary button--delete button--lone"
+        onClick={props.onDelete}
+      >
         <TrashIcon className="icon" />
         {s.delete}
       </button>

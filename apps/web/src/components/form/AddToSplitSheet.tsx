@@ -79,9 +79,9 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
         />
       </label>
       <div className="cat-sheet__body">
-        <div className="cat-card add-split__list">
+        <div className="pick-list">
           {!searching && words.everyone !== null ? (
-            <label className="add-split__row add-split__row--all">
+            <label className="add-split__row add-split__row--all pick-row">
               <span className="add-split__name">{words.everyone}</span>
               <span className="text-meta">{props.people.length}</span>
               <input
@@ -94,7 +94,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
           {shown.map((m) => {
             const n = m.count;
             return (
-              <label key={m.id} className="add-split__row">
+              <label key={m.id} className="add-split__row pick-row">
                 <MemberAvatar name={m.name} index={m.tone} />
                 <span className="add-split__name">
                   {m.name}

@@ -145,20 +145,20 @@ function EditButtons(props: Edit & { n: number }) {
       {onDownload === undefined ? (
         <button
           type="button"
-          className="card-button"
+          className="button button--secondary"
           disabled={busy}
           onClick={() => retake.current?.click()}
         >
           {v.retake(n)}
         </button>
       ) : (
-        <button type="button" className="card-button" onClick={onDownload}>
+        <button type="button" className="button button--secondary" onClick={onDownload}>
           {t.attachments.pdf.download}
         </button>
       )}
       <button
         type="button"
-        className="card-button card-button--danger"
+        className="button button--secondary button--delete"
         disabled={busy}
         onClick={onRemove}
       >
@@ -167,7 +167,7 @@ function EditButtons(props: Edit & { n: number }) {
       </button>
       <button
         type="button"
-        className="card-button photos-sheet__add"
+        className="button button--secondary photos-sheet__add"
         disabled={busy || full}
         onClick={() => add.current?.click()}
       >

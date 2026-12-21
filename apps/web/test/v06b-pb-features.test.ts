@@ -73,21 +73,42 @@ describe('run preview of the bill editor', () => {
     const g = await world().save();
     const state = await loadState(g.groupId);
 
-    expect(runPreview(state, null, undefined, TODAY)).toEqual({ past: null, dates: [] });
+    const bill = { rule: null, payload: null, total: null };
+    const draft = { amountMode: 'same', estimateFrom: 'recent' } as const;
+
+    expect(runPreview(state, bill, draft, undefined, TODAY)).toEqual({ past: null, runs: [] });
   });
 
-  it('counts the runs after the last posted one of a saved bill', async () => {
+  it('counts the runs after the last posted one, each with the amount of its date', async () => {
     const g = await world().save();
     const id = await saveBill(g, { anchor_date: '2026-09-15' });
     await postRun(g, id, '2026-10-15');
     const state = await loadState(g.groupId);
-    const rule = rentPayload(g, { anchor_date: '2026-09-15' });
+    const base = rentPayload(g);
+    const payload = rentPayload(g, {
+      anchor_date: '2026-09-15',
+      steps: [
+        {
+          from: '2027-02-01',
+          amount: 95_000,
+          payer_member_id: base.payer_member_id,
+          preset_id: base.preset_id,
+          split: base.split,
+        },
+      ],
+    });
+    const evaluation = { rule: payload, payload, total: payload.amount };
+    const draft = { amountMode: 'steps', estimateFrom: 'recent' } as const;
 
-    const preview = runPreview(state, rule, state.recurring[id], TODAY);
+    const preview = runPreview(state, evaluation, draft, state.recurring[id], TODAY);
 
     expect(preview).toEqual({
       past: { count: 1, capped: false },
-      dates: ['2026-12-15', '2027-01-15', '2027-02-15'],
+      runs: [
+        { date: '2026-12-15', amount: payload.amount },
+        { date: '2027-01-15', amount: payload.amount },
+        { date: '2027-02-15', amount: 95_000 },
+      ],
     });
   });
 });

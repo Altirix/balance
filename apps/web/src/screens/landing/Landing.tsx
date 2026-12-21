@@ -81,12 +81,12 @@ function GroupList(props: DeviceGroups & { closed: boolean; wide: boolean }) {
       </div>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
         {groups.map((group) => (
-          <li key={group.groupId} className="landing-groups__item">
+          <li key={group.groupId}>
             <GroupRow group={group} />
           </li>
         ))}
         {closed ? null : (
-          <li className="landing-groups__item">
+          <li>
             <ChildLink className="landing-groups__create" to="/new">
               <PlusIcon className="landing-groups__create-icon" />
               {t.common.createGroup}

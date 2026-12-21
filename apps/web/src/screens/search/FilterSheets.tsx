@@ -123,7 +123,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
           />
         </label>
       ) : null}
-      <div className="filter-sheet__list" role="group" aria-labelledby={uid}>
+      <div className="filter-sheet__list pick-list" role="group" aria-labelledby={uid}>
         {shown.map((o) => {
           const count = countWith(o.id);
           const checked = ticked.includes(o.id);
@@ -134,7 +134,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
               role="checkbox"
               aria-checked={checked}
               aria-label={s.optionLabel(o.name, props.words.count(count))}
-              className="filter-sheet__row"
+              className="filter-sheet__row pick-row"
               onClick={() =>
                 setTicked(checked ? ticked.filter((x) => x !== o.id) : [...ticked, o.id])
               }

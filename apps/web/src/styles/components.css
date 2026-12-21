@@ -245,7 +245,7 @@ a.app-brand:hover .app-brand__switch {
   transform: scale(0.98);
 }
 
-/* Secondary: grey filled, no frame (sweep 05). Danger text on it stays red (.detail-delete). */
+/* Secondary: grey filled, no frame (sweep 05). `button--delete` keeps its words red (Delete, Remove). */
 .button--secondary {
   border-color: transparent;
   background: var(--color-sunken);
@@ -257,6 +257,16 @@ a.app-brand:hover .app-brand__switch {
   border-color: transparent;
   background: var(--color-skeleton);
   color: var(--color-text);
+}
+
+.button.button--delete {
+  color: var(--color-error);
+}
+
+/* A lone action under a card (Delete item, Clear all): a pill in the middle, never a card. */
+.button.button--lone {
+  align-self: center;
+  justify-self: center;
 }
 
 /* Icon: a bare icon on a row (Assign items: the shares ⚖ of a line), a 44px target with no pill of

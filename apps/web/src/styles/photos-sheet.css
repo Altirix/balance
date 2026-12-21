@@ -69,10 +69,6 @@
   margin-top: var(--space-6);
 }
 
-.photos-sheet__actions .card-button {
-  border-radius: var(--radius-pill);
-}
-
 .photos-sheet__add {
   grid-column: 1 / -1;
 }

@@ -8,6 +8,7 @@ import {
   formatDayHeading,
   formatShortDate,
   shiftMonth,
+  formatUntil,
   shortDatesFor,
 } from '../src/group/format';
 
@@ -64,5 +65,19 @@ describe('date and time of an instant', () => {
     const text = formatDateTime('2026-12-07T12:00:00Z');
 
     expect(text).toMatch(/^7 Dec 2026, \d\d:\d\d$/);
+  });
+});
+
+describe('how far off a date is', () => {
+  it.each([
+    ['2026-12-16', 'in 1 day'],
+    ['2026-12-28', 'in 13 days'],
+    ['2026-12-29', 'in 2 weeks'],
+    ['2027-01-14', 'in 4 weeks'],
+    ['2027-01-15', 'in 1 month'],
+    ['2027-12-14', 'in 11 months'],
+    ['2027-12-15', 'in 1 year'],
+  ])('says %s from 15 Dec 2026 is %s', (date, words) => {
+    expect(formatUntil('2026-12-15', date)).toBe(words);
   });
 });
