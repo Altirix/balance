@@ -11,18 +11,6 @@
   touch-action: pan-y;
 }
 
-.photos-sheet__page--zoom {
-  position: relative;
-  cursor: zoom-in;
-}
-
-/* Enlarge (shared framed icon button): over the top right of the page, clear of the PDF tag. */
-.photos-sheet__enlarge {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-}
-
 /*
  * A page that zooms in place (screens/attachments/ZoomPicture): it fills the page box,
  * letterboxed, and takes every finger so two can pinch.

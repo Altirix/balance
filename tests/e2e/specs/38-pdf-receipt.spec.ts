@@ -399,14 +399,16 @@ test('on a wide window a magnifying glass follows the mouse and shows a whole re
   await a.page.mouse.move(pane.x + pane.width + 300, pane.y);
   await expect(lens).toBeHidden();
 
-  // A click on the receipt away from its lines opens what the reader sees, with the same glass.
+  // A click on the receipt away from its lines opens what the reader sees: the Photos sheet,
+  // whose page zooms in place under the wheel.
   await a.page.mouse.click(pane.x + 6, pane.y + 6);
-  const viewer = a.page.getByRole('dialog', { name: 'What the reader sees' });
-  await expect(viewer).toBeVisible();
-  const picture = await viewer.getByTestId('receipt-viewer-svg').boundingBox();
-  if (picture === null) throw new Error('no viewer picture');
-  await a.page.mouse.move(picture.x + picture.width / 2, picture.y + picture.height / 2);
-  await expect(viewer.getByTestId('magnifier-lens')).toBeVisible();
+  const viewer = a.page.getByRole('dialog', { name: 'Photos' });
+  await expect(viewer.getByTestId('receipt-viewer')).toBeVisible();
+  const svg = viewer.getByTestId('receipt-viewer-svg');
+  const fitted = await svg.getAttribute('viewBox');
+  await svg.hover();
+  await a.page.mouse.wheel(0, -300);
+  await expect(svg).not.toHaveAttribute('viewBox', fitted ?? '');
   await a.page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
 });

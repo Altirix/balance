@@ -6,7 +6,7 @@ import { ReceiptViewer, type ViewerLine } from '../receipt-pictures/ReceiptViewe
 import { type ReviewPictures, useScanScreen } from './scan-screen';
 import { ScanPhotosSheet } from './ScanPhotosSheet';
 
-/** The Photos sheet, what the reader sees, and "Clear the scanned receipt?" (ScanItemsClear). */
+/** The Photos sheet (with what the reader sees), and "Clear the scanned receipt?" (ScanItemsClear). */
 export function ScannedSheets(props: {
   viewer: ReviewPictures['viewer'];
   /** Open at this photo; null when closed. */
@@ -21,23 +21,27 @@ export function ScannedSheets(props: {
   const { flow, photosOpen, setPhotosOpen } = useScanScreen();
   const { viewer, viewerAt, clearing, setViewerAt } = props;
   const s = t.scan.scanned;
-  return (
-    <>
-      {photosOpen ? (
-        <ScanPhotosSheet onEnlarge={viewer === null ? undefined : setViewerAt} />
-      ) : null}
-      {viewer === null || viewerAt === null ? null : (
-        <ReceiptViewer
-          photos={viewer.photos}
-          placements={viewer.placements}
-          lines={props.lines}
-          kind={viewer.kind}
-          initialIndex={viewerAt}
-          onLine={(id) => {
+  // A tap on a line opens its item, closing the sheet it was on.
+  const view =
+    viewer === null
+      ? undefined
+      : {
+          ...viewer,
+          lines: props.lines,
+          onLine: (id: string) => {
             setViewerAt(null);
             setPhotosOpen(false);
             props.setOpenId(id);
-          }}
+          },
+        };
+  return (
+    <>
+      {photosOpen ? <ScanPhotosSheet view={view} /> : null}
+      {view === undefined || viewerAt === null ? null : (
+        <ReceiptViewer
+          {...view}
+          index={viewerAt}
+          onIndex={setViewerAt}
           onClose={() => setViewerAt(null)}
         />
       )}

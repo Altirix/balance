@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
@@ -203,8 +203,8 @@ describe('capture with a server that reads one photo', () => {
     const row = photosRow();
     expect(row).not.toBeNull();
     await userEvent.click(row as HTMLElement);
-    expect(screen.getByRole('dialog', { name: en.pictures.viewer.titleSent })).toBeVisible();
-    expect(screen.queryByRole('button', { name: en.attachments.viewer.enlarge })).toBeNull();
+    const sheet = screen.getByRole('dialog', { name: en.attachments.section.title });
+    expect(within(sheet).getByRole('button', { name: en.pictures.viewer.sent })).toBeVisible();
   });
 
   it('takes the same path when the status has no photo fields (an older server)', async () => {
