@@ -1,7 +1,7 @@
 import { useId, useRef, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
-import { ExpandIcon, PlusIcon, TrashIcon } from './icons';
+import { PlusIcon, TrashIcon } from './icons';
 import { useModal } from './useModal';
 import '../styles/photos-sheet.css';
 
@@ -29,6 +29,8 @@ interface PhotosSheetProps {
   onIndex: (index: number) => void;
   /** The page: the picture of the photo at `index`. */
   children: ReactNode;
+  /** Over the page, such as the reader's views of a scanned receipt. */
+  head?: ReactNode;
   /**
    * Set while a PDF shows: the pager reads "Page 1 of 3" and turns its pages before the next
    * photo. `back` and `forward` say whether a turn that way goes anywhere.
@@ -40,17 +42,12 @@ interface PhotosSheetProps {
   notice?: ReactNode;
   /** Leave out to show the photos only (the demo group). */
   edit?: Edit;
-  /**
-   * Opens the page in the receipt viewer (the scan): a tap on it or the Enlarge button over it.
-   * Left out where the page zooms in place (an expense's photos) or there is nothing to enlarge.
-   */
-  onEnlarge?: (() => void) | undefined;
   onClose: () => void;
 }
 
 /**
  * The Photos sheet (boards ExpensePhotos, ScanItemsPhotos): one photo per page, "‹ 1 of 2 ›",
- * a swipe or the arrow keys to turn (an expense's page zooms in place, the scan's has Enlarge),
+ * a swipe or the arrow keys to turn, the page zooming in place (screens/attachments/Zoomable),
  * then Retake photo N, Remove and Add a photo. On a phone it
  * closes with a swipe down or the backdrop, so the × is kept for screen readers only.
  */
@@ -59,11 +56,8 @@ export function PhotosSheet(props: PhotosSheetProps) {
   const uid = useId();
   const modal = useModal(props.onClose, false);
   const swipeFrom = useRef<number | null>(null);
-  // A swipe that turned the page is not also a tap that enlarges it.
-  const swiped = useRef(false);
-  const enlarge = useRef<HTMLButtonElement>(null);
 
-  const { pager, onEnlarge } = props;
+  const { pager } = props;
   const can = (step: -1 | 1) =>
     pager === undefined
       ? index + step >= 0 && index + step < count
@@ -94,36 +88,18 @@ export function PhotosSheet(props: PhotosSheetProps) {
       hideClose
       onClose={props.onClose}
     >
+      {props.head}
       <div
-        className={`photos-sheet__page${onEnlarge === undefined ? '' : ' photos-sheet__page--zoom'}`}
+        className="photos-sheet__page"
         onPointerDown={(event) => (swipeFrom.current = event.clientX)}
         onPointerUp={(event) => {
           const moved = event.clientX - (swipeFrom.current ?? event.clientX);
           swipeFrom.current = null;
           // A drag the page handled itself (a pan while zoomed in) is not a swipe.
-          swiped.current = !event.defaultPrevented && Math.abs(moved) >= SWIPE_PX;
-          if (swiped.current) turn(moved > 0 ? -1 : 1);
-        }}
-        onClick={(event) => {
-          if (onEnlarge === undefined || swiped.current || event.defaultPrevented) return;
-          if ((event.target as Element).closest('button') !== null) return;
-          // Focus comes back to Enlarge when the full-screen view closes, as after its press.
-          enlarge.current?.focus();
-          onEnlarge();
+          if (!event.defaultPrevented && Math.abs(moved) >= SWIPE_PX) turn(moved > 0 ? -1 : 1);
         }}
       >
         {props.children}
-        {onEnlarge === undefined ? null : (
-          <button
-            ref={enlarge}
-            type="button"
-            className="icon-button icon-button--framed photos-sheet__enlarge"
-            aria-label={v.enlarge}
-            onClick={onEnlarge}
-          >
-            <ExpandIcon className="icon" />
-          </button>
-        )}
       </div>
       {can(-1) || can(1) || pager !== undefined ? (
         <div className="photos-sheet__pager">

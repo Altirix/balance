@@ -82,10 +82,9 @@ afterEach(async () => {
 });
 
 /** Reads the tea room receipt on the device and opens the Scanned receipt. */
-/** What the reader sees: the Photos row, then a tap on the photo (no row of its own). */
+/** What the reader sees: the Photos row opens the Photos sheet with the reader's views. */
 async function openViewer() {
   await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${sc.photos}`) }));
-  await userEvent.click(screen.getByRole('button', { name: en.attachments.viewer.enlarge }));
 }
 
 async function openReview(page = TEA_ROOM) {
@@ -218,10 +217,10 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(sheetPeek()).toBeNull();
   });
 
-  it('opens the viewer, switches views, and a tap on a line goes to it in the list', async () => {
+  it('shows the reader views in the Photos sheet, and a tap on a line goes to it in the list', async () => {
     await openReview();
     await openViewer();
-    const viewer = screen.getByRole('dialog', { name: p.viewer.title });
+    const viewer = screen.getByRole('dialog', { name: en.attachments.section.title });
     expect(within(viewer).getByRole('button', { name: p.viewer.processed })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -231,22 +230,25 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     const tea = within(viewer).getByRole('button', { name: p.viewer.lineButton('Tea') });
     expect(tea.closest('[role=group]')).not.toBeNull();
     await userEvent.click(within(viewer).getByRole('button', { name: p.viewer.joined }));
-    await userEvent.click(within(viewer).getByRole('button', { name: p.viewer.zoomIn }));
+    // The page zooms in place; its lines still answer a tap.
+    const joined = within(viewer).getByRole('group', { name: p.viewer.joinedAlt });
+    const fitted = joined.getAttribute('viewBox');
+    await userEvent.dblClick(within(viewer).getByTestId('photo-zoom'));
+    expect(joined.getAttribute('viewBox')).not.toBe(fitted);
     await userEvent.click(
       within(viewer).getByRole('button', { name: p.viewer.lineButton('Cake') }),
     );
-    // The line opens in its item sheet, and the Photos sheet under the viewer closes too.
-    expect(screen.queryByRole('dialog', { name: p.viewer.title })).toBeNull();
-    expect(screen.queryByRole('button', { name: en.attachments.viewer.enlarge })).toBeNull();
+    // The line opens in its item sheet, and the Photos sheet closes.
+    expect(screen.queryByRole('dialog', { name: en.attachments.section.title })).toBeNull();
     expect(itemSheet().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
   });
 
-  it('closes the viewer with Escape and moves between views with the buttons', async () => {
+  it('closes the Photos sheet with Escape and moves between views with the buttons', async () => {
     await openReview();
     await openViewer();
-    const viewer = screen.getByRole('dialog', { name: p.viewer.title });
-    // One photo: no Previous, counter and Next under it.
-    expect(within(viewer).queryByText(p.viewer.counter(1, 1))).toBeNull();
+    const viewer = screen.getByRole('dialog', { name: en.attachments.section.title });
+    // One photo: no pager under it.
+    expect(within(viewer).queryByText(en.attachments.viewer.counter(1, 1))).toBeNull();
     const original = within(viewer).getByRole('button', { name: p.viewer.original });
     await userEvent.click(original);
     expect(original).toHaveAttribute('aria-pressed', 'true');
@@ -255,9 +257,7 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
       'false',
     );
     await userEvent.keyboard('{Escape}');
-    // Back on the Photos sheet that opened it.
-    expect(screen.queryByRole('dialog', { name: p.viewer.title })).toBeNull();
-    expect(screen.getByRole('button', { name: en.attachments.viewer.enlarge })).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: en.attachments.section.title })).toBeNull();
   });
 
   it('offers one keep choice with the defaults and says where the pictures go', async () => {

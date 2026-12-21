@@ -91,8 +91,6 @@ export const attachments = {
     loadFailed: 'We could not load this photo. Check your connection and try again.',
     retryLoad: 'Try loading again',
     alt: 'Photo of the receipt or expense',
-    /** The button over a scan's page that opens it in the receipt viewer. */
-    enlarge: 'Enlarge',
   },
   thumb: {
     unavailable: 'Not available',

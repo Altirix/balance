@@ -37,11 +37,6 @@ export function CameraReview({
   const [joined, setJoined] = useState<Blob | null | 'none'>(null);
   const joinedUrl = useObjectUrl(joined === 'none' ? null : joined);
   const preview = joined === 'none' ? 'none' : joinedUrl;
-  const [viewing, setViewing] = useState(false);
-  const viewerPhotos = useMemo(
-    () => (viewer === undefined || !viewing ? [] : viewer.photos(piecesToFiles(pieces))),
-    [viewer, viewing, pieces],
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -76,23 +71,7 @@ export function CameraReview({
         </div>
       ) : null}
       {viewer !== undefined && pieces.length > 0 ? (
-        <button
-          type="button"
-          className="button button--secondary receipt-viewer-open"
-          data-testid="camera-viewer-open"
-          onClick={() => setViewing(true)}
-        >
-          {viewer.kind === 'server' ? t.pictures.viewer.openSent : t.pictures.viewer.open}
-        </button>
-      ) : null}
-      {viewing && viewer !== undefined && viewerPhotos.length > 0 ? (
-        <ReceiptViewer
-          photos={viewerPhotos}
-          placements={null}
-          lines={[]}
-          kind={viewer.kind}
-          onClose={() => setViewing(false)}
-        />
+        <ReaderViews viewer={viewer} pieces={pieces} />
       ) : null}
       <ol className="scan-photos" data-testid="camera-pieces">
         {pieces.map((piece, i) => (
@@ -155,4 +134,43 @@ export function PieceThumb(props: {
   const url = useObjectUrl(props.blob);
   if (url === null) return <>{props.fallback}</>;
   return <img className={props.className} src={url} alt={props.alt} />;
+}
+
+/** "See what the reader sees", and the Photos sheet with its views once pressed. */
+function ReaderViews({
+  viewer,
+  pieces,
+}: {
+  viewer: NonNullable<CameraReviewProps['viewer']>;
+  pieces: readonly CameraPiece[];
+}) {
+  // The photo open in the sheet; null while it is closed.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const photos = useMemo(
+    () => (viewing === null ? [] : viewer.photos(piecesToFiles(pieces))),
+    [viewer, viewing, pieces],
+  );
+  return (
+    <>
+      <button
+        type="button"
+        className="button button--secondary receipt-viewer-open"
+        data-testid="camera-viewer-open"
+        onClick={() => setViewing(0)}
+      >
+        {viewer.kind === 'server' ? t.pictures.viewer.openSent : t.pictures.viewer.open}
+      </button>
+      {viewing === null || photos.length === 0 ? null : (
+        <ReceiptViewer
+          photos={photos}
+          placements={null}
+          lines={[]}
+          kind={viewer.kind}
+          index={viewing}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </>
+  );
 }

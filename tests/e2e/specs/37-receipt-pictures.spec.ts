@@ -175,16 +175,15 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await a.page.keyboard.press('Escape');
   await expect(canvas).toBeHidden();
 
-  // The viewer: the joined strips with the read lines outlined. A tap on a line opens its item.
-  // No row of its own: a tap on the photo in the Photos sheet opens it.
+  // What the reader sees, in the Photos sheet: the joined strips with the read lines outlined.
+  // A tap on a line opens its item.
   const photos = await openPhotos(a.page);
-  await photos.getByRole('button', { name: 'Enlarge' }).click();
-  const viewer = a.page.getByTestId('receipt-viewer');
+  const viewer = photos.getByTestId('receipt-viewer');
   await viewer.getByRole('button', { name: 'Joined', exact: true }).click();
   await expect(viewer).toHaveAttribute('data-mode', 'joined');
-  await expect(viewer.getByTestId('receipt-viewer-line')).toHaveCount(ITEMS.length);
-  await viewer.getByTestId('receipt-viewer-line').nth(4).click();
-  await expect(viewer).toBeHidden();
+  await expect(photos.getByTestId('receipt-viewer-line')).toHaveCount(ITEMS.length);
+  await photos.getByTestId('receipt-viewer-line').nth(4).click();
+  await expect(photos).toBeHidden();
   await expect(sheet.getByLabel('Item name')).toHaveValue(
     (await scannedLines(a.page))[4]?.name ?? '',
   );

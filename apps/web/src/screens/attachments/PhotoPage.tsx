@@ -1,8 +1,7 @@
 import { Notice } from '../../components/Notice';
 import { t } from '../../i18n';
 import { PDF_ZOOM_SIZE } from '../../features/attachments/pdf-view';
-import { Suspense, type ComponentProps } from 'react';
-import { partOnUse, preloaded } from '../../app/lazy';
+import { Zoomable } from './Zoomable';
 import { PdfTag } from './PhotoCard';
 import { usePdfPage } from './usePdfPage';
 import { canFetch, isPdf, usePhotoFile, type Item } from './usePhotoFile';
@@ -10,19 +9,6 @@ import { SheetActions } from '../../components/SheetActions';
 import '../../styles/attachments.css';
 
 const a = t.attachments;
-
-// The zoom (and the shared pan and zoom it uses) loads apart from the start page, and early.
-const loadZoom = preloaded(async () => ({ default: (await import('./ZoomPicture')).ZoomPicture }));
-const ZoomPicture = partOnUse(loadZoom);
-
-/** The picture to zoom; the plain picture shows while its code loads. */
-function Zoomable(props: ComponentProps<typeof ZoomPicture>) {
-  return (
-    <Suspense fallback={<img src={props.url} alt={props.alt} />}>
-      <ZoomPicture {...props} />
-    </Suspense>
-  );
-}
 
 function confirmBody(settlement: boolean, pdf: boolean): string {
   if (pdf) return settlement ? a.pdf.confirmBodySettlement : a.pdf.confirmBody;

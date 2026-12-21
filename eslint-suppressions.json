@@ -111,11 +111,6 @@
       "count": 1
     }
   },
-  "apps/web/src/components/PhotosSheet.tsx": {
-    "@typescript-eslint/consistent-type-assertions": {
-      "count": 1
-    }
-  },
   "apps/web/src/components/Toast.tsx": {
     "no-restricted-imports": {
       "count": 2
@@ -538,9 +533,6 @@
     }
   },
   "apps/web/src/screens/receipt-pictures/ReceiptViewer.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
     "no-restricted-imports": {
       "count": 2
     },
