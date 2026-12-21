@@ -876,6 +876,12 @@ const REACH: Record<string, Reach> = {
   'activity-empty': async (page) => {
     await tab(page, 'Activity');
     await page.getByRole('searchbox', { name: 'Search activity' }).fill('is:payment');
+    // The search applies after a pause: wait for its chip and empty state, not the typing.
+    await page.getByText('No activity matches').waitFor();
+    await page
+      .getByRole('button', { name: /Payments/ })
+      .first()
+      .waitFor();
   },
   'not-found': async (page) => {
     await page.goto('/no-such-page');
