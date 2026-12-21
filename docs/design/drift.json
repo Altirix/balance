@@ -4,6 +4,10 @@
   "tighten": 3,
   "default": 3,
   "accepted": {
+    "activity-desktop-deleted.light": {
+      "max": 8,
+      "why": "Activity's day list now shares the Expenses spacing between days (PR 359). The Activity boards are redrawn when its change card moves into the side panel."
+    },
     "expense-detail-files.dark": {
       "max": 7,
       "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."

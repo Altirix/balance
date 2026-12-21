@@ -43,7 +43,7 @@ interface DayListProps<D extends DayListDay<unknown>> {
 export function DayList<D extends DayListDay<unknown>>(props: DayListProps<D>) {
   return (
     <>
-      <ul className="day-list" aria-label={props.label}>
+      <ul aria-label={props.label}>
         {props.days.map((day, i) => (
           <li className="day-list__day" key={props.dayKey(day)}>
             {props.gaps && day.gapBefore ? <DayGap /> : null}
@@ -70,7 +70,7 @@ export function DayList<D extends DayListDay<unknown>>(props: DayListProps<D>) {
         <button
           ref={props.more.ref}
           type="button"
-          className="button button--secondary button--block day-list__more"
+          className="button button--secondary button--block"
           onClick={props.more.onMore}
         >
           {props.more.text}
