@@ -10,6 +10,7 @@ import { at, isRecord, ownEntry } from '../lookup';
 import { refundLinkViolations } from '../refund/rules';
 import { applyResolved, findRollbackTarget } from './apply';
 import { Draft } from './draft';
+import { categoryParentProblem } from './invariants';
 import { ProjectionError } from './errors';
 import {
   findEntityType,
@@ -39,9 +40,16 @@ export interface RollbackTarget {
  * - `TARGET_NOT_FOUND`: the event made no direct version of this entity in this state (I16).
  * - `NO_CHANGE`: the entity already has the content of the target version.
  * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now.
+ * - `CATEGORY_RULES`: the target version of a category breaks the sub-category rules (I27) now,
+ *   e.g. it names a parent while the category has sub-categories of its own.
  */
 export type RollbackBlockReason =
-  'NOT_ROLLBACKABLE' | 'UNKNOWN_ENTITY' | 'TARGET_NOT_FOUND' | 'NO_CHANGE' | 'REFUND_RULES';
+  | 'NOT_ROLLBACKABLE'
+  | 'UNKNOWN_ENTITY'
+  | 'TARGET_NOT_FOUND'
+  | 'NO_CHANGE'
+  | 'REFUND_RULES'
+  | 'CATEGORY_RULES';
 
 /** Body of the `entity.rolled_back` event to send. The outbox adds the envelope. */
 export interface RollbackEventBody {
@@ -109,6 +117,13 @@ function sameValue(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && sameValue(a[k], b[k]));
 }
 
+/** The parent a category version names, if any. */
+function parentOf(record: EntityRecord): string | undefined {
+  const parent = fieldsOf(record.data)['parent_id'];
+  // Stryker disable next-line ConditionalExpression: a stored parent_id is a string or absent, so the check only narrows the type.
+  return typeof parent === 'string' ? parent : undefined;
+}
+
 function locate(
   state: ProjectionState,
   target: RollbackTarget,
@@ -130,6 +145,10 @@ function locate(
       0
   ) {
     return { ok: false, reason: 'REFUND_RULES' };
+  }
+  // Only a category version names a parent.
+  if (categoryParentProblem(state, target.entity_id, parentOf(revision.record)) !== null) {
+    return { ok: false, reason: 'CATEGORY_RULES' };
   }
   return { ok: true, type, record, revision };
 }
