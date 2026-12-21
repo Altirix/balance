@@ -75,7 +75,7 @@ export function rosterOf(state: ProjectionState) {
   return { active: all.filter((m) => !m.archived), archived: all.filter((m) => m.archived) };
 }
 
-/** Base minor units. Negative means the member owes. */
+/** Base minor units, from the counted state (`GroupView.counted`). Negative means the member owes. */
 export const memberBalance = (state: ProjectionState, memberId: string): number =>
   computeBalances(state).get(memberId) ?? 0;
 

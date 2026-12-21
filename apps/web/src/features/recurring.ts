@@ -244,7 +244,8 @@ export function evaluateRecurring(
     { currency: draft.currency, groupMemberIds: ctx.groupMemberIds },
   );
   const anchorError = checks.dateError;
-  const day = draft.frequency === 'weekly' ? null : parseDay(draft.dayOfMonth);
+  const day =
+    draft.frequency === 'daily' || draft.frequency === 'weekly' ? null : parseDay(draft.dayOfMonth);
   const dayError = day === 'invalid' ? 'invalid' : null;
   const end = draft.endDate.trim();
   const endError = endErrorOf(end, draft.anchor, anchorError);

@@ -684,10 +684,19 @@
       "id": "add-expense-sum",
       "route": "/group/add",
       "state": "a sum typed as the amount",
-      "boards": { "light": "AddExpenseSum", "dark": "AddExpenseSumDark" },
+      "boards": {
+        "light": "AddExpenseSum",
+        "dark": "AddExpenseSumDark"
+      },
       "elements": [
-        { "role": "button", "name": "Plus" },
-        { "role": "button", "name": "Divided by" }
+        {
+          "role": "button",
+          "name": "Plus"
+        },
+        {
+          "role": "button",
+          "name": "Divided by"
+        }
       ]
     },
     {
@@ -4239,6 +4248,70 @@
         }
       ],
       "state": "SSO_ONLY, account made before SSO (D57)"
+    },
+    {
+      "id": "add-expense-upcoming",
+      "route": "/group/add",
+      "state": "an expense dated after today",
+      "boards": {
+        "light": "AddExpenseUpcoming",
+        "dark": "AddExpenseUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "Counts from this day"
+        }
+      ]
+    },
+    {
+      "id": "expenses-upcoming",
+      "route": "/expenses",
+      "state": "an expense dated after today: listed, not in the total",
+      "boards": {
+        "light": "ExpensesUpcoming",
+        "dark": "ExpensesUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming · /"
+        },
+        {
+          "text": "/1 upcoming/"
+        },
+        {
+          "role": "link",
+          "name": "/^Train tickets/"
+        }
+      ]
+    },
+    {
+      "id": "expense-detail-upcoming",
+      "route": "/expenses/:expenseId",
+      "state": "an expense dated after today: no Refund until its date",
+      "boards": {
+        "light": "ExpenseDetailUpcoming",
+        "dark": "ExpenseDetailUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming\\. It counts towards balances from /"
+        }
+      ]
+    },
+    {
+      "id": "recurring-editor-daily",
+      "route": "/more/recurring/:billId",
+      "state": "a bill that repeats every day: no day of the month, no pro-rata",
+      "boards": {
+        "light": "RecurringEditorDaily",
+        "dark": "RecurringEditorDailyDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Day"
+        }
+      ]
     }
   ],
   "gaps": [

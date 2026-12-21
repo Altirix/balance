@@ -13,7 +13,7 @@ export const recurring = {
   repeatsLabel: 'Repeats',
   repeatsLine: (title: string, every: string, varies: boolean) =>
     `${title} · ${every}${varies ? ' · varies' : ''}`,
-  everyWord: { weekly: 'weekly', monthly: 'monthly', yearly: 'yearly' },
+  everyWord: { daily: 'daily', weekly: 'weekly', monthly: 'monthly', yearly: 'yearly' },
   /** The notice of a run that counts an estimate, and its button. */
   estimateNote: (title: string, n: number) =>
     `Estimate: ${
@@ -32,7 +32,7 @@ export const recurring = {
     nextPaused: 'Next run: none while paused',
     resumedFrom: (date: string) => `Skips runs before ${date}`,
     broken: 'The schedule is not valid. Edit the bill.',
-    every: { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
+    every: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' },
     varies: 'amount varies',
     /** "19th", the day of the month a monthly or yearly bill runs on. */
     day: (n: number) => {
@@ -95,7 +95,7 @@ export const recurring = {
     },
     foreignHint: 'Each run uses the rate of its run date and is added when that rate is ready.',
     repeats: 'Repeats every',
-    frequencies: { weekly: 'Week', monthly: 'Month', yearly: 'Year' },
+    frequencies: { daily: 'Day', weekly: 'Week', monthly: 'Month', yearly: 'Year' },
     anchor: 'First date',
     dayOfMonth: 'Day of month',
     dayOfMonthHint: '29–31 move to a short month’s last day',

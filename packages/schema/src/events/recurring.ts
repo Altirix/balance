@@ -5,7 +5,7 @@ import { CurrencyCode, IsoDate, PositiveMinorAmount, Split, label } from '../pri
 import { EmptyPayload, eventBody } from './common';
 
 /** Recurring bill frequencies (D18). */
-export const Frequency = z.enum(['weekly', 'monthly', 'yearly']);
+export const Frequency = z.enum(['daily', 'weekly', 'monthly', 'yearly']);
 export type Frequency = z.infer<typeof Frequency>;
 
 /**

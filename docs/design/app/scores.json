@@ -406,5 +406,13 @@
   "who-are-you-no-match.dark": 1.2,
   "who-are-you-no-match.light": 0.9,
   "who-are-you.dark": 1.1,
-  "who-are-you.light": 0.9
+  "who-are-you.light": 0.9,
+  "add-expense-upcoming.dark": 0,
+  "add-expense-upcoming.light": 0,
+  "expense-detail-upcoming.dark": 0,
+  "expense-detail-upcoming.light": 0,
+  "expenses-upcoming.dark": 0.4,
+  "expenses-upcoming.light": 0.4,
+  "recurring-editor-daily.dark": 0.1,
+  "recurring-editor-daily.light": 0.1
 }

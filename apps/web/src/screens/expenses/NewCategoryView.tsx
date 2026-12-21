@@ -27,7 +27,7 @@ export function NewCategoryView({ ctx, name, onBack, onCreated }: NewCategoryVie
       <CategoryEditor
         state={state}
         who={ctx.who}
-        budgets={monthBudgets(state, ctx.today)}
+        budgets={monthBudgets(ctx.counted, ctx.today)}
         editing={{ kind: 'new', parentId: null, name }}
         onDone={(_notice, _deleted, id) => (id === undefined ? onBack() : onCreated(id))}
       />

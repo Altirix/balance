@@ -258,7 +258,7 @@ describe('a leave keeps history and balances (F06-A4, 04 Algorithms section 6.5)
   it('flags expenses outside the new periods without changing them', () => {
     const { log, ben, march, may } = withExpenses();
     const next = leavePeriods(log.state.members[ben]?.data.periods ?? [], '2026-04-30');
-    const impact = periodChangeImpact(log.state, ben, next);
+    const impact = periodChangeImpact(log.state, ben, next, '2026-12-31');
     expect(impact).toEqual({
       memberId: ben,
       balance: -1000,
@@ -291,7 +291,7 @@ describe('a leave keeps history and balances (F06-A4, 04 Algorithms section 6.5)
 
   it('flags a later join date too, and marks which entries were fine before', () => {
     const { log, ana, march } = withExpenses();
-    const impact = periodChangeImpact(log.state, ana, [open('2026-04-01')]);
+    const impact = periodChangeImpact(log.state, ana, [open('2026-04-01')], '2026-12-31');
     expect(impact.leavesWithBalance).toBe(false);
     expect(impact.flagged).toEqual([
       {
@@ -306,10 +306,14 @@ describe('a leave keeps history and balances (F06-A4, 04 Algorithms section 6.5)
   it('refuses an unknown member and invalid periods', () => {
     const { log, ben } = withExpenses();
     expect(
-      codeOf(() => periodChangeImpact(log.state, uid(KIND.member, 99), [open('2026-01-01')])),
+      codeOf(() =>
+        periodChangeImpact(log.state, uid(KIND.member, 99), [open('2026-01-01')], '2026-12-31'),
+      ),
     ).toBe('UNKNOWN_MEMBER');
     expect(
-      codeOf(() => periodChangeImpact(log.state, ben, [closed('2026-02-01', '2026-01-01')])),
+      codeOf(() =>
+        periodChangeImpact(log.state, ben, [closed('2026-02-01', '2026-01-01')], '2026-12-31'),
+      ),
     ).toBe('LEAVE_BEFORE_JOIN');
   });
 

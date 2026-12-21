@@ -213,8 +213,8 @@ flowchart LR
 |---|---|
 | Goal | Post regular costs without a member entering them. |
 | User story | As a flatmate, I set rent once. It posts every month. |
-| In scope | Weekly, monthly, yearly frequency. Preset use. Catch-up of missed runs. |
-| Out of scope (v1) | Daily frequency. Reminder email. Bill price change by index. |
+| In scope | Daily, weekly, monthly, yearly frequency. Preset use. Catch-up of missed runs. |
+| Out of scope (v1) | Reminder email. Bill price change by index. |
 | Decisions | D18, D14, D15 |
 | Depends on | F06, F07 |
 

@@ -1,4 +1,4 @@
-import type { ProjectionState } from '@balance/core';
+import { countedState, type ProjectionState } from '@balance/core';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type GroupRow } from '../../db/store';
 import { todayOf } from '../../group/events';
@@ -16,6 +16,8 @@ export interface GroupView extends Who {
   group: GroupRow;
   who: Who;
   state: ProjectionState;
+  /** `state` without expenses dated after today: what every balance and total is worked out from. */
+  counted: ProjectionState;
   /** Group base currency. */
   currency: string;
   timeZone: string;
@@ -28,12 +30,21 @@ export interface GroupView extends Who {
 
 // A state is replaced, never changed: its tones and each member's view are built once.
 const tonesKept = new WeakMap<ProjectionState, ReadonlyMap<string, number>>();
+const countedKept = new WeakMap<ProjectionState, { today: string; counted: ProjectionState }>();
 const viewsKept = new WeakMap<ProjectionState, Map<string, BalanceView>>();
 
 function tonesOf(state: ProjectionState): ReadonlyMap<string, number> {
   const tones = tonesKept.get(state) ?? memberTones(state);
   tonesKept.set(state, tones);
   return tones;
+}
+
+function countedOf(state: ProjectionState, today: string): ProjectionState {
+  const kept = countedKept.get(state);
+  if (kept?.today === today) return kept.counted;
+  const counted = countedState(state, today);
+  countedKept.set(state, { today, counted });
+  return counted;
 }
 
 function viewOf(state: ProjectionState, memberId: string): BalanceView {
@@ -50,18 +61,21 @@ export function useGroupView(): GroupView | null {
   const ready = session.status === 'ready' ? session : null;
   const state = useGroupState(ready?.group.group_id);
   if (ready === null || state === undefined || state.group === null) return null;
+  const today = todayOf(state);
+  const counted = countedOf(state, today);
   const who = { groupId: ready.group.group_id, memberId: ready.memberId };
   return {
     ...who,
     group: ready.group,
     who,
     state,
+    counted,
     currency: state.group.data.base_currency,
     timeZone: state.group.data.time_zone,
-    today: todayOf(state),
+    today,
     tones: tonesOf(state),
     get view() {
-      return viewOf(state, who.memberId);
+      return viewOf(counted, who.memberId);
     },
   };
 }

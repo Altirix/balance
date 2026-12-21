@@ -51,7 +51,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 
 - [Landing](#landing) (5)
 - [Balances](#balances) (7)
-- [Add](#add) (17)
+- [Add](#add) (18)
 - [Scan](#scan) (16)
 - [Settle](#settle) (9)
 - [Expenses](#expenses) (20)
@@ -79,7 +79,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Preset](#preset) (1)
 - [Categories](#categories) (4)
 - [Category](#category) (5)
-- [Recurring](#recurring) (6)
+- [Recurring](#recurring) (7)
 - [Settings](#settings) (7)
 - [Export](#export) (1)
 - [Drop](#drop) (2)
@@ -282,6 +282,16 @@ Route `/group/add` · another currency with an own rate
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseRateOwn.png" width="320" alt="Board AddExpenseRateOwn"></td><td><img src="app/light/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, light"></td><td>0.3%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="320" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, dark"></td><td>0.2%</td></tr>
+</table>
+
+### add-expense-upcoming
+
+Route `/group/add` · an expense dated after today
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ### add-expense-date
@@ -688,6 +698,16 @@ Route `/expenses` · operators typed, shown as chips
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesSearchFiltered.png" width="320" alt="Board ExpensesSearchFiltered"></td><td><img src="app/light/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, light"></td><td>4.2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="320" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, dark"></td><td>4.4%</td></tr>
+</table>
+
+### expenses-upcoming
+
+Route `/expenses` · an expense dated after today: listed, not in the total
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
 </table>
 
 ### expenses-payments
@@ -1190,6 +1210,16 @@ Route `/expenses/:expenseId` · two comments: theirs on the left, mine on the ri
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailComments.png" width="320" alt="Board ExpenseDetailComments"></td><td><img src="app/light/mobile/expense-detail-comments.webp" width="320" alt="App, expense-detail-comments, light"></td><td>0%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailCommentsDark.png" width="320" alt="Board ExpenseDetailCommentsDark"></td><td><img src="app/dark/mobile/expense-detail-comments.webp" width="320" alt="App, expense-detail-comments, dark"></td><td>0.4%</td></tr>
+</table>
+
+### expense-detail-upcoming
+
+Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ### expense-detail-photos
@@ -1768,6 +1798,16 @@ Route `/more/recurring/:billId`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditor.png" width="320" alt="Board RecurringEditor"></td><td><img src="app/light/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="320" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, dark"></td><td>0.1%</td></tr>
+</table>
+
+### recurring-editor-daily
+
+Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### recurring-bills

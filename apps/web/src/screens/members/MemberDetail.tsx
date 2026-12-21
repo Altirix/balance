@@ -353,7 +353,7 @@ function RestoreCard({ ctx, member, onDone }: StepProps) {
 function ArchiveRow({ ctx, member, self, onDone }: StepProps & { self: boolean }) {
   const [asking, setAsking] = useState(false);
   const name = member.data.name;
-  const balance = memberBalance(ctx.state, member.id);
+  const balance = memberBalance(ctx.counted, member.id);
   const amount = formatAmount(Math.abs(balance), ctx.currency);
   return (
     <PlainRows>

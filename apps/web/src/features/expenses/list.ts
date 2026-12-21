@@ -270,6 +270,10 @@ export const isPayment = (entry: ListEntry): entry is PaymentRow => 'yourSide' i
 
 export const countPayments = (entries: readonly ListEntry[]) => entries.filter(isPayment).length;
 
+/** An expense dated after today: it is listed, and counts from its date (core `isUpcoming`). */
+export const isUpcomingRow = (entry: ListEntry, today: string) =>
+  !isPayment(entry) && entry.date > today;
+
 /** Sum of the expenses' group-currency amounts: refunds count as negative, payments not at all. */
 export const sumOf = (entries: readonly ListEntry[]) =>
   entries.reduce((sum, r) => (isPayment(r) ? sum : sum + r.baseAmount), 0);
