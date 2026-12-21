@@ -1,5 +1,5 @@
 import { GroupToken, isUuidV7, normalizeSignInCode } from '@balance/schema';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { buildGroupLink } from '../../group/link';
 import { getDb, type BalanceDb } from '../../db/store';
 import { createStore } from '../../state/store';
