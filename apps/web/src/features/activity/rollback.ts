@@ -1,6 +1,7 @@
 import {
   applyPending,
   computeBalances,
+  countedState,
   entitiesEditedAfterBatch,
   getRecord,
   liveRefunds,
@@ -229,12 +230,11 @@ function effectRows(state: ProjectionState, changes: Iterable<[string, number]>)
 }
 
 /** The effect rows of moving from `state` to `after`. */
-function effectsOf(state: ProjectionState, after: ProjectionState): EffectRow[] {
-  const next = computeBalances(after);
-  const changes = [...computeBalances(state)].map(([memberId, was]): [string, number] => [
-    memberId,
-    (next.get(memberId) ?? 0) - was,
-  ]);
+function effectsOf(state: ProjectionState, after: ProjectionState, today: string): EffectRow[] {
+  const next = computeBalances(countedState(after, today));
+  const changes = [...computeBalances(countedState(state, today))].map(
+    ([memberId, was]): [string, number] => [memberId, (next.get(memberId) ?? 0) - was],
+  );
   return effectRows(state, changes);
 }
 
@@ -249,13 +249,13 @@ export function prepareRollback(
   versionAt: string | null = null,
 ): PreparedRollback | null {
   const eventId = newId();
+  const ctx: LineContext = { state, today: dateInZone(timeZone) };
   let plan: RollbackPlan;
   try {
-    plan = planRollback(state, target, { eventId });
+    plan = planRollback(state, target, { eventId, today: ctx.today });
   } catch {
     return null;
   }
-  const ctx: LineContext = { state, today: dateInZone(timeZone) };
   const { entityType, before, after, changes, balanceEffect } = plan.preview;
   const name =
     entityLabel<EntityType>(entityType, after, ctx) ||
@@ -473,7 +473,7 @@ export function prepareBatchRollback(
       const record = getRecord(state, ref.type, ref.id);
       return (record && entityLabel(ref.type, record, ctx)) || t.common.anItem;
     }),
-    effects: effectsOf(state, view.state),
+    effects: effectsOf(state, view.state, ctx.today),
   };
 }
 
@@ -538,7 +538,7 @@ export function prepareRemoval(
     name: entityLabel(entityType, record, ctx) || t.common.anItem,
     refunds: refunds.length,
     steps,
-    effects: effectsOf(state, view.state),
+    effects: effectsOf(state, view.state, ctx.today),
   };
 }
 

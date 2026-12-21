@@ -14,6 +14,7 @@ import {
   expenseList,
   groupDays,
   isPayment,
+  isUpcomingRow,
   type ListDay,
   type ListEntry,
   openRowId,
@@ -73,6 +74,7 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
   const { query, filtered, limit, setSearch, dismissed } = list;
   // More rows load while scrolling, before the button comes into view.
   const { more, ref } = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
+  const counted = filtered.filter((row) => !isUpcomingRow(row, today));
   const days = groupDays(filtered.slice(0, limit), filtered);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
@@ -117,9 +119,10 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
         <>
           <p className="expense-list__count" role="status">
             {s.resultLine(
-              filtered.length - countPayments(filtered),
-              totalText(sumOf(filtered), filtered, ctx.currency),
-              countPayments(filtered),
+              counted.length - countPayments(counted),
+              totalText(sumOf(counted), counted, ctx.currency),
+              countPayments(counted),
+              filtered.length - counted.length,
             )}
           </p>
           <DayList
@@ -180,7 +183,11 @@ function totalText(total: number, rows: readonly ListEntry[], currency: string):
 function DayHead({ day, currency, today }: { day: ListDay; currency: string; today: string }) {
   return (
     <>
-      <span>{formatDayHeading(day.date, today)}</span>
+      <span>
+        {day.date > today && day.hasExpense
+          ? t.expenses.list.upcomingDay(formatDayHeading(day.date, today))
+          : formatDayHeading(day.date, today)}
+      </span>
       {day.hasExpense ? (
         <span className="day-head__total">{totalText(day.total, day.all, currency)}</span>
       ) : null}

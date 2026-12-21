@@ -112,6 +112,14 @@ export interface DesignFixture {
     shared: string;
   };
   stressGroup: { name: string; you: string; others: string[]; expenses: DesignExpense[] };
+  upcomingGroup: {
+    name: string;
+    you: string;
+    others: string[];
+    expenses: DesignExpense[];
+    upcoming: { title: string; amount: string; date: string };
+    daily: { title: string; amount: string };
+  };
   bigGroup: { name: string; you: string; others: string[]; search: string };
   categoryNames: { parent: string; names: string[] };
   billsGroup: {

@@ -744,6 +744,20 @@
       ]
     },
     {
+      "id": "add-expense-upcoming",
+      "route": "/group/add",
+      "state": "an expense dated after today",
+      "boards": {
+        "light": "AddExpenseUpcoming",
+        "dark": "AddExpenseUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "Counts from this day"
+        }
+      ]
+    },
+    {
       "id": "add-expense-date",
       "route": "/group/add",
       "state": "the form's Date sheet open",
@@ -1468,6 +1482,27 @@
         {
           "role": "button",
           "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-upcoming",
+      "route": "/expenses",
+      "state": "an expense dated after today: listed, not in the total",
+      "boards": {
+        "light": "ExpensesUpcoming",
+        "dark": "ExpensesUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming · /"
+        },
+        {
+          "text": "/1 upcoming/"
+        },
+        {
+          "role": "link",
+          "name": "/^Train tickets/"
         }
       ]
     },
@@ -2577,6 +2612,20 @@
       ]
     },
     {
+      "id": "expense-detail-upcoming",
+      "route": "/expenses/:expenseId",
+      "state": "an expense dated after today: no Refund until its date",
+      "boards": {
+        "light": "ExpenseDetailUpcoming",
+        "dark": "ExpenseDetailUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming\\. It counts towards balances from /"
+        }
+      ]
+    },
+    {
       "id": "expense-detail-comments",
       "route": "/expenses/:expenseId",
       "state": "two comments: theirs on the left, mine on the right",
@@ -3177,6 +3226,21 @@
         "light": "RecurringEditor",
         "dark": "RecurringEditorDark"
       }
+    },
+    {
+      "id": "recurring-editor-daily",
+      "route": "/more/recurring/:billId",
+      "state": "a bill that repeats every day: no day of the month, no pro-rata",
+      "boards": {
+        "light": "RecurringEditorDaily",
+        "dark": "RecurringEditorDailyDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Day"
+        }
+      ]
     },
     {
       "id": "recurring-bills",

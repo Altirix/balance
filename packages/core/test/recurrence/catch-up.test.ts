@@ -51,6 +51,7 @@ describe('local date in the group time zone (D28)', () => {
 describe('catch-up across DST and zones', () => {
   it.each([
     // A weekly run on the Sunday of the clock change is due at local midnight, not an hour off.
+    ['Europe/London', 'daily', '2027-03-27', '2027-03-28T23:30:00Z', ['2027-03-28', '2027-03-29']],
     ['Europe/London', 'weekly', '2027-03-21', '2027-03-27T23:30:00Z', []],
     ['Europe/London', 'weekly', '2027-03-21', '2027-03-28T00:00:00Z', ['2027-03-28']],
     ['Europe/London', 'weekly', '2027-10-24', '2027-10-30T22:59:59Z', []],

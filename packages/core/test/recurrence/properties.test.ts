@@ -34,7 +34,7 @@ const dateBetween = (from: number, to: number) => fc.integer({ min: from, max: t
 /** Any valid rule; anchors leave room for runs before the last schema year. */
 const ruleArb: fc.Arbitrary<RecurrenceRule> = fc
   .record({
-    frequency: fc.constantFrom('weekly', 'monthly', 'yearly') as fc.Arbitrary<
+    frequency: fc.constantFrom('daily', 'weekly', 'monthly', 'yearly') as fc.Arbitrary<
       RecurrenceRule['frequency']
     >,
     anchorDay: fc.integer({ min: FIRST_DAY, max: LAST_DAY - 400 }),
@@ -95,14 +95,14 @@ describe('recurrence properties', () => {
     fc.assert(
       fc.property(ruleArb, (r) => {
         const anchorDay = Number(r.anchor_date.slice(8));
-        const target = r.frequency === 'weekly' ? anchorDay : (r.day_of_month ?? anchorDay);
+        const every = { daily: 1, weekly: 7, monthly: null, yearly: null }[r.frequency];
+        const target = every !== null ? anchorDay : (r.day_of_month ?? anchorDay);
         const dates = runs(r, 60);
-        const weekly = r.frequency === 'weekly';
         const anchorMonth = Number(r.anchor_date.slice(5, 7));
-        for (const d of weekly ? dates : []) {
-          expect((dayOf(d) - dayOf(r.anchor_date)) % (7 * (r.interval ?? 1))).toBe(0);
+        for (const d of every !== null ? dates : []) {
+          expect((dayOf(d) - dayOf(r.anchor_date)) % ((every ?? 1) * (r.interval ?? 1))).toBe(0);
         }
-        for (const d of weekly ? [] : dates) {
+        for (const d of every !== null ? [] : dates) {
           const [y, m, day] = d.split('-').map(Number) as [number, number, number];
           expect(day).toBe(Math.min(target, daysInMonth(y, m)));
           // A yearly rule stays in the month of its anchor.

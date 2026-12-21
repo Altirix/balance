@@ -87,7 +87,7 @@ export function CategoryPage() {
     return <LoadingScreen title={t.common.categories} backTo={LIST} text={c.loading} />;
   }
   const { state, who } = ctx;
-  const budgets = monthBudgets(state, ctx.today);
+  const budgets = monthBudgets(ctx.counted, ctx.today);
   const parentId = parentIdOf(location.state);
   const route = routeOf(state, categoryId, edit, parentId);
 

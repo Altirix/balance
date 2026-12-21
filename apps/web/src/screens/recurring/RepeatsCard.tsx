@@ -7,7 +7,7 @@ import { DateRow } from '../../components/form/DetailsCard';
 import { SwitchRow } from '../../components/form/fields';
 import type { BillForm } from './AmountCard';
 
-const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
+const FREQUENCIES: readonly Frequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 /** The anchor's own day (''), then 1 to 31. */
 const DAY_OPTIONS = ['', ...Array.from({ length: 31 }, (_, i) => String(i + 1))];
 
@@ -18,7 +18,7 @@ export const REPEATS_IDS = {
   proRata: 'recurring-pro-rata',
 } as const;
 
-/** "Repeats every" (sheet 01): Week / Month / Year, the first date, day of month, end, Pro-rata. */
+/** "Repeats every" (sheet 01): Day / Week / Month / Year, the first date, day of month, end, Pro-rata. */
 export function RepeatsCard(props: {
   form: BillForm;
   endError: string | null;
@@ -38,7 +38,10 @@ export function RepeatsCard(props: {
           name={(q) => f.frequencies[q]}
           tabId={(q) => `recurring-every-${q}`}
           controls="recurring-repeats-rows"
-          onChange={(frequency) => onChange({ frequency })}
+          // One day has nothing to share by days lived there.
+          onChange={(frequency) =>
+            onChange(frequency === 'daily' ? { frequency, proRata: false } : { frequency })
+          }
         />
         <div
           id="recurring-repeats-rows"
@@ -56,7 +59,7 @@ export function RepeatsCard(props: {
               later
               onDate={(anchor) => onChange({ anchor })}
             />
-            {draft.frequency === 'weekly' ? null : (
+            {draft.frequency === 'daily' || draft.frequency === 'weekly' ? null : (
               <Row
                 label={<label htmlFor={REPEATS_IDS.day}>{f.dayOfMonth}</label>}
                 sub={f.dayOfMonthHint}
@@ -87,13 +90,15 @@ export function RepeatsCard(props: {
               none={{ label: f.never, onUse: () => onChange({ endDate: '' }) }}
               onDate={(endDate) => onChange({ endDate })}
             />
-            <SwitchRow
-              id={REPEATS_IDS.proRata}
-              label={f.proRata}
-              sub={f.proRataHint}
-              checked={draft.proRata}
-              onChange={(proRata) => onChange({ proRata })}
-            />
+            {draft.frequency === 'daily' ? null : (
+              <SwitchRow
+                id={REPEATS_IDS.proRata}
+                label={f.proRata}
+                sub={f.proRataHint}
+                checked={draft.proRata}
+                onChange={(proRata) => onChange({ proRata })}
+              />
+            )}
           </Rows>
         </div>
       </Card>

@@ -32,6 +32,7 @@ import {
   expenseRow,
   leaveSheet,
   pickFormDate,
+  saveExpense,
   openMember,
   openTab,
   startFlat,
@@ -1584,6 +1585,34 @@ const STRESS: Record<string, Reach> = {
   },
 };
 
+/** The fixture's `upcomingGroup`: an expense dated after today, step by step, and a daily bill. */
+const UPCOMING: Record<string, Reach> = {
+  'add-expense-upcoming': async (page) => {
+    const { title, amount, date } = FIXTURE.upcomingGroup.upcoming;
+    await newExpense(page, amount, title);
+    await pickFormDate(page, date);
+    await page.getByText('Counts from this day').waitFor();
+  },
+  'expenses-upcoming': async (page) => {
+    await saveExpense(page, FIXTURE.upcomingGroup.upcoming.title);
+    await expect(pill(page)).toHaveText('Synced');
+    await tab(page, 'Expenses');
+  },
+  'expense-detail-upcoming': async (page) => {
+    await openExpense(page, FIXTURE.upcomingGroup.upcoming.title);
+    await page.getByText(/^Upcoming\. /).waitFor();
+  },
+  'recurring-editor-daily': async (page) => {
+    const { title, amount } = FIXTURE.upcomingGroup.daily;
+    await leaveSheet(page);
+    await moreLink(page, 'Recurring bills');
+    await page.getByRole('button', { name: 'New recurring bill' }).click();
+    await page.getByLabel('Amount', { exact: true }).fill(amount);
+    await page.getByLabel('Description').fill(title);
+    await page.getByRole('tab', { name: 'Day' }).click();
+  },
+};
+
 /** A phone that opens the link of the fixture's `bigGroup` and searches for a name not in it. */
 const BIG_GROUP: Record<string, Reach> = {
   'who-are-you-no-match': async (page) => {
@@ -2401,6 +2430,7 @@ function reachable(id: string): boolean {
     BILLS,
     BALANCES,
     STRESS,
+    UPCOMING,
     BIG_GROUP,
     RESTORED,
     COMMENTS,
@@ -2600,6 +2630,15 @@ for (let part = 1; part <= PARTS; part++)
       ['F', ALONE, alone, false],
       ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup), false],
       ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup), false],
+      [
+        'U',
+        UPCOMING,
+        async (device: Device) => {
+          await group(device, FIXTURE.upcomingGroup);
+          await addExpenses(device.page, FIXTURE.upcomingGroup.expenses);
+        },
+        false,
+      ],
       ['M', BIG_GROUP, bigGroup, false],
       ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick), false],
       ['P', RESTORED, restoreWithBill, false],

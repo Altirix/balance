@@ -301,7 +301,7 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
     'recurring.updated': {
       entity_type: 'recurring',
       valid: { ...recurringState, preset_id: null, split: expenseState.split, frequency: 'weekly' },
-      invalid: [{ ...recurringState, frequency: 'daily' }],
+      invalid: [{ ...recurringState, frequency: 'hourly' }],
     },
     'recurring.paused': { entity_type: 'recurring', valid: {}, invalid: [{ b: 2 }] },
     'recurring.resumed': {

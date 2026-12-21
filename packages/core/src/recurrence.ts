@@ -19,7 +19,13 @@ import {
   MAX_YEAR,
 } from '@balance/schema';
 
-const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly', 'yearly'];
+const FREQUENCIES: readonly Frequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
+
+/** Days between runs of a bill that repeats by days, or null for one that repeats by calendar. */
+function daysPerRun(frequency: Frequency): number | null {
+  if (frequency === 'daily') return 1;
+  return frequency === 'weekly' ? 7 : null;
+}
 
 /**
  * The schedule part of a recurring bill (04 Algorithms section 8.1). The field names match
@@ -33,12 +39,12 @@ export interface RecurrenceRule {
   /**
    * Monthly and yearly: the day the bill aims for, clamped to the month end. Null means the
    * anchor day. When it is before the anchor day, the first run is in the next month (or year),
-   * so no run is before the anchor. Weekly bills ignore it.
+   * so no run is before the anchor. Daily and weekly bills ignore it.
    */
   readonly day_of_month: number | null;
   /** Last date a run may have, inclusive. Null for no end. */
   readonly end_date: string | null;
-  /** Runs every `interval` weeks, months or years. Default 1. */
+  /** Runs every `interval` days, weeks, months or years. Default 1. */
   readonly interval?: number;
   /** Largest number of runs, counted from the anchor. Null or absent for no limit. */
   readonly count?: number | null;
@@ -51,7 +57,7 @@ interface CompiledRule {
   readonly anchorDayNumber: number;
   /** Day of the month that monthly and yearly runs aim for. */
   readonly targetDay: number;
-  /** Month index (`year * 12 + month - 1`) or year of run 0. Unused for weekly. */
+  /** Month index (`year * 12 + month - 1`) or year of run 0. Unused for daily and weekly. */
   readonly base: number;
   readonly interval: number;
   readonly count: number | null;
@@ -90,7 +96,7 @@ function compileRule(rule: RecurrenceRule): CompiledRule {
     parseCalendarDate(endDate, 'end_date');
     if (endDate < rule.anchor_date) throw ruleError('end_date is before anchor_date');
   }
-  const targetDay = rule.frequency === 'weekly' ? anchor.day : (dom ?? anchor.day);
+  const targetDay = daysPerRun(rule.frequency) !== null ? anchor.day : (dom ?? anchor.day);
   const firstDay = Math.min(targetDay, daysInMonth(anchor.year, anchor.month));
   const shift = firstDay < anchor.day ? 1 : 0;
   const base =
@@ -122,8 +128,9 @@ function clamped(year: number, month: number, targetDay: number): string | null 
  */
 function rawRun(c: CompiledRule, index: number): string | null {
   switch (c.frequency) {
+    case 'daily':
     case 'weekly': {
-      const days = c.anchorDayNumber + 7 * c.interval * index;
+      const days = c.anchorDayNumber + (daysPerRun(c.frequency) ?? 1) * c.interval * index;
       return days > MAX_DAY_NUMBER ? null : formatCalendarDate(fromDayNumber(days));
     }
     case 'monthly': {
@@ -153,8 +160,9 @@ function firstIndexOnOrAfter(c: CompiledRule, date: string): number | null {
   const d = parseCalendarDate(date);
   let units: number;
   switch (c.frequency) {
+    case 'daily':
     case 'weekly':
-      units = Math.ceil((dayNumber(d) - c.anchorDayNumber) / 7);
+      units = Math.ceil((dayNumber(d) - c.anchorDayNumber) / (daysPerRun(c.frequency) ?? 1));
       break;
     case 'monthly':
       units = d.year * 12 + d.month - 1 - c.base;
