@@ -78,7 +78,27 @@ export function readBoards(dir: string): Map<string, Source> {
 
 type Windows = { phone: Viewport; desktop: Viewport };
 
-/** Everything wrong with the boards' names and sizes, before any drawing. */
+const TAG = /<[a-zA-Z][^\s/>]*/g;
+const ATTRIBUTE = /\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?/y;
+const TAG_END = /\s*\/?>/y;
+
+/**
+ * Where a quote inside an attribute's value ends it early (as `style='font-family: 'Maple Mono''`
+ * does): the browser drops the rest of that style, so the board draws wrong.
+ */
+export function cutAttribute(markup: string): string | undefined {
+  for (const tag of markup.matchAll(TAG)) {
+    let at = tag.index + tag[0].length;
+    for (ATTRIBUTE.lastIndex = at; ATTRIBUTE.test(markup); ATTRIBUTE.lastIndex = at) {
+      at = ATTRIBUTE.lastIndex;
+    }
+    TAG_END.lastIndex = at;
+    if (!TAG_END.test(markup)) return markup.slice(Math.max(0, at - 40), at + 20);
+  }
+  return undefined;
+}
+
+/** Everything wrong with the boards' names, sizes and markup, before any drawing. */
 export function boardProblems(
   sources: Map<string, Source>,
   config: Pick<BoardsConfig, 'ownSize' | 'noDark' | 'notBoards'>,
@@ -109,6 +129,10 @@ export function boardProblems(
     ...Object.keys(config.noDark)
       .filter((name) => names.has(darkOf(name)))
       .map((name) => `noDark lists ${name}, which has a dark board now`),
+    ...boards.flatMap((name) => {
+      const cut = cutAttribute(sources.get(name)?.body ?? '');
+      return cut === undefined ? [] : [`${name}: a quote ends an attribute early at …${cut}…`];
+    }),
   ];
 }
 

@@ -6,6 +6,7 @@ import {
   boardProblems,
   boardSize,
   boardTheme,
+  cutAttribute,
   lightOf,
   parseBoard,
   readBoards,
@@ -107,6 +108,22 @@ describe('board problems', () => {
       'notBoards lists Gone, which is not on the canvas',
       'noDark lists Pay, which has a dark board now',
     ]);
+  });
+});
+
+describe('board markup', () => {
+  it('finds a quote inside a style that ends it early', () => {
+    const cut = `<div style='color: red; font-family: 'Maple Mono', serif'>Hi</div>`;
+    expect(cutAttribute(cut)).toContain("font-family: 'Maple Mono'");
+  });
+
+  it('passes quotes that are escaped or of the other kind', () => {
+    const fine = [
+      `<div style="font-family: &quot;Maple Mono&quot;, serif" role="note">Hi</div>`,
+      `<div style="font-family: 'Maple Mono', serif">Hi</div>`,
+      `<img alt="" src="data:image/svg+xml,%3Csvg width='1'%3E" />`,
+    ].join('');
+    expect(cutAttribute(fine)).toBeUndefined();
   });
 });
 
