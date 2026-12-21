@@ -1,7 +1,7 @@
 /** Notifications on this device, and reminders to pay (D61). */
 export const push = {
   kinds: {
-    expenses: { label: 'New expenses', sub: 'When you share or paid them' },
+    expenses: { label: 'Expenses and comments', sub: 'When you share or paid them' },
     payments: { label: 'Payments', sub: 'When someone records one with you' },
     reminders: { label: 'Reminders to pay', sub: 'When someone you owe asks' },
   },

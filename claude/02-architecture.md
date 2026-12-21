@@ -328,7 +328,7 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 |---|---|---|
 | `groups` | Token hash, name, currency, PIN hash, head seq, bytes, activity, delete marks, demo flag | 0000, 0007, 0009, 0010 |
 | `devices` | Device row of the creator, written when the group is created. Dates only. | 0000, 0010 |
-| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`. | 0000, 0001, 0008, 0010 |
+| `events` | The immutable log. All other state derives from it. 0008 adds the entity type `budget`, 0016 `comment`. | 0000, 0001, 0008, 0010, 0016 |
 | `pin_grants` | Grant hashes, keyed by group and grant hash | 0002, 0004 |
 | `recurring_bills` | Next due date per bill, for the worker query | 0003 |
 | `recurring_occurrences` | Run dates already posted (one expense per run) | 0003 |
@@ -336,8 +336,8 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `attachment_objects` | Ledger of stored files. Quotas count here. 0015 adds `removed_at`. | 0006, 0015 |
 | `deleted_groups` | Tombstone: two hashes of a deleted group | 0007 |
 | `demo_group` | One row: the current public demo group, its token in clear, and its next reset (section 5.9) | 0009 |
-| `push_subscriptions` | Devices that take notifications, with the log position each has heard of (D61) | 0016 |
-| `push_keys` | One row: the key pair that signs notifications (D61) | 0016 |
+| `push_subscriptions` | Devices that take notifications, with the log position each has heard of (D61) | 0017 |
+| `push_keys` | One row: the key pair that signs notifications (D61) | 0017 |
 
 ### 5.5 Config loading
 
@@ -637,7 +637,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | Topic | Rule |
 |---|---|
 | When | On a change of a group head (PostgreSQL `NOTIFY`), a few seconds after the last one. Each tick catches what a lost notice missed. |
-| What | `expense.created` for those who share or paid it, `settlement.created` for the two in it, and reminders. Never the author's own entry. Never an import batch. |
+| What | `expense.created` and `comment.added` for those who share or paid the expense, `settlement.created` for the two in it, and reminders. Never the author's own entry. Never an import batch. |
 | Position | `push_subscriptions.seen_seq`, moved to the head under the group row lock before the send. Each message is sent at most once. |
 | Reminder | The API marks the member's devices. The worker works out the amount when it sends, and sends nothing when the debt is gone. |
 | Gone device | A 404 or 410 of the push service deletes the row. |

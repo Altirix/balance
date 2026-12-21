@@ -12,22 +12,6 @@
       "max": 8,
       "why": "Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap."
     },
-    "expense-detail-files.dark": {
-      "max": 7,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "expense-detail-files.light": {
-      "max": 7,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "expense-detail-photos.dark": {
-      "max": 7,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "expense-detail-photos.light": {
-      "max": 6,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "expense-photos-pdf.dark": {
       "max": 52,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."

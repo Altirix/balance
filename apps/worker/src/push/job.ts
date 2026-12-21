@@ -50,7 +50,6 @@ async function waitingGroups(db: Database): Promise<string[]> {
 
 /** Entries of members and bills after `seq`; an import (a batch) notifies nobody. */
 async function newEntries(tx: Transaction, groupId: string, seq: number) {
-  const types = Object.keys(NOTIFIED);
   const rows = await tx
     .select()
     .from(events)
@@ -58,7 +57,7 @@ async function newEntries(tx: Transaction, groupId: string, seq: number) {
       and(
         eq(events.groupId, groupId),
         gt(events.seq, seq),
-        inArray(events.type, types),
+        inArray(events.type, NOTIFIED),
         isNull(events.batchId),
       ),
     )

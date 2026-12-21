@@ -400,7 +400,7 @@
         },
         {
           "role": "switch",
-          "name": "New expenses"
+          "name": "Expenses and comments"
         },
         {
           "role": "switch",
@@ -2853,6 +2853,66 @@
       ]
     },
     {
+      "id": "expense-detail-comments",
+      "route": "/expenses/:expenseId",
+      "state": "two comments: theirs on the left, mine on the right",
+      "boards": {
+        "light": "ExpenseDetailComments",
+        "dark": "ExpenseDetailCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Comments"
+        },
+        {
+          "role": "textbox",
+          "name": "Add a comment"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        },
+        {
+          "role": "button",
+          "name": "/^Delete your comment: /"
+        }
+      ]
+    },
+    {
+      "id": "expenses-comments",
+      "route": "/expenses",
+      "state": "an expense with two comments",
+      "boards": {
+        "light": "ExpensesComments",
+        "dark": "ExpensesCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "/^Groceries, .*, 2 comments$/"
+        }
+      ]
+    },
+    {
+      "id": "activity-comments",
+      "route": "/activity",
+      "state": "comments quoted in the feed",
+      "boards": {
+        "light": "ActivityComments",
+        "dark": "ActivityCommentsDark"
+      },
+      "mask": [
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
+      "elements": [
+        {
+          "text": "/^“Yes please, I had none of it.” · /"
+        }
+      ]
+    },
+    {
       "id": "expense-detail-photos",
       "route": "/expenses/:expenseId",
       "state": "two saved photos before the + tile",
@@ -3547,7 +3607,7 @@
         },
         {
           "role": "switch",
-          "name": "New expenses"
+          "name": "Expenses and comments"
         },
         {
           "role": "switch",

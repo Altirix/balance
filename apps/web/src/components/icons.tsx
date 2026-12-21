@@ -214,6 +214,14 @@ export const TrashIcon = lineIcon(
   'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
 );
 
+/** A speech bubble: comments. */
+export const CommentIcon = lineIcon(
+  'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+);
+
+/** Lucide arrow-up: send, or a change that waits to be sent (gap 62). */
+export const SendIcon = lineIcon('m5 12 7-7 7 7M12 19V5');
+
 export const ArchiveIcon = lineIcon(
   ['rect', { width: '20', height: '5', x: '2', y: '3', rx: '1' }],
   'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8',

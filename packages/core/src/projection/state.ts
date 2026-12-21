@@ -3,6 +3,7 @@ import {
   type AttachmentAddedPayload,
   type BudgetSetPayload,
   type CategoryCreatedPayload,
+  type CommentAddedPayload,
   type EntityType,
   type EventBody,
   type EventType,
@@ -86,6 +87,8 @@ export type CategoryRecord = RecordOf<CategoryCreatedPayload, { archived: boolea
 export type BudgetRecord = RecordOf<BudgetSetPayload, { cleared: boolean }>;
 /** `removed` is the tombstone; the object stays for rollback. */
 export type AttachmentRecord = RecordOf<AttachmentAddedPayload, { removed: boolean }>;
+/** The payload names the writer and the time. Only the writer removes it (I30). */
+export type CommentRecord = RecordOf<CommentAddedPayload, { removed: boolean }>;
 
 export interface EntityRef {
   readonly type: EntityType;
@@ -113,6 +116,7 @@ export interface RecordByType {
   readonly attachment: AttachmentRecord;
   readonly batch: BatchRecord;
   readonly budget: BudgetRecord;
+  readonly comment: CommentRecord;
 }
 
 export type EntityRecord = RecordByType[EntityType];
@@ -152,6 +156,7 @@ export interface ProjectionState {
   readonly attachments: RecordMap<AttachmentRecord>;
   readonly batches: RecordMap<BatchRecord>;
   readonly budgets: RecordMap<BudgetRecord>;
+  readonly comments: RecordMap<CommentRecord>;
   /** Every version of every entity, oldest first. */
   readonly history: Readonly<Record<string, readonly Revision[]>>;
   /** Batch events that wait for `import.committed`. */
@@ -193,6 +198,7 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     attachments: {},
     batches: {},
     budgets: {},
+    comments: {},
     history: {},
     stagedBatches: {},
     conflicts: [],
@@ -220,6 +226,7 @@ const RECORD_OF: {
   attachment: (state, id) => ownEntry(state.attachments, id),
   batch: (state, id) => ownEntry(state.batches, id),
   budget: (state, id) => ownEntry(state.budgets, id),
+  comment: (state, id) => ownEntry(state.comments, id),
 };
 
 export function getRecord<K extends EntityType>(

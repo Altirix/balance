@@ -102,6 +102,8 @@ A bill PDF that came in with a backup or an import shows its first page with a *
 
 To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
 
+To ask or say something about an expense, open it and type under **Comments**. Yours show on the right, everyone else's on the left. The Expenses tab shows a small bubble with the number of comments, and Activity quotes each one. To delete your own comment, tap the trash beside it. It goes for everyone, and it cannot be undone.
+
 To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
 
 | Type | Finds |
@@ -535,10 +537,10 @@ The browser menu names can differ a little between versions.
 ### Notifications
 
 1. Open **More**, then **Notifications**.
-2. Turn on what you want to hear about: **New expenses**, **Payments**, or **Reminders to pay**.
+2. Turn on what you want to hear about: **Expenses and comments**, **Payments**, or **Reminders to pay**.
 3. Allow notifications when the browser asks.
 
-You choose for each phone and each group. You hear about expenses you share or paid, and payments to or from you. On an iPhone or iPad, add Balance to the Home Screen first, and open it from there.
+You choose for each phone and each group. You hear about expenses you share or paid, comments on them, and payments to or from you. On an iPhone or iPad, add Balance to the Home Screen first, and open it from there.
 
 ## Good to know
 

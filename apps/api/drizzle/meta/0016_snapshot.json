@@ -1,5 +1,5 @@
 {
-  "id": "58674340-c216-409c-9eb6-694f7d917921",
+  "id": "c5324ffc-2e05-4787-a9dc-07c365bbee13",
   "prevId": "f9578617-bb21-4eed-b555-7b37c173670d",
   "version": "7",
   "dialect": "postgresql",
@@ -456,7 +456,7 @@
         },
         "events_entity_type_known": {
           "name": "events_entity_type_known",
-          "value": "\"events\".\"entity_type\" in ('group', 'member', 'expense', 'settlement', 'preset', 'recurring', 'category', 'attachment', 'batch', 'budget')"
+          "value": "\"events\".\"entity_type\" in ('group', 'member', 'expense', 'settlement', 'preset', 'recurring', 'category', 'attachment', 'batch', 'budget', 'comment')"
         },
         "events_author": {
           "name": "events_author",
@@ -2104,175 +2104,6 @@
         "member_resets_needed": {
           "name": "member_resets_needed",
           "value": "\"member_resets\".\"needed\" between 0 and 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.push_keys": {
-      "name": "push_keys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "smallint",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "public_key": {
-          "name": "public_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "private_key": {
-          "name": "private_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "push_keys_single_row": {
-          "name": "push_keys_single_row",
-          "value": "\"push_keys\".\"id\" = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.push_subscriptions": {
-      "name": "push_subscriptions",
-      "schema": "",
-      "columns": {
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "endpoint_hash": {
-          "name": "endpoint_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "endpoint": {
-          "name": "endpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "p256dh": {
-          "name": "p256dh",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "auth": {
-          "name": "auth",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kinds": {
-          "name": "kinds",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seen_seq": {
-          "name": "seen_seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reminded_by": {
-          "name": "reminded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reminded_at": {
-          "name": "reminded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "push_subscriptions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        }
-      },
-      "indexes": {
-        "push_subscriptions_group_id_id_idx": {
-          "name": "push_subscriptions_group_id_id_idx",
-          "columns": [
-            {
-              "expression": "group_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "push_subscriptions_group_id_groups_id_fk": {
-          "name": "push_subscriptions_group_id_groups_id_fk",
-          "tableFrom": "push_subscriptions",
-          "tableTo": "groups",
-          "columnsFrom": ["group_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "push_subscriptions_pkey": {
-          "name": "push_subscriptions_pkey",
-          "columns": ["group_id", "endpoint_hash"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "push_subscriptions_hash_len": {
-          "name": "push_subscriptions_hash_len",
-          "value": "octet_length(\"push_subscriptions\".\"endpoint_hash\") = 32"
         }
       },
       "isRLSEnabled": false

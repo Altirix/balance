@@ -16,12 +16,6 @@ export interface PushMessage {
   group: string;
 }
 
-/** The events that can notify, and the choice each belongs to. */
-export const NOTIFIED = {
-  'expense.created': 'expenses',
-  'settlement.created': 'payments',
-} as const satisfies Partial<Record<EventType, PushKind>>;
-
 interface Reader {
   memberId: string;
   kinds: readonly string[];
@@ -29,23 +23,44 @@ interface Reader {
 
 type Line = Pick<PushMessage, 'body' | 'open'>;
 
+/** Letters of a comment that a notification quotes: a push service takes 4 KB at most. */
+const QUOTE_LENGTH = 200;
+
 const nameOf = (state: ProjectionState, id: string | null) =>
   (id === null ? undefined : ownEntry(state.members, id)?.data.name) ?? 'Someone';
 
-/** An expense that the reader shares or paid. */
-function expenseLine(state: ProjectionState, event: StoredEvent, me: string): Line | null {
-  const expense = ownEntry(state.expenses, event.entity_id);
+/** An expense that the reader shares or paid, with their share. */
+function expenseOf(state: ProjectionState, id: string, me: string) {
+  const expense = ownEntry(state.expenses, id);
   if (expense === undefined || expense.deleted) return null;
-  const { title, amount, currency, shares, payers } = expense.data;
-  const share = shares.find((s) => s.member_id === me);
-  if (share === undefined && !payers.some((p) => p.member_id === me)) return null;
+  const share = expense.data.shares.find((s) => s.member_id === me);
+  if (share === undefined && !expense.data.payers.some((p) => p.member_id === me)) return null;
+  return { ...expense.data, share, open: `/expenses/${expense.id}` };
+}
+
+function expenseLine(state: ProjectionState, event: StoredEvent, me: string): Line | null {
+  const expense = expenseOf(state, event.entity_id, me);
+  if (expense === null) return null;
+  const { title, amount, currency, share, open } = expense;
   const total = formatAmount(amount, currency);
   const added =
     event.author_kind === 'system'
       ? `${title} was added, ${total}.`
       : `${nameOf(state, event.author_member_id)} added ${title}, ${total}.`;
   const part = share === undefined ? '' : ` Your share is ${formatAmount(share.amount, currency)}.`;
-  return { body: `${added}${part}`, open: `/expenses/${expense.id}` };
+  return { body: `${added}${part}`, open };
+}
+
+function commentLine(state: ProjectionState, event: StoredEvent, me: string): Line | null {
+  const comment = ownEntry(state.comments, event.entity_id);
+  if (comment === undefined || comment.removed) return null;
+  const { expense_id: expenseId, member_id: writer, text } = comment.data;
+  const expense = expenseOf(state, expenseId, me);
+  if (expense === null) return null;
+  const letters = Array.from(text);
+  const quote =
+    letters.length > QUOTE_LENGTH ? `${letters.slice(0, QUOTE_LENGTH).join('')}…` : text;
+  return { body: `${nameOf(state, writer)} on ${expense.title}: ${quote}`, open: expense.open };
 }
 
 /** A payment to or from the reader. */
@@ -60,6 +75,19 @@ function paymentLine(state: ProjectionState, event: StoredEvent, me: string): Li
   return { body, open: `/group?payment=${payment.id}` };
 }
 
+interface News {
+  kind: PushKind;
+  line: (state: ProjectionState, event: StoredEvent, me: string) => Line | null;
+}
+
+/** The events that can notify: the choice each belongs to, and what it says. */
+const NEWS: Partial<Record<EventType, News>> = {
+  'expense.created': { kind: 'expenses', line: expenseLine },
+  'comment.added': { kind: 'expenses', line: commentLine },
+  'settlement.created': { kind: 'payments', line: paymentLine },
+};
+export const NOTIFIED = Object.keys(NEWS);
+
 /** One message for everything new since the last one, or null when none of it is for the reader. */
 export function newsFor(
   state: ProjectionState,
@@ -69,17 +97,13 @@ export function newsFor(
   const me = reader.memberId;
   const lines = events.flatMap((event) => {
     if (event.author_member_id === me) return [];
-    if (event.type === 'expense.created' && reader.kinds.includes(NOTIFIED[event.type])) {
-      return expenseLine(state, event, me) ?? [];
-    }
-    if (event.type === 'settlement.created' && reader.kinds.includes(NOTIFIED[event.type])) {
-      return paymentLine(state, event, me) ?? [];
-    }
-    return [];
+    const news = NEWS[event.type];
+    if (news === undefined || !reader.kinds.includes(news.kind)) return [];
+    return news.line(state, event, me) ?? [];
   });
   const [first] = lines;
   if (first === undefined) return null;
-  const several = { body: `${lines.length} new expenses and payments.`, open: '/activity' };
+  const several = { body: `${lines.length} new updates.`, open: '/activity' };
   return { ...head(state), ...(lines.length === 1 ? first : several) };
 }
 

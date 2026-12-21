@@ -17,7 +17,14 @@ import {
   settlementPayload,
   uid,
 } from './builders';
-import { attachmentPayload, IDS, presetPayload, recurringPayload, richGroup } from './fixture';
+import {
+  attachmentPayload,
+  commentPayload,
+  IDS,
+  presetPayload,
+  recurringPayload,
+  richGroup,
+} from './fixture';
 
 const covered = new Set<string>();
 function eventTest(type: string, fn: () => void) {
@@ -380,6 +387,22 @@ describe('one test for each event type', () => {
     const { log } = richGroup();
     log.add(IDS.attachment, body('attachment.removed'));
     expect(log.state.attachments[IDS.attachment]?.removed).toBe(true);
+  });
+
+  eventTest('comment.added', () => {
+    const { log, ben } = richGroup();
+    const id = uid(KIND.entity, 301);
+    const payload = commentPayload(IDS.expense, ben);
+    log.add(id, body('comment.added', payload), { author: ben });
+    expect(log.state.comments[id]).toMatchObject({ version: 1, data: payload, removed: false });
+  });
+
+  eventTest('comment.removed', () => {
+    const { log, ben } = richGroup();
+    const id = uid(KIND.entity, 301);
+    log.add(id, body('comment.added', commentPayload(IDS.expense, ben)), { author: ben });
+    log.add(id, body('comment.removed'), { author: ben });
+    expect(log.state.comments[id]).toMatchObject({ version: 2, removed: true });
   });
 
   eventTest('budget.set', () => {

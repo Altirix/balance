@@ -81,6 +81,16 @@ async function addExpense(author = g.ana, title = 'Groceries', shares = [g.ana, 
   return id;
 }
 
+async function comment(expenseId: string, author: string, text: string): Promise<void> {
+  const event = memberEvent(
+    g.groupId,
+    author,
+    { type: 'comment.added', entity_type: 'comment', entity_id: newId() },
+    { expense_id: expenseId, member_id: author, written_at: '2026-12-01T12:00:00.000Z', text },
+  );
+  await push(t.db, g.groupId, [event]);
+}
+
 describe('notifications', () => {
   it('tells a member of an expense they share, with their share', async () => {
     await subscribe(g.ben, 'ben', ['expenses']);
@@ -101,6 +111,33 @@ describe('notifications', () => {
     ]);
   });
 
+  it('tells a member of a comment on an expense they share', async () => {
+    const id = await addExpense();
+    await subscribe(g.ben, 'ben', ['expenses']);
+    await comment(id, g.cleo, 'Was this the big shop?');
+
+    await run();
+
+    expect(sent.map((s) => s.message)).toEqual([
+      {
+        title: 'Flat 3',
+        group: g.groupId,
+        body: 'Cleo on Groceries: Was this the big shop?',
+        open: `/expenses/${id}`,
+      },
+    ]);
+  });
+
+  it('shortens a long comment', async () => {
+    const id = await addExpense();
+    await subscribe(g.ben, 'ben', ['expenses']);
+    await comment(id, g.cleo, '🧾'.repeat(201));
+
+    await run();
+
+    expect(sent.map((s) => s.message.body)).toEqual([`Cleo on Groceries: ${'🧾'.repeat(200)}…`]);
+  });
+
   it('tells nobody twice', async () => {
     await subscribe(g.ben, 'ben', ['expenses']);
     await addExpense();
@@ -119,12 +156,16 @@ describe('notifications', () => {
 
     await run();
 
-    expect(sent.map((s) => s.message.body)).toEqual(['2 new expenses and payments.']);
+    expect(sent.map((s) => s.message.body)).toEqual(['2 new updates.']);
   });
 
   it.each([
     ['the member who added it', () => addExpense(g.ben)],
     ['a member with no part in it', () => addExpense(g.ana, 'Taxi', [g.ana, g.cleo])],
+    [
+      'a comment on an expense they have no part in',
+      async () => comment(await addExpense(g.ana, 'Taxi', [g.ana, g.cleo]), g.cleo, 'Late night'),
+    ],
   ])('leaves out %s', async (_who, add) => {
     await subscribe(g.ben, 'ben', ['expenses']);
     await add();
