@@ -54,14 +54,14 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Add](#add) (18)
 - [Scan](#scan) (16)
 - [Settle](#settle) (9)
-- [Expenses](#expenses) (20)
+- [Expenses](#expenses) (21)
 - [Edit](#edit) (7)
-- [More](#more) (8)
+- [More](#more) (9)
 - [Activity](#activity) (6)
 - [Summary](#summary) (7)
 - [Payment](#payment) (3)
-- [Expense](#expense) (9)
-- [Member](#member) (7)
+- [Expense](#expense) (10)
+- [Member](#member) (10)
 - [Assign](#assign) (2)
 - [Summaries](#summaries) (1)
 - [Who](#who) (5)
@@ -80,7 +80,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Categories](#categories) (4)
 - [Category](#category) (5)
 - [Recurring](#recurring) (7)
-- [Settings](#settings) (7)
+- [Settings](#settings) (8)
 - [Export](#export) (1)
 - [Drop](#drop) (2)
 - [Print](#print) (1)
@@ -304,16 +304,6 @@ Route `/group/add` · another currency with an own rate
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="320" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, dark"></td><td>0.2%</td></tr>
 </table>
 
-### add-expense-upcoming
-
-Route `/group/add` · an expense dated after today
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
-</table>
-
 ### add-expense-date
 
 Route `/group/add` · the form's Date sheet open
@@ -412,6 +402,16 @@ Route `/group/add` · two payers, one amount that is not a number
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayerInvalid.png" width="320" alt="Board AddExpensePayerInvalid"></td><td><img src="app/light/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayerInvalidDark.png" width="320" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/dark/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, dark"></td><td>0.1%</td></tr>
+</table>
+
+### add-expense-upcoming
+
+Route `/group/add` · an expense dated after today
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ## Scan
@@ -720,16 +720,6 @@ Route `/expenses` · operators typed, shown as chips
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="320" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, dark"></td><td>4.4%</td></tr>
 </table>
 
-### expenses-upcoming
-
-Route `/expenses` · an expense dated after today: listed, not in the total
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
-</table>
-
 ### expenses-payments
 
 Route `/expenses` · searched for is:payment: every payment, from All payments or View payments
@@ -880,6 +870,16 @@ Route `/expenses` · runs of recurring bills, the newest Energy run an estimate
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesEstimateDark.png" width="320" alt="Board ExpensesEstimateDark"></td><td><img src="app/dark/mobile/expenses-estimate.webp" width="320" alt="App, expenses-estimate, dark"></td><td>2%</td></tr>
 </table>
 
+### expenses-upcoming
+
+Route `/expenses` · an expense dated after today: listed, not in the total
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
+</table>
+
 ## Edit
 
 ### edit-expense-desktop
@@ -960,8 +960,8 @@ Route `/more/members` · a desktop window: the More list 40%, Members 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>0.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreMembers.png" width="320" alt="Board DesktopMoreMembers"></td><td><img src="app/light/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, light"></td><td>1.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreMembersDark.png" width="320" alt="Board DesktopMoreMembersDark"></td><td><img src="app/dark/desktop/more-members-desktop.webp" width="320" alt="App, more-members-desktop, dark"></td><td>1.4%</td></tr>
 </table>
 
 ### more-account-desktop
@@ -970,8 +970,8 @@ Route `/more/account` · a desktop window: the More list 40%, Your account 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreAccount.png" width="320" alt="Board DesktopMoreAccount"></td><td><img src="app/light/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreAccountDark.png" width="320" alt="Board DesktopMoreAccountDark"></td><td><img src="app/dark/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreAccount.png" width="320" alt="Board DesktopMoreAccount"></td><td><img src="app/light/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, light"></td><td>1.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreAccountDark.png" width="320" alt="Board DesktopMoreAccountDark"></td><td><img src="app/dark/desktop/more-account-desktop.webp" width="320" alt="App, more-account-desktop, dark"></td><td>1.6%</td></tr>
 </table>
 
 ### more-who-desktop
@@ -980,8 +980,8 @@ Route `/more/who` · a desktop window: the More list 40%, You are X: who are you
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreWho.png" width="320" alt="Board DesktopMoreWho"></td><td><img src="app/light/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreWhoDark.png" width="320" alt="Board DesktopMoreWhoDark"></td><td><img src="app/dark/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreWho.png" width="320" alt="Board DesktopMoreWho"></td><td><img src="app/light/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, light"></td><td>1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreWhoDark.png" width="320" alt="Board DesktopMoreWhoDark"></td><td><img src="app/dark/desktop/more-who-desktop.webp" width="320" alt="App, more-who-desktop, dark"></td><td>1.2%</td></tr>
 </table>
 
 ### more-pin-desktop
@@ -990,8 +990,8 @@ Route `/more/pin` · a desktop window: the More list 40%, Group PIN 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.4%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>1.2%</td></tr>
 </table>
 
 ### more-link-desktop
@@ -1000,8 +1000,18 @@ Route `/more/link` · a desktop window: the More list 40%, Group link 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>0.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLink.png" width="320" alt="Board DesktopMoreLink"></td><td><img src="app/light/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, light"></td><td>1.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLinkDark.png" width="320" alt="Board DesktopMoreLinkDark"></td><td><img src="app/dark/desktop/more-link-desktop.webp" width="320" alt="App, more-link-desktop, dark"></td><td>1.4%</td></tr>
+</table>
+
+### more-notifications-desktop
+
+Route `/more/notifications` · a desktop window: the More list 40%, Notifications 60%
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreNotifications.png" width="320" alt="Board DesktopMoreNotifications"></td><td><img src="app/light/desktop/more-notifications-desktop.webp" width="320" alt="App, more-notifications-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreNotificationsDark.png" width="320" alt="Board DesktopMoreNotificationsDark"></td><td><img src="app/dark/desktop/more-notifications-desktop.webp" width="320" alt="App, more-notifications-desktop, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### more-leave-desktop
@@ -1010,8 +1020,8 @@ Route `/more/leave` · a desktop window: the More list 40%, Leave group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>0.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>1.1%</td></tr>
 </table>
 
 ### more-delete-desktop
@@ -1020,8 +1030,8 @@ Route `/more/delete` · a desktop window: the More list 40%, Delete group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>1.2%</td></tr>
 </table>
 
 ### more
@@ -1030,8 +1040,8 @@ Route `/more`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/More.png" width="320" alt="Board More"></td><td><img src="app/light/mobile/more.webp" width="320" alt="App, more, light"></td><td>2.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MoreDark.png" width="320" alt="Board MoreDark"></td><td><img src="app/dark/mobile/more.webp" width="320" alt="App, more, dark"></td><td>2.8%</td></tr>
 </table>
 
 ## Activity
@@ -1232,16 +1242,6 @@ Route `/expenses/:expenseId` · two comments: theirs on the left, mine on the ri
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailCommentsDark.png" width="320" alt="Board ExpenseDetailCommentsDark"></td><td><img src="app/dark/mobile/expense-detail-comments.webp" width="320" alt="App, expense-detail-comments, dark"></td><td>0.4%</td></tr>
 </table>
 
-### expense-detail-upcoming
-
-Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
-</table>
-
 ### expense-detail-photos
 
 Route `/expenses/:expenseId` · two saved photos before the + tile
@@ -1302,6 +1302,16 @@ Route `/expenses/:expenseId` · a run that counts an estimate
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.7%</td></tr>
 </table>
 
+### expense-detail-upcoming
+
+Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
+</table>
+
 ## Member
 
 ### member
@@ -1310,8 +1320,38 @@ Route `/group/member/:memberId` · two transfers with the member, one of them yo
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/PersonSeveral.png" width="320" alt="Board PersonSeveral"></td><td><img src="app/light/mobile/member.webp" width="320" alt="App, member, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><em>No board</em></td><td><img src="app/dark/mobile/member.webp" width="320" alt="App, member, dark"></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PersonSeveral.png" width="320" alt="Board PersonSeveral"></td><td><img src="app/light/mobile/member.webp" width="320" alt="App, member, light"></td><td>2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PersonSeveralDark.png" width="320" alt="Board PersonSeveralDark"></td><td><img src="app/dark/mobile/member.webp" width="320" alt="App, member, dark"></td><td>2.1%</td></tr>
+</table>
+
+### member-owes
+
+Route `/group/member/:memberId` · a member who owes you: Remind
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PersonPaysYou.png" width="320" alt="Board PersonPaysYou"></td><td><img src="app/light/mobile/member-owes.webp" width="320" alt="App, member-owes, light"></td><td>2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PersonPaysYouDark.png" width="320" alt="Board PersonPaysYouDark"></td><td><img src="app/dark/mobile/member-owes.webp" width="320" alt="App, member-owes, dark"></td><td>2.3%</td></tr>
+</table>
+
+### member-remind
+
+Route `/group/member/:memberId` · Remind, for a member who takes reminders
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PersonRemind.png" width="320" alt="Board PersonRemind"></td><td><img src="app/light/mobile/member-remind.webp" width="320" alt="App, member-remind, light"></td><td>1.7%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PersonRemindDark.png" width="320" alt="Board PersonRemindDark"></td><td><img src="app/dark/mobile/member-remind.webp" width="320" alt="App, member-remind, dark"></td><td>1.9%</td></tr>
+</table>
+
+### member-remind-share
+
+Route `/group/member/:memberId` · Remind, for a member who does not take reminders
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/PersonRemindShare.png" width="320" alt="Board PersonRemindShare"></td><td><img src="app/light/mobile/member-remind-share.webp" width="320" alt="App, member-remind-share, light"></td><td>1.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/PersonRemindShareDark.png" width="320" alt="Board PersonRemindShareDark"></td><td><img src="app/dark/mobile/member-remind-share.webp" width="320" alt="App, member-remind-share, dark"></td><td>1.6%</td></tr>
 </table>
 
 ### member-detail
@@ -1820,16 +1860,6 @@ Route `/more/recurring/:billId`
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="320" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, dark"></td><td>0.1%</td></tr>
 </table>
 
-### recurring-editor-daily
-
-Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
-</table>
-
 ### recurring-bills
 
 Route `/more/recurring` · bills that ran a few times, one whose amount varies
@@ -1870,6 +1900,16 @@ Route `/more/recurring/:billId` · a bill whose amount varies, estimate from a s
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorVariesSetDark.png" width="320" alt="Board RecurringEditorVariesSetDark"></td><td><img src="app/dark/mobile/recurring-editor-varies-set.webp" width="320" alt="App, recurring-editor-varies-set, dark"></td><td>0.2%</td></tr>
 </table>
 
+### recurring-editor-daily
+
+Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
+</table>
+
 ## Settings
 
 ### settings-pin
@@ -1880,6 +1920,16 @@ Route `/more` · the Group PIN row on More: the PIN sheet, no PIN yet
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/SettingsPin.png" width="320" alt="Board SettingsPin"></td><td><img src="app/light/mobile/settings-pin.webp" width="320" alt="App, settings-pin, light"></td><td>0.3%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsPinDark.png" width="320" alt="Board SettingsPinDark"></td><td><img src="app/dark/mobile/settings-pin.webp" width="320" alt="App, settings-pin, dark"></td><td>0.7%</td></tr>
+</table>
+
+### settings-notifications
+
+Route `/more` · the Notifications row on More: what this phone is told about, reminders on
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsNotifications.png" width="320" alt="Board SettingsNotifications"></td><td><img src="app/light/mobile/settings-notifications.webp" width="320" alt="App, settings-notifications, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsNotificationsDark.png" width="320" alt="Board SettingsNotificationsDark"></td><td><img src="app/dark/mobile/settings-notifications.webp" width="320" alt="App, settings-notifications, dark"></td><td>0%</td></tr>
 </table>
 
 ### settings-link
