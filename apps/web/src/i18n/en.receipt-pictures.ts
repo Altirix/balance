@@ -30,13 +30,11 @@ export const pictures = {
     steps: {
       grey: 'made grey',
       grey_balanced: 'made grey',
-      pen_removed: 'pen marks removed',
       paper_straightened: 'paper flattened and straightened',
       paper_cropped: 'paper cut out',
       shade_evened: 'shadows evened',
       contrast: 'contrast raised',
       rows_levelled: 'rows levelled',
-      threshold: 'turned black and white',
       scaled: 'made larger',
       digital: 'a screenshot or PDF picture, so no paper to find',
       pdf_rendered: 'drawn from the PDF',

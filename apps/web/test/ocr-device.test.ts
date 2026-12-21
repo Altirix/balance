@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
+import type { OcrPage } from '@balance/receipt-reader';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { fileSetBytes, type ReaderFileSet } from '../src/features/scan/ocr/assets';
 import {
@@ -43,7 +43,6 @@ describe('the device reader', () => {
     expect(reader.bytes()).toBe(0);
     const engine = await reader.engine();
     expect(engine?.id).toBe('paddle');
-    expect(engine?.reading).toEqual(PADDLE_READING);
     expect(reader.bytes()).toBe(fileSetBytes(paddleFileSet(ORIGIN)));
     expect(paddleFileSet(ORIGIN).cacheName).toBe(PADDLE_CACHE_NAME);
   });
@@ -133,7 +132,6 @@ function fakeReaderModule(page: OcrPage, runs: boolean): ReaderModule & { recogn
   const recognize = vi.fn(() => Promise.resolve(page));
   const engine: OcrEngine = {
     id: 'fake',
-    reading: { ...PADDLE_READING, paperWidth: 1000 },
     alive: false,
     recognize,
     terminate: () => Promise.resolve(),

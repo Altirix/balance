@@ -1,4 +1,4 @@
-import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
+import type { OcrPage } from '@balance/receipt-reader';
 import { OcrError } from '../failure';
 import type { ReaderFileSet } from './assets';
 import type { DeviceFacts, OcrEngine, ReaderModule, RecognizeOptions } from './device';
@@ -133,9 +133,6 @@ export function createPaddleEngine(deps: PaddleEngineDeps = {}): OcrEngine {
 
   return {
     id: 'paddle',
-    // The straightened grey with no threshold: the threshold broke the print at the paper's edge,
-    // and this model was trained on grey photos (tests/eval/results/ocr-bakeoff.md).
-    reading: PADDLE_READING,
     get alive() {
       return worker !== null;
     },

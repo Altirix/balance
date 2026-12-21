@@ -8,14 +8,11 @@
  *   pnpm --filter @balance/eval receipt-photos -- \
  *     --dir tests/eval/local-receipts/costco-uk \
  *     --truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json \
- *     [--mode soft|straight|legacy|grey|all] [--readings 1|2|3] [--det-limit 1600]
- *     [--width 900] [--contrast off] [--crop off] [--dump out-folder]
+ *     [--mode soft|flat|grey|all] [--det-limit 1600] [--dump out-folder]
  *
- * Modes: `soft` (default) is the app's preparation (`PADDLE_READING`: the paper made straight,
- * grey, no threshold); `straight` is `RECEIPT_READINGS` of core (black print on white), with
- * `--readings` preparations per photo fused by `fuseReadings`; `legacy` is `prepareReceiptImage`
- * with `straighten: false` (crop, scale, contrast; `--width`, `--contrast`, `--crop` apply);
- * `grey` is the photo in grey only. Tesseract was removed from this script on 2026-12-07 (D35).
+ * Modes: `soft` (default) is the app's preparation of a photo (`prepareReceiptView`: the paper made
+ * straight, grey, no threshold); `flat` is its preparation of a flat page (`prepareFlatPage`);
+ * `grey` is the photo in grey only.
  *
  * The photos hold personal data and stay in the git-ignored tests/eval/local-receipts folder.
  * With no such folder the script prints a note and ends with code 0, so CI is not affected.
@@ -30,16 +27,13 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import {
-  PADDLE_READING,
-  RECEIPT_READINGS,
-  fuseReadings,
   greyFromRgba,
   pictureFromGrey,
   toOcrPage,
   layoutScanDraft,
   mergeReceiptPages,
-  prepareReceiptImage,
-  prepareReceiptReadings,
+  prepareFlatPage,
+  prepareReceiptView,
   readReceiptLayout,
   type GreyImage,
   type OcrPage,
@@ -164,15 +158,8 @@ export async function decode(
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const mode = option(args, '--mode') ?? 'soft';
-  const readings = Math.max(
-    1,
-    Math.min(RECEIPT_READINGS.length, Number(option(args, '--readings') ?? 1)),
-  );
   const detLimit = option(args, '--det-limit');
   const dump = option(args, '--dump');
-  const width = option(args, '--width');
-  const contrast = option(args, '--contrast') !== 'off';
-  const crop = option(args, '--crop') !== 'off';
   const photos = localPhotos(args);
   if (photos === null) return;
   const { dir, truthFile, files } = photos;
@@ -193,12 +180,15 @@ async function main(): Promise<void> {
   const truth = JSON.parse(readFileSync(truthFile, 'utf8')) as ReceiptTruth;
   const browser = await playwright.chromium.launch(chromiumOptions());
   const options = { currency: truth.currency, locale: 'en' as const };
-  const modes = mode === 'all' ? ['grey', 'legacy', 'straight', 'soft'] : [mode];
+  const modes = mode === 'all' ? ['grey', 'flat', 'soft'] : [mode];
   const titles: Record<string, string> = {
-    soft: "the app's preparation (PADDLE_READING)",
+    soft: "the app's preparation of a photo",
+    flat: "the app's preparation of a flat page",
     grey: 'grey only',
-    legacy: 'legacy (crop, scale, contrast)',
-    straight: `straightened, ${readings} reading${readings === 1 ? '' : 's'} a photo`,
+  };
+  const prepare = (m: string, rgba: Uint8Array, w: number, h: number): GreyImage => {
+    if (m === 'grey') return greyFromRgba(rgba, w, h);
+    return (m === 'flat' ? prepareFlatPage : prepareReceiptView)(rgba, w, h).image;
   };
   try {
     const decoded = [];
@@ -224,37 +214,8 @@ async function main(): Promise<void> {
       for (let i = 0; i < files.length; i += 1) {
         const photo = decoded[i] as (typeof decoded)[number];
         const started = Date.now();
-        let images: readonly GreyImage[];
-        if (m === 'grey') images = [greyFromRgba(photo.rgba, photo.width, photo.height)];
-        else if (m === 'legacy') {
-          images = [
-            prepareReceiptImage(photo.rgba, photo.width, photo.height, {
-              straighten: false,
-              contrast,
-              crop,
-              ...(width === undefined ? {} : { paperWidth: Number(width) }),
-            }).image,
-          ];
-        } else if (m === 'soft') {
-          const reading =
-            width === undefined ? PADDLE_READING : { ...PADDLE_READING, paperWidth: Number(width) };
-          images = prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading]).images;
-        } else {
-          images = prepareReceiptReadings(
-            photo.rgba,
-            photo.width,
-            photo.height,
-            RECEIPT_READINGS.slice(0, readings).map((r) =>
-              width === undefined ? r : { ...r, paperWidth: Number(width) },
-            ),
-          ).images;
-        }
-        const read: ReceiptLayoutPage[] = [];
-        for (let k = 0; k < images.length; k += 1) {
-          const ocr = await recognize(images[k] as GreyImage, `${m}-${i + 1}-${k + 1}`);
-          read.push(readReceiptLayout(ocr, options, i));
-        }
-        const page = fuseReadings(read);
+        const image = prepare(m, photo.rgba, photo.width, photo.height);
+        const page = readReceiptLayout(await recognize(image, `${m}-${i + 1}`), options, i);
         pages.push(page);
         const ms = Date.now() - started;
         times.push(ms);
@@ -285,7 +246,7 @@ async function main(): Promise<void> {
       );
       const seconds = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length) / 1000;
       console.log(
-        `| ${m}${m === 'straight' ? ` x${readings}` : ''} | ${formatRow(score)} | ${merged.seams.filter((x) => x.matched > 0).length}/${Math.max(0, merged.order.length - 1)} | ${merged.checks.filter((c) => c.ok).length}/${merged.checks.length} | ${seconds.toFixed(1)} |`,
+        `| ${m} | ${formatRow(score)} | ${merged.seams.filter((x) => x.matched > 0).length}/${Math.max(0, merged.order.length - 1)} | ${merged.checks.filter((c) => c.ok).length}/${merged.checks.length} | ${seconds.toFixed(1)} |`,
       );
     }
   } finally {

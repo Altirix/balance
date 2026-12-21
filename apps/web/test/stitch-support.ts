@@ -1,4 +1,4 @@
-import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
+import type { OcrPage } from '@balance/receipt-reader';
 import { vi } from 'vitest';
 import {
   syntheticPages,
@@ -42,7 +42,6 @@ export function fakeReader(
   let current = '0';
   const engine: OcrEngine = {
     id: 'fake',
-    reading: PADDLE_READING,
     alive: false,
     terminate,
     async recognize(image) {

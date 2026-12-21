@@ -22,10 +22,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import {
-  PADDLE_READING,
   greyFromRgba,
   pictureFromGrey,
-  prepareReceiptReadings,
+  prepareReceiptView,
   readReceiptLayout,
   scaleGrey,
   toOcrPage,
@@ -89,7 +88,6 @@ function rgbaOf(picture: RgbaPicture | GreyImage): DecodedPixels {
 function engineOf(reader: PaddleReader): OcrEngine {
   return {
     id: 'paddle',
-    reading: PADDLE_READING,
     alive: true,
     terminate: () => Promise.resolve(),
     recognize: async (image: Blob): Promise<OcrPage> => {
@@ -276,8 +274,7 @@ async function main(): Promise<void> {
       const fit = Math.min(1, 2048 / Math.max(whole.width, whole.height));
       const small = scaleGrey(grey, fit);
       const back = rgbaOf(small);
-      const made = prepareReceiptReadings(back.rgba, back.width, back.height, [PADDLE_READING]);
-      const image = made.images[0] as GreyImage;
+      const { image } = prepareReceiptView(back.rgba, back.width, back.height);
       const page = await engine.recognize(keep(image), { signal: new AbortController().signal });
       const sized = { ...page, width: image.width, height: image.height };
       const layout = readReceiptLayout(sized, { currency: 'GBP', locale: 'en' }, 0);

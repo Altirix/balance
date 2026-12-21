@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { nameRatio } from '@balance/core';
 import {
-  fuseReadings,
   mergeReceiptPages,
-  PADDLE_READING,
-  paperOutline,
-  preparationSteps,
-  prepareReceiptImage,
-  prepareReceiptReadings,
+  prepareFlatPage,
   prepareReceiptView,
-  RECEIPT_READINGS,
   readReceiptLayout,
   type GreyImage,
   type LayoutLine,
@@ -18,8 +12,7 @@ import {
   EMPTY_TOTALS,
 } from '../src/index';
 import { lookalikeCode, checkReceiptLayout } from '../src/text/checks';
-import { voteLines } from '../src/text/fuse';
-import { blurThreshold } from '../src/text/image';
+import { voteLines } from '../src/text/vote';
 import {
   balancedGrey,
   findPaperEdges,
@@ -98,15 +91,11 @@ describe('findPaperEdges', () => {
 });
 
 describe('balancedGrey', () => {
-  it('keeps the print black and takes out the blue pen when asked', () => {
-    const rgba = photo();
-    const kept = balancedGrey(rgba, 400, 600, { removeInk: false });
-    const removed = balancedGrey(rgba, 400, 600, { removeInk: true });
-    expect(at(kept, 200, 320)).toBeLessThan(160);
-    expect(at(removed, 200, 320)).toBeGreaterThan(200);
+  it('keeps the print black and makes the paper white', () => {
+    const grey = balancedGrey(photo(), 400, 600);
     // A print bar (row 100 is a print row, x 207 is inside a bar).
-    expect(at(removed, 207, 102)).toBeLessThan(80);
-    expect(at(removed, 200, 200)).toBeGreaterThan(200);
+    expect(at(grey, 207, 102)).toBeLessThan(80);
+    expect(at(grey, 200, 200)).toBeGreaterThan(200);
   });
 });
 
@@ -115,11 +104,8 @@ describe('rectifyPaper', () => {
     const rgba = photo();
     const edges = findPaperEdges(rgba, 400, 600);
     if (edges === null) throw new Error('no paper');
-    const grey = balancedGrey(rgba, 400, 600, { removeInk: false });
-    const { image, scaleTop, scaleBottom } = rectifyPaper(grey, edges, { width: 300, border: 10 });
-    expect(image.width).toBe(320);
-    // The paper is wider at the bottom of the photo, so the print is scaled up more at the top.
-    expect(scaleTop).toBeGreaterThan(scaleBottom);
+    const image = rectifyPaper(balancedGrey(rgba, 400, 600), edges, 300);
+    expect(image.width).toBe(332);
     // The border is white.
     for (let y = 0; y < image.height; y += 37) expect(at(image, 2, y)).toBe(255);
     // Every print row is level: each dark row is dark across the middle of the paper.
@@ -147,7 +133,7 @@ describe('rowSlopes and shearRows', () => {
       }
     }
     const image = { width, height, data };
-    const slopes = rowSlopes(image, 120, 0.06);
+    const slopes = rowSlopes(image);
     expect(slopes).toHaveLength(height);
     expect(Math.abs((slopes[150] ?? 0) - slope)).toBeLessThan(0.01);
     const level = shearRows(image, slopes);
@@ -161,120 +147,52 @@ describe('rowSlopes and shearRows', () => {
   });
 });
 
-describe('blurThreshold', () => {
-  it('gives black on white, drops a lone dot, and keeps a stroke', () => {
-    const width = 20;
-    const height = 10;
-    const data = new Uint8Array(width * height).fill(240);
-    data[2 * width + 3] = 0; // a lone dot
-    for (let y = 4; y < 9; y += 1) for (let x = 10; x < 13; x += 1) data[y * width + x] = 10;
-    const out = blurThreshold({ width, height, data }, 170);
-    expect(new Set(out.data)).toEqual(new Set([0, 255]));
-    expect(at(out, 3, 2)).toBe(255);
-    expect(at(out, 11, 6)).toBe(0);
+describe('prepareReceiptView', { timeout: PICTURE_TIMEOUT_MS }, () => {
+  it('gives the paper straight and grey, its outline on the photo, and the steps', () => {
+    const view = prepareReceiptView(photo(), 400, 600);
+    // 900 pixels of paper and the white border.
+    expect(view.image.width).toBe(932);
+    // Grey, not black and white: the print is black and the paper white, with levels between.
+    const levels = new Set(view.image.data);
+    expect(levels.size).toBeGreaterThan(2);
+    expect(levels).toContain(0);
+    expect(levels).toContain(255);
+    expect(view.steps).toEqual([
+      'grey_balanced',
+      'paper_straightened',
+      'contrast',
+      'rows_levelled',
+    ]);
+    const outline = view.outline ?? [];
+    expect(outline).toHaveLength(4);
+    // Near the drawn paper (within a cell of the paper map, 16 px): top left about (98, 40),
+    // bottom right about (328, 560).
+    const near = (a: number | undefined, b: number) =>
+      expect(Math.abs((a ?? 0) - b)).toBeLessThan(16);
+    near(outline[0]?.x, left(40));
+    near(outline[0]?.y, 40);
+    near(outline[2]?.x, right(560));
+    near(outline[2]?.y, 560);
   });
-});
 
-describe('prepareReceiptReadings and prepareReceiptImage', { timeout: PICTURE_TIMEOUT_MS }, () => {
-  it('gives one straight picture per reading, the paper found once', () => {
-    const rgba = photo();
-    const r = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS);
-    expect(r.edges).not.toBeNull();
-    expect(r.images).toHaveLength(RECEIPT_READINGS.length);
-    // The third reading is wider than the first.
-    expect(r.images[2]?.width ?? 0).toBeGreaterThan(r.images[0]?.width ?? 0);
-    for (const image of r.images) expect(new Set(image.data)).toEqual(new Set([0, 255]));
-    // By default, the first reading only.
-    expect(prepareReceiptReadings(rgba, 400, 600).images).toHaveLength(1);
-  });
-
-  it('falls back to the earlier preparation with no paper, and when asked', () => {
+  it('only evens out and scales a photo with no paper edge', () => {
     const flat = new Uint8ClampedArray(200 * 200 * 4).fill(90);
-    const r = prepareReceiptReadings(flat, 200, 200, RECEIPT_READINGS.slice(0, 2));
-    expect(r.edges).toBeNull();
-    expect(r.images).toHaveLength(2);
-    expect(prepareReceiptImage(flat, 200, 200).straightened).toBe(false);
-    const rgba = photo();
-    expect(prepareReceiptImage(rgba, 400, 600).straightened).toBe(true);
-    const old = prepareReceiptImage(rgba, 400, 600, { straighten: false });
-    expect(old.straightened).toBe(false);
-    expect(old.scale).toBeLessThanOrEqual(3);
+    const view = prepareReceiptView(flat, 200, 200);
+    expect(view.outline).toBeNull();
+    // No wider than 3 times the photo.
+    expect(view.image.width).toBe(600);
+    expect(view.steps).toEqual(['grey', 'paper_cropped', 'shade_evened', 'contrast', 'scaled']);
   });
 });
 
-describe(
-  'the preparation of the PaddleOCR reader, and the view of a prepared photo',
-  { timeout: PICTURE_TIMEOUT_MS },
-  () => {
-    it('gives the straightened grey with no threshold, and leaves the thresholded readings as they were', () => {
-      const rgba = photo();
-      const [paddle, thresholded] = prepareReceiptReadings(rgba, 400, 600, [
-        PADDLE_READING,
-        RECEIPT_READINGS[0] ?? {},
-      ]).images;
-      // Grey: more than two levels. The thresholded one: black and white only.
-      expect(new Set(paddle?.data).size).toBeGreaterThan(2);
-      expect(new Set(thresholded?.data)).toEqual(new Set([0, 255]));
-      expect(paddle?.width).toBe(thresholded?.width);
-      // The same pictures as before the option existed.
-      const before = prepareReceiptReadings(rgba, 400, 600, RECEIPT_READINGS.slice(0, 1)).images[0];
-      expect(before?.data).toEqual(thresholded?.data);
-    });
-
-    it('keeps the contrast of the straightened paper when asked', () => {
-      const rgba = photo();
-      const [stretched, flat] = prepareReceiptReadings(rgba, 400, 600, [
-        PADDLE_READING,
-        { ...PADDLE_READING, contrast: false },
-      ]).images;
-      expect(flat?.data).not.toEqual(stretched?.data);
-      const darkest = (image: GreyImage | undefined) =>
-        (image?.data ?? new Uint8Array()).reduce((m, v) => Math.min(m, v), 255);
-      expect(darkest(flat)).toBeGreaterThan(darkest(stretched));
-    });
-
-    it('gives the picture the reader would read, the paper outline on the photo, and the steps', () => {
-      const rgba = photo();
-      const view = prepareReceiptView(rgba, 400, 600, PADDLE_READING);
-      const read = prepareReceiptReadings(rgba, 400, 600, [PADDLE_READING]);
-      expect(view.image.data).toEqual(read.images[0]?.data);
-      expect(view.steps).toEqual([
-        'grey_balanced',
-        'paper_straightened',
-        'contrast',
-        'rows_levelled',
-      ]);
-      const outline = view.outline ?? [];
-      expect(outline).toHaveLength(4);
-      // Near the drawn paper (within a cell of the paper map, 16 px): top left about (98, 40),
-      // bottom right about (328, 560).
-      const near = (a: number | undefined, b: number) =>
-        expect(Math.abs((a ?? 0) - b)).toBeLessThan(16);
-      near(outline[0]?.x, left(40));
-      near(outline[0]?.y, 40);
-      near(outline[2]?.x, right(560));
-      near(outline[2]?.y, 560);
-      expect(
-        paperOutline(read.edges ?? { left: { a: 0, b: 0 }, right: { a: 0, b: 0 }, y0: 0, y1: 0 }),
-      ).toEqual(outline);
-    });
-
-    it('names every step, and the earlier preparation when no paper is found', () => {
-      expect(preparationSteps(RECEIPT_READINGS[1] ?? {}, true)).toEqual([
-        'grey_balanced',
-        'pen_removed',
-        'paper_straightened',
-        'contrast',
-        'rows_levelled',
-        'threshold',
-      ]);
-      const flat = new Uint8ClampedArray(200 * 200 * 4).fill(90);
-      const view = prepareReceiptView(flat, 200, 200);
-      expect(view.outline).toBeNull();
-      expect(view.steps).toEqual(['grey', 'paper_cropped', 'shade_evened', 'contrast', 'scaled']);
-    });
-  },
-);
+describe('prepareFlatPage', () => {
+  it('looks for no edges and keeps the size of the page', () => {
+    const { image, outline } = prepareFlatPage(photo(), 400, 600);
+    expect(outline).toBeNull();
+    expect(image.height).toBe(600);
+    expect(image.width).toBeLessThanOrEqual(400);
+  });
+});
 
 describe('forcedChoices', () => {
   it('takes the only set of choices that balances', () => {
@@ -351,73 +269,6 @@ describe('voteLines', () => {
       line({ lineMinor: 648, unitMinor: 648 }),
     ]);
     expect(voted.lineMinor).toBe(648);
-  });
-});
-
-describe('fuseReadings', () => {
-  it('returns a single reading as it is', () => {
-    const one = page([line()]);
-    expect(fuseReadings([one])).toBe(one);
-  });
-
-  it('pairs the lines of two readings and adds the lines only one has', () => {
-    const a = page([
-      line({ name: 'BREAD', itemNumber: '111111', lineMinor: 120 }),
-      line({ name: 'MILK', itemNumber: '222222', lineMinor: 95 }),
-    ]);
-    const b = page([
-      line({ name: 'BREAD', itemNumber: '111111', lineMinor: 120 }),
-      line({ name: 'EGGS', itemNumber: '333333', lineMinor: 210 }),
-      line({ name: 'MILK', itemNumber: '222222', lineMinor: 93 }),
-    ]);
-    const fused = fuseReadings([a, b]);
-    expect(fused.lines.map((l) => l.name)).toEqual(['BREAD', 'EGGS', 'MILK']);
-  });
-
-  it('with three readings, drops a line with no number that only one has', () => {
-    const base = [
-      line({ name: 'BREAD', itemNumber: '111111', lineMinor: 120 }),
-      line({ name: 'MILK', itemNumber: '222222', lineMinor: 95 }),
-    ];
-    const noisy = page([
-      base[0] as LayoutLine,
-      line({ name: 'XX', lineMinor: 777 }),
-      base[1] as LayoutLine,
-    ]);
-    const fused = fuseReadings([noisy, page(base), page(base)]);
-    expect(fused.lines.map((l) => l.name)).toEqual(['BREAD', 'MILK']);
-    expect(fuseReadings([noisy, page(base), page(base)], { dropLonely: false }).lines).toHaveLength(
-      3,
-    );
-  });
-
-  it('picks the tax table cells whose column adds up to the printed total', () => {
-    const group = (netMinor: number) => ({
-      code: 'Z',
-      rateBasisPoints: 0,
-      netMinor,
-      taxMinor: 0,
-      grossMinor: netMinor,
-    });
-    const groupA = {
-      code: 'A',
-      rateBasisPoints: 2000,
-      netMinor: 1000,
-      taxMinor: 200,
-      grossMinor: 1200,
-    };
-    const t = (z: number) => ({
-      totalExclMinor: 3500,
-      taxMinor: 200,
-      taxGroups: [groupA, group(z)],
-    });
-    // Two readings say 1500 for Z, one says 2500; only 2500 makes the nets add up to 3500.
-    const fused = fuseReadings([
-      page([line()], t(1500)),
-      page([line()], t(1500)),
-      page([line()], t(2500)),
-    ]);
-    expect(fused.totals.taxGroups.map((g) => g.netMinor)).toEqual([1000, 2500]);
   });
 });
 

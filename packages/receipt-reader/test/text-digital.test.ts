@@ -6,7 +6,6 @@ import {
   looksDigital,
   mergeReceiptPages,
   ocrPageFromTextItems,
-  parseReceiptText,
   pdfTextChars,
   readReceiptLayout,
   stackReceiptPages,
@@ -19,6 +18,7 @@ import {
   type ReceiptLayoutPage,
   EMPTY_TOTALS,
 } from '../src/index';
+import { parseReceiptText } from './parse-text';
 import { pdfItemText } from '../src/text/pdf-text';
 import { joinSplitDecimals } from '../src/text/amount';
 

@@ -516,11 +516,11 @@ export const SCAN_HOSTED_MAX_IMAGE_SIDE = 8_000;
 
 /*
  * Receipt text parser (on-device scan, D33). The OCR text of a photo is untrusted: it can be the
- * text of anything. These caps bound the work of `parseReceiptText` in packages/core, so its time
+ * text of anything. These caps bound the work of `readReceiptLayout`, so its time
  * stays linear in the input and small for any input.
  */
 
-/** Most OCR lines read. The rest are dropped with the warning `input_truncated`. */
+/** Most OCR lines read. The rest are dropped. */
 export const SCAN_TEXT_MAX_LINES = 1_000;
 
 /** Most characters kept of one OCR line. A receipt row is far shorter. The rest is cut. */

@@ -400,7 +400,6 @@ sequenceDiagram
 
 | Function | Use |
 |---|---|
-| `parseReceiptText(input, { currency, locale })` | OCR lines or plain text to a scan draft on the device (section 3.10). |
 | `receiptDraftFromScan(scan, { newItemId, negativeLines })` | Scan draft to receipt draft. Each line gets a new item ID and no member. Negative lines go to the receipt discount by default, or stay as lines with `negativeLines: 'lines'`. |
 | `checkReceiptTotal(draft)` | Total mismatch (section 3.6). |
 | `buildReceiptExpense(draft, options)` | Full `expense.created` payload, open or counted, in any currency. |
@@ -418,7 +417,7 @@ The scan draft input type `ReceiptScanInput` is plain data in core. It matches t
 
 ### 3.10 Receipt text parser (on-device scan, D33)
 
-The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in the receipt reader package (`readReceiptLayout`, then `layoutScanDraft`; `parseReceiptText` for one page) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). Scanned receipt is the same for both. Code: `packages/receipt-reader/src/text`. Tests: `packages/receipt-reader/test/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
+The default scan runs on the device. An OCR engine in the browser reads the photo and gives text lines. The layout reader in the receipt reader package (`readReceiptLayout`, then `layoutScanDraft`) turns the lines into the same draft as the server scan (`ScanDraft`, section 13 of [02 Architecture](02-architecture.md)). Scanned receipt is the same for both. Code: `packages/receipt-reader/src/text`. Tests: `packages/receipt-reader/test/text-*.test.ts`, fixtures in `tests/fixtures/receipts/ocr`.
 
 ```mermaid
 flowchart TD
@@ -471,7 +470,6 @@ flowchart TD
 | `line_unparsed` | A row inside the item list could not be read as an item. |
 | `amount_corrected` | An amount was read after R1a. |
 | `subtotal_mismatch` | The printed subtotal differs from the item sum (with or without the discounts above it). |
-| `input_truncated` | The text was longer than the caps. |
 
 | Limit (`packages/schema/src/limits.ts`) | Value |
 |---|---|
@@ -671,7 +669,6 @@ Each scanned line keeps where it was read, for the peek and the viewer ([02 Arch
 | Step | Rule |
 |---|---|
 | Place of a line | The union of the OCR boxes of its rows, normalised to the processed picture (0 to 1). A two row item covers both rows. A coupon row has its own box. |
-| Fuse | Readings of one photo share one picture, so a fused line keeps its place. |
 | Overlap of two photos | A line read on both keeps the place farther from the edge of its photo, where the print is sharper and the line is whole. |
 | Placement of photos | The first photo starts at 0. Each next photo is shifted by the median height difference of the lines matched across the seam, in picture widths. With no matched line it goes right under the last one. |
 | End of the totals | Of the photos that read the totals, the highest end in the joined view. A card slip read below it never moves it down. |

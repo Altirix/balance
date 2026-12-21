@@ -51,7 +51,6 @@ export const REVIEW_NOTES = [
   'line_unparsed',
   'amount_corrected',
   'subtotal_mismatch',
-  'input_truncated',
 ] as const;
 export type ReviewNote = (typeof REVIEW_NOTES)[number];
 

@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { parseReceiptText, type OcrPage } from '../src/index';
+import { type OcrPage } from '../src/index';
+import { parseReceiptText } from './parse-text';
 import type { ReceiptTextLocale } from '../src/text/types';
 
 /*

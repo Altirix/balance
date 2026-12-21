@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   layoutScanDraft,
   mergeReceiptPages,
-  parseReceiptText,
   readReceiptLayout,
   type LayoutLine,
   type LayoutTotals,
   type OcrPage,
   EMPTY_TOTALS,
 } from '../src/index';
+import { parseReceiptText } from './parse-text';
 import { checkReceiptLayout } from '../src/text/checks';
 import { readPriceWord } from '../src/text/layout';
 import { seamSimilarity } from '../src/text/merge';

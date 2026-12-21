@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   fromStoredBox,
-  fuseReadings,
   layoutScanDraft,
   mergeReceiptPages,
-  parseReceiptText,
   readReceiptLayout,
   rebaseBox,
   receiptCrop,
@@ -14,6 +12,7 @@ import {
   type OcrLine,
   type OcrPage,
 } from '../src/index';
+import { parseReceiptText } from './parse-text';
 import { betterPlace, edgeDistance, RECEIPT_CROP_MARGIN } from '../src/text/position';
 import { syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
 
@@ -126,34 +125,6 @@ describe('positions of one photo', () => {
     );
     const other = readReceiptLayout({ lines: swapped, width: 1480, height: 2279 }, GBP);
     expect(other.totalsEnd).toBeCloseTo(1337 / 2279, 5);
-  });
-
-  it('keeps the positions through a fuse of readings of the same photo', () => {
-    const page = pages[2] as OcrPage;
-    const scaled: OcrPage = {
-      width: WIDTH * 2,
-      height: (page.height as number) * 2,
-      lines: page.lines.map((l) => {
-        const b = l.bbox as NonNullable<OcrLine['bbox']>;
-        return { ...l, bbox: { x0: b.x0 * 2, y0: b.y0 * 2, x1: b.x1 * 2, y1: b.y1 * 2 } };
-      }),
-    };
-    const fused = fuseReadings([
-      readReceiptLayout(page, GBP, 2),
-      readReceiptLayout(scaled, GBP, 2),
-    ]);
-    expect(fused.aspect).toBeCloseTo(read[2]?.aspect as number, 6);
-    const alone = read[2]?.lines ?? [];
-    let same = 0;
-    for (const line of fused.lines) {
-      const own = alone.find((l) => l.sourceLines.join() === line.sourceLines.join());
-      if (own?.place == null) continue;
-      expect(line.place?.box.y0).toBeCloseTo(own.place.box.y0, 6);
-      expect(line.place?.box.y1).toBeCloseTo(own.place.box.y1, 6);
-      same += 1;
-    }
-    expect(same).toBeGreaterThan(10);
-    expect(fused.lines.filter((l) => l.place != null).length).toBeGreaterThan(10);
   });
 });
 

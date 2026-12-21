@@ -4,7 +4,6 @@ import {
   EN_CHARSET,
   OcrReadStopped,
   axisBox,
-  charsetOf,
   ctcDecode,
   cutStrip,
   dbBoxes,
@@ -180,11 +179,6 @@ describe('ctcDecode', () => {
     expect(EN_CHARSET[17]).toBe('A');
     expect(EN_CHARSET[94]).toBe(' ');
     expect(EN_CHARSET[95]).toBe(' ');
-  });
-
-  it('builds a class list from a dictionary file', () => {
-    expect(charsetOf('a\nb\n', 4)).toEqual(['a', 'b', ' ']);
-    expect(charsetOf('a\n\nb\n ', 4)).toEqual(['a', 'b', ' ']);
   });
 });
 

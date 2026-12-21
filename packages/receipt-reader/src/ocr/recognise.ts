@@ -56,15 +56,6 @@ export function ctcDecode(
   return { text, confidence: kept === 0 ? 0 : sum / kept, positions };
 }
 
-/** The class list of a dictionary file: one entry per line, then the space when it fits. */
-export function charsetOf(dictionary: string, classes: number): string[] {
-  let lines = dictionary.split('\n').map((l) => l.replace(/\r$/, ''));
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  if (lines.length + 1 > classes) lines = lines.filter((l) => l !== '');
-  if (lines.length + 1 < classes) lines.push(' ');
-  return lines;
-}
-
 /**
  * The classes after the blank of the English recognisers v3 and v4 (97 outputs): the PaddleOCR
  * English dictionary (`en_dict.txt`: 94 printable ASCII characters in its order, then a space

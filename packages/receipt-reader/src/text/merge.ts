@@ -1,7 +1,7 @@
 import { at, currencyExponent, formatDecimal, key } from '@balance/core';
 import { EDGE_LINES, placePhoto, type ConsensusNode, type Placement, type Reading } from './align';
 import { checkReceiptLayout, lineLabel, type LayoutCheckOptions } from './checks';
-import { voteLines } from './fuse';
+import { voteLines } from './vote';
 import { betterPlace, type LinePlace, type PagePoint, type StripPlacement } from './position';
 import { amountReadings, LINE_MATCH_MIN, lineSimilarity } from './similarity';
 
