@@ -6,7 +6,7 @@
   "accepted": {
     "activity-desktop-deleted.light": {
       "max": 8,
-      "why": "Activity's day list now shares the Expenses spacing between days (PR 359). The Activity boards are redrawn when its change card moves into the side panel."
+      "why": "Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap."
     },
     "expense-detail-files.dark": {
       "max": 7,
