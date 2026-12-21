@@ -54,7 +54,7 @@ interface PartProps {
 }
 
 /**
- * Your data (F13, card-reuse sheet 04): the backup (ZIP with photos, or JSON) and its restore, the
+ * Group data (F13, card-reuse sheet 04): the backup (ZIP with photos, or JSON) and its restore, the
  * import from another app, CSV downloads as rows, and the summary for print with its period.
  * The demo group (D36) has no import: that row says why instead.
  */
@@ -67,7 +67,7 @@ export function Export() {
   if (ctx === null) {
     return (
       <LoadingScreen
-        title={t.common.yourData}
+        title={t.common.groupData}
         backTo="/more"
         className="export-rows stack"
         text={s.loading}
@@ -77,7 +77,7 @@ export function Export() {
   const part = { ctx, data, view, today: ctx.today };
   return (
     <section aria-labelledby="screen-title" className="export-rows stack">
-      <PageHeader title={t.common.yourData} backTo="/more" />
+      <PageHeader title={t.common.groupData} backTo="/more" />
       <FieldError>{view.failed && s.failed}</FieldError>
       <BackupRows {...part} waiting={facts.waiting} />
       <ImportRows data={data} how={view.how} unfinished={facts.unfinished} />

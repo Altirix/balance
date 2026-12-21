@@ -458,8 +458,8 @@ test("More's pages open beside the More list on a wide window, and × closes the
   await expect(panel.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
 
   // Another row swaps the page in the panel; × closes it and leaves the More list.
-  await list.getByRole('link', { name: /^Your data/ }).click();
-  await expect(panel.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
+  await list.getByRole('link', { name: /^Group data/ }).click();
+  await expect(panel.getByRole('heading', { level: 1, name: 'Group data' })).toBeVisible();
   await panel.getByRole('link', { name: 'Close' }).click();
   await expect(page).toHaveURL(/\/more$/);
   await expect(panel).toHaveCount(0);

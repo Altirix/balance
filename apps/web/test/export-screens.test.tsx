@@ -39,14 +39,14 @@ afterEach(() => {
 });
 
 describe('More entry point', () => {
-  it('has a Your data row that opens Your data', async () => {
+  it('has a Group data row that opens Group data', async () => {
     const { log, ana } = richLog();
     await log.save({ me: ana });
     renderAt('/more');
     await userEvent.click(
-      await screen.findByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
+      await screen.findByRole('link', { name: new RegExp(`^${en.common.groupData}`) }),
     );
-    await expectHeading({ level: 1, name: en.common.yourData });
+    await expectHeading({ level: 1, name: en.common.groupData });
   });
 });
 

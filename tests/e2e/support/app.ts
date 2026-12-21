@@ -645,11 +645,11 @@ export async function saveExpense(page: Page, title: string): Promise<void> {
   await expect(expenseRow(page, title)).toBeVisible();
 }
 
-/** Opens More, then Your data. */
+/** Opens More, then Group data. */
 export async function openExport(page: Page): Promise<void> {
   await openTab(page, 'More');
-  await page.getByRole('link', { name: /^Your data/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
+  await page.getByRole('link', { name: /^Group data/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Group data' })).toBeVisible();
 }
 
 /** Clicks a download button and returns the file name and text. */

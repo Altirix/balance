@@ -125,7 +125,7 @@ describe('inside the demo group (D36)', () => {
     }
   });
 
-  it('Your data offers no import, and says why', async () => {
+  it('Group data offers no import, and says why', async () => {
     stub({});
     await world().save({ demo: DEMO });
     renderAt('/more/export');

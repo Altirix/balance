@@ -33,7 +33,7 @@ function dropKindOf(pathname: string): DropKind | null {
 
 /**
  * A file dropped on More's pages opens the restore (a Balance backup) or the import (a CSV of
- * Splitwise or Settle Up), the same as the rows of Your data. Photos or PDFs dropped on Balances
+ * Splitwise or Settle Up), the same as the rows of Group data. Photos or PDFs dropped on Balances
  * or Expenses open the receipt scan with them. While files are dragged over such a screen a veil
  * says what the drop does. Other screens take no drops.
  */

@@ -478,71 +478,7 @@ a.app-brand:hover .app-brand__switch {
   gap: var(--space-2);
 }
 
-/* More screen (board More): the group card, then eyebrow sections of rows. */
-.more-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  /* 16px under the pill, as drawn; the main column already starts 24px down. */
-  margin-top: calc(var(--space-4) - var(--space-6));
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.more-group__avatars {
-  display: flex;
-  flex: none;
-}
-
-.more-group__ring {
-  margin-right: -8px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--color-surface);
-}
-
-.more-group__ring--more {
-  margin-right: 0;
-}
-
-.more-group__more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  font-weight: 500;
-}
-
-.member-avatar.more-group__avatar {
-  width: 34px;
-  height: 34px;
-  font-size: var(--text-label);
-}
-
-.more-group__text {
-  min-width: 0;
-  margin-left: var(--space-2);
-}
-
-.more-group__name {
-  margin: 0;
-  font-weight: 500;
-  overflow-wrap: break-word;
-}
-
-.more-group__line {
-  margin: var(--space-0-5) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-label);
-}
-
-/* More: the group card, then one card of rows per section. */
+/* More: one list of rows per section. */
 .more {
   display: grid;
   gap: var(--space-4);
@@ -585,6 +521,7 @@ a.more__row:hover,
 a.more__row[aria-current='true'],
 button.more__row:hover,
 .more__row--file:hover {
+  --member-stack-ring: var(--color-accent-tint);
   background: var(--color-accent-tint);
   color: var(--color-text);
 }
@@ -1221,6 +1158,31 @@ details[open] > summary::after {
   color: var(--color-avatar-0-text);
   font-size: var(--text-body);
   font-weight: 700;
+}
+
+/* People, each avatar after the first tucked under the one before and ringed in the colour
+   behind it: a card's, the page's in a plain list, or a marked row's tint. "+N" is the rest. */
+.member-stack {
+  display: flex;
+}
+
+.member-stack > * + * {
+  margin-inline-start: -6px;
+  box-shadow: 0 0 0 2px var(--member-stack-ring, var(--color-surface));
+}
+
+.member-stack__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--member-stack-ring, var(--color-surface));
+  font-size: var(--text-xs);
 }
 
 /* The tile at the start of a list row or chip: Balances, Payments, Members, Assign items. */

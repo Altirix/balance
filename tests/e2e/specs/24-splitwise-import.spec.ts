@@ -22,9 +22,9 @@ test('phone A imports a Splitwise file, phone B sees the balances of the file, a
   const { a, b, link } = await startFlat(newDevice, watch);
   const buffer = await readFile(FIXTURE);
 
-  // Step 1: the entry is in Your data. Choose the file.
+  // Step 1: the entry is in Group data. Choose the file.
   await openTab(a.page, 'More');
-  await a.page.getByRole('link', { name: /^Your data/ }).click();
+  await a.page.getByRole('link', { name: /^Group data/ }).click();
   // The row opens the file picker; the file goes straight to the members.
   await a.page.getByLabel('Splitwise or Settle Up', { exact: true }).setInputFiles({
     name: 'payments.csv',

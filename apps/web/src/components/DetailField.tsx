@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { CategoryTile } from './CategoryTile';
 import type { FieldLead } from './field-lead';
-import { MemberAvatar } from './MemberAvatar';
+import { MemberStack } from './MemberAvatar';
 
 /**
  * A field of a read-only detail list (`dl.detail-list`): the label, then the value, led by the
@@ -38,11 +38,5 @@ export function DetailField({
 
 function Lead({ lead }: { lead: FieldLead }) {
   if (lead.kind === 'category') return <CategoryTile visual={lead.visual} size="chip" />;
-  return (
-    <span className="detail-value__avatars">
-      {lead.members.map((m) => (
-        <MemberAvatar key={m.id} name={m.name} index={m.tone} size="mini" />
-      ))}
-    </span>
-  );
+  return <MemberStack members={lead.members} />;
 }

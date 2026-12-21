@@ -35,7 +35,7 @@ export function useOpenDataFile(): (file: File) => void {
   return (file) => {
     dataFileKind(file)
       .then((kind) => handTo(navigate, SCREEN_OF[kind], [file]))
-      // A file that cannot even be opened leaves Your data as it is.
+      // A file that cannot even be opened leaves Group data as it is.
       .catch(() => undefined);
   };
 }

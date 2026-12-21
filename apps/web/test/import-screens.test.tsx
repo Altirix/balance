@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe('entry points', () => {
-  it('opens the file picker on Your data and goes straight to the members', async () => {
+  it('opens the file picker on Group data and goes straight to the members', async () => {
     await groupOnServer();
     renderAt('/more/export');
     expect(
@@ -109,7 +109,7 @@ describe('entry points', () => {
     expect(screen.getByLabelText(s.file.label)).toBeVisible();
   });
 
-  it('keeps "How to get the file" on Your data', async () => {
+  it('keeps "How to get the file" on Group data', async () => {
     await groupOnServer();
     renderAt('/more/export');
     await userEvent.click(

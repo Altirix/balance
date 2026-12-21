@@ -94,7 +94,7 @@ export class RestoreIntoGroup extends ViewStore<RestoreIntoView> {
     return this.#sent ?? (planned?.ok === true ? planned.plan : null);
   }
 
-  /** Checks a picked file; `handed` when it came from Your data or a drop on the app. */
+  /** Checks a picked file; `handed` when it came from Group data or a drop on the app. */
   readonly pickFile = (picked: File): void => {
     inBackground(this.#check(picked, false));
   };

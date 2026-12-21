@@ -15,27 +15,25 @@ afterEach(async () => {
 });
 
 describe('More screen', () => {
-  it('shows the group name and grouped rows that are whole-row links', async () => {
+  it('heads the group rows with its name and keeps You last, as whole-row links', async () => {
     await world().save();
     renderAt('/more');
     await expectHeading({ level: 1, name: en.common.moreText });
     const m = en.screens.more;
-    // The header pill holds the title; the group name is under it.
-    await waitFor(() => expect(screen.getAllByText('Flat 12').length).toBeGreaterThanOrEqual(1));
-    for (const heading of [
-      en.common.group,
-      m.dataHeading,
+    await screen.findByRole('heading', { level: 2, name: 'Flat 12' });
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual([
+      'Flat 12',
       m.accessHeading,
       en.screens.settings.leaveHeading,
-    ]) {
-      expect(screen.getByRole('heading', { level: 2, name: heading })).toBeVisible();
-    }
+      m.youHeading,
+    ]);
     const expected: [string, string][] = [
       [en.common.members, '/more/members'],
       [en.common.categories, '/more/categories'],
       [en.common.presets, '/more/presets'],
       [en.recurring.title, '/more/recurring'],
-      [en.common.yourData, '/more/export'],
+      [en.common.groupData, '/more/export'],
     ];
     for (const [name, href] of expected) {
       // The accessible name is the label, then the row's second line where it has one.
@@ -46,16 +44,18 @@ describe('More screen', () => {
     expect(screen.getByRole('link', { name: /^Recurring bills/ })).toHaveTextContent(
       m.recurringNone,
     );
-    expect(screen.getByRole('link', { name: /^Your data/ })).toHaveTextContent(m.yourDataSub);
+    expect(screen.getByRole('link', { name: /^Group data/ })).toHaveTextContent(m.groupDataSub);
     // Each data entry is on More once, and the settings rows sit on More itself.
     expect(screen.queryByRole('link', { name: /^Settings and privacy/ })).not.toBeInTheDocument();
     expect(
-      screen.getAllByRole('link', { name: new RegExp(`^${en.common.yourData}`) }),
+      screen.getAllByRole('link', { name: new RegExp(`^${en.common.groupData}`) }),
     ).toHaveLength(1);
     expect(screen.getByText(en.common.groupCurrency)).toBeVisible();
     expect(screen.getByRole('button', { name: /^Group PIN/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /^Delete group/ })).toBeVisible();
-    expect(screen.getByText(m.groupLine(3, 'GBP', 'Ana'))).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Members/ })).toHaveTextContent(
+      m.membersLine(3, 'Ana'),
+    );
   });
 
   it('sends an old settings link to More', async () => {
@@ -64,14 +64,15 @@ describe('More screen', () => {
     await expectHeading({ level: 1, name: en.common.moreText });
   });
 
-  it('stacks the first four avatars and a +N circle for the rest (board MoreAvatarsPlusN)', async () => {
+  it('stacks four avatars and a +N circle on the Members row (board MoreAvatarsPlusN)', async () => {
     await world({ members: ['Ana', 'Ben', 'Chloe', 'Dan', 'Eve', 'Finn'] }).save();
     renderAt('/more');
-    const more = await screen.findByText(en.screens.more.moreMembers(2));
-    const stack = more.closest('.more-group__avatars');
+    const members = await screen.findByRole('link', { name: /^Members/ });
+    await waitFor(() => expect(members).toHaveTextContent(en.common.plusMore(2)));
+    const stack = members.querySelector('.member-stack');
     expect(stack?.querySelectorAll('.member-avatar')).toHaveLength(4);
     expect(stack).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByText(en.screens.more.groupLine(6, 'GBP', 'Ana'))).toBeVisible();
+    expect(members).toHaveTextContent(en.screens.more.membersLine(6, 'Ana'));
   });
 
   it('keeps the sync pill out of entry screens', async () => {

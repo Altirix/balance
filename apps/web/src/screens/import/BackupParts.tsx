@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 
 type RowIcon = ComponentType<{ className?: string }>;
 
-/** The header of both restore screens, with the way back to Your data. */
+/** The header of both restore screens, with the way back to Group data. */
 export const restoreHeader = (
   <PageHeader
     title={t.common.restoreABackup}

@@ -3,6 +3,7 @@
  * the method switch, one row per person, the total line, and "Add a person".
  */
 .split-card {
+  --member-stack-ring: var(--color-surface);
   --card-pad-x: var(--space-4);
   --card-pad-y: var(--space-2);
   --card-corner: calc(var(--radius-card) - 1px);
@@ -18,6 +19,7 @@
  * tint reaches 8px past the text and is round at every corner.
  */
 .plain-list {
+  --member-stack-ring: var(--color-bg);
   --card-pad-x: var(--space-2);
   --row-top-corner: var(--radius-lg);
   --row-bottom-corner: var(--radius-lg);

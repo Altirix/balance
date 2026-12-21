@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentType } from 'react';
+import { useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { useLocation, useNavigate } from '../../app/router';
 import { ActionRow, InfoRow, NavRow, RowGroup } from '../../components/Card';
@@ -16,7 +16,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from '../../components/icons';
-import { MemberAvatar } from '../../components/MemberAvatar';
+import { MemberStack } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { SheetAsPage } from '../../components/SheetAsPage';
 import { useIsDemoGroup } from '../../features/demo';
@@ -45,8 +45,8 @@ const MORE_SHEETS = {
 
 type MoreSheet = keyof typeof MORE_SHEETS;
 
-/** How many avatars the group card stacks (board More draws four). */
-const CARD_AVATARS = 4;
+/** How many avatars the Members row stacks before "+N" (board MoreAvatarsPlusN). */
+const STACK_AVATARS = 4;
 
 /** "2 active", "2 active · 1 paused" or "None yet" (gap answer 40): ended bills do not count. */
 function recurringLine(state: ProjectionState, today: string): string {
@@ -65,19 +65,29 @@ interface Row {
   to: string;
   label: string;
   sub?: string;
+  value?: ReactNode;
   Icon: ComponentType<{ className?: string }>;
 }
 
 /**
- * The More tab (board More): a card with the group's people, then grouped rows: Group (with the
- * currency), Data, Access and Leave or delete. The whole row is the link.
+ * The More tab (board More): this group's rows first, under its name (Members with its people,
+ * the currency and the group's data), then Access, Leave or delete, and last You: the person's
+ * own things, the same in every group. The whole row is the link.
  */
 export function More() {
   const ctx = useGroupView();
   const today = ctx?.today;
   const accounts = useAccountsAvailable();
+  const members = ctx && today ? activeMembers(ctx.state, today) : [];
+  const me = ctx ? (ctx.state.members[ctx.memberId]?.data.name ?? '') : '';
   const rows: Row[] = [
-    { to: '/more/members', label: t.common.members, Icon: UsersIcon },
+    {
+      to: '/more/members',
+      label: t.common.members,
+      sub: ctx ? m.membersLine(members.length, me) : undefined,
+      value: <MemberStack members={members} max={STACK_AVATARS} />,
+      Icon: UsersIcon,
+    },
     { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
     { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
     {
@@ -91,7 +101,27 @@ export function More() {
   return (
     <section aria-labelledby="screen-title" className="more">
       <PageHeader title={t.common.moreText} tabBack />
-      {/* The person's own things, the same in every group; this group's things follow its card. */}
+      <RowGroup id="more-group" heading={ctx?.state.group?.data.name ?? t.common.group}>
+        {rows.map((row) => (
+          <li key={row.to}>
+            <NavRow {...row} />
+          </li>
+        ))}
+        {ctx ? (
+          <li>
+            <InfoRow label={t.common.groupCurrency} value={ctx.currency} Icon={BanknoteIcon} />
+          </li>
+        ) : null}
+        <li>
+          <NavRow
+            to={EXPORT_PATH}
+            label={t.common.groupData}
+            sub={m.groupDataSub}
+            Icon={ArchiveIcon}
+          />
+        </li>
+      </RowGroup>
+      {ctx ? <GroupSettings ctx={ctx} /> : null}
       <RowGroup id="more-you" heading={m.youHeading}>
         <li>
           <NavRow to="/" label={t.common.yourGroups} Icon={SwapIcon} />
@@ -107,69 +137,7 @@ export function More() {
           </li>
         ) : null}
       </RowGroup>
-      {ctx && today ? <GroupCard state={ctx.state} memberId={ctx.memberId} today={today} /> : null}
-      <RowGroup id="more-group" heading={t.common.group}>
-        {rows.map((row) => (
-          <li key={row.to}>
-            <NavRow {...row} />
-          </li>
-        ))}
-        {ctx ? (
-          <li>
-            <InfoRow label={t.common.groupCurrency} value={ctx.currency} Icon={BanknoteIcon} />
-          </li>
-        ) : null}
-      </RowGroup>
-      <RowGroup id="more-data" heading={m.dataHeading}>
-        <li>
-          <NavRow
-            to={EXPORT_PATH}
-            label={t.common.yourData}
-            sub={m.yourDataSub}
-            Icon={ArchiveIcon}
-          />
-        </li>
-      </RowGroup>
-      {ctx ? <GroupSettings ctx={ctx} /> : null}
     </section>
-  );
-}
-
-/** The first four avatars and "+N" (board MoreAvatarsPlusN), the name, and "4 members · EUR · you are Marta". */
-function GroupCard({
-  state,
-  memberId,
-  today,
-}: {
-  state: ProjectionState;
-  memberId: string;
-  today: string;
-}) {
-  const members = activeMembers(state, today);
-  const me = state.members[memberId]?.data.name ?? '';
-  return (
-    <div className="more-group">
-      <div className="more-group__avatars" aria-hidden="true">
-        {members.slice(0, CARD_AVATARS).map((member) => (
-          <span key={member.id} className="more-group__ring">
-            <MemberAvatar name={member.name} index={member.tone} className="more-group__avatar" />
-          </span>
-        ))}
-        {members.length > CARD_AVATARS ? (
-          <span className="more-group__ring more-group__ring--more">
-            <span className="text-meta more-group__more">
-              {m.moreMembers(members.length - CARD_AVATARS)}
-            </span>
-          </span>
-        ) : null}
-      </div>
-      <div className="more-group__text">
-        <p className="more-group__name">{state.group?.data.name}</p>
-        <p className="more-group__line">
-          {m.groupLine(members.length, state.group?.data.base_currency ?? '', me)}
-        </p>
-      </div>
-    </div>
   );
 }
 

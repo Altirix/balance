@@ -26,7 +26,7 @@ export interface YourDataView {
   readonly how: boolean;
 }
 
-/** One visit of Your data: the period for print, the downloads, and the help sheet. */
+/** One visit of Group data: the period for print, the downloads, and the help sheet. */
 export class YourData extends ViewStore<YourDataView> {
   constructor() {
     super({ key: 'all', custom: { from: '', to: '' }, failed: false, zip: null, how: false });
@@ -85,7 +85,7 @@ export function printPathFor(range: SummaryRange): string {
 }
 
 /**
- * What Your data says about the group on this device, live: changes that wait to be sent, and
+ * What Group data says about the group on this device, live: changes that wait to be sent, and
  * whether an import did not finish (it goes on from the wizard, F13).
  */
 export function useYourDataFacts(groupId: string | undefined): {

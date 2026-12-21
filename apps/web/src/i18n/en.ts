@@ -93,6 +93,7 @@ const eager = {
     group: 'Group',
     groupBudget: 'Group budget',
     groupCurrency: 'Group currency',
+    groupData: 'Group data',
     groupLink: 'Group link',
     groupName: 'Group name',
     groupPin: 'Group PIN',
@@ -128,6 +129,8 @@ const eager = {
     payments: 'Payments',
     period: 'Period',
     photosOfTheReceipt: 'Photos of the receipt',
+    /** The circle after the last avatar of a stack: "+3". */
+    plusMore: (n: number) => `+${n}`,
     preset: 'Preset',
     presets: 'Presets',
     price: 'Price',
@@ -186,7 +189,6 @@ const eager = {
     yesterday: 'Yesterday',
     you: 'you',
     yourAccount: 'Your account',
-    yourData: 'Your data',
     yourGroups: 'Your groups',
     /** The group name in the header, a link to the group list. */
     yourGroupsFrom: (group: string) => `${group}, your groups`,
@@ -302,17 +304,15 @@ const eager = {
     whoAreYou,
     summaries: { title: 'Summaries' },
     more: {
-      dataHeading: 'Data',
       youHeading: 'You',
-      yourDataSub: 'Backup, restore, import, spreadsheets',
+      groupDataSub: 'Backup, restore, import, spreadsheets',
       accessHeading: 'Access',
       recurringActive: (active: number) => `${active} active`,
       recurringPaused: (active: number, paused: number) => `${active} active · ${paused} paused`,
       recurringNone: 'None yet',
-      /** The circle after the first four avatars: "+3". */
-      moreMembers: (n: number) => `+${n}`,
-      groupLine: (members: number, currency: string, me: string) =>
-        `${members === 1 ? '1 member' : `${members} members`} · ${currency} · you are ${me}`,
+      /** Under Members: "3 people · you are Ana". */
+      membersLine: (members: number, me: string) =>
+        `${members === 1 ? '1 person' : `${members} people`} · you are ${me}`,
     },
     /** The group's settings, as rows on the More tab (card-reuse sheet 02). */
     settings: {

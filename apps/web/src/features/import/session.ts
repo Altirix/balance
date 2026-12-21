@@ -55,7 +55,7 @@ interface PickedFile {
   data: Uint8Array;
 }
 
-/** The file step; `readingHanded`: a file from Your data or a drop is read, only progress shows. */
+/** The file step; `readingHanded`: a file from Group data or a drop is read, only progress shows. */
 export interface FileView {
   picked: PickedFile | null;
   source: SourceId | 'auto';

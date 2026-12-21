@@ -2028,7 +2028,7 @@
         },
         {
           "role": "link",
-          "name": "Members"
+          "name": "/^Members/"
         },
         {
           "role": "link",
@@ -2047,7 +2047,7 @@
         },
         {
           "role": "link",
-          "name": "/^Your data Backup, restore, import, spreadsheets$/"
+          "name": "/^Group data Backup, restore, import, spreadsheets$/"
         },
         {
           "role": "heading",
@@ -2080,7 +2080,12 @@
           "name": "/^Delete group/"
         },
         {
-          "text": "/^\\d+ members · [A-Z]{3} · you are /"
+          "text": "/^\\d+ people · you are /"
+        },
+        {
+          "role": "heading",
+          "level": 2,
+          "name": "You"
         }
       ]
     },
@@ -3426,7 +3431,7 @@
     {
       "id": "import-members",
       "route": "/more/import",
-      "state": "step 1: match the members (the file picked on Your data)",
+      "state": "step 1: match the members (the file picked on Group data)",
       "boards": {
         "light": "ImportMembers",
         "dark": "ImportMembersDark"
