@@ -21,6 +21,7 @@ import {
   OCCURRENCE_EXISTS_REASON,
   QuotaExceededError,
   rawRows,
+  readRateTable,
   recurringBills,
   safeErrorLabel,
   type AppendOutcome,
@@ -40,7 +41,7 @@ import {
   MAX_RECURRING_CATCH_UP,
 } from './constants';
 import { occurrenceEvent } from './occurrence';
-import { lockRunRate, readRateTable, type RateWaitCode } from './rates/table';
+import { lockRunRate, type RateWaitCode } from './rates/table';
 
 /** Why a bill posted nothing (or less than was due) in a tick. Codes only, no data. */
 type BillFailureCode =

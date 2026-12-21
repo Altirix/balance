@@ -46,8 +46,6 @@
   --color-header-bg: #ffffff;
   --color-on-header: #26252b;
 
-  --color-pill-bg: #f5f4f1;
-  --color-pill-text: #26252b;
   --color-pill-dark-bg: #26252b;
   --color-pill-dark-text: #fafaf8;
   /* Non-text marks (bars, dashed frames): 3:1 or more against the surface. */
@@ -265,9 +263,6 @@
   --text-2xl: 2.125rem;
   --text-display: 2.375rem;
   --text-amount: 2.5rem;
-  /* The amount typed in the Add expense hero. */
-  --text-hero: 2.75rem;
-  --text-heading-wide: 3rem;
   --text-display-wide: 4rem;
 
   --leading-none: 1;
@@ -327,8 +322,6 @@
   --color-focus: #b3a5d9;
   --color-header-bg: #1d1c22;
   --color-on-header: #ecebef;
-  --color-pill-bg: #25232a;
-  --color-pill-text: #ecebef;
   --color-pill-dark-bg: #ecebef;
   --color-pill-dark-text: #141317;
   --color-dot: #8a8793;
