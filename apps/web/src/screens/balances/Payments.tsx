@@ -11,7 +11,7 @@ import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { ProvisionalMark } from '../../components/ProvisionalMark';
-import { amountToInputText, currencySymbol, formatWithBase } from '../../components/money';
+import { amountToInputText, formatWithBase } from '../../components/money';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import { readOrigin, useGoUp } from '../../app/up';
 import { saveSettlement } from '../../features/settlements/actions';
@@ -104,11 +104,8 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
       <div className="amount-hero">
         <MoneyField
           id={AMOUNT_ID}
-          hero
           label={c.amount}
-          unit=""
-          prefix={currencySymbol(data.currency)}
-          placeholder="0.00"
+          currency={data.currency}
           value={text}
           onChange={setText}
           error={saving.attempted ? amountError(amount.problem, data.currency) : null}

@@ -728,6 +728,7 @@ The pill shows only when the group is not synced (D49). When it shows, it always
 | Sign | An expense amount is above 0. A refund is stored as a negative amount (D31); new refunds come from Refund on a saved expense (D39). Balances show + and -. |
 | Paste | Remove symbols and spaces. Show the cleaned value. |
 | Currency | Always show the code or symbol beside the amount. |
+| Sums | The big amount of a form takes a sum with + − × ÷ (core `readSum`). While it is typed in on a phone, a bar over the label holds the four keys and the total. The form only ever gets the total, rounded half away from zero, and leaving the field leaves it there. |
 | Split fields | Show the remaining amount live. Block save until it is 0. |
 | Rounding | Largest remainder method. Show the extra minor unit on the share (D10). |
 | Foreign amounts | Show original and base amounts together (D11). |

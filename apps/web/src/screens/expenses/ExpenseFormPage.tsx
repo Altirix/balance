@@ -23,7 +23,7 @@ import {
 } from '../../features/expenses/split';
 import { useCategoryGroups } from '../../features/categories';
 import { isSuggestedCategory } from '../../features/categories/history';
-import { currencySymbol, formatAmount } from '../../components/money';
+import { formatAmount } from '../../components/money';
 import type { PresetSplit } from '@balance/schema';
 import { SplitPanel } from '../../components/form/SplitPanel';
 import {
@@ -112,11 +112,8 @@ export function ExpenseFormPage(props: FormPageProps) {
       <div className="amount-hero">
         <MoneyField
           id={FIELD_IDS.amount}
-          hero
           label={t.common.amount}
-          unit=""
-          prefix={currencySymbol(currency)}
-          placeholder="0.00"
+          currency={currency}
           value={draft.amount}
           onChange={(amount) => props.onPatch({ amount })}
           error={errors.amount}

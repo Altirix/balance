@@ -14,12 +14,7 @@ import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { removePhoto } from '../../features/attachments/photos';
-import {
-  amountToInputText,
-  currencySymbol,
-  formatAmount,
-  formatSigned,
-} from '../../components/money';
+import { amountToInputText, formatAmount, formatSigned } from '../../components/money';
 import { navigateUp } from '../../app/up';
 import {
   releasePaymentPhotos,
@@ -276,11 +271,8 @@ function AmountBlock(props: {
     <div className={zero ? 'amount-hero amount-hero--zero' : 'amount-hero'}>
       <MoneyField
         id="settle-amount"
-        hero
         label={s.amountLabel}
-        unit=""
-        prefix={currencySymbol(form.currency)}
-        placeholder="0.00"
+        currency={form.currency}
         value={form.text}
         onChange={form.setText}
         error={form.error}

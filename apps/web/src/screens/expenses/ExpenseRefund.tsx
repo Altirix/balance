@@ -17,7 +17,7 @@ import {
   selectableMembers,
 } from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
-import { currencySymbol, formatAmount } from '../../components/money';
+import { formatAmount } from '../../components/money';
 import {
   newRefundDraft,
   type PaidBy,
@@ -116,11 +116,8 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
         <div className="amount-hero">
           <MoneyField
             id={FIELD_IDS.amount}
-            hero
             label={s.amount}
-            unit=""
-            prefix={currencySymbol(currency)}
-            placeholder="0.00"
+            currency={currency}
             hint={s.amountHint}
             value={draft.amount}
             onChange={(amount) => patch({ amount })}
