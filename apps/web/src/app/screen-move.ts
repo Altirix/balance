@@ -134,6 +134,30 @@ interface BlockSteps {
   shift: boolean;
 }
 
+interface Area {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Where a picture of `size`, pinned to its box's top left, is drawn as that box moves. */
+function sweep(from: DOMRect, to: DOMRect, size: DOMRect): Area {
+  return {
+    left: Math.min(from.left, to.left),
+    top: Math.min(from.top, to.top),
+    right: Math.max(from.left, to.left) + Math.max(size.width, to.width),
+    bottom: Math.max(from.top, to.top) + Math.max(size.height, to.height),
+  };
+}
+
+function meets(a: Area, b: Area): boolean {
+  return (
+    Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+  );
+}
+
 /**
  * A swap moves each block of the screen on its own (styles/motion.css). A block that is there
  * before and after the change (found again by its key) is the same part showing new values: it
@@ -160,6 +184,7 @@ function nameBlocks(): () => BlockSteps {
       comes: false,
       shift: false,
     };
+    const kept: { block: HTMLElement; updates: boolean; old: DOMRect; box: DOMRect }[] = [];
     for (const [key, block] of after) {
       const as = names.get(key) ?? `block-${names.size}`;
       names.set(key, as);
@@ -169,15 +194,26 @@ function nameBlocks(): () => BlockSteps {
         steps.comes = true;
         continue;
       }
-      block.style.setProperty(
-        'view-transition-class',
-        old.text === block.innerText ? 'stays' : 'updates',
-      );
       const box = block.getBoundingClientRect();
+      kept.push({ block, updates: old.text !== block.innerText, old: old.box, box });
       steps.shift ||=
         Math.abs(box.top - old.box.top) > 1 ||
         Math.abs(box.left - old.box.left) > 1 ||
         Math.abs(box.height - old.box.height) > 1;
+    }
+    for (const part of kept) {
+      // A block with new values is kept inside its box as it moves only where its new picture
+      // would reach over another block that shows meanwhile; elsewhere it shows whole.
+      const reach = sweep(part.old, part.box, part.box);
+      const held =
+        part.updates &&
+        kept.some(
+          (other) => other !== part && meets(reach, sweep(other.old, other.box, other.old)),
+        );
+      part.block.style.setProperty(
+        'view-transition-class',
+        part.updates ? (held ? 'updates held' : 'updates') : 'stays',
+      );
     }
     return steps;
   };

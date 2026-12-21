@@ -228,9 +228,10 @@
 
 /* A block of a swap that is there before and after but shows new values (the totals of By
    category when a day opens) is the same part: it never fades. It shows its old values until
-   what leaves has gone, then its new ones at once, inside its box as that box moves to its new
-   place and size. */
-:root:not([data-nav='theme'])::view-transition-group(*.updates) {
+   what leaves has gone, then its new ones at once, whole, as its box moves to its new place and
+   size; kept inside that box only where it would reach over another block (class held,
+   app/screen-move.ts), so it is never cut off with nothing beside it. */
+:root:not([data-nav='theme'])::view-transition-group(*.held) {
   overflow: clip;
 }
 
