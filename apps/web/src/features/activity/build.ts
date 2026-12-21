@@ -295,11 +295,8 @@ function indexHistory(state: ProjectionState): Map<string, Located> {
   return index;
 }
 
-function filtersOf(e: LooseEvent, meId: string | undefined): FilterKey[] {
+function filtersOf(e: LooseEvent): FilterKey[] {
   const out: FilterKey[] = ['all'];
-  if (meId !== undefined && e.author_kind !== 'system' && e.author_member_id === meId) {
-    out.push('mine');
-  }
   if (!isKnown(e)) return out;
   if (e.entity_type === 'expense') out.push('expenses');
   if (e.entity_type === 'settlement') out.push('settlements');
@@ -380,7 +377,7 @@ const whenOf = (item: Item) =>
 const lastOf = (run: Run): Item => run[run.length - 1] ?? run[0];
 
 /** An entry for some events with the plain defaults: no lines, no undo, no link. */
-function entryOf(items: Run, author: string, meId: string | undefined): ActivityEntry {
+function entryOf(items: Run, author: string): ActivityEntry {
   const first = items[0].event;
   const last = lastOf(items);
   return {
@@ -404,7 +401,7 @@ function entryOf(items: Run, author: string, meId: string | undefined): Activity
     rows: [],
     factRows: false,
     conflict: null,
-    filters: [...new Set(items.flatMap((i) => filtersOf(i.event, meId)))],
+    filters: [...new Set(items.flatMap((i) => filtersOf(i.event)))],
     target: null,
     undo: null,
     entityId: null,
@@ -440,7 +437,7 @@ function single(item: Item, feed: Feed): ActivityEntry {
   const { ctx } = feed;
   const e = item.event;
   const author = authorOf(e, ctx);
-  const entry = entryOf([item], author, ctx.meId);
+  const entry = entryOf([item], author);
   if (!isKnown(e)) {
     return { ...entry, sentence: s.unknown(author), lines: [a.facts.unknownType(String(e.type))] };
   }
@@ -532,12 +529,12 @@ function importedItem(item: Item, feed: Feed): ActivityEntry | null {
 function importEntry(items: Run, batchId: string, ctx: LineContext): ActivityEntry {
   const author = authorOf(items[0].event, ctx);
   const facts = importFacts(items);
-  const entry = entryOf(items, author, ctx.meId);
+  const entry = entryOf(items, author);
   const batch = ctx.state.batches[batchId];
   return {
     ...entry,
     // Its expenses and payments show one by one under their own filters (importedItem).
-    filters: entry.filters.filter((f) => f === 'all' || f === 'mine'),
+    filters: entry.filters.filter((f) => f === 'all'),
     sentence: s.importCommitted(author, batch?.data?.source, facts[0]),
     subject: facts[0] ?? null,
     lines: facts.length > 0 ? [facts.join(', ')] : [],
@@ -560,7 +557,7 @@ function groupCreateEntry(run: Run, feed: Feed): ActivityEntry {
   const author = authorOf(first.event, feed.ctx);
   const name = nameOf(first);
   return {
-    ...entryOf(run, author, feed.ctx.meId),
+    ...entryOf(run, author),
     sentence: s.groupCreated(author, name),
     subject: name === '' ? null : name,
     lines: names.length > 0 ? [a.facts.members(names.join(', '))] : [],
@@ -661,7 +658,7 @@ function sessionEntry(group: Run, feed: Feed): ActivityEntry | null {
     sentence = s.itemsRemoved(author, gone, title);
   }
   return {
-    ...entryOf(group, author, ctx.meId),
+    ...entryOf(group, author),
     sentence,
     authorId: first.author_member_id,
     subject: title,
