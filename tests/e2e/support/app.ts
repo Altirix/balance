@@ -757,8 +757,10 @@ export async function pickInSheet(page: Page, title: string, day: string): Promi
  * message itself is tested in apps/worker/test/push.test.ts.
  */
 export async function withPushService(page: Page): Promise<void> {
-  await page.context().grantPermissions(['notifications']);
   await page.addInitScript(() => {
+    // Not grantPermissions: headless-shell builds of Chrome stay at 'denied' after it.
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = async () => 'granted';
     const subscription = {
       endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
       options: {},
