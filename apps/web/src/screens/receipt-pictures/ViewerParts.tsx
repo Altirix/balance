@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Magnifier } from '../../components/Magnifier';
 import { ReadLine, svgButton } from '../../components/ReadLine';
 import { Segments } from '../../components/Segments';
 import { useObjectUrl } from '../../components/useObjectUrl';
@@ -183,13 +184,30 @@ export function ViewerPicture({
   lineRects,
   onLine,
 }: ViewerPictureProps) {
+  // The lens follows the mouse (or a held finger); over a read line it shows the whole line.
   return (
-    <svg
-      viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-      preserveAspectRatio="xMidYMid meet"
-      role="group"
-      aria-label={altText}
-      data-testid="receipt-viewer-svg"
+    <Magnifier
+      width={content.width}
+      height={content.height}
+      view={vb}
+      label={altText}
+      testId="receipt-viewer-svg"
+      lines={lineRects.map(({ rect }) => rect)}
+      overlay={
+        <>
+          {mode === 'original' && ready !== null ? (
+            <PaperOutline ready={ready} content={content} />
+          ) : null}
+          {lineRects.map(({ line, rect, coupon }) => (
+            <Fragment key={line.key}>
+              <LineRect line={line} box={rect} first onLine={onLine} />
+              {coupon === null ? null : (
+                <LineRect line={line} box={coupon} first={false} onLine={onLine} />
+              )}
+            </Fragment>
+          ))}
+        </>
+      }
     >
       {mode === 'original' ? <FullImage url={originalUrl} content={content} /> : null}
       {mode === 'processed' ? <FullImage url={processedUrl} content={content} /> : null}
@@ -198,18 +216,7 @@ export function ViewerPicture({
             <JoinedStrip key={s.page} picture={s.picture} y={s.y} height={s.height} />
           ))
         : null}
-      {mode === 'original' && ready !== null ? (
-        <PaperOutline ready={ready} content={content} />
-      ) : null}
-      {lineRects.map(({ line, rect, coupon }) => (
-        <Fragment key={line.key}>
-          <LineRect line={line} box={rect} first onLine={onLine} />
-          {coupon === null ? null : (
-            <LineRect line={line} box={coupon} first={false} onLine={onLine} />
-          )}
-        </Fragment>
-      ))}
-    </svg>
+    </Magnifier>
   );
 }
 

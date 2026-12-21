@@ -243,6 +243,36 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     expect(itemSheet().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
   });
 
+  it('shows a lens under the mouse in the Photos sheet that fits a whole read line', async () => {
+    await openReview();
+    await openViewer();
+    const viewer = screen.getByRole('dialog', { name: en.attachments.section.title });
+    const picture = within(viewer).getByTestId('receipt-viewer-svg');
+    const [vx, vy, vw, vh] = (picture.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    vi.spyOn(picture, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 600));
+    const at = (x: number, y: number) => ({
+      pointerType: 'mouse',
+      clientX: ((x - vx!) / vw!) * 300,
+      clientY: ((y - vy!) / vh!) * 600,
+    });
+    const tea = within(viewer).getByRole('button', { name: p.viewer.lineButton('Tea') });
+    const line = (name: string) => Number(tea.getAttribute(name));
+    const lensBox = () => within(viewer).getByTestId('magnifier-lens').querySelector('rect')!;
+
+    fireEvent.pointerMove(picture, at(vx! + 1, vy! + 1));
+    expect(within(viewer).getByTestId('magnifier-lens')).toBeInTheDocument();
+    fireEvent.pointerMove(
+      picture,
+      at(line('x') + line('width') / 2, line('y') + line('height') / 2),
+    );
+    // Over a line, the lens centres the whole line.
+    const box = lensBox();
+    const middle = Number(box.getAttribute('y')) + Number(box.getAttribute('height')) / 2;
+    expect(middle).toBeCloseTo(line('y') + line('height') / 2);
+    fireEvent.pointerLeave(picture, { pointerType: 'mouse' });
+    expect(within(viewer).queryByTestId('magnifier-lens')).toBeNull();
+  });
+
   it('closes the Photos sheet with Escape and moves between views with the buttons', async () => {
     await openReview();
     await openViewer();
