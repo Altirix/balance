@@ -12,12 +12,13 @@ import {
 } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
-/** Entries of the Activity list that are about expenses. */
-async function expenseEntries(page: Page): Promise<string[]> {
+/** Entries of the Activity list that are about expenses, once `count` of them show. */
+async function expenseEntries(page: Page, count: number): Promise<string[]> {
   await openTab(page, 'Activity');
-  await page.getByRole('button', { name: 'Expenses', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search activity' }).fill('is:expense');
   const list = page.getByRole('list', { name: 'Activity, newest first' });
   const sentences = list.locator('.activity-row__sentence');
+  await expect(sentences).toHaveCount(count);
   return (await sentences.allTextContents()).reverse();
 }
 
@@ -78,8 +79,7 @@ test('device B undoes the amount edit of device A from the activity log', async 
     [b, ['Ana added Lunch', 'Ana edited Lunch', 'You restored Lunch to the version from']],
   ]);
   for (const [device, texts] of expected) {
-    const entries = await expenseEntries(device.page);
-    expect(entries).toHaveLength(3);
+    const entries = await expenseEntries(device.page, 3);
     texts.forEach((text, i) => expect(entries[i]).toContain(text));
   }
   const types = (await serverLog(apiUrl, link)).map((e) => e.type);

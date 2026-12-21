@@ -13,7 +13,7 @@ import { whenLoaded } from '../db/live';
  * page with another frame (the start page and a group's tabs), or the whole page fading from one
  * theme to the other.
  */
-export type MoveKind = 'forward' | 'back' | 'across' | 'swap' | 'side' | 'page' | 'theme';
+export type MoveKind = 'forward' | 'back' | 'across' | 'swap' | 'page' | 'theme';
 
 /**
  * Whether a move is drawn: not in a browser without view transitions (nor in tests), and not
@@ -284,11 +284,5 @@ export function moveScreens(apply: () => void, kind: MoveKind): void {
  */
 export function swapContent(update: () => void): void {
   if (screensMove()) moveScreens(update, 'swap');
-  else update();
-}
-
-/** Changes only what the side column of a wide window shows (the picked entry), with a fade. */
-export function swapSide(update: () => void): void {
-  if (screensMove()) moveScreens(update, 'side');
   else update();
 }

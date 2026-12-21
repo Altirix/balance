@@ -875,7 +875,7 @@ const REACH: Record<string, Reach> = {
   },
   'activity-empty': async (page) => {
     await tab(page, 'Activity');
-    await page.getByRole('button', { name: 'Payments' }).click();
+    await page.getByRole('searchbox', { name: 'Search activity' }).fill('is:payment');
   },
   'not-found': async (page) => {
     await page.goto('/no-such-page');

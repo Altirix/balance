@@ -978,7 +978,7 @@ Route `/more`
 
 ### activity-desktop
 
-Route `/activity` · a desktop window: the newest change in the side column
+Route `/activity/:entryKey` · a desktop window: the newest change opened in the panel beside the list
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1008,7 +1008,7 @@ Route `/activity` · an edited expense with its change panel open
 
 ### activity-empty
 
-Route `/activity` · a filter with no entries (Payments)
+Route `/activity` · a search with no entries (is:payment)
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -1018,7 +1018,7 @@ Route `/activity` · a filter with no entries (Payments)
 
 ### activity-desktop-deleted
 
-Route `/activity` · a desktop window: a deleted expense shown read-only in the change card
+Route `/activity/:entryKey` · a desktop window: a deleted expense shown read-only in the change card
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>

@@ -60,7 +60,7 @@ async function groupWithMoves(
 }
 
 /**
- * Walks the moves of a group: tabs both ways, filters, periods, a detail, the start page. Returns
+ * Walks the moves of a group: tabs both ways, picks, periods, a detail, the start page. Returns
  * every move it recorded.
  */
 async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
@@ -68,14 +68,11 @@ async function walk(page: Page, wide: boolean): Promise<RecordedMove[]> {
   for (const name of tabs) await tab(page, name);
   for (const name of [...tabs].reverse().slice(1)) await tab(page, name);
 
-  await tab(page, 'Activity');
-  await tap(page, page.getByRole('button', { name: 'Expenses', exact: true }));
-  await tap(page, page.getByRole('button', { name: 'All', exact: true }));
-
   if (wide) {
-    // A pick shows its changes in the side column; the list stays.
-    await tap(page, page.getByRole('button', { name: /Pizza night/ }).first());
-    await tap(page, page.getByRole('button', { name: /Groceries/ }).first());
+    // A pick opens its change in the panel beside the list, as an expense does; the list stays.
+    await tab(page, 'Activity');
+    await tap(page, page.getByRole('link', { name: /Pizza night/ }).first());
+    await tap(page, page.getByRole('link', { name: /Groceries/ }).first());
   }
 
   await tab(page, 'Summary');
@@ -136,7 +133,7 @@ test('screens move on a wide window without doubling, flicker, jumps or late con
 
   const moves = await walk(a.page, true);
   expect(new Set(moves.map((m) => m.kind)), 'every kind of move was walked').toEqual(
-    new Set(['forward', 'back', 'across', 'swap', 'side', 'page']),
+    new Set(['forward', 'back', 'across', 'swap', 'page']),
   );
   expect(moves.flatMap(glitchesOf)).toEqual([]);
 });

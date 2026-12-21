@@ -347,18 +347,17 @@ function updatedOf(move: RecordedMove): Set<string> {
 }
 
 /**
- * A change in place (a swap, a pick in the side column): a block of the screen that is there
- * before and after a swap (or that shows the same after a pick) stays in view all through,
+ * A change in place (a swap): a block of the screen that is there before and after a swap stays
+ * in view all through,
  * showing its new values in place: neither it nor the part around it fades out and in. Only the
  * blocks that go or come fade. A move to another screen fades the whole screen on purpose.
  */
 function blocksOf(move: RecordedMove, at: string): string[] {
   const found: string[] = [];
-  if (move.kind !== 'swap' && move.kind !== 'side') return found;
+  if (move.kind !== 'swap') return found;
   for (const [key, block] of Object.entries(move.blocks.new ?? {})) {
     const old = move.blocks.old[key];
     if (old === undefined || block.text === '') continue;
-    if (move.kind === 'side' && old.text !== block.text) continue;
     const part = block.part;
     if (move.old[part] === undefined && (move.new ?? {})[part] === undefined) continue;
     const dip = Math.min(

@@ -7,7 +7,7 @@ import {
   type RouteObject,
   type RouterOptions,
 } from '../src/app/router';
-import { stepsOf, swapContent, swapSide } from '../src/app/screen-move';
+import { stepsOf, swapContent } from '../src/app/screen-move';
 import { useLiveQuery } from '../src/db/live';
 import { toggleTheme } from '../src/features/theme/theme';
 
@@ -217,19 +217,6 @@ describe('moving between screens', () => {
     await expect.poll(() => moves.length).toBe(1);
     expect(moves[0]?.direction).toBe('swap');
     expect(shown).toBe('mine');
-  });
-
-  it('marks a new pick on a wide window as a change of the side column only', async () => {
-    const moves = fakeViewTransitions();
-    let picked = 'first';
-
-    swapSide(() => {
-      picked = 'second';
-    });
-
-    await expect.poll(() => moves.length).toBe(1);
-    expect(moves[0]?.direction).toBe('side');
-    expect(picked).toBe('second');
   });
 
   it('changes in place at once where moves are off', () => {

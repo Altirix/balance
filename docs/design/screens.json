@@ -407,7 +407,7 @@
     },
     {
       "id": "activity-desktop",
-      "route": "/activity",
+      "route": "/activity/:entryKey",
       "state": "a desktop window: the newest change opened in the panel beside the list",
       "wide": true,
       "boards": {
@@ -1817,7 +1817,7 @@
     {
       "id": "activity-empty",
       "route": "/activity",
-      "state": "a filter with no entries (Payments)",
+      "state": "a search with no entries (is:payment)",
       "boards": {
         "light": "ActivityEmpty",
         "dark": "ActivityEmptyDark"
@@ -2695,7 +2695,7 @@
     },
     {
       "id": "activity-desktop-deleted",
-      "route": "/activity",
+      "route": "/activity/:entryKey",
       "state": "a desktop window: a deleted expense shown read-only in the change card",
       "wide": true,
       "boards": {
