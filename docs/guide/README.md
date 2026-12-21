@@ -342,6 +342,14 @@ To save your own payment details, open **More**, then **Members**, then your nam
 
 If someone changed the payment details of a person, the Pay screen warns you. Check the details with that person before you pay. The Pay screen also says who last changed the details, and when. To stop others from changing your details, lock them with an account ([section 14](#14-keep-the-group-safe)).
 
+### Remind someone to pay
+
+1. On **Balances**, tap the person who owes you.
+2. Tap **"Remind"** with their name.
+3. Tap **"Send notification"**. Balance sends them the amount. Each person gets at most one reminder a day.
+
+If they have not turned on reminders, tap **"Share a message"** and send it with any app.
+
 ### Change a payment
 
 Scroll to **Payments** on the Balances tab and tap **"All payments"**. Open a payment, then tap **"Edit"** or **"Delete"**.
@@ -524,6 +532,14 @@ Balance is a web app that you can add to your home screen. It then opens like an
 
 The browser menu names can differ a little between versions.
 
+### Notifications
+
+1. Open **More**, then **Notifications**.
+2. Turn on what you want to hear about: **New expenses**, **Payments**, or **Reminders to pay**.
+3. Allow notifications when the browser asks.
+
+You choose for each phone and each group. You hear about expenses you share or paid, and payments to or from you. On an iPhone or iPad, add Balance to the Home Screen first, and open it from there.
+
 ## Good to know
 
 | Question | Answer |
@@ -534,5 +550,6 @@ The browser menu names can differ a little between versions.
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
 | Where do receipt photos go? | With "On-device OCR" they are processed on your phone. With "External LLM" they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. Photos you keep with the expense are uploaded and stored on the server. |
 | Who sees kept photos and payment details? | Everyone in the group. |
+| Who can read my notifications? | Only your device. They are encrypted on the way. Your browser's maker passes them on and sees only that one was sent. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 

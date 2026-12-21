@@ -39,9 +39,9 @@
       "name": "people-and-group",
       "owner": "P-E people & group",
       "globs": [
-        "apps/web/src/screens/{members,who-are-you,account,security,settings,join,create-group,landing}/**",
+        "apps/web/src/screens/{members,who-are-you,account,security,settings,join,create-group,landing,push}/**",
         "apps/web/src/screens/{More,index,RecordPage,NotFound}.tsx",
-        "apps/web/src/features/{account,layout,retention,instance,demo,theme,security}/**",
+        "apps/web/src/features/{account,layout,retention,instance,demo,theme,security,push}/**",
         "apps/web/src/features/roster.ts"
       ]
     },

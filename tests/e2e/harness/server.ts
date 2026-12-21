@@ -149,6 +149,7 @@ async function main(): Promise<void> {
     // Attachment files live in memory for the run (the routes exist only with a storage).
     storage: await createObjectStorage({ driver: 'memory' }),
     demo: { enabled: () => demoOn },
+    push: true,
     // Both Drizzle drivers extend PgDatabase. The API store code is the same for both.
     db: pg as unknown as Database,
     onUnhandledError: (err) => console.error(`api unhandled error: ${err.name}`),

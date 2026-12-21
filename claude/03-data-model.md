@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and eleven account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), eleven account tables (migration `0011`, D52), and two notification tables (migration `0016`, D60: `push_subscriptions`, one row for each group and device, and `push_keys`). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -135,6 +135,8 @@ erDiagram
 | `groups (token_hash)` unique | Auth lookup (D01) |
 | `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
 | `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
+| `push_subscriptions (group_id, endpoint_hash)` primary key | One subscription for each device in a group. Subscribing again replaces it. |
+| `push_subscriptions (group_id, id)` | Drop the oldest device over the limit |
 | `attachment_objects (group_id, attachment_id)` primary key | One file for each attachment ID in a group. The upload is idempotent by this key. Quota sums the rows of a group. |
 | `attachment_objects (created_at)` | Garbage collection of orphan files |
 | `attachment_objects (removed_at)`, partial: not null | Garbage collection of removed files |

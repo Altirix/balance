@@ -295,6 +295,8 @@ export const InstanceResponse = z.strictObject({
    * server still parses; absent means no accounts.
    */
   accounts: z.optional(z.boolean()),
+  /** True when the server sends push notifications (D60). Absent: it does not. */
+  push: z.optional(z.boolean()),
   /**
    * SSO sign-in (D57, `SSO_ISSUER`): the name on the button, and whether it is the only way in.
    * Absent: no SSO.

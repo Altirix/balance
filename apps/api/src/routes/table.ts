@@ -10,13 +10,16 @@ import {
   PullQuery,
   RatesQuery,
   RecoverAccountRequest,
+  RemindRequest,
   RemovePinRequest,
+  RemovePushRequest,
   RotateLinkRequest,
   SetPinRequest,
   SignInRequest,
   StartDeviceCodeRequest,
   StartPairRequest,
   StartSsoRequest,
+  SubscribePushRequest,
   UnlockRequest,
 } from '@balance/schema';
 import { SSO_CALLBACK_PATH } from '../accounts/sso/config';
@@ -35,6 +38,7 @@ import {
   readGroup,
   securityLog,
 } from './groups';
+import { pushStatus, remind, removePush, subscribePush } from './push';
 import { rates } from './rates';
 import { readScan, scanOn, scanStatus, startScan } from './scan';
 
@@ -43,6 +47,7 @@ import { readScan, scanOn, scanStatus, startScan } from './scan';
 const accounts = (api: Api) => api.passkey !== null;
 const ssoOn = (api: Api) => api.passkey !== null && api.sso !== null;
 const files = (api: Api) => api.storage !== null;
+const pushOn = (api: Api) => api.push;
 const demoOn = (api: Api) => api.demo?.enabled() === true;
 const empty = { body: z.unknown() };
 const grant = 'group-grant';
@@ -95,6 +100,23 @@ export const ROUTES: readonly Route[] = [
   route('GET /groups/:id/attachments/:attachmentId', grant, download, {
     when: files,
     rate: 'download',
+  }),
+  // Push notifications and reminders to pay (D60).
+  route('GET /groups/:id/push', grant, pushStatus, { when: pushOn, rate: 'pull' }),
+  route('POST /groups/:id/push', grant, subscribePush, {
+    ...guarded,
+    when: pushOn,
+    body: SubscribePushRequest,
+  }),
+  route('POST /groups/:id/push/remove', grant, removePush, {
+    when: pushOn,
+    rate: 'push',
+    body: RemovePushRequest,
+  }),
+  route('POST /groups/:id/members/:memberId/remind', grant, remind, {
+    ...guarded,
+    when: pushOn,
+    body: RemindRequest,
   }),
   // Member links (D52). Any link holder may start a reset; the rest need the account too.
   member('reset', grant),

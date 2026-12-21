@@ -796,7 +796,7 @@ The shared keys (`SCAN_TIMEOUT_SECONDS`, `SCAN_CONCURRENCY`, `SCAN_QUEUE_LENGTH`
 | Source is part of the image | A code change needs `docker compose build`. |
 | Limits file | `config/limits.json` is mounted read-only at `/etc/balance/limits.json`. Compose sets `LIMITS_FILE` to it. Restart `api` and `worker` after you edit it. |
 | Hardening | `cap_drop: ALL`, `no-new-privileges` (api, worker, migrate, db-roles, preflight, web), read-only root, `init: true`. `web` has no capability at all: Caddy listens on 8080 and 8443 inside the container, and compose maps host ports 80 and 443 to them. `postgres` has a read-only root too (socket folder and `/tmp` in memory), `no-new-privileges`, and only the five capabilities its entry point needs to set up the data folder and drop to the `postgres` user (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID`). The only writable places of `api` and `worker` are `/tmp` (in memory) and the attachment volume `files`. |
-| Networks | `backend` (everything but Caddy) is internal: it has no route out, so Postgres and the one-shot jobs cannot reach the internet. `edge` (Caddy and the API) is the way out for ACME and the optional scan and SSO providers. `egress` (the worker only) is the way out for the rate provider and an outside S3 store. |
+| Networks | `backend` (everything but Caddy) is internal: it has no route out, so Postgres and the one-shot jobs cannot reach the internet. `edge` (Caddy and the API) is the way out for ACME and the optional scan and SSO providers. `egress` (the worker only) is the way out for the rate provider, notifications, and an outside S3 store. |
 | Migration job | `migrate` reads `config/migrate.env` (only `DATABASE_URL`, as the owner role), not `api.env`. It gets no object storage secret and no other API setting. It refuses a placeholder password. |
 | Database role | `api` and `worker` connect as the app role of [Database roles](#database-roles): rows only, no superuser. |
 | Logs | Each long running service keeps at most three log files of 10 MB (`logging` in `deploy/compose.yaml`). |
@@ -953,6 +953,27 @@ The worker also fills a cache of public exchange rates (D12, Frankfurter API ver
 | `RATES_PUBLISH_UTC` | `16:30` | UTC time after which the latest rates are fetched, once for each day. |
 
 A plausibility band guards the stored table (`rateFetch.maxDailyMoveFactor` in `config/limits.json`, default `1.5`). A quote that moves by more than this factor against the last stored day of its currency is not stored. The worker logs `rate refused` with the currency code and the date, and the previous day stays. A real jump, such as a devaluation, is refused for three days in a row. On the third day the worker accepts the rate as the new reference when the three refused rates agree within the band, and logs `rate band re-anchored`. The worker keeps the refused rates in memory, so a restart restarts the count. To accept a real jump at once, raise the factor, wait for one run, then set it back. Restart the worker after you edit the file.
+
+### Notifications
+
+Members can turn on notifications for a device: new expenses, payments, and reminders to pay. The worker sends them to the push service of the browser.
+
+| Setting in `config/api.env` and `config/worker.env` | Default | Meaning |
+|---|---|---|
+| `PUSH_ENABLED` | `true` | `false`: the app does not offer notifications and the worker sends none. Use the same value in both files. |
+
+The server makes its own key pair at the first start and keeps it in the database, so there is nothing to set up. A restored backup keeps the same keys.
+
+The worker needs outbound HTTPS to these hosts. It never contacts another host for a notification.
+
+| Browser | Hosts |
+|---|---|
+| Chrome, Edge on Android, and others built on Chromium | `fcm.googleapis.com`, `jmt17.google.com` |
+| Firefox | `*.push.services.mozilla.com` |
+| Safari | `*.push.apple.com` |
+| Edge on Windows | `*.notify.windows.com` |
+
+Messages are encrypted for the device, so the push service cannot read them.
 
 ### Bills in a foreign currency
 

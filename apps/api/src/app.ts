@@ -46,6 +46,8 @@ export interface AppDeps {
   sso?: SsoSetup | null;
   /** Demo refusals follow the group row, not this switch. */
   demo?: DemoSwitch;
+  /** Left out: no push notifications (D60). */
+  push?: boolean;
 }
 
 const API_PREFIX = '/v1';
@@ -73,6 +75,7 @@ function createApi(deps: AppDeps) {
     passkey: deps.passkey ?? null,
     sso: deps.sso ?? null,
     demo: deps.demo,
+    push: deps.push ?? false,
     onUnhandledError: deps.onUnhandledError,
     refusedCommits: new RefusedCommits(),
     rateQuotes: new RateQuoteDirectory(now),

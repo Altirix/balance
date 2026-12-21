@@ -30,6 +30,7 @@ const MORE_PAGES = [
   '/more/import',
   '/more/account',
   '/more/who',
+  '/more/notifications',
   '/more/pin',
   '/more/link',
   '/more/leave',

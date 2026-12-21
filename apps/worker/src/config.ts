@@ -4,6 +4,7 @@ import {
   ORPHAN_GRACE_SECONDS,
   parseDemoGroup,
   parseObjectStorageConfig,
+  parsePushEnabled,
   checkPlaceholders,
   envReader,
   isPlainUrl,
@@ -110,6 +111,8 @@ export interface WorkerConfig {
    * (D36). The interval is `demo.resetHours` in the limits file. Same key and values as the API.
    */
   demoGroup: boolean;
+  /** `PUSH_ENABLED`: send notifications to the browsers' push services (D60). */
+  push: boolean;
 }
 
 /** Invalid worker configuration. A `ConfigError`, so one catch handles it and the limits file. */
@@ -195,6 +198,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     issues.push(...storageIssues.map((i) => i.replaceAll('API_ENV', 'WORKER_ENV')));
   }
   const demoGroup = parseDemoGroup(get, issues);
+  const push = parsePushEnabled(get, issues);
   const retention = retentionOn && objectStorage !== null ? { objectStorage } : null;
   const { publishMatch } = rates;
   // Any problem, an unknown choice or a number out of range included, is in `issues`.
@@ -224,5 +228,6 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
     attachmentGc: gc !== null && objectStorage !== null ? { objectStorage, ...gc } : null,
     retention,
     demoGroup,
+    push,
   };
 }

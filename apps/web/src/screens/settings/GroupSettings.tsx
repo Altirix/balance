@@ -5,6 +5,7 @@ import { ActionRow, InfoRow, NavRow, RowGroup } from '../../components/Card';
 import {
   ArchiveIcon,
   BanknoteIcon,
+  BellIcon,
   BookmarkIcon,
   KeyIcon,
   LinkIcon,
@@ -22,13 +23,15 @@ import { SheetAsPage } from '../../components/SheetAsPage';
 import { useIsDemoGroup } from '../../features/demo';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { EXPORT_PATH } from '../../features/export/constants';
-import { useAccountsAvailable } from '../../features/instance';
+import { useAccountsAvailable, usePushAvailable } from '../../features/instance';
 import { useWide } from '../../features/layout/wide';
+import { usePushKinds } from '../../features/push';
 import { billSchedule, liveBills } from '../../features/recurring';
 import { activeMembers } from '../../features/roster';
 import { usePinSet } from '../../features/security';
 import { t } from '../../i18n';
 import { GroupLinkSheet, GroupPinSheet, LeaveGroupSheet } from '../security';
+import { NotificationsSheet } from '../push/NotificationsSheet';
 import { DeleteGroupSheet } from './DeleteGroup';
 
 const m = t.screens.more;
@@ -37,6 +40,7 @@ const MORE_PATH = '/more';
 
 /** More's steps that open a sheet on a phone, and a page beside the More list on a wide window. */
 const MORE_SHEETS = {
+  notifications: { Sheet: NotificationsSheet, path: '/more/notifications' },
   pin: { Sheet: GroupPinSheet, path: '/more/pin' },
   link: { Sheet: GroupLinkSheet, path: '/more/link' },
   leave: { Sheet: LeaveGroupSheet, path: '/more/leave' },
@@ -78,6 +82,9 @@ export function More() {
   const ctx = useGroupView();
   const today = ctx?.today;
   const accounts = useAccountsAvailable();
+  const push = usePushAvailable();
+  const demo = useIsDemoGroup();
+  const kinds = usePushKinds(ctx?.groupId ?? '');
   const members = ctx && today ? activeMembers(ctx.state, today) : [];
   const me = ctx ? (ctx.state.members[ctx.memberId]?.data.name ?? '') : '';
   const rows: Row[] = [
@@ -126,6 +133,20 @@ export function More() {
         <li>
           <NavRow to="/" label={t.common.yourGroups} Icon={SwapIcon} />
         </li>
+        {push && ctx && !demo ? (
+          <li>
+            <StepRow
+              step="notifications"
+              groupId={ctx.groupId}
+              label={t.common.notifications}
+              sub={m.notificationsSub}
+              value={
+                kinds === undefined ? undefined : kinds.length > 0 ? s.pinOn : m.notificationsOff
+              }
+              Icon={BellIcon}
+            />
+          </li>
+        ) : null}
         {accounts ? (
           <li>
             <NavRow
@@ -141,8 +162,34 @@ export function More() {
   );
 }
 
-/** What a step row shows: the same on a phone (a button) and a wide window (a link). */
-type StepRow = Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { danger?: boolean };
+/**
+ * A row of one of More's steps: it opens its sheet on a phone, and its page beside the More list
+ * on a wide window.
+ */
+function StepRow({
+  step,
+  groupId,
+  ...row
+}: Omit<Parameters<typeof ActionRow>[0], 'onClick'> & { step: MoreSheet; groupId: string }) {
+  const wide = useWide();
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const { Sheet, path } = MORE_SHEETS[step];
+  if (wide) return <NavRow to={path} {...row} />;
+  return (
+    <>
+      <ActionRow
+        {...row}
+        onClick={() => {
+          const active = document.activeElement;
+          opener.current = active instanceof HTMLElement ? active : null;
+          setOpen(true);
+        }}
+      />
+      {open ? <Sheet groupId={groupId} returnRef={opener} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
 
 /**
  * Access (PIN, link) and Leave or delete (card-reuse sheet 02). PIN, link,
@@ -153,24 +200,7 @@ function GroupSettings({ ctx }: { ctx: GroupView }) {
   const { groupId } = ctx;
   const pinSet = usePinSet(groupId);
   const demo = useIsDemoGroup();
-  const wide = useWide();
-  const [sheet, setSheet] = useState<MoreSheet | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const refused = t.demo.refused;
-  const step = (next: MoreSheet, row: StepRow) =>
-    wide ? (
-      <NavRow to={MORE_SHEETS[next].path} {...row} />
-    ) : (
-      <ActionRow
-        {...row}
-        onClick={() => {
-          const active = document.activeElement;
-          opener.current = active instanceof HTMLElement ? active : null;
-          setSheet(next);
-        }}
-      />
-    );
-  const Open = sheet === null ? null : MORE_SHEETS[sheet].Sheet;
   return (
     <>
       <RowGroup id="more-access" heading={m.accessHeading}>
@@ -178,47 +208,56 @@ function GroupSettings({ ctx }: { ctx: GroupView }) {
           {demo ? (
             <InfoRow label={t.common.groupPin} sub={refused.security} Icon={LockIcon} />
           ) : (
-            step('pin', {
-              label: t.common.groupPin,
-              sub: s.pinSub,
-              value: pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff,
-              Icon: LockIcon,
-            })
+            <StepRow
+              step="pin"
+              groupId={groupId}
+              label={t.common.groupPin}
+              sub={s.pinSub}
+              value={pinSet === undefined ? undefined : pinSet ? s.pinOn : s.pinOff}
+              Icon={LockIcon}
+            />
           )}
         </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.groupLink} sub={refused.security} Icon={LinkIcon} />
           ) : (
-            step('link', { label: t.common.groupLink, sub: s.linkSub, Icon: LinkIcon })
+            <StepRow
+              step="link"
+              groupId={groupId}
+              label={t.common.groupLink}
+              sub={s.linkSub}
+              Icon={LinkIcon}
+            />
           )}
         </li>
       </RowGroup>
       <RowGroup id="more-leave" heading={s.leaveHeading}>
         <li>
-          {step('leave', {
-            label: t.security.leave.title,
-            sub: s.leaveSub,
-            Icon: SignOutIcon,
-            danger: true,
-          })}
+          <StepRow
+            step="leave"
+            groupId={groupId}
+            label={t.security.leave.title}
+            sub={s.leaveSub}
+            Icon={SignOutIcon}
+            danger
+          />
         </li>
         <li>
           {demo ? (
             <InfoRow label={t.common.deleteGroup} sub={refused.delete} Icon={TrashIcon} />
           ) : (
-            step('delete', {
-              label: t.common.deleteGroup,
-              sub: s.deleteSub,
-              Icon: TrashIcon,
-              danger: true,
-            })
+            <StepRow
+              step="delete"
+              groupId={groupId}
+              label={t.common.deleteGroup}
+              sub={s.deleteSub}
+              Icon={TrashIcon}
+              danger
+            />
           )}
         </li>
       </RowGroup>
-      {Open === null ? null : (
-        <Open groupId={groupId} returnRef={opener} onClose={() => setSheet(null)} />
-      )}
     </>
   );
 }

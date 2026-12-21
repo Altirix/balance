@@ -3768,5 +3768,8 @@
       "state": "SSO_ONLY, account made before SSO (D57)"
     }
   ],
-  "gaps": []
+  "gaps": [
+    { "route": "/more/notifications", "ask": "Notifications: the sheet on a phone, the panel beside More on a desktop" },
+    { "route": "/open/:groupId", "ask": "None: a tapped notification passes through it to the screen it is about" }
+  ]
 }

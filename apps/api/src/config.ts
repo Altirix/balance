@@ -110,6 +110,10 @@ export function parseDemoGroup(get: Get, issues: string[]): boolean {
   return readChoice(get, issues, 'DEMO_GROUP', DEMO_GROUP_MODES, 'off') === 'on';
 }
 
+/** `PUSH_ENABLED` (D60), read by the API and the worker. */
+export const parsePushEnabled = (get: Get, issues: string[]): boolean =>
+  readSwitch(get, issues, 'PUSH_ENABLED', 'true');
+
 /** `TRUSTED_PROXY_HOPS`; `TRUST_PROXY=true` is the old name for one hop. */
 function readProxyHops(get: Get, issues: string[]): number {
   const trustRaw = get('TRUST_PROXY')?.toLowerCase();
@@ -195,6 +199,7 @@ export function loadConfig(env: Env = process.env) {
 
   const groupCreation = readChoice(get, issues, 'GROUP_CREATION', GROUP_CREATION_MODES, 'open');
   const demoGroup = parseDemoGroup(get, issues);
+  const push = parsePushEnabled(get, issues);
   const limitsFile = get('LIMITS_FILE') ?? 'config/limits.json';
   const scan = parseScanConfig(get, issues);
   const passkey = parsePasskeyConfig(get, issues);
@@ -221,6 +226,7 @@ export function loadConfig(env: Env = process.env) {
     /** `open` (default) or `operator` (terminal only). */
     groupCreation,
     demoGroup,
+    push,
     databaseUrl,
     objectStorage,
     logLevel,

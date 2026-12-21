@@ -1,4 +1,4 @@
-import type { ClientEvent, DemoInfo, StoredEvent } from '@balance/schema';
+import type { ClientEvent, DemoInfo, PushKind, StoredEvent } from '@balance/schema';
 import { announce, noteRead } from './live';
 import { isRecord } from './record';
 
@@ -29,6 +29,8 @@ export interface GroupRow {
   next_call_until?: number | null;
   deleted_held?: boolean;
   demo?: DemoInfo | null;
+  /** What this device gets notifications about (D60); none: off. */
+  push_kinds?: PushKind[];
 }
 
 interface MetaRow {

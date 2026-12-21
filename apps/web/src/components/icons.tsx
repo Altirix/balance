@@ -46,6 +46,12 @@ function lineIcon(...shapes: IconShape[]) {
   };
 }
 
+/** Notifications (Lucide "bell", ISC). */
+export const BellIcon = lineIcon(
+  'M10.3 21a2 2 0 0 0 3.4 0',
+  'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9',
+);
+
 export const ScalesIcon = lineIcon(
   'M12 4v16M8 20h8M5 7h14',
   'M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z',

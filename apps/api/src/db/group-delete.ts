@@ -27,6 +27,7 @@ import {
   memberLinks,
   memberResets,
   pinGrants,
+  pushSubscriptions,
   recurringBills,
   recurringOccurrences,
 } from './schema/index';
@@ -114,6 +115,7 @@ export async function lockAndMarkDeleted(
 const PURGED_TABLES = [
   attachmentObjects,
   pinGrants,
+  pushSubscriptions,
   memberResets,
   memberClaims,
   groupAdmins,
