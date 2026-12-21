@@ -2,7 +2,7 @@ import { useLocation, useNavigationType } from '../../app/router';
 import { t } from '../../i18n';
 import { ChildLink } from '../../components/ChildLink';
 import { PlusIcon, ReceiptIcon, SearchIcon } from '../../components/icons';
-import { DayGap } from '../../components/DayGap';
+import { DayList } from '../../components/DayList';
 import { useMoreOnScroll } from '../../components/useNearView';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
@@ -10,18 +10,14 @@ import { formatDayHeading } from '../../group/format';
 import { formatAmount } from '../../components/money';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import {
-  bringIntoView,
   countPayments,
   expenseList,
   groupDays,
   isPayment,
-  listAsk,
   type ListDay,
   type ListEntry,
-  listOnScreen,
   openRowId,
   sumOf,
-  useListModel,
 } from '../../features/expenses/list';
 import {
   noResultsText,
@@ -29,7 +25,7 @@ import {
   suggestFilter,
   type NoResults as NoResultsText,
 } from '../../features/expenses/query';
-import { PAGE_SIZE } from '../../features/day-list';
+import { listAsk, listOnScreen, PAGE_SIZE, useListModel } from '../../features/day-list';
 import { SearchPanel } from './SearchPanel';
 import { ExpenseListRow, PaymentListRow } from './ExpenseListRow';
 
@@ -59,13 +55,15 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
   const behindPanel = location.pathname !== '/expenses';
   const popped = useNavigationType() === 'POP';
   const today = ctx.today;
+  const openId = openRowId(location.pathname);
   const { rows, payments, ctx: queryCtx, rowsFor } = expenseList(ctx.state, ctx.memberId, today);
   const list = useListModel({
     key: ctx.groupId,
     rowsFor,
+    idOf: (row) => row.id,
     comingBack: popped || asked.restore || (behindPanel && listOnScreen()),
     askedQuery: asked.query,
-    openId: openRowId(location.pathname),
+    openId,
     shown: rows.length > 0 && !behindPanel,
   });
   const { query, filtered, limit, setSearch, dismissed } = list;
@@ -117,26 +115,29 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
               countPayments(filtered),
             )}
           </p>
-          {days.map((day) => (
-            <DayBlock
-              key={day.date}
-              day={day}
-              currency={ctx.currency}
-              today={today}
-              // A search skips days on purpose, so the gap marker would only add noise.
-              gap={query.trim() === '' && day.gapBefore}
-            />
-          ))}
-          {filtered.length > limit ? (
-            <button
-              ref={ref}
-              type="button"
-              className="button button--secondary button--block"
-              onClick={more}
-            >
-              {s.showMore(limit, filtered.length)}
-            </button>
-          ) : null}
+          <DayList
+            label={s.listLabel}
+            idBase="expense-day"
+            days={days}
+            dayKey={(day) => day.date}
+            head={(day) => <DayHead day={day} currency={ctx.currency} today={today} />}
+            rowKey={(row) => row.id}
+            row={(row) =>
+              isPayment(row) ? (
+                <PaymentListRow row={row} today={today} open={row.id === openId} />
+              ) : (
+                <ExpenseListRow row={row} today={today} open={row.id === openId} />
+              )
+            }
+            openKey={openId}
+            // A search skips days on purpose, so the gap marker would only add noise.
+            gaps={query.trim() === ''}
+            more={
+              filtered.length > limit
+                ? { text: s.showMore(limit, filtered.length), onMore: more, ref }
+                : null
+            }
+          />
         </>
       )}
     </section>
@@ -168,41 +169,15 @@ function totalText(total: number, rows: readonly ListEntry[], currency: string):
   return rows.some((r) => !isPayment(r) && r.estimate) ? t.expenses.list.rowApprox(text) : text;
 }
 
-/** One day: the gap marker, the purple day head with its total, then the rows. */
-function DayBlock({
-  day,
-  currency,
-  today,
-  gap,
-}: {
-  day: ListDay;
-  currency: string;
-  today: string;
-  gap: boolean;
-}) {
-  const openId = openRowId(useLocation().pathname);
-  const id = `expense-day-${day.date}`;
+/** A day head: the day, and its expense total (none on a day of payments only). */
+function DayHead({ day, currency, today }: { day: ListDay; currency: string; today: string }) {
   return (
-    <div className="expense-day">
-      {gap ? <DayGap /> : null}
-      <h2 className="text-meta text-caps day-head day-head--sticky" id={id}>
-        <span>{formatDayHeading(day.date, today)}</span>
-        {day.hasExpense ? (
-          <span className="day-head__total">{totalText(day.total, day.all, currency)}</span>
-        ) : null}
-      </h2>
-      <ul className="expense-list" aria-labelledby={id}>
-        {day.rows.map((row) => (
-          <li key={row.id} ref={row.id === openId ? bringIntoView : undefined}>
-            {isPayment(row) ? (
-              <PaymentListRow row={row} today={today} open={row.id === openId} />
-            ) : (
-              <ExpenseListRow row={row} today={today} open={row.id === openId} />
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <span>{formatDayHeading(day.date, today)}</span>
+      {day.hasExpense ? (
+        <span className="day-head__total">{totalText(day.total, day.all, currency)}</span>
+      ) : null}
+    </>
   );
 }
 

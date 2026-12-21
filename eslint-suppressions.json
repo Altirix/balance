@@ -204,7 +204,7 @@
       "count": 1
     }
   },
-  "apps/web/src/features/expenses/list.ts": {
+  "apps/web/src/features/day-list/list-model.ts": {
     "no-restricted-imports": {
       "count": 3
     }

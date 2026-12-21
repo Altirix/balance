@@ -1,0 +1,24 @@
+/* A dated list, newest first (components/DayList.tsx: Expenses, Activity): days with sticky
+   heads, rules between the rows of a day, no box. */
+.day-list__day {
+  min-width: 0;
+}
+
+.day-list__rows {
+  display: grid;
+  padding: 0 0 var(--space-4);
+}
+
+.day-list__rows > li {
+  /* A row scrolled into view (the row open beside the list) stops clear of the header and of
+     the day head stuck under it (its top room, its line and its fade, components.css). */
+  scroll-margin: calc(
+      var(--size-header-space) + env(safe-area-inset-top) + var(--space-6) + 2 * var(--space-4)
+    )
+    0 var(--space-6);
+}
+
+/* As wide as the text: the rows reach 8px past it on both sides (reach-row.css). */
+.day-list__rows > li + li {
+  border-top: 1px solid var(--color-border);
+}

@@ -55,7 +55,7 @@ describe('activity feed renders', () => {
     await showFeed();
     rowRenders.mockClear();
 
-    await userEvent.click(screen.getByRole('button', { name: a.loadMoreLabel(50, 61) }));
+    await userEvent.click(screen.getByRole('button', { name: a.showMore(50, 61) }));
 
     const list = await screen.findByRole('list', { name: a.listLabel });
     expect(activityRows(list)).toHaveLength(61);

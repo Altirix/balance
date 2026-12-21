@@ -688,14 +688,18 @@
       "id": "day-list",
       "name": "Day head and day gap",
       "board": "PartDayList",
-      "what": "Dated lists (Expenses, Activity): the day in accent mono caps, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.",
+      "what": "Dated lists (Expenses, Activity), one DayList with each screen's rows: the day in accent mono caps, rules between the rows of a day, \"Show more\" under the list, and a dashed ··· gap between days that are not next to each other. `day-head--sticky` keeps the head under the header pill as the list scrolls (Expenses, Activity); its band covers the rows' reach and, while stuck, the rows fade in from under it.",
       "components": [
+        {
+          "name": "DayList",
+          "file": "apps/web/src/components/DayList.tsx"
+        },
         {
           "name": "DayGap",
           "file": "apps/web/src/components/DayGap.tsx"
         }
       ],
-      "css": ["day-head", "day-gap"],
+      "css": ["day-head", "day-gap", "day-list__rows"],
       "measure": [
         {
           "label": "Day head",

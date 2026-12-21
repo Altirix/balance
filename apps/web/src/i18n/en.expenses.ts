@@ -144,6 +144,7 @@ export const expenses = {
       other: 'Payment',
     },
     showMore: (shown: number, total: number) => `Show more expenses (${shown} of ${total})`,
+    listLabel: 'Expenses and payments, newest first',
   },
   form: {
     titleAdd: 'New expense',

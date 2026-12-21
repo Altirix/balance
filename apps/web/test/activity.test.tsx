@@ -421,7 +421,7 @@ describe('activity feed', () => {
       ['Old bill', 'Sun 30 Nov'],
     ] as const) {
       const entry = entryOf(list, `You added ${title}`);
-      const group = entry.closest('.activity-day') as HTMLElement;
+      const group = entry.closest('.day-list__day') as HTMLElement;
       expect(within(group).getByRole('heading', { name: day })).toBeInTheDocument();
     }
     expect(when('Today bill').tagName).toBe('TIME');
@@ -763,7 +763,7 @@ describe('robustness and paging', () => {
     expect(entryTexts(list)).toHaveLength(50);
     expect(entryTexts(list)[0]).toHaveTextContent('You added Bill 199');
     expect(within(list).queryByText('You added Bill 149')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: a.loadMoreLabel(50, 201) }));
+    await userEvent.click(screen.getByRole('button', { name: a.showMore(50, 201) }));
     list = await feed();
     expect(entryTexts(list)).toHaveLength(100);
     await waitFor(() => expect(entryOf(list, 'You added Bill 100')).toBeInTheDocument());
@@ -784,8 +784,8 @@ describe('robustness and paging', () => {
     await log.save();
     renderAt('/activity');
     expect(entryTexts(await feed())).toHaveLength(50);
-    watch.scrollNear(screen.getByRole('button', { name: a.loadMoreLabel(50, 61) }));
+    watch.scrollNear(screen.getByRole('button', { name: a.showMore(50, 61) }));
     expect(entryTexts(await feed())).toHaveLength(61);
-    expect(screen.queryByRole('button', { name: a.loadMoreLabel(50, 61) })).toBeNull();
+    expect(screen.queryByRole('button', { name: a.showMore(50, 61) })).toBeNull();
   }, 30_000);
 });

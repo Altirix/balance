@@ -130,7 +130,7 @@ export const ActivityRow = memo(function ActivityRow({
   const subjectLinks = parts.some((p) => p.subject === true) && link !== null;
   const ownDevice = entry.deviceId !== null && entry.deviceId === ownDeviceId;
   return (
-    <li className="reach-row activity-row" aria-current={pickedMark(pick)}>
+    <div className="reach-row activity-row" aria-current={pickedMark(pick)}>
       {canOpen ? (
         // Covers the row, under the name link and the buttons: a tap anywhere opens the panel.
         <button
@@ -184,7 +184,7 @@ export const ActivityRow = memo(function ActivityRow({
         onRowUndo={rowUndo ? onUndo : undefined}
         chevron={open && pick === undefined}
       />
-    </li>
+    </div>
   );
 });
 

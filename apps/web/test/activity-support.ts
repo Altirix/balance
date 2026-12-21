@@ -10,7 +10,11 @@ function sentenceOf(li: HTMLElement): string {
 export function activityRows(list: HTMLElement): HTMLElement[] {
   return within(list)
     .getAllByRole('listitem')
-    .filter((li) => li.classList.contains('activity-row'));
+    .map((li) => li.firstElementChild)
+    .filter(
+      (row): row is HTMLElement =>
+        row instanceof HTMLElement && row.classList.contains('activity-row'),
+    );
 }
 
 /** The row whose sentence is exactly `sentence`. Throws when there is none. */
