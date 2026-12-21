@@ -58,5 +58,3 @@ export const attachmentObjects = pgTable(
     ),
   ],
 );
-
-export type AttachmentObjectRow = typeof attachmentObjects.$inferSelect;

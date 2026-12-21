@@ -545,7 +545,7 @@ export function toggleIncluded(draft: SplitDraft, memberId: string, order: reado
 }
 
 /** Another member picked in a person's own row takes their place and their typed share. */
-export function replaceIncluded(
+function replaceIncluded(
   draft: SplitDraft,
   oldId: string,
   newId: string,

@@ -1,11 +1,9 @@
 import { createHash } from 'node:crypto';
 import { and, asc, between, eq } from 'drizzle-orm';
 import { RATES_MAX_AGE_SECONDS, type RatesQuery, type RatesResponse } from '@balance/schema';
+import { RATES_BASE } from '../db/rate-table';
 import { FX_BLEND_SOURCE, fxRates } from '../db/schema/fx-rates';
 import type { Api, ApiContext } from '../http/route';
-
-/** The only provider quotes EUR; another base (O5) needs a `base` query parameter. */
-export const RATES_BASE = 'EUR';
 
 const DEFAULT_RATES_SOURCE = 'frankfurter';
 

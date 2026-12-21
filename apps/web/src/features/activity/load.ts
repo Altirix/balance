@@ -4,7 +4,7 @@ import { readDeviceId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb } from '../../db/store';
 import { dateInZone } from '../../group/events';
-import { loadEvents, loadOutbox, memberTones } from '../../group/local';
+import { loadConfirmedState, loadEvents, loadOutbox, memberTones } from '../../group/local';
 import { readSession, useGroupSession } from '../../group/session';
 import { t } from '../../i18n';
 import { buildActivity } from './build';
@@ -28,7 +28,9 @@ export async function loadActivity(
   meId?: string,
 ): Promise<ActivityModel> {
   const [events, outbox] = await Promise.all([loadEvents(groupId, db), loadOutbox(groupId, db)]);
-  return buildActivity({ groupId, events, outbox, meId });
+  // The state the other screens already folded. A log it can't fold is left to the feed.
+  const confirmed = await loadConfirmedState(groupId, db).catch(() => undefined);
+  return buildActivity({ groupId, events, outbox, meId, confirmed });
 }
 
 /** This device's id, so Activity can mark the changes made here; null until it has one. */

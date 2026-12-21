@@ -97,14 +97,6 @@ function isResolved(session: CompareSession, id: string): boolean {
   return id in session.choices.rows || session.settled.includes(id);
 }
 
-export function unresolvedIds(session: CompareSession): string[] {
-  const ids = session.result.rows
-    .filter((r) => r.kind !== 'equal' && !isResolved(session, r.id))
-    .map((r) => r.id);
-  if (session.result.totals.differs && !session.settled.includes(TOTALS_ID)) ids.push(TOTALS_ID);
-  return ids;
-}
-
 export function mergedDraft(session: CompareSession, choices = session.choices): ScanDraft | null {
   try {
     return mergeScanDrafts(session.device.draft, session.server.draft, choices, session.result);
@@ -143,12 +135,6 @@ export function attachRows(state: ReviewState, session: CompareSession): ReviewS
     return { ...line, rowId: row.id, ...(position === null ? {} : { position }) };
   });
   return { ...state, lines };
-}
-
-/** True when the line of a row differs from the reading the row shows now (a hand edit). */
-export function lineEdited(session: CompareSession, state: ReviewState, rowId: string): boolean {
-  const line = state.lines.find((l) => l.rowId === rowId);
-  return line !== undefined && differsFromRow(session, line, state.currency);
 }
 
 function differsFromRow(session: CompareSession, line: ReviewLine, currency: string): boolean {
@@ -225,49 +211,6 @@ export function reviewFromSession(
   };
 }
 
-export function applyRow(state: ReviewState, session: CompareSession, rowId: string): ReviewState {
-  const row = session.result.rows.find((r) => r.id === rowId);
-  if (row === undefined) return state;
-  const item = chosenItem(row, choiceOf(session.choices, rowId));
-  const at = state.lines.findIndex((l) => l.rowId === rowId);
-  if (item === null) {
-    return at < 0 ? state : { ...state, lines: state.lines.filter((_, i) => i !== at) };
-  }
-  const fields = scanLineFields(item, state.currency);
-  const position = rowPosition(session, row);
-  if (at >= 0) {
-    const lines = state.lines.map((l, i) =>
-      i === at
-        ? {
-            ...l,
-            ...fields,
-            warnings: [],
-            ...(l.position === undefined && position !== null ? { position } : {}),
-          }
-        : l,
-    );
-    return { ...state, lines };
-  }
-  // A line that came back goes after the nearest line above it that is on the screen.
-  let insertAt = 0;
-  for (const r of session.result.rows) {
-    if (r.id === rowId) break;
-    const found = state.lines.findIndex((l) => l.rowId === r.id);
-    if (found >= 0) insertAt = found + 1;
-  }
-  const line: ReviewLine = {
-    key: `l${state.nextKey}`,
-    kind: 'item',
-    ...fields,
-    warnings: [],
-    rowId,
-    ...(position === null ? {} : { position }),
-  };
-  const lines = [...state.lines];
-  lines.splice(insertAt, 0, line);
-  return { ...state, lines, nextKey: state.nextKey + 1 };
-}
-
 export function applyTotals(state: ReviewState, session: CompareSession): ReviewState {
   const reading = sideReading(session, session.choices.totals);
   const fresh = reviewFromScan(reading.draft, reading.warnings, state);
@@ -286,11 +229,7 @@ export function applyTotals(state: ReviewState, session: CompareSession): Review
   };
 }
 
-export function chooseRow(
-  session: CompareSession,
-  rowId: string,
-  choice: RowChoice,
-): CompareSession {
+function chooseRow(session: CompareSession, rowId: string, choice: RowChoice): CompareSession {
   return {
     ...session,
     choices: { ...session.choices, rows: { ...session.choices.rows, [rowId]: choice } },
@@ -334,61 +273,20 @@ export function syncAfterEdit(
   return next;
 }
 
-interface MarkInfo {
-  row: CompareRow;
+export interface TotalsDiffer {
   resolved: boolean;
-  /** True when the member chose a side or dropped the line (not just a default or a hand edit). */
-  explicit: boolean;
-  present: boolean;
-  choice: RowChoice;
-}
-
-export interface ReviewMarks {
-  marks: ReadonlyMap<string, MarkInfo>;
-  /** Marks of rows that have no line on the screen, by the key of the line above ('' for none). */
-  ghosts: Readonly<Record<string, readonly MarkInfo[]>>;
-  unresolved: readonly string[];
-  unresolvedLines: number;
-  totals: {
-    differs: boolean;
-    resolved: boolean;
-    fields: readonly CompareTotalsField[];
-    side: CompareSide;
-  };
+  fields: readonly CompareTotalsField[];
   device: ScanDraft;
   server: ScanDraft;
 }
 
-export function reviewMarks(session: CompareSession, state: ReviewState): ReviewMarks {
-  const marks = new Map<string, MarkInfo>();
-  const ghosts: Record<string, MarkInfo[]> = {};
-  let anchor = '';
-  for (const row of session.result.rows) {
-    const line = state.lines.find((l) => l.rowId === row.id);
-    if (line !== undefined) anchor = line.key;
-    if (row.kind === 'equal') continue;
-    const info: MarkInfo = {
-      row,
-      resolved: isResolved(session, row.id),
-      explicit: row.id in session.choices.rows,
-      present: line !== undefined,
-      choice: choiceOf(session.choices, row.id),
-    };
-    marks.set(row.id, info);
-    if (line === undefined) (ghosts[anchor] ??= []).push(info);
-  }
-  const unresolved = unresolvedIds(session);
+/** Where the two readings disagree on the totals, or null when they agree. */
+export function totalsDiffer(session: CompareSession): TotalsDiffer | null {
+  const { totals } = session.result;
+  if (!totals.differs) return null;
   return {
-    marks,
-    ghosts,
-    unresolved,
-    unresolvedLines: unresolved.filter((id) => id !== TOTALS_ID).length,
-    totals: {
-      differs: session.result.totals.differs,
-      resolved: session.settled.includes(TOTALS_ID),
-      fields: session.result.totals.fields,
-      side: session.choices.totals,
-    },
+    resolved: session.settled.includes(TOTALS_ID),
+    fields: totals.fields,
     device: session.device.draft,
     server: session.server.draft,
   };

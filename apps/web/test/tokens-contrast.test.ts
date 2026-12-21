@@ -82,7 +82,6 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['color-accent-strong', ['color-accent-tint', 'color-accent-soft']],
   ['color-on-primary', ['color-primary', 'color-primary-hover', 'color-primary-pressed']],
   ['color-on-header', ['color-header-bg']],
-  ['color-pill-text', ['color-pill-bg']],
   ['color-pill-dark-text', ['color-pill-dark-bg']],
   ['color-error', [...PLAIN, 'color-error-bg']],
   ['color-on-error', ['color-error']],

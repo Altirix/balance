@@ -71,8 +71,6 @@ export interface FieldChange {
 /** What a rollback will do, for the confirm step (05 User flows j). */
 export interface RollbackPreview {
   readonly entityType: RollbackEntityType;
-  readonly entityId: string;
-  readonly targetEventId: string;
   readonly targetVersion: number;
   readonly before: EntityRecord;
   /** The record as the projection will hold it. */
@@ -259,8 +257,6 @@ export function planRollback(
     event,
     preview: {
       entityType: type,
-      entityId: target.entity_id,
-      targetEventId: target.id,
       targetVersion: revision.record.version,
       before: record,
       after,

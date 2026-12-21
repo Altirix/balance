@@ -3,21 +3,19 @@ import type { CompareSide } from '@balance/receipt-reader';
 import { t } from '../../i18n';
 import { Panel } from '../../components/Panel';
 import { CheckMark } from '../../components/CheckMark';
-import type { ReviewMarks } from '../../features/scan/compare';
+import type { TotalsDiffer } from '../../features/scan/compare';
 import { TotalsTable } from './CompareParts';
 
 interface TotalsMarkProps {
-  marks: ReviewMarks;
+  totals: TotalsDiffer;
   onPick: (side: CompareSide) => void;
   onSettle: () => void;
 }
 
 /** Where the readers disagree on the totals: a mark that opens both readings. */
-export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
+export function TotalsMark({ totals, onPick, onSettle }: TotalsMarkProps) {
   const r = t.scan.compare.review;
   const [open, setOpen] = useState(false);
-  const { totals } = marks;
-  if (!totals.differs) return null;
   const text = totals.resolved ? r.checked : r.totalsMark;
   const panelId = 'scan-mark-totals-panel';
   return (
@@ -49,7 +47,7 @@ export function TotalsMark({ marks, onPick, onSettle }: TotalsMarkProps) {
           role="group"
           aria-label={r.markName(text, t.common.totalsAndTaxTable)}
         >
-          <TotalsTable device={marks.device} server={marks.server} fields={totals.fields} />
+          <TotalsTable device={totals.device} server={totals.server} fields={totals.fields} />
           <div className="button-row">
             <button type="button" className="button button--secondary" onClick={() => onPick('a')}>
               {r.totalsDevice}

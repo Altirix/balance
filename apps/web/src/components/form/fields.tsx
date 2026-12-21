@@ -28,7 +28,7 @@ interface MoneyFieldProps {
 
 /**
  * Money input (docs/05 "Money input"): decimal keypad, accepts "." and ",", cleans pasted
- * symbols, always shows the currency code. Parsing happens in the screen with core `parseMoney`.
+ * symbols, always shows the currency code. Parsing happens in the screen with core `parseAmountText`.
  */
 export function MoneyField(props: MoneyFieldProps) {
   const auto = useId();

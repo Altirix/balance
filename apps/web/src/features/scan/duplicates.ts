@@ -10,11 +10,7 @@ import type { ReviewState } from './review';
 export interface DuplicateGroup {
   /** The key of the first copied line. */
   readonly id: string;
-  readonly firstKeys: readonly string[];
   readonly copyKeys: readonly string[];
-  /** 1-based, for the message. */
-  readonly firstAt: number;
-  readonly copyAt: number;
 }
 
 function duplicateGroups(state: ReviewState): DuplicateGroup[] {
@@ -25,15 +21,8 @@ function duplicateGroups(state: ReviewState): DuplicateGroup[] {
     return { name: line.name, amount: line.kind === 'discount' ? -price.amount : price.amount };
   });
   return findRepeatedRuns(lines).map((run) => {
-    const keys = (from: number) => state.lines.slice(from, from + run.length).map((l) => l.key);
-    const copyKeys = keys(run.copy);
-    return {
-      id: copyKeys[0] ?? String(run.copy),
-      firstKeys: keys(run.first),
-      copyKeys,
-      firstAt: run.first + 1,
-      copyAt: run.copy + 1,
-    };
+    const copyKeys = state.lines.slice(run.copy, run.copy + run.length).map((l) => l.key);
+    return { id: copyKeys[0] ?? String(run.copy), copyKeys };
   });
 }
 

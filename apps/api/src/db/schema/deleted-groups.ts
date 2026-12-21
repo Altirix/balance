@@ -18,5 +18,3 @@ export const deletedGroups = pgTable(
     check('deleted_groups_token_hash_len', sql`octet_length(${t.tokenHash}) = 32`),
   ],
 );
-
-export type DeletedGroupRow = typeof deletedGroups.$inferSelect;

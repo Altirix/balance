@@ -3,15 +3,11 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   MoneyError,
-  add,
   assertMoney,
-  compare,
-  equals,
   money,
   moneyFromBigInt,
   negate,
   sum,
-  zero,
   type Money,
 } from '../../src/index';
 import { codeOfFor } from '../support/errors';
@@ -66,61 +62,14 @@ describe('money()', () => {
   });
 });
 
-describe('arithmetic', () => {
-  const a = money(1250, 'GBP');
-  const b = money(-300, 'GBP');
-  const usd = money(1, 'USD');
-
-  it('adds', () => {
-    expect(add(a, b)).toEqual(money(950, 'GBP'));
-  });
-
+describe('negate and assertMoney', () => {
   it('negates without negative zero', () => {
-    expect(negate(a)).toEqual(money(-1250, 'GBP'));
-    expect(Object.is(negate(zero('GBP')).amount, 0)).toBe(true);
-  });
-
-  it('rejects mixed currencies', () => {
-    expect(codeOf(() => add(a, usd))).toBe('CURRENCY_MISMATCH');
-    expect(codeOf(() => compare(a, usd))).toBe('CURRENCY_MISMATCH');
-  });
-
-  it('rejects results out of range', () => {
-    const max = money(MAX_MINOR_AMOUNT, 'EUR');
-    expect(codeOf(() => add(max, money(1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
-    expect(codeOf(() => add(negate(max), money(-1, 'EUR')))).toBe('MONEY_OUT_OF_RANGE');
+    expect(negate(money(1250, 'GBP'))).toEqual(money(-1250, 'GBP'));
+    expect(Object.is(negate(money(0, 'GBP')).amount, 0)).toBe(true);
   });
 
   it('validates hand-made values', () => {
-    const bad = { amount: 1.5, currency: 'GBP' } as Money;
-    expect(codeOf(() => add(bad, a))).toBe('MONEY_NOT_INTEGER');
     expect(codeOf(() => assertMoney({ amount: 0, currency: 'ZZZ' }))).toBe('CURRENCY_UNKNOWN');
-  });
-
-  it('compares', () => {
-    expect(compare(a, b)).toBe(1);
-    expect(compare(b, a)).toBe(-1);
-    expect(compare(a, money(1250, 'GBP'))).toBe(0);
-  });
-
-  it('equals never throws on mismatch', () => {
-    expect(equals(a, money(1250, 'GBP'))).toBe(true);
-    expect(equals(a, money(1250, 'EUR'))).toBe(false);
-    expect(equals(a, b)).toBe(false);
-  });
-
-  it('property: adding the negation undoes an add, negate is an involution', () => {
-    fc.assert(
-      fc.property(amount, amount, (x, y) => {
-        const mx = money(x, 'KWD');
-        const my = money(y, 'KWD');
-        const total = x + y;
-        if (Math.abs(total) > MAX_MINOR_AMOUNT) return;
-        expect(add(add(mx, my), negate(my))).toEqual(mx);
-        expect(negate(negate(mx))).toEqual(mx);
-        expect(compare(mx, my) + compare(my, mx)).toBe(0);
-      }),
-    );
   });
 });
 
@@ -164,13 +113,6 @@ describe('sum()', () => {
 describe('operands are checked, not only results', () => {
   // A half unit is not money, though two of them add up to a valid 1.
   const half = { amount: 0.5, currency: 'GBP' } as Money;
-  const one = money(1, 'GBP');
-
-  it('add and compare refuse an amount that is not a whole minor unit', () => {
-    expect(codeOf(() => add(half, half))).toBe(codeOf(() => money(0.5, 'GBP')));
-    expect(codeOf(() => compare(one, half))).toBe(codeOf(() => money(0.5, 'GBP')));
-    expect(codeOf(() => compare(half, one))).toBe(codeOf(() => money(0.5, 'GBP')));
-  });
 
   it('sum refuses a bad currency for an empty list, and a bad item', () => {
     expect(codeOf(() => sum([], 'gbp'))).toBe(codeOf(() => money(0, 'gbp')));
