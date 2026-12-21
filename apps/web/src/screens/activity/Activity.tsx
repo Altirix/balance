@@ -57,7 +57,7 @@ export function Activity() {
   // open dialog or a page more.
   const rowsOf = useOwned(() => ({ avatarOf: model && avatarFor(model.state) }), model).avatarOf;
   return (
-    <section aria-labelledby="screen-title" className="activity" aria-busy={list.busy}>
+    <section aria-labelledby="screen-title" aria-busy={list.busy}>
       <PageHeader title={t.common.activity} tabBack />
       {model === undefined || ctx === undefined ? null : (
         <SearchPanel
