@@ -774,7 +774,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `AmountHero`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses (2), screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 7 files: screens/activity, screens/balances (2), screens/expenses (2), screens/landing, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -786,7 +786,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 ### `Money`
 
-[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 5 files: screens/activity, screens/balances (2), screens/expenses, screens/summary.
+[components/AmountHero.tsx](../../apps/web/src/components/AmountHero.tsx). 6 files: screens/activity, screens/balances (2), screens/expenses, screens/landing, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |

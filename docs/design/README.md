@@ -49,7 +49,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 
 ## Screens
 
-- [Landing](#landing) (5)
+- [Landing](#landing) (7)
 - [Balances](#balances) (7)
 - [Add](#add) (16)
 - [Scan](#scan) (16)
@@ -138,6 +138,26 @@ Route `/` · returning, a group without a picked name
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningNoName.png" width="320" alt="Board LandingReturningNoName"></td><td><img src="app/light/mobile/landing-returning-noname.webp" width="320" alt="App, landing-returning-noname, light"></td><td>0.6%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningNoNameDark.png" width="320" alt="Board LandingReturningNoNameDark"></td><td><img src="app/dark/mobile/landing-returning-noname.webp" width="320" alt="App, landing-returning-noname, dark"></td><td>0.6%</td></tr>
+</table>
+
+### landing-returning-total
+
+Route `/` · returning, several groups: one total over all of them
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningTotal.png" width="320" alt="Board LandingReturningTotal"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningTotalDark.png" width="320" alt="Board LandingReturningTotalDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### landing-returning-total-desktop
+
+Route `/` · returning, several groups, on a wide window
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/LandingDesktopReturningTotal.png" width="320" alt="Board LandingDesktopReturningTotal"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/LandingDesktopReturningTotalDark.png" width="320" alt="Board LandingDesktopReturningTotalDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Balances
