@@ -4519,7 +4519,7 @@
    "title": "Expenses, one upcoming",
    "w": 390,
    "x": 0,
-   "y": 16220
+   "y": 17520
   },
   "ExpensesUpcomingDark.dc.html": {
    "h": 900,
@@ -4528,7 +4528,7 @@
    "title": "Expenses, one upcoming, dark",
    "w": 390,
    "x": 470,
-   "y": 16220
+   "y": 17520
   },
   "ExpenseDetailUpcoming.dc.html": {
    "h": 900,
@@ -4537,7 +4537,7 @@
    "title": "Expense details, upcoming",
    "w": 390,
    "x": 0,
-   "y": 7480
+   "y": 8880
   },
   "ExpenseDetailUpcomingDark.dc.html": {
    "h": 900,
@@ -4546,7 +4546,7 @@
    "title": "Expense details, upcoming, dark",
    "w": 390,
    "x": 470,
-   "y": 7480
+   "y": 8880
   },
   "RecurringEditorDaily.dc.html": {
    "h": 900,
@@ -4565,7 +4565,61 @@
    "w": 390,
    "x": 470,
    "y": 5703
-   },
+  },
+  "ExpenseDetailComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with comments",
+   "w": 390,
+   "x": 0,
+   "y": 7580
+  },
+  "ExpenseDetailCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense with comments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7580
+  },
+  "ExpensesComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a comment count on a row",
+   "w": 390,
+   "x": 0,
+   "y": 16320
+  },
+  "ExpensesCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, a comment count on a row, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16320
+  },
+  "ActivityComments.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, comments",
+   "w": 390,
+   "x": 0,
+   "y": 7700
+  },
+  "ActivityCommentsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "activity",
+   "title": "Activity, comments, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7700
+  },
   "AddExpenseSum.dc.html": {
    "page": "add",
    "x": 2820,
@@ -6742,6 +6796,12 @@
   "DesktopMoreLeaveDark.dc.html",
   "DesktopMoreDelete.dc.html",
   "DesktopMoreDeleteDark.dc.html",
+  "ExpenseDetailComments.dc.html",
+  "ExpenseDetailCommentsDark.dc.html",
+  "ExpensesComments.dc.html",
+  "ExpensesCommentsDark.dc.html",
+  "ActivityComments.dc.html",
+  "ActivityCommentsDark.dc.html",
   "AddExpenseSum.dc.html",
   "AddExpenseSumDark.dc.html"
  ],

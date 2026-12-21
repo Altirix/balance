@@ -29,6 +29,11 @@
       "paidBy": "Ben"
     }
   ],
+  "comments": {
+    "$comment": "What the two phones of a group of its own say about Groceries, in this order (boards ExpenseDetailComments, ExpensesComments, ActivityComments).",
+    "Ben": "The wine was only for Chloe and me. Should I change the split?",
+    "Ana": "Yes please, I had none of it."
+  },
   "laterMembers": [
     {
       "name": "Dan",

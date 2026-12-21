@@ -259,4 +259,19 @@ export const expenses = {
     sheetUndo: 'You can undo this from Activity.',
     deleteFailed: 'The expense was not deleted. Try again.',
   },
+  /** Comments on an expense, on its detail and as a count on its row. */
+  comments: {
+    title: 'Comments',
+    add: 'Add a comment',
+    send: 'Send',
+    failed: 'The comment was not saved. Try again.',
+    count: (n: number) => (n === 1 ? '1 comment' : `${n} comments`),
+    /** Before the text of my own comment, which shows no name (screen readers). */
+    mine: 'You:',
+    delete: (text: string) => `Delete your comment: ${text}`,
+    confirmTitle: 'Delete this comment?',
+    confirmBody: 'It goes for everyone in the group. You cannot undo this.',
+    confirmClose: 'Close, keep the comment',
+    deleteFailed: 'The comment was not deleted. Try again.',
+  },
 } as const;

@@ -1,0 +1,44 @@
+/* The comments of an expense (board ExpenseDetailComments): bubbles, then the line to add one. */
+.comments__add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-6);
+  padding-inline: var(--space-2);
+}
+
+.comments__field {
+  min-height: var(--size-field);
+  padding: var(--space-2) 0;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.comments__field::placeholder {
+  color: var(--color-text-muted);
+}
+
+.comments__add .notice {
+  grid-column: 1 / -1;
+}
+
+.icon-button.comments__delete {
+  color: var(--color-text-muted);
+}
+
+.comments__delete .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Nothing to send yet. */
+.comments__add .icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The foot gives way while a comment is typed, as in a form (form-actions.css). */
+.expense-detail:has(.comments__field:focus) .form-actions {
+  position: static;
+}

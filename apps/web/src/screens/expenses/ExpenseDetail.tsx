@@ -20,6 +20,7 @@ import { formatShortDate, joinNames } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { ReceiptSummary } from '../receipt-assign/ReceiptSummary';
+import { Comments } from './Comments';
 import { DeleteAction } from './DeleteAction';
 import { RESTORE_LIST } from './ExpensesList';
 import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
@@ -28,7 +29,7 @@ import '../../styles/card.css';
 
 /**
  * Expense detail (board ExpenseDetail): the edit pencil, the title and the big amount, a card of
- * fields, the payers and shares, the linked refunds (D39), the receipt, the photos, and Refund and
+ * fields, the payers and shares, the linked refunds (D39), the receipt, the photos, the comments, and Refund and
  * Delete at the foot. A delete takes the live refunds with it, in the same step.
  */
 export function ExpenseDetail() {
@@ -136,6 +137,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         ownerType="expense"
         ownerId={record.id}
       />
+      <Comments g={ctx} expenseId={record.id} />
 
       {/* Refund and Delete in the foot; Delete opens the sheet of Edit expense (EditExpenseDelete). */}
       <div className="form-actions form-actions--end" role="group" aria-label={d.actions}>

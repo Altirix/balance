@@ -25,6 +25,7 @@ export const CREATE_EVENT_TYPES: ReadonlySet<EventType> = new Set<EventType>([
   'recurring.created',
   'category.created',
   'attachment.added',
+  'comment.added',
   'import.committed',
 ]);
 
@@ -160,7 +161,8 @@ function retireEntity(state: ProjectionState, ref: EntityRef, event: AppliedEven
     case 'category':
       return retire(state, 'category', ref.id, event, () => ({ archived: true }));
     case 'attachment':
-      return retire(state, 'attachment', ref.id, event, () => ({ removed: true }));
+    case 'comment':
+      return retire(state, ref.type, ref.id, event, () => ({ removed: true }));
     case 'expense':
     case 'settlement':
     case 'preset':

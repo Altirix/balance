@@ -2,6 +2,7 @@ import type {
   AttachmentAddedPayload,
   BudgetSetPayload,
   CategoryCreatedPayload,
+  CommentAddedPayload,
   EntityType,
   EventBody,
   EventType,
@@ -114,6 +115,12 @@ export interface AttachmentRecord extends RecordMeta {
   readonly removed: boolean;
 }
 
+/** Comment on an expense. `removed` is the tombstone, for good (I30). */
+export interface CommentRecord extends RecordMeta {
+  readonly data: CommentAddedPayload;
+  readonly removed: boolean;
+}
+
 /** Reference to one entity. */
 export interface EntityRef {
   readonly type: EntityType;
@@ -146,6 +153,7 @@ export interface RecordByType {
   readonly attachment: AttachmentRecord;
   readonly batch: BatchRecord;
   readonly budget: BudgetRecord;
+  readonly comment: CommentRecord;
 }
 
 /** Any entity record. */
@@ -190,6 +198,7 @@ export interface ProjectionState {
   readonly attachments: RecordMap<AttachmentRecord>;
   readonly batches: RecordMap<BatchRecord>;
   readonly budgets: RecordMap<BudgetRecord>;
+  readonly comments: RecordMap<CommentRecord>;
   /** Every version of every entity, oldest first. */
   readonly history: Readonly<Record<string, readonly Revision[]>>;
   /** Batch events that wait for `import.committed`. The projection ignores them until then. */
@@ -219,6 +228,7 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     attachments: {},
     batches: {},
     budgets: {},
+    comments: {},
     history: {},
     stagedBatches: {},
     conflicts: [],

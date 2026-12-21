@@ -215,6 +215,9 @@ function backupBatch(p: Planning): ClientEvent[] {
     payload: (r: R) => unknown = (r) => map(r.data),
   ) => records.map((r) => p.event(type, toHere(r.id), `${type}.created`, payload(r), 0, true));
   const expenses = live(p, backup.expenses);
+  const comments = Object.values(backup.comments).filter(
+    (c) => !c.removed && backup.expenses[c.data.expense_id]?.deleted === false,
+  );
   const newMembers = Object.values(backup.members).filter((m) => !p.matched.has(m.id));
   const categories = Object.values(backup.categories).filter((c) => !isSeedCategory(c.id));
   return [
@@ -234,6 +237,9 @@ function backupBatch(p: Planning): ClientEvent[] {
       (e) => refit(map(e.data), base),
     ),
     ...creates('settlement', live(p, backup.settlements)),
+    ...inLogOrder(comments, p.order).map((c) =>
+      p.event('comment', toHere(c.id), 'comment.added', map(c.data), 0, true),
+    ),
   ];
 }
 
