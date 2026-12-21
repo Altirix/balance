@@ -1,6 +1,7 @@
 import {
   NON_ROLLBACK_ENTITY_TYPES,
   EventId,
+  MAX_YEAR,
   type EntityRolledBackPayload,
   type EntityType,
   type RollbackEntityType,
@@ -102,6 +103,9 @@ function isRollbackType(type: EntityType): type is RollbackEntityType {
   return !NON_ROLLBACK.has(type);
 }
 
+/** With no `today` given, no expense is upcoming. */
+const LAST_DAY = `${MAX_YEAR}-12-31`;
+
 /** Equality of plain JSON values. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -170,7 +174,7 @@ function balanceEffect(
   before: ProjectionState,
   after: ProjectionState,
   id: string,
-  today: string | undefined,
+  today: string,
 ): Balances {
   const totals = new Map<string, bigint>();
   const add = (member: string, amount: number, sign: bigint) =>
@@ -180,8 +184,7 @@ function balanceEffect(
     [before, -1n],
   ] as const) {
     const expense = ownEntry(state.expenses, id);
-    const waits = expense !== undefined && today !== undefined && isUpcoming(state, expense, today);
-    if (expense !== undefined && !expense.deleted && !waits) {
+    if (expense !== undefined && !expense.deleted && !isUpcoming(state, expense, today)) {
       for (const p of expense.data.payers) add(p.member_id, p.base_amount, sign);
       for (const s of expense.data.shares) add(s.member_id, s.base_amount, -sign);
     }
@@ -274,7 +277,7 @@ export function planRollback(
       before: record,
       after,
       changes: fieldChanges(record, after),
-      balanceEffect: balanceEffect(state, draft, target.entity_id, options.today),
+      balanceEffect: balanceEffect(state, draft, target.entity_id, options.today ?? LAST_DAY),
     },
   };
 }

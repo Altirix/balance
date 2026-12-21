@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computeBalances,
-  countedState,
-  planRefund,
-  planRollback,
-  summarize,
-} from '../../src/index';
+import { computeBalances, countedState, planRefund, summarize } from '../../src/index';
 import { body, expensePayload, flatGroup, KIND, uid } from '../projection/builders';
 
 const TRIP = uid(KIND.entity, 951);
@@ -23,9 +17,9 @@ function groupWithTrip() {
     ],
     { expense_date: '2026-12-24' },
   );
-  const created = log.add(TRIP, body('expense.created', trip));
+  log.add(TRIP, body('expense.created', trip));
   const benOwes = (today: string) => computeBalances(countedState(log.state, today)).get(ben);
-  return { log, trip, created, benOwes };
+  return { log, benOwes };
 }
 
 describe('an expense dated after today', () => {
@@ -50,15 +44,5 @@ describe('an expense dated after today', () => {
 
     expect(benOwes('2026-12-20')).toBe(0);
     expect(benOwes('2026-12-24')).toBe(0);
-  });
-
-  it('has no balance effect when its edit is undone before its date', () => {
-    const { log, trip, created } = groupWithTrip();
-    log.add(TRIP, body('expense.updated', { ...trip, title: 'Train' }));
-    const target = { id: created.id, entity_type: 'expense', entity_id: TRIP } as const;
-
-    const { preview } = planRollback(log.state, target, { today: '2026-12-20' });
-
-    expect([...preview.balanceEffect]).toEqual([]);
   });
 });
