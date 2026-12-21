@@ -4493,6 +4493,22 @@
    "w": 390,
    "x": 2350,
    "y": 0
+  },
+  "AddExpenseSum.dc.html": {
+   "page": "add",
+   "x": 2820,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, a sum typed as the amount"
+  },
+  "AddExpenseSumDark.dc.html": {
+   "page": "add",
+   "x": 3290,
+   "y": 13400,
+   "w": 390,
+   "h": 900,
+   "title": "New expense, a sum typed as the amount, dark"
   }
  },
  "createdOnFiles": {
@@ -6653,7 +6669,9 @@
   "DesktopMoreLeave.dc.html",
   "DesktopMoreLeaveDark.dc.html",
   "DesktopMoreDelete.dc.html",
-  "DesktopMoreDeleteDark.dc.html"
+  "DesktopMoreDeleteDark.dc.html",
+  "AddExpenseSum.dc.html",
+  "AddExpenseSumDark.dc.html"
  ],
  "pages": [
   {

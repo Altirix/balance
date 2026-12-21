@@ -400,6 +400,10 @@ const REACH: Record<string, Reach> = {
   'add-expense': async (page) => {
     await newExpense(page, undefined, undefined, false);
   },
+  'add-expense-sum': async (page) => {
+    await newExpense(page, undefined, undefined, false);
+    await page.getByLabel('Amount', { exact: true }).fill('12.50+8');
+  },
   'add-expense-shares': async (page) => {
     await newExpense(page, '38.00');
     await page.getByRole('tab', { name: 'Shares' }).click();
