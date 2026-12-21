@@ -120,6 +120,15 @@ export default {
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
     },
     {
+      name: 'zod-mini-only',
+      comment:
+        "Classic 'zod' is not tree-shaken: one import put all of it in the start chunk " +
+        "(+10.7 kB brotli). Import from 'zod/mini' like the rest of the code.",
+      severity: 'error',
+      from: { path: '^(apps|packages)/[^/]+/src/' },
+      to: { path: '/node_modules/zod/(index|v4/classic/)' },
+    },
+    {
       name: 'workspace-import-resolves',
       comment:
         'A @balance/ import that does not resolve: the package is not a dependency of the ' +
