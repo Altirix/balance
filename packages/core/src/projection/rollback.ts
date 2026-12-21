@@ -120,6 +120,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 /** The parent a category version names, if any. */
 function parentOf(record: EntityRecord): string | undefined {
   const parent = fieldsOf(record.data)['parent_id'];
+  // Stryker disable next-line ConditionalExpression: a stored parent_id is a string or absent, so the check only narrows the type.
   return typeof parent === 'string' ? parent : undefined;
 }
 
