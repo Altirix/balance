@@ -304,6 +304,16 @@ Route `/group/add` · another currency with an own rate
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseRateOwnDark.png" width="320" alt="Board AddExpenseRateOwnDark"></td><td><img src="app/dark/mobile/add-expense-rate-own.webp" width="320" alt="App, add-expense-rate-own, dark"></td><td>0.2%</td></tr>
 </table>
 
+### add-expense-upcoming
+
+Route `/group/add` · an expense dated after today
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
+</table>
+
 ### add-expense-date
 
 Route `/group/add` · the form's Date sheet open
@@ -402,16 +412,6 @@ Route `/group/add` · two payers, one amount that is not a number
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/AddExpensePayerInvalid.png" width="320" alt="Board AddExpensePayerInvalid"></td><td><img src="app/light/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpensePayerInvalidDark.png" width="320" alt="Board AddExpensePayerInvalidDark"></td><td><img src="app/dark/mobile/add-expense-payer-invalid.webp" width="320" alt="App, add-expense-payer-invalid, dark"></td><td>0.1%</td></tr>
-</table>
-
-### add-expense-upcoming
-
-Route `/group/add` · an expense dated after today
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/AddExpenseUpcoming.png" width="320" alt="Board AddExpenseUpcoming"></td><td><img src="app/light/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/AddExpenseUpcomingDark.png" width="320" alt="Board AddExpenseUpcomingDark"></td><td><img src="app/dark/mobile/add-expense-upcoming.webp" width="320" alt="App, add-expense-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ## Scan
@@ -720,6 +720,16 @@ Route `/expenses` · operators typed, shown as chips
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesSearchFilteredDark.png" width="320" alt="Board ExpensesSearchFilteredDark"></td><td><img src="app/dark/mobile/expenses-search-filtered.webp" width="320" alt="App, expenses-search-filtered, dark"></td><td>4.4%</td></tr>
 </table>
 
+### expenses-upcoming
+
+Route `/expenses` · an expense dated after today: listed, not in the total
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
+</table>
+
 ### expenses-payments
 
 Route `/expenses` · searched for is:payment: every payment, from All payments or View payments
@@ -868,16 +878,6 @@ Route `/expenses` · runs of recurring bills, the newest Energy run an estimate
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpensesEstimate.png" width="320" alt="Board ExpensesEstimate"></td><td><img src="app/light/mobile/expenses-estimate.webp" width="320" alt="App, expenses-estimate, light"></td><td>1.5%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesEstimateDark.png" width="320" alt="Board ExpensesEstimateDark"></td><td><img src="app/dark/mobile/expenses-estimate.webp" width="320" alt="App, expenses-estimate, dark"></td><td>2%</td></tr>
-</table>
-
-### expenses-upcoming
-
-Route `/expenses` · an expense dated after today: listed, not in the total
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesUpcoming.png" width="320" alt="Board ExpensesUpcoming"></td><td><img src="app/light/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, light"></td><td>0.4%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesUpcomingDark.png" width="320" alt="Board ExpensesUpcomingDark"></td><td><img src="app/dark/mobile/expenses-upcoming.webp" width="320" alt="App, expenses-upcoming, dark"></td><td>0.4%</td></tr>
 </table>
 
 ## Edit
@@ -1232,6 +1232,16 @@ Route `/expenses/:expenseId`
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailDark.png" width="320" alt="Board ExpenseDetailDark"></td><td><img src="app/dark/mobile/expense-detail.webp" width="320" alt="App, expense-detail, dark"></td><td>0%</td></tr>
 </table>
 
+### expense-detail-upcoming
+
+Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
+</table>
+
 ### expense-detail-comments
 
 Route `/expenses/:expenseId` · two comments: theirs on the left, mine on the right
@@ -1300,16 +1310,6 @@ Route `/expenses/:expenseId` · a run that counts an estimate
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailEstimate.png" width="320" alt="Board ExpenseDetailEstimate"></td><td><img src="app/light/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, light"></td><td>8.6%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailEstimateDark.png" width="320" alt="Board ExpenseDetailEstimateDark"></td><td><img src="app/dark/mobile/expense-detail-estimate.webp" width="320" alt="App, expense-detail-estimate, dark"></td><td>8.7%</td></tr>
-</table>
-
-### expense-detail-upcoming
-
-Route `/expenses/:expenseId` · an expense dated after today: no Refund until its date
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpenseDetailUpcoming.png" width="320" alt="Board ExpenseDetailUpcoming"></td><td><img src="app/light/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpenseDetailUpcomingDark.png" width="320" alt="Board ExpenseDetailUpcomingDark"></td><td><img src="app/dark/mobile/expense-detail-upcoming.webp" width="320" alt="App, expense-detail-upcoming, dark"></td><td>0%</td></tr>
 </table>
 
 ## Member
@@ -1860,6 +1860,16 @@ Route `/more/recurring/:billId`
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDark.png" width="320" alt="Board RecurringEditorDark"></td><td><img src="app/dark/mobile/recurring-editor.webp" width="320" alt="App, recurring-editor, dark"></td><td>0.1%</td></tr>
 </table>
 
+### recurring-editor-daily
+
+Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
+</table>
+
 ### recurring-bills
 
 Route `/more/recurring` · bills that ran a few times, one whose amount varies
@@ -1898,16 +1908,6 @@ Route `/more/recurring/:billId` · a bill whose amount varies, estimate from a s
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorVariesSet.png" width="320" alt="Board RecurringEditorVariesSet"></td><td><img src="app/light/mobile/recurring-editor-varies-set.webp" width="320" alt="App, recurring-editor-varies-set, light"></td><td>0.2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorVariesSetDark.png" width="320" alt="Board RecurringEditorVariesSetDark"></td><td><img src="app/dark/mobile/recurring-editor-varies-set.webp" width="320" alt="App, recurring-editor-varies-set, dark"></td><td>0.2%</td></tr>
-</table>
-
-### recurring-editor-daily
-
-Route `/more/recurring/:billId` · a bill that repeats every day: no day of the month, no pro-rata
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/RecurringEditorDaily.png" width="320" alt="Board RecurringEditorDaily"></td><td><img src="app/light/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/RecurringEditorDailyDark.png" width="320" alt="Board RecurringEditorDailyDark"></td><td><img src="app/dark/mobile/recurring-editor-daily.webp" width="320" alt="App, recurring-editor-daily, dark"></td><td>0.1%</td></tr>
 </table>
 
 ## Settings
