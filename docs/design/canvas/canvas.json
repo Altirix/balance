@@ -4493,6 +4493,78 @@
    "w": 390,
    "x": 2350,
    "y": 0
+  },
+  "AddExpenseUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "New expense, dated in the future",
+   "w": 390,
+   "x": 0,
+   "y": 16960
+  },
+  "AddExpenseUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "add",
+   "title": "New expense, dated in the future, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16960
+  },
+  "ExpensesUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, one upcoming",
+   "w": 390,
+   "x": 0,
+   "y": 16220
+  },
+  "ExpensesUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expenses",
+   "title": "Expenses, one upcoming, dark",
+   "w": 390,
+   "x": 470,
+   "y": 16220
+  },
+  "ExpenseDetailUpcoming.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, upcoming",
+   "w": 390,
+   "x": 0,
+   "y": 7480
+  },
+  "ExpenseDetailUpcomingDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "expensedetail",
+   "title": "Expense details, upcoming, dark",
+   "w": 390,
+   "x": 470,
+   "y": 7480
+  },
+  "RecurringEditorDaily.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, every day",
+   "w": 390,
+   "x": 0,
+   "y": 5703
+  },
+  "RecurringEditorDailyDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "recurringeditor",
+   "title": "Recurring editor, every day, dark",
+   "w": 390,
+   "x": 470,
+   "y": 5703
   }
  },
  "createdOnFiles": {
