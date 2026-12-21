@@ -1,6 +1,8 @@
+import { countedState } from '@balance/core';
 import { setActiveGroupId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, groupRange, type BalanceDb, type GroupRow } from '../../db/store';
+import { todayOf } from '../../group/events';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../settlements/model';
 
@@ -34,7 +36,8 @@ async function readGroup(row: GroupRow, db: BalanceDb): Promise<DeviceGroup> {
     lastActivity(row.group_id, db),
   ]);
   const memberId = row.selected_member_id;
-  const view = memberId === null ? null : buildBalanceView(state, memberId);
+  const view =
+    memberId === null ? null : buildBalanceView(countedState(state, todayOf(state)), memberId);
   const people =
     view?.rows.length ?? Object.values(state.members).filter((m) => !m.archived).length;
   return {

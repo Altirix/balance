@@ -6,6 +6,7 @@ import {
   type RollbackEntityType,
 } from '@balance/schema';
 import { toBalances, type Balances } from '../balance';
+import { isUpcoming } from '../counted';
 import { at, isRecord, ownEntry } from '../lookup';
 import { refundLinkViolations } from '../refund/rules';
 import { applyResolved, findRollbackTarget } from './apply';
@@ -91,6 +92,8 @@ export interface RollbackPlan {
 export interface RollbackPlanOptions {
   /** ID of the event the caller will send, so the preview record matches exactly. */
   readonly eventId?: string;
+  /** Local date of today: the balance effect leaves out an expense still upcoming. */
+  readonly today?: string;
 }
 
 const NON_ROLLBACK: ReadonlySet<EntityType> = new Set<EntityType>(NON_ROLLBACK_ENTITY_TYPES);
@@ -163,7 +166,12 @@ export function rollbackBlockReason(
 }
 
 /** How the balances of `after` differ from `before` through entity `id` (section 5.1). */
-function balanceEffect(before: ProjectionState, after: ProjectionState, id: string): Balances {
+function balanceEffect(
+  before: ProjectionState,
+  after: ProjectionState,
+  id: string,
+  today: string | undefined,
+): Balances {
   const totals = new Map<string, bigint>();
   const add = (member: string, amount: number, sign: bigint) =>
     totals.set(member, (totals.get(member) ?? 0n) + sign * BigInt(amount));
@@ -172,7 +180,8 @@ function balanceEffect(before: ProjectionState, after: ProjectionState, id: stri
     [before, -1n],
   ] as const) {
     const expense = ownEntry(state.expenses, id);
-    if (expense !== undefined && !expense.deleted) {
+    const waits = expense !== undefined && today !== undefined && isUpcoming(state, expense, today);
+    if (expense !== undefined && !expense.deleted && !waits) {
       for (const p of expense.data.payers) add(p.member_id, p.base_amount, sign);
       for (const s of expense.data.shares) add(s.member_id, s.base_amount, -sign);
     }
@@ -265,7 +274,7 @@ export function planRollback(
       before: record,
       after,
       changes: fieldChanges(record, after),
-      balanceEffect: balanceEffect(state, draft, target.entity_id),
+      balanceEffect: balanceEffect(state, draft, target.entity_id, options.today),
     },
   };
 }

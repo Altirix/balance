@@ -89,7 +89,7 @@ To add an expense:
 1. Tap **"Add expense"** on the Balances tab, or **+** on the Expenses tab.
 2. Enter the **Amount** at the top. Use a dot or a comma for decimals. To change the currency, tap the small currency button under the amount.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
+4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. You can pick a day in the future: the expense shows as **Upcoming** and counts towards balances from that day.
 5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
 6. Check **Category**, in the Details card. The app picks one from the description and marks it **Suggested**. Tap the row to see every category, search them, or create a new one.
 7. Check the **Split** card, then tap **"Save expense"**. The line above the button sums it up, for example "€38.00 · split 4 ways · €9.50 each".

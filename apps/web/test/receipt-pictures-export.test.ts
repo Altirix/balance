@@ -93,7 +93,7 @@ describe('receipt pictures in the exports', () => {
 
   it('builds the CSV and the print model of a receipt with pictures', () => {
     const { log } = receiptLog();
-    const csv = buildExpensesCsv(log.state);
+    const csv = buildExpensesCsv(log.state, log.state);
     expect(csv.rowCount).toBe(1);
     expect(csv.text).toContain('Dinner');
     expect(csv.text).not.toContain('receipt_pictures');

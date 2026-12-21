@@ -116,7 +116,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 |---|---|---|---|
 | D14 | A member has active periods (join date, leave date). A member is never deleted. | History stays correct. | Leaving archives a member. Old balances stay. |
 | D15 | For an expense on date D, the default participants are the members active on D. | Join and leave dates work by themselves. | A back-dated expense picks the roster of its date. |
-| D18 | A server worker posts recurring bills as events from author "system". Weekly, monthly, or yearly. Day 31 clamps to the month end. Missed runs catch up. Each run date derives from the start date. | Bills post with no device online. | A run posts once, even with two workers or a retry. |
+| D18 | A server worker posts recurring bills as events from author "system". Daily, weekly, monthly, or yearly. Day 31 clamps to the month end. Missed runs catch up. Each run date derives from the start date. | Bills post with no device online. | A run posts once, even with two workers or a retry. |
 | D28 | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. | Event dates are plain `YYYY-MM-DD`. |
 | D30 | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. | Undo of an import keeps the member list complete. |
 

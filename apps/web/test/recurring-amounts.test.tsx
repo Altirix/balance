@@ -234,6 +234,7 @@ describe('bills and runs that vary', () => {
     const g = await world().save();
     const id = await varyingBill(g);
     await postRun(g, id, '2026-12-15');
+    vi.setSystemTime(new Date('2026-12-15T12:00:00.000Z'));
     const router = renderAt('/expenses');
     const estimate = await screen.findByRole('link', {
       name: new RegExp(en.expenses.list.rowEstimate),

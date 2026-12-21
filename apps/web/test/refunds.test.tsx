@@ -256,7 +256,8 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
-    const rows = buildExpensesCsv(await loadState(g.groupId))
+    const state = await loadState(g.groupId);
+    const rows = buildExpensesCsv(state, state)
       .text.split('\r\n')
       .filter((line) => line !== '')
       .map((line) => line.replace('﻿', '').split(','));
@@ -293,7 +294,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     expect(all.byCategory[0]?.subcategories.map((c) => [c.categoryId, c.total])).toEqual([
       ['water', 4000],
     ]);
-    const rows = buildExpensesCsv(state)
+    const rows = buildExpensesCsv(state, state)
       .text.split('\r\n')
       .filter((line) => line !== '')
       .map((line) => line.replace('\ufeff', '').split(','));

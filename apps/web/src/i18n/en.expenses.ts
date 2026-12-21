@@ -126,14 +126,20 @@ export const expenses = {
       `${title}, ${amount}, ${paid}, ${date}`,
     /** Shown count of the filtered list. */
     resultCount: (n: number) => (n === 1 ? '1 expense' : `${n} expenses`),
-    /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments" if any. */
-    resultLine: (n: number, total: string, payments = 0) => {
+    /** Count and total of the filtered list: "7 expenses, £212.40", then " · 2 payments"
+     *  and " · 1 upcoming" if any. The total leaves upcoming expenses out. */
+    resultLine: (n: number, total: string, payments = 0, upcoming = 0) => {
       const paid = payments === 1 ? '1 payment' : `${payments} payments`;
-      // Only payments (`is:payment`): no "0 expenses, £0.00" before them.
-      if (n === 0 && payments > 0) return paid;
+      // Only payments or upcoming expenses: no "0 expenses, £0.00" before them.
       const spent = `${n === 1 ? '1 expense' : `${n} expenses`}, ${total}`;
-      return payments === 0 ? spent : `${spent} · ${paid}`;
+      return [
+        ...(n === 0 && payments + upcoming > 0 ? [] : [spent]),
+        ...(payments === 0 ? [] : [paid]),
+        ...(upcoming === 0 ? [] : [`${upcoming} upcoming`]),
+      ].join(' · ');
     },
+    /** The head of a day after today: "Upcoming · Thu 24 Dec". */
+    upcomingDay: (day: string) => `Upcoming · ${day}`,
     /** A payment row (mirrored row, 16 Dec): "Ana → Ben". */
     paymentTitle: (from: string, to: string) => `${from} → ${to}`,
     /** A payment row's second line: whose side the viewer is on. */
@@ -172,6 +178,8 @@ export const expenses = {
       saveBlocked: (reason: string) => `Save is off. ${reason}`,
       errors: payerErrors,
     },
+    /** Under Date when the day is after today. */
+    countsThen: 'Counts from this day',
     /** The form's Date sheet (board AddExpenseDate). */
     dateSheet: {
       close: 'Close, keep the date',
@@ -232,6 +240,7 @@ export const expenses = {
     rowMember: (name: string) => `Service charge, paid by ${name}`,
   },
   detail: {
+    upcoming: (date: string) => `Upcoming. It counts towards balances from ${date}.`,
     payers: 'Who paid',
     splitLine: (method: string, people: number) =>
       people === 1 ? `${method} · 1 person` : `${method} · ${people} people`,

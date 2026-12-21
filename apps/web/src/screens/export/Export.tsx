@@ -213,20 +213,20 @@ function CsvRows({ ctx, data, today }: PartProps) {
       label: s.csvExpenses,
       sub: s.csvExpensesSub,
       name: s.csvExpensesName,
-      make: () => buildExpensesCsv(ctx.state).text,
+      make: () => buildExpensesCsv(ctx.state, ctx.counted).text,
     },
     {
       kind: 'balances',
       label: s.csvBalances,
       name: s.csvBalancesName,
-      make: () => buildBalancesCsv(ctx.state).text,
+      make: () => buildBalancesCsv(ctx.counted).text,
     },
     {
       kind: 'budgets',
       label: s.csvBudgets,
       sub: s.csvBudgetsSub,
       name: s.csvBudgetsName,
-      make: () => buildBudgetsCsv(ctx.state, today).text,
+      make: () => buildBudgetsCsv(ctx.counted, today).text,
     },
   ];
   return (

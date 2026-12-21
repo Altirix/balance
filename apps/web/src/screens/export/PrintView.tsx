@@ -41,7 +41,7 @@ export function PrintView() {
     );
   }
   const model = buildPrintModel(
-    ctx.state,
+    ctx.counted,
     from !== null && to !== null && from > to ? { from: null, to: null } : { from, to },
     ctx.today,
   );

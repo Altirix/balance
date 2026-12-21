@@ -1,6 +1,8 @@
 import { Link, useParams } from '../../app/router';
 import {
+  countsFrom,
   isOpenReceipt,
+  isUpcoming,
   refundOriginal,
   refundStatus,
   type ExpenseRecord,
@@ -52,6 +54,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
   const refunded = refunds !== null && refunds.kind !== 'none' ? refunds : null;
   const original = refundOriginal(state, record);
   const open = isOpenReceipt(data.split);
+  const upcoming = isUpcoming(state, record, today);
   const payerNames = payerNamesOf(state, data.payers);
   const tones = ctx.tones;
   const money = (lines: readonly MoneyLine[]) =>
@@ -82,6 +85,11 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
         }
       />
       <Hero record={record} refunded={refunded} both={both} foreign={foreign} />
+      {upcoming ? (
+        <Notice role="status">
+          {d.upcoming(formatShortDate(countsFrom(state, record), today))}
+        </Notice>
+      ) : null}
       <EstimateNotice state={state} record={record} />
       <InactiveNotice state={state} record={record} today={today} />
 
@@ -135,7 +143,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
           <p className="text-meta form-actions__summary">{t.refunds.noEdit}</p>
         )}
         <div className="button-row button-row--fill">
-          {refunds !== null && refunds.remaining > 0 && !open ? (
+          {refunds !== null && refunds.remaining > 0 && !open && !upcoming ? (
             <Link className="button button--secondary" to={`/expenses/${record.id}/refund`}>
               <UndoIcon className="icon" />
               {t.common.refund}

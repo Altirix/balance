@@ -82,6 +82,7 @@ describe('member status', () => {
       state,
       chloe.id,
       planPeriods(chloe, 'leave', '2025-11-15').periods,
+      '2025-12-31',
     );
     expect(impact.balance).toBe(-1000);
     expect(impact.leavesWithBalance).toBe(true);

@@ -1043,6 +1043,18 @@ balance(m) =   sum over expenses e of basePaid(e, m)
 
 After step 4 the transfer is A pays C 5.00.
 
+### 5.4 Expenses dated in the future
+
+An expense may have a date after today (the local date in the group time zone). Until that date it is upcoming.
+
+| Rule | Value |
+|---|---|
+| Counts from | Its expense date. A linked refund (2.7) counts from the later of its own date and the date of its original, so a refund never counts alone. |
+| Left out until then | Balances, transfers, summaries, budgets, and the print page |
+| Still there | The Expenses list (marked Upcoming, not in the total), the log, the CSV of expenses, and the JSON copy with its control balances |
+| How | `countedState(state, today)` drops upcoming expenses. The sums of 5.1 and 12.2 then run on that state. No event is written when the day comes. |
+| Foreign currency | The rate stays provisional until the date has a final rate (4.5). |
+
 ---
 
 ## 6. Roster
@@ -1269,6 +1281,7 @@ flowchart LR
 | Rule | Value |
 |---|---|
 | Anchor | The start date of the bill. All runs derive from the anchor, never from the previous run. |
+| Daily | `run(k) = anchor + k days` |
 | Weekly | `run(k) = anchor + 7k days` |
 | Monthly | Month `anchor.month + k`. Day = `min(anchor.day, daysInMonth)`. |
 | Yearly | Year `anchor.year + k`, same month. Day = `min(anchor.day, daysInMonth)`. |
@@ -1324,8 +1337,8 @@ Catch-up example: monthly anchor 2026-09-15. Last posted run 2026-09-15. The wor
 
 | Topic | Rule |
 |---|---|
-| Interval and count | Core accepts `interval` (every n weeks, months, or years) and `count` (most runs). Both are core only. The event schema does not have them yet. |
-| `day_of_month` | Monthly and yearly runs aim for this day. They clamp it to the month end. Null means the anchor day. Weekly bills ignore it. |
+| Interval and count | Core accepts `interval` (every n days, weeks, months, or years) and `count` (most runs). Both are core only. The event schema does not have them yet. |
+| `day_of_month` | Monthly and yearly runs aim for this day. They clamp it to the month end. Null means the anchor day. Daily and weekly bills ignore it. |
 | `day_of_month` before the anchor day | The first run is in the next month (or year). No run is before the anchor. |
 | Worker state | The worker can resume from the last posted run date or from `next_due`. Section 8.2 uses an index. The `recurring_bills` table stores `next_due`. Both give the same runs. |
 | Pause | A paused bill posts nothing. After resume, no run before `resume_from` posts. This also skips runs that were due before the pause but never posted. |
