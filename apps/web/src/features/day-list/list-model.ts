@@ -12,14 +12,14 @@ export const PAGE_SIZE = 50;
 /** Wait after the last key press before the search runs, in milliseconds. */
 const SEARCH_DELAY_MS = 150;
 
-/** What a list keeps while another screen is open. */
-let kept: { key: string; y: number; limit: number; query: string } | null = null;
+/** What each list (by key) keeps while another screen is open: Expenses and Activity apart. */
+const kept = new Map<string, { y: number; limit: number; query: string }>();
 
-/** Lists on screen: opening a panel draws the list again while the old one is still up. */
-let listsShown = 0;
+/** Lists on screen, by key: opening a panel draws the list again while the old one is still up. */
+const listsShown = new Map<string, number>();
 
 export function useListModel<R>(opts: {
-  /** The group: a kept place belongs to one list. */
+  /** Names the list (its group and screen): a kept place belongs to one list. */
   key: string;
   rowsFor: (query: string) => readonly R[];
   /** A row's id, as the open row's id names it. */
@@ -34,7 +34,7 @@ export function useListModel<R>(opts: {
   shown: boolean;
 }) {
   // Read once: Back returns to the same place.
-  const [start] = useState(() => (opts.comingBack && kept?.key === opts.key ? kept : null));
+  const [start] = useState(() => (opts.comingBack ? (kept.get(opts.key) ?? null) : null));
   const [query, setQuery] = useState(() => start?.query ?? opts.askedQuery ?? '');
   // What is in the search field now; the search runs on `query`.
   const [typed, setTyped] = useState(query);
@@ -63,24 +63,24 @@ export function useListModel<R>(opts: {
 
   const scrollY = useRef(start?.y ?? 0);
   const restored = useRef(false);
+  const { key } = opts;
   useEffect(() => {
     const onScroll = () => {
       scrollY.current = window.scrollY;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    listsShown += 1;
+    listsShown.set(key, (listsShown.get(key) ?? 0) + 1);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      listsShown -= 1;
+      listsShown.set(key, (listsShown.get(key) ?? 1) - 1);
     };
-  }, []);
+  }, [key]);
   // Kept as it changes, not only when the list is left: a list drawn again beside a new panel
   // reads it before this one is gone.
-  const { key } = opts;
   useEffect(() => {
-    kept = { key, y: scrollY.current, limit, query: typed };
+    kept.set(key, { y: scrollY.current, limit, query: typed });
     return () => {
-      kept = { key, y: scrollY.current, limit, query: typed };
+      kept.set(key, { y: scrollY.current, limit, query: typed });
     };
   }, [key, limit, typed]);
   useLayoutEffect(() => {
@@ -103,9 +103,9 @@ export function useListModel<R>(opts: {
   };
 }
 
-/** True while a list is on screen (a panel opened from it draws it again). */
-export function listOnScreen(): boolean {
-  return listsShown > 0;
+/** True while the list `key` is on screen (a panel opened from it draws it again). */
+export function listOnScreen(key: string): boolean {
+  return (listsShown.get(key) ?? 0) > 0;
 }
 
 /**

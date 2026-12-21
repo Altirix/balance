@@ -10,7 +10,6 @@ const ASKS: Record<FilterKey, string> = {
   expenses: 'is:expense',
   settlements: 'is:payment',
   edits: 'is:edit',
-  mine: '@me',
 };
 import { world, type World } from './world';
 

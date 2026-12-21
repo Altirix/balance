@@ -113,4 +113,20 @@ describe('expenses list search', () => {
     expect(box()).toHaveValue('taxi');
     expect(rowCount()).toBe(1);
   });
+
+  it('keeps the search after a visit to Activity and going back', async () => {
+    await seedFew();
+    const router = renderAt('/expenses');
+    await screen.findByRole('link', { name: /^Groceries/ });
+    await userEvent.type(box(), 'taxi');
+    await screen.findByText(l.resultLine(1, '£ 12.50'));
+
+    await router.navigate('/activity');
+    await screen.findByRole('searchbox', { name: en.search.lists.activity.label });
+    await router.navigate(-1);
+
+    await screen.findByRole('link', { name: /^Taxi home/ });
+    expect(box()).toHaveValue('taxi');
+    expect(rowCount()).toBe(1);
+  });
 });

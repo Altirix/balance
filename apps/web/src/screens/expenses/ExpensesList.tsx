@@ -65,7 +65,7 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
     key: ctx.groupId,
     rowsFor,
     idOf: (row) => row.id,
-    comingBack: popped || asked.restore || (behindPanel && listOnScreen()),
+    comingBack: popped || asked.restore || (behindPanel && listOnScreen(ctx.groupId)),
     askedQuery: asked.query,
     openId,
     shown: rows.length > 0 && !behindPanel,
