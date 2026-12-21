@@ -339,7 +339,6 @@ export const scan = {
     line_unparsed: 'Some lines look like items but could not be read as items.',
     amount_corrected: 'The reader fixed some letters in amounts. Check the prices.',
     subtotal_mismatch: 'The printed subtotal differs from the sum of the items.',
-    input_truncated: 'The receipt had more text than the app reads. The rest was left out.',
   },
   warningFields: {
     tax: 'tax',

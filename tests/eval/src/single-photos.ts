@@ -5,7 +5,7 @@
  *   pnpm --filter @balance/eval single-photos -- --dir local-receipts/single \
  *     --truth ../../packages/receipt-reader/test/fixtures/single-photos.truth.json [--dump out-folder]
  *
- * Each photo is decoded in headless Chromium, prepared as the app does (`PADDLE_READING`), read
+ * Each photo is decoded in headless Chromium, prepared as the app does (`prepareReceiptView`), read
  * by the PaddleOCR models of the app, then drafted by the reader. Each draft is compared with the
  * truth of the photo: items found by price, names alike, the total.
  *
@@ -21,12 +21,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  PADDLE_READING,
-  parseReceiptText,
   pictureFromGrey,
-  prepareReceiptReadings,
+  prepareReceiptView,
+  readReceiptLayout,
+  stackReceiptPages,
+  layoutScanDraft,
   toOcrPage,
-  type GreyImage,
 } from '@balance/receipt-reader';
 import { buildDraft, parseModelOutput, sniffScanImage } from '@balance/api';
 import { SCAN_OCR_MAX_LINES, type ScanDraft, type ScanOcrLines } from '@balance/schema';
@@ -181,17 +181,17 @@ async function main(): Promise<void> {
     for (const file of files) {
       const bytes = readFileSync(join(dir, file));
       const photo = await decode(browser, bytes);
-      const [image] = prepareReceiptReadings(photo.rgba, photo.width, photo.height, [
-        PADDLE_READING,
-      ]).images;
-      const boxes = await reader.read(pictureFromGrey(image as GreyImage), {});
+      const { image } = prepareReceiptView(photo.rgba, photo.width, photo.height);
+      const boxes = await reader.read(pictureFromGrey(image), {});
       const page = toOcrPage(boxes, 'rows');
       if (dump !== undefined) {
         // The text holds receipt data: write it only outside the repository.
         mkdirSync(dump, { recursive: true });
         writeFileSync(join(dump, `${file}.txt`), page.lines.map((l) => l.text).join('\n'));
       }
-      const { draft } = parseReceiptText(page, { currency: truth.currency, locale: 'en' });
+      const { currency } = truth;
+      const layout = readReceiptLayout(page, { currency, locale: 'en' });
+      const { draft } = layoutScanDraft(stackReceiptPages([layout], { currency }), { currency });
       if (dump !== undefined) {
         writeFileSync(join(dump, `${file}.json`), JSON.stringify(draft, null, 1));
       }

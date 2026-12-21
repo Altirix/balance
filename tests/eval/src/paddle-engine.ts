@@ -9,7 +9,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import {
-  charsetOf,
   readOcrBoxes,
   type DbOptions,
   type OcrModelSession,
@@ -150,6 +149,15 @@ export interface PaddleReader {
 const REC_MIN_WIDTH = Number(process.env.BAKEOFF_REC_MIN_WIDTH ?? 128);
 /** Gap (in character pitches) read as a dropped space; 0 keeps the recogniser's text. */
 const SPACE_FACTOR = Number(process.env.BAKEOFF_SPACE_FACTOR ?? 1.6);
+
+/** The class list of a dictionary file: one entry per line, then the space when it fits. */
+function charsetOf(dictionary: string, classes: number): string[] {
+  let lines = dictionary.split('\n').map((l) => l.replace(/\r$/, ''));
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.length + 1 > classes) lines = lines.filter((l) => l !== '');
+  if (lines.length + 1 < classes) lines.push(' ');
+  return lines;
+}
 
 export async function createReader(
   ort: Ort,

@@ -6,7 +6,7 @@ coupons). Script: `pnpm --filter @balance/eval ocr-bakeoff`. The pipeline is now
 (`packages/receipt-reader/src/ocr/`, tests in `packages/receipt-reader/test/ocr-reader.test.ts`),
 shared by the app and this harness. Date of the sections "Shipped" and later: 2026-12-06.
 
-How to run, from 2026-12-07: `pnpm --filter @balance/eval ocr-bakeoff -- --runs "v4-en:soft;v4-en:straight1"`. Tesseract was removed from the harness on 2026-12-07 (D35); its rows below are history and cannot be run again.
+How to run, from 2026-12-07: `pnpm --filter @balance/eval ocr-bakeoff -- --runs "v4-en:soft;v4-en:raw"`. Tesseract was removed from the harness on 2026-12-07 (D35), the thresholded inputs (`straight1..3`) and the fused runs on 2026-12-21; their rows below are history and cannot be run again.
 
 ## Method
 

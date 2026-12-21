@@ -20,37 +20,20 @@ export interface PixelBox {
   readonly y1: number;
 }
 
-/** Options of `prepareReceiptImage`. */
-export interface PrepareOptions {
-  readonly straighten?: boolean;
-  readonly crop?: boolean;
-  readonly paperWidth?: number | null;
-  readonly contrast?: boolean;
-  readonly inkBlue?: number | null;
-  readonly band?: number;
-  readonly threshold?: number | null;
-}
-
-/** The result of `prepareReceiptImage`. */
-export interface PreparedReceiptImage {
-  readonly image: GreyImage;
-  readonly paper: PixelBox | null;
-  readonly scale: number;
-  readonly straightened: boolean;
-}
-
 const GREY_WEIGHTS = [299, 587, 114] as const;
 /**
  * Width of a receipt after scaling. A till roll holds about 40 characters a row: at this width a
  * character is about 30 pixels high, which the engine reads best.
  */
-export const PAPER_WIDTH = 1400;
+const PAPER_WIDTH = 1400;
 /** Most scaling up and down. */
-export const MAX_SCALE = 3;
-export const MIN_SCALE = 0.5;
+const MAX_SCALE = 3;
+const MIN_SCALE = 0.5;
 const MAP_CELL = 16;
 const CELL_PERCENTILE = 0.8;
 const FLAT_CELL = 32;
+const BLACK_SHARE = 0.01;
+const WHITE_FROM_SHARE = 0.9;
 const PAPER_MARGIN_CELLS = 1;
 const MIN_PAPER_SHARE = 0.15;
 
@@ -176,7 +159,8 @@ function areaBounds(
  * Evens out light and shade: each pixel is divided by the brightness of the paper around it (the
  * 90th percentile of a coarse grid of cells, read between the cells bilinearly).
  */
-export function flattenBackground(image: GreyImage, cell = FLAT_CELL): GreyImage {
+export function flattenBackground(image: GreyImage): GreyImage {
+  const cell = FLAT_CELL;
   const cols = Math.max(1, Math.ceil(image.width / cell));
   const rows = Math.max(1, Math.ceil(image.height / cell));
   const bg = new Float64Array(cols * rows);
@@ -263,12 +247,18 @@ export function scaleGrey(image: GreyImage, factor: number): GreyImage {
   return { width, height, data };
 }
 
+/** Scales a cropped receipt towards `PAPER_WIDTH`. */
+export function scaleToPaperWidth(image: GreyImage): GreyImage {
+  if (image.width === 0) return image;
+  return scaleGrey(image, Math.max(MIN_SCALE, Math.min(MAX_SCALE, PAPER_WIDTH / image.width)));
+}
+
 /**
- * Stretches the grey values so the darkest `low` share of the pixels is black and the brightest
- * `1 - high` share is white. Thermal print on a photo is grey on grey: this makes it black on
+ * Stretches the grey values so the darkest 1% of the pixels is black and the brightest 10% is
+ * white. Thermal print on a photo is grey on grey: this makes it black on
  * white.
  */
-export function stretchContrast(image: GreyImage, low = 0.01, high = 0.9): GreyImage {
+export function stretchContrast(image: GreyImage): GreyImage {
   // Pure white is the masked table (or blown-out paper): it does not set the levels.
   const hist = new Array<number>(256).fill(0);
   let total = 0;
@@ -283,7 +273,7 @@ export function stretchContrast(image: GreyImage, low = 0.01, high = 0.9): GreyI
   let seen = 0;
   for (let v = 0; v < 256; v += 1) {
     seen += hist[v] ?? 0;
-    if (seen >= total * low) {
+    if (seen >= total * BLACK_SHARE) {
       lo = v;
       break;
     }
@@ -291,7 +281,7 @@ export function stretchContrast(image: GreyImage, low = 0.01, high = 0.9): GreyI
   seen = 0;
   for (let v = 0; v < 256; v += 1) {
     seen += hist[v] ?? 0;
-    if (seen >= total * high) {
+    if (seen >= total * WHITE_FROM_SHARE) {
       hi = v;
       break;
     }
@@ -304,34 +294,4 @@ export function stretchContrast(image: GreyImage, low = 0.01, high = 0.9): GreyI
   const data = new Uint8Array(image.data.length);
   for (let p = 0; p < data.length; p += 1) data[p] = map[image.data[p] ?? 0] ?? 0;
   return { width: image.width, height: image.height, data };
-}
-
-/**
- * A light blur (3 by 3 box) and a threshold: black print on white. The blur closes the gaps
- * between the dots of a thermal print head before the cut, so a letter stays one shape.
- */
-export function blurThreshold(image: GreyImage, level: number): GreyImage {
-  const { width, height, data } = image;
-  const rows = new Uint16Array(width * height);
-  for (let y = 0; y < height; y += 1) {
-    const row = y * width;
-    for (let x = 0; x < width; x += 1) {
-      rows[row + x] =
-        (data[row + Math.max(0, x - 1)] ?? 255) +
-        (data[row + x] ?? 255) +
-        (data[row + Math.min(width - 1, x + 1)] ?? 255);
-    }
-  }
-  const out = new Uint8Array(width * height);
-  const cut = level * 9;
-  for (let y = 0; y < height; y += 1) {
-    const up = Math.max(0, y - 1) * width;
-    const down = Math.min(height - 1, y + 1) * width;
-    const row = y * width;
-    for (let x = 0; x < width; x += 1) {
-      const sum = (rows[up + x] ?? 0) + (rows[row + x] ?? 0) + (rows[down + x] ?? 0);
-      out[row + x] = sum < cut ? 0 : 255;
-    }
-  }
-  return { width, height, data: out };
 }

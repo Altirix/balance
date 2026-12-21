@@ -7,48 +7,38 @@
  *   pnpm --filter @balance/eval ocr-bakeoff -- \
  *     [--dir tests/eval/local-receipts/costco-uk] \
  *     [--truth packages/core/test/receipt/fixtures/uk-warehouse.truth.json] \
- *     [--runs "v4-en:soft;v4-en:straight1;v4-en:soft+v4-en:raw"] \
+ *     [--runs "v4-en:soft;v4-en:raw"] \
  *     [--runtime node|web] [--threads N] [--det-limit 1600] [--verbose] [--dump out-folder]
  *     [--orders "1,2,2,3,5,4,4,6,7;1,3,2,4,6,5,7,7"]
  *
  * `--orders` merges the same readings again with the photos in each order given (1-based, a
  * photo may repeat), as a member taking photos sloppily would, and prints the lines found.
  *
- * A run is one or more readings joined by `+`; the readings of a photo are parsed one by one
- * and voted by `fuseReadings`, then the photos are merged. A reading is `engine:input`, with an
- * optional `@N` (detector side in px) and an optional `/seg` (hand the reader's segments to the
- * layout reader as they are, instead of joining the segments of a row first). Engines: the ONNX
- * model pairs of paddle-engine.ts (`v3-en`, `v4-en`, `v4-en-fp16` (the app's files),
- * `v4-en-int8`, `v5-mobile`). Tesseract was removed from this harness on 2026-12-07 (D35); its
- * old rows stay in tests/eval/results. Inputs: `straight1..3` (the thresholded preparations of
- * core, `RECEIPT_READINGS`), `soft` (the app's PaddleOCR preparation, `PADDLE_READING`),
- * `soft-flat`, `soft-w1200`, `soft-native`, `soft-t200` (variants of it), `raw` (the upright
- * photo in colour), `grey` (the photo in grey). Runs are split on `;`. The reading code is
- * core's (`readOcrBoxes`), the same as the app's worker.
+ * A run is `engine:input`, with an optional `@N` (detector side in px) and an optional `/seg` (hand
+ * the reader's segments to the layout reader as they are, instead of joining the segments of a row
+ * first). Engines: the ONNX model pairs of paddle-engine.ts (`v3-en`, `v4-en`, `v4-en-fp16` (the
+ * app's files), `v4-en-int8`, `v5-mobile`). Inputs: `soft` (the app's preparation,
+ * `prepareReceiptView`), `raw` (the upright photo in colour), `grey` (the photo in grey). Older
+ * inputs, fused runs and Tesseract stay as rows in tests/eval/results. Runs are split on `;`. The
+ * reading code is core's (`readOcrBoxes`), the same as the app's worker.
  *
  * Skips with code 0 when the photo folder, the browser, or the optional packages are absent.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  PADDLE_READING,
-  RECEIPT_READINGS,
-  fuseReadings,
   greyFromRgba,
   layoutScanDraft,
   pictureFromGrey,
-  rgbFromRgba,
   toOcrPage,
   mergeReceiptPages,
-  prepareReceiptReadings,
+  prepareReceiptView,
   readReceiptLayout,
   type GreyImage,
   type OcrGrouping,
   type OcrPage,
   type OcrPicture,
   type ReadBox,
-  type ReceiptLayoutPage,
-  type ReceiptReadingOptions,
 } from '@balance/receipt-reader';
 import {
   MODELS,
@@ -70,14 +60,12 @@ import { chromiumOptions, EVAL_ROOT, localPhotos, option, runIfMain } from './cl
 
 const DEFAULT_RUNS = [
   'v4-en:soft',
-  'v3-en:straight1',
-  'v4-en:straight1',
-  'v4-en:straight1/seg',
+  'v3-en:soft',
+  'v4-en:soft/seg',
   'v4-en:raw',
   'v4-en:grey',
-  'v5-mobile:straight1',
+  'v5-mobile:soft',
   'v5-mobile:raw',
-  'v4-en:soft+v4-en:raw',
 ].join(';');
 
 interface Reading {
@@ -88,28 +76,24 @@ interface Reading {
   readonly detLimit: number | undefined;
 }
 
-/**
- * The preparations of core by input name. `straight1..3` are `RECEIPT_READINGS` (thresholded
- * black on white); `soft` is the straightened grey with no threshold (`PADDLE_READING`); the others vary it.
- */
-const INPUTS: Readonly<Record<string, ReceiptReadingOptions>> = {
-  straight1: RECEIPT_READINGS[0] as ReceiptReadingOptions,
-  straight2: RECEIPT_READINGS[1] as ReceiptReadingOptions,
-  straight3: RECEIPT_READINGS[2] as ReceiptReadingOptions,
-  soft: PADDLE_READING,
-  'soft-flat': { ...PADDLE_READING, contrast: false },
-  'soft-w1200': { ...PADDLE_READING, paperWidth: 1200 },
-  'soft-native': { ...PADDLE_READING, paperWidth: null },
-  'soft-t200': { ...PADDLE_READING, threshold: 200 },
-};
+/** RGB (alpha dropped) from RGBA. */
+function rgbFromRgba(rgba: ArrayLike<number>, width: number, height: number): OcrPicture {
+  const data = new Uint8Array(width * height * 3);
+  for (let i = 0, j = 0; i < width * height; i += 1, j += 3) {
+    data[j] = rgba[i * 4] ?? 0;
+    data[j + 1] = rgba[i * 4 + 1] ?? 0;
+    data[j + 2] = rgba[i * 4 + 2] ?? 0;
+  }
+  return { width, height, channels: 3, data };
+}
 
 function parseReading(text: string): Reading {
   const [head, tail] = text.split('/');
   const [engine, rest] = (head ?? '').split(':');
-  const [input, limit] = (rest ?? 'straight1').split('@');
+  const [input, limit] = (rest ?? 'soft').split('@');
   return {
     engine: engine ?? '',
-    input: input ?? 'straight1',
+    input: input ?? 'soft',
     grouping: tail === 'seg' ? 'segments' : 'rows',
     detLimit: limit === undefined ? undefined : Number(limit),
   };
@@ -138,7 +122,7 @@ async function main(): Promise<void> {
     .split(';')
     .map((r) => r.trim())
     .filter((r) => r !== '')
-    .map((r) => ({ label: r, readings: r.split('+').map(parseReading) }));
+    .map((r) => ({ label: r, reading: parseReading(r) }));
   const photos = localPhotos(args);
   if (photos === null) return;
   const { dir, truthFile, files } = photos;
@@ -172,35 +156,25 @@ async function main(): Promise<void> {
   } finally {
     await browser.close();
   }
-  // The preparations of each photo, made once per input name on first use.
-  const prepared = new Map<string, GreyImage[]>();
-  const prepMs = new Map<string, number[]>();
-  const preparedFor = (input: string): GreyImage[] => {
-    const hit = prepared.get(input);
+  // The preparation of each photo, made once on first use, with the time it took.
+  const prepared = new Map<number, { image: GreyImage; ms: number }>();
+  const preparedPhoto = (i: number) => {
+    const hit = prepared.get(i);
     if (hit !== undefined) return hit;
-    const reading = INPUTS[input];
-    if (reading === undefined) throw new Error(`unknown input ${input}`);
-    const images: GreyImage[] = [];
-    const ms: number[] = [];
-    for (const photo of decoded) {
-      const t = Date.now();
-      images.push(
-        prepareReceiptReadings(photo.rgba, photo.width, photo.height, [reading])
-          .images[0] as GreyImage,
-      );
-      ms.push(Date.now() - t);
-    }
-    prepared.set(input, images);
-    prepMs.set(input, ms);
-    return images;
+    const { rgba, width, height } = decoded[i] as (typeof decoded)[number];
+    const started = Date.now();
+    const { image } = prepareReceiptView(rgba, width, height);
+    const made = { image, ms: Date.now() - started };
+    prepared.set(i, made);
+    return made;
   };
-  const prepTime = (input: string, i: number): number => prepMs.get(input)?.[i] ?? 0;
   const inputPicture = (i: number, input: string): OcrPicture => {
     const photo = decoded[i] as (typeof decoded)[number];
     if (input === 'raw') return rgbFromRgba(photo.rgba, photo.width, photo.height);
     if (input === 'grey')
       return pictureFromGrey(greyFromRgba(photo.rgba, photo.width, photo.height));
-    return pictureFromGrey(preparedFor(input)[i] as GreyImage);
+    if (input !== 'soft') throw new Error(`unknown input ${input}`);
+    return pictureFromGrey(preparedPhoto(i).image);
   };
 
   // Engines, made on first use.
@@ -239,7 +213,7 @@ async function main(): Promise<void> {
             : { detLimit: Number(r.detLimit ?? detLimit) },
         ),
       );
-      ms.push(Date.now() - t + prepTime(r.input, i));
+      ms.push(Date.now() - t + (r.input === 'soft' ? preparedPhoto(i).ms : 0));
       if (verbose)
         console.log(
           `  ${key} photo ${i + 1}: ${pic.width}x${pic.height}, detector ${reader.times.det} ms, recogniser ${reader.times.rec} ms, ${boxes[i]?.length ?? 0} boxes`,
@@ -277,38 +251,25 @@ async function main(): Promise<void> {
   const details: string[] = [];
   const raws: string[] = [];
   for (const run of runs) {
-    const results: ReadResult[] = [];
-    let missing = false;
-    for (const reading of run.readings) {
-      const base = await readAll({ ...reading, grouping: 'rows' });
-      if (base === null) {
-        missing = true;
-        break;
-      }
-      const res =
-        reading.grouping === 'segments'
-          ? (cache.get(
-              `${reading.engine}:${reading.input}${reading.detLimit === undefined ? '' : `@${reading.detLimit}`}/seg`,
-            ) ?? base)
-          : base;
-      results.push(res);
-    }
-    if (missing) {
+    const { reading } = run;
+    const base = await readAll({ ...reading, grouping: 'rows' });
+    if (base === null) {
       console.log(`| ${run.label} | skipped (engine not available) |`);
       continue;
     }
-    const pages: ReceiptLayoutPage[] = [];
-    for (let i = 0; i < files.length; i += 1) {
-      const read = results.map((res) => readReceiptLayout(res.pages[i] as OcrPage, options, i));
-      pages.push(fuseReadings(read));
-    }
+    const result =
+      reading.grouping === 'segments'
+        ? (cache.get(
+            `${reading.engine}:${reading.input}${reading.detLimit === undefined ? '' : `@${reading.detLimit}`}/seg`,
+          ) ?? base)
+        : base;
+    const pages = files.map((_f, i) => readReceiptLayout(result.pages[i] as OcrPage, options, i));
     const merged = mergeReceiptPages(pages, { currency: truth.currency });
     const score = scoreLines(merged.lines, truth.lines);
     const totals = scoreTotals(merged.totals, truth.totals);
     const fixes = moneyFixes(merged.lines, truth.lines, alignToTruth(merged.lines, truth.lines));
     const scan = layoutScanDraft(merged, { currency: truth.currency });
-    const msAll = files.map((_f, i) => results.reduce((a, r) => a + (r.ms[i] ?? 0), 0));
-    const total = msAll.reduce((a, b) => a + b, 0) / 1000;
+    const total = result.ms.reduce((a, b) => a + b, 0) / 1000;
     const overlaps = merged.seams.filter((x) => x.matched > 0).length;
     console.log(
       `| ${run.label} | ${score.found}/${score.expected} | ${score.names} | ${score.prices} | ${score.numbers} | ${score.codes} | ${score.coupons}/${score.couponsExpected} | ${score.extra} | ${overlaps}/${Math.max(0, merged.order.length - 1)} | ${merged.checks.filter((c) => c.ok).length}/${merged.checks.length} | ${Object.values(totals).filter(Boolean).length}/${Object.keys(totals).length} | ${fixes.total} | ${(total / files.length).toFixed(1)} | ${total.toFixed(1)} |`,
@@ -339,12 +300,10 @@ async function main(): Promise<void> {
           ', ',
         )}; checks ${formatChecks(merged.checks)}; draft ${scan.draft.items.length} items, total ${String(scan.draft.total_minor)}`,
     );
-    if (run.readings.length === 1) {
-      const q: RawQuality = rawQuality(results[0]?.rowPages ?? [], truth.lines);
-      raws.push(
-        `| ${run.label} | ${q.amounts}/${q.amountsExpected} | ${q.numbers}/${q.numbersExpected} | ${q.names}/${q.namesExpected} | ${q.rows} |`,
-      );
-    }
+    const q: RawQuality = rawQuality(result.rowPages, truth.lines);
+    raws.push(
+      `| ${run.label} | ${q.amounts}/${q.amountsExpected} | ${q.numbers}/${q.numbersExpected} | ${q.names}/${q.namesExpected} | ${q.rows} |`,
+    );
   }
   console.log('\nengine text alone (any photo, before the parser):');
   console.log('| reading | amounts | item numbers | names | rows read |');

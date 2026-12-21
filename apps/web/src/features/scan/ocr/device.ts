@@ -1,4 +1,4 @@
-import type { OcrPage, ReceiptReadingOptions } from '@balance/receipt-reader';
+import type { OcrPage } from '@balance/receipt-reader';
 import { useEffect, useState } from 'react';
 import { isRecord } from '../../../workers/owner-message';
 import {
@@ -25,7 +25,6 @@ export interface RecognizeOptions {
 
 export interface OcrEngine {
   readonly id: string;
-  readonly reading: ReceiptReadingOptions;
   /** Throws `OcrError`. An abort of `signal` throws `aborted` at once. */
   recognize(image: Blob, options: RecognizeOptions): Promise<OcrPage>;
   terminate(): Promise<void>;

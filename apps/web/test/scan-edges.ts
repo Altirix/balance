@@ -9,7 +9,7 @@ import type {
   ScanWarning,
 } from '@balance/schema';
 import { vi } from 'vitest';
-import { PADDLE_READING, type OcrLine, type OcrPage } from '@balance/receipt-reader';
+import type { OcrLine, OcrPage } from '@balance/receipt-reader';
 import { ApiError } from '../src/api/client';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { SCAN_POLL_INTERVAL_MS } from '../src/features/scan/constants';
@@ -325,7 +325,6 @@ class FakeDeviceOcr {
 
   readonly engine: OcrEngine = {
     id: 'paddle',
-    reading: PADDLE_READING,
     alive: false,
     recognize: async (_image, options) => {
       this.pictures += 1;

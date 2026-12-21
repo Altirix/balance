@@ -1,8 +1,7 @@
 import {
   digitalGrey,
   looksDigital,
-  preparationSteps,
-  prepareReceiptImage,
+  prepareFlatPage,
   prepareReceiptView,
   readReceiptLayout,
   type GreyImage,
@@ -18,7 +17,7 @@ import { DIGITAL_READ_WIDTH } from '../pdf/constants';
 import type { PhotoRead } from './photos';
 
 // One photo of a receipt to a page of lines: the image pipeline (upright, no metadata), the
-// pixels, the paper made straight and prepared as the engine declares, the reader, and the layout
+// pixels, the paper made straight and prepared, the reader, and the layout
 // reader. Each big buffer is let go as soon as the next step has it. No request.
 
 export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
@@ -114,7 +113,6 @@ async function decodePhoto(file: Blob, deps: PageDeps): Promise<DecodedPixels> {
 
 function viewOf(
   { rgba, width, height }: DecodedPixels,
-  engine: OcrEngine,
   deps: PageDeps,
   flat: boolean,
 ): { image: GreyImage; steps: readonly string[]; outline: readonly OutlinePoint[] | null } {
@@ -123,13 +121,7 @@ function viewOf(
     const image = digitalGrey(rgba, width, height, deps.digitalWidth ?? DIGITAL_READ_WIDTH);
     return { image, steps: DIGITAL_STEPS, outline: null };
   }
-  if (flat) {
-    // The light evened out and the contrast stretched, at the size it was rendered.
-    const options = { straighten: false, paperWidth: null };
-    const { image } = prepareReceiptImage(rgba, width, height, options);
-    return { image, steps: preparationSteps(engine.reading, false), outline: null };
-  }
-  return prepareReceiptView(rgba, width, height, engine.reading);
+  return (flat ? prepareFlatPage : prepareReceiptView)(rgba, width, height);
 }
 
 async function preparePhoto(
@@ -144,7 +136,7 @@ async function preparePhoto(
     if (how.signal?.aborted === true) return null;
     const photo = { photoWidth: decoded.width, photoHeight: decoded.height };
     await how.yieldToUi?.();
-    const view = viewOf(decoded, engine, deps, how.flat);
+    const view = viewOf(decoded, deps, how.flat);
     decoded.release();
     decoded = null;
     await how.yieldToUi?.();

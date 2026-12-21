@@ -13,17 +13,6 @@ export interface OcrPicture {
   readonly data: Uint8Array;
 }
 
-/** RGB (alpha dropped) from RGBA. */
-export function rgbFromRgba(rgba: ArrayLike<number>, width: number, height: number): OcrPicture {
-  const data = new Uint8Array(width * height * 3);
-  for (let i = 0, j = 0; i < width * height; i += 1, j += 3) {
-    data[j] = rgba[i * 4] ?? 0;
-    data[j + 1] = rgba[i * 4 + 1] ?? 0;
-    data[j + 2] = rgba[i * 4 + 2] ?? 0;
-  }
-  return { width, height, channels: 3, data };
-}
-
 /**
  * Adds the bilinear sample at (x, y), the edges clamped, of every channel to `acc` (one entry per
  * channel).
@@ -49,7 +38,7 @@ export function addBilinear(pic: OcrPicture, x: number, y: number, acc: Float64A
   }
 }
 
-/** A grey picture of core (`prepareReceiptReadings`) as a model picture. No copy. */
+/** A grey picture (`prepareReceiptView`) as a model picture. No copy. */
 export function pictureFromGrey(image: GreyImage): OcrPicture {
   return { width: image.width, height: image.height, channels: 1, data: image.data };
 }

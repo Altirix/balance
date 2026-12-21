@@ -1,4 +1,3 @@
-import { PADDLE_READING } from '@balance/receipt-reader';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OcrEngine } from '../src/features/scan/ocr/device';
 import { OcrError } from '../src/features/scan/ocr/device';
@@ -29,7 +28,6 @@ function engineOf(
 ): OcrEngine & { terminate: ReturnType<typeof vi.fn> } {
   return {
     id: 'fake',
-    reading: PADDLE_READING,
     recognize,
     terminate: vi.fn(() => Promise.resolve()),
     alive: false,

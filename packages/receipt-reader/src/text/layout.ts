@@ -581,7 +581,7 @@ export function readReceiptLayout(
   if (!isCurrencyCode(options.currency)) {
     throw new ReceiptError('RECEIPT_CURRENCY_UNKNOWN', `unknown currency ${options.currency}`);
   }
-  const source = readSource(input).lines;
+  const source = readSource(input);
   const rows = buildRows(source);
   const size = pictureSize(input);
   const placeOf = (indexes: readonly number[]): LinePlace | null => {

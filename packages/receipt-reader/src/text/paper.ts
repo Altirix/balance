@@ -10,9 +10,7 @@
  *    map of cells marks the paper (bright in all three colour channels); in each row of cells the
  *    longest run of paper gives two edge points; a robust line fit drops the points that a finger
  *    or a shadow moves.
- * 2. `balancedGrey`: grey, with the light and shade evened out per colour channel, and the strokes
- *    of a ball pen removed. Thermal print is neutral black; ball pen ink is blue: after the white
- *    balance its blue is clearly above its red. Those pixels become paper.
+ * 2. `balancedGrey`: grey, with the light and shade evened out per colour channel.
  * 3. `rectifyPaper`: the paper cut out along its two edges and made straight: turned so that its
  *    middle line is upright, and each row stretched so the paper has the same width all along.
  *    Each row is also stretched up and down by the same factor, so the print has one size from
@@ -79,6 +77,12 @@ const FIT_ROUNDS = 4;
 const FIT_DEVIATIONS = 2.5;
 const BALANCE_CELL = 32;
 const BALANCE_PERCENTILE = 0.9;
+const PAPER_INSET = 0.01;
+const PAPER_BORDER = 16;
+const SLOPE_BAND = 360;
+const MAX_SLOPE = 0.06;
+const SLOPE_STEPS = 49;
+const PRINT_BELOW = 128;
 
 function fitLine(ys: readonly number[], xs: readonly number[]): EdgeLine | null {
   const n = ys.length;
@@ -221,14 +225,6 @@ function longestRun(
   return best.start < 0 ? null : best;
 }
 
-/** Options of `balancedGrey`. */
-export interface BalancedGreyOptions {
-  readonly removeInk?: boolean;
-  readonly inkBlue?: number;
-}
-
-const INK_BLUE = 0.05;
-
 function paperColour(
   rgba: ArrayLike<number>,
   width: number,
@@ -295,26 +291,15 @@ function mapRow(
 
 /**
  * Grey from RGBA pixels with the light and shade evened out per channel (each channel divided by
- * the paper colour around the pixel, so the paper is white everywhere and the print dark), and the
- * strokes of a ball pen removed: a pixel darker than the paper whose blue, after the white balance,
- * is more than `inkBlue` above its red becomes paper.
+ * the paper colour around the pixel, so the paper is white everywhere and the print dark).
  */
-export function balancedGrey(
-  rgba: ArrayLike<number>,
-  width: number,
-  height: number,
-  options: BalancedGreyOptions = {},
-): GreyImage {
+export function balancedGrey(rgba: ArrayLike<number>, width: number, height: number): GreyImage {
   const cell = BALANCE_CELL;
-  const removeInk = options.removeInk !== false;
-  const inkBlue = options.inkBlue ?? INK_BLUE;
   const maps = [0, 1, 2].map((c) => paperColour(rgba, width, height, c, cell));
   const rowR = new Float64Array(width);
   const rowG = new Float64Array(width);
   const rowB = new Float64Array(width);
   const data = new Uint8Array(width * height);
-  // Blue minus red after the white balance, in hundredths, for the pen search.
-  const blue = removeInk ? new Int8Array(width * height) : null;
   for (let y = 0; y < height; y += 1) {
     mapRow(at(maps, 0), cell, y, width, rowR);
     mapRow(at(maps, 1), cell, y, width, rowG);
@@ -325,94 +310,18 @@ export function balancedGrey(
       const g = Math.min(1, (rgba[i + 1] ?? 0) / (rowG[x] ?? 255));
       const b = Math.min(1, (rgba[i + 2] ?? 0) / (rowB[x] ?? 255));
       data[y * width + x] = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * 255);
-      if (blue !== null)
-        blue[y * width + x] = Math.max(-100, Math.min(100, Math.round((b - r) * 100)));
     }
   }
-  if (blue !== null) removePen(data, blue, width, height, inkBlue);
   return { width, height, data };
-}
-
-const PRINT_DARK = 70;
-const PAPER_LIGHT = 235;
-
-function removePen(
-  data: Uint8Array,
-  blue: Int8Array,
-  width: number,
-  height: number,
-  inkBlue: number,
-): void {
-  const strong = Math.round(inkBlue * 100);
-  const weak = Math.max(1, Math.round(strong / 2));
-  const mark = new Uint8Array(width * height);
-  const stack: number[] = [];
-  for (let k = 0; k < data.length; k += 1) {
-    const v = data[k] ?? 255;
-    if ((blue[k] ?? 0) > strong && v > PRINT_DARK && v < PAPER_LIGHT) {
-      mark[k] = 1;
-      stack.push(k);
-    }
-  }
-  const soft = (n: number): boolean => {
-    const v = data[n] ?? 255;
-    return (blue[n] ?? 0) >= weak && v > PRINT_DARK && v < PAPER_LIGHT;
-  };
-  for (let k = stack.pop(); k !== undefined; k = stack.pop()) {
-    markAround(k, mark, soft, width, height, stack);
-  }
-  for (let k = 0; k < data.length; k += 1) if (mark[k] === 1) data[k] = 255;
-}
-
-function markAround(
-  k: number,
-  mark: Uint8Array,
-  take: (n: number) => boolean,
-  width: number,
-  height: number,
-  stack: number[],
-): void {
-  const x = k % width;
-  const y = (k - x) / width;
-  for (let yy = Math.max(0, y - 1); yy <= Math.min(height - 1, y + 1); yy += 1) {
-    for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx += 1) {
-      const n = yy * width + xx;
-      if (mark[n] === 1 || !take(n)) continue;
-      mark[n] = 1;
-      stack.push(n);
-    }
-  }
-}
-
-/** Options of `rectifyPaper`. */
-export interface RectifyOptions {
-  readonly width: number;
-  readonly inset?: number;
-  readonly border?: number;
-  readonly maxPixels?: number;
-  readonly power?: 1 | 2;
-}
-
-/** The result of `rectifyPaper`. */
-export interface RectifiedPaper {
-  readonly image: GreyImage;
-  readonly scaleTop: number;
-  readonly scaleBottom: number;
 }
 
 /**
  * The paper between its two edges, made straight: the frame is turned so that the middle line
- * of the paper is upright, each row is stretched so the paper has `width` pixels, and the rows
+ * of the paper is upright, each row is stretched so the paper has `paperWidth` pixels, and the rows
  * are spaced by the same stretch, so the print has the same size from the near end of the paper
  * to the far end. Bilinear. Outside the photo is white.
  */
-export function rectifyPaper(
-  image: GreyImage,
-  edges: PaperEdges,
-  options: RectifyOptions,
-): RectifiedPaper {
-  const inset = options.inset ?? 0.01;
-  const border = options.border ?? 16;
+export function rectifyPaper(image: GreyImage, edges: PaperEdges, paperWidth: number): GreyImage {
   const { left, right, y0, y1 } = edges;
   // Middle line and the turned frame: d runs down the paper, e across it.
   const bm = (left.b + right.b) / 2;
@@ -442,32 +351,20 @@ export function rectifyPaper(
   const w0 = Math.max(1, r.c - l.c);
   const s = r.k - l.k;
   const wAt = (q: number): number => Math.max(1, w0 + s * q);
-  let target = Math.max(16, Math.round(options.width));
-  // v(q) = K * integral of dq / w(q)^power, with K so that in the middle of the paper the rows
+  // v(q) = K * integral of dq / w(q)^2, with K so that in the middle of the paper the rows
   // are stretched as much as the width; its inverse gives the photo row of each result row.
-  const power = options.power ?? 2;
   const wMid = wAt(span / 2);
   const flat = Math.abs(s) < 1e-9;
-  const vOf = (q: number, w: number): number => {
-    if (flat) return (w * q) / w0;
-    if (power === 1) return (w / s) * Math.log(wAt(q) / w0);
-    return ((w * wMid) / s) * (1 / w0 - 1 / wAt(q));
-  };
-  if (options.maxPixels !== undefined) {
-    // Pixels grow with the square of the width.
-    const pixels = (target + 2 * border) * vOf(span, target);
-    if (pixels > options.maxPixels) {
-      target = Math.max(16, Math.floor(target * Math.sqrt(options.maxPixels / pixels)));
-    }
-  }
+  const rows = flat
+    ? (paperWidth * span) / w0
+    : ((paperWidth * wMid) / s) * (1 / w0 - 1 / wAt(span));
   const qOf = (v: number): number => {
-    if (flat) return (v * w0) / target;
-    if (power === 1) return (w0 / s) * (Math.exp((s * v) / target) - 1);
-    const inv = 1 / w0 - (v * s) / (target * wMid);
+    if (flat) return (v * w0) / paperWidth;
+    const inv = 1 / w0 - (v * s) / (paperWidth * wMid);
     return inv <= 0 ? span : (1 / inv - w0) / s;
   };
-  const outH = Math.max(1, Math.round(vOf(span, target)));
-  const outW = target + 2 * border;
+  const outH = Math.max(1, Math.round(rows));
+  const outW = paperWidth + 2 * PAPER_BORDER;
   const data = new Uint8Array(outW * outH).fill(255);
   const src = image.data;
   const iw = image.width;
@@ -475,10 +372,10 @@ export function rectifyPaper(
   for (let v = 0; v < outH; v += 1) {
     const q = qOf(v + 0.5);
     const w = wAt(q);
-    const pl = l.c + l.k * q + w * inset;
-    const usable = w * (1 - 2 * inset);
-    for (let u = 0; u < target; u += 1) {
-      const p = pl + ((u + 0.5) / target) * usable;
+    const pl = l.c + l.k * q + w * PAPER_INSET;
+    const usable = w * (1 - 2 * PAPER_INSET);
+    for (let u = 0; u < paperWidth; u += 1) {
+      const p = pl + ((u + 0.5) / paperWidth) * usable;
       const x = ox + p * ex + q * dx - 0.5;
       const y = oy + p * ey + q * dy - 0.5;
       if (x < 0 || y < 0 || x > iw - 1 || y > ih - 1) continue;
@@ -492,26 +389,22 @@ export function rectifyPaper(
       const b = src[yi * iw + x1] ?? 255;
       const c = src[y1i * iw + xi] ?? 255;
       const d = src[y1i * iw + x1] ?? 255;
-      data[v * outW + border + u] = Math.round(
+      data[v * outW + PAPER_BORDER + u] = Math.round(
         a * (1 - tx) * (1 - ty) + b * tx * (1 - ty) + c * (1 - tx) * ty + d * tx * ty,
       );
     }
   }
-  return {
-    image: { width: outW, height: outH, data },
-    scaleTop: target / w0,
-    scaleBottom: target / wAt(span),
-  };
+  return { width: outW, height: outH, data };
 }
 
-function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): number {
+function deskewAngle(image: GreyImage): number {
   const { width, height, data } = image;
   // Dark pixels, every second column, for speed.
   const xs: number[] = [];
   const ys: number[] = [];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 2) {
-      if ((data[y * width + x] ?? 255) < dark) {
+      if ((data[y * width + x] ?? 255) < PRINT_BELOW) {
         xs.push(x - width / 2);
         ys.push(y);
       }
@@ -520,10 +413,10 @@ function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): numb
   if (xs.length === 0) return 0;
   let best = 0;
   let bestScore = -1;
-  const sums = new Float64Array(height + 2 * Math.ceil(max * width) + 2);
-  const offset = Math.ceil(max * width) + 1;
-  for (let k = 0; k < steps; k += 1) {
-    const slope = steps === 1 ? 0 : -max + (2 * max * k) / (steps - 1);
+  const sums = new Float64Array(height + 2 * Math.ceil(MAX_SLOPE * width) + 2);
+  const offset = Math.ceil(MAX_SLOPE * width) + 1;
+  for (let k = 0; k < SLOPE_STEPS; k += 1) {
+    const slope = -MAX_SLOPE + (2 * MAX_SLOPE * k) / (SLOPE_STEPS - 1);
     sums.fill(0);
     for (let i = 0; i < xs.length; i += 1) {
       const row = Math.round((ys[i] ?? 0) - slope * (xs[i] ?? 0)) + offset;
@@ -542,17 +435,16 @@ function deskewAngle(image: GreyImage, max = 0.05, steps = 41, dark = 128): numb
   return best;
 }
 
-const BAND = 240;
-
 /**
- * The slope of the printed rows in each band of rows (`band` pixels high, half overlapping), as one
+ * The slope of the printed rows in each band of rows (`SLOPE_BAND` pixels high, half overlapping), as one
  * slope for each pixel row, read between the band middles.
  */
-export function rowSlopes(image: GreyImage, band = BAND, max = 0.06): Float64Array {
+export function rowSlopes(image: GreyImage): Float64Array {
+  const band = SLOPE_BAND;
   const { width, height } = image;
   const slopes = new Float64Array(height);
   if (height <= band) {
-    slopes.fill(deskewAngle(image, max, 49));
+    slopes.fill(deskewAngle(image));
     return slopes;
   }
   const step = Math.max(1, Math.floor(band / 2));
@@ -566,7 +458,7 @@ export function rowSlopes(image: GreyImage, band = BAND, max = 0.06): Float64Arr
       data: image.data.subarray(y0 * width, y1 * width),
     };
     mids.push((y0 + y1) / 2);
-    values.push(deskewAngle(part, max, 49));
+    values.push(deskewAngle(part));
     if (y1 === height) break;
   }
   // A band with little print gives a poor slope: each slope is the median of it and its

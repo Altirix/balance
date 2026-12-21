@@ -1,19 +1,7 @@
-export { parseReceiptText } from './parse';
 export { readReceiptLayout } from './layout';
 export { mergeReceiptPages } from './merge';
 export { greyFromRgba, scaleGrey, type GreyImage } from './image';
-export {
-  PADDLE_READING,
-  RECEIPT_READINGS,
-  paperOutline,
-  preparationSteps,
-  prepareReceiptImage,
-  prepareReceiptReadings,
-  prepareReceiptView,
-  type OutlinePoint,
-  type ReceiptReadingOptions,
-} from './prepare';
-export { fuseReadings } from './fuse';
+export { prepareFlatPage, prepareReceiptView, type OutlinePoint } from './prepare';
 export { layoutScanDraft, type LayoutScanDraft } from './scan-draft';
 export { EMPTY_TOTALS } from './layout-types';
 export type {
@@ -38,7 +26,7 @@ export {
   type StripCut,
   type StripPlacement,
 } from './position';
-export type { OcrLine, OcrPage, ReceiptTextWarning } from './types';
+export type { OcrLine, OcrPage } from './types';
 export {
   ocrPageFromTextItems,
   pdfTextChars,

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { PADDLE_READING, type OcrPage } from '@balance/receipt-reader';
+import type { OcrPage } from '@balance/receipt-reader';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { OcrError, type OcrEngine } from '../src/features/scan/ocr/device';
@@ -16,7 +16,6 @@ const LINES = [
 
 const engineOf = (recognize: OcrEngine['recognize']): OcrEngine => ({
   id: 'fake',
-  reading: PADDLE_READING,
   recognize,
   terminate: vi.fn(() => Promise.resolve()),
   alive: false,

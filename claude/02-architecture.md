@@ -1287,12 +1287,12 @@ A reader is one module behind two interfaces in `features/scan/ocr/device.ts`:
 | Part | Detail |
 |---|---|
 | `ReaderModule` | The module: `files(origin)` (its file set: cache name, and each file with its URL, size and SHA-256) and `createEngine(facts)`. `createEngine` gets the facts of the device (`DeviceFacts`: SIMD, cores, memory) and returns an engine, or null when the reader cannot run on this device. |
-| `OcrEngine` | A started reader: `id`, `reading` (the preparation of core it wants, `ReceiptReadingOptions`), `recognize(image, options)` that returns an `OcrPage`, `terminate()` and `alive`. It throws `OcrError` with a code: `load` and `memory` (cannot run here), `timeout`, `aborted`, `failed`. |
+| `OcrEngine` | A started reader: `id`, `recognize(image, options)` that returns an `OcrPage`, `terminate()` and `alive`. It throws `OcrError` with a code: `load` and `memory` (cannot run here), `timeout`, `aborted`, `failed`. |
 | Loading | `createDeviceReader` in `device.ts` is the one place that loads the reader, PaddleOCR (`paddleReader`), with a lazy `import()` so a page that never scans costs no bundle bytes. The screens and the scan runs use `deviceReader` from there, never a reader module. |
 
 Everything after recognition depends only on `OcrPage`, so the parsers of core are the same for any reader. PaddleOCR goes through exactly this path (`paddle-engine.ts`). Adding a reader: [Developer guide](../docs/guide/developer-guide.md), "Adding a receipt reader".
 
-The OCR page goes to the one receipt reader of core: `readReceiptLayout`, then `mergeReceiptPages` for photos or `stackReceiptPages` for pages, then `layoutScanDraft`. `parseReceiptText` runs the same steps for one page ([04 Algorithms](04-algorithms.md) section 3.10).
+The OCR page goes to the one receipt reader of core: `readReceiptLayout`, then `mergeReceiptPages` for photos or `stackReceiptPages` for pages, then `layoutScanDraft`. See [04 Algorithms](04-algorithms.md) section 3.10.
 
 The pure parts of the PaddleOCR reader are in the receipt reader package, in `packages/receipt-reader/src/ocr/`. They are the detector post-processing, the strip cut, the CTC decoding and the row join. Spaces are put back from the gaps between characters. `readOcrBoxes` runs the two models through a small runtime interface. The app's worker and the eval harness use the same code.
 
@@ -1308,7 +1308,7 @@ The pure parts of the PaddleOCR reader are in the receipt reader package, in `pa
 
 There is no smaller plan. At 960 px the test receipt needed 8 money fixes, and a poor reading is worse than none. A device with 4 cores or fewer still uses PaddleOCR. It runs one thread anyway (see Threads below).
 
-The reader starts from `prepareReceiptReadings` in core. It finds the paper, cuts it out, makes it straight and levels the rows. PaddleOCR gets one grey picture with no threshold (`PADDLE_READING`). A threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second reading that votes made the result worse, so there is none.
+The reader starts from `prepareReceiptView` in the receipt reader package. It finds the paper, cuts it out, makes it straight and levels the rows. PaddleOCR gets one grey picture with no threshold. A threshold broke the print at the paper's left edge and on curled paper. This model was also trained on grey photos. A second reading that votes made the result worse, so there is none.
 
 #### When the reader cannot run
 
@@ -1355,7 +1355,7 @@ The models come from the npm package `paddle-ocr-onnx-models` 0.2.0 (`ch_PP-OCRv
 
 #### The prepared picture
 
-A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnePhoto` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps (`preparationSteps`) and the engine. It also gets the paper outline on the photo (`paperOutline`). Nothing is made when no callback is given. The picture stays in memory unless the member keeps it with the expense (13.5). `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
+A viewer can show the picture a reader read. `readPhoto`, `runStitch` and `runOnePhoto` take an optional `onPrepared` callback. It gets the PNG the engine read, its size, the steps and the engine. It also gets the paper outline on the photo. Nothing is made when no callback is given. The picture stays in memory unless the member keeps it with the expense (13.5). `prepareReceiptView` in core makes the same picture without reading it. It suits a photo before a scan. The server reader gets the upright, downscaled photo from `prepareImage`, not the prepared picture.
 
 #### Several photos of one receipt
 
@@ -1364,7 +1364,7 @@ A long receipt takes several photos. They are joined as text, not as pictures ([
 | Part | Detail |
 |---|---|
 | Entry | One photo from the camera or the gallery runs the single photo path as before. Several photos from the gallery, or adding a photo in the Photos sheet of Scanned receipt, run the stitch. The guided camera of 13.3 hands its photos to the same entry. The cap is `SCAN_MAX_PHOTOS` (12) in `features/scan/constants.ts`. |
-| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptReadings` with the `reading` of the engine (one picture), the reader, then `readReceiptLayout`. Progress still reads "Reading photo 3 of 7". The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
+| Per photo | One photo at a time: `prepareImage`, RGBA pixels, `prepareReceiptView` (one picture), the reader, then `readReceiptLayout`. Progress still reads "Reading photo 3 of 7". The pixel buffers, the bitmap, and the canvas are released before the reader starts and in every exit. The page yields to the screen between steps. |
 | Keep | Each photo keeps only its text lines and its layout page. A photo is read once. Adding a photo reads one photo. A cancel keeps what was read. |
 | Bad photo | A photo that fails (no text, timeout) is reported with its number and skipped. A reader that cannot run on the device, or cannot be had, ends the run (`reader_unavailable`, `reader_offline`). |
 | Join | `mergeReceiptPages` finds where the photos overlap and keeps each line once, then `layoutScanDraft`, then `reviewFromScan`. Receipts with and without item codes take the same path. |
@@ -1597,7 +1597,7 @@ flowchart LR
 
 | Part | Detail |
 |---|---|
-| Positions | Each scanned line knows where it was read: the photo index and a box in that photo's processed picture, normalised 0 to 1. The box covers the whole printed item, both rows of a two row item. A coupon printed under it has a box of its own. `readReceiptLayout` keeps the place of each line, `fuseReadings` keeps it, `mergeReceiptPages` keeps the placement of each photo in receipt order and the end of the totals block, and `layoutScanDraft` and `parseReceiptText` return `item_positions` beside the items. |
+| Positions | Each scanned line knows where it was read: the photo index and a box in that photo's processed picture, normalised 0 to 1. The box covers the whole printed item, both rows of a two row item. A coupon printed under it has a box of its own. `readReceiptLayout` keeps the place of each line, `mergeReceiptPages` keeps the placement of each photo in receipt order and the end of the totals block, and `layoutScanDraft` returns `item_positions` beside the items. |
 | Overlap | A line seen on two overlapping photos keeps the better placed copy: the one farther from the photo edge ([04 Algorithms](04-algorithms.md) section 3.12). |
 | Server lines | A server reading has no positions. When a device reading of the same photos exists (compare, 13.4), each server line takes the position of the device line it is aligned with. Otherwise it has none. A line added by hand has none. Editing a line's text or price keeps its position. |
 | Review state | `ReviewLine.position` lives in memory with the processed pictures. The draft store in the session storage drops it, like the photos. |
