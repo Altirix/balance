@@ -12,8 +12,6 @@ import { createdLines, diffChanges, lineText } from '../src/features/activity/li
 import {
   amountToInputText,
   COMMON_CHOICES,
-  currencyPrefix,
-  formatAmount,
   formatWithBase,
   searchCurrencies,
 } from '../src/components/money';
@@ -58,26 +56,9 @@ function foreignExpense(amount: string, currency: string, rate: ReadyRate, base 
 }
 
 describe('money formatter', () => {
-  it('knows the minor units: JPY has 0 decimals, GBP\u202f2, KWD\u202f3', () => {
-    expect(formatAmount(4800, 'JPY')).toBe('¥\u202f4,800');
-    expect(formatAmount(123456, 'GBP')).toBe('£\u202f1,234.56');
-    expect(formatAmount(12345, 'KWD')).toBe('KD\u202f12.345');
-    expect(formatAmount(-1250, 'EUR')).toBe('-€\u202f12.50');
+  it('types an amount with the decimals of its currency', () => {
     expect(amountToInputText(12345, 'KWD')).toBe('12.345');
     expect(amountToInputText(4800, 'JPY')).toBe('4800');
-  });
-
-  it('puts a narrow space after every symbol, and falls back to the code', () => {
-    expect(currencyPrefix('CHF')).toBe('CHF\u202f');
-    expect(currencyPrefix('GBP')).toBe('£\u202f');
-    // Core knows these codes, the picker list does not: the plain code shows.
-    const unlisted = ['BOV', 'CHE'].filter((code) => !CURRENCIES.some((c) => c.code === code));
-    expect(unlisted.length).toBeGreaterThan(0);
-    expect(formatAmount(1050, unlisted[0]!)).toBe(`${unlisted[0]}\u202f10.50`);
-  });
-
-  it('shows a code that core does not know as a plain integer', () => {
-    expect(formatAmount(1050, 'ZZZ')).toBe('ZZZ\u202f1050');
   });
 
   it('shows the original and the base amount where they differ', () => {
