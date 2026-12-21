@@ -498,7 +498,7 @@
       "id": "amounts",
       "name": "Amount field and amount hero",
       "board": "PartAmounts",
-      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and \"edit\" after it, in a field box.",
+      "what": "Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField). It and AmountField take a sum (SumField): while one is typed in on a phone, or holds a sum, a bar over its label has + − × ÷ and the total, and leaving the field leaves the total in it. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and \"edit\" after it, in a field box.",
       "components": [
         {
           "name": "MoneyField",
@@ -519,9 +519,13 @@
         {
           "name": "AmountField",
           "file": "apps/web/src/components/form/AmountField.tsx"
+        },
+        {
+          "name": "SumField",
+          "file": "apps/web/src/components/form/SumField.tsx"
         }
       ],
-      "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text", "amount-field"],
+      "css": ["money-field", "money-hero", "amount-hero", "amount-hero-text", "amount-field", "sum-bar"],
       "measure": [
         {
           "label": "Hero amount",

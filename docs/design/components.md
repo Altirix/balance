@@ -167,7 +167,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | Row | min-height 46px · padding 0px · gap 12px |
 | Row label | font-size 15px · line-height 22.5px |
 | Second line | font-size 12px · color rgb(102, 100, 110) |
-| AddRow | min-height 0px · gap 12px · padding 0px |
+| AddRow | min-height 52px · gap 12px · padding 0px |
 | AddRow tile | width 28px · height 28px · border-radius 50% |
 
 ### `Rows`
@@ -740,9 +740,9 @@ Canvas board: **PartFieldBlock** (page "Shared parts"). Classes: `.field`.
 
 <a id="part-amounts"></a>
 
-Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField hero). The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and "edit" after it, in a field box.
+Money typed in a form is a row of a card (FieldRow with the currency as its unit), with errors shown as for text (red value, FieldProblems line under the card). The hero of Add expense, Refund and Settle up is one size-40 mono amount (MoneyField). It and AmountField take a sum (SumField): while one is typed in on a phone, or holds a sum, a bar over its label has + − × ÷ and the total, and leaving the field leaves the total in it. The amount hero shows a total: mono caps label, the amount at 40, a muted line. Owes is red, owed green; the sign and £ are a lighter tint. The typed hero of Settle up can have a muted line under it (`amount-hero__hint`). Pay and a payment keep their amount box (AmountField, board Pay): the symbol before the value and "edit" after it, in a field box.
 
-Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`, `.amount-field`.
+Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.money-hero`, `.amount-hero`, `.amount-hero-text`, `.amount-field`, `.sum-bar`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/amounts.light.webp" width="300" alt="Amount field and amount hero, light"></td><td><img src="parts/amounts.dark.webp" width="300" alt="Amount field and amount hero, dark"></td></tr></table>
@@ -757,20 +757,14 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 | Prop | Type | |
 | --- | --- | --- |
+| `id?` | `string` |  |
 | `label` | `string` |  |
 | `value` | `string` |  |
+| `currency` | `string` |  |
 | `onChange` | `(value: string) => void` |  |
-| `unit` | `string` | Unit shown beside the number: a currency code or "%". Empty for none. |
-| `hint?` | `string` |  |
+| `hint?` | `string` | For screen readers: shown on focus it would move the form under the finger that is tapping. |
 | `error?` | `string \| null` |  |
-| `id?` | `string` |  |
-| `large?` | `boolean` |  |
-| `hero?` | `boolean` | The big centred amount of New expense (board AddExpense): label as an eyebrow, no box. |
-| `prefix?` | `string` |  |
-| `placeholder?` | `string` |  |
 | `hideLabel?` | `boolean` | Hide the visible label. The label stays for screen readers. |
-| `disabled?` | `boolean` |  |
-| `onFocus?` | `(input: HTMLInputElement) => void` |  |
 | `onBlur?` | `() => void` |  |
 
 ### `AmountHero`
@@ -818,7 +812,19 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `onChange` | `(value: string) => void` |  |
 | `error?` | `string \| null` |  |
 | `hint?` | `string` |  |
-| `inputRef?` | `Ref<HTMLInputElement>` |  |
+
+### `SumField`
+
+[components/form/SumField.tsx](../../apps/web/src/components/form/SumField.tsx). 2 files: components (2).
+
+| Prop | Type | |
+| --- | --- | --- |
+| `className` | `string` |  |
+| `value` | `string` |  |
+| `currency` | `string` |  |
+| `onChange` | `(value: string) => void` |  |
+| `onBlur?` | `() => void` |  |
+| `children` | `( input: { value: string; onChange: (e: { target: { value: string } }) => void }, ref: RefObject<HTMLInputElement \| null>, ) => ReactNode` | The field around its input, which takes `input` and the ref. |
 
 **Variants** (part of the design):
 

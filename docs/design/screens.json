@@ -640,6 +640,16 @@
       ]
     },
     {
+      "id": "add-expense-sum",
+      "route": "/group/add",
+      "state": "a sum typed as the amount",
+      "boards": { "light": "AddExpenseSum", "dark": "AddExpenseSumDark" },
+      "elements": [
+        { "role": "button", "name": "Plus" },
+        { "role": "button", "name": "Divided by" }
+      ]
+    },
+    {
       "id": "add-expense-shares",
       "route": "/group/add",
       "state": "an amount typed, the Shares tab",

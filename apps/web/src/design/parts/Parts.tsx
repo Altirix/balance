@@ -627,7 +627,10 @@ function AmountsPart() {
   return (
     <Part id="amounts" title="Amount field and amount hero">
       <State name="MoneyField hero (Add expense, Refund)">
-        <MoneyField label="Amount" hero large prefix="£" unit="" value="42.00" onChange={noop} />
+        <MoneyField label="Amount" currency="GBP" value="42.00" onChange={noop} />
+      </State>
+      <State name="A sum typed in it: the keys a phone's keypad lacks, and the total">
+        <MoneyField label="Amount" currency="GBP" value="12.50+8" onChange={noop} />
       </State>
       <State name="Amount rows: filled, empty (the ask), typed wrong (listed under the card)">
         <Card id="parts-amounts" title="Payment">

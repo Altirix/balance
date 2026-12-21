@@ -87,7 +87,7 @@ Tap **"Share link"** on the Balances tab, or on the Members screen. Send it only
 To add an expense:
 
 1. Tap **"Add expense"** on the Balances tab, or **+** on the Expenses tab.
-2. Enter the **Amount** at the top. Use a dot or a comma for decimals. To change the currency, tap the small currency button under the amount.
+2. Enter the **Amount** at the top. Use a dot or a comma for decimals. You can type a sum, such as `12.50+8`: on a phone, the **+ − × ÷** keys show above the amount while you type, with the total beside them. To change the currency, tap the small currency button under the amount.
 3. Enter a **Description**, for example "Groceries".
 4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
 5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
