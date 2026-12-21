@@ -1,4 +1,6 @@
+import type { CurrencyAmount } from '@balance/core';
 import { useNavigate } from '../../app/router';
+import { AmountHero, Money } from '../../components/AmountHero';
 import { BrandMark } from '../../components/BrandMark';
 import { ChildLink } from '../../components/ChildLink';
 import { FootPage } from '../../components/FootPage';
@@ -15,7 +17,9 @@ import {
   openGroup,
   useDeviceGroups,
   type DeviceGroup,
+  type DeviceGroups,
 } from '../../features/instance/device-groups';
+import { directionOf, type Direction } from '../../features/settlements/model';
 import { notSaved } from '../../components/useSubmit';
 import { useTask } from '../../components/useTask';
 import { useWide } from '../../features/layout/wide';
@@ -30,12 +34,12 @@ const s = t.screens.landing;
  * (D36), restore is hidden (boards LandingClosed, LandingReturningClosed).
  */
 export function Landing() {
-  const groups = useDeviceGroups();
+  const device = useDeviceGroups();
   const wide = useWide();
   const closed = useGroupCreationClosed();
   const demo = useDemoAvailable();
   // Wait for the server's answer too: Create group and Restore must not show, then vanish.
-  if (groups === undefined || closed === undefined) return null;
+  if (device === undefined || closed === undefined) return null;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
       {t.common.restoreABackup}
@@ -55,8 +59,8 @@ export function Landing() {
         {wide ? restore : null}
         <ThemeToggle />
       </ScreenBar>
-      {groups.length > 0 ? (
-        <GroupList groups={groups} closed={closed} wide={wide} />
+      {device.groups.length > 0 ? (
+        <GroupList {...device} closed={closed} wide={wide} />
       ) : (
         <FirstVisit closed={closed} demo={demo} wide={wide} />
       )}
@@ -66,12 +70,14 @@ export function Landing() {
 }
 
 /** Boards LandingReturning and LandingDesktopReturning. `closed`: no "Create group" row. */
-function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolean }) {
-  const { groups, closed, wide } = props;
+function GroupList(props: DeviceGroups & { closed: boolean; wide: boolean }) {
+  const { groups, total, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
       <div className="landing-groups__head">
-        <GreetingHero meta={s.onThisDevice(groups.length)} title={s.yourGroups} />
+        <GreetingHero meta={s.onThisDevice(groups.length)} title={s.yourGroups}>
+          {total === null ? null : <Total {...total} />}
+        </GreetingHero>
       </div>
       <ul className="landing-groups__list" aria-label={s.groupsLabel}>
         {groups.map((group) => (
@@ -91,6 +97,19 @@ function GroupList(props: { groups: DeviceGroup[]; closed: boolean; wide: boolea
     </div>
   );
 }
+
+/** Over all groups: the words and the colour say which way it goes, so the amount has no sign. */
+function Total({ amount, currency }: CurrencyAmount) {
+  const tone = directionOf(amount);
+  return (
+    <AmountHero label={stateText(tone)} tone={tone}>
+      <Money text={formatAmount(Math.abs(amount), currency)} />
+    </AmountHero>
+  );
+}
+
+const stateText = (direction: Direction | null) =>
+  direction === 'owes' ? s.youOwe : direction === 'owed' ? s.youAreOwed : t.common.settled;
 
 function GroupRow({ group }: { group: DeviceGroup }) {
   const navigate = useNavigate();
@@ -131,13 +150,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
               ? formatAmount(0, group.currency)
               : formatSigned(group.amount, group.currency)}
           </span>
-          <span className="text-meta landing-group__state">
-            {group.direction === 'owes'
-              ? s.youOwe
-              : group.direction === 'owed'
-                ? s.youAreOwed
-                : t.common.settled}
-          </span>
+          <span className="text-meta landing-group__state">{stateText(group.direction)}</span>
         </span>
       )}
       <ChevronRightIcon className="landing-group__chevron" />

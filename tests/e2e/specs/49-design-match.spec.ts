@@ -1412,6 +1412,20 @@ const ALONE: Record<string, Reach> = {
   },
 };
 
+/** A phone in the fixture's `severalGroups`: the start page adds them up. */
+const SEVERAL_GROUPS: Record<string, Reach> = {
+  'landing-returning-total': async (page) => {
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1, name: 'Your groups' }).waitFor();
+  },
+  'landing-returning-total-desktop': async (page) => {
+    await page.setViewportSize(DESKTOP);
+    return async () => {
+      await page.setViewportSize(PHONE);
+    };
+  },
+};
+
 /** "19 Oct" as the bill editor shows a date of this year, for the step labels. */
 function shortDay(day: string): string {
   return new Intl.DateTimeFormat('en-GB', {
@@ -2427,6 +2441,7 @@ function reachable(id: string): boolean {
     FRESH_PHONE,
     NO_GROUP,
     ALONE,
+    SEVERAL_GROUPS,
     BILLS,
     BALANCES,
     STRESS,
@@ -2603,6 +2618,13 @@ for (let part = 1; part <= PARTS; part++)
     const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
       await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
     };
+    const several = async (device: Device) => {
+      for (const g of FIXTURE.severalGroups) {
+        await group(device, g);
+        await addExpenses(device.page, g.expenses);
+      }
+      await expect(pill(device.page)).toHaveText('Synced');
+    };
     // The big group is made on another phone; this one opens its link with no name picked yet.
     const bigGroup = async () => {
       const maker: Device = await newDevice('N');
@@ -2628,6 +2650,7 @@ for (let part = 1; part <= PARTS; part++)
       ['D', NO_GROUP, undefined, false],
       ['C', FRESH_PHONE, undefined, true],
       ['F', ALONE, alone, false],
+      ['T', SEVERAL_GROUPS, several, false],
       ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup), false],
       ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup), false],
       [

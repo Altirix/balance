@@ -58,7 +58,7 @@ If the app says "This link does not work", the link is wrong or was replaced. As
 
 ### Create a group
 
-The start page says "Split bills with friends". If the server lets anyone make groups, it has a **"Create group"** button. Once you have opened a group on this phone, the start page lists **Your groups**. Each shows what you owe or are owed. Tap one to open it. The round button at the top of the start page switches between the light and the dark look.
+The start page says "Split bills with friends". If the server lets anyone make groups, it has a **"Create group"** button. Once you have opened a group on this phone, the start page lists **Your groups**. Each shows what you owe or are owed. Tap one to open it. With two groups or more, one total above the list says where you stand over all of them. If the groups use different currencies, the total is an estimate at the latest exchange rates, in the currency most of them use. The round button at the top of the start page switches between the light and the dark look.
 
 1. Tap **"Create group"**.
 2. Enter the **Group name**, for example "Flat 12".

@@ -1,7 +1,8 @@
-import { countedState } from '@balance/core';
+import { countedState, overallBalance, type CurrencyAmount } from '@balance/core';
 import { setActiveGroupId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, groupRange, type BalanceDb, type GroupRow } from '../../db/store';
+import { loadRateTable, utcDate } from '../../fx/cache';
 import { todayOf } from '../../group/events';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../settlements/model';
@@ -17,6 +18,15 @@ export interface DeviceGroup {
   direction: Direction | null;
   /** `client_ts` of the newest change; null for an empty log. */
   lastActivity: string | null;
+  /** The public demo group (D36): its balance is not the person's money. */
+  demo: boolean;
+}
+
+export interface DeviceGroups {
+  /** Newest activity first. */
+  groups: DeviceGroup[];
+  /** Where I stand over all of them; null when there is nothing to add up, or no rate for it. */
+  total: CurrencyAmount | null;
 }
 
 async function lastActivity(groupId: string, db: BalanceDb): Promise<string | null> {
@@ -48,17 +58,26 @@ async function readGroup(row: GroupRow, db: BalanceDb): Promise<DeviceGroup> {
     amount: view?.me?.amount ?? null,
     direction: view?.me?.direction ?? null,
     lastActivity: last,
+    demo: (row.demo ?? null) !== null,
   };
 }
 
-/** Newest activity first, live. A row a join is still filling in (no name yet) is left out. */
-export function useDeviceGroups(): DeviceGroup[] | undefined {
+async function totalOf(groups: DeviceGroup[], db: BalanceDb): Promise<CurrencyAmount | null> {
+  const mine = groups.flatMap(({ amount, currency, demo }) =>
+    amount === null || demo ? [] : { amount, currency },
+  );
+  return overallBalance(mine, await loadRateTable(db), utcDate(Date.now()));
+}
+
+/** The groups on this device, live. A row a join is still filling in (no name yet) is left out. */
+export function useDeviceGroups(): DeviceGroups | undefined {
   return useLiveQuery(
     async () => {
       const db = getDb();
       const rows = (await db.groups.toArray()).filter((g) => g.name !== '');
       const groups = await Promise.all(rows.map((row) => readGroup(row, db)));
-      return groups.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''));
+      groups.sort((a, b) => (b.lastActivity ?? '').localeCompare(a.lastActivity ?? ''));
+      return { groups, total: await totalOf(groups, db) };
     },
     [],
     undefined,
