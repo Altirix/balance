@@ -235,7 +235,6 @@ const StoredForm = z.object({
     categoryId: z.string(),
     categoryTouched: z.boolean(),
     split: StoredSplit,
-    splitTouched: z.boolean(),
     presetId: z.nullable(z.string()),
     presetEdited: z.boolean(),
   }),

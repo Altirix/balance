@@ -17,5 +17,3 @@ export const devices = pgTable(
     check('devices_device_id_len', sql`length(${t.deviceId}) between 1 and 64`),
   ],
 );
-
-export type DeviceRow = typeof devices.$inferSelect;

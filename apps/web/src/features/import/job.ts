@@ -117,7 +117,6 @@ export async function checkImportCapacity(
     fits: used + planEvents <= MAX_EXPORT_EVENTS && !tooLarge,
     tooLarge,
     bytes: planBytes,
-    byteLimit: DEFAULT_MAX_BATCH_BYTES,
     used,
     adding: planEvents,
     limit: MAX_EXPORT_EVENTS,

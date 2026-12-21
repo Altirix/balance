@@ -1,7 +1,6 @@
 import { type Day, groupByDay } from '../day-list';
 import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import {
-  categoryParentId,
   type ExpenseRecord,
   isOpenReceipt,
   type ProjectionState,
@@ -42,8 +41,6 @@ export interface ExpenseRow {
   payerNames: string[];
   payerIds: string[];
   categoryId: string;
-  /** The parent of a sub-category (D37). */
-  categoryParentId: string | null;
   /** Null when the member is not in the split. */
   yourShare: number | null;
   category: CategoryDisplay;
@@ -142,7 +139,6 @@ function toRow(state: ProjectionState, record: ExpenseRecord, memberId: string):
     payerNames: payers.map((p) => memberName(state, p.member_id)),
     payerIds: payers.map((p) => p.member_id),
     categoryId: data.category_id,
-    categoryParentId: categoryParentId(state, data.category_id),
     category: categoryDisplay(state, data.category_id),
     tile: categoryVisual(state, data.category_id),
     yourShare: mine === undefined || mine.amount === 0 ? null : mine.amount,

@@ -200,7 +200,6 @@ describe('messages of the run step', () => {
         fits: false,
         tooLarge: true,
         bytes: DEFAULT_MAX_BATCH_BYTES + 1,
-        byteLimit: DEFAULT_MAX_BATCH_BYTES,
         used: 10,
         adding: 40,
         limit: 100_000,
@@ -223,7 +222,6 @@ describe('messages of the run step', () => {
         fits: false,
         tooLarge: false,
         bytes: 0,
-        byteLimit: DEFAULT_MAX_BATCH_BYTES,
         used: 99_990,
         adding: 40,
         limit: 100_000,
@@ -260,7 +258,7 @@ describe('batch byte cap before the first push', () => {
     ).toMatchObject({ fits: true, tooLarge: false });
     expect(
       await checkImportCapacity(w.groupId, 10, getDb(), DEFAULT_MAX_BATCH_BYTES + 1),
-    ).toMatchObject({ fits: false, tooLarge: true, byteLimit: DEFAULT_MAX_BATCH_BYTES });
+    ).toMatchObject({ fits: false, tooLarge: true });
   });
 
   it('stops startImport before anything is saved or sent when the batch is too large', async () => {

@@ -74,7 +74,7 @@ The exponent is the number of minor-unit digits. The table comes from ISO 4217.
 | Step | Rule |
 |---|---|
 | Parse input | Read the decimal string as digits. Do not use `parseFloat`. |
-| Too many decimals | Reject. Example: `12.345` in GBP gives `MONEY_TOO_PRECISE`. |
+| Too many decimals | Reject. Example: `12.345` in GBP reads as the problem `precision`. |
 | Format | Insert the decimal point at the exponent. Use `Intl.NumberFormat` only for separators. |
 
 ---

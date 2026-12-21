@@ -53,9 +53,6 @@ export const groups = pgTable(
   ],
 );
 
-export type GroupRow = typeof groups.$inferSelect;
-export type NewGroupRow = typeof groups.$inferInsert;
-
 /** `group_id`, deleted with its group. */
 export const groupRef = () =>
   uuid('group_id')

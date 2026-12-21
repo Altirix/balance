@@ -5,7 +5,6 @@ import {
   dueOccurrences,
   dueOccurrencesOn,
   nextOccurrence,
-  occurrenceDate,
   occurrenceIndex,
   type RecurrenceRule,
 } from '../../src/recurrence';
@@ -79,7 +78,6 @@ describe('recurrence properties', () => {
           expect((dates[i - 1] as string) < (dates[i] as string)).toBe(true);
         }
         for (let i = 0; i < dates.length; i += 1) {
-          expect(occurrenceDate(r, i)).toBe(dates[i]);
           expect(occurrenceIndex(r, dates[i] as string)).toBe(i);
         }
         expect(new Set(dates).size).toBe(dates.length);

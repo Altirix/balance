@@ -5,7 +5,6 @@ import {
   isOccurrence,
   nextOccurrence,
   nextOccurrences,
-  occurrenceDate,
   occurrenceIndex,
   occurrencePeriod,
   type RecurrenceRule,
@@ -160,8 +159,6 @@ describe('end conditions', () => {
   it('count limits the runs from the anchor', () => {
     const r = rule('monthly', '2027-01-31', { count: 3 });
     expect(runs(r, 10)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
-    expect(occurrenceDate(r, 2)).toBe('2027-03-31');
-    expect(occurrenceDate(r, 3)).toBeNull();
     expect(occurrenceIndex(r, '2027-04-30')).toBeNull();
   });
 
@@ -232,11 +229,10 @@ describe('validation', () => {
     ['count 0', { count: 0 }, 'RULE_INVALID'],
     ['end before anchor', { end_date: '2027-01-30' }, 'RULE_INVALID'],
   ])('%s', (_name, patch, code) => {
-    expectCode(() => occurrenceDate({ ...base, ...patch }, 0), code);
+    expectCode(() => isOccurrence({ ...base, ...patch }, '2027-01-31'), code);
   });
 
-  it('rejects a negative index and a limit above the cap', () => {
-    expectCode(() => occurrenceDate(base, -1), 'RULE_INVALID');
+  it('rejects a limit above the cap', () => {
     expectCode(() => nextOccurrences(base, null, MAX_RECURRING_CATCH_UP + 1), 'LIMIT_INVALID');
     expect(nextOccurrences(base, null, MAX_RECURRING_CATCH_UP)).toHaveLength(
       MAX_RECURRING_CATCH_UP,

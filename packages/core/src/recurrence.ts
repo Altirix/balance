@@ -196,17 +196,6 @@ function assertLimit(limit: number): void {
   }
 }
 
-/**
- * Date of run `index` (0 is the first run), or null when the schedule has ended by then
- * (`end_date`, `count`, or past the last schema year). Throws `RULE_INVALID`, `DATE_INVALID`.
- */
-export function occurrenceDate(rule: RecurrenceRule, index: number): string | null {
-  if (!Number.isSafeInteger(index) || index < 0) {
-    throw ruleError(`index ${String(index)} is not an integer 0 or more`);
-  }
-  return boundedRun(compileRule(rule), index);
-}
-
 /** Index of `date` in the schedule, or null when no run falls on that date. */
 export function occurrenceIndex(rule: RecurrenceRule, date: string): number | null {
   const c = compileRule(rule);

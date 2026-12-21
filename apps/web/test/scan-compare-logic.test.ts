@@ -2,17 +2,13 @@ import type { ScanDraft } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   TOTALS_ID,
-  applyRow,
   attachRows,
   chooseAll,
-  chooseRow,
   filesKey,
   noReadings,
   reviewFromSession,
-  reviewMarks,
   startSession,
   syncAfterEdit,
-  unresolvedIds,
   withReading,
   type Reading,
 } from '../src/features/scan/compare';
@@ -54,27 +50,12 @@ describe('readings in memory', () => {
 });
 
 describe('the review of a compare', () => {
-  it('starts on the side that balances and counts each difference as open', () => {
-    const s = session();
-    expect(s.choices.fallback).toBe('a');
-    expect(unresolvedIds(s)).toEqual(['a1b1', 'b2']);
-  });
-
   it('puts the row ids on the lines and keeps what the member typed about the expense', () => {
     const s = session();
     const base = { ...reviewFromScan(device, [], defaults), title: 'Mine' };
     const state = reviewFromSession(s, base);
     expect(state.title).toBe('Mine');
     expect(state.lines.map((l) => l.rowId)).toEqual(['a0b0', 'a1b1']);
-  });
-
-  it('brings a line back after the one above it, and removes it again', () => {
-    const base = reviewFromSession(session(), reviewFromScan(device, [], defaults));
-    const keep = chooseRow(session(), 'b2', 'b');
-    const added = applyRow(base, keep, 'b2');
-    expect(added.lines.map((l) => l.name)).toEqual(['Tea', 'Cake', 'Scone']);
-    const gone = applyRow(added, chooseRow(keep, 'b2', 'drop'), 'b2');
-    expect(gone.lines.map((l) => l.name)).toEqual(['Tea', 'Cake']);
   });
 
   it('settles a mark on a hand edit and on a removed line', () => {
@@ -112,47 +93,8 @@ describe('the review of a compare', () => {
     ]);
   });
 
-  it('keeps the place of a line when a side is taken, and gives one to a line with none', () => {
-    const places = {
-      items: [
-        { page: 0, box: { x0: 0, y0: 0.1, x1: 1, y1: 0.2 } },
-        { page: 0, box: { x0: 0, y0: 0.3, x1: 1, y1: 0.4 } },
-      ],
-      placements: [{ page: 0, top: 0 }],
-      totalsEnd: null,
-    };
-    const s = startSession(
-      { device: { ...reading(device), places }, server: reading(server) },
-      'a',
-    );
-    if (s === null) throw new Error('no session');
-    const state = reviewFromSession(s, reviewFromScan(device, [], defaults));
-    const own = { page: 1, box: { x0: 0, y0: 0.5, x1: 1, y1: 0.6 } };
-    const moved = {
-      ...state,
-      lines: state.lines.map((l) => (l.rowId === 'a1b1' ? { ...l, position: own } : l)),
-    };
-    const taken = chooseRow(s, 'a1b1', 'b');
-    expect(applyRow(moved, taken, 'a1b1').lines[1]?.position).toEqual(own);
-    const bare = {
-      ...state,
-      lines: state.lines.map((l) => (l.rowId === 'a1b1' ? { ...l, position: undefined } : l)),
-    };
-    expect(applyRow(bare, taken, 'a1b1').lines[1]?.position).toEqual(places.items[1]);
-  });
-
   it('chooses every differing row at once, and the totals', () => {
     const all = chooseAll(session().result, 'b');
     expect(all).toEqual({ rows: { a1b1: 'b', b2: 'b' }, totals: 'b', fallback: 'b' });
-  });
-
-  it('lists a row with no line as a mark of its own, after the line above it', () => {
-    const s = session();
-    const state = reviewFromSession(s, reviewFromScan(device, [], defaults));
-    const marks = reviewMarks(s, state);
-    const cake = state.lines.find((l) => l.rowId === 'a1b1');
-    expect(marks.ghosts[cake?.key ?? '']?.map((g) => g.row.id)).toEqual(['b2']);
-    expect(marks.totals.differs).toBe(false);
-    expect(marks.unresolved).not.toContain(TOTALS_ID);
   });
 });

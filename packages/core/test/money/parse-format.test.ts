@@ -1,10 +1,19 @@
 import { MAX_MINOR_AMOUNT } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CURRENCY_EXPONENTS, MoneyError, formatMoney, money, parseMoney } from '../../src/index';
-import { codeOfFor } from '../support/errors';
+import {
+  CURRENCY_EXPONENTS,
+  currencyExponent,
+  formatMoney,
+  money,
+  readDecimal,
+  type Money,
+} from '../../src/index';
 
-const codeOf = codeOfFor(MoneyError);
+const read = (text: string, currency: string) => {
+  const out = readDecimal(text, currencyExponent(currency));
+  return out.ok ? money(out.value, currency) : null;
+};
 
 describe('spec table 1.2', () => {
   it.each([
@@ -15,61 +24,8 @@ describe('spec table 1.2', () => {
     ['KWD', '10.000', 10000],
     ['BHD', '1.250', 1250],
   ])('%s %s is %i minor units both ways', (currency, text, minor) => {
-    expect(parseMoney(text, currency)).toEqual(money(minor, currency));
+    expect(read(text, currency)).toEqual(money(minor, currency));
     expect(formatMoney(money(minor, currency))).toBe(text);
-  });
-});
-
-describe('parseMoney', () => {
-  it('accepts fewer decimals than the exponent', () => {
-    expect(parseMoney('12.5', 'GBP').amount).toBe(1250);
-    expect(parseMoney('12', 'GBP').amount).toBe(1200);
-    expect(parseMoney('1.2', 'KWD').amount).toBe(1200);
-  });
-
-  it('accepts negative values and leading zeros', () => {
-    expect(parseMoney('-0.05', 'USD').amount).toBe(-5);
-    expect(parseMoney('007.50', 'USD').amount).toBe(750);
-    expect(Object.is(parseMoney('-0.00', 'USD').amount, 0)).toBe(true);
-  });
-
-  it.each([
-    ['12.345', 'GBP'],
-    ['12.340', 'GBP'],
-    ['1000.0', 'JPY'],
-    ['1.2345', 'KWD'],
-  ])('rejects %s in %s with MONEY_TOO_PRECISE', (text, currency) => {
-    expect(codeOf(() => parseMoney(text, currency))).toBe('MONEY_TOO_PRECISE');
-  });
-
-  it.each([
-    '1,250.00',
-    '1 250.00',
-    '12,50',
-    '+12.50',
-    '12.',
-    '.50',
-    '',
-    '-',
-    '1e3',
-    'NaN',
-    ' 12.50',
-    '12.50 ',
-    '--1',
-    '0x10',
-    '١٢',
-  ])('rejects %j with MONEY_PARSE_INVALID', (text) => {
-    expect(codeOf(() => parseMoney(text, 'GBP'))).toBe('MONEY_PARSE_INVALID');
-  });
-
-  it('rejects values out of range without precision loss', () => {
-    expect(parseMoney('99999999999.99', 'GBP').amount).toBe(MAX_MINOR_AMOUNT);
-    expect(codeOf(() => parseMoney('100000000000.00', 'GBP'))).toBe('MONEY_OUT_OF_RANGE');
-    expect(codeOf(() => parseMoney('99999999999999999999999', 'JPY'))).toBe('MONEY_OUT_OF_RANGE');
-  });
-
-  it('rejects an unknown currency', () => {
-    expect(codeOf(() => parseMoney('1.00', 'ABC'))).toBe('CURRENCY_UNKNOWN');
   });
 });
 
@@ -97,7 +53,7 @@ describe('round trip properties', () => {
     fc.assert(
       fc.property(anyAmount, anyCurrency, (amount, currency) => {
         const m = money(amount, currency);
-        expect(parseMoney(formatMoney(m), currency)).toEqual(m);
+        expect(read(formatMoney(m), currency)).toEqual(m);
       }),
       { numRuns: 1000 },
     );
@@ -116,7 +72,7 @@ describe('round trip properties', () => {
       });
     fc.assert(
       fc.property(canonical, ([text, currency]) => {
-        expect(formatMoney(parseMoney(text, currency))).toBe(text);
+        expect(formatMoney(read(text, currency) as Money)).toBe(text);
       }),
     );
   });

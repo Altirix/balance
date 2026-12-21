@@ -414,8 +414,6 @@ describe('what the Scanned receipt says it keeps', () => {
   const summary = (over: Partial<KeepSummary>): KeepSummary => ({
     strips: 1,
     needed: 1,
-    allStrips: 1,
-    keptStrips: 1,
     originals: 0,
     originalsLeft: 0,
     cropped: true,
@@ -424,7 +422,7 @@ describe('what the Scanned receipt says it keeps', () => {
   const show = (keep: KeepSummary) => render(<KeepNotices keep={keep} />);
 
   it('says how many of how many pictures are kept when the receipt is too long', () => {
-    show(summary({ strips: 5, needed: 7, allStrips: 9, keptStrips: 7 }));
+    show(summary({ strips: 5, needed: 7 }));
     expect(screen.getByText(p.keep.partial(5, 7))).toBeVisible();
   });
 
@@ -434,7 +432,7 @@ describe('what the Scanned receipt says it keeps', () => {
   });
 
   it('says nothing more when everything fits', () => {
-    show(summary({ strips: 1, needed: 1, allStrips: 3, keptStrips: 3, originals: 2 }));
+    show(summary({ strips: 1, needed: 1, originals: 2 }));
     expect(screen.queryByTestId('scan-keep-partial')).toBeNull();
     expect(screen.queryByTestId('scan-keep-originals-left')).toBeNull();
   });

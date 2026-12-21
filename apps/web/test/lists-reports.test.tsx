@@ -48,7 +48,6 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     payerNames: ['Ana'],
     payerIds: ['ana'],
     categoryId: 'food',
-    categoryParentId: null,
     yourShare: null,
     category: { icon: 'F', label: 'Food', topLabel: 'Food', subLabel: '' },
     pending: false,
