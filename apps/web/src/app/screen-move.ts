@@ -219,6 +219,25 @@ function nameBlocks(): () => BlockSteps {
   };
 }
 
+/**
+ * The first screen of a page load, drawn like a move's new picture: behind the boot screen
+ * (index.html), which stays until the screen's code (`ready`) and data are in. So a page load never
+ * shows a blank frame, a loading block or rows that fill in after. Each wait is capped as a move's.
+ */
+export async function showFirstScreen(
+  ready: Promise<void>,
+  draw: () => void,
+  boot: Element | null,
+): Promise<void> {
+  try {
+    await ready;
+    flushSync(draw);
+    await whenLoaded(LOAD_WAIT_MS);
+  } finally {
+    boot?.remove();
+  }
+}
+
 /** The move now running: a later move takes over <html>'s marks, and the earlier one leaves them. */
 let running = 0;
 

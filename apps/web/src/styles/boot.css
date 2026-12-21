@@ -1,7 +1,12 @@
 /* Cold start: a static app bar and grey rows, drawn from index.html before any script runs.
-   React replaces them. Plain values with token fallbacks, because the token file may load later. */
+   It covers the app until the first screen is whole (app/screen-move.ts showFirstScreen), then
+   goes. Plain values with token fallbacks, because the token file may load later. Light or dark
+   follows <html data-theme>, set before the first paint by public/theme.js. */
 .boot {
-  min-height: 100dvh;
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: hidden;
   background: var(--color-bg, #fafaf8);
   color: var(--color-text, #26252b);
   font-family:
@@ -77,25 +82,23 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .boot {
-    background: var(--color-bg, #141317);
-    color: var(--color-text, #ecebef);
-  }
+:root[data-theme='dark'] .boot {
+  background: var(--color-bg, #141317);
+  color: var(--color-text, #ecebef);
+}
 
-  .boot__bar-inner {
-    border-color: var(--color-border, #2e2c35);
-    background: var(--color-header-bg, #1d1c22);
-    color: var(--color-on-header, #ecebef);
-  }
+:root[data-theme='dark'] .boot__bar-inner {
+  border-color: var(--color-border, #2e2c35);
+  background: var(--color-header-bg, #1d1c22);
+  color: var(--color-on-header, #ecebef);
+}
 
-  .boot__mark {
-    color: var(--color-primary, #b3a5d9);
-  }
+:root[data-theme='dark'] .boot__mark {
+  color: var(--color-primary, #b3a5d9);
+}
 
-  .boot__row {
-    background: var(--color-skeleton, #27252d);
-  }
+:root[data-theme='dark'] .boot__row {
+  background: var(--color-skeleton, #27252d);
 }
 
 @media (prefers-reduced-motion: reduce) {

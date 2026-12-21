@@ -10,6 +10,7 @@ import { loadAccountSession } from './features/account/session';
 import { preloadScreensWhenIdle, screensReady } from './app/lazy';
 import { registerServiceWorker, watchDatabaseVersion } from './app/pwa';
 import { createBrowserRouter } from './app/router';
+import { showFirstScreen } from './app/screen-move';
 import { routes } from './app/routes';
 import { startSync } from './sync/runtime';
 import { startTheme } from './features/theme/theme';
@@ -45,12 +46,20 @@ const router = createBrowserRouter(routes, { ready: screensReady });
 // A group link opened while the app runs: show the join screen again.
 watchLinkToken(() => inBackground(router.navigate('/g', { replace: true })));
 
-// index.html holds one element in its body: the root, with the boot screen until the app draws.
+// index.html holds the root, empty, then the boot screen over it until the first screen is whole.
 const root = document.body.firstElementChild;
 if (root?.id !== 'root') throw new Error('Missing #root element');
 
-createRoot(root).render(
-  <StrictMode>
-    <App router={router} />
-  </StrictMode>,
+const app = createRoot(root);
+inBackground(
+  showFirstScreen(
+    router.firstScreenReady(),
+    () =>
+      app.render(
+        <StrictMode>
+          <App router={router} />
+        </StrictMode>,
+      ),
+    root.nextElementSibling,
+  ),
 );
