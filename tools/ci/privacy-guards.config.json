@@ -239,7 +239,7 @@
       {
         "prefix": "https://github.com/altirix/balance",
         "onlyIn": ["apps/worker/src/rates/frankfurter.ts", "apps/worker/src/push/encrypt.ts"],
-        "reason": "Project address inside the fixed User-Agent of the rate fetch, and the contact in the signature of a notification (D60). Never contacted."
+        "reason": "Project address inside the fixed User-Agent of the rate fetch, and the contact in the signature of a notification (D61). Never contacted."
       },
       {
         "prefix": "http://minio:9000",

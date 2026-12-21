@@ -110,7 +110,7 @@ export function parseDemoGroup(get: Get, issues: string[]): boolean {
   return readChoice(get, issues, 'DEMO_GROUP', DEMO_GROUP_MODES, 'off') === 'on';
 }
 
-/** `PUSH_ENABLED` (D60), read by the API and the worker. */
+/** `PUSH_ENABLED` (D61), read by the API and the worker. */
 export const parsePushEnabled = (get: Get, issues: string[]): boolean =>
   readSwitch(get, issues, 'PUSH_ENABLED', 'true');
 

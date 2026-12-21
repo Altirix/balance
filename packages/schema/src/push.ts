@@ -3,7 +3,7 @@ import { MemberId } from './ids';
 import { MAX_MEMBERS_PER_GROUP } from './limits';
 
 /**
- * Push notifications (D60): a device subscribes for one member of a group. The server encrypts
+ * Push notifications (D61): a device subscribes for one member of a group. The server encrypts
  * each message for the device (RFC 8291), so the browser's push service cannot read it.
  */
 

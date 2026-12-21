@@ -101,7 +101,7 @@ export const ROUTES: readonly Route[] = [
     when: files,
     rate: 'download',
   }),
-  // Push notifications and reminders to pay (D60).
+  // Push notifications and reminders to pay (D61).
   route('GET /groups/:id/push', grant, pushStatus, { when: pushOn, rate: 'pull' }),
   route('POST /groups/:id/push', grant, subscribePush, {
     ...guarded,

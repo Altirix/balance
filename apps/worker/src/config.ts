@@ -111,7 +111,7 @@ export interface WorkerConfig {
    * (D36). The interval is `demo.resetHours` in the limits file. Same key and values as the API.
    */
   demoGroup: boolean;
-  /** `PUSH_ENABLED`: send notifications to the browsers' push services (D60). */
+  /** `PUSH_ENABLED`: send notifications to the browsers' push services (D61). */
   push: boolean;
 }
 

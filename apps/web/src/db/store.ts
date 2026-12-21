@@ -29,7 +29,7 @@ export interface GroupRow {
   next_call_until?: number | null;
   deleted_held?: boolean;
   demo?: DemoInfo | null;
-  /** What this device gets notifications about (D60); none: off. */
+  /** What this device gets notifications about (D61); none: off. */
   push_kinds?: PushKind[];
 }
 

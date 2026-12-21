@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), eleven account tables (migration `0011`, D52), and two notification tables (migration `0016`, D60: `push_subscriptions`, one row for each group and device, and `push_keys`). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), eleven account tables (migration `0011`, D52), and two notification tables (migration `0016`, D61: `push_subscriptions`, one row for each group and device, and `push_keys`). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram

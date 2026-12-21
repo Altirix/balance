@@ -8,7 +8,7 @@ import { notifyGroupChanged } from './head-notify';
 import { readMemberLocks } from './member-access';
 import { pushKeys, pushSubscriptions } from './schema/index';
 
-/** Push notifications (D60): the devices of a group, and reminders to pay. The worker sends. */
+/** Push notifications (D61): the devices of a group, and reminders to pay. The worker sends. */
 
 /** Devices kept for each group: the newest. */
 const MAX_DEVICES_PER_GROUP = 200;

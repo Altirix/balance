@@ -46,7 +46,7 @@ export interface AppDeps {
   sso?: SsoSetup | null;
   /** Demo refusals follow the group row, not this switch. */
   demo?: DemoSwitch;
-  /** Left out: no push notifications (D60). */
+  /** Left out: no push notifications (D61). */
   push?: boolean;
 }
 

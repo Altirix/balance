@@ -1,4 +1,4 @@
-/** Notifications on this device, and reminders to pay (D60). */
+/** Notifications on this device, and reminders to pay (D61). */
 export const push = {
   kinds: {
     expenses: { label: 'New expenses', sub: 'When you share or paid them' },

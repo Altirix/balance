@@ -135,7 +135,7 @@ export const routes: RouteObject[] = [
       { path: '/import', element: <JsonImport /> },
       // One account per person (D52). Needs no group: a pairing link opens it on a new device.
       { path: '/account', element: <Account /> },
-      // A tapped notification: opens its group, then the screen it is about (D60).
+      // A tapped notification: opens its group, then the screen it is about (D61).
       { path: '/open/:groupId', element: <OpenGroup /> },
     ],
   },

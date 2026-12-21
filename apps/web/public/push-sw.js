@@ -1,5 +1,5 @@
 /*
- * Notifications (D60), added to the service worker (pwa.config.ts). The message is what the
+ * Notifications (D61), added to the service worker (pwa.config.ts). The message is what the
  * worker made (apps/worker/src/push/messages.ts), decrypted by the browser.
  */
 self.addEventListener('push', (event) => {

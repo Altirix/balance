@@ -26,7 +26,7 @@ export const pushKeys = pgTable(
 );
 
 /**
- * A device that gets notifications for one member of a group (D60), keyed by the hash of its
+ * A device that gets notifications for one member of a group (D61), keyed by the hash of its
  * endpoint, which only the device and its push service know. No device ID is kept.
  */
 export const pushSubscriptions = pgTable(

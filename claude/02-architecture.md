@@ -336,8 +336,8 @@ Columns are in [03 Data model](03-data-model.md) section 2. Migrations `0000` to
 | `attachment_objects` | Ledger of stored files. Quotas count here. 0015 adds `removed_at`. | 0006, 0015 |
 | `deleted_groups` | Tombstone: two hashes of a deleted group | 0007 |
 | `demo_group` | One row: the current public demo group, its token in clear, and its next reset (section 5.9) | 0009 |
-| `push_subscriptions` | Devices that take notifications, with the log position each has heard of (D60) | 0016 |
-| `push_keys` | One row: the key pair that signs notifications (D60) | 0016 |
+| `push_subscriptions` | Devices that take notifications, with the log position each has heard of (D61) | 0016 |
+| `push_keys` | One row: the key pair that signs notifications (D61) | 0016 |
 
 ### 5.5 Config loading
 
@@ -401,8 +401,8 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | GET, POST | `/accounts/me`, `/accounts/me/...` | The account, passkeys, a new recovery code, a pairing code, sign out, delete | Session. A wrong session costs an auth failure. |
 | POST | `/groups/{id}/members/{memberId}/{action}` | `link`, `unlink`, `claim-link`, `admin`, `admin/leave`, `reset`, `reset/vote`, `reset/cancel` (D52). Answers the links of the group. | Token, grant, session for most, push budget |
 | GET | `/groups/{id}/security-log` | The newest 100 entries of the account activity of the group (D52) | Token, grant, pull budget |
-| GET, POST | `/groups/{id}/push`, `/groups/{id}/push/remove` | The server's key and the members who take reminders; store or remove this device's subscription (D60). 404 with `PUSH_ENABLED=false`. | Token, grant |
-| POST | `/groups/{id}/members/{memberId}/remind` | Asks a member to pay (D60). Answers `sent`, `recent` (reminded in the last day), or `off` (no device takes reminders). | Token, grant; the account of a linked member who asks |
+| GET, POST | `/groups/{id}/push`, `/groups/{id}/push/remove` | The server's key and the members who take reminders; store or remove this device's subscription (D61). 404 with `PUSH_ENABLED=false`. | Token, grant |
+| POST | `/groups/{id}/members/{memberId}/remind` | Asks a member to pay (D61). Answers `sent`, `recent` (reminded in the last day), or `off` (no device takes reminders). | Token, grant; the account of a linked member who asks |
 
 The device id travels in the event envelope (`device_id`) and in the unlock, PIN, and link bodies. CORS allows an `X-Device-Id` header, but the client does not send it.
 
@@ -632,7 +632,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | `DEMO_GROUP` | off | Demo reset job (section 5.9). Same value as the API. |
 | `DATABASE_URL`, `OBJECT_STORAGE_*`, `LIMITS_FILE`, `LOG_LEVEL`, `WORKER_ENV` | | Same meaning as for the API |
 
-### 6.5 Notifications (D60)
+### 6.5 Notifications (D61)
 
 | Topic | Rule |
 |---|---|

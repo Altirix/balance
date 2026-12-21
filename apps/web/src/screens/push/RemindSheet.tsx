@@ -24,7 +24,7 @@ interface RemindSheetProps {
 }
 
 /**
- * Asks a member who owes me to pay (D60): a notification when they take them, else a message
+ * Asks a member who owes me to pay (D61): a notification when they take them, else a message
  * through the phone's share sheet, which reaches anyone.
  */
 export function RemindSheet(props: RemindSheetProps) {

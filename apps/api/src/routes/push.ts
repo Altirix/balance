@@ -16,7 +16,7 @@ import {
 import { errorBody } from '../http/errors';
 import type { Api, ApiContext } from '../http/route';
 
-/** Push notifications and reminders to pay (D60). */
+/** Push notifications and reminders to pay (D61). */
 
 export async function pushStatus(c: ApiContext, api: Api): Promise<Response> {
   const { publicKey } = await ensurePushKeys(api.db);

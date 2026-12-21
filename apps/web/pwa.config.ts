@@ -32,7 +32,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     ],
   },
   workbox: {
-    // Shows notifications (D60).
+    // Shows notifications (D61).
     importScripts: ['push-sw.js'],
     // The self-hosted fonts (woff2) are in the precache, so the app keeps its type offline.
     globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],

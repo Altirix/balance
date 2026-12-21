@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 
 const s = t.push;
 
-/** What this device is told about in the group (D60): a switch for each kind. */
+/** What this device is told about in the group (D61): a switch for each kind. */
 export function NotificationsSheet(props: {
   groupId: string;
   returnRef: RefObject<HTMLElement | null>;

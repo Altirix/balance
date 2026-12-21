@@ -96,7 +96,7 @@ async function takeMessages(options: PushJobOptions, groupId: string): Promise<O
   });
 }
 
-/** Sends what is new to every device that waits for it (D60). */
+/** Sends what is new to every device that waits for it (D61). */
 export function createPushJob(options: PushJobOptions) {
   const { db, send, log } = options;
   const deliver = async ({ device, message }: Outgoing) => {

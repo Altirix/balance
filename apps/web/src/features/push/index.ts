@@ -12,7 +12,7 @@ import { getDb, type BalanceDb, type GroupRow } from '../../db/store';
 export { shareText } from '../../group/link';
 
 /*
- * Push notifications of this device (D60), group by group. What the person picked is on the group
+ * Push notifications of this device (D61), group by group. What the person picked is on the group
  * row (`push_kinds`); the server holds the same with the browser's subscription. `startPush` sends
  * it again when the app opens, so a new link, PIN, member or browser subscription catches up.
  */

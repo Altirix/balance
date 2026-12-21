@@ -200,7 +200,7 @@ function MemberTransfers({
   );
 }
 
-/** Asks the member to pay what they owe me (D60). */
+/** Asks the member to pay what they owe me (D61). */
 function Remind({ g, debt }: { g: GroupView; debt: Transfer | undefined }) {
   const available = usePushAvailable();
   const demo = useIsDemoGroup();
