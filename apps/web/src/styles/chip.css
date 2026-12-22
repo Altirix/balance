@@ -40,6 +40,11 @@
   max-width: 10rem;
 }
 
+/* "Everyone" has avatars before it and is our own word: never cut. */
+.member-chip:has(.member-stack) {
+  max-width: none;
+}
+
 .member-chip__name {
   min-width: 0;
   overflow: hidden;

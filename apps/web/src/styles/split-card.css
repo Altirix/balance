@@ -320,6 +320,11 @@
   white-space: nowrap;
 }
 
+/* A label the app wrote wraps in full; only a name someone typed is cut short. */
+.split-line--wrap .split-line__name {
+  white-space: normal;
+}
+
 /* What kind a named row is, after its name ("Energy · UK bank account"). */
 .split-line__kind {
   color: var(--color-text-muted);

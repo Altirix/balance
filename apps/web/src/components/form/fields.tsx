@@ -91,7 +91,12 @@ interface SwitchRowProps extends Pick<ComponentProps<typeof Row>, 'Icon'> {
 /** A row with a switch on the right: in a card (Pro-rata), or led by its icon in a plain list. */
 export function SwitchRow({ id, Icon, label, sub, checked, onChange }: SwitchRowProps) {
   return (
-    <Row Icon={Icon} label={<label htmlFor={id}>{label}</label>} sub={sub}>
+    <Row
+      Icon={Icon}
+      className="split-line--wrap"
+      label={<label htmlFor={id}>{label}</label>}
+      sub={sub}
+    >
       <span className="switch switch--row">
         <input
           id={id}

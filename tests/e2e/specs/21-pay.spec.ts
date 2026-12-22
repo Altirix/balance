@@ -35,7 +35,7 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   await openMember(b.page, 'Ana');
   await b.page.getByRole('link', { name: /^Pay Ana / }).click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Pay' })).toBeVisible();
-  await expect(b.page.getByLabel('Amount to send')).toHaveValue('16.00');
+  await expect(b.page.getByLabel('Amount to pay')).toHaveValue('16.00');
 
   // Ana saved her details a moment ago, so the notice shows, with an alert role (T2).
   const changed = b.page
@@ -55,7 +55,7 @@ test('pay link with the amount, then a partial "Mark as paid?" shows on both pho
   const payUrl = b.page.url();
 
   // A changed amount changes the link.
-  await b.page.getByLabel('Amount to send').fill('10.00');
+  await b.page.getByLabel('Amount to pay').fill('10.00');
   await expect(paypal).toHaveAttribute('href', 'https://www.paypal.me/AnnaLee/10.00GBP');
   expect(b.page.url()).toBe(payUrl);
 

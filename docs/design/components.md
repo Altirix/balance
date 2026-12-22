@@ -601,7 +601,7 @@ Canvas board: **ScanItemsFlags** (page "Shared parts"). Classes: `.flag-pills`, 
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
+A member's initial on one of seven tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.member-stack`, `.cat-tile`.
 
@@ -1386,7 +1386,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 7 files: components, screens/members, screens/pay, screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 6 files: components, screens/members, screens/receipt-assign (2), screens/scan (2).
 
 ## Whole-row link
 
