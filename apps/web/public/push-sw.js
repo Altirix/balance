@@ -17,5 +17,13 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(self.clients.openWindow(event.notification.data));
+  event.waitUntil(openApp(event.notification.data));
 });
+
+/** Shows `path` in the window used last, which goes there itself (`watchNotificationTaps`). */
+async function openApp(path) {
+  const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (open === undefined) return self.clients.openWindow(path);
+  await open.focus();
+  open.postMessage({ open: path });
+}

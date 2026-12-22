@@ -23,7 +23,7 @@ import {
   uid,
 } from './builders';
 import { commentPayload, presetPayload } from './fixture';
-import { referenceReceipt } from './reference/item-split';
+import { referenceReceipt } from '../support/reference-receipt';
 
 /** One random step. The interpreter maps it to a valid event, or skips it. */
 export interface Step {
@@ -81,7 +81,7 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
  * With `rate`, the receipt is in USD with a provisional integer rate.
  * `taxed` (04 section 3.11): 0 no tax fields (the old shape), 1 lines coded A (20%) and Z (0%)
  * with tax on top, 2 the same plus untyped tax, 3 the same with prices that include the tax.
- * Shares of a complete receipt come from the plain reference, so both folds check them.
+ * Shares of a complete receipt come from the plain reference, so the fold checks them.
  * `pictures` (02 Architecture 13.5): 0 no receipt pictures (the old shape), 1 to 3 that many kept
  * pictures, with a position on each line but the last and a coupon box on the first. Positions
  * are display data: the shares above never read them.

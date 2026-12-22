@@ -75,7 +75,7 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
   // More rows load while scrolling, before the button comes into view.
   const { more, ref } = useMoreOnScroll<HTMLButtonElement>(list.setLimit, PAGE_SIZE, limit);
   const counted = filtered.filter((row) => !isUpcomingRow(row, today));
-  const days = groupDays(filtered.slice(0, limit), filtered);
+  const days = groupDays(filtered.slice(0, limit), filtered, today);
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
 

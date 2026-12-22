@@ -1,3 +1,4 @@
+import { utcDate } from '@balance/core';
 import { and, asc, count, eq, gt, inArray, isNull, lte, notExists } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import {
@@ -13,7 +14,6 @@ import {
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
 import { refuse, type RefusalCode } from '../http/errors';
-import { utcDate } from '../local-date';
 
 /** Accounts (D52) and SSO (D57): only hashes of sessions, codes and identities pass. */
 

@@ -1,0 +1,44 @@
+groupId: "00000001-0000-7000-8000-000000000001"
+lastSeq: 31
+group:
+  id "00000001-0000-7000-8000-000000000001"
+  version 1
+  lastSeq 1
+  lastEventId "00000004-0000-7000-8000-000000002601"
+  conflict false
+  batchId null
+  data {"base_currency":"EUR","name":"Flat 3","time_zone":"Europe/Berlin"}
+members:
+  00000002-0000-7000-8000-000000000001 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"N472","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000001","lastEventId":"00000004-0000-7000-8000-00000000261f","lastSeq":31,"version":4}
+  00000002-0000-7000-8000-000000000002 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ben","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000002","lastEventId":"00000004-0000-7000-8000-000000002613","lastSeq":19,"version":2}
+expenses:
+  00000003-0000-7000-8000-000000002715 {"batchId":null,"conflict":true,"data":{"amount":-19497,"base_amount":-19497,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":-19497,"base_amount":-19497,"member_id":"00000002-0000-7000-8000-000000000001"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":-19497,"base_amount":-19497,"member_id":"00000002-0000-7000-8000-000000000001"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"equal"},"title":"Groceries"},"deleted":true,"id":"00000003-0000-7000-8000-000000002715","lastEventId":"00000004-0000-7000-8000-00000000261c","lastSeq":28,"version":5}
+  00000003-0000-7000-8000-000000002716 {"batchId":null,"conflict":false,"data":{"amount":-9606,"base_amount":-9606,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":"2026-01-12","payers":[{"amount":-9606,"base_amount":-9606,"member_id":"00000002-0000-7000-8000-000000000001"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":"00000003-0000-7000-8000-000000002329","shares":[{"amount":-9606,"base_amount":-9606,"member_id":"00000002-0000-7000-8000-000000000002"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002716","lastEventId":"00000004-0000-7000-8000-000000002615","lastSeq":21,"version":2}
+  00000003-0000-7000-8000-00000000271a {"batchId":null,"conflict":false,"data":{"amount":3015,"base_amount":3015,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":3015,"base_amount":3015,"member_id":"00000002-0000-7000-8000-000000000002"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":3015,"base_amount":3015,"member_id":"00000002-0000-7000-8000-000000000002"}],"split":{"inputs":{"discount":0,"items":[{"assignees":[],"item_id":"00000006-0000-7000-8000-000000002719","position":{"box":{"x0":100,"x1":9600,"y0":1000,"y1":1500},"coupon":{"x0":100,"x1":9600,"y0":1500,"y1":1700},"picture":0},"price":2509,"tax_code":"A"}],"receipt_pictures":[{"attachment_id":"00000003-0000-7000-8000-0000000dc8f8","top":0},{"attachment_id":"00000003-0000-7000-8000-0000000dc8f9","top":25000},{"attachment_id":"00000003-0000-7000-8000-0000000dc8fa","top":50000}],"tax":506,"tax_groups":[{"amount":501,"code":"A","rate":"20"},{"amount":0,"code":"Z","rate":"0"}],"tax_included":false,"tip":0},"method":"item"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-00000000271a","lastEventId":"00000004-0000-7000-8000-00000000261a","lastSeq":26,"version":2}
+settlements:
+  00000003-0000-7000-8000-000000002711 {"batchId":null,"conflict":false,"data":{"amount":6986,"base_amount":6986,"currency":"EUR","from_member_id":"00000002-0000-7000-8000-000000000001","method":"manual","note":null,"rate":"1","settled_date":"2026-01-20","to_member_id":"00000002-0000-7000-8000-000000000002"},"deleted":false,"id":"00000003-0000-7000-8000-000000002711","lastEventId":"00000004-0000-7000-8000-00000000261d","lastSeq":29,"version":5}
+presets:
+  00000003-0000-7000-8000-000000002712 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000001"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"percent"}},"deleted":true,"id":"00000003-0000-7000-8000-000000002712","lastEventId":"00000004-0000-7000-8000-00000000261b","lastSeq":27,"version":3}
+  00000003-0000-7000-8000-000000002713 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000002"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"percent"}},"deleted":false,"id":"00000003-0000-7000-8000-000000002713","lastEventId":"00000004-0000-7000-8000-000000002609","lastSeq":9,"version":1}
+  00000003-0000-7000-8000-000000002717 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000002"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"percent"}},"deleted":false,"id":"00000003-0000-7000-8000-000000002717","lastEventId":"00000004-0000-7000-8000-000000002614","lastSeq":20,"version":1}
+  00000003-0000-7000-8000-00000000271d {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000001"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"percent"}},"deleted":false,"id":"00000003-0000-7000-8000-00000000271d","lastEventId":"00000004-0000-7000-8000-00000000261e","lastSeq":30,"version":1}
+recurring:
+categories:
+  00000003-0000-7000-8000-000000002718 {"archived":false,"batchId":null,"conflict":false,"data":{"icon":"paw","name":"C8"},"id":"00000003-0000-7000-8000-000000002718","lastEventId":"00000004-0000-7000-8000-000000002616","lastSeq":22,"version":1}
+attachments:
+batches:
+budgets:
+  00000000-0000-7a5c-b1f7-7cf1e3ceba0c {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":22705,"category_id":"00000000-0000-7000-8000-000000000001"},"id":"00000000-0000-7a5c-b1f7-7cf1e3ceba0c","lastEventId":"00000004-0000-7000-8000-000000002607","lastSeq":7,"version":1}
+  00000000-0000-79e5-bcae-bb8b853df747 {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":38674,"category_id":null},"id":"00000000-0000-79e5-bcae-bb8b853df747","lastEventId":"00000004-0000-7000-8000-000000002618","lastSeq":24,"version":1}
+comments:
+history: "left out: its records are the states after each event"
+stagedBatches:
+  00000005-0000-7000-8000-00000000271b [{"author_kind":"member","author_member_id":"00000002-0000-7000-8000-000000000001","base_version":0,"batch_id":"00000005-0000-7000-8000-00000000271b","client_ts":"2026-01-01T00:00:00.000Z","conflict":false,"device_id":"deviceAAAA","entity_id":"00000002-0000-7000-8000-00000000271c","entity_type":"member","entity_version":1,"group_id":"00000001-0000-7000-8000-000000000001","id":"00000004-0000-7000-8000-000000002619","payload":{"name":"Imp12","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"schema_version":1,"seq":25,"server_ts":"2026-01-02T00:00:00.000Z","type":"member.added"}]
+conflicts:
+  0 {"entityId":"00000003-0000-7000-8000-000000002711","entityType":"settlement","eventId":"00000004-0000-7000-8000-00000000260b","seq":11,"version":4}
+  1 {"entityId":"00000003-0000-7000-8000-000000002715","entityType":"expense","eventId":"00000004-0000-7000-8000-00000000260e","seq":14,"version":3}
+  2 {"entityId":"00000003-0000-7000-8000-000000002715","entityType":"expense","eventId":"00000004-0000-7000-8000-00000000261c","seq":28,"version":5}
+pendingEventIds:
+occurrences:
+  00000003-0000-7000-8000-000000002329:2026-01-12 "00000003-0000-7000-8000-000000002716"
+refunds:

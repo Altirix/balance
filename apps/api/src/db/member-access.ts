@@ -1,3 +1,4 @@
+import { utcDate } from '@balance/core';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, isNull, lt, type Column } from 'drizzle-orm';
 import { z } from 'zod/mini';
@@ -10,7 +11,6 @@ import {
 } from '@balance/schema';
 import { tokenHashesEqual } from '../auth/token';
 import { refuse } from '../http/errors';
-import { utcDate } from '../local-date';
 import type { GroupStateLoader } from '../sync/state-loader';
 import { findSession } from './accounts';
 import type { Database, Transaction } from './client';

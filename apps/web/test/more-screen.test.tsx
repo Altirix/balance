@@ -1,10 +1,15 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PageHeader } from '../src/components/PageHeader';
+import { SyncPill } from '../src/components/SyncPill';
 import { UpdateBanner } from '../src/components/UpdateBanner';
 import { en } from '../src/i18n/en';
-import { pwaState } from '../src/state/pwa';
+import { dismissUpdate, pwaState } from '../src/state/pwa';
+import { createStore } from '../src/state/store';
+import { activeEngine } from '../src/state/sync-status';
+import type { EngineStatus, SyncEngine } from '../src/sync/engine';
 import { resetAll, expectHeading } from './helpers';
 import { renderAt } from './render-at';
 import { world } from './world';
@@ -113,10 +118,37 @@ describe('PageHeader', () => {
 });
 
 describe('UpdateBanner', () => {
-  it('keeps Update now and Later for a ready update', () => {
+  afterEach(() => {
+    dismissUpdate();
+    activeEngine.set(null);
+  });
+
+  it('offers a new version, and leaves on Later', async () => {
     pwaState.set((s) => ({ ...s, updateReady: true }));
     render(<UpdateBanner />);
+    expect(screen.getByText(en.update.ready)).toBeVisible();
     expect(screen.getByRole('button', { name: en.update.apply })).toBeVisible();
-    expect(screen.getByRole('button', { name: en.update.later })).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: en.update.later }));
+
+    expect(screen.queryByText(en.update.ready)).not.toBeInTheDocument();
+  });
+
+  it('stays, in place of the sync pill, while this device cannot sync without the update', () => {
+    const status = createStore<Pick<EngineStatus, 'problem'>>({ problem: 'response' });
+    activeEngine.set({ status } as unknown as SyncEngine);
+    pwaState.set((s) => ({ ...s, updateReady: true }));
+
+    render(
+      <>
+        <SyncPill />
+        <UpdateBanner />
+      </>,
+    );
+
+    expect(screen.getByText(en.update.toSync)).toBeVisible();
+    expect(screen.getByRole('button', { name: en.update.apply })).toBeVisible();
+    expect(screen.queryByRole('button', { name: en.update.later })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: en.sync.label })).not.toBeInTheDocument();
   });
 });

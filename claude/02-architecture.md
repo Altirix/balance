@@ -221,7 +221,7 @@ flowchart LR
 | Copy on write | `Draft` copies a map only on its first write. A push costs one copy per touched map. |
 | Gap check | A seq gap throws `SEQ_GAP`. A seq at or below `lastSeq` is a no-op. |
 | Receipt size | An item split over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (2,000) throws `RECEIPT_TOO_LARGE` before any allocation. |
-| Reference fold | `packages/core/test/projection/reference` is a second, simple fold. `fold-equivalence.test.ts` compares both on random programs. |
+| Saved logs | `packages/core/test/projection/saved` holds logs, the state each must fold to, and why damaged copies are refused. The results were checked against a second fold in December 2026. `fold-equivalence.test.ts` compares the ways into the fold on random programs. |
 
 | Shared rule | Value |
 |---|---|
@@ -1670,7 +1670,7 @@ flowchart LR
 |---|---|---|---|
 | Unit | `packages/*/test`, `apps/*/test`, `tools/*/test` | Vitest | One Vitest project per package (`vitest.config.ts`) |
 | Property | `packages/core/test/**/properties.test.ts`, `apps/web/test/sync/property.test.ts` | fast-check | Shares sum to total. Fold and transfer laws. |
-| Reference fold | `packages/core/test/projection/reference` | Vitest | Second fold compared on random programs |
+| Saved logs | `packages/core/test/projection/saved` | Vitest | Old logs fold to their saved state |
 | API and worker | `apps/api/test`, `apps/worker/test` | Vitest, PGlite | Real migrations on in-memory Postgres |
 | Migrations on Postgres | `apps/api/test/db/migrations-postgres.test.ts`, `tools/ci/pg-major-upgrade.sh` | Vitest, Docker | Upgrades and parallel starts on Postgres 17 and 19. A dump from 17 restored on 19. |
 | Web | `apps/web/test` (`sync/fake-server.ts`, `fake-stream.ts`) | Vitest, jsdom, fake-indexeddb | Sync, screens, export round trip, upgrades of databases that Dexie made, CSP text |

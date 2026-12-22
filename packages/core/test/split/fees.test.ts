@@ -9,7 +9,7 @@ import {
   receiptFees,
   type ItemSplitInputs,
 } from '../../src/index';
-import { referenceReceipt } from '../projection/reference/item-split';
+import { referenceReceipt } from '../support/reference-receipt';
 import { codeOfFor } from '../support/errors';
 import { fcParams } from '../support/fc-config';
 import { itemReceipt } from '../support/item-receipts';

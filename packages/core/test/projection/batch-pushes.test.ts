@@ -5,7 +5,6 @@ import {
   checkBatchCommit,
   computeBalances,
   entitiesEditedAfterBatch,
-  project,
   ProjectionBuilder,
   stampEvent,
   summarize,
@@ -23,7 +22,6 @@ import {
   type EnvelopeOptions,
   type LogBuilder,
 } from './builders';
-import * as ref from './reference/index';
 import { codeOfFor } from '../support/errors';
 
 const BATCH = uid(KIND.batch, 77);
@@ -45,7 +43,7 @@ function commitBody(count: number) {
 const codeOf = codeOfFor();
 
 /**
- * Stamps one event on the current log state and returns the code that both folds refuse it
+ * Stamps one event on the current log state and returns the code that the fold refuses it
  * with (null when it applies).
  */
 function refusal(
@@ -55,9 +53,7 @@ function refusal(
   o: EnvelopeOptions,
 ): string | undefined {
   const stored = log.stamp(clientEvent(log.state, entityId, b, o));
-  const mine = codeOf(() => applyEvent(log.state, stored));
-  expect(codeOf(() => ref.applyEvent(log.state, stored))).toBe(mine);
-  return mine;
+  return codeOf(() => applyEvent(log.state, stored));
 }
 
 /** A batch of a member and two expenses, sent in three pushes with other events between. */
@@ -133,14 +129,6 @@ describe('import batch over several pushes', () => {
       { type: 'expense', id: X1 },
       { type: 'settlement', id: X2 },
     ]);
-  });
-
-  it('folds the same state in the reference fold, at every point of the log', () => {
-    const { log } = multiPushBatch();
-    for (let n = 0; n <= log.events.length; n++) {
-      const part = log.events.slice(0, n);
-      expect(project(part)).toEqual(ref.project(part));
-    }
   });
 
   it('refuses a commit whose event_count differs from the stored batch events', () => {
@@ -261,7 +249,6 @@ describe('batch.rolled_back', () => {
     });
     expect(log.state.expenses[OTHER]?.deleted).toBe(false);
     expect(log.state.batches[BATCH]?.rolledBack).toBe(true);
-    expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
   it('closes an open batch for good: its events never apply, and the ID cannot be used again', () => {
@@ -290,7 +277,6 @@ describe('batch.rolled_back', () => {
     // A second rollback is allowed and changes nothing but the version.
     log.add(BATCH, body('batch.rolled_back', { target_batch_id: BATCH }));
     expect(log.state.batches[BATCH]?.version).toBe(2);
-    expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
   it('lets any member on any device close an open batch of another member (M4 review, T3)', () => {
@@ -309,7 +295,6 @@ describe('batch.rolled_back', () => {
     });
     expect(log.state.stagedBatches).toEqual({});
     expect(log.state.batches[BATCH]).toMatchObject({ data: null, rolledBack: true });
-    expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
   it('runs the cheap commit checks alone, before any staged event applies (M4 review, T1)', () => {

@@ -1,8 +1,8 @@
-import { countedState, overallBalance, type CurrencyAmount } from '@balance/core';
+import { countedState, overallBalance, type CurrencyAmount, utcDate } from '@balance/core';
 import { setActiveGroupId } from '../../db/identity';
 import { useLiveQuery } from '../../db/live';
 import { getDb, groupRange, type BalanceDb, type GroupRow } from '../../db/store';
-import { loadRateTable, utcDate } from '../../fx/cache';
+import { loadRateTable } from '../../fx/cache';
 import { todayOf } from '../../group/events';
 import { loadState } from '../../group/local';
 import { buildBalanceView, type Direction } from '../settlements/model';

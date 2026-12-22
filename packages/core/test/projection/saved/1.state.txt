@@ -1,0 +1,37 @@
+groupId: "00000001-0000-7000-8000-000000000001"
+lastSeq: 14
+group:
+  id "00000001-0000-7000-8000-000000000001"
+  version 1
+  lastSeq 1
+  lastEventId "00000004-0000-7000-8000-00000000015b"
+  conflict false
+  batchId null
+  data {"base_currency":"EUR","name":"Flat 3","time_zone":"Europe/Berlin"}
+members:
+  00000002-0000-7000-8000-000000000001 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ana","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000001","lastEventId":"00000004-0000-7000-8000-00000000015c","lastSeq":2,"version":1}
+  00000002-0000-7000-8000-000000000002 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ben","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000002","lastEventId":"00000004-0000-7000-8000-00000000015d","lastSeq":3,"version":1}
+  00000002-0000-7000-8000-000000002715 {"archiveReason":null,"archived":false,"batchId":"00000005-0000-7000-8000-000000002714","conflict":false,"data":{"name":"Imp5","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000002715","lastEventId":"00000004-0000-7000-8000-000000000164","lastSeq":10,"version":1}
+expenses:
+  00000003-0000-7000-8000-000000002713 {"batchId":null,"conflict":false,"data":{"amount":9394,"base_amount":9394,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":9394,"base_amount":9394,"member_id":"00000002-0000-7000-8000-000000000002"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":9394,"base_amount":9394,"member_id":"00000002-0000-7000-8000-000000000002"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002713","lastEventId":"00000004-0000-7000-8000-000000000162","lastSeq":8,"version":2}
+  00000003-0000-7000-8000-000000002716 {"batchId":"00000005-0000-7000-8000-000000002714","conflict":false,"data":{"amount":-15476,"base_amount":-15476,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":-15476,"base_amount":-15476,"member_id":"00000002-0000-7000-8000-000000002715"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":-7738,"base_amount":-7738,"member_id":"00000002-0000-7000-8000-000000002715"},{"amount":-7738,"base_amount":-7738,"member_id":"00000002-0000-7000-8000-000000000001"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000002715"},{"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002716","lastEventId":"00000004-0000-7000-8000-000000000165","lastSeq":11,"version":1}
+settlements:
+  00000003-0000-7000-8000-000000002711 {"batchId":null,"conflict":true,"data":{"amount":29042,"base_amount":29042,"currency":"EUR","from_member_id":"00000002-0000-7000-8000-000000000002","method":"manual","note":null,"rate":"1","settled_date":"2026-01-20","to_member_id":"00000002-0000-7000-8000-000000000001"},"deleted":false,"id":"00000003-0000-7000-8000-000000002711","lastEventId":"00000004-0000-7000-8000-000000000163","lastSeq":9,"version":4}
+presets:
+  00000003-0000-7000-8000-000000002717 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000001"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000002715"}]},"method":"percent"}},"deleted":false,"id":"00000003-0000-7000-8000-000000002717","lastEventId":"00000004-0000-7000-8000-000000000168","lastSeq":14,"version":1}
+recurring:
+categories:
+attachments:
+batches:
+  00000005-0000-7000-8000-000000002714 {"batchId":"00000005-0000-7000-8000-000000002714","committedSeq":12,"conflict":false,"data":{"event_count":2,"file_sha256":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","source":"splitwise"},"entities":[{"id":"00000002-0000-7000-8000-000000002715","type":"member"},{"id":"00000003-0000-7000-8000-000000002716","type":"expense"}],"id":"00000005-0000-7000-8000-000000002714","lastEventId":"00000004-0000-7000-8000-000000000166","lastSeq":12,"rolledBack":false,"version":1}
+budgets:
+  00000000-0000-7a5c-b1f7-7cf1e3ceba0c {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":21866,"category_id":"00000000-0000-7000-8000-000000000001"},"id":"00000000-0000-7a5c-b1f7-7cf1e3ceba0c","lastEventId":"00000004-0000-7000-8000-000000000167","lastSeq":13,"version":1}
+comments:
+history: "left out: its records are the states after each event"
+stagedBatches:
+conflicts:
+  0 {"entityId":"00000003-0000-7000-8000-000000002711","entityType":"settlement","eventId":"00000004-0000-7000-8000-000000000161","seq":7,"version":3}
+  1 {"entityId":"00000003-0000-7000-8000-000000002711","entityType":"settlement","eventId":"00000004-0000-7000-8000-000000000163","seq":9,"version":4}
+pendingEventIds:
+occurrences:
+refunds:

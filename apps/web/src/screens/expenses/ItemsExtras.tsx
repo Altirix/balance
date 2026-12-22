@@ -1,3 +1,4 @@
+import { rateOf } from '@balance/core';
 import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
 import { useCallback, useId, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
@@ -30,7 +31,6 @@ import {
   type ItemsDraft,
   itemsValue,
   rateForAmount,
-  rateOf,
   removeFee,
   removeTaxLine,
   SERVICE_SPLIT_MODES,
