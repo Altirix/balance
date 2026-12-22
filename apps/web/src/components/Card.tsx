@@ -213,20 +213,6 @@ export function AddRow({
   );
 }
 
-/** An action row that opens a screen (Create group, Restore a backup): AddRow's look on a link. */
-export function AddLink({
-  to,
-  label,
-  Icon = PlusIcon,
-}: Pick<AddRowProps, 'label' | 'Icon'> & { to: string }) {
-  return (
-    <ChildLink className="add-row" to={to}>
-      <Icon className="icon" />
-      {label}
-    </ChildLink>
-  );
-}
-
 /** A list of More-style rows under its name (board More). */
 export function RowGroup(props: { id: string; heading: string; children: ReactNode }) {
   return (

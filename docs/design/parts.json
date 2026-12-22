@@ -140,10 +140,6 @@
           "file": "apps/web/src/components/Card.tsx"
         },
         {
-          "name": "AddLink",
-          "file": "apps/web/src/components/Card.tsx"
-        },
-        {
           "name": "BalanceRow",
           "file": "apps/web/src/components/BalanceRow.tsx"
         }

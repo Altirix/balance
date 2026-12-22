@@ -281,14 +281,6 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `ref?` | `Ref<HTMLButtonElement>` | The button, for focus to come back to when a sheet it opened closes. |
 | `onClick` | `() => void` |  |
 
-### `AddLink`
-
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 1 files: screens/landing.
-
-| Prop | Type | |
-| --- | --- | --- |
-| `to` | `string` |  |
-
 ### `BalanceRow`
 
 [components/BalanceRow.tsx](../../apps/web/src/components/BalanceRow.tsx). 1 files: screens/balances.

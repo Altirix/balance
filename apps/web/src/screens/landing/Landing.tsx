@@ -2,7 +2,6 @@ import type { CurrencyAmount } from '@balance/core';
 import { useNavigate } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BrandMark } from '../../components/BrandMark';
-import { AddLink } from '../../components/Card';
 import { ChildLink } from '../../components/ChildLink';
 import { FootPage } from '../../components/FootPage';
 import { GreetingHero } from '../../components/GreetingHero';
@@ -25,6 +24,7 @@ import { notSaved } from '../../components/useSubmit';
 import { useTask } from '../../components/useTask';
 import { useWide } from '../../features/layout/wide';
 import { t } from '../../i18n';
+import '../../styles/split-card.css';
 import '../../styles/landing.css';
 
 const s = t.screens.landing;
@@ -88,12 +88,18 @@ function GroupList(props: DeviceGroups & { closed: boolean; wide: boolean }) {
         ))}
         {closed ? null : (
           <li>
-            <AddLink to="/new" label={t.common.createGroup} />
+            <ChildLink className="add-row" to="/new">
+              <PlusIcon className="icon" />
+              {t.common.createGroup}
+            </ChildLink>
           </li>
         )}
         {closed || wide ? null : (
           <li>
-            <AddLink to={IMPORT_PATH} label={t.common.restoreABackup} Icon={RestoreIcon} />
+            <ChildLink className="add-row" to={IMPORT_PATH}>
+              <RestoreIcon className="icon" />
+              {t.common.restoreABackup}
+            </ChildLink>
           </li>
         )}
       </ul>
