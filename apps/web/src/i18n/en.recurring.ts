@@ -111,8 +111,9 @@ export const recurring = {
         ? 'The first date is in the past. 1 run is due and will be added as an expense with its own date.'
         : `The first date is in the past. ${n} runs are due and will be added as expenses, each with its own date.`,
     pastCapped: (max: number) => `At most ${max} runs are added at once. The rest follow later.`,
-    previewHeading: 'Next 3 dates',
-    previewLabel: 'Next dates',
+    previewHeading: 'Next 3 runs',
+    previewLabel: 'Next runs',
+    dueNow: 'Due now',
     previewNone: 'No date after today.',
     save: 'Save recurring bill',
     fixErrors: 'Fix the marked fields, then save again.',

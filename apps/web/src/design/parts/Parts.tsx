@@ -64,6 +64,7 @@ import { FootPage } from '../../components/FootPage';
 import { PillActions } from '../../components/PillActions';
 import { CheckMark } from '../../components/CheckMark';
 import { DetailField } from '../../components/DetailField';
+import '../../styles/add-split.css';
 import '../../styles/chip.css';
 import '../../styles/reach-row.css';
 import type { CategoryVisual } from '../../components/category-visual';
@@ -194,6 +195,32 @@ function PlainListPart() {
             <li>
               <AddRow label="New preset" onClick={noop} />
             </li>
+          </Rows>
+        </List>
+      </State>
+      <State name="A pick sheet's choices: pick-list and choice-row">
+        <div className="pick-list">
+          {MEMBERS.slice(0, 3).map((m, i) => (
+            <label key={m} className="add-split__row choice-row">
+              <MemberAvatar name={m} index={i} />
+              <span className="add-split__name">{m}</span>
+              <input type="checkbox" defaultChecked={i === 0} />
+            </label>
+          ))}
+        </div>
+      </State>
+      <State name="Dates to come on a timeline: timeline-row">
+        <List id="parts-timeline" title="Next 3 runs">
+          <Rows>
+            {[
+              ['Tue 15 Dec 2026', 'Due now'],
+              ['Fri 15 Jan 2027', 'in 1 month'],
+              ['Mon 15 Feb 2027', 'in 2 months'],
+            ].map(([date, away]) => (
+              <Row key={date} className="timeline-row" label={date} sub={away}>
+                <span className="split-line__amount">£ 900.00</span>
+              </Row>
+            ))}
           </Rows>
         </List>
       </State>
@@ -408,6 +435,13 @@ function ButtonsPart() {
           </button>
           <button type="button" className="button button--ghost">
             Ghost
+          </button>
+        </div>
+      </State>
+      <State name="Delete on a secondary pill, alone under a card">
+        <div className="stack">
+          <button type="button" className="button button--secondary button--delete button--lone">
+            Delete item
           </button>
         </div>
       </State>

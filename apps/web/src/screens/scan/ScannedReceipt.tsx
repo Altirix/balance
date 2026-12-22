@@ -173,7 +173,11 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           </li>
         </ul>
       </Card>
-      <button type="button" className="card-button card-button--danger" onClick={props.onClear}>
+      <button
+        type="button"
+        className="button button--secondary button--delete button--lone"
+        onClick={props.onClear}
+      >
         {s.clearAll}
       </button>
       {props.checks}

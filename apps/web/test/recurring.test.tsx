@@ -1,3 +1,4 @@
+import { formatAmount } from '../src/components/money';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -202,7 +203,11 @@ describe('recurring bill form', () => {
       within(preview)
         .getAllByRole('listitem')
         .map((x) => x.textContent),
-    ).toEqual(['15 Dec 2026', '15 Jan 2027', '15 Feb 2027']);
+    ).toEqual([
+      `Tue 15 Dec 2026in 11 days${formatAmount(90_000, 'GBP')}`,
+      `Fri 15 Jan 2027in 1 month${formatAmount(90_000, 'GBP')}`,
+      `Mon 15 Feb 2027in 2 months${formatAmount(90_000, 'GBP')}`,
+    ]);
     await userEvent.click(screen.getByRole('button', { name: f.save }));
     expect(await screen.findByText(r.saved('Rent'))).toBeVisible();
     const [event] = await outboxEvents();

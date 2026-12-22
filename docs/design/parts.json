@@ -5,7 +5,7 @@
       "id": "card",
       "name": "Card and section label",
       "board": "PartCard",
-      "what": "A section's name in mono caps above a rounded card, for something you fill in (a form), one thing and its facts (a code, an expense's details) or charts; a list of several things is a List. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
+      "what": "Card or no card: ask whether it is one thing or several things of one kind (21 Dec). One thing gets a card: something you fill in (a form), one record and its facts (an expense's details, a bill's lines and total, what an import holds, After this payment) or a chart. Several things of one kind are a List. A button never looks like a card: a lone action is a pill button or a plain row. A section's name in mono caps sits above the rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).",
       "components": [
         {
           "name": "Card",
@@ -60,7 +60,7 @@
       "id": "list",
       "name": "List (plain rows)",
       "board": "Presets",
-      "what": "A list of several things of one kind (places to go, people, categories, presets, bills, ways to pay) under its section label: plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3). Every row starts with its icon, tile or avatar: `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan).",
+      "what": "Several things of one kind under a section label, where each row stands on its own: it opens, is picked or is switched by itself (people, groups, categories, expenses, bills, payment details, passkeys and sign-in methods, settings switches, and the choices in a pick sheet). Plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3; rule written 21 Dec). Every row starts with its icon, tile or avatar so the eye has somewhere to land; dates to come hang from a dot on a line (`timeline-row`, a bill's next runs); other rows with nothing to lead them (bare numbers) stay in a Card. `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan). Sheets follow the same rule: a pick list is plain rows (`pick-list` round the choices, `choice-row` on each: no box, no lines, the tint 8px past the text), a form is a card.",
       "components": [
         {
           "name": "List",
@@ -80,7 +80,7 @@
         }
       ],
       "css": [
-        "plain-list"
+        "plain-list", "pick-list", "choice-row", "timeline-row"
       ],
       "measure": [
         {
@@ -260,14 +260,14 @@
       "id": "buttons",
       "name": "Buttons",
       "board": "PartButtons",
-      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line).",
+      "what": "Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line). `button--delete` keeps a secondary pill's words red (Delete, Remove); `button--lone` centres a lone action under a card (Delete item, Clear all). A button never looks like a card.",
       "components": [
         {
           "name": "MainActions",
           "file": "apps/web/src/components/MainActions.tsx"
         }
       ],
-      "css": ["button", "icon-button", "header-add", "card-button", "main-actions"],
+      "css": ["button", "icon-button", "header-add", "main-actions"],
       "measure": [
         {
           "label": "Button",
@@ -290,11 +290,6 @@
           "file": "src/styles/forms.css",
           "class": "button",
           "why": "button-row and the actions of a notice lay buttons out."
-        },
-        {
-          "file": "src/styles/photos-sheet.css",
-          "class": "card-button",
-          "why": "Photo viewer actions in one row."
         },
         {
           "file": "src/styles/scan-desk.css",

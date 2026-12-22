@@ -445,21 +445,31 @@ export function previewDates(rule: BillRule, lastPosted: string | null, today: s
   return all.filter((d) => d >= today).slice(0, 3);
 }
 
-/** What the editor shows under the form: runs that post at once, and the next dates. */
+/** What the editor shows under the form: runs that post at once, and the next runs. */
 export function runPreview(
   state: ProjectionState,
-  rule: BillRule | null,
+  { rule, payload, total }: Pick<RecurringEvaluation, 'rule' | 'payload' | 'total'>,
+  draft: Pick<RecurringDraft, 'amountMode' | 'estimateFrom'>,
   bill: RecurringRecord | undefined,
   today: string,
-) {
-  if (rule === null) return { past: null, dates: [] };
+): { past: ReturnType<typeof pastRuns> | null; runs: { date: string; amount: number | null }[] } {
+  if (rule === null) return { past: null, runs: [] };
   const lastPosted = bill ? lastPostedRun(state, bill.id) : null;
   const status = bill
     ? { paused: bill.paused, resumeFrom: bill.resumeFrom }
     : { paused: false, resumeFrom: null };
+  const usual =
+    draft.amountMode === 'varies'
+      ? billEstimate(state, bill, draft.estimateFrom, total, today).amount
+      : total;
+  // Steps change the amount from a date, so it is known once the whole bill reads.
+  const amountOn = (date: string) => {
+    if (draft.amountMode !== 'steps') return usual;
+    return payload === null ? null : termsOn(payload, date).amount;
+  };
   return {
     past: pastRuns(rule, status, lastPosted, today),
-    dates: previewDates(rule, lastPosted, today),
+    runs: previewDates(rule, lastPosted, today).map((date) => ({ date, amount: amountOn(date) })),
   };
 }
 

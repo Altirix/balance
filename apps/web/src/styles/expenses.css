@@ -363,10 +363,6 @@
   font-size: var(--text-sm);
 }
 
-.button.detail-delete {
-  color: var(--color-error);
-}
-
 /* The detail fills the screen, so its foot sits at the bottom edge however short it is. */
 .app-main:has(> .expense-detail) {
   display: flex;

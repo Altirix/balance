@@ -461,9 +461,9 @@ function SettlePick(props: {
           <h2 id="pick-suggested" className="text-fine text-caps settle-pick__head">
             {s.pickSuggested}
           </h2>
-          <div role="radiogroup" aria-labelledby="pick-suggested" className="settle-pick__card">
+          <div role="radiogroup" aria-labelledby="pick-suggested" className="pick-list">
             {view.transfers.map((x, i) => (
-              <label key={pairKey(x)} className="settle-pick__row">
+              <label key={pairKey(x)} className="settle-pick__row choice-row">
                 <input
                   type="radio"
                   name="settle-pick"
@@ -503,16 +503,14 @@ function SettlePick(props: {
       <p className="field__hint field__hint--small">{s.pickOtherHint}</p>
       <FieldError>{picked.from === picked.to && s.sameMember}</FieldError>
       <h2 className="text-fine text-caps settle-pick__head">{s.pickWith}</h2>
-      <div className="settle-pick__card">
-        <div className="settle-pick__row">
-          {text(s.otherCurrency, s.otherCurrencyHint, 'settle-pick-currency')}
-          <CurrencyPicker
-            id="settle-pick-currency-button"
-            pill
-            value={form.currency}
-            onChange={form.setCurrency}
-          />
-        </div>
+      <div className="settle-pick__row">
+        {text(s.otherCurrency, s.otherCurrencyHint, 'settle-pick-currency')}
+        <CurrencyPicker
+          id="settle-pick-currency-button"
+          pill
+          value={form.currency}
+          onChange={form.setCurrency}
+        />
       </div>
       {props.photos}
       <div className="form-actions">

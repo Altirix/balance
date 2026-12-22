@@ -2,7 +2,7 @@ import { dateInZone, deviceTimeZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
-import { ActionRow, AddRow, Card, List, Row, RowGroup, Rows } from '../../components/Card';
+import { ActionRow, AddRow, List, Row, RowGroup, Rows } from '../../components/Card';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import {
   CameraIcon,
@@ -210,7 +210,7 @@ function SsoSection(props: {
   const canUnlink = !sso.only && passkeys > 0;
   return (
     <>
-      <Card id="sso-title" title={s.section}>
+      <List id="sso-title" title={s.section}>
         {linked === null ? (
           <AddRow
             Icon={LinkIcon}
@@ -244,7 +244,7 @@ function SsoSection(props: {
             ) : null}
           </>
         )}
-      </Card>
+      </List>
       {linked !== null && (passkeys > 0 || account.recovery) ? (
         <section className="member-card" aria-labelledby="sso-move-title">
           <h2 id="sso-move-title">{s.move.heading(sso.name)}</h2>

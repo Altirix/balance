@@ -9,7 +9,8 @@ import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
 import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
-import { Card, Row, Rows } from '../../components/Card';
+import { List, Row, Rows } from '../../components/Card';
+import { formatAmount } from '../../components/money';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { useSubmit } from '../../components/useSubmit';
@@ -33,7 +34,7 @@ import {
   runPreview,
   saveRecurring,
 } from '../../features/recurring';
-import { shortDatesFor } from '../../group/format';
+import { formatUntil, formatWeekday, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
 import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
@@ -187,7 +188,7 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         <BillSplit form={form} evaluation={evaluation} error={errors.split} />
 
-        <RunPreview rule={evaluation.rule} bill={bill} state={state} today={today} />
+        <RunPreview evaluation={evaluation} draft={draft} bill={bill} state={state} today={today} />
 
         <SaveRow
           fixErrors={attempted && !evaluation.valid ? f.fixErrors : null}
@@ -248,21 +249,26 @@ function firstProblemId(evaluation: RecurringEvaluation): string {
   return order.find(([problem]) => problem)?.[1] ?? FIELD_IDS.split;
 }
 
-/** Runs that post at once, and the next dates of the bill as drafted. */
+/** Runs that post at once, and the next runs of the bill as drafted. */
 function RunPreview({
-  rule,
+  evaluation,
+  draft,
   bill,
   state,
   today,
 }: {
-  rule: RecurringEvaluation['rule'];
+  evaluation: RecurringEvaluation;
+  draft: RecurringDraft;
   bill: RecurringRecord | undefined;
   state: ProjectionState;
   today: string;
 }) {
   const f = t.recurring.form;
-  const { past, dates } = runPreview(state, rule, bill, today);
-  const day = shortDatesFor(dates, today);
+  const { past, runs } = runPreview(state, evaluation, draft, bill, today);
+  const day = shortDatesFor(
+    runs.map((run) => run.date),
+    today,
+  );
   return (
     <>
       {past !== null && past.count > 0 ? (
@@ -271,16 +277,29 @@ function RunPreview({
           {past.capped ? ` ${f.pastCapped(MAX_RECURRING_CATCH_UP)}` : ''}
         </Notice>
       ) : null}
-      {rule !== null ? (
-        <Card id="recurring-preview-title" title={f.previewHeading}>
+      {evaluation.rule !== null ? (
+        <List id="recurring-preview-title" title={f.previewHeading}>
           <Rows label={f.previewLabel}>
-            {dates.length === 0 ? (
+            {runs.length === 0 ? (
               <Row label={f.previewNone} />
             ) : (
-              dates.map((d) => <Row key={d} label={day(d)} />)
+              runs.map(({ date, amount }) => (
+                <Row
+                  key={date}
+                  className="timeline-row"
+                  label={`${formatWeekday(date)} ${day(date)}`}
+                  sub={date === today ? f.dueNow : formatUntil(today, date)}
+                >
+                  {amount === null ? null : (
+                    <span className="split-line__amount">
+                      {formatAmount(amount, draft.currency)}
+                    </span>
+                  )}
+                </Row>
+              ))
             )}
           </Rows>
-        </Card>
+        </List>
       ) : null}
     </>
   );

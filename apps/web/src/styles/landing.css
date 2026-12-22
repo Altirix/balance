@@ -134,17 +134,7 @@
   padding-top: var(--space-2);
 }
 
-/* The phone board insets the list 16px from the screen, the headings 24px. */
-.landing-groups:not(.landing-groups--wide) {
-  margin-inline: calc(var(--space-2) * -1);
-}
-
-.landing-groups__head {
-  margin-inline: var(--space-2);
-}
-
-/* The cards: the group list, How it works, the invite. */
-.landing-groups__list,
+/* The cards: How it works, the invite. The group list is plain rows (a list of groups). */
 .landing-how,
 .landing-invite {
   border: 1px solid var(--color-border);
@@ -153,29 +143,15 @@
 }
 
 .landing-groups__list {
-  margin: var(--space-6) 0 0;
-  padding: var(--space-1);
-}
-
-.landing-groups__item + .landing-groups__item {
-  border-top: 1px solid var(--color-border);
+  --lead-size: 40px;
+  margin-block: var(--space-6) 0;
 }
 
 .landing-group {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-height: 72px;
-  padding: 0 var(--space-3) 0 14px;
-  border-radius: var(--radius-lg);
-  color: inherit;
-  text-decoration: none;
-}
-
-.landing-group:hover,
-.landing-groups__create:hover {
-  background: var(--color-accent-tint);
-  color: inherit;
 }
 
 .landing-group__tile {
@@ -235,23 +211,6 @@
   height: 16px;
   color: var(--color-text-muted);
   stroke-width: 2.7;
-}
-
-.landing-groups__create {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 56px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-lg);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.landing-groups__create-icon {
-  width: 16px;
-  height: 16px;
 }
 
 /* Desktop first visit (LandingDesktop): the title column and an aside, 64px apart. */
@@ -430,13 +389,6 @@
 
 .landing-groups--wide .landing-groups__list {
   margin-top: var(--space-7);
-  padding: var(--space-2);
-  border-radius: var(--radius-field);
-}
-
-.landing-groups--wide .landing-group,
-.landing-groups--wide .landing-groups__create {
-  border-radius: var(--radius-card);
 }
 
 /* The link note under the 760px column, or 56px under the first visit's columns. */
