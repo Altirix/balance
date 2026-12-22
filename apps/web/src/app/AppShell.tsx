@@ -39,6 +39,7 @@ const SHEET_PATHS = [
   '/group/scan',
   '/expenses/:expenseId',
   '/expenses/:expenseId/edit',
+  '/expenses/:expenseId/assign',
   '/group/settle',
   '/activity/deleted/:entityId',
 ] as const;

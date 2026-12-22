@@ -1,31 +1,43 @@
-import { Notice } from './Notice';
+import type { ReactNode } from 'react';
 import { t } from '../i18n';
+import '../styles/form-actions.css';
 
 interface SaveRowProps {
-  /** "Fix the fields" after a save attempt, or null. */
-  fixErrors: string | null;
+  /** What is about to be saved, such as the split. */
+  summary: ReactNode;
+  /** Fields to fix after a try, or why a save failed: in place of the summary, in red. */
   problem: string | null;
   busy: boolean;
   label: string;
+  /** Save waits for something the form says at this id. */
+  blockedBy?: string | undefined;
+  disabled?: boolean;
 }
 
 /**
- * The end of the preset and bill editors: "fix the fields" after a save attempt, why a save
- * failed, and the save button, which says Saving… while it runs.
+ * The end of a form that saves: the line of what is saved over the button, pinned to the bottom of
+ * the screen (Shared parts "Sticky form footer"). The button says Saving… while it runs.
  */
-export function SaveRow({ fixErrors, problem, busy, label }: SaveRowProps) {
+export function SaveRow({ summary, problem, busy, label, blockedBy, disabled }: SaveRowProps) {
   return (
-    <>
-      <Notice tone="error" role="alert">
-        {fixErrors}
-      </Notice>
-      <Notice tone="error" role="alert">
-        {problem}
-      </Notice>
-
-      <button type="submit" className="button button--block" disabled={busy}>
+    <div className="form-actions">
+      {problem === null ? (
+        <p id="save-summary" className="text-meta form-actions__summary">
+          {summary}
+        </p>
+      ) : (
+        <p id="save-summary" role="alert" className="text-meta form-actions__problem">
+          {problem}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="button button--block"
+        disabled={busy || disabled === true || blockedBy !== undefined}
+        aria-describedby={blockedBy ?? 'save-summary'}
+      >
         {busy ? t.common.saving : label}
       </button>
-    </>
+    </div>
   );
 }

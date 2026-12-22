@@ -82,7 +82,7 @@ function UseFooter(props: ScannedReceiptProps & { total: number }) {
 }
 
 /**
- * What the scan found (board ScanItemsList): the Receipt, Items and Charges cards, and "Use these
+ * What the scan found (board ScanItemsList): the Items, Charges and Receipt cards, and "Use these
  * items" into the form. Who had what is chosen later, in the form.
  */
 export function ScannedReceipt(props: ScannedReceiptProps) {
@@ -116,7 +116,6 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         onBack={back}
         action={<span className="text-meta items-view__count">{s.count(items.lines.length)}</span>}
       />
-      {props.receipt}
       <Card
         id="scanned-items"
         title={s.items}
@@ -173,6 +172,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           </li>
         </ul>
       </Card>
+      {props.receipt}
       <button
         type="button"
         className="button button--secondary button--delete button--lone"

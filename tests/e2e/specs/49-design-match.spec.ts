@@ -760,6 +760,8 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
     await page.getByLabel('Amount', { exact: true }).fill('1200.00');
     await page.getByLabel('Description').fill('Rent');
+    // The footer is pinned only while no field has the focus.
+    await page.getByLabel('Description').blur();
   },
   export: async (page) => {
     await moreLink(page, 'Group data');
@@ -2003,20 +2005,19 @@ const OPEN_RECEIPT: Record<string, Reach> = {
     const chooser = page.getByRole('group', { name: 'Choosing items for' });
     const you = FIXTURE.group.you;
     for (const [member, items] of Object.entries(r.items)) {
-      await chooser.getByRole('button', { name: member === you ? `${you}, you` : member }).click();
+      await chooser.getByRole('button', { name: member === you ? 'You' : member }).click();
       for (const item of items) await receiptLine(page, item).click();
     }
-    await chooser.getByRole('button', { name: `${you}, you` }).click();
-    await expect(page.getByText(/^Open: 2 items have no one yet/)).toBeVisible();
+    await chooser.getByRole('button', { name: 'You' }).click();
+    await expect(page.getByText('2 items left. Not in balances yet.')).toBeVisible();
     await expect(pill(page)).toHaveText('Synced');
     await page.evaluate(() => window.scrollTo(0, 0));
   },
   'assign-items-shares': async (page) => {
     const { shared } = FIXTURE.openReceipt;
     const you = FIXTURE.group.you;
-    await page.getByRole('button', { name: `Set shares for ${shared}` }).click();
-    await page.getByRole('button', { name: `More shares for ${you} on ${shared}` }).click();
-    await page.getByRole('status', { name: `${you} has 2 of 3` }).waitFor();
+    await page.getByRole('button', { name: `Change ${shared}` }).click();
+    await page.getByRole('button', { name: `One more for ${you}` }).click();
     await expect(pill(page)).toHaveText('Synced');
     await page.evaluate(() => window.scrollTo(0, 0));
   },

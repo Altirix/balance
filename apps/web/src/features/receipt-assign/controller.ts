@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { splitUnassignedAmong, toggleItemMember } from '@balance/core';
-import { type ItemAssignmentChange, type ItemId, MemberId } from '@balance/schema';
-import { saveAssignments } from './actions';
-import { WEIGHT_UI_MAX } from './constants';
+import { type ExpenseRecord, splitUnassignedAmong } from '@balance/core';
+import { type ItemAssignmentChange, MemberId } from '@balance/schema';
+import type { ItemsDraft, ItemsOpen } from '../expenses/split';
+import { type Receipt, saveAssignments, saveReceiptItems } from './actions';
+import { contentOf, draftContentOf, receiptItems, tapsBetween, withPeopleOf } from './items';
 import { applyRowsToInputs, overReceiptLimit, type ItemInputs } from './model';
 import { TapQueue, type QueueClock } from './tap-queue';
 
@@ -22,15 +23,16 @@ export interface AssignControllerOptions {
 export interface AssignController {
   /** Lines with the taps that the state does not hold yet. */
   inputs: ItemInputs | null;
-  toggle: (itemId: ItemId, memberId: string) => void;
-  /** 0 removes the member. */
-  setWeight: (itemId: ItemId, memberId: string, weight: number) => void;
+  /** Who had what, as rows; a weight of 0 removes the member. */
+  assign: (rows: readonly ItemAssignmentChange[]) => void;
   /** Returns how many lines. */
   clearMember: (memberId: string) => number;
   /** Returns how many lines. */
   splitRest: (memberIds: readonly string[]) => number;
   /** `failed`: the database refused it; `too_large`: not sent (M5 review, U1). */
   problem: TapProblem;
+  /** Runs once every tap so far is written, and before any later one is. */
+  afterTaps: (job: () => Promise<void>) => Promise<void>;
 }
 
 export type TapProblem = 'failed' | 'too_large' | null;
@@ -99,15 +101,7 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
 
   return {
     inputs: current(),
-    toggle: (itemId, memberId) => {
-      const now = current();
-      if (now === null) return;
-      send([toggleItemMember(now, itemId, MemberId.parse(memberId))]);
-    },
-    setWeight: (itemId, memberId, weight) => {
-      const w = Math.max(0, Math.min(WEIGHT_UI_MAX, Math.trunc(weight)));
-      send([{ item_id: itemId, member_id: MemberId.parse(memberId), weight: w }]);
-    },
+    assign: send,
     clearMember: (memberId) => {
       const now = current();
       if (now === null) return 0;
@@ -131,5 +125,90 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
       return new Set(rows.map((r) => r.item_id)).size;
     },
     problem,
+    afterTaps: queue.after,
+  };
+}
+
+/** Items changed on a saved receipt (a name, a price, a new item, a charge) but not in its state. */
+interface ReceiptEdit {
+  items: ItemsDraft;
+  /** What the receipt held when the change began: another device's edit is never written over. */
+  from: string;
+  /** The version its save made; null while it is not saved. From there on the state shows it. */
+  savedAs: number | null;
+}
+
+/**
+ * The items of a saved receipt as Assign items edits them. Who had what goes out as taps, which
+ * merge with other phones'. Anything else is held while its sheet is open, and saved as one edit of
+ * the expense when it closes, or when the screen does.
+ */
+export function useReceiptItems(
+  receipt: Receipt,
+  record: ExpenseRecord,
+  inputs: ItemInputs,
+  controller: Pick<AssignController, 'assign' | 'afterTaps'>,
+) {
+  const [edit, setEdit] = useState<ReceiptEdit | null>(null);
+  const [failed, setFailed] = useState(false);
+  const held = useRef<ReceiptEdit | null>(null);
+  /** The versions and the content this screen saved. */
+  const own = useRef({ versions: new Set<number>(), content: '' });
+  const live = receiptItems(record, inputs);
+  const shown =
+    edit === null || (edit.savedAs !== null && record.version >= edit.savedAs)
+      ? live
+      : withPeopleOf(edit.items, live);
+
+  const save = () => {
+    const saving = held.current;
+    if (saving === null) return;
+    held.current = null;
+    const settle = (savedAs: number | null) =>
+      setEdit((now) =>
+        now?.items !== saving.items ? now : savedAs === null ? null : { ...now, savedAs },
+      );
+    controller
+      .afterTaps(async () => {
+        const saved = await saveReceiptItems(receipt, saving.items, [
+          saving.from,
+          own.current.content,
+        ]);
+        if (saved !== null) {
+          own.current.versions.add(saved.version);
+          own.current.content = saved.content;
+        }
+        settle(saved?.version ?? null);
+      })
+      .catch(() => {
+        settle(null);
+        setFailed(true);
+      });
+  };
+  // Leaving with a sheet open keeps what was typed in it.
+  const saveLast = useRef(save);
+  useEffect(() => {
+    saveLast.current = save;
+  });
+  useEffect(() => () => saveLast.current(), []);
+
+  return {
+    items: shown,
+    /** A change was refused, or another device changed the receipt first. */
+    failed,
+    /** True for a version this screen saved itself. */
+    isOwn: (version: number) => own.current.versions.has(version),
+    /** `open` is the row that stays open after the change; null saves it. */
+    change: (next: ItemsDraft, open: ItemsOpen) => {
+      controller.assign(tapsBetween(shown, next, live));
+      if (held.current !== null || draftContentOf(next) !== draftContentOf(shown)) {
+        setFailed(false);
+        const from = held.current?.from ?? contentOf(record.data);
+        const changed: ReceiptEdit = { items: next, from, savedAs: null };
+        held.current = changed;
+        setEdit(changed);
+      }
+      if (open === null) save();
+    },
   };
 }

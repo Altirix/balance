@@ -9,6 +9,7 @@ import {
   type ExpenseDraft,
   type ExpenseEvaluation,
   type ExpenseForm,
+  savedRate,
 } from '../../features/expenses/form';
 import {
   inactiveOnDate,
@@ -52,12 +53,7 @@ export function useFormFacts(
         : {
             currency: expense.data.currency,
             date: expense.data.expense_date,
-            rate: {
-              status: 'ready',
-              rate: expense.data.rate,
-              source: expense.data.rate_source,
-              rateDate: expense.data.rate_date ?? null,
-            },
+            rate: savedRate(expense.data),
           },
   });
   const rateReady = rate.status === 'ready' ? rate : null;

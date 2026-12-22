@@ -109,6 +109,7 @@ export function ExtraRows(props: ExtrasProps) {
           charge={rows.open}
           extras={props}
           onMove={(code, next) => props.onOpen(taxKey(code), next)}
+          onDelete={(rest) => props.onOpen(null, rest)}
           onClose={() => props.onOpen(null)}
         />
       )}
@@ -247,6 +248,8 @@ function ChargeSheet(props: {
   extras: ChargeContext;
   /** "Some items" or "All items" moves the tax to another line: the sheet follows it. */
   onMove: (code: string | null, items: ItemsDraft) => void;
+  /** Closes on the items without the charge. */
+  onDelete: (rest: ItemsDraft) => void;
   onClose: () => void;
 }) {
   const uid = useId();
@@ -263,7 +266,7 @@ function ChargeSheet(props: {
       : 'field' in charge
         ? c().extras[charge.field]
         : fee?.name.trim() || c().unnamedFee;
-  const sheet = { ctx: extras, typing, onTyping: setTyping, label, onClose: props.onClose };
+  const sheet = { ctx: extras, typing, onTyping: setTyping, label, onDelete: props.onDelete };
   return (
     <BottomSheet
       look="stack"
@@ -347,7 +350,7 @@ interface ChargeSheetPart {
   typing: ChargeTyping;
   onTyping: (typing: ChargeTyping) => void;
   label: string;
-  onClose: () => void;
+  onDelete: (rest: ItemsDraft) => void;
 }
 
 function DeleteCharge({ onDelete }: { onDelete: () => void }) {
@@ -442,12 +445,7 @@ function TaxCharge(
           }
         />
       )}
-      <DeleteCharge
-        onDelete={() => {
-          onChange(removeTaxLine(items, code, currency));
-          props.onClose();
-        }}
-      />
+      <DeleteCharge onDelete={() => props.onDelete(removeTaxLine(items, code, currency))} />
     </>
   );
 }
@@ -496,7 +494,7 @@ function FieldCharge(props: ChargeSheetPart & { field: ExtraField }) {
       setAmount={(text) => onChange({ ...items, [field]: text })}
       split={items[key] ?? defaultServiceSplit()}
       onSplit={(split) => onChange({ ...items, [key]: split })}
-      onDelete={() => onChange({ ...items, [field]: '' })}
+      rest={{ ...items, [field]: '' }}
     />
   );
 }
@@ -513,7 +511,7 @@ function FeeCharge(props: ChargeSheetPart & { fee: FeeDraft }) {
       name={{ text: fee.name, onChange: (name) => onChange(setFee(items, fee.id, { name })) }}
       split={fee.split}
       onSplit={(split) => onChange(setFee(items, fee.id, { split }))}
-      onDelete={() => onChange(removeFee(items, fee.id))}
+      rest={removeFee(items, fee.id)}
     />
   );
 }
@@ -526,7 +524,8 @@ function ValueCharge(
     name?: { text: string; onChange: (text: string) => void };
     split: ServiceSplit;
     onSplit: (split: ServiceSplit) => void;
-    onDelete: () => void;
+    /** The items without the charge. */
+    rest: ItemsDraft;
   },
 ) {
   const { items, currency, members, meId, tones } = props.ctx;
@@ -569,12 +568,7 @@ function ValueCharge(
           />
         </Rows>
       </Card>
-      <DeleteCharge
-        onDelete={() => {
-          props.onDelete();
-          props.onClose();
-        }}
-      />
+      <DeleteCharge onDelete={() => props.onDelete(props.rest)} />
     </>
   );
 }

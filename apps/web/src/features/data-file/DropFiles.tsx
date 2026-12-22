@@ -5,7 +5,7 @@ import { ReceiptIcon, UploadIcon } from '../../components/icons';
 import { useGroupSession } from '../../group/session';
 import { createStore } from '../../state/store';
 import { t } from '../../i18n';
-import { isReceiptFile, useOpenDataFile, useOpenReceiptFiles } from './open';
+import { isReceiptFile, useOpenDataFile, useOpenReceiptFiles, useTakesReceipts } from './open';
 import '../../styles/drop-files.css';
 
 /** True when a drag carries files (not text or a link dragged inside the page). */
@@ -34,12 +34,15 @@ function dropKindOf(pathname: string): DropKind | null {
 /**
  * A file dropped on More's pages opens the restore (a Balance backup) or the import (a CSV of
  * Splitwise or Settle Up), the same as the rows of Group data. Photos or PDFs dropped on Balances
- * or Expenses open the receipt scan with them. While files are dragged over such a screen a veil
+ * or Expenses, or pasted there, open the receipt scan with them, and on the start of a scan they are
+ * read at once. While files are dragged over such a screen a veil
  * says what the drop does. Other screens take no drops.
  */
 export function DropFiles({ enabled }: { enabled: boolean }) {
   const session = useGroupSession();
-  const kind = dropKindOf(useLocation().pathname);
+  const taken = useTakesReceipts();
+  const onScreen = dropKindOf(useLocation().pathname);
+  const kind = taken ? 'receipt' : onScreen;
   // Other group screens still listen, so a stray drop does not open the file in place of the app.
   return enabled && session.status === 'ready' ? <DropListener kind={kind} /> : null;
 }
@@ -67,6 +70,16 @@ function DropListener({ kind }: { kind: DropKind | null }) {
       if (event.dataTransfer !== null)
         event.dataTransfer.dropEffect = kind === null ? 'none' : 'copy';
     };
+    const read = (files: File[]) => {
+      const receipts = files.filter(isReceiptFile);
+      if (receipts.length > 0) openReceipts(receipts);
+      return receipts.length > 0;
+    };
+    const paste = (event: ClipboardEvent) => {
+      // Text goes where the cursor is; only a picture or a PDF is a receipt.
+      if (kind === 'receipt' && read([...(event.clipboardData?.files ?? [])]))
+        event.preventDefault();
+    };
     const drop = (event: DragEvent) => {
       depth = 0;
       overStore.set(false);
@@ -75,8 +88,7 @@ function DropListener({ kind }: { kind: DropKind | null }) {
       const files = [...(event.dataTransfer?.files ?? [])];
       if (kind === null) return;
       if (kind === 'receipt') {
-        const receipts = files.filter(isReceiptFile);
-        if (receipts.length > 0) openReceipts(receipts);
+        read(files);
         return;
       }
       const [file] = files;
@@ -86,11 +98,13 @@ function DropListener({ kind }: { kind: DropKind | null }) {
     window.addEventListener('dragleave', leave);
     window.addEventListener('dragover', overWindow);
     window.addEventListener('drop', drop);
+    window.addEventListener('paste', paste);
     return () => {
       window.removeEventListener('dragenter', enter);
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('dragover', overWindow);
       window.removeEventListener('drop', drop);
+      window.removeEventListener('paste', paste);
     };
   }, [kind, openFile, openReceipts]);
 

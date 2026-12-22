@@ -122,8 +122,8 @@ function WizardSteps() {
       </p>
       {wizard.step === 'file' ? <FileStep /> : null}
       {loaded !== null ? <LoadedStep loaded={loaded} /> : null}
-      <WizardButtons />
       {wizard.step === 'preview' ? <p className="field__hint">{s.preview.importHint}</p> : null}
+      <WizardButtons />
     </>
   );
 }
@@ -178,39 +178,41 @@ function WizardButtons() {
   const { session, view } = useImport();
   const ctx = session.context;
   const { wizard, plan } = view;
-  if (wizard.step === 'file') return <div className="button-row" />;
+  if (wizard.step === 'file') return null;
   const canNext =
     (wizard.step === 'members' && canLeaveMembers(wizard, existingMembersOf(ctx.state))) ||
     (wizard.step === 'rates' && canLeaveRates(wizard, ctx.currency)) ||
     (wizard.step === 'repeats' && plan !== null);
   return (
-    <div className="button-row">
-      {wizard.step === 'preview' ? (
+    <div className="form-actions">
+      <div className="button-row button-row--fill">
         <button
           type="button"
-          className="button"
-          disabled={plan === null || !plan.ready || view.tooLarge}
-          onClick={() => inBackground(session.begin())}
+          className="button button--secondary"
+          onClick={() => session.move({ type: wizard.step === 'members' ? 'reset' : 'back' })}
         >
-          {s.preview.import}
+          {wizard.step === 'members' ? t.common.chooseAnotherFile : t.common.back}
         </button>
-      ) : (
-        <button
-          type="button"
-          className="button"
-          disabled={!canNext}
-          onClick={() => session.move({ type: 'next' })}
-        >
-          {t.common.next}
-        </button>
-      )}
-      <button
-        type="button"
-        className="button button--secondary"
-        onClick={() => session.move({ type: wizard.step === 'members' ? 'reset' : 'back' })}
-      >
-        {wizard.step === 'members' ? t.common.chooseAnotherFile : t.common.back}
-      </button>
+        {wizard.step === 'preview' ? (
+          <button
+            type="button"
+            className="button"
+            disabled={plan === null || !plan.ready || view.tooLarge}
+            onClick={() => inBackground(session.begin())}
+          >
+            {s.preview.import}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button"
+            disabled={!canNext}
+            onClick={() => session.move({ type: 'next' })}
+          >
+            {t.common.next}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

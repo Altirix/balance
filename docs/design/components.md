@@ -33,6 +33,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 - [Screen header](#part-header)
 - [Day head and day gap](#part-day-list)
 - [Search bar](#part-search)
+- [Drop area](#part-drop-area)
 - [Sticky form footer](#part-footer)
 - [Bottom sheet](#part-sheet)
 - [Sheet button row](#part-sheet-actions)
@@ -569,7 +570,7 @@ Canvas board: **PartChips** (page "Shared parts"). Classes: `.cat-chip`, `.cat-c
 
 ### `MemberChip`
 
-[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 4 files: components, screens/expenses (2), screens/receipt-assign.
+[components/MemberChip.tsx](../../apps/web/src/components/MemberChip.tsx). 3 files: components, screens/expenses (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -615,7 +616,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberAvatar`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 21 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (3), screens/search, screens/summary, screens/who-are-you.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 20 files: components (3), screens/activity, screens/balances (4), screens/expenses (5), screens/import, screens/members, screens/receipt-assign (2), screens/search, screens/summary, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -885,7 +886,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 46 files: components (4), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/push (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components (3), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/push (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1110,11 +1111,34 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 | `end?` | `ReactNode` | A button at the field's end (the Expenses Filters button). |
 | `children?` | `ReactNode` | What sits under the field and stays stuck with it (suggestions, filters). |
 
+## Drop area
+
+<a id="part-drop-area"></a>
+
+Where files go on a computer (the start of a scan): a dashed accent box with what to drop, how to paste, and a button that opens the file picker. The drop itself lands anywhere on the window. A phone has the pick rows instead.
+
+Canvas board: **PartDropArea** (page "Shared parts"). Classes: `.drop-area`.
+
+<table><tr><th>Light</th><th>Dark</th></tr>
+<tr><td><img src="parts/drop-area.light.webp" width="300" alt="Drop area, light"></td><td><img src="parts/drop-area.dark.webp" width="300" alt="Drop area, dark"></td></tr></table>
+
+### `DropArea`
+
+[components/DropArea.tsx](../../apps/web/src/components/DropArea.tsx). 1 files: screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `Icon` | `ComponentType<{ className?: string }>` |  |
+| `title` | `string` |  |
+| `sub` | `string` |  |
+| `button` | `string` |  |
+| `onChoose` | `() => void` |  |
+
 ## Sticky form footer
 
 <a id="part-footer"></a>
 
-The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.
+The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. On Assign items of a saved receipt and the import steps two buttons share the row (`button-row--fill`), the main one last. SaveRow is the footer of a form that saves. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.
 
 Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 
@@ -1126,7 +1150,18 @@ Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 | Footer | padding 8px 24px · gap normal |
 | Summary | font-size 12px · color rgb(102, 100, 110) |
 
-No component yet: screens write the classes above by hand.
+### `SaveRow`
+
+[components/SaveRow.tsx](../../apps/web/src/components/SaveRow.tsx). 4 files: screens/balances, screens/expenses, screens/presets, screens/recurring.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `summary` | `ReactNode` | What is about to be saved, such as the split. |
+| `problem` | `string \| null` | Fields to fix after a try, or why a save failed: in place of the summary, in red. |
+| `busy` | `boolean` |  |
+| `label` | `string` |  |
+| `blockedBy?` | `string \| undefined` | Save waits for something the form says at this id. |
+| `disabled?` | `boolean` |  |
 
 **Variants** (part of the design):
 

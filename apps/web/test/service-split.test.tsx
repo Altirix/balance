@@ -12,7 +12,6 @@ import {
   restoreServiceSplit,
   type SplitDraft,
 } from '../src/features/expenses/split';
-import { serviceRow } from '../src/features/receipt-assign/extras';
 import { en } from '../src/i18n/en';
 import { addExtra, chooseFor, openEmptyItemEditor, typeItem } from './item-editor-support';
 import { outboxEvents } from './expenses-support';
@@ -23,7 +22,6 @@ import { world } from './world';
 afterEach(resetAll);
 
 const e = en.expenses;
-const ss = e.serviceSplit;
 
 /** Ana had 30.00 and Ben had 10.00, with a 4.00 fee (04 Algorithms 3.16). */
 function order(
@@ -133,20 +131,6 @@ describe('fees in the item split draft', () => {
     expect(hasServiceCharge('4.00', 'GBP')).toBe(true);
     expect(hasServiceCharge('0', 'GBP')).toBe(false);
     expect(hasServiceCharge('x', 'GBP')).toBe(false);
-  });
-
-  it('the assign screen names a fee row by its name, else by its rule', () => {
-    const nameOf = (id: string) => (id === ben ? 'Ben' : '?');
-    const plain = 'Service charge';
-    const row = (split: ServiceSplit, name?: string) =>
-      serviceRow({ split, ...(name === undefined ? {} : { name }) }, plain, ss, nameOf);
-    expect(row({ mode: 'proportional' })).toEqual({ label: plain, ownRule: false });
-    expect(row({ mode: 'equal' })).toEqual({ label: ss.rowEqual, ownRule: true });
-    expect(row({ mode: 'member', member_id: ben as never })).toEqual({
-      label: ss.rowMember('Ben'),
-      ownRule: true,
-    });
-    expect(row({ mode: 'equal' }, 'Delivery')).toEqual({ label: 'Delivery', ownRule: true });
   });
 });
 

@@ -30,59 +30,19 @@ export const receipt = {
   assign: {
     title: 'Assign items',
     back: 'Back to expense',
-    offlineHint: 'Your taps save on this device first. They sync when you are online.',
-    chooserLabel: 'Choosing items for',
-    chooserMember: (name: string, you: boolean) => (you ? `${name}, you` : name),
-    modeMine: 'I am choosing my items',
-    modeFor: (name: string) => `Choosing items for ${name}`,
-    modeHint: 'Tap an item to add or remove the chosen member.',
-    noOne: 'No one yet',
-    whoNone: 'no one yet',
-    tapAdd: (name: string) => `Tap to add ${name}`,
-    tapRemove: (name: string) => `Tap to remove ${name}`,
-    lineLabel: (item: string, price: string, who: string) => `${item}, ${price}, ${who}`,
-    quantityOf: (n: number) => `x${n}`,
-    /** Small text under a price: the tax part of what the taker pays. */
-    taxPart: (tax: string, code: string | null) =>
-      code === null ? `incl. ${tax} tax` : `incl. ${tax} tax (${code})`,
-    noTax: (code: string) => `no tax (${code})`,
-    couponNote: (listPrice: string, coupon: string) => `${listPrice}, coupon -${coupon}`,
+    /** Over the buttons while items have no one. */
+    left: (n: number) => `${itemsPhrase(n)} left. Not in balances yet.`,
     partNet: 'Net',
-    sharesButton: (item: string) => `Set shares for ${item}`,
-    sharesGroup: (item: string) => `Shares of ${item}`,
-    sharesHint: 'A member with 2 shares pays twice as much of this item as a member with 1.',
-    fewer: (name: string, item: string) => `Fewer shares for ${name} on ${item}`,
-    more: (name: string, item: string) => `More shares for ${name} on ${item}`,
-    shareValue: (name: string, weight: number, total: number) =>
-      weight === 0 ? `${name} is not on this item` : `${name} has ${weight} of ${total}`,
-    shareShort: (weight: number, total: number) =>
-      weight === 0 ? 'none' : `${weight} of ${total}`,
-    extrasHeading: 'Extras, shared in proportion to the items',
-    extrasHeadingFee: 'Extras. Discount, tax, and tip are shared in proportion to the items.',
-    feeHint: 'To change how the service charge is split, edit the expense.',
     totalsHeading: 'Each member total',
     partService: 'Service',
-    discount: 'Discount',
-    tax: 'Tax',
-    taxIncluded: 'Tax (in the prices)',
-    taxGroup: (code: string, rate: string | null, included: boolean) =>
-      `Tax ${code}${rate === null ? '' : `, ${rate}%`}${included ? ' (in the prices)' : ''}`,
-    taxUntyped: 'Tax with no code',
-    service: 'Service charge',
-    tip: 'Tip',
-    open: (n: number) =>
-      `Open: ${itemsPhrase(n)} ${n === 1 ? 'has' : 'have'} no one yet. This receipt does not count in balances yet.`,
     openSubtotal:
       'Open: a member has only discount lines. Give them an item. This receipt does not count in balances yet.',
     openProblem: 'This receipt does not count in balances yet. Edit the receipt to fix it.',
     unassignedAmount: (count: number, amount: string) =>
       `${itemsPhrase(count)} with no one yet, ${amount}`,
     splitRest: 'Split the rest among everyone',
-    /** "4 of 7 items assigned"; the bar adds "3 to go." while items have no one. */
-    progress: (done: number, total: number) => `${done} of ${itemsPhrase(total)} assigned`,
     splitRestChoose: 'Split the rest among some members',
     splitRestGroup: 'Split the rest among',
-    splitRestNone: 'Every item has someone.',
     splitRestMemberNeeded: 'Choose at least one member.',
     splitDone: (items: number, members: number) =>
       `${itemsPhrase(items)} split among ${members === 1 ? '1 member' : `${members} members`}.`,
@@ -90,6 +50,7 @@ export const receipt = {
     clearFor: (name: string) => `Clear ${name}'s items`,
     clearDone: (name: string, n: number) => `${name} was removed from ${itemsPhrase(n)}.`,
     tapFailed: 'A tap could not be saved. Check the list and tap again.',
+    editFailed: 'The change was not saved. Use Edit on the expense.',
     tooLarge:
       'This receipt has too many shares already. Your tap was not saved. Remove a member from some items first.',
     deletedTitle: 'This expense was deleted',

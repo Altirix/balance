@@ -23,6 +23,7 @@ import {
 import { Segments } from '../../components/Segments';
 import { CategoryTile, IconTile, type TileSize } from '../../components/CategoryTile';
 import { DayGap } from '../../components/DayGap';
+import { DropArea } from '../../components/DropArea';
 import { SearchBar } from '../../components/SearchBar';
 import { EmptyState } from '../../components/EmptyState';
 import { ChatBubble } from '../../components/ChatBubble';
@@ -31,6 +32,7 @@ import { FieldBlock } from '../../components/FieldBlock';
 import { FieldProblems, FieldRow } from '../../components/FieldRow';
 import { SheetActions } from '../../components/SheetActions';
 import {
+  FileIcon,
   AlertCircleIcon,
   ArchiveIcon,
   BookmarkIcon,
@@ -908,6 +910,22 @@ function SearchPart() {
   );
 }
 
+function DropAreaPart() {
+  return (
+    <Part id="drop-area" title="Drop area: DropArea">
+      <State name="The start of a scan on a computer">
+        <DropArea
+          Icon={FileIcon}
+          title="Drop photos or a PDF here"
+          sub="or paste a screenshot with Ctrl+V"
+          button="Choose files"
+          onChoose={noop}
+        />
+      </State>
+    </Part>
+  );
+}
+
 function FooterPart() {
   return (
     <Part id="footer" title="Sticky form footer">
@@ -918,6 +936,21 @@ function FooterPart() {
             <button type="button" className="button button--block">
               Save expense
             </button>
+          </div>
+        </div>
+      </State>
+      <State name="Two buttons (Assign items of a saved receipt)">
+        <div className="parts__frame">
+          <div className="form-actions">
+            <p className="text-meta form-actions__summary">4 items left. Not in balances yet.</p>
+            <div className="button-row button-row--fill">
+              <button type="button" className="button button--secondary">
+                Split the rest
+              </button>
+              <button type="button" className="button">
+                Done
+              </button>
+            </div>
           </div>
         </div>
       </State>
@@ -1251,6 +1284,7 @@ const PARTS: Record<string, () => ReactNode> = {
   header: HeaderPart,
   'day-list': ListPart,
   search: SearchPart,
+  'drop-area': DropAreaPart,
   footer: FooterPart,
   sheet: SheetPart,
   'sheet-actions': SheetActionsPart,

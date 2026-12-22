@@ -13,7 +13,36 @@
 }
 
 .items-view__choosing {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: var(--space-1) 0 0;
+}
+
+.items-view__receipt {
+  --typed: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The people stay under the header, so changing person never means scrolling back up. */
+.items-view:not(.items-view--inline) > .items-view__people {
+  position: sticky;
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  z-index: 6;
+  background: var(--color-bg);
+}
+
+@media (max-height: 480px) {
+  .items-view:not(.items-view--inline) > .items-view__people {
+    position: static;
+  }
+}
+
+html:has(.items-view > .items-view__people) {
+  scroll-padding-top: calc(var(--size-header-space) + 4.5rem + env(safe-area-inset-top));
 }
 
 .items-view__people {

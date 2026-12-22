@@ -953,14 +953,17 @@ export function removeTaxLine(items: ItemsDraft, code: string | null, currency: 
   return dropGroup(items, code, untypedTax(items, currency), currency);
 }
 
-/** Drop the tax lines with no tax but `keep`. Run when a line closes. */
+/**
+ * Drop the tax lines with no tax but `keep`. Run when a line closes. A line at 0% stays: it is a
+ * receipt's zero rate, and its items keep their code.
+ */
 export function dropEmptyGroups(
   items: ItemsDraft,
   currency: string,
   keep: string | null = null,
 ): ItemsDraft {
   return groupsOf(items)
-    .filter((g) => g.amount === 0 && g.code !== keep)
+    .filter((g) => g.amount === 0 && g.code !== keep && Number(g.rate ?? NaN) !== 0)
     .reduce((acc, g) => removeTaxLine(acc, g.code, currency), items);
 }
 
