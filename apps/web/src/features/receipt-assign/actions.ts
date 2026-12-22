@@ -1,14 +1,28 @@
 import { saveEvent } from '../../sync/outbox';
 import { applyPending, itemsAssignedBodies } from '@balance/core';
 import type { ItemAssignmentChange } from '@balance/schema';
+import { amountToInputText } from '../../components/money';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type BalanceDb } from '../../db/store';
 import { eventOf } from '../../group/events';
 import { loadState } from '../../group/local';
+import { updateExpense } from '../expenses/data';
+import {
+  buildExpensePayload,
+  draftFromExpense,
+  evaluateExpense,
+  type ExpenseContext,
+  savedRate,
+} from '../expenses/form';
+import type { ItemsDraft } from '../expenses/split';
+import { contentOf, receiptItems, withPeopleOf } from './items';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
-/** `too_large`: over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). */
-export type AssignErrorCode = 'gone' | 'not_item' | 'rejected' | 'too_large';
+/**
+ * `too_large`: over `MAX_RECEIPT_ASSIGNEE_ENTRIES` (M5 review, U1). `changed`: another device edited
+ * the receipt first.
+ */
+export type AssignErrorCode = 'gone' | 'not_item' | 'rejected' | 'too_large' | 'changed';
 
 export class ReceiptAssignError extends Error {
   constructor(
@@ -62,4 +76,51 @@ export async function saveAssignments(
     ids.push(event.id);
   }
   return ids;
+}
+
+/** A saved receipt, and the group it is in. */
+export interface Receipt extends Who {
+  expenseId: string;
+  baseCurrency: string;
+}
+
+/**
+ * The items as edited in Assign items, saved as one `expense.updated`; the amount follows them, as
+ * in Edit expense. The people are those of the state now, so no other phone's tap is lost. `from`:
+ * the contents the edit may replace. Null when it changes nothing.
+ */
+export async function saveReceiptItems(
+  receipt: Receipt,
+  items: ItemsDraft,
+  from: readonly string[],
+  db: BalanceDb = getDb(),
+): Promise<{ version: number; content: string } | null> {
+  const state = await loadState(receipt.groupId, db);
+  const source = readReceipt(state, receipt.expenseId);
+  if (source.kind !== 'ready') {
+    throw new ReceiptAssignError('gone', 'The expense has no items to change');
+  }
+  const { data, version } = source.record;
+  const before = contentOf(data);
+  if (!from.includes(before)) {
+    throw new ReceiptAssignError('changed', 'Another device changed the receipt');
+  }
+  const { currency } = data;
+  const { baseCurrency } = receipt;
+  const ctx: ExpenseContext = {
+    currency,
+    groupMemberIds: Object.keys(state.members),
+    openReceipt: true,
+    ...(currency === baseCurrency ? {} : { foreign: { baseCurrency, rate: savedRate(data) } }),
+  };
+  const saved = draftFromExpense(data, currency);
+  const live = receiptItems(source.record, source.inputs);
+  const split = { ...saved.split, items: withPeopleOf(items, live) };
+  const total = evaluateExpense({ ...saved, split }, ctx).split.receiptTotal;
+  const amount = total === null ? '' : amountToInputText(total, currency);
+  const payload = buildExpensePayload({ ...saved, split, amount }, ctx, data);
+  const content = contentOf(payload);
+  if (content === before) return null;
+  await updateExpense(receipt, receipt.expenseId, version, payload, db);
+  return { version: version + 1, content };
 }

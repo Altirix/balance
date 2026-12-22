@@ -27,9 +27,9 @@ const LINES = [
 /** What each member owes in the end: the tip of 2.00 is shared in proportion to the lines. */
 const OWES = { Ana: '£ 17.64', Ben: '£ 13.36', total: '£ 31.00' };
 
-const OPEN_TEXT = 'Open: 4 items have no one yet. This receipt does not count in balances yet.';
-/** Every line has someone: the bar counts them all, and the open notice is gone. */
-const COUNTED_TEXT = /^(\d+) of \1 items? assigned/;
+const OPEN_TEXT = '4 items left. Not in balances yet.';
+/** Every line has someone. */
+const COUNTED_TEXT = 'All assigned';
 
 /** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
 async function createDinner(page: Page): Promise<void> {
@@ -77,7 +77,10 @@ test('two phones assign items at the same time, and the receipt goes from open t
   await row.click();
   await expect(b.page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
   await expect(b.page.getByText(OPEN_TEXT)).toBeVisible();
-  await expect(b.page.getByText('I am choosing my items')).toBeVisible();
+  await expect(b.page.getByRole('button', { name: 'You', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   // Both phones tap at once: different lines, and the same shared line (Beer).
   await Promise.all([
@@ -94,10 +97,10 @@ test('two phones assign items at the same time, and the receipt goes from open t
 
   // Each phone shows its own taps at once and the other phone's taps with no reload.
   const lines = {
-    Pizza: 'Pizza, £ 12.00, Ana',
-    Beer: 'Beer, £ 9.00, Ana and Ben',
-    Salad: 'Salad, £ 6.00, Ben',
-    Water: 'Water, £ 2.00, Ben',
+    Pizza: 'Pizza, £ 12.00, shared by Ana',
+    Beer: 'Beer, £ 9.00, shared by Ana, Ben',
+    Salad: 'Salad, £ 6.00, shared by Ben',
+    Water: 'Water, £ 2.00, shared by Ben',
   };
   for (const device of [a, b]) {
     for (const name of Object.values(lines)) {

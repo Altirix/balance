@@ -10,7 +10,6 @@ import {
 import { updateExpense } from '../src/features/expenses/data';
 import { evaluateSplit, draftFromSplit } from '../src/features/expenses/split';
 import { receiptLines, type ItemInputs } from '../src/features/receipt-assign/model';
-import { lineCouponText, lineTaxText } from '../src/features/receipt-assign/line-text';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { seedCostco } from './costco-support';
@@ -29,35 +28,7 @@ const anaA_benZ =
   ({ code, name }: { code: string | null; name: string }) =>
     open && name === 'MEDIUM EGGS 5 DZN' ? [] : code === 'A' ? [g.ana] : [g.ben];
 
-const line = (name: string, nth = 0) =>
-  screen.getAllByRole('button', { name: new RegExp(`^${name}, `) })[nth] as HTMLElement;
-
 describe('assign screen with tax codes (Costco UK)', () => {
-  it('shows what the taker pays, the tax part on the code chip, and the coupon', async () => {
-    const g = await seedCostco(anaA_benZ(false));
-    renderAt(`/expenses/${g.expenseId}/assign`);
-    await screen.findByRole('button', { name: /^PURINA ONE 7.5KG, / });
-    // 24.99 before VAT plus 4.99 VAT.
-    expect(line('PURINA ONE 7.5KG')).toHaveAccessibleName(
-      'PURINA ONE 7.5KG, £\u202f29.98, Ana, incl. £\u202f4.99 tax (A)',
-    );
-    // List 7.99, coupon 2.00, 5.99 after it, VAT 1.20.
-    expect(line('OLD JAMAICA 24X330')).toHaveAccessibleName(
-      'OLD JAMAICA 24X330, £\u202f7.19, Ana, £\u202f7.99, coupon -£\u202f2.00, incl. £\u202f1.20 tax (A)',
-    );
-    expect(line('DELVERDE FSILI KG')).toHaveAccessibleName(
-      'DELVERDE FSILI KG, £\u202f4.79, Ben, no tax (Z)',
-    );
-    const row = line('PURINA ONE 7.5KG').closest('li') as HTMLElement;
-    // The row stays on one line: the chip shows the code and rate, the tax part is its title.
-    const chip = within(row).getByTitle('incl. £ 4.99 tax (A)');
-    expect(chip).toHaveTextContent(/^A\s*20%$/);
-    // A coupon is the only thing that adds a second, small line.
-    expect(within(row).queryByText(/coupon/)).toBeNull();
-    const coupon = line('OLD JAMAICA 24X330').closest('li') as HTMLElement;
-    expect(within(coupon).getByText('£ 7.99, coupon -£ 2.00')).toBeVisible();
-  });
-
   it('shows net, tax, and total for each member, and a member of Z lines pays no tax', async () => {
     const g = await seedCostco(anaA_benZ(false));
     renderAt(`/expenses/${g.expenseId}/assign`);
@@ -72,8 +43,8 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const total = within(totals).getByText(en.common.receiptTotal).closest('li') as HTMLElement;
     expect(total).toHaveTextContent('£ 454.75');
     expect(total).toHaveTextContent('Net £ 422.01, Tax £ 32.74');
-    expect(screen.getByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
-    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
+    expect(screen.getByText(d.allAssigned)).toBeVisible();
+    expect(screen.queryByText(/Not in balances yet/)).toBeNull();
   });
 
   it('shows net and tax of the part that no one has yet', async () => {
@@ -102,22 +73,6 @@ describe('assign screen with tax codes (Costco UK)', () => {
     const lines = receiptLines(state, record, record.data.split.inputs);
     expect(lines.filter((l) => l.taxCode === 'A')).toHaveLength(14);
     expect(lines.filter((l) => l.coupon > 0)).toHaveLength(11);
-    // A line with no tax text for a code with no tax is told so; one with tax shows the amount.
-    const z = lines.find((l) => l.taxCode === 'Z');
-    const a = lines.find((l) => l.taxCode === 'A');
-    expect(lineTaxText(z as never, 'GBP')).toMatch(/^no tax \(Z\)$/);
-    expect(lineTaxText(a as never, 'GBP')).toMatch(/^incl\. £\u202f\d+\.\d\d tax \(A\)$/);
-    expect(lineCouponText(z as never, 'GBP')).toBeNull();
-  });
-
-  it('a receipt with no tax codes shows the plain price as before', async () => {
-    const { seedReceipt } = await import('./receipt-support');
-    const g = await seedReceipt();
-    renderAt(`/expenses/${g.expenseId}/assign`);
-    expect(
-      await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' }),
-    ).toBeVisible();
-    expect(screen.queryByText(/incl\./)).toBeNull();
   });
 });
 

@@ -733,11 +733,36 @@
       ]
     },
     {
+      "id": "drop-area",
+      "name": "Drop area",
+      "board": "PartDropArea",
+      "what": "Where files go on a computer (the start of a scan): a dashed accent box with what to drop, how to paste, and a button that opens the file picker. The drop itself lands anywhere on the window. A phone has the pick rows instead.",
+      "components": [
+        {
+          "name": "DropArea",
+          "file": "apps/web/src/components/DropArea.tsx"
+        }
+      ],
+      "css": ["drop-area"],
+      "measure": [
+        {
+          "label": "Box",
+          "selector": "#part-drop-area .drop-area",
+          "props": ["padding", "border-radius", "gap"]
+        }
+      ]
+    },
+    {
       "id": "footer",
       "name": "Sticky form footer",
       "board": "PartFooter",
-      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.",
-      "components": [],
+      "what": "The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. On Assign items of a saved receipt and the import steps two buttons share the row (`button-row--fill`), the main one last. SaveRow is the footer of a form that saves. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.",
+      "components": [
+        {
+          "name": "SaveRow",
+          "file": "apps/web/src/components/SaveRow.tsx"
+        }
+      ],
       "css": ["form-actions"],
       "measure": [
         {

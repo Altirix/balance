@@ -10,7 +10,6 @@ import { useNavigate, useParams } from '../../app/router';
 import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { List, Row, Rows } from '../../components/Card';
-import { formatAmount } from '../../components/money';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { useSubmit } from '../../components/useSubmit';
@@ -19,7 +18,8 @@ import { recentCategories, useCategoryHistory } from '../../features/categories/
 import { selectableMembers } from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
 import { payersCard } from '../../features/expenses/form';
-import { draftFromSplit } from '../../features/expenses/split';
+import { draftFromSplit, splitFooter } from '../../features/expenses/split';
+import { formatAmount } from '../../components/money';
 import { livePresets } from '../../features/presets';
 import {
   billEstimate,
@@ -190,14 +190,15 @@ function EditorForm({ ctx, bill }: EditorFormProps) {
 
         <RunPreview evaluation={evaluation} draft={draft} bill={bill} state={state} today={today} />
 
+        {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
+
         <SaveRow
-          fixErrors={attempted && !evaluation.valid ? f.fixErrors : null}
-          problem={saving.problem}
+          summary={billSummary(draft, evaluation)}
+          problem={saving.problem ?? (attempted && !evaluation.valid ? f.fixErrors : null)}
           busy={saving.busy}
           label={f.save}
         />
       </form>
-      {bill ? <BillActions ctx={ctx} bill={bill} /> : null}
     </section>
   );
 }
@@ -235,6 +236,14 @@ function BillAmount(props: { form: BillForm; error: string | null; groupCurrency
       )}
     </>
   );
+}
+
+/** The line above Save: the split of a run, or its amount alone when days share it. */
+function billSummary(draft: RecurringDraft, { split, total }: RecurringEvaluation): string {
+  if (draft.proRata && total !== null && draft.split.included.length > 0)
+    return t.recurring.form.byDays(formatAmount(total, draft.currency));
+  const empty = draft.amountMode !== 'steps' && draft.amount.trim() === '';
+  return splitFooter(draft.split, split, total, draft.currency, empty).text;
 }
 
 /** The first field with a problem, in the order of the form. */

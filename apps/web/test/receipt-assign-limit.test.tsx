@@ -1,5 +1,4 @@
 import { act, renderHook, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MAX_RECEIPT_ASSIGNEE_ENTRIES, newId, type ItemId, type MemberId } from '@balance/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useAssignController } from '../src/features/receipt-assign/controller';
@@ -14,7 +13,7 @@ afterEach(() => {
   return resetAll();
 });
 
-const s = en.receipt.assign;
+const items = en.sheets.items;
 const ME = newId() as MemberId;
 const row = (item: string, member: string, weight: number) => ({
   item_id: item as ItemId,
@@ -80,7 +79,7 @@ describe('assign controller over the limit', () => {
   it('refuses the tap as too large and keeps the lines as they were', () => {
     const inputs = inputsWith(MAX_RECEIPT_ASSIGNEE_ENTRIES, 1);
     const { result } = setup(inputs);
-    act(() => result.current.setWeight(inputs.items[0]!.item_id, ME, 1));
+    act(() => result.current.assign([row(inputs.items[0]!.item_id, ME, 1)]));
     expect(result.current.problem).toBe('too_large');
     expect(result.current.inputs).toEqual(inputs);
   });
@@ -89,16 +88,16 @@ describe('assign controller over the limit', () => {
     const inputs = inputsWith(MAX_RECEIPT_ASSIGNEE_ENTRIES, 1);
     const { result } = setup(inputs);
     const line = inputs.items[0]!;
-    act(() => result.current.setWeight(line.item_id, ME, 1));
+    act(() => result.current.assign([row(line.item_id, ME, 1)]));
     expect(result.current.problem).toBe('too_large');
-    act(() => result.current.setWeight(line.item_id, line.assignees[0]!.member_id, 2));
+    act(() => result.current.assign([row(line.item_id, line.assignees[0]!.member_id, 2)]));
     expect(result.current.problem).toBeNull();
   });
 
   it('reports no problem below the limit', () => {
     const inputs = inputsWith(3, 1);
     const { result } = setup(inputs);
-    act(() => result.current.setWeight(inputs.items[0]!.item_id, ME, 1));
+    act(() => result.current.assign([row(inputs.items[0]!.item_id, ME, 1)]));
     expect(result.current.problem).toBeNull();
   });
 });
@@ -119,14 +118,10 @@ describe('assign screen and right to left names', () => {
     });
     renderAt(`/expenses/${g.expenseId}/assign`);
     expect(
-      await screen.findByRole('button', { name: s.lineLabel(isolated, '£\u202f12.00', s.whoNone) }),
+      await screen.findByRole('button', {
+        name: items.toggle(isolated, '£\u202f12.00', items.nobody),
+      }),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: s.sharesButton(isolated) })).toBeVisible();
-    // A plain name stays as it was.
-    expect(screen.getByRole('button', { name: s.sharesButton('Beer') })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: s.sharesButton(isolated) }));
-    expect(screen.getByRole('group', { name: s.sharesGroup(isolated) })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: s.more('Ana', isolated) })).not.toHaveLength(0);
   });
 
   it('isolates only text with right to left letters or direction controls', () => {

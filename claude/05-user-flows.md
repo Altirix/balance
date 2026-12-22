@@ -320,7 +320,7 @@ The scan screen is at `/group/scan`, a sheet path with no tab bar. After a readi
 | Entry | "Scan receipt" on the Add expense screen. It always shows, also offline, because the default reader runs on the device. `GET /v1/scan/status` only decides if the server choice is offered. The answer is kept for the session. |
 | Choice | With the server scan off or not reachable: no choice, the photo is read on the device. With the server scan on: one segmented row of two toggle buttons, "On-device OCR" (on at the start) and "External LLM". One or both can be on, never none. Both on means read both ways and compare (g1a). One line under it says what happens for the current choice. |
 | First use | The first time, the reader files come from the app's own origin: about 21 MB, or about 7 MB for the smaller reader of a weak device. The capture view says "Getting the reader ready, about N MB, once". The progress view shows the percent. Later scans use the copy on the device, also offline. Offline with no copy: the screen says so and offers "Enter the items by hand". |
-| Capture | "Take a photo" opens the camera. "Photo or PDF" opens the gallery or the files, with the hint "Got the receipt as a PDF from the shop's app? Pick the file." "Enter the items by hand" opens Scanned receipt with no items. |
+| Capture | On a computer, a dashed area takes photos or a PDF dropped anywhere on the window or pasted, with "Choose files" in it; "Scan with camera" stays under it. On a phone, "Take a photo" opens the camera. "Photo or PDF" opens the gallery or the files, with the hint "Got the receipt as a PDF from the shop's app? Pick the file." "Enter the items by hand" opens Scanned receipt with no items. |
 | PDF or screenshot | One PDF, always read on the device ([02 Architecture](02-architecture.md) section 13.6). The progress view shows while the pages are opened. Scanned receipt says "PDF, 2 pages, 14 items" and "Read from the PDF's own text". A page that is only a picture is read like a photo, and Scanned receipt says "This page was a picture, so it was read like a photo". No second reading is offered. The totals check and every edit work as for photos. The Photos row does not show. A long screenshot picked on its own is cut into parts and read the same way ("Screenshot, 8 items"). A PDF with photos, two PDFs, a PDF over 10 MB or 12 pages, a locked, damaged or empty PDF: a plain message with "Try again" and "Enter the items by hand". |
 | Scan with camera | Device path only. A live view with the paper outlined and one short instruction, also read out by screen readers. Two ways: "Sweep" (the default, for a long receipt) and "Photos". Sweep: the member taps "Start" and moves down without stopping. The sharpest picture of each part is kept. "A little slower" shows when the move is too fast or blurred, and "Keep going" when the camera lost track for a moment. "Done", moving off the receipt, or holding still at the end ends it. The fewest pictures that cover the receipt go on. A phone too slow to follow goes to Photos with a note. Photos: the first comes by itself within about 3 seconds of paper in view, the sharpest of the last moments if the hand is never still. A ring fills on the way. A photo comes each time about a third of the last one is still in view, with no wait for stillness. "Lost my place. Go back to the last line you see in the strip" shows with the last photo when the overlap is lost. No photo is taken while lost, except one after a few seconds, placed by reading. The shutter button always works, and auto capture can be turned off. A short vibration and flash mark each photo. "Details" shows the camera's numbers, and "Copy numbers" copies a short text of them. A small camera picture shows "hold the phone closer". |
 | Check the photos | After "Done": the photos joined one under another, as a preview only. Each photo has "Retake" and "Remove". "Add more photos" goes back to the camera. "Read the receipt" reads each photo, as with photos from the gallery. |
@@ -415,24 +415,22 @@ After "Use this result", Scanned receipt itself shows where the readers disagree
 | Lines in the viewer | In "Processed" and "Joined", each read line has an outline. A tap on it closes the viewer and opens that line's item. |
 | Peek | Each read line has a small magnifier at the start of the row, "Show where this line was read". Hold it on a phone, or hover with a mouse: a magnified crop of the receipt around that line appears above or below the row, with the line outlined and the rest dimmed. Let go to close it. A tap, Enter, or Space keeps it open; Escape or a second tap closes it. A line added by hand, or read only by the server with no device reading to match, has no magnifier. |
 | Compare | A mark that is open shows the same crop beside the two readings. |
-| After save | The assign screen and the expense show the same magnifier for each line, from the kept picture. On the expense, holding the row itself peeks too. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
+| After save | The expense shows the same magnifier for each line, from the kept picture, and an item's sheet in Assign items shows the crop. Holding the row itself peeks too. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
 
 #### g2. Assign items
 
-The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. There is no Save button on this screen: each tap is saved on the device at once.
+The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. It is the Assign items of a new expense, as a full-screen sheet over the expense. There is no Save button: each tap is saved on the device at once, and a change of an item or a charge when its sheet closes.
 
 | Part | What the member sees and does |
 |---|---|
-| Header | Back to the expense, title "Assign items", the name of the receipt. |
-| State line | "Open: 3 items have no one yet. This receipt does not count in balances yet." until every item has someone; then no line (the bar reads "N of N items assigned", Expense detail shows ✓ All assigned by Receipt items) |
-| Member switcher | One chip for each member. This device's member is chosen at the start ("I am choosing my items"). Tap another chip to assign for that member ("Choosing items for Ben"). Any member can assign for any member. |
-| Item rows | One large button for each line: name, price, and who is on it in words and initials. A line with no one has a dashed border and the words "No one yet". |
-| Tap a row | Adds the chosen member to the line, or removes them. Several members on one line share it equally. |
-| Shares button, or long press | Opens the shares of the line. Each member has a minus and a plus button. "Ana 2 of 3" means Ana had 2 of 3 beers. Weight 0 removes the member. |
-| Extras | Discount, tax, service charge, and tip of the receipt, shared in proportion to the items. When the service charge is split equally or by one person, its row says so. That choice is changed by editing the expense. |
+| Header | Back to the expense, title "Assign items", and "7 items". |
+| Choosing items for | The name of the receipt, and one chip for each member. This device's member ("You") is chosen at the start. Tap another chip to assign for that member. The chips stay under the header. |
+| Item rows | A tick circle, the name, the initials of who had it, and the price. A tap adds the chosen member to the line, or removes them. Several members on one line share it equally. |
+| Edit | Opens the item's sheet: name, amounts, who had it and how many each had ("Ana 2 of 3"), the receipt picture, delete. |
+| Add item, and the Charges card | As on a new expense. The amount of the expense follows the items and charges. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
-| Bottom bar | "4 of 7 items assigned. 3 to go.", or "7 of 7 items assigned", beside "Split the rest". |
-| Split the rest among everyone | Gives each line with no member to every member who was active on the expense date, with equal shares. |
+| Footer | "3 items left. Not in balances yet." or "All assigned", over "Split the rest" and "Done". |
+| Split the rest | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
 | Clear my items | Removes the chosen member from every line. The text says "Clear Ben's items" when Ben is chosen. |
 
@@ -444,6 +442,7 @@ The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an
 | Question | Answer |
 |---|---|
 | How is a tap saved? | As an `expense.items_assigned` event in the outbox. Taps made within 0.3 seconds of each other become one event with several rows. |
+| How is a changed item, a new item or a charge saved? | As one `expense.updated` when its sheet closes, with the people of the state at that moment, so no tap is lost. If another device changed the receipt first, the change is not saved and a notice says so. |
 | Does it work offline? | Yes. Taps wait in the outbox as pending and show at once. They sync when the device is online. |
 | What if another member taps at the same time? | The screen reads the live state, so their taps appear with no reload. Your taps that are not sent yet stay on top. Rows merge by line and member, so two members on one shared line both stay on it. |
 | Is there a conflict notice? | Never. Taps merge, so the server never sets the conflict flag for this event. |

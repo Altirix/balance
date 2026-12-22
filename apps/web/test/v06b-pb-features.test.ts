@@ -33,13 +33,13 @@ describe('extra rows of a receipt', () => {
       fees: [fee, fee],
     };
 
-    const rows = extraRows(inputs, 'GBP', { ...en.receipt.assign });
+    const rows = extraRows(inputs, 'GBP', en.receipt.detail);
 
     expect(rows.map((r) => r.label)).toEqual([
-      en.receipt.assign.discount,
-      en.receipt.assign.service,
-      en.receipt.assign.service,
-      en.receipt.assign.tip,
+      en.receipt.detail.discount,
+      en.receipt.detail.service,
+      en.receipt.detail.service,
+      en.receipt.detail.tip,
     ]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });

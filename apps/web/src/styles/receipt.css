@@ -1,10 +1,4 @@
 /* Receipt assign screen and open receipt marks. */
-.assign__subtitle {
-  margin: 0 0 var(--space-3);
-  color: var(--color-text-muted);
-  overflow-wrap: break-word;
-}
-
 .assign-status {
   margin: 0 0 var(--space-3);
   font-weight: 700;
@@ -31,257 +25,19 @@
   margin-bottom: var(--space-3);
 }
 
-/* The member strip under the header and the footer (below): they stay in view out to the page's
-   edges while the lines scroll. */
-.assign-sticky,
-.assign-bar {
-  position: sticky;
-  margin-inline: calc(var(--space-6) * -1);
-  padding: var(--space-2) var(--space-6);
-  background: var(--color-bg);
-}
-
-/* Member strip: one row that scrolls sideways and stays under the header, so changing member
-   never means scrolling back up. */
-.assign-sticky {
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 6;
-  margin-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.assign-strip {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.assign-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.assign__mode {
-  margin: 0;
-  font-weight: 700;
-}
-
-/* The lines: one list card with a rule between rows. A row is about 56px. */
-.assign-lines {
-  margin: var(--space-3) 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  overflow: clip;
-}
-
-.assign-line {
-  border-bottom: 1px solid var(--color-border);
-}
-
-.assign-line:last-child {
-  border-bottom: 0;
-}
-
-.assign-line__row {
-  position: relative;
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  padding-inline-end: var(--space-1);
-}
-
-/* A chosen line: the whole row tinted, the shares button included, and a short bar inside its
-   start, rounded at both ends and clear of the card's edge, so the card never cuts it. */
-.assign-line__row:has(> .assign-line__toggle[aria-pressed='true']) {
-  background: var(--color-note-bg);
-}
-
-.assign-line__row:has(> .assign-line__toggle[aria-pressed='true'])::before {
-  content: '';
-  position: absolute;
-  inset-block: var(--space-3);
-  inset-inline-start: var(--space-1);
-  width: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--color-primary);
-}
-
-.assign-line__toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-3) + 4px);
-  font: inherit;
-  text-align: start;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.assign-line__toggle:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-.assign-line__toggle:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.assign-line__text {
-  flex: 1 1 auto;
-  display: grid;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
-.assign-line__name {
-  display: -webkit-box;
-  font-weight: 700;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  /* A long name wraps to two lines, then is cut with an ellipsis. */
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.assign-line__qty {
-  font-weight: var(--weight-text);
-  color: var(--color-text-muted);
-}
-
-/* Only a line with a coupon has a second, small line. */
-.assign-line__note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-label);
-  color: var(--color-text-muted);
-}
-
-.assign-line__tax {
-  flex: none;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-label);
-  font-weight: 700;
-  line-height: 1.5rem;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.assign-line__rate {
-  font-weight: var(--weight-text);
-}
-
-.assign-line__avatars {
-  flex: none;
-  display: flex;
-  align-items: center;
-  min-width: 1.5rem;
-}
-
-/* Overlapping marks: each after the first tucks under the one before, with a ring of the card. */
-.assign-line__avatars > * + * {
-  margin-inline-start: -6px;
-}
-
-.assign-line__avatars > [data-size='mini'] {
-  box-shadow: 0 0 0 2px var(--color-surface);
-}
-
-.assign-line__more {
-  margin-inline-start: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
-
-/* A line nobody has yet: a quiet hollow dot, not a red box. */
-.assign-line__mark {
-  width: 1rem;
-  height: 1rem;
-  border: 2px dotted var(--color-text-muted);
-  border-radius: 50%;
-}
-
-.assign-line__price {
-  flex: none;
-  min-width: 4.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-  white-space: nowrap;
-}
-
-.assign-shares {
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--color-border);
-}
-
-.assign-shares__list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.assign-shares__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.assign-shares__who {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.assign-shares__stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-}
-
-.assign-shares__step {
-  min-width: var(--size-touch);
-  padding: 0;
-  font-size: var(--text-lg);
-}
-
-.assign-shares__value {
-  min-width: 4.5rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.assign-extras,
 .assign-totals {
   margin: var(--space-3) 0;
 }
 
-.assign-extras h2,
 .assign-totals h2 {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);
 }
 
-.assign-extras__row span:last-child,
 .assign-totals__amount {
   white-space: nowrap;
 }
 
-.assign-extras__row,
 .assign-totals__row {
   display: flex;
   justify-content: space-between;
@@ -321,45 +77,6 @@
   margin-top: var(--space-1);
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
-}
-
-.assign-tools {
-  margin-bottom: var(--space-4);
-}
-
-/* Footer: how many lines are left, the shortcut, and Done. It sits after the last block, so it
-   never covers one, and stays above the bottom navigation while the lines scroll. */
-.assign-bar {
-  bottom: calc(var(--size-nav-space) + env(safe-area-inset-bottom));
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-.assign-bar__left {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.assign-bar__split,
-.assign-bar__done {
-  flex: none;
-}
-
-@media (max-height: 480px) {
-  .assign-sticky,
-  .assign-bar {
-    position: static;
-  }
-}
-
-html:has(.assign-sticky) {
-  scroll-padding-top: calc(var(--size-header-space) + 4.5rem + env(safe-area-inset-top));
-  scroll-padding-bottom: calc(var(--size-nav-space) + 5rem + env(safe-area-inset-bottom));
 }
 
 .assign-picker {

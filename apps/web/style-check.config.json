@@ -41,7 +41,6 @@
   "unstyledClasses": {
     "$comment": "Class names written in a className that no stylesheet styles: hooks for tests or a parent's selector. A new one is usually a typo or a missing rule.",
     "known": [
-      "assign",
       "budget-sheet__symbol",
       "compare-agree",
       "compare-agree__line",

@@ -1,11 +1,8 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentProps } from 'react';
 import { MemberAvatar } from './MemberAvatar';
 import '../styles/chip.css';
 
-interface MemberChipProps extends Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'type' | 'children'
-> {
+interface MemberChipProps extends Omit<ComponentProps<'button'>, 'type' | 'children'> {
   name: string;
   /** Position of the member in join order: picks the avatar tone. */
   tone: number;

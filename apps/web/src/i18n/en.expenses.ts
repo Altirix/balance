@@ -224,21 +224,6 @@ export const expenses = {
     errorNameChars: 'Item name: remove hidden characters.',
     errorPrice: 'Price: enter a number. A minus sign makes it a discount line.',
   },
-  serviceSplit: {
-    modes: {
-      proportional: 'In proportion',
-      equal: 'Equally',
-      member: 'One person',
-    },
-    hints: {
-      proportional: 'Each person pays in proportion to what they had.',
-      equal: 'Everyone with at least one item pays the same.',
-      member: 'One person pays all of it, even with no items.',
-    },
-    member: 'Who pays the service charge',
-    rowEqual: 'Service charge, split equally',
-    rowMember: (name: string) => `Service charge, paid by ${name}`,
-  },
   detail: {
     upcoming: (date: string) => `Upcoming. It counts towards balances from ${date}.`,
     payers: 'Who paid',

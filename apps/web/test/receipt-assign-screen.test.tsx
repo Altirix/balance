@@ -1,24 +1,23 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type RouteObject } from '../src/app/router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { routes } from '../src/app/routes';
 import { deleteExpense, updateExpense } from '../src/features/expenses/data';
 import { ASSIGN_ROUTE_PATTERN } from '../src/features/receipt-assign/constants';
-import { LONG_PRESS_MS } from '../src/components/useLongPress';
 import { ReceiptAssign } from '../src/screens/receipt-assign';
+import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 import { renderAt } from './render-at';
 
-afterEach(async () => {
-  vi.useRealTimers();
-  await resetAll();
-});
+afterEach(resetAll);
 
 const s = en.receipt.assign;
+const items = en.sheets.items;
+const sheet = en.sheets.item;
 
 /** The routes with the assign screen given its own pause before taps are written. */
 function withTapWindow(list: readonly RouteObject[], ms: number): RouteObject[] {
@@ -75,23 +74,22 @@ describe('assign screen: reading the receipt', () => {
     expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, no one yet' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Salad, £\u202f6.00, no one yet' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Water, £\u202f2.00, no one yet' })).toBeVisible();
-    expect(screen.getByText(s.open(4))).toBeVisible();
+    expect(screen.getByText(s.left(4))).toBeVisible();
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     expect(within(totals).getByText(en.common.notAssignedYet)).toBeVisible();
     expect(within(totals).getByText(en.common.receiptTotal)).toBeVisible();
-    // Extras are listed, shared in proportion.
-    expect(screen.getByRole('heading', { name: s.extrasHeading })).toBeVisible();
-    expect(screen.getByText(s.service)).toBeVisible();
+    // The charges are the rows of a new expense, each open to change.
+    const charges = screen.getByRole('list', { name: en.assign.charges });
+    expect(within(charges).getByRole('button', { name: /^Service charge/ })).toBeVisible();
   });
 
   it('shows the state of the receipt in one sentence each way', async () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
-    expect(await screen.findByText(s.open(4))).toBeVisible();
+    expect(await screen.findByText(s.left(4))).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
-    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
-    expect(screen.queryByText(/Open:/)).toBeNull();
+    expect(await screen.findByText(en.receipt.detail.allAssigned)).toBeVisible();
+    expect(screen.queryByText(/Not in balances yet/)).toBeNull();
   });
 });
 
@@ -106,9 +104,7 @@ describe('assign screen: the service charge rule (04 Algorithms 3.16)', () => {
   it('equally: the row says so, and each member with items pays the same part', async () => {
     const g = await seedReceipt({ assigned: dinner, serviceSplit: { mode: 'equal' } });
     renderAssign(g.expenseId);
-    expect(await screen.findByText(en.expenses.serviceSplit.rowEqual)).toBeVisible();
-    expect(screen.getByRole('heading', { name: s.extrasHeadingFee })).toBeVisible();
-    expect(screen.getByText(s.feeHint)).toBeVisible();
+    expect(await screen.findByText(items.serviceEqual)).toBeVisible();
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     // The service 1.50 over Ana, Ben, and Chloe: 0.50 each.
     expect(within(totals).getAllByText(/Service £ 0\.50/)).toHaveLength(3);
@@ -120,7 +116,7 @@ describe('assign screen: the service charge rule (04 Algorithms 3.16)', () => {
       serviceSplit: (m) => ({ mode: 'member', member_id: m.dan as never }),
     });
     renderAssign(g.expenseId);
-    expect(await screen.findByText(en.expenses.serviceSplit.rowMember('Dan'))).toBeVisible();
+    expect(await screen.findByText(items.serviceTo('Dan'))).toBeVisible();
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     const dan = within(totals).getByText('Dan').closest('li') as HTMLElement;
     expect(dan).toHaveTextContent('Service £ 1.50');
@@ -135,18 +131,21 @@ describe('assign screen: tapping', () => {
     const pizza = await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' });
     await userEvent.click(pizza);
     // At once: before the event is written.
-    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByText(s.open(3))).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(s.left(3))).toBeVisible();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     const [event] = await tapEvents();
     expect(rowsOf(event)).toEqual([{ item_id: g.lineIds.Pizza, member_id: g.ana, weight: 1 }]);
     expect(event).toMatchObject({ entity_id: g.expenseId, author_member_id: g.ana });
     // The state follows the event: the same text, no flicker.
-    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana' }));
+    expect(
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana' }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana' }),
+    );
     expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' })).toBeVisible();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(2));
     expect(rowsOf((await tapEvents())[1])).toEqual([
@@ -187,20 +186,18 @@ describe('assign screen: tapping', () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    const group = screen.getByRole('group', { name: s.chooserLabel });
+    const group = screen.getByRole('group', { name: items.choosing });
     // Ana is this device.
-    expect(within(group).getByRole('button', { name: 'Ana, you' })).toHaveAttribute(
+    expect(within(group).getByRole('button', { name: items.you })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByText(s.modeMine)).toBeVisible();
     await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
-    expect(screen.getByText(s.modeFor('Ben'))).toBeVisible();
     await userEvent.click(line('Beer'));
-    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, shared by Ben' })).toBeVisible();
     // The pressed state follows the chosen member.
     expect(line('Beer')).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(within(group).getByRole('button', { name: 'Ana, you' }));
+    await userEvent.click(within(group).getByRole('button', { name: items.you }));
     expect(line('Beer')).toHaveAttribute('aria-pressed', 'false');
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     const [event] = await tapEvents();
@@ -225,11 +222,11 @@ describe('assign screen: tapping', () => {
           '.member-avatar[aria-hidden="true"], [aria-hidden="true"] .member-avatar',
         ),
       ].map((a) => a.getAttribute('data-tone'));
-    const group = within(await screen.findByRole('group', { name: s.chooserLabel }));
+    const group = within(await screen.findByRole('group', { name: items.choosing }));
     // Join order picks the tone (memberTones): Ana 0, Ben 1, as on Balances and Members.
-    expect(tones(group.getByRole('button', { name: 'Ana, you' }))).toEqual(['0']);
+    expect(tones(group.getByRole('button', { name: items.you }))).toEqual(['0']);
     expect(tones(group.getByRole('button', { name: 'Ben' }))).toEqual(['1']);
-    expect(tones(screen.getByRole('button', { name: /^Pizza, / }))).toEqual(['0', '1']);
+    expect(tones(line('Pizza').closest('li')!)).toEqual(['0', '1']);
     const totals = screen.getByRole('region', { name: s.totalsHeading });
     expect(tones(within(totals).getByText('Ben').closest('li')!)).toEqual(['1']);
   });
@@ -259,11 +256,13 @@ describe('assign screen: tapping', () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    const group = screen.getByRole('group', { name: s.chooserLabel });
+    const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
     await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
     await userEvent.click(line('Pizza'));
-    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana and Ben' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
+    ).toBeVisible();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     expect(rowsOf((await tapEvents())[0])).toHaveLength(2);
     const totals = screen.getByRole('region', { name: s.totalsHeading });
@@ -271,59 +270,28 @@ describe('assign screen: tapping', () => {
     expect(within(totals).getByText('Ben')).toBeVisible();
   });
 
-  it('weights: "Ana had 2 of 3" with the shares panel', async () => {
-    const g = await seedReceipt();
+  it('counts: "Ana 2 of 3" from the item\'s sheet, sent as taps', async () => {
+    const g = await seedReceipt({
+      assigned: ({ ana, ben }) => ({
+        Beer: [
+          [ana, 1],
+          [ben, 1],
+        ],
+      }),
+    });
     renderAssign(g.expenseId);
-    await screen.findByRole('button', { name: /^Beer, / });
-    await userEvent.click(screen.getByRole('button', { name: s.sharesButton('Beer') }));
-    const panel = screen.getByRole('group', { name: s.sharesGroup('Beer') });
-    const more = (name: string) =>
-      within(panel).getByRole('button', { name: s.more(name, 'Beer') });
-    await userEvent.click(more('Ana'));
-    await userEvent.click(more('Ana'));
-    await userEvent.click(more('Ben'));
+    await userEvent.click(await screen.findByRole('button', { name: items.editName('Beer') }));
+    const beer = screen.getByRole('dialog');
+    await userEvent.click(within(beer).getByRole('button', { name: en.assign.who.more('Ana') }));
+    await userEvent.click(within(beer).getByRole('button', { name: en.common.done }));
     expect(
-      screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ana 2 of 3 and Ben 1 of 3' }),
+      screen.getByRole('button', {
+        name: 'Beer, £\u202f9.00, shared by Ana 2 of 3, Ben 1 of 3',
+      }),
     ).toBeVisible();
-    expect(within(panel).getByText('2 of 3')).toBeVisible();
-    await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
-    const rows = rowsOf((await tapEvents())[0]);
-    expect(rows).toEqual([
-      { item_id: g.lineIds.Beer, member_id: g.ana, weight: 2 },
-      { item_id: g.lineIds.Beer, member_id: g.ben, weight: 1 },
-    ]);
-    // Fewer: 2 to 1 to none removes the member.
-    const fewer = within(panel).getByRole('button', { name: s.fewer('Ana', 'Beer') });
-    await userEvent.click(fewer);
-    await userEvent.click(fewer);
-    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ben' })).toBeVisible();
-    expect(fewer).toBeDisabled();
-    // Ben pays all of the beer, with the tax and the tip in proportion.
-    const totals = screen.getByRole('region', { name: s.totalsHeading });
-    expect(within(totals).getByText(/Items £ 9\.00/)).toBeVisible();
-  });
-
-  it('a long press on a line opens the shares and does not toggle', async () => {
-    const g = await seedReceipt();
-    renderAssign(g.expenseId);
-    await screen.findByRole('button', { name: /^Salad, / });
-    const salad = line('Salad');
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-
-    fireEvent.pointerDown(salad);
-    act(() => vi.advanceTimersByTime(LONG_PRESS_MS + 80));
-    fireEvent.pointerUp(salad);
-    fireEvent.click(salad);
-    vi.useRealTimers();
-
-    expect(screen.getByRole('group', { name: s.sharesGroup('Salad') })).toBeVisible();
-    expect(line('Salad')).toHaveAttribute('aria-pressed', 'false');
-    // A short press still toggles. Its event is the only one: the long press queued nothing.
-    await userEvent.click(salad);
-    expect(line('Salad')).toHaveAttribute('aria-pressed', 'true');
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     expect(rowsOf((await tapEvents())[0])).toEqual([
-      { item_id: g.lineIds.Salad, member_id: g.ana, weight: 1 },
+      { item_id: g.lineIds.Beer, member_id: g.ana, weight: 2 },
     ]);
   });
 
@@ -337,14 +305,9 @@ describe('assign screen: tapping', () => {
     await userEvent.keyboard(' ');
     expect(line('Pizza')).toHaveAttribute('aria-pressed', 'false');
     await userEvent.keyboard('{Enter}');
-    // The details button is the next stop after the line.
+    // Edit is the next stop after the line.
     await userEvent.tab();
-    expect(screen.getByRole('button', { name: s.sharesButton('Pizza') })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('group', { name: s.sharesGroup('Pizza') })).toBeVisible();
-    // Every line explains the tap for screen readers.
-    expect(line('Beer')).toHaveAccessibleDescription(s.tapAdd('Ana'));
-    expect(line('Pizza')).toHaveAccessibleDescription(s.tapRemove('Ana'));
+    expect(screen.getByRole('button', { name: items.editName('Pizza') })).toHaveFocus();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     void g;
   });
@@ -373,16 +336,15 @@ describe('assign screen: totals and actions', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     await userEvent.click(line('Pizza'));
     await userEvent.click(screen.getByRole('button', { name: s.splitRest }));
-    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
-    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
+    expect(await screen.findByText(en.receipt.detail.allAssigned)).toBeVisible();
+    expect(screen.queryByText(/Not in balances yet/)).toBeNull();
     expect(screen.getByText(s.splitDone(3, 4))).toBeVisible();
     expect(screen.queryByRole('button', { name: s.splitRest })).not.toBeInTheDocument();
-    expect(screen.getByText(s.splitRestNone)).toBeVisible();
     // The first tap and the split are written in order.
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     const rows = rowsOf((await tapEvents())[0]);
     expect(rows).toHaveLength(1 + 3 * 4);
-    expect(line('Beer')).toHaveAccessibleName('Beer, £\u202f9.00, Ana, Ben, Chloe, and Dan');
+    expect(line('Beer')).toHaveAccessibleName('Beer, £\u202f9.00, shared by Ana, Ben, Chloe, Dan');
   });
 
   it('"Split the rest among some members" lets you choose who', async () => {
@@ -394,9 +356,11 @@ describe('assign screen: totals and actions', () => {
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Chloe' }));
     await userEvent.click(within(picker).getByRole('checkbox', { name: 'Dan' }));
     await userEvent.click(within(picker).getByRole('button', { name: en.common.splitTheRest }));
-    expect(await screen.findByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
-    expect(screen.queryByText(/does not count in balances yet/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, Ana and Ben' })).toBeVisible();
+    expect(await screen.findByText(en.receipt.detail.allAssigned)).toBeVisible();
+    expect(screen.queryByText(/Not in balances yet/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
+    ).toBeVisible();
     void g;
   });
 
@@ -416,15 +380,15 @@ describe('assign screen: totals and actions', () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    const group = screen.getByRole('group', { name: s.chooserLabel });
+    const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
     await userEvent.click(line('Beer'));
     await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
     await userEvent.click(line('Beer'));
-    await userEvent.click(within(group).getByRole('button', { name: 'Ana, you' }));
+    await userEvent.click(within(group).getByRole('button', { name: items.you }));
     await userEvent.click(screen.getByRole('button', { name: s.clearMine }));
     expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, Ben' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, shared by Ben' })).toBeVisible();
     expect(screen.getByText(s.clearDone('Ana', 2))).toBeVisible();
     expect(screen.getByRole('button', { name: s.clearMine })).toBeDisabled();
     // Clearing for another member names them.
@@ -432,6 +396,90 @@ describe('assign screen: totals and actions', () => {
     expect(screen.getByRole('button', { name: s.clearFor('Ben') })).toBeEnabled();
     await waitFor(async () => expect((await tapEvents()).length).toBeGreaterThan(0));
     void g;
+  });
+});
+
+describe('assign screen: changing the receipt', () => {
+  const edits = async () => (await outboxEvents()).filter((e) => e.type === 'expense.updated');
+  const field = (name: string | RegExp) =>
+    within(screen.getByRole('dialog')).getByRole('textbox', { name });
+  const close = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: en.common.done }),
+    );
+  const amountOf = async (g: { groupId: string; expenseId: string }) =>
+    (await loadState(g.groupId)).expenses[g.expenseId]?.data.amount;
+
+  it('a new price is one edit, saved when the sheet closes, and the amount follows it', async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId);
+    await userEvent.click(await screen.findByRole('button', { name: items.editName('Pizza') }));
+    const price = field(sheet.total);
+    await userEvent.clear(price);
+    await userEvent.type(price, '13.00');
+    expect(await edits()).toHaveLength(0);
+    await close();
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f13.00, no one yet');
+    await waitFor(async () => expect(await edits()).toHaveLength(1));
+    expect(await amountOf(g)).toBe(3450);
+    // Its own save is not another device's change.
+    expect(screen.queryByText(s.editedNotice)).toBeNull();
+  });
+
+  it('a new item joins the receipt, and the taps made before it stay', async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId, 60_000);
+    await screen.findByRole('button', { name: /^Pizza, / });
+    await userEvent.click(line('Pizza'));
+    await userEvent.click(screen.getByRole('button', { name: items.add }));
+    await userEvent.type(field(sheet.name), 'Olives');
+    await userEvent.type(field(sheet.total), '4.50');
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: sheet.save }),
+    );
+    expect(await screen.findByRole('button', { name: /^Olives, / })).toBeVisible();
+    await waitFor(async () => expect(await edits()).toHaveLength(1));
+    expect(await tapEvents()).toHaveLength(1);
+    expect(await amountOf(g)).toBe(3800);
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, shared by Ana');
+  });
+
+  it('a charge taken off leaves the receipt', async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId);
+    await userEvent.click(await screen.findByRole('button', { name: /^Service charge/ }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: items.deleteCharge }),
+    );
+    expect(screen.queryByRole('button', { name: /^Service charge/ })).toBeNull();
+    await waitFor(async () => expect(await amountOf(g)).toBe(3200));
+  });
+
+  it('leaving with the sheet open keeps what was typed', async () => {
+    const g = await seedReceipt();
+    const router = renderAssign(g.expenseId);
+    await userEvent.click(await screen.findByRole('button', { name: items.editName('Water') }));
+    const price = field(sheet.total);
+    await userEvent.clear(price);
+    await userEvent.type(price, '3.00');
+    await closeScreen(router);
+    await waitFor(async () => expect(await amountOf(g)).toBe(3450));
+  });
+
+  it("never writes over another device's change of the receipt", async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId);
+    await userEvent.click(await screen.findByRole('button', { name: items.editName('Pizza') }));
+    await userEvent.type(field(sheet.name), ' large');
+    const theirs = receiptPayload({ payer: g.ana, title: 'Dinner' }).payload;
+    await updateExpense({ groupId: g.groupId, memberId: g.ben }, g.expenseId, 1, {
+      ...theirs,
+      split: theirs.split,
+    });
+    await close();
+    expect(await screen.findByRole('alert')).toHaveTextContent(s.editFailed);
+    expect(await edits()).toHaveLength(1);
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, no one yet');
   });
 });
 
@@ -446,7 +494,6 @@ describe('assign screen: offline and a receipt that changes under it', () => {
     expect(rows.filter((r) => r.event.type === 'expense.items_assigned')).toEqual([
       expect.objectContaining({ state: 'pending' }),
     ]);
-    expect(screen.getByText(s.offlineHint)).toBeVisible();
   });
 
   it('an expense deleted while the screen is open shows a clear state and queues no more taps', async () => {

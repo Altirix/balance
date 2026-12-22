@@ -106,6 +106,8 @@ export const recurring = {
       `Each run uses the preset ${name} and the members active on its date.`,
     proRata: 'Pro-rata',
     proRataHint: 'By the days each member lives there',
+    /** Over Save when days share the bill. */
+    byDays: (amount: string) => `${amount} · split by days`,
     past: (n: number) =>
       n === 1
         ? 'The first date is in the past. 1 run is due and will be added as an expense with its own date.'

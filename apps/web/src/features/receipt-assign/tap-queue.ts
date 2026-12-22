@@ -105,6 +105,14 @@ export class TapQueue {
     return this.chain;
   }
 
+  /** Runs `job` after the taps so far; later taps are written after it. */
+  after = (job: () => Promise<void>): Promise<void> => {
+    this.flush().catch(reportError);
+    const done = this.chain.then(job);
+    this.chain = done.catch(() => undefined);
+    return done;
+  };
+
   private async run(batch: Written): Promise<void> {
     try {
       const ids = await this.options.write(batch.rows);

@@ -113,24 +113,13 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   await expenseRow(page, 'Warehouse run').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 
-  // Assign: what the taker pays, VAT in small text, the coupon, and no tax on a Z line.
-  await expect(receiptLine(page, 'Batteries')).toHaveAccessibleName(
-    'Batteries, £ 9.60, no one yet, incl. £ 1.60 tax (A)',
-  );
-  await expect(receiptLine(page, 'Shampoo')).toHaveAccessibleName(
-    'Shampoo, £ 6.00, no one yet, £ 6.00, coupon -£ 1.00, incl. £ 1.00 tax (A)',
-  );
-  await expect(receiptLine(page, 'Chicken')).toHaveAccessibleName(
-    'Chicken, £ 10.00, no one yet, no tax (Z)',
-  );
-
   // Ana takes only zero rated lines. Ben takes the two A lines.
   await receiptLine(page, 'Chicken').click();
   await receiptLine(page, 'Bread').click();
   await choose(page, 'Ben');
   await receiptLine(page, 'Batteries').click();
   await receiptLine(page, 'Shampoo').click();
-  await expect(page.getByText(/^(\d+) of \1 items? assigned/)).toBeVisible();
+  await expect(page.getByText('All assigned')).toBeVisible();
 
   const region = page.getByRole('region', { name: 'Each member total' });
   const ana = region.getByRole('listitem').filter({ hasText: 'Ana' });

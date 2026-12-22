@@ -3522,7 +3522,7 @@
    "x": 2820,
    "y": 1380,
    "w": 390,
-   "h": 356,
+   "h": 498,
    "title": "Part: sticky form footer",
    "page": "parts"
   },
@@ -3658,7 +3658,7 @@
    "x": 2820,
    "y": 4080,
    "w": 390,
-   "h": 356,
+   "h": 498,
    "title": "Part: sticky form footer, dark",
    "page": "parts"
   },
@@ -4745,6 +4745,22 @@
    "w": 390,
    "x": 2350,
    "y": 2640
+  },
+  "PartDropArea.dc.html": {
+   "x": 4700,
+   "y": 1380,
+   "w": 390,
+   "h": 334,
+   "title": "Part: drop area",
+   "page": "parts"
+  },
+  "PartDropAreaDark.dc.html": {
+   "x": 4700,
+   "y": 4080,
+   "w": 390,
+   "h": 334,
+   "title": "Part: drop area, dark",
+   "page": "parts"
   }
  },
  "createdOnFiles": {
@@ -4927,6 +4943,7 @@
   "spec-PartSheet",
   "spec-PartDropdown",
   "spec-PartProgress",
+  "spec-PartDropArea",
   "page-parts",
   "parts-intro",
   "parts-new",
@@ -6334,12 +6351,12 @@
   },
   "spec-PartFooter": {
    "x": 2820,
-   "y": 1776,
+   "y": 1918,
    "w": 390,
    "fill": "gray",
    "page": "parts",
    "size": "s",
-   "text": "Spacing (measured in the app)\nFooter: padding 8px 24px · gap normal\nSummary: font-size 12px · color rgb(102, 100, 110)\nComponent: none yet (classes by hand)\n3 screens still copy or restyle it (docs/design/components.md)."
+   "text": "Spacing (measured in the app)\nFooter: padding 8px 24px · gap normal\nSummary: font-size 12px · color rgb(102, 100, 110)\nComponent: SaveRow (summary and button). Two buttons: Assign items of a saved receipt and the import steps."
   },
   "spec-PartSheet": {
    "x": 3290,
@@ -6399,6 +6416,15 @@
    "page": "parts",
    "size": "s",
    "text": "Spacing (measured in the app)\nBar: height 8px · border-radius 999px (thin: 4px)\nCount: font-size 14px\nComponent: ProgressBar\nRestore (history, then photos), Settle Up and Splitwise import, reading a receipt, the camera's next photo and the reader download use this bar."
+  },
+  "spec-PartDropArea": {
+   "x": 4700,
+   "y": 1754,
+   "w": 390,
+   "fill": "gray",
+   "page": "parts",
+   "size": "s",
+   "text": "Spacing (measured in the app)\nBox: padding 36px 20px · border 2px dashed · border-radius as a card\nComponent: DropArea\nThe start of a scan on a computer. The drop itself lands anywhere on the window."
   }
  },
  "order": [
@@ -6824,6 +6850,7 @@
   "PartSheet.dc.html",
   "PartDropdown.dc.html",
   "PartProgress.dc.html",
+  "PartDropArea.dc.html",
   "PartCardDark.dc.html",
   "PartRowsDark.dc.html",
   "PartIconRowsDark.dc.html",
@@ -6842,6 +6869,7 @@
   "PartSheetDark.dc.html",
   "PartDropdownDark.dc.html",
   "PartProgressDark.dc.html",
+  "PartDropAreaDark.dc.html",
   "ExpensesWaiting.dc.html",
   "ExpensesWaitingDark.dc.html",
   "PayCopySheet.dc.html",

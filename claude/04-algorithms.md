@@ -408,7 +408,7 @@ sequenceDiagram
 | `inferTaxMode`, `inferTaxCodes`, `attachCoupon` | Reader helpers: prices with or before tax, a code that could not be read, a coupon line on its item (section 3.11). |
 | `parseTaxRate`, `taxFromRate`, `normalizeTaxRate`, `normalizeTaxCode`, `allocateByPrice` | Rates as decimal text, tax from a rate, cleaning, the line share of a group tax. |
 | `unassignedReceiptLines(inputs)` | Lines with no member. |
-| `toggleItemMember`, `setItemMembers`, `splitUnassignedAmong` | Rows for a tap, for a full member set, for "split the rest". |
+| `setItemMembers`, `splitUnassignedAmong` | Rows for a full member set, for "split the rest". |
 | `itemsAssignedBodies(expense, rows)` | Event bodies, cut at 400 rows. The caller adds the envelope. |
 | `applyItemAssignments(data, rows)` | The fold rule, for previews. |
 | `diffItemAssignments`, `assignmentSessions` | Activity log lines. |

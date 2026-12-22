@@ -32,8 +32,9 @@ export async function openTab(
   tab: 'Balances' | 'Expenses' | 'Activity' | 'Summary' | 'More',
 ): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Group' });
-  // The expense detail is a full-screen sheet too (board ExpenseDetail): Back first.
-  if ((await nav.count()) === 0 && page.url().match(/\/expenses\/[^/]+$/) !== null) {
+  // An expense and its Assign items are full-screen sheets too (boards ExpenseDetail, Scan): Back
+  // first, from Assign items over the expense.
+  if ((await nav.count()) === 0 && /\/expenses\/[^/]+(\/assign)?$/.test(page.url())) {
     await leaveSheet(page);
   }
   const link = nav.getByRole('link', { name: tab });
@@ -63,8 +64,9 @@ export async function leaveSheet(page: Page): Promise<void> {
     .or(page.getByRole('main').getByRole('link', { name: SCREEN_BACK }));
   const nav = page.getByRole('navigation', { name: 'Group' });
   await back.first().click();
-  // Edit expense goes back to the expense detail, itself a sheet (board ExpenseDetail): once more.
-  await page.waitForURL((url) => !/\/expenses\/[^/]+\/edit$/.test(url.pathname));
+  // Edit expense and Assign items go back to the expense detail, itself a sheet (board
+  // ExpenseDetail): once more.
+  await page.waitForURL((url) => !/\/expenses\/[^/]+\/(edit|assign)$/.test(url.pathname));
   if (/^\/expenses\/[^/]+$/.test(new URL(page.url()).pathname)) await back.first().click();
   await expect(nav).toBeVisible();
 }

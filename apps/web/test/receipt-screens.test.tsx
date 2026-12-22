@@ -32,16 +32,6 @@ describe('expense list', () => {
     expect(await screen.findByRole('button', { name: /^Pizza, / })).toBeVisible();
   });
 
-  it('keeps the Expenses tab lit on the assign screen, wherever it was opened from', async () => {
-    const g = await seedReceipt();
-    renderAt(`/expenses/${g.expenseId}/assign`);
-    await screen.findByRole('button', { name: /^Pizza, / });
-    const tabs = screen.getByRole('navigation', { name: en.common.group });
-    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveAccessibleName(
-      en.common.expenses,
-    );
-  });
-
   it('a receipt with every line assigned has no badge and opens the detail', async () => {
     const g = await seedReceipt({ assigned: everyone });
     renderAt('/expenses');

@@ -146,8 +146,8 @@ Route `/` · returning, several groups: one total over all of them
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningTotal.png" width="320" alt="Board LandingReturningTotal"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningTotalDark.png" width="320" alt="Board LandingReturningTotalDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/LandingReturningTotal.png" width="320" alt="Board LandingReturningTotal"></td><td><img src="app/light/mobile/landing-returning-total.webp" width="320" alt="App, landing-returning-total, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/LandingReturningTotalDark.png" width="320" alt="Board LandingReturningTotalDark"></td><td><img src="app/dark/mobile/landing-returning-total.webp" width="320" alt="App, landing-returning-total, dark"></td><td></td></tr>
 </table>
 
 ### landing-returning-total-desktop
@@ -156,8 +156,8 @@ Route `/` · returning, several groups, on a wide window
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/LandingDesktopReturningTotal.png" width="320" alt="Board LandingDesktopReturningTotal"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/LandingDesktopReturningTotalDark.png" width="320" alt="Board LandingDesktopReturningTotalDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/LandingDesktopReturningTotal.png" width="320" alt="Board LandingDesktopReturningTotal"></td><td><img src="app/light/desktop/landing-returning-total-desktop.webp" width="320" alt="App, landing-returning-total-desktop, light"></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/LandingDesktopReturningTotalDark.png" width="320" alt="Board LandingDesktopReturningTotalDark"></td><td><img src="app/dark/desktop/landing-returning-total-desktop.webp" width="320" alt="App, landing-returning-total-desktop, dark"></td><td></td></tr>
 </table>
 
 ## Balances
@@ -442,8 +442,8 @@ Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croiss
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>0.2%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>0.1%<br>accepted 10%:<br><em>Not reviewed yet: compare the pair on docs/design/README.md and say what differs.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### scan-scanned-clear

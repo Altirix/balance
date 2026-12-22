@@ -498,7 +498,7 @@
   },
   "apps/web/src/screens/receipt-assign/ReceiptAssign.tsx": {
     "no-restricted-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/web/src/screens/receipt-assign/UpLink.tsx": {

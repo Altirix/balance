@@ -10,6 +10,7 @@ import type { Submit } from '../../components/useSubmit';
 import { CategoryRow } from '../../components/CategoryRow';
 import { DetailsCard } from '../../components/form/DetailsCard';
 import { FIELD_IDS } from '../../components/form/field-ids';
+import { SaveRow } from '../../components/SaveRow';
 import { MoneyField } from '../../components/form/fields';
 import { PayersCard } from '../../components/form/PayersCard';
 import {
@@ -465,31 +466,14 @@ function SaveFooter(props: {
           {tf.payers.saveBlocked(payersReason)}
         </p>
       ) : null}
-      <div className="form-actions">
-        {problem === null ? (
-          <p id="save-summary" className="text-meta form-actions__summary">
-            {footer.text}
-          </p>
-        ) : (
-          <p id="save-summary" role="alert" className="text-meta form-actions__problem">
-            {problem}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="button button--block"
-          disabled={props.busy || payersReason !== null || footer.blocked}
-          aria-describedby={payersReason ? 'save-blocked' : 'save-summary'}
-        >
-          {props.busy
-            ? t.common.saving
-            : failed !== null
-              ? t.common.tryAgain
-              : props.editing
-                ? tf.saveChanges
-                : tf.save}
-        </button>
-      </div>
+      <SaveRow
+        summary={footer.text}
+        problem={problem}
+        busy={props.busy}
+        label={failed !== null ? t.common.tryAgain : props.editing ? tf.saveChanges : tf.save}
+        blockedBy={payersReason ? 'save-blocked' : undefined}
+        disabled={footer.blocked}
+      />
     </>
   );
 }
