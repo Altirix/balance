@@ -4,14 +4,12 @@ import {
   type ExpenseCreatedPayload,
   type ExpenseItemsAssignedPayload,
   type ItemAssignmentChange,
-  type ItemId,
   type MemberId,
   type Split,
 } from '@balance/schema';
 import { allocateBaseLines } from '../fx';
 import { itemShareOutcome, type ItemShareOutcome } from '../split/compute';
 import { itemSplitMemberIds, type ItemSplitInputs } from '../split/item';
-import { ReceiptError } from './errors';
 
 type ItemLine = ItemSplitInputs['items'][number];
 type Assignee = ItemLine['assignees'][number];
@@ -148,22 +146,6 @@ export function itemsAssignedBodies(
     });
   }
   return out;
-}
-
-/**
- * The row for one tap on the assign screen: removes the member from the line when they are on
- * it, else adds them with `weight` (default 1). Throws `RECEIPT_ITEM_UNKNOWN`.
- */
-export function toggleItemMember(
-  inputs: ItemSplitInputs,
-  itemId: ItemId,
-  memberId: MemberId,
-  weight = 1,
-): ItemAssignmentChange {
-  const line = inputs.items.find((l) => l.item_id === itemId);
-  if (line === undefined) throw new ReceiptError('RECEIPT_ITEM_UNKNOWN', `no line ${itemId}`);
-  const on = line.assignees.some((a) => a.member_id === memberId);
-  return { item_id: itemId, member_id: memberId, weight: on ? 0 : weight };
 }
 
 /**

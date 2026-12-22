@@ -2,7 +2,6 @@ import type { CategoryId, ItemId, MemberId } from '@balance/schema';
 import { MAX_ITEM_ASSIGNMENTS_PER_EVENT } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
-  ReceiptError,
   applyItemAssignments,
   assignmentSessions,
   buildReceiptExpense,
@@ -11,7 +10,6 @@ import {
   receiptAssignView,
   receiptDraftFromScan,
   splitUnassignedAmong,
-  toggleItemMember,
   unassignedReceiptLines,
   type ItemSplitInputs,
 } from '../../src/index';
@@ -109,18 +107,6 @@ describe('applyItemAssignments', () => {
 describe('row builders', () => {
   const inputs = inputsOf(openReceipt());
   const pizza = inputs.items[0]?.item_id as ItemId;
-
-  it('toggle adds then removes', () => {
-    expect(toggleItemMember(inputs, pizza, A)).toEqual({ item_id: pizza, member_id: A, weight: 1 });
-    const on = {
-      ...inputs,
-      items: inputs.items.map((l) =>
-        l.item_id === pizza ? { ...l, assignees: [{ member_id: A, weight: 1 }] } : l,
-      ),
-    };
-    expect(toggleItemMember(on, pizza, A).weight).toBe(0);
-    expect(() => toggleItemMember(inputs, uid(KIND.item, 999) as ItemId, A)).toThrow(ReceiptError);
-  });
 
   it('splitUnassignedAmong covers every open line and nothing else', () => {
     const rows = splitUnassignedAmong(inputs, [A, B, A]);

@@ -87,6 +87,16 @@ export interface ReadyRate {
 export type RateChoice =
   ReadyRate | { status: 'needs-manual' } | { status: 'manual-invalid'; code: string };
 
+/** The rate a saved expense keeps while its date and currency stay. */
+export function savedRate(data: ExpenseCreatedPayload): ReadyRate {
+  return {
+    status: 'ready',
+    rate: data.rate,
+    source: data.rate_source,
+    rateDate: data.rate_date ?? null,
+  };
+}
+
 export interface DraftRateInput {
   table: RateTable;
   /** `YYYY-MM-DD` in the group time zone. */

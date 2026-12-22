@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useParams } from '../../app/router';
-import { receiptFees, type ReceiptAssignView } from '@balance/core';
-import type { ItemFee } from '@balance/schema';
+import type { ExpenseRecord } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { NotFound } from '../NotFound';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 import { memberName } from '../../features/expenses/data';
+import { evaluateSplit, newSplitDraft } from '../../features/expenses/split';
+import { livePresets } from '../../features/presets';
 import { type GroupView, useGroupView } from '../../features/settlements/group-view';
-import { extraRows, serviceRow } from '../../features/receipt-assign/extras';
 import {
   useAssignController,
+  useReceiptItems,
   type AssignController,
   type TapProblem,
 } from '../../features/receipt-assign/controller';
@@ -19,14 +20,10 @@ import {
   readReceipt,
   statusText,
   type AssignMember,
+  type AssignScreenData,
   type ItemInputs,
-  type ReceiptStatus,
 } from '../../features/receipt-assign/model';
-import { MemberChip } from '../../components/MemberChip';
-import { LineRow } from './LineRow';
-import { LinePeek } from '../receipt-pictures/LinePeek';
-import { storedPeekTarget } from '../receipt-pictures/StoredPictures';
-import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
+import { ItemsView } from '../expenses/ItemsView';
 import { Totals } from './Totals';
 import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
@@ -84,42 +81,6 @@ function GoneScreen({
   );
 }
 
-function progressText(total: number, unassigned: number): string {
-  const s = t.receipt.assign;
-  if (unassigned === 0) return s.progress(total, total);
-  return `${s.progress(total - unassigned, total)}. ${t.expenses.common.toGo(String(unassigned))}`;
-}
-
-function AssignNotices(props: {
-  status: ReceiptStatus;
-  edited: boolean;
-  onEditedOk: () => void;
-  problem: TapProblem;
-}) {
-  const s = t.receipt.assign;
-  const text = statusText(props.status);
-  return (
-    <>
-      {text === null ? null : (
-        <Notice tone="warning" role="status" className="assign-status">
-          {text}
-        </Notice>
-      )}
-      {props.edited ? (
-        <div className="notice notice--info assign-edited" role="status">
-          <span>{s.editedNotice}</span>
-          <button type="button" className="button button--secondary" onClick={props.onEditedOk}>
-            {t.common.ok}
-          </button>
-        </div>
-      ) : null}
-      <Notice tone="error" role="alert">
-        {props.problem !== null && (props.problem === 'too_large' ? s.tooLarge : s.tapFailed)}
-      </Notice>
-    </>
-  );
-}
-
 function AssignScreen(props: {
   ctx: GroupView;
   expenseId: string;
@@ -138,31 +99,11 @@ function AssignScreen(props: {
     enabled: ready,
     windowMs: props.tapWindowMs,
   });
-
-  const [chosenId, setChosenId] = useState(ctx.memberId);
-  const [openLine, setOpenLine] = useState<string | null>(null);
-
-  // The receipt as it was when the screen opened, to tell a later edit from a tap.
-  const history = ctx.state.history[expenseId] ?? [];
-  const opened = useRef<number | null>(null);
-  const [acknowledged, setAcknowledged] = useState(0);
-  if (ready && opened.current === null) opened.current = history.length;
-  const since = Math.max(opened.current ?? history.length, acknowledged);
-  const edited = history.slice(since).some((r) => EDIT_TYPES.has(r.eventType));
-
-  const record = source.kind === 'ready' ? source.record : undefined;
-  const inputs = controller.inputs;
-  const data =
-    record === undefined || inputs === null ? null : assignScreenData(ctx.state, record, inputs);
-
-  const stored = useStoredPictures(ctx.groupId, ctx.state, inputs);
-
-  // A member who leaves the list hands the choice to the first member.
-  const chosen = data?.members.find((m) => m.id === chosenId) ?? data?.members[0];
-  if (chosen !== undefined && chosen.id !== chosenId) setChosenId(chosen.id);
-
+  const { inputs } = controller;
   if (source.kind !== 'ready') return <GoneScreen kind={source.kind} expenseId={expenseId} />;
-  if (record === undefined || inputs === null || data === null || chosen === undefined) {
+  const { record } = source;
+  const data = inputs === null ? null : assignScreenData(ctx.state, record, inputs);
+  if (inputs === null || data === null) {
     return (
       <section aria-labelledby="screen-title">
         <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
@@ -172,241 +113,223 @@ function AssignScreen(props: {
       </section>
     );
   }
-
-  const { currency } = record.data;
-  const { members, view, lines, tones } = data;
-  const nameOf = (id: string) => memberName(ctx.state, id);
-
   return (
-    <section aria-labelledby="screen-title" className="assign">
-      <PageHeader title={s.title} backTo={`/expenses/${expenseId}`} backLabel={s.back} />
-      <p className="assign__subtitle">{record.data.title}</p>
-
-      <AssignNotices
-        status={data.status}
-        edited={edited}
-        onEditedOk={() => setAcknowledged(history.length)}
-        problem={controller.problem}
-      />
-
-      <MemberStrip
-        members={members}
-        chosenId={chosen.id}
-        meId={ctx.memberId}
-        tones={tones}
-        onChoose={setChosenId}
-      />
-      <p className="assign__mode">
-        {chosen.id === ctx.memberId ? s.modeMine : s.modeFor(chosen.name)}
-      </p>
-      <p className="field__hint">{s.modeHint}</p>
-
-      <ul className="assign-lines" aria-label={t.common.receiptItems}>
-        {lines.map((line) => {
-          const peek = storedPeekTarget(stored.pictures, line.position);
-          return (
-            <LineRow
-              key={line.id}
-              line={line}
-              peek={peek === null ? null : <LinePeek target={peek} />}
-              currency={currency}
-              chosen={chosen}
-              members={members}
-              tones={tones}
-              open={openLine === line.id}
-              disabled={false}
-              onToggle={() => controller.toggle(line.id, chosen.id)}
-              onOpenChange={(open) => setOpenLine(open ? line.id : null)}
-              onWeight={(memberId, weight) => controller.setWeight(line.id, memberId, weight)}
-            />
-          );
-        })}
-      </ul>
-
-      <Extras inputs={inputs} view={view} currency={currency} nameOf={nameOf} />
-
-      <Totals
-        view={view}
-        currency={currency}
-        nameOf={nameOf}
-        tones={tones}
-        listed={new Set(members.map((m) => m.id))}
-      />
-
-      <AssignFooter
-        expenseId={expenseId}
-        controller={controller}
-        members={members}
-        everyone={data.everyone}
-        chosen={chosen}
-        mine={chosen.id === ctx.memberId}
-        lineCount={lines.length}
-        unassigned={view.unassigned.length}
-        onChosen={lines.filter((l) => l.assignees.some((a) => a.memberId === chosen.id)).length}
-      />
-    </section>
+    <ReceiptItems ctx={ctx} record={record} inputs={inputs} data={data} controller={controller} />
   );
 }
 
-/** The chosen member always sits in view, in the middle if it can. */
-function MemberStrip(props: {
-  members: readonly AssignMember[];
-  chosenId: string;
-  meId: string;
-  tones: ReadonlyMap<string, number>;
-  onChoose: (memberId: string) => void;
-}) {
-  const s = t.receipt.assign;
-  const strip = useRef<HTMLDivElement>(null);
-  const { chosenId } = props;
-  const count = props.members.length;
-  const at = props.members.findIndex((m) => m.id === chosenId);
-  useEffect(() => {
-    const row = strip.current;
-    const on = row?.children.item(at);
-    if (row == null || !(on instanceof HTMLElement)) return;
-    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  }, [at, count]);
-  return (
-    <div className="assign-sticky">
-      <div
-        ref={strip}
-        role="group"
-        aria-label={s.chooserLabel}
-        className="assign-strip"
-        data-testid="assign-strip"
-      >
-        {props.members.map((m) => (
-          <MemberChip
-            key={m.id}
-            name={m.name}
-            tone={props.tones.get(m.id) ?? 0}
-            aria-pressed={m.id === chosenId}
-            aria-label={s.chooserMember(m.name, m.id === props.meId)}
-            title={m.name}
-            onClick={() => props.onChoose(m.id)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function AssignFooter(props: {
-  expenseId: string;
+/** The receipt in the Assign items of a new expense; what changes is saved as it changes. */
+function ReceiptItems(props: {
+  ctx: GroupView;
+  record: ExpenseRecord;
+  inputs: ItemInputs;
+  data: AssignScreenData;
   controller: AssignController;
-  members: readonly AssignMember[];
-  everyone: readonly string[];
-  chosen: AssignMember;
-  mine: boolean;
-  lineCount: number;
-  unassigned: number;
-  onChosen: number;
+}) {
+  const { ctx, record, data, controller } = props;
+  const { view, tones } = data;
+  const { currency, title } = record.data;
+  const [note, setNote] = useState('');
+  const receipt = useReceiptItems(
+    {
+      groupId: ctx.groupId,
+      memberId: ctx.memberId,
+      expenseId: record.id,
+      baseCurrency: ctx.state.group?.data.base_currency ?? currency,
+    },
+    record,
+    props.inputs,
+    controller,
+  );
+  const { items } = receipt;
+  const evaluation = evaluateSplit(
+    { ...newSplitDraft([]), method: 'item', items },
+    {
+      total: null,
+      refund: false,
+      currency,
+      groupMemberIds: Object.keys(ctx.state.members),
+      openReceipt: true,
+    },
+  );
+  const splitRest = (ids: readonly string[]) =>
+    setNote(t.receipt.assign.splitDone(controller.splitRest(ids), ids.length));
+  const to = `/expenses/${record.id}`;
+  return (
+    <ItemsView
+      items={items}
+      members={data.members}
+      tones={tones}
+      meId={ctx.memberId}
+      evaluation={evaluation}
+      total={null}
+      currency={currency}
+      stored={{ groupId: ctx.groupId, state: ctx.state }}
+      presets={livePresets(ctx.state)}
+      onChange={receipt.change}
+      saved={{
+        title,
+        backTo: to,
+        notices: (
+          <AssignNotices
+            ctx={ctx}
+            expenseId={record.id}
+            status={statusText(data.status)}
+            isOwn={receipt.isOwn}
+            problem={receipt.failed ? 'edit' : controller.problem}
+          />
+        ),
+        more: (chosen) => (
+          <>
+            <Totals
+              view={view}
+              currency={currency}
+              nameOf={(id) => memberName(ctx.state, id)}
+              tones={tones}
+              listed={new Set(data.members.map((m) => m.id))}
+            />
+            <AssignTools
+              data={data}
+              chosen={chosen}
+              mine={chosen.id === ctx.memberId}
+              note={note}
+              onSplitRest={splitRest}
+              onClear={() =>
+                setNote(t.receipt.assign.clearDone(chosen.name, controller.clearMember(chosen.id)))
+              }
+            />
+          </>
+        ),
+        footer: (
+          <AssignFooter
+            unassigned={view.unassigned.length}
+            onSplitRest={() => splitRest(data.everyone)}
+          >
+            <UpLink className="button" to={to}>
+              {t.common.done}
+            </UpLink>
+          </AssignFooter>
+        ),
+      }}
+    />
+  );
+}
+
+function AssignNotices(props: {
+  ctx: GroupView;
+  expenseId: string;
+  status: string | null;
+  isOwn: (version: number) => boolean;
+  problem: TapProblem | 'edit';
 }) {
   const s = t.receipt.assign;
-  const { controller, chosen } = props;
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [note, setNote] = useState('');
-
-  const applySplit = (ids: readonly string[]) => {
-    const n = controller.splitRest(ids);
-    setNote(s.splitDone(n, ids.length));
-    setPicked(null);
-  };
-
+  // The receipt as it was when the screen opened, to tell a later edit from a tap.
+  const history = props.ctx.state.history[props.expenseId] ?? [];
+  const opened = useRef(history.length);
+  const [acknowledged, setAcknowledged] = useState(0);
+  const edited = history
+    .slice(Math.max(opened.current, acknowledged))
+    .some((r) => EDIT_TYPES.has(r.eventType) && !props.isOwn(r.record.version));
+  const problems = { failed: s.tapFailed, too_large: s.tooLarge, edit: s.editFailed };
   return (
     <>
-      <div className="button-row button-row--stack assign-tools">
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={props.unassigned === 0}
-          aria-expanded={picked !== null}
-          onClick={() => setPicked(picked === null ? new Set(props.everyone) : null)}
-        >
-          {s.splitRestChoose}
-        </button>
-        {props.unassigned === 0 ? <p className="field__hint">{s.splitRestNone}</p> : null}
-        {picked === null ? null : (
-          <SplitPicker
-            members={props.members}
-            picked={picked}
-            onChange={setPicked}
-            onApply={() => applySplit([...picked])}
-            onCancel={() => setPicked(null)}
-          />
-        )}
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={props.onChosen === 0}
-          onClick={() => {
-            const n = controller.clearMember(chosen.id);
-            setNote(s.clearDone(chosen.name, n));
-          }}
-        >
-          {props.mine ? s.clearMine : s.clearFor(chosen.name)}
-        </button>
-        <p role="status" className="field__hint">
-          {note}
-        </p>
-      </div>
-      <p className="field__hint">{s.offlineHint}</p>
-
-      <div className="assign-bar">
-        <span className="assign-bar__left" data-testid="assign-left">
-          {progressText(props.lineCount, props.unassigned)}
-        </span>
-        {props.unassigned === 0 ? null : (
+      <Notice tone="warning" role="status">
+        {props.status}
+      </Notice>
+      {edited ? (
+        <div className="notice notice--info assign-edited" role="status">
+          <span>{s.editedNotice}</span>
           <button
             type="button"
-            className="button button--secondary assign-bar__split"
-            aria-label={s.splitRest}
-            onClick={() => applySplit(props.everyone)}
+            className="button button--secondary"
+            onClick={() => setAcknowledged(history.length)}
           >
-            {t.common.splitTheRest}
+            {t.common.ok}
           </button>
-        )}
-        <UpLink className="button assign-bar__done" to={`/expenses/${props.expenseId}`}>
-          {t.common.done}
-        </UpLink>
-      </div>
+        </div>
+      ) : null}
+      <Notice tone="error" role="alert">
+        {props.problem !== null && problems[props.problem]}
+      </Notice>
     </>
   );
 }
 
-/**
- * Shared in proportion to the items, except a fee with its own rule (04 Algorithms 3.16). The rule
- * is changed on the form: an edit here would replace taps that other phones made.
- */
-function Extras(props: {
-  inputs: ItemInputs;
-  view: ReceiptAssignView;
-  currency: string;
-  nameOf: (memberId: string) => string;
+/** Splitting the rest among some members, and taking the chosen one off every item. */
+function AssignTools(props: {
+  data: AssignScreenData;
+  chosen: AssignMember;
+  mine: boolean;
+  note: string;
+  onSplitRest: (memberIds: readonly string[]) => void;
+  onClear: () => void;
 }) {
-  const { inputs, view, currency } = props;
   const s = t.receipt.assign;
-  const feeRow = (fee: ItemFee) =>
-    serviceRow(fee, s.service, t.expenses.serviceSplit, props.nameOf);
-  const fees = receiptFees(inputs);
-  const hasService = fees.length > 0;
-  const ownRule = fees.some((fee) => feeRow(fee).ownRule);
-  const rows = extraRows(inputs, currency, s, view.taxGroups, (fee) => feeRow(fee).label);
-  if (rows.length === 0) return null;
+  const { data, chosen } = props;
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const none = data.view.unassigned.length === 0;
+  const has = data.lines.some((l) => l.assignees.some((a) => a.memberId === chosen.id));
   return (
-    <Panel as="section" aria-labelledby="assign-extras-title" className="assign-extras">
-      <h2 id="assign-extras-title">{ownRule ? s.extrasHeadingFee : s.extrasHeading}</h2>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.key} className="assign-extras__row">
-            <span>{r.label}</span>
-            <span>{r.text}</span>
-          </li>
-        ))}
-      </ul>
-      {hasService ? <p className="field__hint">{s.feeHint}</p> : null}
-    </Panel>
+    <div className="button-row button-row--stack">
+      {none ? null : (
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-expanded={picked !== null}
+          onClick={() => setPicked(picked === null ? new Set(data.everyone) : null)}
+        >
+          {s.splitRestChoose}
+        </button>
+      )}
+      {picked === null || none ? null : (
+        <SplitPicker
+          members={data.members}
+          picked={picked}
+          onChange={setPicked}
+          onApply={() => {
+            props.onSplitRest([...picked]);
+            setPicked(null);
+          }}
+          onCancel={() => setPicked(null)}
+        />
+      )}
+      <button
+        type="button"
+        className="button button--secondary"
+        disabled={!has}
+        onClick={props.onClear}
+      >
+        {props.mine ? s.clearMine : s.clearFor(chosen.name)}
+      </button>
+      <p role="status" className="field__hint">
+        {props.note}
+      </p>
+    </div>
+  );
+}
+
+/** "4 items left. Not in balances yet." over Split the rest and Done (board Scan). */
+function AssignFooter(props: { unassigned: number; onSplitRest: () => void; children: ReactNode }) {
+  const { unassigned } = props;
+  return (
+    <div className="form-actions">
+      <p role="status" className="text-meta form-actions__summary">
+        {unassigned === 0 ? t.receipt.detail.allAssigned : t.receipt.assign.left(unassigned)}
+      </p>
+      <div className="button-row button-row--fill">
+        {unassigned === 0 ? null : (
+          <button
+            type="button"
+            className="button button--secondary"
+            aria-label={t.receipt.assign.splitRest}
+            onClick={props.onSplitRest}
+          >
+            {t.common.splitTheRest}
+          </button>
+        )}
+        {props.children}
+      </div>
+    </div>
   );
 }
 

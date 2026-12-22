@@ -110,12 +110,6 @@ export interface ReceiptLineView {
   coupon: number;
   taxCode: string | null;
   rate: string | null;
-  /**
-   * The price plus its tax when the tax is on top. Tax with no code has no exact part on a line:
-   * it is shared by the members' subtotals (04 section 3.11).
-   */
-  gross: number;
-  tax: number;
   position: ReceiptLinePosition | null;
   places: readonly ReceiptLinePosition[];
 }
@@ -153,8 +147,6 @@ export function receiptLines(
       coupon: line.coupon ?? 0,
       taxCode: line.tax_code ?? null,
       rate: exact ? lineTax.rate : null,
-      gross: exact ? lineTax.gross : line.price,
-      tax: exact ? lineTax.tax : 0,
       position: line.position ?? null,
       places: linePlaces(line),
     };
@@ -163,7 +155,6 @@ export function receiptLines(
 
 /** "Ana and Ben", or "Ana 2 of 3 and Ben 1 of 3": never colour alone. */
 export function whoText(line: ReceiptLineView): string {
-  if (line.assignees.length === 0) return t.receipt.assign.whoNone;
   const even = line.assignees.every((a) => a.weight === line.assignees[0]?.weight);
   const parts = line.assignees.map((a) =>
     even ? a.name : t.receipt.detail.memberWeight(a.name, a.weight, line.totalWeight),
@@ -210,16 +201,15 @@ export function receiptStatus(view: ReceiptAssignView): ReceiptStatus {
   return { kind: 'open_problem' };
 }
 
-/** None once every line is counted (the bar says all are assigned). */
+/** What stops the receipt from counting. None for items with no one yet: the footer says it. */
 export function statusText(status: ReceiptStatus): string | null {
   const s = t.receipt.assign;
   switch (status.kind) {
-    case 'open':
-      return s.open(status.unassigned);
     case 'open_subtotal':
       return s.openSubtotal;
     case 'open_problem':
       return s.openProblem;
+    case 'open':
     case 'counted':
       return null;
   }

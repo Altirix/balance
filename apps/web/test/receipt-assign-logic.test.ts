@@ -91,7 +91,6 @@ describe('words for a line and the receipt', () => {
     const lines = receiptLines(state, source.record, source.inputs);
     expect(lines.map((l) => l.label)).toEqual(['Pizza', 'Beer', 'Salad', 'Water']);
     expect(lines[1]?.quantity).toBe(3);
-    expect(whoText(lines[0] as never)).toBe(s.whoNone);
 
     const beer = lines[1];
     if (beer === undefined) throw new Error('line expected');
@@ -121,15 +120,6 @@ describe('words for a line and the receipt', () => {
     expect(open).not.toBeNull();
     const status = receiptStatus(open as never);
     expect(status).toEqual({ kind: 'open', unassigned: 2 });
-    expect(statusText(status)).toBe(
-      'Open: 2 items have no one yet. This receipt does not count in balances yet.',
-    );
-    const one = receiptStatus(
-      receiptAssignView(inputsOf({ Pizza: [[ANA, 1]], Beer: [[ANA, 1]] }).inputs, []),
-    );
-    expect(statusText(one)).toBe(
-      'Open: 1 item has no one yet. This receipt does not count in balances yet.',
-    );
     const done = receiptStatus(
       receiptAssignView(
         inputsOf({
