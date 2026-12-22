@@ -81,7 +81,10 @@ describe('expense list model', () => {
     ]);
     expect(days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
     // No month heads: the step from 4 Dec to 30 Nov is a gap like any other.
-    expect(groupDays(all, all, '2026-12-31')[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
+    expect(groupDays(all, all, '2026-12-31')[3]).toMatchObject({
+      date: '2026-11-30',
+      gapBefore: true,
+    });
   });
 
   it('puts payments between the expenses, newest first, out of the day totals', () => {
