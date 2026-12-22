@@ -13,7 +13,7 @@ import { createBrowserRouter } from './app/router';
 import { showFirstScreen } from './app/screen-move';
 import { routes } from './app/routes';
 import { startSync } from './sync/runtime';
-import { startPush } from './features/push';
+import { startPush, watchNotificationTaps } from './features/push';
 import { startTheme } from './features/theme/theme';
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -49,6 +49,7 @@ const router = createBrowserRouter(routes, { ready: screensReady });
 // The pill follows the browser's online state.
 // A group link opened while the app runs: show the join screen again.
 watchLinkToken(() => inBackground(router.navigate('/g', { replace: true })));
+watchNotificationTaps((path) => inBackground(router.navigate(path)));
 
 // index.html holds the root, empty, then the boot screen over it until the first screen is whole.
 const root = document.body.firstElementChild;

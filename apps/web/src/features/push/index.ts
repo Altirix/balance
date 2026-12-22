@@ -123,6 +123,15 @@ export function startPush(db: BalanceDb = getDb()): void {
   });
 }
 
+/** A tap on a notification while Balance is open: `go` opens its path here (public/push-sw.js). */
+export function watchNotificationTaps(go: (path: string) => void): void {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
+    if (typeof data !== 'object' || data === null || !('open' in data)) return;
+    if (typeof data.open === 'string' && data.open.startsWith('/open/')) go(data.open);
+  });
+}
+
 /** Whether a member has a device that takes reminders. */
 export async function canRemind(groupId: string, memberId: string): Promise<boolean> {
   const row = await getDb().groups.get(groupId);
