@@ -116,11 +116,12 @@ export function registerServiceWorker(): void {
     });
   };
 
-  window.addEventListener('load', () => {
+  const register = () => {
     sw.register('/sw.js', { scope: '/' })
       .then(watch)
       .catch(() => {
         // Offline support is optional. The app still works online.
       });
-  });
+  };
+  window.addEventListener('load', register, { once: true });
 }
