@@ -1,5 +1,6 @@
 import type { EngineStatus } from '../sync/engine';
 import { t } from '../i18n';
+import { useUpdateToSync } from '../state/pwa';
 import {
   requestRetry,
   useSyncEngineStatus,
@@ -46,6 +47,7 @@ function reasonFor(engine: EngineStatus | null): string | null {
 export function SyncPill() {
   const status = useSyncStatus();
   const reason = reasonFor(useSyncEngineStatus());
+  const updateToSync = useUpdateToSync();
   const label = labelFor(status);
   const hint =
     status.kind === 'error'
@@ -55,6 +57,9 @@ export function SyncPill() {
           ? t.sync.storageFullHint
           : t.sync.offlineHint
         : undefined;
+
+  // The update card says it, with the button that helps.
+  if (updateToSync) return null;
 
   return (
     <div

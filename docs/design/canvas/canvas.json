@@ -3490,7 +3490,7 @@
    "x": 940,
    "y": 1380,
    "w": 390,
-   "h": 385,
+   "h": 641,
    "title": "Part: notices and errors",
    "page": "parts"
   },
@@ -3626,7 +3626,7 @@
    "x": 940,
    "y": 4080,
    "w": 390,
-   "h": 385,
+   "h": 641,
    "title": "Part: notices and errors, dark",
    "page": "parts"
   },
@@ -6298,12 +6298,12 @@
   },
   "spec-PartNotices": {
    "x": 940,
-   "y": 1805,
+   "y": 2061,
    "w": 390,
    "fill": "gray",
    "page": "parts",
    "size": "s",
-   "text": "Spacing (measured in the app)\nNotice: padding 16px · radius 20px · font-size 15px\nComponent: Notice, FieldError\n4 screens still copy or restyle it (docs/design/components.md)."
+   "text": "Spacing (measured in the app)\nNotice: padding 16px · radius 20px · font-size 15px\nComponent: Notice, FieldError, UpdateCard\n4 screens still copy or restyle it (docs/design/components.md)."
   },
   "spec-PartEmpty": {
    "x": 1410,

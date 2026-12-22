@@ -114,7 +114,7 @@ describe('a long-open app checks for a new version (WD-8)', () => {
     shown();
     expect(update).toHaveBeenCalledTimes(1);
 
-    // Another tab tapped "Update now": the new worker controls this tab too, which runs old code.
+    // Another tab tapped "Update": the new worker controls this tab too, which runs old code.
     expect(pwaState.get().updateReady).toBe(false);
     sw.dispatchEvent(new Event('controllerchange'));
     expect(pwaState.get().updateReady).toBe(true);
