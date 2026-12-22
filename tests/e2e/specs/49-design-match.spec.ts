@@ -760,6 +760,8 @@ const REACH: Record<string, Reach> = {
     await page.getByRole('button', { name: 'Save recurring bill' }).waitFor();
     await page.getByLabel('Amount', { exact: true }).fill('1200.00');
     await page.getByLabel('Description').fill('Rent');
+    // The footer is pinned only while no field has the focus.
+    await page.getByLabel('Description').blur();
   },
   export: async (page) => {
     await moreLink(page, 'Group data');

@@ -11,6 +11,11 @@
   padding: var(--space-2) var(--space-6);
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
+  /* Its own colour down to the window's edge, so the form does not show again under it, behind
+     the tab bar. Two, because the room can be taller than the footer. */
+  box-shadow:
+    0 calc(var(--size-nav-space) / 2) var(--color-bg),
+    0 var(--size-nav-space) var(--color-bg);
 }
 
 form:has(:is(input, select, textarea):focus) .form-actions {

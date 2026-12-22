@@ -44,14 +44,6 @@
       "max": 6,
       "why": "Built to the board (PR 202). Spec 49 holds the reader's download bar at Reader 14 of 21 MB (the board shows 13); CI scores about 20.6 (13 locally). The icon rows keep the shared part's look: no dividers, sub lines in Inter, card at the page's 24px inset."
     },
-    "scan-scanned.dark": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
-    "scan-scanned.light": {
-      "max": 10,
-      "why": "Not reviewed yet: compare the pair on docs/design/README.md and say what differs."
-    },
     "scan-who-big-sheet.dark": {
       "max": 5,
       "why": "Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled."
