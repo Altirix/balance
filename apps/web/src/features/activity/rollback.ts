@@ -14,11 +14,12 @@ import {
   type RollbackPlan,
   type RollbackTarget,
   type Revision,
+  isRecord,
 } from '@balance/core';
 import { ClientEvent, MemberPeriod, newId, type EntityType } from '@balance/schema';
 import { z } from 'zod/mini';
 import { getDb, type BalanceDb } from '../../db/store';
-import { dateInZone, buildEnvelope, type EventAuthor } from '../../group/events';
+import { dateInZone, envelopeNow, type EventAuthor } from '../../group/events';
 import { appendToOutbox, refreshPendingCount } from '../../sync/outbox';
 import { queueEvents, type Who } from '../../group/queue';
 import { formatShortDate } from '../../group/format';
@@ -32,7 +33,6 @@ import {
   dataOf,
   date as shortDate,
   entityTypeFrom,
-  isData,
   entityLabel,
   fieldLabel,
   periodsText,
@@ -88,7 +88,7 @@ interface RollbackField {
 }
 
 const isMoneyLine = (x: unknown): x is { member_id: string; amount: number } =>
-  isData(x) && typeof x.member_id === 'string' && typeof x.amount === 'number';
+  isRecord(x) && typeof x.member_id === 'string' && typeof x.amount === 'number';
 
 /** Money of a shares or payers list: "Ana £10.00, Ben £10.00". */
 function moneyList(value: unknown, env: FieldEnv): string {
@@ -103,7 +103,7 @@ const METHODS: Readonly<Record<string, string>> = t.expenses.methods;
 
 /** The split method of a `split` value this version knows. */
 function methodOf(split: unknown): string | undefined {
-  const method = isData(split) ? split.method : undefined;
+  const method = isRecord(split) ? split.method : undefined;
   return typeof method === 'string' && Object.hasOwn(METHODS, method) ? method : undefined;
 }
 
@@ -120,7 +120,7 @@ const count = (words: (n: number) => string) => (value: unknown) =>
   Array.isArray(value) ? words(value.length) : none;
 const category = (value: unknown, env: FieldEnv) =>
   typeof value === 'string' ? categoryName(env.ctx, value) : none;
-const money = (pick: (env: FieldEnv) => string) => (value: unknown, env: FieldEnv) =>
+const moneyIn = (pick: (env: FieldEnv) => string) => (value: unknown, env: FieldEnv) =>
   typeof value === 'number' ? formatAmount(value, pick(env)) : none;
 
 const STATUS_WORDS = {
@@ -141,8 +141,8 @@ const ROLLBACK_FIELDS: Record<string, RollbackField> = {
       },
     ]),
   ),
-  amount: { text: money((env) => env.currency) },
-  base_amount: { text: money((env) => env.baseCurrency) },
+  amount: { text: moneyIn((env) => env.currency) },
+  base_amount: { text: moneyIn((env) => env.baseCurrency) },
   payers: { label: t.common.paidBy, text: moneyList },
   shares: { label: t.common.shares, text: moneyList },
   split: { label: t.common.split, text: splitText },
@@ -293,7 +293,7 @@ interface UndoBody {
 }
 
 const undoEvent = (author: EventAuthor, body: UndoBody): ClientEvent =>
-  ClientEvent.parse({ ...buildEnvelope(author, body.entity_id, body.base_version), ...body });
+  ClientEvent.parse({ ...envelopeNow(author, body.entity_id, body.base_version), ...body });
 
 /** A stand-in author for previews. */
 const previewAuthor = (groupId: string): EventAuthor => ({
@@ -477,7 +477,7 @@ export function prepareBatchRollback(
   };
 }
 
-/** The events of a batch undo by `author`: `batch.rolled_back`, then the restore's rollbacks. */
+/** @internal For tests: the events of a batch undo by `author`: `batch.rolled_back`, then the restore's rollbacks. */
 export function batchRollbackEvents(
   author: EventAuthor,
   prepared: PreparedBatchRollback,

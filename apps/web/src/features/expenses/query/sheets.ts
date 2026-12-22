@@ -1,7 +1,7 @@
 import { SYNTAX, specOf, type Filter, type QueryContext } from './keys';
 import type { ParsedQuery, QueryNode } from './parse';
 import { groupOf, removeSpan } from './text';
-import { addDays, shiftMonth } from '../../../group/format';
+import { shiftDay, shiftMonth } from '../../../group/format';
 import { RELATIVE_DAYS, dayToken, type DaySpan } from './values';
 
 /**
@@ -234,7 +234,7 @@ export function rangeOutside(
   month: string,
 ): { startsBefore: string | null; endsAfter: string | null } {
   const first = `${month}-01`;
-  const last = addDays(`${shiftMonth(month, 1)}-01`, -1);
+  const last = shiftDay(`${shiftMonth(month, 1)}-01`, -1);
   const { from, to } = pick;
   if (pick.mode !== 'range' || from === null || to === null || to < first || from > last) {
     return { startsBefore: null, endsAfter: null };

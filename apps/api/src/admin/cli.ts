@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { firstGroupEvents } from '@balance/core';
+import { firstGroupEvents, localDate } from '@balance/core';
 import { CreateGroupRequest, isKnownTimeZone, type ClientEvent } from '@balance/schema';
 import { z } from 'zod/mini';
 import { hashGroupToken, newGroupToken } from '../auth/token';
@@ -18,7 +18,6 @@ import { createGroupWithEvents, EventsRejectedError } from '../db/event-store';
 import { Refusal } from '../http/errors';
 import { deleteGroupByOperator, finishGroupPurge } from '../db/group-delete';
 import { readCurrentDemo, removeDemoGroup, resetDemoGroup } from '../demo/reset';
-import { localDate } from '../local-date';
 import { InstanceFullError, createInstanceGuard } from '../security/instance';
 import { QuotaExceededError } from '../security/quota';
 import { safeErrorLabel } from '../security/safe-error';
@@ -483,7 +482,7 @@ async function create(deps: CliDeps, args: string[]): Promise<number> {
         device: {
           deviceId: OPERATOR_DEVICE_ID,
           memberId: creator.entity_id,
-          date: localDate(values['time-zone'] ?? 'UTC'),
+          date: localDate(values['time-zone'] ?? 'UTC', new Date()),
         },
       },
       {

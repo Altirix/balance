@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { categoryById } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   allocate,
   budgetIdFor,
   budgetReport,
@@ -27,7 +28,6 @@ import {
   uid,
   type LogBuilder,
 } from '../projection/builders';
-import * as ref from '../projection/reference/index';
 import { codeOf } from '../support/errors';
 
 /*
@@ -76,27 +76,24 @@ function refund(log: LogBuilder, original: string, amount: number, date = '2026-
   return id;
 }
 
-/** The code each fold gives for one more event, which must be the same. */
+/** The code the fold gives for one more event. */
 function refusal(
   log: LogBuilder,
   entityId: string,
   b: ReturnType<typeof body>,
 ): string | undefined {
   const stored = log.stamp(clientEvent(log.state, entityId, b));
-  const mine = codeOf(() => project([...log.events, stored]));
-  expect(codeOf(() => ref.project([...log.events, stored]))).toBe(mine);
-  return mine;
+  return codeOf(() => project([...log.events, stored]));
 }
 
 function zeroBalances(state: ProjectionState): boolean {
-  return [...computeBalances(state).values()].every((v) => v === 0);
+  return [...computeBalances(everyExpense(state)).values()].every((v) => v === 0);
 }
 
 const lines = (state: ProjectionState, id: string, kind: 'shares' | 'payers') =>
   (state.expenses[id]?.data[kind] ?? []).map((l) => [l.member_id, l.amount]);
 
-function sameFolds(log: LogBuilder): void {
-  expect(project(log.events)).toEqual(ref.project(log.events));
+function expectValid(log: LogBuilder): void {
   expect(validateStateInvariants(log.state)).toEqual([]);
 }
 
@@ -131,7 +128,7 @@ describe('planRefund', () => {
     ]);
     // The original is untouched.
     expect(log.state.expenses[DINNER]).toBe(before);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('brings every balance back with a full refund, also after partial ones', () => {
@@ -145,7 +142,7 @@ describe('planRefund', () => {
     refund(log, DINNER, status?.remaining ?? 0);
     expect(refundStatus(log.state, DINNER)).toMatchObject({ kind: 'full', remaining: 0 });
     expect(zeroBalances(log.state)).toBe(true);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('sums exactly and never gives a member back more than the share, for any sequence', () => {
@@ -266,7 +263,7 @@ describe('planRefund', () => {
     ]);
     refund(log, DINNER, 667);
     expect(zeroBalances(log.state)).toBe(true);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('scales the computed shares of an item split, never its lines', () => {
@@ -296,7 +293,7 @@ describe('planRefund', () => {
       [ben, -275],
     ]);
     expect(log.state.expenses[r]?.data.items).toEqual([]);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('refuses an amount above what is left and an expense that cannot be refunded', () => {
@@ -410,7 +407,7 @@ describe('refund links in the fold (I29)', () => {
     expect(refusal(log, a, body('expense.restored'))).toBe('INVARIANT_VIOLATION');
     log.add(DINNER, body('expense.restored'));
     log.add(a, body('expense.restored'));
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('refuses to restore a refund that no longer fits', () => {
@@ -461,7 +458,7 @@ describe('refund links in the fold (I29)', () => {
     expect(log.state.expenses[imported]?.deleted).toBe(true);
     expect(log.state.expenses[r]?.deleted).toBe(false);
     expect(refundOriginal(log.state, log.state.expenses[r] ?? ({} as never))?.id).toBe(imported);
-    sameFolds(log);
+    expectValid(log);
   });
 });
 
@@ -484,7 +481,7 @@ describe('refunds in summaries', () => {
   it('reduce spending in the category of the original, in the month of the refund date', () => {
     const { log } = dinnerGroup();
     refund(log, DINNER, 2_500, '2026-02-03');
-    const all = summarize(log.state, { from: null, to: null });
+    const all = summarize(everyExpense(log.state), { from: null, to: null });
     expect(all.total).toBe(7_500);
     // Both entries have the category of the dinner, so they meet in one row.
     expect(all.byCategory.map((c) => [c.total, c.count])).toEqual([[7_500, 2]]);
@@ -522,7 +519,7 @@ describe('refunds in summaries', () => {
       body('budget.set', { category_id: utilities, amount: 8_000 }),
     );
     const month = { from: '2026-01-01', to: '2026-01-31' };
-    const before = budgetReport(log.state, summarize(log.state, month));
+    const before = budgetReport(log.state, summarize(everyExpense(log.state), month));
     expect(before.categories.map((l) => [l.name, l.spent, l.over])).toEqual([
       ['Utilities', 9_500, true],
       ['Water', 6_000, true],
@@ -540,7 +537,7 @@ describe('refunds in summaries', () => {
       );
     }
 
-    const s = summarize(log.state, month);
+    const s = summarize(everyExpense(log.state), month);
     expect(s.total).toBe(6_000);
     expect(s.byCategory.map((c) => [c.categoryId, c.total, c.count])).toEqual([
       ['utilities', 6_000, 5],

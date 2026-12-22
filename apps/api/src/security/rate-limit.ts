@@ -105,7 +105,7 @@ export type RateLimiter = ReturnType<typeof createRateLimiter>;
 type BucketRef = readonly [limiter: RateLimiter, key: string, cost?: number];
 
 /** All or none, synchronously (F16); the IP goes first so a refusal spends no shared bucket. */
-export function takeAll(buckets: readonly BucketRef[]): TakeResult {
+export function takeFromAll(buckets: readonly BucketRef[]): TakeResult {
   for (const [limiter, key, cost] of buckets) {
     const r = limiter.check(key, cost);
     if (!r.allowed) return r;
@@ -276,7 +276,7 @@ export function createRateLimits(options: {
 
   const both = (byGroup: RateLimiter, byIp: RateLimiter, groupKeyPrefix = '') =>
     createMiddleware<ApiEnv>(async (c, next) => {
-      const r = takeAll([
+      const r = takeFromAll([
         [byIp, ipOf(c)],
         [byGroup, `${groupKeyPrefix}${c.get('group').id}`],
       ]);
@@ -286,7 +286,7 @@ export function createRateLimits(options: {
 
   const work =
     (byIp: RateLimiter, byGroup: RateLimiter) => (c: Context, groupId: string, units: number) =>
-      takeAll([
+      takeFromAll([
         [byIp, ipOf(c), units],
         [byGroup, groupId, units],
       ]);
@@ -294,7 +294,7 @@ export function createRateLimits(options: {
   return {
     reserveGroupCreate(c: Context): { settle(outcome: CreateOutcome): void } | Response {
       const ip = ipOf(c);
-      const r = takeAll([
+      const r = takeFromAll([
         [create, ip],
         [createGlobal, GLOBAL_KEY],
       ]);
@@ -337,7 +337,7 @@ export function createRateLimits(options: {
       const slot = pinGate.enter();
       if (slot === null) return tooManyRequests(c, PIN_BUSY_RETRY_SECONDS);
       const ip = ipOf(c);
-      const r = takeAll(
+      const r = takeFromAll(
         kind === 'verify'
           ? [
               [checkIp, ip],
@@ -385,7 +385,7 @@ export function createRateLimits(options: {
     refundAccountCreate: () => accountGlobal.refund(GLOBAL_KEY),
     /** Signed-in device budgets (A4). */
     takeAccountSession: (c: Context, accountId: string) =>
-      takeAll([
+      takeFromAll([
         [sessionIp, ipOf(c)],
         [sessionAccount, accountId],
       ]),

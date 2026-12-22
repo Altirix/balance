@@ -2,6 +2,7 @@ import type { ClientEvent, StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyPending,
   computeBalances,
   planRollback,
@@ -111,14 +112,14 @@ describe('planRollback: event body and preview (F08, D05)', () => {
 
   it('gives a preview equal to the state after the event is sent', () => {
     const { log, e, v1 } = editedExpense();
-    const before = computeBalances(log.state);
+    const before = computeBalances(everyExpense(log.state));
     const eventId = uid(KIND.event, 777_001);
     const plan = planRollback(log.state, v1, { eventId });
     const stateBefore = log.state;
     const stored = log.add(e, rollbackBody('expense', v1.id), { id: eventId });
     expect(stored.conflict).toBe(false);
     expect(log.state.expenses[e]).toEqual({ ...plan.preview.after, lastSeq: stored.seq });
-    const after = computeBalances(log.state);
+    const after = computeBalances(everyExpense(log.state));
     for (const [id, delta] of plan.preview.balanceEffect) {
       expect((after.get(id) ?? 0) - (before.get(id) ?? 0)).toBe(delta);
     }
@@ -369,13 +370,13 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
   it('balances after rolling back a bad change equal the balances before it', () => {
     const { log, ana, ben, e } = editedExpense();
     const goodAt = log.events.length;
-    const good = computeBalances(log.state);
+    const good = computeBalances(everyExpense(log.state));
     const bad = log.add(e, body('expense.updated', expensePayload(99_999, ben, [[ana, 99_999]])));
     log.add(uid(KIND.entity, 9), body('settlement.created', settlementPayload(ana, ben, 5)));
     const target = undoTarget(log.state, e)!;
     expect(target.id).not.toBe(bad.id);
     send(log, planRollback(log.state, target));
-    const now = computeBalances(log.state);
+    const now = computeBalances(everyExpense(log.state));
     const prefix = project(log.events.slice(0, goodAt));
     expect(recordContent(log.state.expenses[e]!)).toEqual(recordContent(prefix.expenses[e]!));
     expect(now.get(ana)).toBe((good.get(ana) ?? 0) + 5);
@@ -400,7 +401,7 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
           reason,
         );
         if (reason !== null) return;
-        const before = computeBalances(log.state);
+        const before = computeBalances(everyExpense(log.state));
         const plan = planRollback(log.state, target);
         const stored = send(log, plan);
         const record = log.state.history[id]!.at(-1)!.record;
@@ -410,7 +411,7 @@ describe('rollback equals a fresh fold (F08-A4)', () => {
           lastSeq: stored.seq,
           lastEventId: stored.id,
         });
-        const after = computeBalances(log.state);
+        const after = computeBalances(everyExpense(log.state));
         for (const m of after.keys()) {
           expect((after.get(m) ?? 0) - (before.get(m) ?? 0)).toBe(
             plan.preview.balanceEffect.get(m) ?? 0,

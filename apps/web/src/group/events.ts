@@ -1,21 +1,21 @@
 import {
-  buildEnvelope as envelopeAt,
+  buildEnvelope,
   firstGroupEvents,
   type EventAuthor as AuthorAt,
   type ProjectionState,
+  localDate,
 } from '@balance/core';
 import { ClientEvent, isKnownTimeZone } from '@balance/schema';
-import { isoDateIn } from './format';
 
 const FALLBACK_TIME_ZONE = 'UTC';
 
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function dateInZone(timeZone: string, at: Date = new Date()): string {
   try {
-    return isoDateIn(timeZone, at);
+    return localDate(timeZone, at);
   } catch {
     // An unknown zone makes Intl throw: a screen never fails on a date.
-    return isoDateIn(FALLBACK_TIME_ZONE, at);
+    return localDate(FALLBACK_TIME_ZONE, at);
   }
 }
 
@@ -67,8 +67,8 @@ export function buildCreateGroupEvents(input: CreateGroupInput): CreateGroupEven
 export type EventAuthor = Omit<AuthorAt, 'now'> & { now?: Date };
 
 /** Core's envelope, now unless given. The caller adds the rest and checks with `ClientEvent`. */
-export function buildEnvelope(author: EventAuthor, entityId: string, baseVersion = 0) {
-  return envelopeAt({ ...author, now: author.now ?? new Date() }, entityId, baseVersion);
+export function envelopeNow(author: EventAuthor, entityId: string, baseVersion = 0) {
+  return buildEnvelope({ ...author, now: author.now ?? new Date() }, entityId, baseVersion);
 }
 
 /** One event of an entity, against the version the change started from (0 for a new one). */
@@ -92,5 +92,5 @@ export const changeOf = (
 
 /** A change as a checked client event of `author`. */
 export function eventOf(author: EventAuthor, { id, version, ...body }: EntityChange): ClientEvent {
-  return ClientEvent.parse({ ...buildEnvelope(author, id, version), ...body });
+  return ClientEvent.parse({ ...envelopeNow(author, id, version), ...body });
 }

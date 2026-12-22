@@ -2,22 +2,21 @@ import { emptyState, type ProjectionState } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import {
   asksFor,
-  filterLabel,
   hintParts,
-  memberHandles,
   noResultsText,
   parseSearch,
   paymentDocOf,
   queryChips,
   queryContextOf,
-  queryDocOf,
   queryMatcher,
   removeSpan,
   suggestFilter,
   type QueryContext,
   type QueryDoc,
-  type QueryNode,
 } from '../src/features/expenses/query';
+import { type QueryNode } from '../src/features/expenses/query/parse';
+import { filterLabel } from '../src/features/expenses/query/text';
+import { memberHandles, queryDocOf } from '../src/features/expenses/query/doc';
 import { lex } from '../src/features/expenses/query/parse';
 import { parseDateRange, parseDateValue } from '../src/features/expenses/query/values';
 import type { ExpenseRow, PaymentRow } from '../src/features/expenses/list';

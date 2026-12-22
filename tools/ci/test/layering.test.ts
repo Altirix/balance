@@ -12,7 +12,13 @@ const ALLOWED: Record<string, string[]> = {
   '@balance/receipt-reader': ['@balance/core', '@balance/schema'],
   '@balance/api': ['@balance/core', '@balance/schema'],
   '@balance/worker': ['@balance/api', '@balance/core', '@balance/schema'],
-  '@balance/web': ['@balance/core', '@balance/receipt-reader', '@balance/schema'],
+  // tools-ci: only the checks its tests run (devDependencies); `src` may not import it.
+  '@balance/web': [
+    '@balance/core',
+    '@balance/receipt-reader',
+    '@balance/schema',
+    '@balance/tools-ci',
+  ],
   '@balance/e2e': ['@balance/api', '@balance/core', '@balance/schema', '@balance/tools-ci'],
   '@balance/eval': ['@balance/api', '@balance/receipt-reader', '@balance/schema'],
   '@balance/tools-ci': [],

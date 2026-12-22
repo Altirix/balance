@@ -793,6 +793,7 @@ a.more__row--danger[aria-current='true'] {
 
 /* A long group name ends in an ellipsis there, as titles do, instead of breaking the row. */
 .app-shell:not(.app-shell--wide) .app-header .app-brand__name {
+  --typed: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -840,7 +841,51 @@ a.more__row--danger[aria-current='true'] {
   }
 }
 
-/* Banners (update, sync notices). In the page flow above the content: never fixed, so
+/* The update card: one line, with a cross for later. Orange, without the cross, while this device
+   cannot sync until it updates. */
+.update-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-soft-border);
+  border-radius: var(--radius-card);
+}
+
+.update-card--to-sync {
+  padding-right: var(--space-3);
+  background: var(--color-warning-bg);
+  border-color: transparent;
+  color: var(--color-warning);
+}
+
+.update-card__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.update-card:not(.update-card--to-sync) > .update-card__icon {
+  color: var(--color-accent-text);
+}
+
+.update-card__text {
+  flex: 1;
+  margin: 0;
+  font-weight: 500;
+}
+
+.update-card__apply {
+  min-height: 40px;
+  padding-block: 0;
+}
+
+.update-card__apply + .icon-button {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+/* Banners (sync notices, the inactive group). In the page flow above the content: never fixed, so
    they cannot cover the floating button or the bottom navigation. */
 .update-banner {
   display: flex;
@@ -1155,7 +1200,7 @@ details[open] > summary::after {
   border-top: 1px dashed var(--color-border-strong);
 }
 
-/* Member avatar (components/MemberAvatar.tsx): the initial on one of four tones. */
+/* Member avatar (components/MemberAvatar.tsx): the initial on one of seven tones. */
 .member-avatar {
   display: flex;
   flex: none;
@@ -1258,13 +1303,28 @@ details[open] > summary::after {
 }
 
 .member-avatar[data-tone='2'] {
-  background: var(--color-avatar-2-bg);
-  color: var(--color-avatar-2-text);
+  background: var(--cat-orange-bg);
+  color: var(--cat-orange-fg);
 }
 
 .member-avatar[data-tone='3'] {
-  background: var(--color-avatar-3-bg);
-  color: var(--color-avatar-3-text);
+  background: var(--cat-sky-bg);
+  color: var(--cat-sky-fg);
+}
+
+.member-avatar[data-tone='4'] {
+  background: var(--cat-pink-bg);
+  color: var(--cat-pink-fg);
+}
+
+.member-avatar[data-tone='5'] {
+  background: var(--cat-amber-bg);
+  color: var(--cat-amber-fg);
+}
+
+.member-avatar[data-tone='6'] {
+  background: var(--cat-slate-bg);
+  color: var(--cat-slate-fg);
 }
 
 /* A pill at the end of the header (boards AddExpense "Scan", CategoryDetailYours "Edit"): panel colours, an icon and a short word. */

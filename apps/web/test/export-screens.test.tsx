@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { everyExpense, computeBalances } from '@balance/core';
 import { ExportFile, StoredEvent } from '@balance/schema';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -94,7 +94,7 @@ describe('export screen', () => {
     expect(text).not.toContain(TOKEN);
     const file = ExportFile.parse(JSON.parse(text));
     expect(file.events).toHaveLength(log.events.length);
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     for (const row of file.balances) expect(balances.get(row.member_id)).toBe(row.amount);
   });
 
@@ -192,7 +192,7 @@ describe('print view', () => {
     const expenses = await screen.findByRole('region', { name: en.common.expenses });
     expect(within(expenses).getByText('Dinner with ' + ana)).toBeVisible();
     expect(within(expenses).queryByText('Rent')).toBeNull();
-    expect(screen.getByText(/Period: 2026-01-05 to 2026-01-05/)).toBeVisible();
+    expect(screen.getByText(/Period: 5 Jan 2026 to 5 Jan 2026/)).toBeVisible();
   });
 
   it('keeps hostile text as plain text', async () => {

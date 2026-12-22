@@ -1,4 +1,4 @@
-export { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH } from '@balance/schema';
+export { GROUP_TOKEN_BYTES } from '@balance/schema';
 
 export const AUTH_HEADER = 'Authorization';
 

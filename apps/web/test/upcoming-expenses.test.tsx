@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -54,6 +55,26 @@ describe('an expense dated after today', () => {
 
     expect(await screen.findByText(l.upcomingDay('Thu 24 Dec'))).toBeVisible();
     expect(screen.getByText(l.resultLine(1, '£ 48.00', 0, 1))).toBeVisible();
+  });
+
+  it('keeps a refund of it out of the total until then too', async () => {
+    const trip = newId();
+    const split = ['Ana', 'Ben'];
+    await world()
+      .expense({ id: trip, title: 'Trip', amount: 9000, paidBy: 'Ana', split, date: '2026-12-20' })
+      .expense({
+        title: 'Trip',
+        amount: -9000,
+        paidBy: 'Ana',
+        split,
+        date: '2026-12-20',
+        with: { refund_of: trip },
+      })
+      .editExpense(trip, { expense_date: '2026-12-24' })
+      .save();
+    renderAt('/expenses');
+
+    expect(await screen.findByText(l.resultLine(0, '£ 0.00', 0, 2))).toBeVisible();
   });
 
   it('is not among the recent expenses on Balances yet', async () => {

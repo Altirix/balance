@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { ProgressBar } from '../../components/ProgressBar';
 import { EXPORT_PATH } from '../../features/export/constants';
 import { t } from '../../i18n';
+import '../../styles/import.css';
 
 type RowIcon = ComponentType<{ className?: string }>;
 
@@ -54,7 +55,7 @@ export function FactsCard({
       <Rows>
         {facts.map(([Icon, label, value]) => (
           <Row key={label} Icon={Icon ?? NoIcon} label={label}>
-            {value}
+            <span className="import__value">{value}</span>
           </Row>
         ))}
       </Rows>

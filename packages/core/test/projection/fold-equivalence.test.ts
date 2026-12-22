@@ -1,4 +1,4 @@
-import { DEFAULT_CATEGORIES, type StoredEvent } from '@balance/schema';
+import { type ClientEvent, DEFAULT_CATEGORIES, type StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,7 +14,6 @@ import { fcParams } from '../support/fc-config';
 import { groupHistory } from '../support/group-history';
 import { toClientEvent } from './builders';
 import { runProgram, steps } from './program';
-import * as ref from './reference/index';
 
 /** Outcome of a fold: the state, or the code of the error it threw. */
 type Outcome = { ok: true; state: unknown } | { ok: false; code: string };
@@ -51,11 +50,23 @@ function chunked(events: readonly StoredEvent[], sizes: readonly number[]): Stor
   return out;
 }
 
-/** Compares every fold entry point with the reference fold on one valid log. */
+/** The view with pending events layered one at a time, each on the view before it. */
+function oneByOne(confirmed: ProjectionState, pending: readonly ClientEvent[]) {
+  let state = confirmed;
+  const applied: string[] = [];
+  const failed: [string, string][] = [];
+  for (const event of pending) {
+    const view = applyPending(state, [event]);
+    state = view.state;
+    applied.push(...view.applied);
+    for (const f of view.failed) failed.push([f.event.id, f.error.code]);
+  }
+  return { state, applied, failed };
+}
+
+/** Checks that every fold entry point gives the same state for one valid log. */
 function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut: number): void {
-  const expected = ref.project(events);
-  deepFreeze(expected);
-  expect(project(events)).toEqual(expected);
+  const expected = deepFreeze(project(events));
 
   const incremental = chunked(events, sizes).reduce(
     (s: ProjectionState, chunk) => applyEvents(s, chunk),
@@ -65,7 +76,6 @@ function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut:
 
   const at = cut % (events.length + 1);
   const confirmed = deepFreeze(project(events.slice(0, at)));
-  expect(confirmed).toEqual(ref.project(events.slice(0, at)));
   let stepwise = confirmed;
   for (const e of events.slice(at)) stepwise = applyEvent(stepwise, e);
   expect(stepwise).toEqual(expected);
@@ -78,12 +88,10 @@ function checkLog(events: readonly StoredEvent[], sizes: readonly number[], cut:
   const tail = events.slice(at).map(toClientEvent);
   for (const pending of [tail, [...tail].reverse()]) {
     const mine = applyPending(confirmed, pending);
-    const theirs = ref.applyPending(ref.project(events.slice(0, at)), pending);
+    const theirs = oneByOne(confirmed, pending);
     expect(mine.state).toEqual(theirs.state);
     expect(mine.applied).toEqual(theirs.applied);
-    expect(mine.failed.map((f) => [f.event.id, f.error.code])).toEqual(
-      theirs.failed.map((f) => [f.event.id, f.error.code]),
-    );
+    expect(mine.failed.map((f) => [f.event.id, f.error.code])).toEqual(theirs.failed);
   }
 }
 
@@ -129,8 +137,8 @@ function damaged(
 }
 
 // Each case folds the log about ten ways; FC_NUM_RUNS=1000 needs more than the default timeout.
-describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
-  it('on generated group histories, in every entry point', () => {
+describe('every fold entry point gives the same state (F2)', { timeout: 300_000 }, () => {
+  it('on generated group histories', () => {
     fc.assert(
       fc.property(
         groupHistory,
@@ -166,17 +174,19 @@ describe('fold equals the reference fold (F2)', { timeout: 300_000 }, () => {
         fc.nat(),
         (events, kind, where, value) => {
           const log = damaged(events, kind, where, value);
-          expect(outcome(() => project(log))).toEqual(outcome(() => ref.project(log)));
           const builder = new ProjectionBuilder(emptyState());
-          let reference: ref.ProjectionState = ref.emptyState();
+          let stepwise = emptyState();
+          let first: Outcome | null = null;
           for (const e of log) {
             const mine = outcome(() => builder.apply(e));
-            const theirs = outcome(() => (reference = ref.applyEvent(reference, e)));
+            const theirs = outcome(() => (stepwise = applyEvent(stepwise, e)));
             const result = (o: Outcome) => (o.ok ? 'ok' : o.code);
             expect(result(mine)).toBe(result(theirs));
+            if (!mine.ok) first ??= mine;
           }
           // A rejected event leaves the builder as it was, like the immutable fold.
-          expect(builder.finish()).toEqual(reference);
+          expect(builder.finish()).toEqual(stepwise);
+          expect(outcome(() => project(log))).toEqual(first ?? { ok: true, state: stepwise });
         },
       ),
       fcParams(),

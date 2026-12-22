@@ -39,7 +39,7 @@ function chipOf(filters: readonly Filter[], ctx: QueryContext): string | null {
   return specOf(first.key).chip(filters.filter(isKeyFilter), ctx);
 }
 
-/** What the chip of one filter says. */
+/** @internal For tests: what the chip of one filter says. */
 export function filterLabel(filter: Filter, ctx: QueryContext): string {
   return chipOf([filter], ctx) ?? '';
 }

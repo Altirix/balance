@@ -145,7 +145,7 @@
           "name": "Your transfers"
         },
         {
-          "text": "/^You pay · \\d+ transfers?$/"
+          "text": "You pay"
         },
         {
           "role": "navigation",
@@ -2202,7 +2202,7 @@
           "name": "I am not listed. Add me to the group"
         },
         {
-          "text": "Only this device stores your choice. You can change it in Settings."
+          "text": "Only this device stores your choice. You can change it in Members."
         }
       ]
     },

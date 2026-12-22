@@ -108,7 +108,7 @@ const p = t.search.empty.phrase;
 const rest = (text: string): Part => ({ slot: 'rest', text });
 
 /** A table row, typed by the value it reads. */
-const key = <V>(spec: KeySpec<V>) => spec;
+const keySpec = <V>(spec: KeySpec<V>) => spec;
 
 /** A chip or phrase that only one value makes. */
 function one<V, R>(make: (value: V, ctx: QueryContext) => R) {
@@ -233,7 +233,7 @@ const TABLE = {
   owes: person('owes', 'owes:'),
   owed: person('owed', 'owed:'),
   by: person('by', 'by:'),
-  in: key({
+  in: keySpec({
     syntax: ['in:'],
     problem: 'category',
     read: (raw, ctx) => {
@@ -253,7 +253,7 @@ const TABLE = {
   date: dated('date', parseDateRange, (day, span) => day >= span.from && day <= span.to),
   after: dated('after', parseDateValue, (day, span) => day > span.to),
   before: dated('before', parseDateValue, (day, span) => day < span.from),
-  amount: key({
+  amount: keySpec({
     syntax: ['amount:', '>=', '<=', '>', '<'],
     problem: 'amount',
     read: (raw, _, op) => {
@@ -271,7 +271,7 @@ const TABLE = {
     { receipt: c.hasReceipt, note: c.hasNote },
     { receipt: rest(p.hasReceipt), note: rest(p.hasNote) },
   ),
-  item: key({
+  item: keySpec({
     syntax: ['item:'],
     problem: 'choice',
     read: (raw) => ({ word: foldText(raw) }),
@@ -284,7 +284,7 @@ const TABLE = {
     shares: rest(p.split.shares),
     exact: rest(p.split.exact),
   }),
-  cur: key({
+  cur: keySpec({
     syntax: ['cur:'],
     problem: 'currency',
     read: (raw) => (/^[a-z]{3}$/i.test(raw) ? { word: raw.toUpperCase() } : null),

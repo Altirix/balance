@@ -18,7 +18,7 @@ function Here() {
   const { pathname, search, state } = useLocation();
   return (
     <p data-testid="here">
-      {pathname + search} {useNavigationType()} {JSON.stringify(state)}
+      {pathname + search} {useNavigationType()} {state === null ? '-' : JSON.stringify(state)}
     </p>
   );
 }
@@ -65,7 +65,7 @@ describe('router', () => {
     render(<RouterProvider router={router} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('link', { name: 'to list' }));
-    expect(screen.getByTestId('here')).toHaveTextContent('/list?q=1 PUSH null');
+    expect(screen.getByTestId('here')).toHaveTextContent('/list?q=1 PUSH -');
     expect(screen.getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');
     await user.click(screen.getByRole('link', { name: 'first' }));
     expect(screen.getByText('item a b')).toBeVisible();

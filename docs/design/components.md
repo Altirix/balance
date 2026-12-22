@@ -600,7 +600,7 @@ Canvas board: **ScanItemsFlags** (page "Shared parts"). Classes: `.flag-pills`, 
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
+A member's initial on one of seven tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.member-stack`, `.cat-tile`.
 
@@ -872,9 +872,9 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.c
 
 <a id="part-notices"></a>
 
-A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short "done" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. Looks for a place of their own: bar (Notice look="bar", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).
+A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short "done" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. A new version is an UpdateCard: one line with Update and a cross for later; orange, without the cross and in place of the sync pill, while this device cannot sync until it updates. Looks for a place of their own: bar (Notice look="bar", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).
 
-Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast-region`, `.toast`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.sync-pill-wrap`.
+Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast-region`, `.toast`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.update-card`, `.sync-pill-wrap`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/notices.light.webp" width="300" alt="Notices and errors, light"></td><td><img src="parts/notices.dark.webp" width="300" alt="Notices and errors, dark"></td></tr></table>
@@ -913,6 +913,14 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 | --- | --- | --- |
 | `message` | `string \| null` |  |
 | `onDone` | `() => void` |  |
+
+### `UpdateCard`
+
+[components/UpdateBanner.tsx](../../apps/web/src/components/UpdateBanner.tsx). Not used by any screen yet.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `toSync` | `boolean` |  |
 
 ## Empty state
 
@@ -1377,7 +1385,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 7 files: components, screens/members, screens/pay, screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 6 files: components, screens/members, screens/receipt-assign (2), screens/scan (2).
 
 ## Whole-row link
 

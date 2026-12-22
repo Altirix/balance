@@ -1,11 +1,17 @@
 import type { EventBody } from '@balance/schema';
-import { applyEvent, computeBalances, emptyState, type ProjectionState } from '../../src/index';
+import {
+  everyExpense,
+  applyEvent,
+  computeBalances,
+  emptyState,
+  type ProjectionState,
+} from '../../src/index';
 import { GROUP_ID, KIND } from '../projection/builders';
 import { BASE_CURRENCY, eventOf, type HistoryBuilder } from '../support/group-history';
 
 /** Balances of a state as `[id, balance]` pairs, in member ID order. Easy to compare and print. */
 export function balanceEntries(state: ProjectionState): [string, number][] {
-  return [...computeBalances(state)];
+  return [...computeBalances(everyExpense(state))];
 }
 
 /** Byte-exact text of the balances, for determinism checks. */

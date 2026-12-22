@@ -35,17 +35,27 @@ export function Hero(props: {
   refunded: Refunded | null;
   /** A deleted expense (board DeletedItem): the title struck through, the amount muted. */
   deleted?: boolean;
+  /** This device's member: their share shows under the amount. */
+  me?: string | null;
   both: (n: number, baseN: number) => string;
   foreign: boolean;
 }) {
-  const { record, refunded, both, foreign, deleted = false } = props;
+  const { record, refunded, both, foreign, deleted = false, me } = props;
   const { data } = record;
+  const share = data.shares.find((line) => line.member_id === me);
   return (
     <>
       <AmountHero
         label={data.title}
         labelKind={{ title: deleted ? 'deleted-title' : 'screen-title' }}
         tone={deleted ? 'deleted' : undefined}
+        sub={
+          share === undefined ? undefined : (
+            <>
+              {t.expenses.detail.yourShare} <strong>{both(share.amount, share.base_amount)}</strong>
+            </>
+          )
+        }
       >
         <Money
           text={

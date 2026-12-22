@@ -6,7 +6,7 @@ import { addPhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
 import { partsOf } from './combine';
 import type { KeepChoices, ScanHandOff } from './hand-off';
-import { cutStrip, joinStrips } from './canvas';
+import { cutImage, joinStrips } from './canvas';
 import { keptCount, planKeptPictures, storedPosition, type KeepPlan } from './keep-pictures';
 import type { ReviewState } from './review';
 
@@ -32,7 +32,7 @@ interface KeptStrip {
 }
 
 export interface SavePictureDeps {
-  cut?: typeof cutStrip;
+  cut?: typeof cutImage;
   join?: typeof joinStrips;
   prepare?: (file: Blob) => Promise<PreparedImage>;
 }
@@ -128,7 +128,7 @@ async function preparedStrips(
       const [only] = parts;
       const made =
         parts.length === 1 && only !== undefined
-          ? await (deps.cut ?? cutStrip)(only.image, only.cut)
+          ? await (deps.cut ?? cutImage)(only.image, only.cut)
           : await (deps.join ?? joinStrips)(
               parts.map(({ cut, image }) => ({
                 image,

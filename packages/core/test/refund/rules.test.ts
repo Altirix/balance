@@ -96,16 +96,6 @@ describe('liveRefunds', () => {
     const dangling = { ...state, refunds: { dinner: ['r1', 'ghost'] } } as ProjectionState;
     expect(liveRefunds(dangling, 'dinner').map((r) => r.id)).toEqual(['r1']);
   });
-
-  it('puts the next record in place of its stored one, or adds it when it is new', () => {
-    const state = stateOf(expense('dinner'), refund('r1', 'dinner', 1_000));
-    const changed = refund('r1', 'dinner', 2_000);
-    expect(liveRefunds(state, 'dinner', changed)).toEqual([changed]);
-    const added = refund('r2', 'dinner', 500);
-    expect(liveRefunds(state, 'dinner', added).map((r) => r.id)).toEqual(['r1', 'r2']);
-    const gone = refund('r1', 'dinner', 1_000, { deleted: true });
-    expect(liveRefunds(state, 'dinner', gone)).toEqual([]);
-  });
 });
 
 describe('refundLinkViolations for a refund', () => {

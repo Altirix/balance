@@ -192,15 +192,11 @@
   /* Tracks of bars and of the period control. */
   --color-track: #f0eee9;
 
-  /* Member avatars: four tones, given out in join order (boards Join, More, Activity). */
+  /* Member avatars, in join order: these two, then category colours (components.css). */
   --color-avatar-0-bg: #ece7f6;
   --color-avatar-0-text: #5d4c91;
   --color-avatar-1-bg: #e7f1ea;
   --color-avatar-1-text: #2e7a4d;
-  --color-avatar-2-bg: #f0eee9;
-  --color-avatar-2-text: #4a4852;
-  --color-avatar-3-bg: #f5f3f9;
-  --color-avatar-3-text: #55467f;
 
   /* Spacing: a 4px grid (board Tokens), plus 2 for hairline gaps. */
   --space-0-5: 2px;
@@ -435,8 +431,4 @@
   --color-avatar-0-text: #d3c9f1;
   --color-avatar-1-bg: #1c2a22;
   --color-avatar-1-text: #6fc795;
-  --color-avatar-2-bg: #27252d;
-  --color-avatar-2-text: #c4c2cb;
-  --color-avatar-3-bg: #221f2b;
-  --color-avatar-3-text: #d3c9f1;
 }

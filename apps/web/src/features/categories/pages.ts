@@ -3,6 +3,7 @@ import {
   resolveCategory,
   summarize,
   type BudgetLine,
+  type CountedState,
   type ProjectionState,
   type Summary,
 } from '@balance/core';
@@ -50,7 +51,7 @@ export function budgetTargetOf(
   return storedBudget(who, categoryId, record);
 }
 
-export function monthBudgets(state: State, today: string): MonthBudgets {
+export function monthBudgets(state: CountedState, today: string): MonthBudgets {
   const month = summarize(state, rangeFor('thisMonth', today));
   const report = budgetReport(state, month);
   return {

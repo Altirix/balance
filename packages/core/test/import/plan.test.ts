@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { categoryById, ClientEvent } from '@balance/schema';
 import {
+  everyExpense,
   computeBalances,
   mappedTwice,
   parseSplitwiseCsv,
@@ -33,14 +34,14 @@ function importAndCheck(file: SplitwiseFile, plan: ImportPlan, base = 'GBP') {
   log.push(plan.events);
   const state = log.state;
   const ids = columnIds(plan);
-  const byCurrency = balancesByCurrency(state);
+  const byCurrency = balancesByCurrency(everyExpense(state));
   for (const total of file.totals) {
     const got = byCurrency.get(total.currency);
     total.balances.forEach((value, i) => {
       expect(got?.get(ids[i] as string) ?? 0).toBe(value);
     });
   }
-  const base_ = computeBalances(state);
+  const base_ = computeBalances(everyExpense(state));
   expect([...base_.values()].reduce((a, b) => a + b, 0)).toBe(0);
   for (const b of plan.baseBalances ?? []) expect(base_.get(b.memberId)).toBe(b.amount);
   expect(state.batches[plan.batchId]?.entities).toHaveLength(plan.counts.events - 1);
@@ -249,7 +250,7 @@ describe('member mapping', () => {
     expect(plan.counts).toMatchObject({ membersCreated: 2, membersMapped: 1 });
     expect(plan.members[1]).toMatchObject({ action: 'map', memberId: ben.id, name: ' ben ' });
     log.push(plan.events);
-    expect(balancesByCurrency(log.state).get('GBP')?.get(ben.id)).toBe(1000);
+    expect(balancesByCurrency(everyExpense(log.state)).get('GBP')?.get(ben.id)).toBe(1000);
   });
 
   it('blocks unknown members, double mapping, bad names, and a wrong mapping length', () => {

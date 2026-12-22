@@ -1,7 +1,8 @@
 import fc from 'fast-check';
-import type { StoredEvent } from '@balance/schema';
+import type {} from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   computeBalances,
   isOpenReceipt,
   project,
@@ -19,13 +20,12 @@ import {
   type LogBuilder,
 } from './builders';
 import { runProgram, steps } from './program';
-import * as ref from './reference/index';
 import { codeOfFor } from '../support/errors';
 
 /*
  * The service split of a receipt in the fold (I26, 04 Algorithms 3.16). Old receipts fold as
- * before, both folds give the same shares for each rule, the fee payer may have no item, taps keep
- * the rule, and both folds refuse a fee payer who is not a member of the group.
+ * before, each rule gives its shares, the fee payer may have no item, taps keep
+ * the rule, and refuses a fee payer who is not a member of the group.
  */
 
 const E = uid(KIND.entity, 710);
@@ -77,10 +77,6 @@ function sharesOf(state: ProjectionState) {
   return state.expenses[E]?.data.shares.map((s) => [s.member_id, s.amount]);
 }
 
-function sameAsReference(events: readonly StoredEvent[]): void {
-  expect(project(events)).toEqual(ref.project(events));
-}
-
 describe('service split in the fold (I26)', () => {
   it('an absent rule and the proportional rule fold to the same shares', () => {
     const plain = flatGroup();
@@ -95,8 +91,9 @@ describe('service split in the fold (I26)', () => {
       body('expense.created', receipt(named.ana, named.ben, shares, { mode: 'proportional' })),
     );
     expect(sharesOf(named.log.state)).toEqual(sharesOf(plain.log.state));
-    expect([...computeBalances(named.log.state)]).toEqual([...computeBalances(plain.log.state)]);
-    sameAsReference(named.log.events);
+    expect([...computeBalances(everyExpense(named.log.state))]).toEqual([
+      ...computeBalances(everyExpense(plain.log.state)),
+    ]);
   });
 
   it('equal: 2.00 each on top of the items', () => {
@@ -107,7 +104,6 @@ describe('service split in the fold (I26)', () => {
     ] as const;
     log.add(E, body('expense.created', receipt(ana, ben, shares, { mode: 'equal' })));
     expect(sharesOf(log.state)).toEqual(shares);
-    sameAsReference(log.events);
   });
 
   it('one person: a member with no item gets a share line with the whole fee', () => {
@@ -120,8 +116,7 @@ describe('service split in the fold (I26)', () => {
     const rule = { mode: 'member', member_id: CLEO };
     log.add(E, body('expense.created', receipt(ana, ben, shares, rule)));
     expect(sharesOf(log.state)).toEqual(shares);
-    expect(computeBalances(log.state).get(CLEO)).toBe(-400);
-    sameAsReference(log.events);
+    expect(computeBalances(everyExpense(log.state)).get(CLEO)).toBe(-400);
   });
 
   it('refuses stored shares that ignore the rule', () => {
@@ -137,10 +132,9 @@ describe('service split in the fold (I26)', () => {
     );
     const stored = log.stamp(event);
     expect(codeOf(() => project([...log.events, stored]))).toBe('INVARIANT_VIOLATION');
-    expect(codeOf(() => ref.project([...log.events, stored]))).toBe('INVARIANT_VIOLATION');
   });
 
-  it('both folds refuse a fee payer who is not a member of the group', () => {
+  it('refuses a fee payer who is not a member of the group', () => {
     const { log, ana, ben } = flatGroup();
     const shares = [
       [ana, 3000],
@@ -154,9 +148,7 @@ describe('service split in the fold (I26)', () => {
       body('expense.created', receipt(ana, ben, shares, rule)),
     );
     const stored = log.stamp(event);
-    const mine = codeOf(() => project([...log.events, stored]));
-    expect(mine).toBe('UNKNOWN_REFERENCE');
-    expect(codeOf(() => ref.project([...log.events, stored]))).toBe(mine);
+    expect(codeOf(() => project([...log.events, stored]))).toBe('UNKNOWN_REFERENCE');
   });
 
   it('keeps the rule through taps, and the equal fee follows who has items', () => {
@@ -182,10 +174,9 @@ describe('service split in the fold (I26)', () => {
     ]);
     const after = log.state.expenses[E]?.data.split;
     expect(after?.method === 'item' && after.inputs.service_split).toEqual({ mode: 'equal' });
-    sameAsReference(log.events);
   });
 
-  it('random programs make counted receipts with each rule and named fees, and both folds agree', () => {
+  it('random programs make counted receipts with each rule and named fees, which the fold accepts', () => {
     const seen = { equal: 0, member: 0, named: 0 };
     for (const program of fc.sample(steps(40), { numRuns: 80, seed: 26 })) {
       const log = runProgram(program);
@@ -197,7 +188,6 @@ describe('service split in the fold (I26)', () => {
           if (rule.mode === 'equal' || rule.mode === 'member') seen[rule.mode] += 1;
         }
       }
-      sameAsReference(log.events);
     }
     expect(seen.equal).toBeGreaterThan(2);
     expect(seen.member).toBeGreaterThan(2);

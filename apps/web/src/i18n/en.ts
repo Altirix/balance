@@ -257,8 +257,9 @@ const eager = {
     },
   },
   update: {
-    ready: 'A new version is ready.',
-    apply: 'Update now',
+    ready: 'New version',
+    toSync: 'Update to sync',
+    apply: 'Update',
     later: 'Later',
   },
   screens: {

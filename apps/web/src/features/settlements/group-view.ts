@@ -1,8 +1,8 @@
-import { countedState, type ProjectionState } from '@balance/core';
+import { countedState, type CountedState, type ProjectionState } from '@balance/core';
 import { useLiveQuery } from '../../db/live';
 import { getDb, type GroupRow } from '../../db/store';
 import { todayOf } from '../../group/events';
-import { buildGroupLink, shareGroupLink, type ShareResult } from '../../group/link';
+import { buildGroupLink } from '../../group/link';
 import { memberTones } from '../../group/local';
 import { useGroupSession } from '../../group/session';
 import { photoRowsOf, releaseDrafts, type PhotoRow } from '../attachments/photos';
@@ -17,7 +17,7 @@ export interface GroupView extends Who {
   who: Who;
   state: ProjectionState;
   /** `state` without expenses dated after today: what every balance and total is worked out from. */
-  counted: ProjectionState;
+  counted: CountedState;
   /** Group base currency. */
   currency: string;
   timeZone: string;
@@ -30,7 +30,7 @@ export interface GroupView extends Who {
 
 // A state is replaced, never changed: its tones and each member's view are built once.
 const tonesKept = new WeakMap<ProjectionState, ReadonlyMap<string, number>>();
-const countedKept = new WeakMap<ProjectionState, { today: string; counted: ProjectionState }>();
+const countedKept = new WeakMap<ProjectionState, { today: string; counted: CountedState }>();
 const viewsKept = new WeakMap<ProjectionState, Map<string, BalanceView>>();
 
 function tonesOf(state: ProjectionState): ReadonlyMap<string, number> {
@@ -39,7 +39,7 @@ function tonesOf(state: ProjectionState): ReadonlyMap<string, number> {
   return tones;
 }
 
-function countedOf(state: ProjectionState, today: string): ProjectionState {
+function countedOf(state: ProjectionState, today: string): CountedState {
   const kept = countedKept.get(state);
   if (kept?.today === today) return kept.counted;
   const counted = countedState(state, today);
@@ -47,7 +47,7 @@ function countedOf(state: ProjectionState, today: string): ProjectionState {
   return counted;
 }
 
-function viewOf(state: ProjectionState, memberId: string): BalanceView {
+function viewOf(state: CountedState, memberId: string): BalanceView {
   const views = viewsKept.get(state) ?? new Map<string, BalanceView>();
   viewsKept.set(state, views);
   const view = views.get(memberId) ?? buildBalanceView(state, memberId);
@@ -83,11 +83,6 @@ export function useGroupView(): GroupView | null {
 /** The link that lets someone into the group, as the invite card shows and copies it. */
 export const inviteLinkOf = (group: Pick<GroupRow, 'group_id' | 'token'>): string =>
   buildGroupLink(group.group_id, group.token);
-
-/** Shares the group link with the share sheet, or copies it. */
-export function shareGroup(group: GroupRow, message: string): Promise<ShareResult> {
-  return shareGroupLink(group.group_id, group.token, group.name, message);
-}
 
 /** The photos picked for a new payment, live: drafts on this device until it is saved. */
 export function usePaymentPhotos(paymentId: string): PhotoRow[] {

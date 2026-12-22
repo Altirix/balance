@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerServiceWorker, watchDatabaseVersion } from '../src/app/pwa';
 import { BalanceDb, DB_VERSION } from '../src/db/store';
 import { dismissUpdate, pwaState } from '../src/state/pwa';
+import { createStore } from '../src/state/store';
+import { activeEngine } from '../src/state/sync-status';
+import type { EngineStatus, SyncEngine } from '../src/sync/engine';
 
 let opened: BalanceDb[] = [];
 
@@ -10,6 +13,7 @@ afterEach(() => {
   opened.forEach((db) => db.close());
   opened = [];
   dismissUpdate();
+  activeEngine.set(null);
   sessionStorage.clear();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -71,25 +75,35 @@ describe('a newer build upgrades the database in another tab (WD-7)', () => {
   });
 });
 
+/** Starts the app with its service worker registered, as a production build does. */
+async function startApp() {
+  vi.stubEnv('PROD', true);
+  const update = vi.fn(() => Promise.resolve());
+  const reg = Object.assign(new EventTarget(), {
+    waiting: null as object | null,
+    installing: null,
+    update,
+  });
+  const sw = Object.assign(new EventTarget(), {
+    controller: {},
+    register: vi.fn(() => Promise.resolve(reg)),
+  });
+  vi.stubGlobal(
+    'navigator',
+    Object.assign(Object.create(navigator) as Navigator, { serviceWorker: sw }),
+  );
+  registerServiceWorker();
+  window.dispatchEvent(new Event('load'));
+  await vi.waitFor(() => expect(sw.register).toHaveBeenCalled());
+  await Promise.resolve();
+  return { reg, sw, update };
+}
+
 describe('a long-open app checks for a new version (WD-8)', () => {
   it('asks the worker registration again when shown, at most hourly', async () => {
-    vi.stubEnv('PROD', true);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    const update = vi.fn(() => Promise.resolve());
-    const reg = Object.assign(new EventTarget(), { waiting: null, installing: null, update });
-    const sw = Object.assign(new EventTarget(), {
-      controller: {},
-      register: vi.fn(() => Promise.resolve(reg)),
-    });
-    vi.stubGlobal(
-      'navigator',
-      Object.assign(Object.create(navigator) as Navigator, { serviceWorker: sw }),
-    );
-    registerServiceWorker();
-    window.dispatchEvent(new Event('load'));
-    await vi.waitFor(() => expect(sw.register).toHaveBeenCalled());
-    await Promise.resolve();
+    const { sw, update } = await startApp();
     const shown = () => document.dispatchEvent(new Event('visibilitychange'));
 
     shown();
@@ -100,9 +114,28 @@ describe('a long-open app checks for a new version (WD-8)', () => {
     shown();
     expect(update).toHaveBeenCalledTimes(1);
 
-    // Another tab tapped "Update now": the new worker controls this tab too, which runs old code.
+    // Another tab tapped "Update": the new worker controls this tab too, which runs old code.
     expect(pwaState.get().updateReady).toBe(false);
     sw.dispatchEvent(new Event('controllerchange'));
+    expect(pwaState.get().updateReady).toBe(true);
+  });
+
+  it('asks at once when it cannot read what the server sent, once until it can', async () => {
+    const { reg, update } = await startApp();
+    const status = createStore<Pick<EngineStatus, 'problem'>>({ problem: null });
+    activeEngine.set({ status } as unknown as SyncEngine);
+
+    status.set({ problem: 'network' });
+    expect(update).not.toHaveBeenCalled();
+    status.set({ problem: 'response' });
+    status.set({ problem: 'response' });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(pwaState.get().updateReady).toBe(false);
+
+    // The version that was found waits, and the member chose "Later": it is offered again.
+    reg.waiting = {};
+    status.set({ problem: null });
+    status.set({ problem: 'response' });
     expect(pwaState.get().updateReady).toBe(true);
   });
 });

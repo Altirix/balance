@@ -4,11 +4,11 @@ import {
   rollbackBlockReason,
   type ProjectionState,
   type RollbackTarget,
+  isRecord,
 } from '@balance/core';
 import { type ClientEvent, type EntityType, type StoredEvent } from '@balance/schema';
 import type { BalanceDb, ConflictRow } from '../db/store';
 import { getDeviceId } from '../db/identity';
-import { isRecord } from '../db/record';
 import { fieldRows, type ChangeRow } from '../features/activity/rollback';
 import { changeOf, dateInZone, eventOf } from '../group/events';
 import { loadOutbox, loadState } from '../group/local';

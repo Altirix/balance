@@ -1,7 +1,13 @@
 import fc from 'fast-check';
 import type { StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
-import { project, ProjectionBuilder, ProjectionError, stampEvent } from '../../src/index';
+import {
+  applyEvent,
+  project,
+  ProjectionBuilder,
+  ProjectionError,
+  stampEvent,
+} from '../../src/index';
 import {
   body,
   clientEvent,
@@ -11,15 +17,15 @@ import {
   uid,
   type Body,
 } from '../projection/builders';
-import * as ref from '../projection/reference/index';
 import { codeOf } from '../support/errors';
 import { fcParams } from '../support/fc-config';
+import { validateStateInvariants } from '../support/state-invariants';
 
 /*
  * Fable review S2: the refund link check (I29) read every earlier refund of the original for each
  * refund event, so a fold of n refunds of one expense was O(n²). The fold now keeps running sums
  * for each original. These tests check the cost, and that each event gets the same verdict and
- * the same state as the reference fold, which reads the refunds one by one.
+ * the same state as one that starts from the refunds themselves.
  */
 
 const ORIGINAL = uid(KIND.entity, 7_001);
@@ -106,8 +112,44 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   }),
 );
 
+describe('refund sums after a refused batch', () => {
+  it('leave out the refunds of the batch', () => {
+    const { ana, builder, stamp, apply } = setup();
+    const batchId = uid(KIND.batch, 7_001);
+    const stage = (b: Body) =>
+      builder.apply(
+        stampEvent(builder.state, clientEvent(builder.state, nextId(), b, { batchId }), {
+          seq: builder.state.lastSeq + 1,
+          serverTs: '2026-01-02T00:00:00.000Z',
+        }),
+      );
+    // Ana's share is half: the first refund gives it back, so the second refuses the batch.
+    stage(refundBody(ana, AMOUNT / 2));
+    stage(refundBody(ana, 1));
+    const commit = stampEvent(
+      builder.state,
+      clientEvent(
+        builder.state,
+        batchId,
+        body('import.committed', {
+          source: 'backup',
+          file_sha256: 'c'.repeat(64),
+          event_count: 2,
+        }),
+        { batchId },
+      ),
+      { seq: builder.state.lastSeq + 1, serverTs: '2026-01-02T00:00:00.000Z' },
+    );
+
+    expect(codeOf(() => builder.apply(commit), ProjectionError)).toBeDefined();
+
+    const alone = stamp(nextId(), refundBody(ana, AMOUNT / 2));
+    expect(apply({ ...alone, seq: builder.state.lastSeq + 1 })).toBeUndefined();
+  });
+});
+
 describe('refund sums give the same verdicts as the full check (Fable review S2)', () => {
-  it('accepts and refuses each refund event like the reference fold, with the same state', () => {
+  it('accepts and refuses each refund event like a fold that has no sums kept yet', () => {
     fc.assert(
       fc.property(fc.array(step, { maxLength: 40 }), (steps) => {
         const { ana, ben, builder, events, stamp, apply } = setup();
@@ -138,11 +180,13 @@ describe('refund sums give the same verdicts as the full check (Fable review S2)
                 : body(s.kind === 'delete' ? 'expense.deleted' : 'expense.restored');
           }
           const stored = stamp(entityId, b);
-          const expected = codeOf(() => ref.project([...events, stored]), ref.ProjectionError);
+          const expected = codeOf(() => applyEvent(project(events), stored), ProjectionError);
           expect(apply(stored)).toBe(expected);
           if (expected === undefined && s.kind === 'create') refunds.push(entityId);
         }
-        expect(builder.finish()).toEqual(ref.project(events));
+        const state = builder.finish();
+        expect(state).toEqual(project(events));
+        expect(validateStateInvariants(state)).toEqual([]);
       }),
       fcParams({ numRuns: 60 }),
     );

@@ -1,6 +1,7 @@
 import { EVENT_TYPES } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   budgetIdFor,
   computeBalances,
   defaultParticipants,
@@ -106,15 +107,15 @@ describe('one test for each event type', () => {
   it('an archived member is not active and a restored one is, with balances kept', () => {
     const { log, ben } = richGroup();
     const day = log.state.members[ben]?.data.periods[0]?.join_date ?? '2026-01-01';
-    const before = computeBalances(log.state);
+    const before = computeBalances(everyExpense(log.state));
     log.add(ben, body('member.archived', { reason: 'import_rollback' }));
     expect(isMemberActiveOn(log.state.members[ben] as MemberRecord, day)).toBe(false);
     expect(defaultParticipants(log.state, day).memberIds).not.toContain(ben);
-    expect(computeBalances(log.state)).toEqual(before);
+    expect(computeBalances(everyExpense(log.state))).toEqual(before);
     log.add(ben, body('member.restored'));
     expect(isMemberActiveOn(log.state.members[ben] as MemberRecord, day)).toBe(true);
     expect(defaultParticipants(log.state, day).memberIds).toContain(ben);
-    expect(computeBalances(log.state)).toEqual(before);
+    expect(computeBalances(everyExpense(log.state))).toEqual(before);
   });
 
   eventTest('expense.created', () => {

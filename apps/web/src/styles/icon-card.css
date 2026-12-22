@@ -71,6 +71,7 @@
 }
 
 .copy-pill__text {
+  --typed: 1;
   flex: 1;
   min-width: 0;
   font-size: var(--text-xs);

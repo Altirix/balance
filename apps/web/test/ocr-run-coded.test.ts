@@ -2,7 +2,8 @@
 import type { OcrPage } from '@balance/receipt-reader';
 import { describe, expect, it, vi } from 'vitest';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { OcrError, type OcrEngine } from '../src/features/scan/ocr/device';
+import { type OcrEngine } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 import { runOnePhoto } from '../src/features/scan/stitch/run';
 import type { DeviceStage } from '../src/features/scan/stitch/read-page';
 import { WAREHOUSE_PAGES } from './stitch-support';

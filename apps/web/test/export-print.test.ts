@@ -1,3 +1,4 @@
+import { everyExpense } from '@balance/core';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { buildPrintModel, downloadText, REVOKE_DELAY_MS } from '../src/features/export';
 import { blobBytes, budgetLog, richLog } from './export-support';
@@ -7,11 +8,11 @@ describe('print model budgets', () => {
   it('compares spending with each budget when the period is one whole month', () => {
     const { log } = budgetLog();
     const model = buildPrintModel(
-      log.state,
+      everyExpense(log.state),
       { from: '2026-03-01', to: '2026-03-31' },
       '2026-04-02',
     );
-    expect(model.budgets.noteText).toBe('Spending is counted for 2026-03.');
+    expect(model.budgets.noteText).toBe('Spending is counted for March 2026.');
     expect(model.budgets.rows).toEqual([
       {
         key: expect.any(String),
@@ -34,7 +35,7 @@ describe('print model budgets', () => {
 
   it('shows the budget amounts alone for a period that is not one month', () => {
     const { log } = budgetLog();
-    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-04-02');
+    const model = buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-04-02');
     expect(model.budgets.rows.map((r) => [r.name, r.amountText, r.spentText])).toEqual([
       ['Whole group', '£\u202f60.00', null],
       ['Food', '£\u202f50.00', null],
@@ -44,19 +45,19 @@ describe('print model budgets', () => {
 
   it('has no rows for a group without a budget', () => {
     const { log } = richLog();
-    expect(buildPrintModel(log.state, { from: null, to: null }, '2026-12-05').budgets.rows).toEqual(
-      [],
-    );
+    expect(
+      buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-12-05').budgets.rows,
+    ).toEqual([]);
   });
 });
 
 describe('print model', () => {
   it('holds the group name, balances, transfers, expenses, and category totals', () => {
     const { log, ana, ben, chloe } = richLog();
-    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
+    const model = buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-12-05');
     expect(model.groupName).toBe('Rich flat 2026');
     expect(model.currency).toBe('GBP');
-    expect(model.madeOn).toBe('Made on 2026-12-05');
+    expect(model.madeOn).toBe('Made on 5 Dec 2026');
     expect(model.balances.map((b) => b.name)).toEqual(['Ana', 'Ben', 'Chloe']);
     expect(model.balances.reduce((sum, b) => sum + b.amount, 0)).toBe(0);
     // Transfers settle every balance.
@@ -74,7 +75,7 @@ describe('print model', () => {
 
   it('lists live expenses by date, marks refunds and foreign amounts, and leaves out deleted ones', () => {
     const { log } = richLog();
-    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
+    const model = buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-12-05');
     const titles = model.expenses.map((e) => e.title);
     expect(titles).not.toContain('Deleted');
     expect(titles).toContain('Restored');
@@ -94,13 +95,17 @@ describe('print model', () => {
 
   it('follows the date range for expenses and categories, not for balances', () => {
     const { log } = richLog();
-    const all = buildPrintModel(log.state, { from: null, to: null }, '2026-12-05');
-    const some = buildPrintModel(log.state, { from: '2026-01-05', to: '2026-01-05' }, '2026-12-05');
+    const all = buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-12-05');
+    const some = buildPrintModel(
+      everyExpense(log.state),
+      { from: '2026-01-05', to: '2026-01-05' },
+      '2026-12-05',
+    );
     expect(some.expenses.length).toBeLessThan(all.expenses.length);
-    expect(some.expenses.every((e) => e.date === '2026-01-05')).toBe(true);
+    expect(some.expenses.every((e) => e.date === '5 Jan 2026')).toBe(true);
     expect(some.balances).toEqual(all.balances);
     expect(some.transfers).toEqual(all.transfers);
-    expect(some.periodText).toBe('2026-01-05 to 2026-01-05');
+    expect(some.periodText).toBe('5 Jan 2026 to 5 Jan 2026');
     const count = some.categories.reduce((n, c) => n + c.count, 0);
     expect(count).toBe(some.expenseCount);
     expect(some.expenseCount).toBe(some.expenses.length);
@@ -108,16 +113,16 @@ describe('print model', () => {
 
   it('describes open ranges and the period of all dates', () => {
     const { log } = richLog();
-    expect(buildPrintModel(log.state, { from: '2026-01-02', to: null }, 'x').periodText).toBe(
-      'From 2026-01-02',
-    );
-    expect(buildPrintModel(log.state, { from: null, to: '2026-01-02' }, 'x').periodText).toBe(
-      'Until 2026-01-02',
-    );
-    const open = buildPrintModel(log.state, { from: null, to: null }, 'x').periodText;
-    expect(open).toMatch(/^\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$/);
+    expect(
+      buildPrintModel(everyExpense(log.state), { from: '2026-01-02', to: null }, 'x').periodText,
+    ).toBe('From 2 Jan 2026');
+    expect(
+      buildPrintModel(everyExpense(log.state), { from: null, to: '2026-01-02' }, 'x').periodText,
+    ).toBe('Until 2 Jan 2026');
+    const open = buildPrintModel(everyExpense(log.state), { from: null, to: null }, 'x').periodText;
+    expect(open).toMatch(/^\d+ \w+ \d{4} to \d+ \w+ \d{4}$/);
     const empty = world({ name: 'Empty', members: ['Ana'] });
-    const none = buildPrintModel(empty.state, { from: null, to: null }, 'x');
+    const none = buildPrintModel(everyExpense(empty.state), { from: null, to: null }, 'x');
     expect(none.periodText).toBe('All dates');
     expect(none.expenses).toEqual([]);
     expect(none.transfers).toEqual([]);
@@ -134,7 +139,7 @@ describe('print model', () => {
       payers: { [a]: 1000 },
       shares: { [a]: 500, [b]: 500 },
     });
-    const model = buildPrintModel(log.state, { from: null, to: null }, 'x');
+    const model = buildPrintModel(everyExpense(log.state), { from: null, to: null }, 'x');
     expect(model.groupName).toBe('=Group');
     expect(model.expenses[0]?.title).toBe('<img src=x>');
     expect(model.transfers[0]?.text).toContain('<b>Ben</b>');

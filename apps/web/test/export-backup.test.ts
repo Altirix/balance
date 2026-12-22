@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { everyExpense, computeBalances } from '@balance/core';
 import {
   BACKUP_JSON_NAME,
   ExportFile,
@@ -314,9 +314,11 @@ describe('restore from a backup zip', () => {
       expect(owners[photo.data.owner_id]?.deleted).toBe(false);
     }
     // The balances are the ones of the old group.
-    const source = computeBalances(log.state);
+    const source = computeBalances(everyExpense(log.state));
     for (const [oldId, amount] of source) {
-      expect(computeBalances(remote.state).get(backupIdMap(p, plan.groupId)(oldId))).toBe(amount);
+      expect(
+        computeBalances(everyExpense(remote.state)).get(backupIdMap(p, plan.groupId)(oldId)),
+      ).toBe(amount);
     }
 
     // A retry with the same plan stores and sends nothing twice.

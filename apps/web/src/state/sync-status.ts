@@ -39,6 +39,7 @@ function deriveStatus(i: SyncInputs): SyncStatus {
   return { kind: 'synced' };
 }
 
+/** @internal For tests. The app follows it with `useSyncStatus`. */
 export function getSyncStatus(): SyncStatus {
   return deriveStatus(syncInputs.get());
 }
@@ -79,7 +80,7 @@ export function watchOnline(target: Window = window): () => void {
   };
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function resetSyncStatus(): void {
   syncInputs.set(initialInputs());
 }
@@ -87,7 +88,8 @@ export function resetSyncStatus(): void {
 /** The engine of the active group, set by `sync/runtime`. */
 export const activeEngine = createStore<SyncEngine | null>(null);
 
-function subscribeStatus(listener: () => void): () => void {
+/** Calls `listener` when the engine changes, or its status. */
+export function subscribeEngineStatus(listener: () => void): () => void {
   let offStatus = activeEngine.get()?.status.subscribe(listener);
   const offEngine = activeEngine.subscribe(() => {
     offStatus?.();
@@ -100,8 +102,8 @@ function subscribeStatus(listener: () => void): () => void {
   };
 }
 
-const statusNow = () => activeEngine.get()?.status.get() ?? null;
+export const engineStatus = () => activeEngine.get()?.status.get() ?? null;
 
 export function useSyncEngineStatus(): EngineStatus | null {
-  return useSyncExternalStore(subscribeStatus, statusNow, statusNow);
+  return useSyncExternalStore(subscribeEngineStatus, engineStatus, engineStatus);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays,
+  shiftDay,
   clockOf,
   daysBetween,
   formatDateLong,
@@ -22,7 +22,7 @@ describe('calendar dates', () => {
     ['a long date in UTC, never a day off', formatDateLong('2027-01-05'), '5 January 2027'],
     ['the month after December', shiftMonth('2026-12', 1), '2027-01'],
     ['the month before January', shiftMonth('2026-01', -1), '2025-12'],
-    ['the day before 1 March', addDays('2026-03-01', -1), '2026-02-28'],
+    ['the day before 1 March', shiftDay('2026-03-01', -1), '2026-02-28'],
     ['the days from 2 to 10 June', daysBetween('2026-06-02', '2026-06-10'), 8],
     ['the days from 11 to 10 June, backwards', daysBetween('2026-06-11', '2026-06-10'), -1],
     ['a 24-hour clock with two digits', clockOf('2025-01-01T00:07:00.000Z', 'UTC'), '00:07'],

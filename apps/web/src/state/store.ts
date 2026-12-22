@@ -1,5 +1,19 @@
 import { useRef, useSyncExternalStore } from 'react';
 
+/** Who listens to a value kept outside React: `subscribe` for the hook, `tell` after a change. */
+export function createListeners() {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    tell: () => listeners.forEach((listener) => listener()),
+  };
+}
+
 /** A minimal external store: get, set, subscribe, and a React hook. */
 export interface Store<T> {
   get: () => T;
@@ -10,19 +24,13 @@ export interface Store<T> {
 
 export function createStore<T>(initial: T): Store<T> {
   let state = initial;
-  const listeners = new Set<() => void>();
+  const { subscribe, tell } = createListeners();
   const get = () => state;
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
   const set = (next: T | ((prev: T) => T)) => {
     const value = isUpdate(next) ? next(state) : next;
     if (Object.is(value, state)) return;
     state = value;
-    listeners.forEach((l) => l());
+    tell();
   };
   return { get, set, subscribe, use: () => useSyncExternalStore(subscribe, get, get) };
 }
@@ -34,7 +42,7 @@ function isUpdate<T>(next: T | ((prev: T) => T)): next is (prev: T) => T {
 /** The state of one screen visit outside React: a view, and subclass methods that move it on. */
 export class ViewStore<V> {
   #view: V;
-  readonly #listeners = new Set<() => void>();
+  readonly #listeners = createListeners();
 
   constructor(initial: V) {
     this.#view = initial;
@@ -42,16 +50,11 @@ export class ViewStore<V> {
 
   readonly snapshot = (): V => this.#view;
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  };
+  readonly subscribe = this.#listeners.subscribe;
 
   protected show(patch: Partial<V>): void {
     this.#view = { ...this.#view, ...patch };
-    this.#listeners.forEach((listener) => listener());
+    this.#listeners.tell();
   }
 }
 

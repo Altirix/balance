@@ -6,6 +6,7 @@ import {
   computeShares,
   convertExpenseLines,
   validateExpenseInvariants,
+  localDate,
 } from '@balance/core';
 import {
   categoryById,
@@ -17,7 +18,6 @@ import {
   ItemId,
   MemberId,
 } from '@balance/schema';
-import { localDate } from '../local-date';
 import {
   DEMO_RECEIPT_LABELS,
   DEMO_SEED,

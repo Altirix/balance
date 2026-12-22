@@ -1,18 +1,9 @@
-import { parseAmountText } from '@balance/core';
+import { priceText } from '@balance/core';
 import { newId } from '@balance/schema';
-import { amountToInputText } from '../../components/money';
-import { type ItemLineDraft, type ItemsDraft } from '../expenses/split';
+import { linePrice, type ItemLineDraft, type ItemsDraft } from '../expenses/split';
 
 // The same name and price printed on several places of a receipt become one line, "Tea ×3",
 // that keeps each place as a part. A part split off stays apart and is never combined again.
-
-function priceOf(line: ItemLineDraft, currency: string): number | null {
-  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
-  return parsed.ok ? parsed.amount : null;
-}
-
-const priceText = (amount: number, currency: string) =>
-  `${amount < 0 ? '-' : ''}${amountToInputText(amount, currency)}`;
 
 export function partsOf(line: ItemLineDraft): ItemLineDraft[] {
   return line.parts ?? [line];
@@ -40,7 +31,7 @@ function joined(
     ...asPart(first),
     id: newId(),
     price: priceText(
-      sum((p) => priceOf(p, currency) ?? 0),
+      sum((p) => linePrice(p, currency) ?? 0),
       currency,
     ),
     assignees,
@@ -62,7 +53,7 @@ export function withParts(
 }
 
 function sameItemKey(line: ItemLineDraft, currency: string): string | null {
-  const price = priceOf(line, currency);
+  const price = linePrice(line, currency);
   const name = line.name.trim().toLocaleLowerCase();
   if (line.apart === true || line.parts !== undefined || line.assignees.length > 0) return null;
   if (name === '' || price === null || price <= 0) return null;

@@ -18,6 +18,11 @@ export function nameProblem(raw: string, max: number): NameProblem | null {
   return null;
 }
 
+/** Case, accents and outer spaces ignored, to find a name already taken. */
+export function nameKey(name: string): string {
+  return normalizeLabel(name).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+}
+
 export type TitleError = 'title' | 'titleLong' | 'titleChars';
 
 /** The description of an expense, a recurring bill or a scanned receipt. */

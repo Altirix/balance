@@ -57,6 +57,7 @@ import { CopyPill, IconCard } from '../../components/IconCard';
 import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../components/TransferCard';
 import { PageHeader } from '../../components/PageHeader';
 import { Tick } from '../../components/Tick';
+import { UpdateCard } from '../../components/UpdateBanner';
 import { ReadLine } from '../../components/ReadLine';
 import { Panel } from '../../components/Panel';
 import { FootPage } from '../../components/FootPage';
@@ -815,6 +816,12 @@ function NoticesPart() {
           <Notice>Rates are from 15 Dec.</Notice>
           <Notice tone="warning">2 changes are waiting to sync.</Notice>
           <Notice tone="error">Could not save. Try again.</Notice>
+        </div>
+      </State>
+      <State name="UpdateCard: a new version, and one this device needs to sync">
+        <div className="parts__stack">
+          <UpdateCard toSync={false} />
+          <UpdateCard toSync />
         </div>
       </State>
       <State name="FieldError (under a field or a form)">

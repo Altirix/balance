@@ -1,4 +1,5 @@
-import { useId, useRef, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { takeFiles } from './take-files';
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
 import { PlusIcon, TrashIcon } from './icons';
@@ -126,13 +127,6 @@ export function PhotosSheet(props: PhotosSheetProps) {
       {props.notice}
     </BottomSheet>
   );
-}
-
-/** The picked files of an input, which is then cleared so the same file can be picked again. */
-function takeFiles(event: ChangeEvent<HTMLInputElement>): File[] {
-  const picked = [...(event.target.files ?? [])];
-  event.target.value = '';
-  return picked;
 }
 
 /** Retake photo N and Remove side by side, then Add a photo across, with their file inputs. */

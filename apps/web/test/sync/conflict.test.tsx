@@ -1,4 +1,4 @@
-import { computeBalances, project } from '@balance/core';
+import { everyExpense, computeBalances, project } from '@balance/core';
 import { newId, type ClientEvent } from '@balance/schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -170,7 +170,7 @@ describe('conflict notice (D07, flow l)', () => {
     }
     // The restore is not a new conflict, and B's "your version is shown" is no longer true.
     for (const d of [a, b]) expect((await loadSyncNotices(d.db, w.groupId)).conflicts).toEqual([]);
-    expect([...computeBalances(server).values()].reduce((x, y) => x + y, 0)).toBe(0);
+    expect([...computeBalances(everyExpense(server)).values()].reduce((x, y) => x + y, 0)).toBe(0);
   });
 
   it('OK closes the notice for good; an unseen notice survives a reload', async () => {

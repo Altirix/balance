@@ -2,6 +2,7 @@ import type { ExpenseCreatedPayload, SettlementCreatedPayload } from '@balance/s
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvent,
   applyEvents,
   computeBalances,
@@ -169,7 +170,7 @@ function visible(state: ProjectionState) {
         { data: r.data, deleted: r.deleted },
       ]),
     ),
-    balances: [...computeBalances(state)],
+    balances: [...computeBalances(everyExpense(state))],
   };
 }
 
@@ -487,7 +488,9 @@ describe('planRateConfirmations over random programs (04 section 4.5, D13)', () 
           ).toEqual([]);
           // The confirmed state passes every invariant, and balances sum to 0.
           expect(validateStateInvariants(after)).toEqual([]);
-          expect([...computeBalances(after).values()].reduce((a, b) => a + b, 0)).toBe(0);
+          expect(
+            [...computeBalances(everyExpense(after)).values()].reduce((a, b) => a + b, 0),
+          ).toBe(0);
         });
         expect(validateStateInvariants(world.state)).toEqual([]);
       }),
@@ -634,7 +637,7 @@ describe('a random program folds the same way every time (F2, P12)', () => {
         expect(applyEvents(emptyState(GROUP_ID), events)).toEqual(final);
         // P12: balances sum to zero after the whole sequence, and after every confirmation round.
         for (const state of [...seen, final]) {
-          const balances = computeBalances(state);
+          const balances = computeBalances(everyExpense(state));
           expect([...balances.values()].reduce((a, b) => a + b, 0)).toBe(0);
         }
         expect(validateStateInvariants(final)).toEqual([]);

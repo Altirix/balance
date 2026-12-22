@@ -173,6 +173,7 @@
 }
 
 .landing-group__name {
+  --typed: 1;
   display: block;
   overflow: hidden;
   font-weight: 600;

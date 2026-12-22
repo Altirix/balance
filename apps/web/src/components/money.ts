@@ -1,9 +1,16 @@
-import { currencySymbol, formatAmount, formatMoney } from '@balance/core';
+import { cleanAmountText, currencySymbol, formatAmount } from '@balance/core';
 import { COMMON_CURRENCIES, CURRENCIES, currencyByCode, type CurrencySeed } from '@balance/schema';
 
 // Money text and typed money for the screens (docs/05 "Money input"). The plain amount is core's.
 
-export { currencyPrefix, currencySymbol, formatAmount, MONEY_GAP } from '@balance/core';
+export {
+  amountToInputText,
+  cleanAmountText,
+  currencyPrefix,
+  currencySymbol,
+  formatAmount,
+  MONEY_GAP,
+} from '@balance/core';
 
 /** "+£ 45.00" or "−£ 30.00" for a balance, with a real minus sign (U+2212); zero has no sign. */
 export function formatSigned(minor: number, currency: string): string {
@@ -25,33 +32,6 @@ export function formatWithBase(
   if (currency === baseCurrency) return formatAmount(amount, currency);
   const withCode = sharesSymbol(currency, baseCurrency);
   return `${formatAmount(amount, currency, { withCode })} (${formatAmount(baseAmount, baseCurrency, { withCode })})`;
-}
-
-/** Plain decimal text for an input field: 1250 GBP gives "12.50". */
-export function amountToInputText(amount: number, currency: string): string {
-  return formatMoney({ amount: Math.abs(amount), currency });
-}
-
-/**
- * Clean text typed or pasted into any money field (docs/05 "Money input"). Symbols, letters and
- * spaces go; with several "." or ",", the last is the decimal mark. A leading minus is kept as the
- * sign wherever the symbol is ("£-5", "-£5"), so a positive-only field can say so; a minus inside
- * or after the number stays, so the text reads as invalid. "5." and ".5" stay, to be typed into.
- */
-export function cleanAmountText(raw: string): string {
-  const kept = raw.replace(/[^0-9.,-]/g, '');
-  const start = kept.search(/[^-]/);
-  const negative = start !== 0 && kept.startsWith('-');
-  const body = start < 0 ? '' : kept.slice(start);
-  // A stray minus makes the text invalid: it is kept as it is, marks included.
-  if (body.includes('-')) return negative ? `-${body}` : body;
-  const lastSeparator = Math.max(body.lastIndexOf('.'), body.lastIndexOf(','));
-  let text = body;
-  if (lastSeparator >= 0) {
-    const whole = body.slice(0, lastSeparator).replace(/[.,]/g, '');
-    text = `${whole}.${body.slice(lastSeparator + 1)}`;
-  }
-  return negative ? `-${text}` : text;
 }
 
 const MARKS: Record<string, string> = { '-': '−', '*': '×', '/': '÷', ':': '÷' };

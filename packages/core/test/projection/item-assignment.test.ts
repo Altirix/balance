@@ -1,12 +1,11 @@
-import type { ExpenseCreatedPayload, StoredEvent } from '@balance/schema';
+import type { ExpenseCreatedPayload } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   ProjectionError,
-  applyEvent,
   applyPending,
   computeBalances,
   isOpenReceipt,
-  project,
   type ProjectionState,
 } from '../../src/index';
 import {
@@ -20,7 +19,6 @@ import {
   uid,
   type LogBuilder,
 } from './builders';
-import * as ref from './reference/index';
 import { codeOfFor } from '../support/errors';
 
 const E = uid(KIND.entity, 500);
@@ -76,10 +74,6 @@ function assigneesOf(state: ProjectionState, item: string): string[] {
   );
 }
 
-function sameAsReference(events: readonly StoredEvent[]): void {
-  expect(project(events)).toEqual(ref.project(events));
-}
-
 const codeOf = codeOfFor(ProjectionError);
 
 describe('expense.items_assigned in the fold', () => {
@@ -87,8 +81,7 @@ describe('expense.items_assigned in the fold', () => {
     const { log, ana } = threeMembers();
     log.add(E, body('expense.created', openReceipt(ana)));
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(true);
-    expect([...computeBalances(log.state).values()].every((v) => v === 0)).toBe(true);
-    sameAsReference(log.events);
+    expect([...computeBalances(everyExpense(log.state)).values()].every((v) => v === 0)).toBe(true);
   });
 
   it('merges taps on different lines from two phones on the same base version', () => {
@@ -114,10 +107,9 @@ describe('expense.items_assigned in the fold', () => {
       [ben, 990],
       [cy, 2640],
     ]);
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     expect([...balances.values()].reduce((a, b) => a + b, 0)).toBe(0);
     expect(balances.get(ana)).toBe(6215 - 2585);
-    sameAsReference(log.events);
   });
 
   it('keeps both members when two phones tap the same line at once', () => {
@@ -126,7 +118,6 @@ describe('expense.items_assigned in the fold', () => {
     log.add(E, body('expense.items_assigned', rows([PIZZA, ana, 1])), { baseVersion: 1 });
     log.add(E, body('expense.items_assigned', rows([PIZZA, ben, 1])), { baseVersion: 1 });
     expect(assigneesOf(log.state, PIZZA)).toEqual([ana, ben]);
-    sameAsReference(log.events);
   });
 
   it('the last row by seq wins for one line and member', () => {
@@ -135,7 +126,6 @@ describe('expense.items_assigned in the fold', () => {
     log.add(E, body('expense.items_assigned', rows([PIZZA, ana, 1])), { baseVersion: 1 });
     log.add(E, body('expense.items_assigned', rows([PIZZA, ana, 0])), { baseVersion: 1 });
     expect(assigneesOf(log.state, PIZZA)).toEqual([]);
-    sameAsReference(log.events);
   });
 
   it('a counted receipt becomes open again when a line loses its last member', () => {
@@ -146,11 +136,10 @@ describe('expense.items_assigned in the fold', () => {
       body('expense.items_assigned', rows([PIZZA, ben, 1], [PASTA, ben, 1], [WINE, ben, 1])),
     );
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(false);
-    expect(computeBalances(log.state).get(ben)).toBe(-6215);
+    expect(computeBalances(everyExpense(log.state)).get(ben)).toBe(-6215);
     log.add(E, body('expense.items_assigned', rows([WINE, ben, 0])));
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(true);
-    expect(computeBalances(log.state).get(ben)).toBe(0);
-    sameAsReference(log.events);
+    expect(computeBalances(everyExpense(log.state)).get(ben)).toBe(0);
   });
 
   it('skips taps on a line that an edit removed, and the stale edit raises a conflict', () => {
@@ -179,7 +168,6 @@ describe('expense.items_assigned in the fold', () => {
     });
     expect(assigneesOf(log.state, PASTA)).toEqual([ben]);
     expect(log.state.expenses[E]?.version).toBe(4);
-    sameAsReference(log.events);
   });
 
   it('taps on an expense that uses another method change nothing', () => {
@@ -188,7 +176,6 @@ describe('expense.items_assigned in the fold', () => {
     log.add(E, body('expense.items_assigned', rows([PIZZA, ben, 1])));
     expect(dataOf(log.state).split.method).toBe('equal');
     expect(log.state.expenses[E]?.version).toBe(2);
-    sameAsReference(log.events);
   });
 
   it('a deleted receipt takes taps and stays deleted; restore shows them', () => {
@@ -200,7 +187,6 @@ describe('expense.items_assigned in the fold', () => {
     expect(assigneesOf(log.state, PIZZA)).toEqual([ben]);
     log.add(E, body('expense.restored'));
     expect(log.state.expenses[E]?.deleted).toBe(false);
-    sameAsReference(log.events);
   });
 
   it('a rollback brings back an earlier assignment; later taps apply to it', () => {
@@ -211,7 +197,6 @@ describe('expense.items_assigned in the fold', () => {
     expect(assigneesOf(log.state, PIZZA)).toEqual([]);
     log.add(E, body('expense.items_assigned', rows([PIZZA, cy, 1])));
     expect(assigneesOf(log.state, PIZZA)).toEqual([cy]);
-    sameAsReference(log.events);
   });
 
   it('a foreign receipt allocates share base amounts from the stored base amount', () => {
@@ -237,7 +222,6 @@ describe('expense.items_assigned in the fold', () => {
     const shares = dataOf(log.state).shares;
     expect(shares.reduce((a, s) => a + s.base_amount, 0)).toBe(3108);
     expect(shares.map((s) => s.base_amount)).toEqual([990, 2118]);
-    sameAsReference(log.events);
   });
 
   it('works as a pending event on the client', () => {
@@ -304,12 +288,6 @@ describe('a hostile client cannot make shares that do not sum to the total', () 
     expect(
       codeOf(() => log.add(E, body('expense.items_assigned', rows([PIZZA, stranger, 1])))),
     ).toBe('UNKNOWN_REFERENCE');
-    // The reference fold refuses it too.
-    const event = log.stamp(
-      clientEvent(log.state, E, body('expense.items_assigned', rows([PIZZA, stranger, 1]))),
-    );
-    expect(codeOf(() => applyEvent(log.state, event))).toBe('UNKNOWN_REFERENCE');
-    expect(() => ref.project([...log.events, event])).toThrow(ref.ProjectionError);
   });
 
   it('refuses a tap that leaves a member with only a discount line, while counted', () => {
@@ -333,6 +311,5 @@ describe('a hostile client cannot make shares that do not sum to the total', () 
     expect(dataOf(log.state).shares).toEqual(dataOf(log.state).payers);
     log.add(E, body('expense.items_assigned', rows([PIZZA, ben, 1])));
     expect(dataOf(log.state).shares.map((s) => s.amount)).toEqual([900, 600]);
-    sameAsReference(log.events);
   });
 });

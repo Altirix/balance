@@ -15,4 +15,4 @@ export function isRequestId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-export { isRecord } from '../db/record';
+export { isRecord } from '@balance/core';

@@ -1,4 +1,4 @@
-import { isRecord } from '../db/record';
+import { isRecord } from '@balance/core';
 import {
   ACCOUNT_REQUIRED_CODE,
   ACCOUNT_SESSION_HEADER,

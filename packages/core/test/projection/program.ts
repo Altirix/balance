@@ -23,7 +23,7 @@ import {
   uid,
 } from './builders';
 import { commentPayload, presetPayload } from './fixture';
-import { referenceReceipt } from './reference/item-split';
+import { referenceReceipt } from '../support/reference-receipt';
 
 /** One random step. The interpreter maps it to a valid event, or skips it. */
 export interface Step {
@@ -51,6 +51,13 @@ export function steps(max = 30): fc.Arbitrary<Step[]> {
 function pick<T>(items: readonly T[], n: number): T | undefined {
   return items.length === 0 ? undefined : items[n % items.length];
 }
+
+/**
+ * The date of a step's expense, 10 to 16 January. The dates differ within a log, so a reader that
+ * mixes up "today", an expense's date and its original's shows (2026-01-09 stays a valid rate
+ * date for all of them).
+ */
+const dateOf = (step: Step) => ({ expense_date: `2026-01-1${step.b % 7}` });
 
 /** Splits `amount` equally over `ids` as the equal method does (D10), so shares match the split. */
 function evenShares(amount: number, ids: readonly string[]): [string, number][] {
@@ -81,7 +88,7 @@ function foreignExpense(amount: number, payer: string, ids: readonly string[], r
  * With `rate`, the receipt is in USD with a provisional integer rate.
  * `taxed` (04 section 3.11): 0 no tax fields (the old shape), 1 lines coded A (20%) and Z (0%)
  * with tax on top, 2 the same plus untyped tax, 3 the same with prices that include the tax.
- * Shares of a complete receipt come from the plain reference, so both folds check them.
+ * Shares of a complete receipt come from the plain reference, so the fold checks them.
  * `pictures` (02 Architecture 13.5): 0 no receipt pictures (the old shape), 1 to 3 that many kept
  * pictures, with a position on each line but the last and a coupon box on the first. Positions
  * are display data: the shares above never read them.
@@ -243,8 +250,11 @@ export function runProgram(
           body(
             'expense.created',
             s.flag
-              ? foreignExpense(amount, payer, participants, 2)
-              : expensePayload(amount, payer, evenShares(amount, participants), run),
+              ? { ...foreignExpense(amount, payer, participants, 2), ...dateOf(s) }
+              : expensePayload(amount, payer, evenShares(amount, participants), {
+                  ...dateOf(s),
+                  ...run,
+                }),
           ),
         );
         break;
@@ -256,7 +266,7 @@ export function runProgram(
             e,
             body(
               'expense.updated',
-              expensePayload(amount, payer, evenShares(amount, participants)),
+              expensePayload(amount, payer, evenShares(amount, participants), dateOf(s)),
             ),
             stale,
           );
@@ -425,7 +435,7 @@ export function runProgram(
             e,
             body('expense.rate_confirmed', {
               rate: '3',
-              // Dated 2026-01-10 (a Saturday): Friday's rate, in the look-back window.
+              // Friday's rate, in the look-back window of every date of `dateOf`.
               ...(s.a % 2 === 0 ? { rate_date: '2026-01-09' } : {}),
               base_amount: rec.data.amount * 3,
               payers: base(rec.data.payers),
@@ -456,9 +466,8 @@ export function runProgram(
         const itemIds = Array.from({ length: count }, () => fresh(KIND.item));
         add(
           fresh(KIND.entity),
-          body(
-            'expense.created',
-            receiptExpense(
+          body('expense.created', {
+            ...receiptExpense(
               total,
               payer,
               participants,
@@ -470,7 +479,8 @@ export function runProgram(
               (s.a >> 6) % 5,
               pick(members, s.b + 1) ?? '',
             ),
-          ),
+            ...dateOf(s),
+          }),
         );
         break;
       }

@@ -17,7 +17,7 @@ const isoOf = (time: number) =>
   Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
 
 /** `date` moved by `days` calendar days. */
-export const addDays = (date: string, days: number) => isoOf(calendarTime(date) + days * DAY_MS);
+export const shiftDay = (date: string, days: number) => isoOf(calendarTime(date) + days * DAY_MS);
 
 /** A `YYYY-MM` month moved by `by` months. */
 export function shiftMonth(month: string, by: number): string {
@@ -108,19 +108,14 @@ export function formatDayHeading(isoDate: string, today?: string): string {
 
 // One formatter per time zone: making an `Intl.DateTimeFormat` costs far more than using one.
 const CLOCK = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
-const DAY_PARTS = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
-const zoned = new Map<string, Intl.DateTimeFormat>();
+const clocks = new Map<string, Intl.DateTimeFormat>();
 
 /** Throws for a time zone Intl does not know. */
-function inZone(kind: 'clock' | 'day', timeZone: string): Intl.DateTimeFormat {
-  const key = `${kind} ${timeZone}`;
-  let format = zoned.get(key);
+function clockIn(timeZone: string): Intl.DateTimeFormat {
+  let format = clocks.get(timeZone);
   if (format === undefined) {
-    format = new Intl.DateTimeFormat(LOCALE, {
-      ...(kind === 'clock' ? CLOCK : DAY_PARTS),
-      timeZone,
-    });
-    zoned.set(key, format);
+    format = new Intl.DateTimeFormat(LOCALE, { ...CLOCK, timeZone });
+    clocks.set(timeZone, format);
   }
   return format;
 }
@@ -128,14 +123,7 @@ function inZone(kind: 'clock' | 'day', timeZone: string): Intl.DateTimeFormat {
 /** "10:42" in `timeZone`; '' for an invalid timestamp. */
 export function clockOf(iso: string, timeZone: string): string {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? '' : inZone('clock', timeZone).format(at);
-}
-
-/** Calendar date `YYYY-MM-DD` of an instant in `timeZone`. Throws for an unknown zone. */
-export function isoDateIn(timeZone: string, at: Date): string {
-  const parts = inZone('day', timeZone).formatToParts(at);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  return Number.isNaN(at.getTime()) ? '' : clockIn(timeZone).format(at);
 }
 
 /** "7 Dec 2026, 18:00" in this device's zone (read at each call); '' for an invalid timestamp. */

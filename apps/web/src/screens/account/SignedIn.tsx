@@ -1,3 +1,5 @@
+import { dateInZone, deviceTimeZone } from '../../group/events';
+import { formatShortDate } from '../../group/format';
 import { useState } from 'react';
 import type { AccountResponse } from '@balance/schema';
 import { ActionRow, AddRow, List, Row, RowGroup, Rows } from '../../components/Card';
@@ -59,6 +61,9 @@ const ROW_GROUPS = [
     ],
   },
 ] as const;
+
+/** "2 Nov", with its year when that is not this one. */
+const dayOf = (date: string) => formatShortDate(date, dateInZone(deviceTimeZone()));
 
 /** The account screen of a signed-in device (sheet 12): passkeys, SSO, devices, this account. */
 export function SignedIn(props: {
@@ -137,7 +142,7 @@ export function SignedIn(props: {
                 key={key.id}
                 Icon={HANDHELD.test(key.label) ? PhoneIcon : LaptopIcon}
                 label={key.label}
-                sub={`${a.passkeys.added(key.created_on)} · ${a.passkeys.lastUsed(key.last_used_on)}`}
+                sub={`${a.passkeys.added(dayOf(key.created_on))} · ${a.passkeys.lastUsed(dayOf(key.last_used_on))}`}
               >
                 {account.passkeys.length <= 1 && account.sso === null ? null : (
                   <button
@@ -219,7 +224,7 @@ function SsoSection(props: {
               <Row
                 Icon={ShieldIcon}
                 label={sso.name}
-                sub={s.linked(linked.linked_on, linked.last_used_on)}
+                sub={s.linked(dayOf(linked.linked_on), dayOf(linked.last_used_on))}
               >
                 {canUnlink ? (
                   <button
