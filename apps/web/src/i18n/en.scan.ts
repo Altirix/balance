@@ -37,6 +37,10 @@ export const scan = {
     /** The reader's first download, under the ways to scan (board ScanReceipt). */
     readerProgress: (done: number, total: number) => `Reader ${done} of ${total} MB`,
     cameraHint: 'Guides you down a long receipt',
+    /** The drop area on a computer. */
+    dropTitle: 'Drop photos or a PDF here',
+    dropPaste: (keys: string) => `or paste a screenshot with ${keys}`,
+    dropChoose: 'Choose files',
     cameraMissing:
       'This browser cannot open the camera from the app. Take a photo or choose one instead.',
     cameraRefused:

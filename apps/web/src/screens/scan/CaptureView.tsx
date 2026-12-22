@@ -14,6 +14,9 @@ import { CameraIcon, FileIcon, PencilIcon, ScanIcon } from '../../components/ico
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { Notice } from '../../components/Notice';
 import { ProgressBar } from '../../components/ProgressBar';
+import { DropArea } from '../../components/DropArea';
+import { useTakeReceiptFiles } from '../../features/data-file';
+import { useWide } from '../../features/layout/wide';
 import { focusTitle, useScanScreen } from './scan-screen';
 
 const c = t.scan.capture;
@@ -71,6 +74,8 @@ export function CaptureView({ capture }: { capture: Capture }) {
   const several = active === 'device' || manyOnServer;
   const blocked = active === 'device' && reader === 'missing' && !online;
 
+  const wide = useWide();
+  useTakeReceiptFiles((files) => onPick(several ? files : files.slice(0, 1)), !blocked);
   const picked = onFilesPicked(onPick);
 
   return (
@@ -80,7 +85,8 @@ export function CaptureView({ capture }: { capture: Capture }) {
         {c.title}
       </h1>
       <p className="scan__lead">
-        {c.intro} <span data-testid="scan-privacy">{privacyHint(bothWays, active, sentTo)}</span>
+        {wide ? null : `${c.intro} `}
+        <span data-testid="scan-privacy">{privacyHint(bothWays, active, sentTo)}</span>
       </p>
       <div className="stack">
         {server.note === null ? null : <Notice role="status">{server.note}</Notice>}
@@ -105,6 +111,7 @@ export function CaptureView({ capture }: { capture: Capture }) {
           <Notice role="status">{c.readerOffline}</Notice>
         ) : (
           <PickRows
+            wide={wide}
             several={several}
             camera={cameraEntry}
             onTake={() => camera.current?.click()}
@@ -213,6 +220,8 @@ function cameraProblemText(problem: CameraErrorCode): string {
 }
 
 interface PickRowsProps {
+  /** On a computer files are dropped, pasted or chosen in one area; no Take a photo. */
+  wide: boolean;
   /** The guided camera is offered only then. */
   several: boolean;
   camera: CameraEntry;
@@ -220,8 +229,11 @@ interface PickRowsProps {
   onChoose: () => void;
 }
 
+/** "Ctrl+V", or "⌘V" on a Mac. */
+const pasteKeys = () => (/Mac/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V');
+
 /** The ways to scan as rows of one card (board ScanReceipt); the first row's tile is filled. */
-function PickRows({ several, camera, onTake, onChoose }: PickRowsProps) {
+function PickRows({ wide, several, camera, onTake, onChoose }: PickRowsProps) {
   const guided = several && camera.available;
   return (
     <>
@@ -233,40 +245,55 @@ function PickRows({ several, camera, onTake, onChoose }: PickRowsProps) {
           {c.cameraMissing}
         </p>
       ) : null}
-      <PlainRows>
-        {guided ? (
-          <li>
-            <ActionRow
-              label={t.common.scanWithCamera}
-              name={t.common.scanWithCamera}
-              sub={c.cameraHint}
-              Icon={ScanIcon}
-              tile="primary"
-              onClick={camera.onOpen}
-            />
-          </li>
-        ) : null}
-        <li>
-          <ActionRow
-            label={c.take}
-            name={c.take}
-            {...(several ? { sub: c.takeSub } : {})}
-            Icon={CameraIcon}
-            tile={guided ? 'plain' : 'primary'}
-            onClick={onTake}
-          />
-        </li>
-        <li>
-          <ActionRow
-            label={t.scan.pdf.choose}
-            name={t.scan.pdf.choose}
-            sub={t.scan.pdf.chooseHint}
-            Icon={FileIcon}
-            tile="plain"
-            onClick={onChoose}
-          />
-        </li>
-      </PlainRows>
+      {wide ? (
+        <DropArea
+          Icon={FileIcon}
+          title={c.dropTitle}
+          sub={c.dropPaste(pasteKeys())}
+          button={c.dropChoose}
+          onChoose={onChoose}
+        />
+      ) : null}
+      {wide && !guided ? null : (
+        <PlainRows>
+          {guided ? (
+            <li>
+              <ActionRow
+                label={t.common.scanWithCamera}
+                name={t.common.scanWithCamera}
+                sub={c.cameraHint}
+                Icon={ScanIcon}
+                tile="primary"
+                onClick={camera.onOpen}
+              />
+            </li>
+          ) : null}
+          {wide ? null : (
+            <>
+              <li>
+                <ActionRow
+                  label={c.take}
+                  name={c.take}
+                  {...(several ? { sub: c.takeSub } : {})}
+                  Icon={CameraIcon}
+                  tile={guided ? 'plain' : 'primary'}
+                  onClick={onTake}
+                />
+              </li>
+              <li>
+                <ActionRow
+                  label={t.scan.pdf.choose}
+                  name={t.scan.pdf.choose}
+                  sub={t.scan.pdf.chooseHint}
+                  Icon={FileIcon}
+                  tile="plain"
+                  onClick={onChoose}
+                />
+              </li>
+            </>
+          )}
+        </PlainRows>
+      )}
     </>
   );
 }

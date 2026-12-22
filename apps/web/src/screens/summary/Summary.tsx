@@ -177,6 +177,7 @@ function Report({ state, result, view, range, today, memberId, tones, open }: Re
   const whole = shape === 'months';
   const scope = shape === 'week' ? null : budgetScopeOf(view, today);
   const span = spanLine(result, shape, range, view.kind === 'week' || view.kind === 'custom');
+  const mine = result.byMember.find((m) => m.memberId === memberId);
   const mixed = Object.values(state.expenses).some(
     (x) => !x.deleted && x.data.currency !== result.currency,
   );
@@ -187,6 +188,13 @@ function Report({ state, result, view, range, today, memberId, tones, open }: Re
         label={s.spentTogether}
         sub={
           <>
+            {mine === undefined ? null : (
+              <>
+                {t.expenses.detail.yourShare}{' '}
+                <strong>{formatAmount(mine.share, result.currency)}</strong>
+                <br />
+              </>
+            )}
             {span.text}
             {span.perDay === null ? null : (
               <>

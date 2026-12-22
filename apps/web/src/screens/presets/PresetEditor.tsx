@@ -157,31 +157,36 @@ function EditorForm({ ctx, preset }: EditorFormProps) {
           error={splitMessage}
         />
 
+        {stored === undefined ? null : (
+          <ManageCard
+            id="preset-actions-title"
+            title={t.presets.manage}
+            name={stored.data.name}
+            removeName={t.presets.remove(stored.data.name)}
+            confirm={{
+              title: t.presets.confirmTitle,
+              yes: t.presets.confirmYes,
+              body: t.presets.confirmBody,
+            }}
+            onDelete={async () => {
+              await deletePreset(ctx.who, stored);
+              const notice = t.presets.deleted(stored.data.name);
+              await navigate('/more/presets', { replace: true, state: { notice } });
+            }}
+          />
+        )}
+
         <SaveRow
-          fixErrors={attempted && !valid ? f.fixErrors : null}
-          problem={saving.problem}
+          summary={
+            split.included.length === 0
+              ? t.sheets.expense.noPeople
+              : t.expenses.detail.splitLine(t.expenses.methods[split.method], split.included.length)
+          }
+          problem={saving.problem ?? (attempted && !valid ? f.fixErrors : null)}
           busy={saving.busy}
           label={t.common.savePreset}
         />
       </form>
-      {stored === undefined ? null : (
-        <ManageCard
-          id="preset-actions-title"
-          title={t.presets.manage}
-          name={stored.data.name}
-          removeName={t.presets.remove(stored.data.name)}
-          confirm={{
-            title: t.presets.confirmTitle,
-            yes: t.presets.confirmYes,
-            body: t.presets.confirmBody,
-          }}
-          onDelete={async () => {
-            await deletePreset(ctx.who, stored);
-            const notice = t.presets.deleted(stored.data.name);
-            await navigate('/more/presets', { replace: true, state: { notice } });
-          }}
-        />
-      )}
     </section>
   );
 }

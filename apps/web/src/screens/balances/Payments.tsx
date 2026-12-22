@@ -1,3 +1,4 @@
+import { SaveRow } from '../../components/SaveRow';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams } from '../../app/router';
@@ -142,25 +143,12 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
         ownerType="settlement"
         ownerId={record.id}
       />
-      <div className="form-actions">
-        {saving.problem ? (
-          <p id="save-summary" role="alert" className="text-meta form-actions__problem">
-            {c.changeNotSaved}
-          </p>
-        ) : (
-          <p id="save-summary" className="text-meta form-actions__summary">
-            {line}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="button button--block"
-          disabled={saving.busy}
-          aria-describedby="save-summary"
-        >
-          {saving.busy ? c.saving : saving.problem ? c.tryAgain : t.expenses.form.saveChanges}
-        </button>
-      </div>
+      <SaveRow
+        summary={line}
+        problem={saving.problem ? c.changeNotSaved : null}
+        busy={saving.busy}
+        label={saving.problem ? c.tryAgain : t.expenses.form.saveChanges}
+      />
     </form>
   );
 }

@@ -1,8 +1,9 @@
 // eslint-disable-next-line no-restricted-imports -- a handed file is read once when its screen opens: the effect syncs with the hand-off below, which lives outside React (a File cannot live in the address)
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from '../../app/router';
 import { RESTORE_PATH, SPLITWISE_IMPORT_PATH } from '../import/constants';
 import { SCAN_ROUTE } from '../scan/constants';
+import { createStore } from '../../state/store';
 import { dataFileKind, type DataFileKind } from './kind';
 
 /*
@@ -44,10 +45,31 @@ export function useOpenDataFile(): (file: File) => void {
 export const isReceiptFile = (file: File) =>
   file.type.startsWith('image/') || file.type === 'application/pdf';
 
-/** Opens the receipt scan with these photos or PDFs already picked. */
+/** The screen that reads dropped or pasted receipts itself while it shows: the start of a scan. */
+const takerStore = createStore<{ take: (files: File[]) => void } | null>(null);
+
+export const useTakesReceipts = () => takerStore.use() !== null;
+
+/** Gives this screen the receipts dropped or pasted anywhere on the window. */
+export function useTakeReceiptFiles(take: (files: File[]) => void, on: boolean) {
+  const latest = useRef(take);
+  useEffect(() => {
+    latest.current = take;
+  });
+  useEffect(() => {
+    if (!on) return undefined;
+    const mine = { take: (files: File[]) => latest.current(files) };
+    takerStore.set(mine);
+    return () => takerStore.set((now) => (now === mine ? null : now));
+  }, [on]);
+}
+
+/** Reads the receipt with these photos or PDFs: the open scan does, or a scan opens. */
 export function useOpenReceiptFiles(): (files: File[]) => void {
   const navigate = useNavigate();
   return (files) => {
+    const taker = takerStore.get();
+    if (taker !== null) return taker.take(files);
     handTo(navigate, SCAN_ROUTE, files).catch(() => undefined);
   };
 }

@@ -188,6 +188,7 @@ To scan a receipt:
    - **"Take a photo"** opens your camera for one photo.
    - **"Photo or PDF"** picks photos you already took, or one PDF or screenshot of the receipt. You can choose several photos for a long receipt.
    - **"Scan with camera"** guides you down a long receipt. See below.
+   - On a computer, drop photos or a PDF on the window, paste a screenshot, or click **"Choose files"**.
 3. Wait while the app reads the receipt. Keep the screen open.
 4. The **"Scanned receipt"** screen lists the items and the charges. Check every line. A mark such as **"Hard to read"** or **"Read twice?"** shows the lines that need a look.
 5. Tap **"Use these items"**. Add expense opens with the total filled in and the items on the **Items** tab of the split card.
@@ -308,7 +309,7 @@ For example, Ana had 30.00 and Ben had 10.00, and the service charge is 4.00. By
 
 To change the choice later, edit the expense.
 
-Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**.
+Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**. It is the same screen, so you can also add an item, or fix a name or a price there.
 
 ## 7. Balances and settling up
 
