@@ -67,6 +67,11 @@
   text-align: start;
 }
 
+/* The label, with "Suggested" under it, gives its room to the category's name. */
+.details-card__legend {
+  flex: none;
+}
+
 .details-card__category .details-card__value {
   display: flex;
   flex: 1;
@@ -81,10 +86,11 @@
   white-space: nowrap;
 }
 
-.details-card__chevron {
+.details-card__category .details-card__chevron {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
 }
 
 /* A notice inside a card, under the row it is about (a member's rename). */

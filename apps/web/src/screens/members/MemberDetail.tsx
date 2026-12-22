@@ -191,7 +191,7 @@ function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProp
               {statusText(member, today)}
             </span>
           </Row>
-          <Row label={d.periodsHeading}>
+          <Row label={d.periodsHeading} className="split-line--wrap">
             <span className="details-card__value member-detail__value member-periods">
               {periods.map((p) => (
                 <span key={p.join_date}>

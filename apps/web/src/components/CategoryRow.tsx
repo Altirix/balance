@@ -7,7 +7,6 @@ import { CategoryTile } from './CategoryTile';
 import { pathLabel, type CategoryGroup } from './category-groups';
 import { ChevronRightIcon } from './icons';
 import { LazyCategorySheet } from './lazy-category-sheet';
-import '../styles/badge.css';
 import '../styles/details-card.css';
 
 /** How many categories the sheet offers as Suggested chips. */
@@ -74,12 +73,14 @@ export function CategoryRow({
         aria-describedby={suggested ? markId : undefined}
         onClick={() => setOpen(true)}
       >
-        <span className="split-line__name">{legend}</span>
-        {suggested ? (
-          <span id={markId} className="badge">
-            {t.common.suggested}
-          </span>
-        ) : null}
+        <span className="split-line__who details-card__legend">
+          <span>{legend}</span>
+          {suggested ? (
+            <span id={markId} className="split-line__sub">
+              {t.common.suggested}
+            </span>
+          ) : null}
+        </span>
         <span className="details-card__value">
           {shown === '' ? null : (
             <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />

@@ -99,17 +99,11 @@
   line-height: var(--leading-none);
   content: '→';
 }
-.settle h2.settle__pays,
-.settle h2.settle__pair {
+.settle h2.settle__pays {
   color: var(--color-text);
   font-size: var(--text-title);
   font-weight: 500;
-}
-.settle h2.settle__pays {
   text-align: center;
-}
-.settle h2.settle__pair {
-  font-size: var(--text-lg);
 }
 .settle__pays-word {
   color: var(--color-accent-text);
@@ -289,10 +283,6 @@
   transform: translateY(-50%);
 }
 
-.settle__actions {
-  display: grid;
-  gap: var(--space-2);
-}
 /* A way to pay: its name and its details each stay on one line. */
 .pay-way__name,
 .pay-way__sub {
