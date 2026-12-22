@@ -192,7 +192,7 @@ function Report({ state, result, view, range, today, memberId, tones, open }: Re
               <>
                 {t.expenses.detail.yourShare}{' '}
                 <strong>{formatAmount(mine.share, result.currency)}</strong>
-                <br />
+                <br />{' '}
               </>
             )}
             {span.text}

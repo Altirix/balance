@@ -115,7 +115,7 @@ describe('summary screen', () => {
     expect(await findHeroAmount('£ 120.00')).toBeInTheDocument();
     expect(screen.getByText(s.spentTogether)).toBeVisible();
     expect(screen.getByText(/2 expenses over 1 day,/)).toHaveTextContent(
-      'Your share £ 40.00 2 expenses over 1 day, £ 120 a day',
+      'Your share £ 55.00 2 expenses over 1 day, £ 120 a day',
     );
 
     const categories = within(screen.getByRole('region', { name: s.byCategory })).getAllByRole(

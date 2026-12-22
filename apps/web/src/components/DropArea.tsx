@@ -16,7 +16,7 @@ export function DropArea(props: {
   const { Icon } = props;
   return (
     <div className="drop-area">
-      <Icon className="icon drop-area__icon" />
+      <Icon className="icon" />
       <p className="drop-area__title">{props.title}</p>
       <p className="text-meta drop-area__sub">{props.sub}</p>
       <button type="button" className="button" onClick={props.onChoose}>

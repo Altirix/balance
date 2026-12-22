@@ -10,7 +10,6 @@ import { useNavigate, useParams } from '../../app/router';
 import type { ProjectionState, RecurringRecord } from '@balance/core';
 import { MAX_RECURRING_CATCH_UP } from '@balance/schema';
 import { List, Row, Rows } from '../../components/Card';
-import { formatAmount } from '../../components/money';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { PageHeader } from '../../components/PageHeader';
 import { useSubmit } from '../../components/useSubmit';
