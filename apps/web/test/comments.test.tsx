@@ -54,7 +54,8 @@ describe('comments on the expense page', () => {
     await userEvent.type(field, '  Sorted, thanks  {Enter}');
 
     expect(await screen.findByText('Sorted, thanks')).toBeVisible();
-    expect(field).toHaveValue('');
+    // The list shows the comment as soon as it is stored; the field empties when the save returns.
+    await waitFor(() => expect(field).toHaveValue(''));
     expect((await outboxEvents()).map((e) => [e.type, e.payload])).toEqual([
       [
         'comment.added',
