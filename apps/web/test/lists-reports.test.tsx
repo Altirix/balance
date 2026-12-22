@@ -38,6 +38,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     id: 'x',
     title: 'Thing',
     date: '2025-11-01',
+    countsFrom: '2025-11-01',
     amount: 1000,
     currency: 'GBP',
     baseAmount: 1000,
@@ -71,7 +72,7 @@ describe('expense list model', () => {
       row({ id: 'e', date: '2026-12-04', baseAmount: -90 }),
       row({ id: 'f', date: '2026-11-30', baseAmount: 1 }),
     ];
-    const days = groupDays(all.slice(0, 4), all);
+    const days = groupDays(all.slice(0, 4), all, '2026-12-31');
     expect(days.map((d) => [d.date, d.total, d.gapBefore])).toEqual([
       ['2026-12-08', 14420, false],
       ['2026-12-07', 3250, false],
@@ -80,7 +81,7 @@ describe('expense list model', () => {
     ]);
     expect(days[0]?.rows.map((r) => r.id)).toEqual(['a', 'b']);
     // No month heads: the step from 4 Dec to 30 Nov is a gap like any other.
-    expect(groupDays(all, all)[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
+    expect(groupDays(all, all, '2026-12-31')[3]).toMatchObject({ date: '2026-11-30', gapBefore: true });
   });
 
   it('puts payments between the expenses, newest first, out of the day totals', () => {
@@ -107,7 +108,7 @@ describe('expense list model', () => {
     const all = mergeEntries(expenses, payments);
     // Same day: the later entry (bigger ID) first.
     expect(all.map((e) => e.id)).toEqual(['0190-c', '0190-b', '0190-a', '0190-d']);
-    const days = groupDays(all, all);
+    const days = groupDays(all, all, '2026-12-31');
     expect(days.map((d) => [d.date, d.total, d.hasExpense])).toEqual([
       ['2026-12-16', 2490, true],
       ['2026-12-15', 6240, true],
