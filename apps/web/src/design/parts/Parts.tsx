@@ -25,6 +25,7 @@ import { CategoryTile, IconTile, type TileSize } from '../../components/Category
 import { DayGap } from '../../components/DayGap';
 import { SearchBar } from '../../components/SearchBar';
 import { EmptyState } from '../../components/EmptyState';
+import { ChatBubble } from '../../components/ChatBubble';
 import { CodeCard } from '../../components/CodeCard';
 import { FieldBlock } from '../../components/FieldBlock';
 import { FieldProblems, FieldRow } from '../../components/FieldRow';
@@ -1223,7 +1224,29 @@ const PARTS: Record<string, () => ReactNode> = {
   'pill-actions': PillActionsPart,
   'check-mark': CheckMarkPart,
   'detail-list': DetailListPart,
+  'chat-bubble': ChatBubblePart,
 };
+
+function ChatBubblePart() {
+  return (
+    <Part id="chat-bubble" title="Chat bubble: ChatBubble">
+      <State name="Someone else's, mine">
+        <ul className="plain-list">
+          <ChatBubble
+            mine={false}
+            beside={<MemberAvatar name="Ben" index={1} size="row" />}
+            meta="Ben · 12 Nov 18:32"
+          >
+            The wine was only for Chloe and me. Should I change the split?
+          </ChatBubble>
+          <ChatBubble mine meta="12 Nov 18:40">
+            Yes please, I had none of it.
+          </ChatBubble>
+        </ul>
+      </State>
+    </Part>
+  );
+}
 
 function DetailListPart() {
   return (

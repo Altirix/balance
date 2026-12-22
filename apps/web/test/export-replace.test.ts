@@ -165,6 +165,34 @@ describe('restore a backup into this group', () => {
     expect(state.members[ben]).toBeDefined();
   });
 
+  it('keeps who wrote each comment and when, without deleted ones', () => {
+    // Arrange: Ana restores a file with a comment by Ben and one he deleted.
+    const old = world({ name: 'Old flat', members: ['Ana', 'Ben'] });
+    const [shop, gone] = [newId(), newId()];
+    const written = '2025-09-03T08:30:00.000Z';
+    old
+      .expense({ id: shop, title: 'Shop', amount: 2000, paidBy: 'Ana', split: ['Ana', 'Ben'] })
+      .comment(shop, 'Two of us only', { author: 'Ben', ts: written })
+      .comment(shop, 'Never mind', { id: gone, author: 'Ben' })
+      .add(gone, 'comment.removed', 'comment', {}, { author: 'Ben' });
+    const backup = backupOf(old);
+    const { log, ana, ben } = targetGroup();
+    const choices = suggestBackupMapping(backup, log.state);
+    const who = { groupId: log.groupId, memberId: ana, deviceId: 'device-of-ana', now: NOW };
+
+    // Act
+    const result = planReplace(backup, log.state, choices, who, SHA);
+    if (!result.ok) throw new Error(`${result.code} ${result.detail ?? ''}`);
+    const { before, batch, after } = result.plan;
+    const { state } = send(log, [...before, ...batch, ...after]);
+
+    // Assert
+    const restored = Object.values(state.expenses).find((e) => e.data.title === 'Shop');
+    expect(Object.values(state.comments).map((c) => c.data)).toEqual([
+      { expense_id: restored?.id, member_id: ben, written_at: written, text: 'Two of us only' },
+    ]);
+  });
+
   it('lists the events that replaced the group data in the commit, for undo', () => {
     const backup = backupOf(richLog().log);
     const { log, ana } = targetGroup();

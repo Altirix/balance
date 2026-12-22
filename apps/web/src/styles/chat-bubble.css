@@ -1,0 +1,41 @@
+/* A message of a conversation (components/ChatBubble.tsx, board ExpenseDetailComments). */
+.chat-bubble {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding-block: 6px;
+}
+
+.chat-bubble[data-mine='true'] {
+  justify-content: flex-end;
+}
+
+.chat-bubble__box {
+  min-width: 0;
+  max-width: 78%;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.chat-bubble[data-mine='true'] .chat-bubble__box {
+  border-color: transparent;
+  background: var(--color-accent-tint);
+}
+
+.chat-bubble__text,
+.chat-bubble__meta {
+  margin: 0;
+}
+
+/* Line breaks stay as typed, and a long link wraps inside the bubble. */
+.chat-bubble__text {
+  line-height: var(--leading-snug);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-bubble__meta {
+  margin-top: var(--space-1);
+}

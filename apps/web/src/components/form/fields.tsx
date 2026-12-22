@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ComponentProps } from 'react';
 import { Row } from '../Card';
 import { currencySymbol } from '../money';
 import { SumField } from './SumField';
@@ -80,7 +80,7 @@ export function MoneyField(props: MoneyFieldProps) {
   );
 }
 
-interface SwitchRowProps {
+interface SwitchRowProps extends Pick<ComponentProps<typeof Row>, 'Icon'> {
   id: string;
   label: string;
   sub?: string;
@@ -88,10 +88,10 @@ interface SwitchRowProps {
   onChange: (checked: boolean) => void;
 }
 
-/** A card row with a switch on the right (Pro-rata in the Repeats card). */
-export function SwitchRow({ id, label, sub, checked, onChange }: SwitchRowProps) {
+/** A row with a switch on the right: in a card (Pro-rata), or led by its icon in a plain list. */
+export function SwitchRow({ id, Icon, label, sub, checked, onChange }: SwitchRowProps) {
   return (
-    <Row label={<label htmlFor={id}>{label}</label>} sub={sub}>
+    <Row Icon={Icon} label={<label htmlFor={id}>{label}</label>} sub={sub}>
       <span className="switch switch--row">
         <input
           id={id}

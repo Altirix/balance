@@ -751,3 +751,29 @@ export async function pickInSheet(page: Page, title: string, day: string): Promi
   await sheet.getByRole('button', { name: /^Use / }).click();
   await expect(sheet).toBeHidden();
 }
+
+/**
+ * The headless browser has no push service: it hands out a subscription as a real one looks. The
+ * message itself is tested in apps/worker/test/push.test.ts.
+ */
+export async function withPushService(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // Not grantPermissions: headless-shell builds of Chrome stay at 'denied' after it.
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = async () => 'granted';
+    const subscription = {
+      endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
+      options: {},
+      toJSON() {
+        const keys = { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) };
+        return { endpoint: this.endpoint, keys };
+      },
+      unsubscribe: async () => true,
+    };
+    Object.assign(PushManager.prototype, {
+      getSubscription: async () => null,
+      subscribe: async () => subscription,
+    });
+  });
+  await page.reload();
+}

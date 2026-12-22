@@ -7,3 +7,8 @@ useDefault = true
 description = "Made-up device link token of the web tests"
 paths = ['''^apps/web/test/''']
 regexes = ['''k3Jx9Qw2_Lm-Zt8Rb4VnYp7A''']
+
+[[allowlists]]
+description = "The published example of RFC 8291, appendix A, that the encryption test checks against"
+paths = ['''^apps/worker/test/push\.test\.ts$''']
+regexes = ['''BTBZMqHH6r4Tts7J_aSIgg''']

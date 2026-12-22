@@ -46,6 +46,12 @@ function lineIcon(...shapes: IconShape[]) {
   };
 }
 
+/** Notifications (Lucide "bell", ISC). */
+export const BellIcon = lineIcon(
+  'M10.3 21a2 2 0 0 0 3.4 0',
+  'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9',
+);
+
 export const ScalesIcon = lineIcon(
   'M12 4v16M8 20h8M5 7h14',
   'M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z',
@@ -207,6 +213,14 @@ export const TrashIcon = lineIcon(
   'M3 6h18',
   'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
 );
+
+/** A speech bubble: comments. */
+export const CommentIcon = lineIcon(
+  'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+);
+
+/** Lucide arrow-up: send, or a change that waits to be sent (gap 62). */
+export const SendIcon = lineIcon('m5 12 7-7 7 7M12 19V5');
 
 export const ArchiveIcon = lineIcon(
   ['rect', { width: '20', height: '5', x: '2', y: '3', rx: '1' }],

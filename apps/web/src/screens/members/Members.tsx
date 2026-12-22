@@ -6,7 +6,6 @@ import {
   periodChangeImpact,
   type MemberRecord,
   type PeriodChangeImpact,
-  type ProjectionState,
   type RosterFlag,
 } from '@balance/core';
 import {
@@ -435,9 +434,9 @@ interface ImpactStepProps {
   onSaved: (message: string) => void;
 }
 
-function impactOf(state: ProjectionState, memberId: string, change: PeriodChange) {
+function impactOf(ctx: GroupView, memberId: string, change: PeriodChange) {
   try {
-    return periodChangeImpact(state, memberId, change.periods);
+    return periodChangeImpact(ctx.state, memberId, change.periods, ctx.today);
   } catch (error) {
     return error instanceof Error ? error : new Error('impact');
   }
@@ -453,7 +452,7 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   const saving = useTask<string>(() => t.common.changeNotSaved);
   const busy = saving.busy || saving.state.kind === 'done';
   const name = member.data.name;
-  const impact: PeriodChangeImpact | Error = impactOf(ctx.state, member.id, change);
+  const impact: PeriodChangeImpact | Error = impactOf(ctx, member.id, change);
 
   const save = () =>
     saving.run(async () => {

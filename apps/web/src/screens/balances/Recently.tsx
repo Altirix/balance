@@ -11,10 +11,10 @@ const SHOWN = 3;
 
 /**
  * The latest three expenses, then the latest three payments, as rows of the Expenses list
- * (boards Balances, BalancesPayments and Desktop); "All payments" opens the rest in Expenses.
+ * (upcoming ones wait there; boards Balances, BalancesPayments and Desktop); "All payments" opens the rest in Expenses.
  */
 export function Recently({ g }: { g: GroupView }) {
-  const { rows, payments } = expenseList(g.state, g.who.memberId, g.today);
+  const { rows, payments } = expenseList(g.counted, g.who.memberId, g.today);
   return (
     <>
       {rows.length === 0 ? null : (

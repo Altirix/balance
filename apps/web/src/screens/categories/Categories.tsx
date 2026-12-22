@@ -39,7 +39,7 @@ export function Categories() {
     return <LoadingScreen title={t.common.categories} backTo="/more" text={c.loading} />;
   }
   const { state, who } = ctx;
-  const budgets = monthBudgets(state, ctx.today);
+  const budgets = monthBudgets(ctx.counted, ctx.today);
 
   const count = liveCategories(state).length;
   const full = count >= MAX_CUSTOM_CATEGORIES;

@@ -58,7 +58,7 @@ If the app says "This link does not work", the link is wrong or was replaced. As
 
 ### Create a group
 
-The start page says "Split bills with friends". If the server lets anyone make groups, it has a **"Create group"** button. Once you have opened a group on this phone, the start page lists **Your groups**. Each shows what you owe or are owed. Tap one to open it. The round button at the top of the start page switches between the light and the dark look.
+The start page says "Split bills with friends". If the server lets anyone make groups, it has a **"Create group"** button. Once you have opened a group on this phone, the start page lists **Your groups**. Each shows what you owe or are owed. Tap one to open it. With two groups or more, one total above the list says where you stand over all of them. If the groups use different currencies, the total is an estimate at the latest exchange rates, in the currency most of them use. The round button at the top of the start page switches between the light and the dark look.
 
 1. Tap **"Create group"**.
 2. Enter the **Group name**, for example "Flat 12".
@@ -89,7 +89,7 @@ To add an expense:
 1. Tap **"Add expense"** on the Balances tab, or **+** on the Expenses tab.
 2. Enter the **Amount** at the top. Use a dot or a comma for decimals. You can type a sum, such as `12.50+8`: on a phone, the **+ − × ÷** keys show above the amount while you type, with the total beside them. To change the currency, tap the small currency button under the amount.
 3. Enter a **Description**, for example "Groceries".
-4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. Days in the future cannot be picked.
+4. Check **Date**. It shows the day, such as "14 Dec". Tap it to open a calendar with **Today** and **Yesterday** quick picks. You can pick a day in the future: the expense shows as **Upcoming** and counts towards balances from that day.
 5. Check **Paid by**. It is you at first. Tap the name and amount to pick someone else. To add a second payer, see [Several payers](#4-several-payers-and-refunds).
 6. Check **Category**, in the Details card. The app picks one from the description and marks it **Suggested**. Tap the row to see every category, search them, or create a new one.
 7. Check the **Split** card, then tap **"Save expense"**. The line above the button sums it up, for example "€38.00 · split 4 ways · €9.50 each".
@@ -101,6 +101,8 @@ To add a photo of the bill, tap the grey **+** tile under **Photos** (or **"Take
 A bill PDF that came in with a backup or an import shows its first page with a **PDF** tag, and the section reads **Photos · Files**. Tap it to read its pages (**"Page 1 of 3"**) and use **"Download PDF"** to open it in another app.
 
 To see an expense, tap it on the **Expenses** tab. Tap **"Edit expense"** to change it. To delete it, tap the trash at the top of Edit expense, or **Delete** on the expense. A sheet shows whose balances change; tap **"Yes, delete it"**. You can undo it from Activity.
+
+To ask or say something about an expense, open it and type under **Comments**. Yours show on the right, everyone else's on the left. The Expenses tab shows a small bubble with the number of comments, and Activity quotes each one. To delete your own comment, tap the trash beside it. It goes for everyone, and it cannot be undone.
 
 To find an expense, type in the search box at the top of the Expenses tab. Every word must match.
 
@@ -342,6 +344,14 @@ To save your own payment details, open **More**, then **Members**, then your nam
 
 If someone changed the payment details of a person, the Pay screen warns you. Check the details with that person before you pay. The Pay screen also says who last changed the details, and when. To stop others from changing your details, lock them with an account ([section 14](#14-keep-the-group-safe)).
 
+### Remind someone to pay
+
+1. On **Balances**, tap the person who owes you.
+2. Tap **"Remind"** with their name.
+3. Tap **"Send notification"**. Balance sends them the amount. Each person gets at most one reminder a day.
+
+If they have not turned on reminders, tap **"Share a message"** and send it with any app.
+
 ### Change a payment
 
 Scroll to **Payments** on the Balances tab and tap **"All payments"**. Open a payment, then tap **"Edit"** or **"Delete"**.
@@ -524,6 +534,14 @@ Balance is a web app that you can add to your home screen. It then opens like an
 
 The browser menu names can differ a little between versions.
 
+### Notifications
+
+1. Open **More**, then **Notifications**.
+2. Turn on what you want to hear about: **Expenses and comments**, **Payments**, or **Reminders to pay**.
+3. Allow notifications when the browser asks.
+
+You choose for each phone and each group. You hear about expenses you share or paid, comments on them, and payments to or from you. On an iPhone or iPad, add Balance to the Home Screen first, and open it from there.
+
 ## Good to know
 
 | Question | Answer |
@@ -534,5 +552,6 @@ The browser menu names can differ a little between versions.
 | Are there ads or trackers? | No. The app loads no third-party script and sends no analytics. |
 | Where do receipt photos go? | With "On-device OCR" they are processed on your phone. With "External LLM" they are uploaded to the server, and on some servers sent on to Anthropic's Claude API. Photos you keep with the expense are uploaded and stored on the server. |
 | Who sees kept photos and payment details? | Everyone in the group. |
+| Who can read my notifications? | Only your device. They are encrypted on the way. Your browser's maker passes them on and sees only that one was sent. |
 | Can I take my data out? | Yes, at any time, as CSV, PDF, or JSON. You can delete the group at any time too. |
 

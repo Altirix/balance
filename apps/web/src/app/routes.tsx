@@ -104,6 +104,9 @@ const SplitwiseImport = lazyScreen(() =>
 const SheetPage = lazyScreen(() =>
   import('../screens/settings/SheetPage').then((m) => ({ default: m.SheetPage })),
 );
+const OpenGroup = lazyScreen(() =>
+  import('../screens/push/OpenGroup').then((m) => ({ default: m.OpenGroup })),
+);
 const WhoAreYou = lazyScreen(() =>
   import('../screens/who-are-you').then((m) => ({ default: m.WhoAreYou })),
 );
@@ -132,6 +135,8 @@ export const routes: RouteObject[] = [
       { path: '/import', element: <JsonImport /> },
       // One account per person (D52). Needs no group: a pairing link opens it on a new device.
       { path: '/account', element: <Account /> },
+      // A tapped notification: opens its group, then the screen it is about (D61).
+      { path: '/open/:groupId', element: <OpenGroup /> },
     ],
   },
   {
@@ -178,6 +183,7 @@ export const routes: RouteObject[] = [
           { path: '/more/account', element: <Account /> },
           // More's sheets as pages, beside the More list on a wide window.
           { path: '/more/who', element: <WhoAreYou /> },
+          { path: '/more/notifications', element: <SheetPage /> },
           { path: '/more/pin', element: <SheetPage /> },
           { path: '/more/link', element: <SheetPage /> },
           { path: '/more/leave', element: <SheetPage /> },

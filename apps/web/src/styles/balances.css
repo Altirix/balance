@@ -13,10 +13,6 @@
   color: var(--color-text);
   text-decoration: none;
 }
-.shared-row__amount {
-  font-weight: 700;
-  white-space: nowrap;
-}
 .shared-row[data-direction='owes'] .shared-row__amount {
   color: var(--color-error);
 }
@@ -86,24 +82,7 @@
 .member-transfer__hint {
   margin-top: -2px;
 }
-/* A whole-row link, like the expense rows (board Person): no divider, no chevron. */
-.shared-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 58px;
-  padding-block: var(--space-1);
-}
-.shared-row__main {
-  display: grid;
-  min-width: 0;
-}
-.shared-row__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 /* Payment detail (board PaymentDetail): a member on its Details card. */
 .payment-detail__who {
   display: inline-flex;

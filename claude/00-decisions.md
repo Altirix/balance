@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D57, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D61, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -116,7 +116,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 |---|---|---|---|
 | D14 | A member has active periods (join date, leave date). A member is never deleted. | History stays correct. | Leaving archives a member. Old balances stay. |
 | D15 | For an expense on date D, the default participants are the members active on D. | Join and leave dates work by themselves. | A back-dated expense picks the roster of its date. |
-| D18 | A server worker posts recurring bills as events from author "system". Weekly, monthly, or yearly. Day 31 clamps to the month end. Missed runs catch up. Each run date derives from the start date. | Bills post with no device online. | A run posts once, even with two workers or a retry. |
+| D18 | A server worker posts recurring bills as events from author "system". Daily, weekly, monthly, or yearly. Day 31 clamps to the month end. Missed runs catch up. Each run date derives from the start date. | Bills post with no device online. | A run posts once, even with two workers or a retry. |
 | D28 | Each group has one time zone. All dates use it. | Join dates and bill dates need one calendar. | Event dates are plain `YYYY-MM-DD`. |
 | D30 | A rollback of an import archives the imported members. It does not delete them. | D14 stays true. | Undo of an import keeps the member list complete. |
 
@@ -166,6 +166,8 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D57 | An account can also sign in with the operator's single sign-on provider (OpenID Connect), next to app passkeys. A signed-in account can link the provider, and then move to it only, which removes its app passkeys and recovery code. With `SSO_ONLY=true`, new accounts come only through the provider, and an older passkey account can only link it. | The owner asked to reuse the passkey of their own provider (Kanidm), and to let an operator allow its users only. | The API runs the code flow with PKCE S256, state, nonce, and a signature check of the ID token. A `__Host-` cookie ties the flow to the browser. Only the SHA-256 of the issuer and subject is stored: no email, no name. An SSO session ends after `SSO_SESSION_DAYS`. Settings live in their own file, `config/sso.env`. Recovery of a provider-only account is done at the provider. |
 | D58 | Every text in the app is in Maple Mono: body text, rows, hints, buttons and tab labels too, not only amounts, labels and titles. Inter is gone. This narrows D42 and D48. | The owner chose it (2026-12-20): Inter read as a system font beside the mono titles. | One font token, `--font`, set on the body; the boards were redrawn with it. |
 | D59 | Plain text is Maple Mono Light (300): body text, rows, hints and fields. Labels, names, titles and amounts keep 500 or 700. | The owner chose it (2026-12-20) from before/after pictures: a thinner plain text under the same letter shapes. | One weight token, `--weight-text`, used wherever text was 400; the Light face is subset like the others. |
+| D60 | Members can comment on an expense. A comment is its own entity (`comment.added`, `comment.removed`), never edited, shown as chat bubbles under Photos on the expense, as a count on its row, and quoted in Activity. Only its writer adds or deletes it, and a deleted comment does not come back. The shared note of an expense stays. | The owner chose it for 0.8, and the bubbles over plain rows (2026-12-21). An entity of its own means a comment never conflicts with an edit of the expense. | Invariant I30. The payload names the writer and the time, because every event of a restored backup has one author. A backup restore can therefore show comments under any member's name, as it already can for expenses. |
+| D61 | A device can turn on notifications for its member: new expenses and comments on them, payments, and reminders to pay. A member who is owed can remind the one who owes them, once a day. The worker sends them with Web Push. | The owner asked for them for 0.8. Web Push works in every current browser, and on iPhones once the app is on the Home Screen, with no app store and no Balance service in the middle. | The worker reads the log after each device's own position, so events and the append path do not change. It moves the position before it sends: a crash loses a message and never repeats one. An import notifies nobody. Several new entries make one message. Messages are encrypted for the device (RFC 8291). The server sends only to the push hosts of the known browsers. A new link or PIN removes every subscription; a device that still has access subscribes again when it opens the app. A linked member's reminder needs their account (D52). The key pair is made at first use. `PUSH_ENABLED=false` turns all of it off. |
 
 ## 4. Stack
 

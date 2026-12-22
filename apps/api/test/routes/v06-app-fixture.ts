@@ -69,6 +69,7 @@ export function fullApp(t: TestDb, extra: Partial<AppDeps> = {}, ssoOnly = false
     passkey: { origin: ORIGIN, rpId: RP_ID },
     sso: ssoSetup(ssoConfig, ORIGIN, offlineSso),
     demo: { enabled: () => true },
+    push: true,
     ...extra,
   });
   return { app, scan };

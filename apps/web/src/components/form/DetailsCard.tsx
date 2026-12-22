@@ -54,6 +54,8 @@ export function DetailsCard(props: DetailsCardProps) {
               error={errors.date ?? null}
               today={props.today}
               state={props.state}
+              later
+              sub={date > props.today ? t.expenses.form.countsThen : undefined}
               onDate={onDate}
             />
           )}

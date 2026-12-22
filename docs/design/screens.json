@@ -96,6 +96,25 @@
       }
     },
     {
+      "id": "landing-returning-total",
+      "route": "/",
+      "state": "returning, several groups: one total over all of them",
+      "boards": {
+        "light": "LandingReturningTotal",
+        "dark": "LandingReturningTotalDark"
+      }
+    },
+    {
+      "id": "landing-returning-total-desktop",
+      "route": "/",
+      "wide": true,
+      "state": "returning, several groups, on a wide window",
+      "boards": {
+        "light": "LandingDesktopReturningTotal",
+        "dark": "LandingDesktopReturningTotalDark"
+      }
+    },
+    {
       "id": "balances",
       "route": "/group",
       "boards": {
@@ -369,6 +388,22 @@
           "role": "img",
           "name": "QR code of the group link"
         }
+      ]
+    },
+    {
+      "id": "more-notifications-desktop",
+      "route": "/more/notifications",
+      "state": "a desktop window: the More list 40%, Notifications 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreNotifications",
+        "dark": "DesktopMoreNotificationsDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Notifications", "level": 1 },
+        { "role": "switch", "name": "Expenses and comments" },
+        { "role": "switch", "name": "Payments" },
+        { "role": "switch", "name": "Reminders to pay" }
       ]
     },
     {
@@ -740,6 +775,20 @@
         },
         {
           "text": "My rate: 1 GBP ="
+        }
+      ]
+    },
+    {
+      "id": "add-expense-upcoming",
+      "route": "/group/add",
+      "state": "an expense dated after today",
+      "boards": {
+        "light": "AddExpenseUpcoming",
+        "dark": "AddExpenseUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "Counts from this day"
         }
       ]
     },
@@ -1320,35 +1369,58 @@
       "id": "member",
       "route": "/group/member/:memberId",
       "boards": {
-        "light": "PersonSeveral"
+        "light": "PersonSeveral",
+        "dark": "PersonSeveralDark"
       },
       "elements": [
-        {
-          "role": "link",
-          "name": "Back to balances"
-        },
-        {
-          "role": "heading",
-          "name": "Ben"
-        },
-        {
-          "role": "region",
-          "name": "/^Transfers with /"
-        },
-        {
-          "role": "link",
-          "name": "/^Pay /"
-        },
-        {
-          "role": "link",
-          "name": "/· not yours to pay$/"
-        },
-        {
-          "role": "region",
-          "name": "/^Shared with /"
-        }
+        { "role": "link", "name": "Back to balances" },
+        { "role": "heading", "name": "Ben" },
+        { "role": "region", "name": "/^Transfers with /" },
+        { "role": "link", "name": "/^Pay /" },
+        { "role": "link", "name": "/· not yours to pay$/" },
+        { "role": "region", "name": "/^Shared with /" }
       ],
       "state": "two transfers with the member, one of them yours"
+    },
+    {
+      "id": "member-owes",
+      "route": "/group/member/:memberId",
+      "state": "a member who owes you: Remind",
+      "boards": {
+        "light": "PersonPaysYou",
+        "dark": "PersonPaysYouDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Dan" },
+        { "role": "button", "name": "Remind Dan" }
+      ]
+    },
+    {
+      "id": "member-remind",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who takes reminders",
+      "boards": {
+        "light": "PersonRemind",
+        "dark": "PersonRemindDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Remind Dan" },
+        { "role": "button", "name": "Send notification" },
+        { "role": "button", "name": "Share a message" }
+      ]
+    },
+    {
+      "id": "member-remind-share",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who does not take reminders",
+      "boards": {
+        "light": "PersonRemindShare",
+        "dark": "PersonRemindShareDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Remind Dan" },
+        { "role": "button", "name": "Share a message" }
+      ]
     },
     {
       "id": "assign-items",
@@ -1468,6 +1540,27 @@
         {
           "role": "button",
           "name": "+ Filter"
+        }
+      ]
+    },
+    {
+      "id": "expenses-upcoming",
+      "route": "/expenses",
+      "state": "an expense dated after today: listed, not in the total",
+      "boards": {
+        "light": "ExpensesUpcoming",
+        "dark": "ExpensesUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming · /"
+        },
+        {
+          "text": "/1 upcoming/"
+        },
+        {
+          "role": "link",
+          "name": "/^Train tickets/"
         }
       ]
     },
@@ -2577,6 +2670,80 @@
       ]
     },
     {
+      "id": "expense-detail-upcoming",
+      "route": "/expenses/:expenseId",
+      "state": "an expense dated after today: no Refund until its date",
+      "boards": {
+        "light": "ExpenseDetailUpcoming",
+        "dark": "ExpenseDetailUpcomingDark"
+      },
+      "elements": [
+        {
+          "text": "/^Upcoming\\. It counts towards balances from /"
+        }
+      ]
+    },
+    {
+      "id": "expense-detail-comments",
+      "route": "/expenses/:expenseId",
+      "state": "two comments: theirs on the left, mine on the right",
+      "boards": {
+        "light": "ExpenseDetailComments",
+        "dark": "ExpenseDetailCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "heading",
+          "name": "Comments"
+        },
+        {
+          "role": "textbox",
+          "name": "Add a comment"
+        },
+        {
+          "role": "button",
+          "name": "Send"
+        },
+        {
+          "role": "button",
+          "name": "/^Delete your comment: /"
+        }
+      ]
+    },
+    {
+      "id": "expenses-comments",
+      "route": "/expenses",
+      "state": "an expense with two comments",
+      "boards": {
+        "light": "ExpensesComments",
+        "dark": "ExpensesCommentsDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "/^Groceries, .*, 2 comments$/"
+        }
+      ]
+    },
+    {
+      "id": "activity-comments",
+      "route": "/activity",
+      "state": "comments quoted in the feed",
+      "boards": {
+        "light": "ActivityComments",
+        "dark": "ActivityCommentsDark"
+      },
+      "mask": [
+        ".day-list__day:has(.activity-row:has-text(\"created the group\")) .day-head",
+        ".activity-row:has-text(\"created the group\") .activity-row__meta"
+      ],
+      "elements": [
+        {
+          "text": "/^“Yes please, I had none of it.” · /"
+        }
+      ]
+    },
+    {
       "id": "expense-detail-photos",
       "route": "/expenses/:expenseId",
       "state": "two saved photos before the + tile",
@@ -3119,6 +3286,21 @@
       }
     },
     {
+      "id": "recurring-editor-daily",
+      "route": "/more/recurring/:billId",
+      "state": "a bill that repeats every day: no day of the month, no pro-rata",
+      "boards": {
+        "light": "RecurringEditorDaily",
+        "dark": "RecurringEditorDailyDark"
+      },
+      "elements": [
+        {
+          "role": "tab",
+          "name": "Day"
+        }
+      ]
+    },
+    {
       "id": "recurring-bills",
       "route": "/more/recurring",
       "state": "bills that ran a few times, one whose amount varies",
@@ -3220,6 +3402,21 @@
           "role": "button",
           "name": "Set PIN"
         }
+      ]
+    },
+    {
+      "id": "settings-notifications",
+      "route": "/more",
+      "state": "the Notifications row on More: what this phone is told about, reminders on",
+      "boards": {
+        "light": "SettingsNotifications",
+        "dark": "SettingsNotificationsDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Notifications" },
+        { "role": "switch", "name": "Expenses and comments" },
+        { "role": "switch", "name": "Payments" },
+        { "role": "switch", "name": "Reminders to pay" }
       ]
     },
     {
@@ -3778,5 +3975,10 @@
       "state": "SSO_ONLY, account made before SSO (D57)"
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "route": "/open/:groupId",
+      "ask": "None: a tapped notification passes through it to the screen it is about"
+    }
+  ]
 }

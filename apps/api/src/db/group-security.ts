@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client';
-import { deletedGroups, groups, pinGrants } from './schema/index';
+import { deletedGroups, groups, pinGrants, pushSubscriptions } from './schema/index';
 import { notifyGroupChanged } from './head-notify';
 import { sqlState } from './storable';
 import { tokenHashesEqual } from '../auth/token';
@@ -127,8 +127,10 @@ async function grantExists(tx: Transaction, groupId: string, hash: Uint8Array): 
   return row !== undefined && tokenHashesEqual(row.grantHash, hash);
 }
 
+/** Notifications end with the access: a device that opens the group again subscribes again. */
 async function revokeGrants(tx: Transaction, groupId: string, keep?: NewGrant) {
   await tx.delete(pinGrants).where(eq(pinGrants.groupId, groupId));
+  await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.groupId, groupId));
   if (keep !== undefined) await putGrant(tx, groupId, keep, Number.MAX_SAFE_INTEGER);
 }
 

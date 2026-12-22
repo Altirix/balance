@@ -1,11 +1,13 @@
 import {
   NON_ROLLBACK_ENTITY_TYPES,
   EventId,
+  MAX_YEAR,
   type EntityRolledBackPayload,
   type EntityType,
   type RollbackEntityType,
 } from '@balance/schema';
 import { toBalances, type Balances } from '../balance';
+import { isUpcoming } from '../counted';
 import { at, isRecord, ownEntry } from '../lookup';
 import { refundLinkViolations } from '../refund/rules';
 import { applyResolved, findRollbackTarget } from './apply';
@@ -36,7 +38,7 @@ export interface RollbackTarget {
 
 /**
  * Why a target cannot be rolled back to; the UI hides or disables the action.
- * - `NOT_ROLLBACKABLE`: a `batch`, which has `batch.rolled_back`.
+ * - `NOT_ROLLBACKABLE`: a `batch`, which has `batch.rolled_back`, or a `comment` (I30).
  * - `TARGET_NOT_FOUND`: the event made no direct version of this entity in this state (I16).
  * - `NO_CHANGE`: the entity already has the content of the target version.
  * - `REFUND_RULES`: the target version of an expense breaks the refund rules (I29) now.
@@ -89,6 +91,8 @@ export interface RollbackPlan {
 export interface RollbackPlanOptions {
   /** ID of the event the caller will send, so the preview record matches exactly. */
   readonly eventId?: string;
+  /** Local date of today: the balance effect leaves out an expense still upcoming. */
+  readonly today?: string;
 }
 
 const NON_ROLLBACK: ReadonlySet<EntityType> = new Set<EntityType>(NON_ROLLBACK_ENTITY_TYPES);
@@ -96,6 +100,9 @@ const NON_ROLLBACK: ReadonlySet<EntityType> = new Set<EntityType>(NON_ROLLBACK_E
 function isRollbackType(type: EntityType): type is RollbackEntityType {
   return !NON_ROLLBACK.has(type);
 }
+
+/** With no `today` given, no expense is upcoming. */
+const LAST_DAY = `${MAX_YEAR}-12-31`;
 
 /** Equality of plain JSON values. */
 function sameValue(a: unknown, b: unknown): boolean {
@@ -161,7 +168,12 @@ export function rollbackBlockReason(
 }
 
 /** How the balances of `after` differ from `before` through entity `id` (section 5.1). */
-function balanceEffect(before: ProjectionState, after: ProjectionState, id: string): Balances {
+function balanceEffect(
+  before: ProjectionState,
+  after: ProjectionState,
+  id: string,
+  today: string,
+): Balances {
   const totals = new Map<string, bigint>();
   const add = (member: string, amount: number, sign: bigint) =>
     totals.set(member, (totals.get(member) ?? 0n) + sign * BigInt(amount));
@@ -170,7 +182,7 @@ function balanceEffect(before: ProjectionState, after: ProjectionState, id: stri
     [before, -1n],
   ] as const) {
     const expense = ownEntry(state.expenses, id);
-    if (expense !== undefined && !expense.deleted) {
+    if (expense !== undefined && !expense.deleted && !isUpcoming(state, expense, today)) {
       for (const p of expense.data.payers) add(p.member_id, p.base_amount, sign);
       for (const s of expense.data.shares) add(s.member_id, s.base_amount, -sign);
     }
@@ -261,7 +273,7 @@ export function planRollback(
       before: record,
       after,
       changes: fieldChanges(record, after),
-      balanceEffect: balanceEffect(state, draft, target.entity_id),
+      balanceEffect: balanceEffect(state, draft, target.entity_id, options.today ?? LAST_DAY),
     },
   };
 }

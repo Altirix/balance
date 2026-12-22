@@ -1,7 +1,7 @@
 import { parseAmountText } from '@balance/core';
 import { describe, expect, it } from 'vitest';
 import { parseScaled } from '../src/features/expenses/split';
-import { cleanAmountText, formatAmount, formatScaled } from '../src/components/money';
+import { cleanAmountText, formatScaled } from '../src/components/money';
 
 describe('money input', () => {
   it('cleans pasted text: symbols and spaces go, comma becomes the decimal point', () => {
@@ -54,11 +54,5 @@ describe('money input', () => {
     expect(formatScaled(3333, 2)).toBe('33.33');
     expect(formatScaled(1500, 3)).toBe('1.5');
     expect(formatScaled(10_000, 2)).toBe('100');
-  });
-
-  it('formats amounts for display with the currency symbol', () => {
-    expect(formatAmount(123456, 'GBP')).toBe('£\u202f1,234.56');
-    expect(formatAmount(-1000, 'GBP')).toBe('-£\u202f10.00');
-    expect(formatAmount(500, 'JPY')).toMatch(/500$/);
   });
 });

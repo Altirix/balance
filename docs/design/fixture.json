@@ -29,6 +29,11 @@
       "paidBy": "Ben"
     }
   ],
+  "comments": {
+    "$comment": "What the two phones of a group of its own say about Groceries, in this order (boards ExpenseDetailComments, ExpensesComments, ActivityComments).",
+    "Ben": "The wine was only for Chloe and me. Should I change the split?",
+    "Ana": "Yes please, I had none of it."
+  },
   "laterMembers": [
     {
       "name": "Dan",
@@ -79,6 +84,20 @@
     "$comment": "A Settle Up file with rows that come back each month (boards ImportRepeats, ImportCheckRepeats): Rent with two steps, Electricity that varies (one month has a second row), Internet that ended, and Pizza and Big shop with no set day. Written by hand for the boards; its members are the fixture group's.",
     "path": "tests/fixtures/settleup/design-repeats.csv"
   },
+  "severalGroups": [
+    {
+      "name": "Ski weekend",
+      "you": "Ana",
+      "others": ["Dan", "Eve"],
+      "expenses": [{ "title": "Ski hire", "amount": "36.75", "paidBy": "Ana" }]
+    },
+    {
+      "name": "Flat 12",
+      "you": "Ana",
+      "others": ["Ben", "Chloe"],
+      "expenses": [{ "title": "Groceries", "amount": "48.00", "paidBy": "Ben" }]
+    }
+  ],
   "aloneGroup": {
     "name": "Flat 12",
     "you": "Ana"
@@ -180,6 +199,15 @@
         }
       }
     ]
+  },
+  "upcomingGroup": {
+    "$comment": "A group with an expense dated after the clock, on a phone of its own (boards AddExpenseUpcoming, ExpensesUpcoming, ExpenseDetailUpcoming), and a bill that repeats daily, filled in but not saved (board RecurringEditorDaily).",
+    "name": "Flat 12",
+    "you": "Ana",
+    "others": ["Ben", "Chloe"],
+    "expenses": [{ "title": "Groceries", "amount": "48.00", "paidBy": "Ben" }],
+    "upcoming": { "title": "Train tickets", "amount": "90.00", "date": "2026-12-24" },
+    "daily": { "title": "Dog walker", "amount": "12.00" }
   },
   "bigGroup": {
     "$comment": "More than 12 members, so Who are you? shows its search (board JoinNoMatch): a phone opens the link and searches for the newcomer, who is not in the group.",

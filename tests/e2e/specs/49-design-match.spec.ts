@@ -32,6 +32,7 @@ import {
   expenseRow,
   leaveSheet,
   pickFormDate,
+  saveExpense,
   openMember,
   openTab,
   startFlat,
@@ -41,9 +42,10 @@ import {
   syncByReload,
   chooseOption,
   SCREEN_BACK,
+  withPushService,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
-import { expect, test, type Device } from '../support/fixtures.ts';
+import { expect, test, type Device, type Watch } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
 import { htmlPdf } from '../support/receipt-pdf.ts';
 
@@ -136,6 +138,23 @@ async function moreLink(page: Page, name: string): Promise<void> {
 async function openSettings(page: Page): Promise<void> {
   await tab(page, 'More');
   await page.getByRole('heading', { level: 1, name: 'More' }).waitFor();
+}
+
+/** Opens the Notifications row and turns reminders on, as its boards show; the undo turns them off. */
+async function openNotifications(page: Page, row: 'button' | 'link'): Promise<() => Promise<void>> {
+  await withPushService(page);
+  await page.getByRole(row, { name: /^Notifications/ }).click();
+  const reminders = page.getByRole('switch', { name: 'Reminders to pay' });
+  await page.getByText('Reminders to pay').click();
+  await expect(reminders).toBeChecked();
+  return async () => {
+    // The screens after it show the row as Off, and More from its top.
+    await page.goto('/more');
+    await page.getByRole(row, { name: /^Notifications/ }).click();
+    await page.getByText('Reminders to pay').click();
+    await expect(reminders).not.toBeChecked();
+    await page.goto('/more');
+  };
 }
 
 /**
@@ -929,6 +948,10 @@ const REACH: Record<string, Reach> = {
     const sheet = page.getByRole('dialog', { name: 'Group link' });
     await sheet.getByRole('button', { name: 'Get a new link' }).click();
   },
+  'settings-notifications': async (page) => {
+    await openSettings(page);
+    return openNotifications(page, 'button');
+  },
   'settings-leave': async (page) => {
     await openSettings(page);
     await page.getByRole('button', { name: /^Leave group on this device/ }).click();
@@ -1011,6 +1034,10 @@ const REACH: Record<string, Reach> = {
     await page.goto('/more');
     await page.getByRole('link', { name: 'Group link' }).click();
     await page.getByRole('heading', { level: 1, name: 'Group link' }).waitFor();
+  },
+  'more-notifications-desktop': async (page) => {
+    await page.goto('/more');
+    return openNotifications(page, 'link');
   },
   'more-leave-desktop': async (page) => {
     await page.goto('/more');
@@ -1153,6 +1180,8 @@ const REACH: Record<string, Reach> = {
     await openExpense(page, 'Groceries');
     await page.getByRole('button', { name: 'Delete expense' }).click();
     await page.getByRole('alertdialog', { name: 'Delete this expense?' }).waitFor();
+    // The click scrolled the page to the button.
+    await page.evaluate(() => window.scrollTo(0, 0));
   },
   'add-expense-payer-invalid': async (page) => {
     await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
@@ -1409,6 +1438,20 @@ const ALONE: Record<string, Reach> = {
   },
 };
 
+/** A phone in the fixture's `severalGroups`: the start page adds them up. */
+const SEVERAL_GROUPS: Record<string, Reach> = {
+  'landing-returning-total': async (page) => {
+    await page.goto('/');
+    await page.getByRole('heading', { level: 1, name: 'Your groups' }).waitFor();
+  },
+  'landing-returning-total-desktop': async (page) => {
+    await page.setViewportSize(DESKTOP);
+    return async () => {
+      await page.setViewportSize(PHONE);
+    };
+  },
+};
+
 /** "19 Oct" as the bill editor shows a date of this year, for the step labels. */
 function shortDay(day: string): string {
   return new Intl.DateTimeFormat('en-GB', {
@@ -1527,6 +1570,29 @@ const BALANCES: Record<string, Reach> = {
     await addExpenses(page, FIXTURE.balancesGroup.owed);
     await tab(page, 'Balances');
   },
+  'member-owes': async (page) => {
+    await openMember(page, 'Dan');
+    await page.getByRole('button', { name: 'Remind Dan' }).waitFor();
+  },
+  'member-remind': async (page) => {
+    // Dan's phone takes reminders.
+    const dan = page.url().split('/').at(-1);
+    await page.route('**/push', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), reachable: [dan] } });
+    });
+    await page.getByRole('button', { name: 'Remind Dan' }).click();
+    await page.getByRole('button', { name: 'Send notification' }).waitFor();
+    return async () => {
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.unroute('**/push');
+    };
+  },
+  'member-remind-share': async (page) => {
+    await page.getByRole('button', { name: 'Remind Dan' }).click();
+    await page.getByText(/^Dan has not turned on reminders/).waitFor();
+    return () => page.getByRole('button', { name: 'Close' }).click();
+  },
   'balances-square': async (page) => {
     await addExpenses(page, FIXTURE.balancesGroup.square);
     await tab(page, 'Balances');
@@ -1579,6 +1645,34 @@ const STRESS: Record<string, Reach> = {
     });
     await addExpenses(page, FIXTURE.stressGroup.expenses);
     await tab(page, 'Balances');
+  },
+};
+
+/** The fixture's `upcomingGroup`: an expense dated after today, step by step, and a daily bill. */
+const UPCOMING: Record<string, Reach> = {
+  'add-expense-upcoming': async (page) => {
+    const { title, amount, date } = FIXTURE.upcomingGroup.upcoming;
+    await newExpense(page, amount, title);
+    await pickFormDate(page, date);
+    await page.getByText('Counts from this day').waitFor();
+  },
+  'expenses-upcoming': async (page) => {
+    await saveExpense(page, FIXTURE.upcomingGroup.upcoming.title);
+    await expect(pill(page)).toHaveText('Synced');
+    await tab(page, 'Expenses');
+  },
+  'expense-detail-upcoming': async (page) => {
+    await openExpense(page, FIXTURE.upcomingGroup.upcoming.title);
+    await page.getByText(/^Upcoming\. /).waitFor();
+  },
+  'recurring-editor-daily': async (page) => {
+    const { title, amount } = FIXTURE.upcomingGroup.daily;
+    await leaveSheet(page);
+    await moreLink(page, 'Recurring bills');
+    await page.getByRole('button', { name: 'New recurring bill' }).click();
+    await page.getByLabel('Amount', { exact: true }).fill(amount);
+    await page.getByLabel('Description').fill(title);
+    await page.getByRole('tab', { name: 'Day' }).click();
   },
 };
 
@@ -1924,6 +2018,46 @@ const OPEN_RECEIPT: Record<string, Reach> = {
     await page.evaluate(() => window.scrollTo(0, 0));
   },
 };
+
+/** A group of its own whose two phones talked about Groceries (`startComments`). */
+const COMMENTS: Record<string, Reach> = {
+  'expense-detail-comments': async (page) => {
+    await openExpense(page, 'Groceries');
+    await page.getByRole('textbox', { name: 'Add a comment' }).waitFor();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  },
+  'expenses-comments': async (page) => {
+    await tab(page, 'Expenses');
+  },
+  'activity-comments': async (page) => {
+    await tab(page, 'Activity');
+  },
+};
+
+/** The fixture's Groceries and its comments, one from each phone. `other` belongs to Ben. */
+async function startComments(device: Device, other: Device, watch: Watch): Promise<void> {
+  const { secondPhone: them, you } = FIXTURE.group;
+  const link = await createGroup(
+    device,
+    { group: FIXTURE.group.name, you, others: FIXTURE.group.others },
+    watch,
+  );
+  await openTab(device.page, 'Expenses');
+  for (const expense of FIXTURE.expenses) await addExpense(device.page, expense);
+  await expect(pill(device.page)).toHaveText('Synced');
+  await joinAs(other, link, them);
+  const say = async (page: Page, text: string) => {
+    await openExpense(page, 'Groceries');
+    await page.getByRole('textbox', { name: 'Add a comment' }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByText(text).waitFor();
+    await leaveSheet(page);
+    await expect(pill(page)).toHaveText('Synced');
+  };
+  await say(other.page, FIXTURE.comments[them] ?? '');
+  await syncByReload(device.page);
+  await say(device.page, FIXTURE.comments[you] ?? '');
+}
 
 /** A phone that restored the backup with the bill PDF, as Ana. */
 const RESTORED: Record<string, Reach> = {
@@ -2356,11 +2490,14 @@ function reachable(id: string): boolean {
     FRESH_PHONE,
     NO_GROUP,
     ALONE,
+    SEVERAL_GROUPS,
     BILLS,
     BALANCES,
     STRESS,
+    UPCOMING,
     BIG_GROUP,
     RESTORED,
+    COMMENTS,
     RESTORE_INTO,
     OPEN_RECEIPT,
     PIN_PHONE,
@@ -2530,6 +2667,13 @@ for (let part = 1; part <= PARTS; part++)
     const group = async (device: Device, g: { name: string; you: string; others: string[] }) => {
       await createGroup(device, { group: g.name, you: g.you, others: g.others }, watch);
     };
+    const several = async (device: Device) => {
+      for (const g of FIXTURE.severalGroups) {
+        await group(device, g);
+        await addExpenses(device.page, g.expenses);
+      }
+      await expect(pill(device.page)).toHaveText('Synced');
+    };
     // The big group is made on another phone; this one opens its link with no name picked yet.
     const bigGroup = async () => {
       const maker: Device = await newDevice('N');
@@ -2555,11 +2699,27 @@ for (let part = 1; part <= PARTS; part++)
       ['D', NO_GROUP, undefined, false],
       ['C', FRESH_PHONE, undefined, true],
       ['F', ALONE, alone, false],
+      ['T', SEVERAL_GROUPS, several, false],
       ['K', BALANCES, (device: Device) => group(device, FIXTURE.balancesGroup), false],
       ['L', STRESS, (device: Device) => group(device, FIXTURE.stressGroup), false],
+      [
+        'U',
+        UPCOMING,
+        async (device: Device) => {
+          await group(device, FIXTURE.upcomingGroup);
+          await addExpenses(device.page, FIXTURE.upcomingGroup.expenses);
+        },
+        false,
+      ],
       ['M', BIG_GROUP, bigGroup, false],
       ['J', BILLS, (device: Device) => startBills(device, watch, runWorkerTick), false],
       ['P', RESTORED, restoreWithBill, false],
+      [
+        'T',
+        COMMENTS,
+        async (device: Device) => startComments(device, await newDevice('U'), watch),
+        false,
+      ],
       ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch), false],
       ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group), false],
       ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],

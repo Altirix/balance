@@ -24,6 +24,7 @@ function expectCode(fn: () => unknown, code: string): void {
 
 describe('run dates (04 Algorithms section 8.3 examples)', () => {
   it.each([
+    ['daily', '2028-02-27', ['2028-02-27', '2028-02-28', '2028-02-29', '2028-03-01', '2028-03-02']],
     [
       'weekly',
       '2026-12-04',
@@ -217,7 +218,7 @@ describe('validation', () => {
   const base = rule('monthly', '2027-01-31');
 
   it.each<[string, Partial<RecurrenceRule>, string]>([
-    ['unknown frequency', { frequency: 'daily' as never }, 'RULE_INVALID'],
+    ['unknown frequency', { frequency: 'hourly' as never }, 'RULE_INVALID'],
     ['bad anchor shape', { anchor_date: '2027-1-31' }, 'DATE_INVALID'],
     ['anchor not in calendar', { anchor_date: '2027-02-29' }, 'DATE_INVALID'],
     ['anchor before 2000', { anchor_date: '1999-12-31' }, 'DATE_INVALID'],

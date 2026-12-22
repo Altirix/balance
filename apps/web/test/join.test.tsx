@@ -4,6 +4,7 @@ import { ClientEvent } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PENDING_TOKEN_KEY, consumeLinkToken } from '../src/app/link-token';
 import { getDb } from '../src/db/store';
+import { formatAmount } from '../src/components/money';
 import { formatShortDate } from '../src/group/format';
 import { loadOutbox, loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -342,6 +343,57 @@ describe('landing', () => {
     );
     await user.click(row);
     await waitFor(() => expect(router.state.location.pathname).toBe('/group'));
+  });
+
+  describe('the total over all groups', () => {
+    const t = en.screens.landing;
+    /** Ana paid `amount` for Ben, so the group owes it to Ana. */
+    const owed = (name: string, currency: string, amount: number) =>
+      world({ name, currency, members: ['Ana', 'Ben'] }).expense({
+        title: 'Taxi',
+        payers: { Ana: amount },
+        shares: { Ben: amount },
+        currency,
+      });
+    /** The text of the page's head, once the list shows. */
+    const head = async () => {
+      renderAt('/');
+      const title = await screen.findByRole('heading', { level: 1, name: t.yourGroups });
+      return title.parentElement?.textContent;
+    };
+
+    it('nets what I owe in one group against what I am owed in another', async () => {
+      await owed('Trip', 'GBP', 2450).save();
+      await owed('Flat', 'GBP', 1600).save({ me: 'Ben' });
+      const shown = await head();
+      expect(shown).toContain(`${t.youAreOwed}${formatAmount(850, 'GBP')}`);
+    });
+
+    it('converts a group in another currency at the cached rate', async () => {
+      const db = getDb();
+      await db.fx_rates.bulkPut([{ date: '2026-01-05', base: 'EUR', quote: 'GBP', rate: '0.8' }]);
+      await owed('Flat', 'GBP', 1000).save();
+      await owed('Ski', 'GBP', 1000).save();
+      await owed('Lisbon', 'EUR', 1000).save({ me: 'Ben' });
+      expect(await head()).toContain(`${t.youAreOwed}${formatAmount(1200, 'GBP')}`);
+    });
+
+    it('leaves out an expense dated in the future', async () => {
+      const later = { title: 'Hotel', payers: { Ana: 9000 }, shares: { Ben: 9000 } };
+      await owed('Flat', 'GBP', 1000).save();
+      await owed('Trip', 'GBP', 2000)
+        .expense({ ...later, date: '2099-01-01' })
+        .save();
+      expect(await head()).toContain(`${t.youAreOwed}${formatAmount(3000, 'GBP')}`);
+    });
+
+    it('leaves out the demo group and a group where I have no name', async () => {
+      const demo = { resets_at: '2026-12-07T18:00:00.000Z', reset_hours: 6 };
+      await owed('Flat', 'GBP', 1000).save();
+      await owed('Demo', 'GBP', 5000).save({ demo });
+      await owed('New', 'GBP', 7000).save({ me: null });
+      expect(await head()).not.toContain(t.youAreOwed);
+    });
   });
 
   it('returning: a group without a picked name says "Who are you?" and opens it', async () => {

@@ -16,7 +16,7 @@ import '../../styles/group-card.css';
 export function DeskSide({ g, children }: { g: GroupView; children: ReactNode }) {
   const s = t.summary.desk;
   const navigate = useNavigate();
-  const { state, view, group, tones } = g;
+  const { counted: state, view, group, tones } = g;
   const all = summaryOf(state, rangeFor('all', g.today));
   const people = view.rows.length;
   const range = rangeFor('thisMonth', g.today);

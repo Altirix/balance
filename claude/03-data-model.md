@@ -18,7 +18,7 @@ Related: [02 Architecture](02-architecture.md), [04 Algorithms](04-algorithms.md
 
 ## 2. Server tables
 
-There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), and eleven account tables (migration `0011`, D52). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
+There are ten group tables (migrations `0000` to `0010` in `apps/api/drizzle`), eleven account tables (migration `0011`, D52), and two notification tables (migration `0017`, D61: `push_subscriptions`, one row for each group and device, and `push_keys`). The rules for a schema change are in the [developer guide](../docs/guide/developer-guide.md#9-changing-the-database-schema). No table holds members, expenses, or settlements. Their fields are in the event catalogue (section 4).
 
 ```mermaid
 erDiagram
@@ -135,6 +135,8 @@ erDiagram
 | `groups (token_hash)` unique | Auth lookup (D01) |
 | `pin_grants (group_id, grant_hash)` primary key | Grant lookup. An unlock adds its own grant and never replaces another device's grant. |
 | `pin_grants (group_id, id)` | Drop the oldest grant at `maxPinGrantsPerGroup` |
+| `push_subscriptions (group_id, endpoint_hash)` primary key | One subscription for each device in a group. Subscribing again replaces it. |
+| `push_subscriptions (group_id, id)` | Drop the oldest device over the limit |
 | `attachment_objects (group_id, attachment_id)` primary key | One file for each attachment ID in a group. The upload is idempotent by this key. Quota sums the rows of a group. |
 | `attachment_objects (created_at)` | Garbage collection of orphan files |
 | `attachment_objects (removed_at)`, partial: not null | Garbage collection of removed files |
@@ -246,6 +248,8 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `category.archived` | none | F15 |
 | `attachment.added` | owner_type, owner_id, mime, bytes, width, height, sha256 | F09 |
 | `attachment.removed` | none | F09 |
+| `comment.added` | expense_id, member_id, written_at, text (1 to 2000 characters) | D60 |
+| `comment.removed` | none | D60 |
 | `budget.set` | category_id (null for the whole group), amount | F15 |
 | `budget.cleared` | none | F15 |
 | `import.committed` | source (`splitwise` or `settleup`), file_sha256, event_count | F13 |
@@ -273,7 +277,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Import batch | Batch events may come in several pushes, mixed with other events. `import.committed` comes last. Rules below and in section 5b. |
 | Batch visibility | The projection ignores a batch without `import.committed`: balances, summaries, the member list, CSV and print exports all read the projection. The events are stored and counted in the group quota. |
 | Batch commit count | `event_count` of `import.committed` must equal the stored events of the batch. Otherwise core refuses the commit (`BATCH_INVALID`), so a part of a batch never becomes visible. |
-| Batch content | Create events only: `member.added`, `expense.created`, `settlement.created`, and the other `*.created` and `attachment.added`. Never `group.created`, an update, a rate confirmation, or a rollback (`BATCH_INVALID`). |
+| Batch content | Create events only: `member.added`, `expense.created`, `settlement.created`, the other `*.created`, `attachment.added` and `comment.added`. Never `group.created`, an update, a rate confirmation, or a rollback (`BATCH_INVALID`). |
 | Batch sender | Every batch event and the commit have the author and device of the first batch event (`BATCH_INVALID`). |
 | Batch closed | After its commit, or after a `batch.rolled_back`, a batch takes no event (`BATCH_INVALID`). A second `import.committed` with the same ID is `ENTITY_EXISTS`. A batch ID is never used again. |
 | Batch size | At most `MAX_IMPORT_BATCH_EVENTS` (10,200) events, commit not counted (`BATCH_SIZE_LIMIT`, core). At most `quota.maxBatchBytes` (default 32 MiB) counted bytes (`BATCH_SIZE_LIMIT`, API). |
@@ -494,6 +498,7 @@ Version 1 declared six projection stores (`members`, `expenses`, and others) tha
 | I26 | Item split service split, for the single service and for each named fee on its own: absent means in proportion to the item subtotals. `equal` shares the service in equal parts, by `allocate()`, between the members with a weight above 0 on a line. `member` gives all of it to one group member, who gets a share line even with no item. The parts of each fee sum to that fee. Discount, tax, and tip never follow it. | schema, core (both folds) |
 | I27 | Categories have one level. A custom category's `parent_id` names a top-level category (a default without a parent, or a custom category without `parent_id`), never itself. A category that is the parent of another has no parent. | schema, core (both folds) |
 | I29 | Linked refunds (D39): the link is set at create and never changes. A live refund names an expense of the group that exists, is not deleted, is not a refund (amount above 0, no link), and has the same currency. The live refunds of one expense sum to at most its amount, and give each member back at most their share. An expense with live refunds stays live and keeps these rules on every update, rate confirmation, tap-to-assign, and rollback: delete its refunds first. A `batch.rolled_back` is the one path that may delete an imported expense with refunds; the refunds then stay. | schema, core (both folds) |
+| I30 | Comments (D60): a comment names an expense and a member of the group. Outside an import batch, the event's author is the comment's writer, both to add and to remove it. In a batch the writer is the one the backup names. The expense may be deleted already, since the comment can come from a device that was offline. A comment has no update and no `entity.rolled_back`; `batch.rolled_back` removes the comments of its batch. | core (both folds) |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 

@@ -58,6 +58,7 @@ export function instance(c: ApiContext, api: Api): Response {
     group_creation: api.groupCreation,
     demo: api.demo?.enabled() ?? false,
     accounts: api.passkey !== null,
+    push: api.push,
     ...(sso === null ? {} : { sso: { name: sso.config.name, only: sso.config.only } }),
   } satisfies InstanceResponse);
 }

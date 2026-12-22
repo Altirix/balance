@@ -222,7 +222,7 @@ services:
     environment:
       LIMITS_FILE: /etc/balance/limits.json
       WORKER_HEALTH_FILE: /tmp/balance-worker-alive
-    # backend has no route out: egress carries the rate fetch and an outside S3 store.
+    # backend has no route out: egress carries the rate fetch, notifications, and an outside S3 store.
     networks: [backend, egress]
     stop_grace_period: 40s
     depends_on:

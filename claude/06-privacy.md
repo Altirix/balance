@@ -33,10 +33,13 @@ This file says what Balance stores, who can read it, and what leaves the server.
 | Single sign-on link: SHA-256 of the provider issuer and user ID, link and last use dates; sign-in flow state for 10 minutes (D57) | Server database | Sign in with the operator's provider | Until the person unlinks it or deletes the account. A flow goes once used or expired. | Server operator. The provider knows when a person signs in to Balance. |
 | Tombstone: SHA-256 of the group ID and of the last token | Server database | Answer 410 to late requests. Stop the same group ID from coming back. | Kept for good. No name, no date, no content. | Server operator (hashes only) |
 | Events (expenses, shares, settlements, rollbacks) | Server database and device | Balances, log, sync | Same as group | Link holders, server operator |
+| Comments on expenses (D60) | Server database and device, in the events | Talk about an expense where it is | Same as group. A deleted comment no longer shows in the app; its event stays in the log, and in a full copy, until the group is deleted. | Link holders, server operator |
 | Group link token | Full token in the link on devices. Server stores the hash only. | Access key | Until link rotation or group delete | Link holders |
 | Public demo group (D36, only with `DEMO_GROUP=on`) | Server database: the group as above, and its token in clear in `demo_group` | Let anyone try the app from the start page | Until the next reset (every 6 hours by default), then deleted like any group | Everyone who opens the start page. Do not put real data in it: the app says so on every screen. |
 | Group PIN (when set) | Server stores a salted scrypt hash. Devices never store it. | Guard a leaked link | Until changed or group delete | Nobody (hash only) |
 | PIN grant | Device keeps it. Server stores its SHA-256 hash with the device ID and a date. | Skip the PIN on a device that entered it | Until PIN change, PIN removal, link rotation, or group delete | Nobody (hash only) |
+| Notification subscription: push address, its public key and secret, the member, the chosen kinds, and the last reminder (who asked, when) (D61) | Server database | Send notifications to a device that asked for them | Until the device turns them off or leaves the group, the push service says it is gone, the PIN or link changes, or group delete | Server operator. Link holders see only which members take reminders. |
+| Notification key pair of the server (D61) | Server database | Prove to push services who sends | Kept for good | Server operator |
 | Device ID | Device and event records | Mark who made each event (D02) | Same as group | Link holders, server operator |
 | Selected member | Device only | Skip "Who are you?" | Until the user clears site data | The user |
 | Payment handles | Server database and device | Build payment links (D22) | Same as group | Link holders, server operator |
@@ -60,12 +63,15 @@ flowchart LR
     RATE["Rate provider (Frankfurter)"]
     CLAUDE["Claude API (Anthropic), hosted scan only"]
     PAY["Payment app on the device"]
+    PUSH["Push service of the browser"]
 
     DEV <-->|"Group data over HTTPS"| SRV
     SRV -->|"Date and currency codes only. No personal data."| RATE
     RATE -->|"Public rates"| SRV
     SRV -.->|"Receipt photos of one scan. Off by default."| CLAUDE
     CLAUDE -.->|"Items and totals as JSON"| SRV
+    SRV -.->|"Encrypted notification. Off until a device asks."| PUSH
+    PUSH -.->|"Encrypted notification"| DEV
     DEV -->|"Deep link: handle and amount. Opened on the device."| PAY
 ```
 
@@ -75,6 +81,7 @@ flowchart LR
 | Payment link | Device | Payee handle, amount | Anything to our server | Link opens on the device. The server is not involved. |
 | Hosted receipt scan | API, for one scan job | The photos of that scan, in order, and fixed reading instructions. The operator's API key. The provider also sees the server's own IP address. A receipt photo can show personal data: the shop and its address, the date and time, what was bought, and often the last digits of a card or a loyalty number. | Group name, member names, the group link, other events, user IP addresses, device IDs | Only with `SCAN_PROVIDER=anthropic` or `openai-compatible` in the operator's `config/api.env`. With `openai-compatible` the photos go to the operator's endpoint and the provider behind it, named to members by `SCAN_OPENAI_SENT_TO`; a gateway may log requests unless the operator turns content logging off. Off by default. Each scan is a choice of the member in the app: "External LLM". The on-device reader is the default and sends nothing. The server does not store the photos after the job. Anthropic's own terms set what it keeps. Photo budgets per IP and per group cap the volume. |
 | Single sign-on (D57) | API, when a person picks "Continue with" the provider | The client ID, the redirect address, a PKCE challenge, state and nonce; then the one-time code, the client secret and the PKCE verifier. The provider sends back an ID token with its user ID. | Group data, members, names, emails. Balance asks for the `openid` scope only (plus `groups` when `SSO_ALLOWED_GROUPS` is set). | Off until the operator writes `config/sso.env`. The provider is the operator's own. |
+| Notification (D61) | Worker, for a device that turned them on | To the push service of the browser (Google, Mozilla, Apple or Microsoft): the device's push address, the size and time of the message, and the project address. The message is encrypted for the device. The service also sees the server's own IP address. | The text of the message in clear, the group, the member, the link | Off until a person turns them on for a device. The operator can turn them off with `PUSH_ENABLED=false`. |
 
 Comparing the two readers adds no new flow. "Compare with the LLM" (or "Compare with the external LLM" after a reload) sends the photos like any other server scan. It never starts by itself. The app shows the same words as the capture view first. They say when the photos go on to Anthropic, or to the provider the server names. Nothing is sent until the member taps "Send the photos and compare". Turning on both readers on the capture screen is off by default and asks again before the photos go. "Compare with on-device OCR" sends nothing. Both readings and the choices stay in memory with the scan's draft. The expense keeps the final lines, and the kept pictures of section 3b. The photos for the server get the same re-encode as attachments. It removes all metadata (place, time, camera) before they leave the device.
 

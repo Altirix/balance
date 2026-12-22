@@ -1,7 +1,8 @@
 import { asMemberId } from './ids';
 import { at } from './lookup';
 import { IsoDate, MAX_MEMBER_PERIODS, type MemberPeriod, type Split } from '@balance/schema';
-import { computeBalances, type BalanceSource } from './balance';
+import { computeBalances } from './balance';
+import { countedState } from './counted';
 import { compareMemberIds } from './money/allocate';
 import { CodedError } from './money/errors';
 import type { MemberRecord, ProjectionState } from './projection/state';
@@ -257,12 +258,13 @@ export interface PeriodChangeImpact {
 
 /**
  * Checks a planned `member.period_changed` and reports which live expenses name the member on a
- * date outside the new periods. Throws `UNKNOWN_MEMBER`, or a `checkPeriods` error (I10).
+ * date outside the new periods, upcoming ones too; the balance is the one on `today`. Throws `UNKNOWN_MEMBER`, or a `checkPeriods` error (I10).
  */
 export function periodChangeImpact(
-  state: BalanceSource,
+  state: ProjectionState,
   memberId: string,
   nextPeriods: readonly MemberPeriod[],
+  today: string,
 ): PeriodChangeImpact {
   const member = state.members[memberId];
   if (member === undefined) {
@@ -287,7 +289,7 @@ export function periodChangeImpact(
         ? -1
         : 1,
   );
-  const balance = computeBalances(state).get(memberId) ?? 0;
+  const balance = computeBalances(countedState(state, today)).get(memberId) ?? 0;
   const leaves = nextPeriods.every((p) => p.leave_date !== null);
   return { memberId, balance, leavesWithBalance: leaves && balance !== 0, flagged };
 }
