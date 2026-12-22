@@ -109,9 +109,9 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 <a id="part-list"></a>
 
-Several things of one kind under a section label, where each row stands on its own: it opens, is picked or is switched by itself (people, groups, categories, expenses, bills, payment details, passkeys and sign-in methods, settings switches, and the choices in a pick sheet). Plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3; rule written 21 Dec). Every row starts with its icon, tile or avatar so the eye has somewhere to land; dates to come hang from a dot on a line (`timeline-row`, a bill's next runs); other rows with nothing to lead them (bare numbers) stay in a Card. `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan). Sheets follow the same rule: a pick list is plain rows (`pick-list` round the choices, `pick-row` on each: no box, no lines, the tint 8px past the text), a form is a card.
+Several things of one kind under a section label, where each row stands on its own: it opens, is picked or is switched by itself (people, groups, categories, expenses, bills, payment details, passkeys and sign-in methods, settings switches, and the choices in a pick sheet). Plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3; rule written 21 Dec). Every row starts with its icon, tile or avatar so the eye has somewhere to land; dates to come hang from a dot on a line (`timeline-row`, a bill's next runs); other rows with nothing to lead them (bare numbers) stay in a Card. `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan). Sheets follow the same rule: a pick list is plain rows (`pick-list` round the choices, `choice-row` on each: no box, no lines, the tint 8px past the text), a form is a card.
 
-Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`, `.pick-list`, `.pick-row`, `.timeline-row`.
+Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`, `.pick-list`, `.choice-row`, `.timeline-row`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/list.light.webp" width="300" alt="List (plain rows), light"></td><td><img src="parts/list.dark.webp" width="300" alt="List (plain rows), dark"></td></tr></table>
@@ -1501,7 +1501,11 @@ One message of a conversation: the comments on an expense. Someone else's sits o
 Canvas board: **ExpenseDetailComments** (page "Shared parts"). Classes: `.chat-bubble`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
-<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+<tr><td><img src="parts/chat-bubble.light.webp" width="300" alt="Chat bubble, light"></td><td><img src="parts/chat-bubble.dark.webp" width="300" alt="Chat bubble, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Bubble | padding 10px 14px · border-radius 20px · max-width 78% |
 
 ### `ChatBubble`
 

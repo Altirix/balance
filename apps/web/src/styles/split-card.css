@@ -35,13 +35,13 @@
   margin-inline: calc(-1 * var(--space-2));
 }
 
-.pick-row {
+.choice-row {
   padding-inline: var(--space-2);
   border-radius: var(--radius-lg);
 }
 
 @media (hover: hover) {
-  .pick-row:hover {
+  .choice-row:hover {
     background: var(--color-accent-tint);
   }
 }

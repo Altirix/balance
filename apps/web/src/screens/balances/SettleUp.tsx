@@ -536,7 +536,7 @@ function SettlePick(props: {
           </h2>
           <div role="radiogroup" aria-labelledby="pick-suggested" className="pick-list">
             {view.transfers.map((x, i) => (
-              <label key={pairKey(x)} className="settle-pick__row pick-row">
+              <label key={pairKey(x)} className="settle-pick__row choice-row">
                 <input
                   type="radio"
                   name="settle-pick"

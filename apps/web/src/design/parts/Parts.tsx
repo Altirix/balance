@@ -197,10 +197,10 @@ function PlainListPart() {
           </Rows>
         </List>
       </State>
-      <State name="A pick sheet's choices: pick-list and pick-row">
+      <State name="A pick sheet's choices: pick-list and choice-row">
         <div className="pick-list">
           {MEMBERS.slice(0, 3).map((m, i) => (
-            <label key={m} className="add-split__row pick-row">
+            <label key={m} className="add-split__row choice-row">
               <MemberAvatar name={m} index={i} />
               <span className="add-split__name">{m}</span>
               <input type="checkbox" defaultChecked={i === 0} />

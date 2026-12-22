@@ -269,5 +269,12 @@
       "padding": "12px 0px",
       "gap": "12px"
     }
+  },
+  "chat-bubble": {
+    "Bubble": {
+      "padding": "10px 14px",
+      "border-radius": "20px",
+      "max-width": "78%"
+    }
   }
 }

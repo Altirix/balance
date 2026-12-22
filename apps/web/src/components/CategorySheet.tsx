@@ -196,7 +196,7 @@ function SheetOption(props: {
 }) {
   const { option: o, sub, selected } = props;
   const visual = categoryVisual(props.state, o.id);
-  const classes = ['cat-item', 'pick-row'];
+  const classes = ['cat-item', 'choice-row'];
   if (sub) classes.push('cat-item--sub');
   if (props.active) classes.push('cat-item--active');
   return (
@@ -265,7 +265,7 @@ function CreateCard({ typed, onCreate }: { typed: string; onCreate: (name: strin
   return (
     <>
       <div className="pick-list">
-        <button type="button" className="cat-create pick-row" onClick={() => onCreate(typed)}>
+        <button type="button" className="cat-create choice-row" onClick={() => onCreate(typed)}>
           <PlusIcon className="icon" />
           {typed === '' ? t.common.newCategory : p.create(typed)}
         </button>

@@ -134,7 +134,7 @@ export function PickSheet(props: SheetProps & { pick: PickKey }) {
               role="checkbox"
               aria-checked={checked}
               aria-label={s.optionLabel(o.name, props.words.count(count))}
-              className="filter-sheet__row pick-row"
+              className="filter-sheet__row choice-row"
               onClick={() =>
                 setTicked(checked ? ticked.filter((x) => x !== o.id) : [...ticked, o.id])
               }
