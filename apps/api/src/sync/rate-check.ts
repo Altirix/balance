@@ -5,12 +5,12 @@ import {
   type ProviderRateClaim,
   type ProviderRateVerdict,
   type RateTable,
+  addDays,
 } from '@balance/core';
 import type { Database, Transaction } from '../db/client';
 import { RATES_BASE, readRateTable } from '../db/rate-table';
 import { fxRates } from '../db/schema/fx-rates';
 import { QuotaExceededError } from '../security/quota';
-import { addDays } from '../local-date';
 
 export const RATE_MISMATCH_REASON =
   'This rate is not the provider rate that the server has for this date.';

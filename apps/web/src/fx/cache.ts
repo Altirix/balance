@@ -17,11 +17,6 @@ function fromDayIndex(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** Calendar date in UTC of a time in ms since epoch. Provider dates have no time zone. */
-export function utcDate(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
-}
-
 /** A rates request: `from` to `to`, both included. */
 export interface DateRange {
   from: string;

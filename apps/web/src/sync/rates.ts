@@ -1,5 +1,6 @@
 import { groupRange, type BalanceDb } from '../db/store';
 import {
+  utcDate,
   applyPending,
   countProvisionalRates,
   planRateConfirmations,
@@ -23,7 +24,6 @@ import {
   pruneRates,
   rateCacheSignature,
   storeRates,
-  utcDate,
   type DateRange,
 } from '../fx/cache';
 import { eventOf } from '../group/events';

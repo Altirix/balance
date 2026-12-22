@@ -1,3 +1,4 @@
+import { localDate } from '@balance/core';
 import {
   CreateGroupRequest,
   type CreateGroupResponse,
@@ -34,7 +35,6 @@ import { readCurrentDemo, resetDemoGroup, type CurrentDemo } from '../demo/reset
 import { errorBody, Refusal, refusalResponse } from '../http/errors';
 import { parseJsonBody, refuseNonJson } from '../http/request';
 import type { Api, ApiContext } from '../http/route';
-import { localDate } from '../local-date';
 import { InstanceFullError, instanceFullResponse } from '../security/instance';
 import { QuotaExceededError, quotaResponse } from '../security/quota';
 import type { CreateOutcome } from '../security/rate-limit';
@@ -106,7 +106,7 @@ async function storeGroup(
     const device = {
       deviceId: creator.device_id,
       memberId: creator.entity_id,
-      date: localDate(event.payload.time_zone),
+      date: localDate(event.payload.time_zone, new Date()),
     };
     results = await createGroupWithEvents(
       api.db,

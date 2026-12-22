@@ -1,3 +1,4 @@
+import { utcDate } from '@balance/core';
 import {
   PIN_INCORRECT_CODE,
   type RemovePinRequest,
@@ -11,7 +12,6 @@ import { hashGroupToken, tokenHashesEqual } from '../auth/token';
 import { rotateToken, storePin, storeUnlock } from '../db/group-security';
 import { errorBody } from '../http/errors';
 import type { Api, ApiContext } from '../http/route';
-import { utcDate } from '../local-date';
 import type { PinWorkKind } from '../security/rate-limit';
 
 /** PIN (D03) and rotation (D26) take a POST body, so no secret is in a URL. */

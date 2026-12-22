@@ -1,3 +1,4 @@
+import { utcDate } from '@balance/core';
 import { DATA_REJECTED_CODE } from '@balance/schema';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -12,7 +13,6 @@ import { refuseInDemo } from './demo/refuse';
 import { errorBody, Refusal, refusalResponse, routeNotFound } from './http/errors';
 import { parseJsonBody, toIssues } from './http/request';
 import type { AccessClass, ApiEnv, Route } from './http/route';
-import { utcDate } from './local-date';
 import type { DemoSwitch } from './routes/groups';
 import { ROUTES } from './routes/table';
 import type { ScanService } from './scan/service';
