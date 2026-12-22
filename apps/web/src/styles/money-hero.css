@@ -87,6 +87,7 @@
 
 .amount-hero__sub strong {
   color: var(--color-text);
+  font-weight: 500;
 }
 
 .amount-hero__sub em {
