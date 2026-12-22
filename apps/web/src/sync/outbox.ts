@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import {
   groupRange,
   getDb,
@@ -20,7 +21,6 @@ import {
   type PushStatus,
 } from '@balance/schema';
 import { ApiError, groupAuth, invalidResponse, pushEvents, type PushOutcome } from '../api/client';
-import { isRecord } from '../db/record';
 import { setPendingCount, setStorageFull, syncInputs } from '../state/sync-status';
 import { rateCacheSignature } from '../fx/cache';
 import {

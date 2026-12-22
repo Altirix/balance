@@ -76,15 +76,23 @@ export function memberName(state: ProjectionState, id: string): string {
   return state.members[id]?.data.name ?? '?';
 }
 
-/** Active on `date` (D15), plus anyone already in the split (who left after the date). */
+/**
+ * Who a split on `date` offers: the members active then (D15), and anyone already in the split
+ * (who left after the date). On a date when nobody was, such as one before the group was made, it
+ * offers every member, so the expense can still be shared; the form then says who was not here.
+ */
 export function membersForSplit(
   state: ProjectionState,
   date: string,
   alsoIds: readonly string[],
 ): MemberOption[] {
-  return ordered(state)
-    .filter((m) => isMemberActiveOn(m, date) || (!m.archived && alsoIds.includes(m.id)))
-    .map((m) => ({ id: m.id, name: m.data.name }));
+  const members = ordered(state).filter((m) => !m.archived);
+  const active = members.filter((m) => isMemberActiveOn(m, date));
+  const offered =
+    active.length === 0
+      ? members
+      : members.filter((m) => active.includes(m) || alsoIds.includes(m.id));
+  return offered.map((m) => ({ id: m.id, name: m.data.name }));
 }
 
 export function addExpense(

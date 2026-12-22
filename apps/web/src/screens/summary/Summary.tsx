@@ -25,7 +25,7 @@ import { ScreenBar, Side } from '../../components/HeaderSlot';
 import { useLocation } from '../../app/router';
 import { useWide } from '../../features/layout/wide';
 import { AmountHero, Money } from '../../components/AmountHero';
-import { Card } from '../../components/Card';
+import { Card, List } from '../../components/Card';
 import { TabBack } from '../../components/TabBack';
 import { GroupName } from '../../components/GroupName';
 import { EmptyState } from '../../components/EmptyState';
@@ -210,9 +210,9 @@ function Report({ state, result, view, range, today, memberId, tones, open }: Re
           />
         </Card>
       ) : view.kind === 'day' ? (
-        <Card id="summary-expenses" title={t.common.expenses} className="split-card--even">
+        <List id="summary-expenses" title={t.common.expenses}>
           <DayExpenses state={state} memberId={memberId} date={view.date} />
-        </Card>
+        </List>
       ) : (
         <Card id="summary-day" title={s.byDay} className="split-card--even">
           {shape === 'week' ? (

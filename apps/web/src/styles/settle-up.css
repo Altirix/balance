@@ -7,7 +7,6 @@
 }
 .settle-after,
 .settled-last,
-.settle-pick__card,
 .settle-photos__row {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -99,17 +98,11 @@
   line-height: var(--leading-none);
   content: '→';
 }
-.settle h2.settle__pays,
-.settle h2.settle__pair {
+.settle h2.settle__pays {
   color: var(--color-text);
   font-size: var(--text-title);
   font-weight: 500;
-}
-.settle h2.settle__pays {
   text-align: center;
-}
-.settle h2.settle__pair {
-  font-size: var(--text-lg);
 }
 .settle__pays-word {
   color: var(--color-accent-text);
@@ -243,18 +236,14 @@
   gap: var(--space-3);
   width: 100%;
   min-height: 56px;
-  padding: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
   border: 0;
-  border-top: 1px solid var(--color-border);
   background: none;
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-body);
   text-align: start;
   cursor: pointer;
-}
-.settle-pick__card > :first-child {
-  border-top: 0;
 }
 .settle-pick__row input[type='radio'] {
   width: 20px;
@@ -289,10 +278,6 @@
   transform: translateY(-50%);
 }
 
-.settle__actions {
-  display: grid;
-  gap: var(--space-2);
-}
 /* A way to pay: its name and its details each stay on one line. */
 .pay-way__name,
 .pay-way__sub {

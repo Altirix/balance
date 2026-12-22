@@ -1,4 +1,11 @@
-import { computeBalances, formatMoney, money, project, simplifyDebts } from '@balance/core';
+import {
+  everyExpense,
+  computeBalances,
+  formatMoney,
+  money,
+  project,
+  simplifyDebts,
+} from '@balance/core';
 import { ClientEvent } from '@balance/schema';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -59,7 +66,7 @@ describe('balances screen', () => {
     const seeded = await flat().save({ me: 'Ben' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
-    const expected = computeBalances(state);
+    const expected = computeBalances(everyExpense(state));
     const rows = within(await balancesSection()).getAllByRole('listitem');
     expect(rows).toHaveLength(expected.size);
     for (const [id, amount] of expected) {
@@ -106,7 +113,7 @@ describe('balances screen', () => {
     ).toBeInTheDocument();
   });
 
-  it('lists my transfers, then up to two others and "and N more" (boards Main, BalancesSquare)', async () => {
+  it('lists my transfers, then one line for the others (boards Main, BalancesSquare)', async () => {
     const seeded = await world({ members: ['Ana', 'Ben', 'Chloe', 'Dan', 'Eve', 'Fay'] })
       .expense({ title: 'Dinner', payers: { Ana: 6000 }, shares: { Ben: 3000, Chloe: 3000 } })
       .expense({ title: 'Taxi', payers: { Eve: 2000 }, shares: { Fay: 2000 } })
@@ -114,14 +121,13 @@ describe('balances screen', () => {
       .save({ me: 'Dan' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
-    const core = simplifyDebts(computeBalances(state));
+    const core = simplifyDebts(computeBalances(everyExpense(state)));
     const others = core.filter((t) => t.from !== seeded.ids.Dan && t.to !== seeded.ids.Dan);
     expect(others.length).toBe(3);
     expect(await screen.findByText(s.youPay(1))).toBeInTheDocument();
     const lines = await cardLines();
     expect(lines[0]).toBe('You → Ana£\u202f10.00');
-    expect(lines.slice(1, 3).every((l) => l.startsWith('Others: '))).toBe(true);
-    expect(lines[3]).toBe(s.othersMore(1));
+    expect(lines.slice(1)).toEqual([s.othersMore(3, true)]);
   });
 
   it('says nothing for me to pay when I am square and others are not', async () => {
@@ -547,14 +553,13 @@ describe('big groups', () => {
     expect(names()).toHaveLength(5);
   });
 
-  it('lists my transfer, two others and "and N more" in the card', async () => {
+  it('lists my transfer and one line for the others in the card', async () => {
     await big().save({ me: 'M4' });
     renderAt('/group');
     expect(await screen.findByText(s.youPay(1))).toBeInTheDocument();
     const lines = await cardLines();
     expect(lines[0]).toMatch(/^You → M1£/);
-    expect(lines).toHaveLength(4);
-    expect(lines[3]).toBe(s.othersMore(4));
+    expect(lines.slice(1)).toEqual([s.othersMore(6, true)]);
   });
 
   it('shows no Show all button for a group of five or fewer', async () => {

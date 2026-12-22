@@ -1,4 +1,4 @@
-import { at, keysOf } from '../lookup';
+import { at, keysOf, addTo } from '../lookup';
 import {
   categoryById,
   CATEGORY_PALETTE,
@@ -7,6 +7,7 @@ import {
 } from '@balance/schema';
 import { allocate, compareMemberIds } from '../money/allocate';
 import { isOpenReceipt } from '../projection/invariants';
+import type { CountedMark } from '../counted';
 import type { ProjectionState } from '../projection/state';
 
 /** Percentages are integers in hundredths of a percent, so 100.00% is 10000. */
@@ -135,7 +136,8 @@ export interface Summary {
   readonly byDay: readonly DaySpend[];
 }
 
-export type SummarySource = Pick<ProjectionState, 'group' | 'members' | 'expenses' | 'categories'>;
+export type SummarySource = Pick<ProjectionState, 'group' | 'members' | 'expenses' | 'categories'> &
+  CountedMark;
 
 /** Totals and counts of one list of categories, by key. */
 class Bucket {
@@ -165,10 +167,6 @@ class Bucket {
       count,
     }));
   }
-}
-
-function add(map: Map<string, number>, key: string, delta: number): void {
-  map.set(key, (map.get(key) ?? 0) + delta);
 }
 
 function nextMonth(month: string): string {
@@ -223,9 +221,9 @@ export function summarize(
       subsOf.set(info.parent.categoryId, subs);
       subs.add(info, amount);
     }
-    for (const share of data.shares) add(shares, share.member_id, share.base_amount);
-    for (const payer of data.payers) add(paid, payer.member_id, payer.base_amount);
-    add(months, date.slice(0, 7), amount);
+    for (const share of data.shares) addTo(shares, share.member_id, share.base_amount);
+    for (const payer of data.payers) addTo(paid, payer.member_id, payer.base_amount);
+    addTo(months, date.slice(0, 7), amount);
     const day = days.get(date);
     days.set(date, { date, total: (day?.total ?? 0) + amount, count: (day?.count ?? 0) + 1 });
   }

@@ -1,4 +1,13 @@
-import { applyPending, computeBalances, emptyState, type ProjectionState } from '@balance/core';
+import {
+  applyPending,
+  computeBalances,
+  countedState,
+  emptyState,
+  everyExpense,
+  type ProjectionState,
+  isRecord,
+} from '@balance/core';
+import { todayOf } from '../../group/events';
 import {
   DeviceId,
   ExportFile,
@@ -9,7 +18,6 @@ import {
   type ClientEvent,
   type ExportEvent,
 } from '@balance/schema';
-import { isRecord } from '../../db/record';
 import { memberTones } from '../../group/local';
 import { livePhotoRecords } from '../export/backup';
 import { keepCommittedBatches } from '../export/json';
@@ -214,7 +222,7 @@ export function prepareFile(file: ExportFile, deviceId: string): PreparedImport 
   ) {
     return refuse('invalid');
   }
-  const balances = computeBalances(state);
+  const balances = computeBalances(everyExpense(state));
   const listed = new Map<string, number>(file.balances.map((row) => [row.member_id, row.amount]));
   const sameBalances =
     listed.size === file.balances.length &&
@@ -267,10 +275,10 @@ function livePhotosOf(
   });
 }
 
-/** Each balance of `state` with the member's name and the avatar tone they have on Balances. */
+/** Each balance of `state` today, as Balances shows it, with the member's name and avatar tone. */
 export function balanceRows(state: ProjectionState) {
   const tones = memberTones(state);
-  return [...computeBalances(state)].map(([memberId, amount]) => ({
+  return [...computeBalances(countedState(state, todayOf(state)))].map(([memberId, amount]) => ({
     memberId,
     name: state.members[memberId]?.data.name ?? '?',
     tone: tones.get(memberId) ?? 0,

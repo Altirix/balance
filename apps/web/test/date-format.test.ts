@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays,
+  shiftDay,
   clockOf,
   daysBetween,
   formatDateLong,
@@ -8,6 +8,7 @@ import {
   formatDayHeading,
   formatShortDate,
   shiftMonth,
+  formatUntil,
   shortDatesFor,
 } from '../src/group/format';
 
@@ -21,7 +22,7 @@ describe('calendar dates', () => {
     ['a long date in UTC, never a day off', formatDateLong('2027-01-05'), '5 January 2027'],
     ['the month after December', shiftMonth('2026-12', 1), '2027-01'],
     ['the month before January', shiftMonth('2026-01', -1), '2025-12'],
-    ['the day before 1 March', addDays('2026-03-01', -1), '2026-02-28'],
+    ['the day before 1 March', shiftDay('2026-03-01', -1), '2026-02-28'],
     ['the days from 2 to 10 June', daysBetween('2026-06-02', '2026-06-10'), 8],
     ['the days from 11 to 10 June, backwards', daysBetween('2026-06-11', '2026-06-10'), -1],
     ['a 24-hour clock with two digits', clockOf('2025-01-01T00:07:00.000Z', 'UTC'), '00:07'],
@@ -64,5 +65,19 @@ describe('date and time of an instant', () => {
     const text = formatDateTime('2026-12-07T12:00:00Z');
 
     expect(text).toMatch(/^7 Dec 2026, \d\d:\d\d$/);
+  });
+});
+
+describe('how far off a date is', () => {
+  it.each([
+    ['2026-12-16', 'in 1 day'],
+    ['2026-12-28', 'in 13 days'],
+    ['2026-12-29', 'in 2 weeks'],
+    ['2027-01-14', 'in 4 weeks'],
+    ['2027-01-15', 'in 1 month'],
+    ['2027-12-14', 'in 11 months'],
+    ['2027-12-15', 'in 1 year'],
+  ])('says %s from 15 Dec 2026 is %s', (date, words) => {
+    expect(formatUntil('2026-12-15', date)).toBe(words);
   });
 });

@@ -4,25 +4,19 @@ import type { PaymentHandle } from '@balance/schema';
 import { useNavigate, useSearchParams } from '../../app/router';
 import { BottomSheet } from '../../components/BottomSheet';
 import { ActionRow, List, OpenRow, PlainRows, Rows, SectionLabel } from '../../components/Card';
-import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { AmountField } from '../../components/form/AmountField';
-import {
-  amountError,
-  usePaymentForm,
-  type PaymentForm,
-} from '../../features/settlements/payment-form';
+import { usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { HandleLabel, HandleTile } from '../../components/HandleLabel';
 import { CopyIcon, Icon, type IconProps } from '../../components/icons';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { useModal } from '../../components/useModal';
-import { amountToInputText, formatAmount, formatWithBase } from '../../components/money';
-import { Panel } from '../../components/Panel';
+import { amountToInputText, formatWithBase } from '../../components/money';
 import { navigateUp } from '../../app/up';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { handleKey, shownValue } from '../../features/settlements/handle-text';
-import { payTarget, readAmount } from '../../features/settlements/model';
+import { payTarget } from '../../features/settlements/model';
 import {
   handleChangeNeedsNotice,
   payWays,
@@ -32,6 +26,7 @@ import {
 import { dateInZone } from '../../group/events';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
+import { AmountBlock, PairHead } from '../balances/payment-head';
 import '../../styles/badge.css';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
@@ -67,32 +62,25 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
   const { view } = g;
   const navigate = useNavigate();
   const suggested = view.transfers.find((x) => x.from === from && x.to === to);
-  const [sendTyped, setSendTyped] = useState<string | null>(null);
   // `opened` once a payment app opened from here; `asking` while "Mark as paid?" shows.
   const [visit, setVisit] = useState({ opened: false, asking: false });
-  // The link's amount follows the suggested transfer until the member types; the amount paid
-  // follows the link's amount.
-  const sendTextOf = (currency: string) =>
-    sendTyped ??
-    (suggested && currency === view.currency ? amountToInputText(suggested.amount, currency) : '');
   const form = usePaymentForm({
     g,
     from,
     to,
     id: 'pay',
-    followed: sendTextOf,
+    followed: (currency) =>
+      suggested && currency === view.currency ? amountToInputText(suggested.amount, currency) : '',
     onSaved: () => navigateUp(navigate, '/group'),
   });
-  const sendText = sendTextOf(form.currency);
-  const send = readAmount(sendText, form.currency);
   const handles = g.state.members[to]?.data.payment_handles ?? [];
   // Who last changed the payee's details. The options wait for it (T2).
   const change = useHandleChange(g.who.groupId, to);
   const ways =
-    send.minor === null || change === undefined
+    form.amount.minor === null || change === undefined
       ? null
       : payWays(g.counted, from, to, {
-          amount: send.minor,
+          amount: form.amount.minor,
           currency: form.currency,
           note: s.linkNote,
           payeeName: view.nameOf(to),
@@ -114,39 +102,14 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
 
   return (
     <>
-      <Panel className="stack">
-        <div>
-          <h2 className="settle__pair">
-            {t.balances.transferText(view.nameOf(from), view.nameOf(to))}
-          </h2>
-          <p className="field__hint">
-            {suggested ? s.suggested(formatAmount(suggested.amount, view.currency)) : null}
-          </p>
-        </div>
-        <AmountField
-          id="pay-send"
-          label={s.amountLabel}
-          value={sendText}
-          currency={form.currency}
-          onChange={(value) => {
-            setSendTyped(value);
-            form.setText(null);
-          }}
-          error={sendTyped === null ? null : amountError(send.problem, form.currency)}
-          hint={s.amountHint}
-        />
-        <div className="field">
-          <CurrencyPicker
-            id="pay-currency"
-            label={t.currency.settle.currency}
-            value={form.currency}
-            onChange={(code) => {
-              form.setCurrency(code);
-              setSendTyped(null);
-            }}
-          />
-        </div>
-      </Panel>
+      <PairHead g={g} pair={{ from, to }} />
+      <AmountBlock
+        id="pay-send"
+        form={form}
+        view={view}
+        suggested={suggested}
+        error={visit.asking ? null : form.error}
+      />
       <section aria-labelledby="pay-ways-title" className="stack">
         <SectionLabel id="pay-ways-title">{s.waysTitle(view.nameOf(to))}</SectionLabel>
         {handles.length > 0 ? (
@@ -173,7 +136,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           }}
         />
       ) : (
-        <div className="settle__actions">
+        <div className="form-actions">
           <button
             type="button"
             className="button button--block"

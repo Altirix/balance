@@ -1,4 +1,11 @@
-import { applyPending, computeBalances, project, type ProjectionState } from '@balance/core';
+import {
+  applyPending,
+  computeBalances,
+  everyExpense,
+  project,
+  type ProjectionState,
+  isRecord,
+} from '@balance/core';
 import {
   EXPORT_FORMAT,
   EXPORT_VERSION,
@@ -8,7 +15,6 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import { getDb, type BalanceDb } from '../../db/store';
-import { isRecord } from '../../db/record';
 import { loadEvents, loadOutbox } from '../../group/local';
 
 /** The fields of the export format, in file order: an allow list, so no token or device ID leaks. */
@@ -110,7 +116,10 @@ export function buildExportResult(input: ExportInput): {
       mode: input.attachmentsMode ?? 'metadata',
       count: events.filter((e) => e.type === 'attachment.added').length,
     },
-    balances: [...computeBalances(state)].map(([member_id, amount]) => ({ member_id, amount })),
+    balances: [...computeBalances(everyExpense(state))].map(([member_id, amount]) => ({
+      member_id,
+      amount,
+    })),
     events,
   } as ExportFile;
   return { file, state, pendingIncluded: included.length };

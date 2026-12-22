@@ -1,4 +1,4 @@
-import { computeBalances, project, type ProjectionState } from '@balance/core';
+import { everyExpense, computeBalances, project, type ProjectionState } from '@balance/core';
 import { ClientEvent } from '@balance/schema';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,7 +7,7 @@ import { getDb } from '../src/db/store';
 import { addExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
 import { storeRates } from '../src/fx/cache';
-import { addDays } from '../src/group/format';
+import { shiftDay } from '../src/group/format';
 import { loadState } from '../src/group/local';
 import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
@@ -21,7 +21,7 @@ import { world } from './world';
 const e = en.expenses;
 const c = en.currency;
 const TODAY = dateInZone('Europe/London');
-const YESTERDAY = addDays(TODAY, -1);
+const YESTERDAY = shiftDay(TODAY, -1);
 
 /** Rates for 1 EUR on one day. EUR to GBP is 0.8571, JPY to GBP is 0.8571 / 162.45. */
 const RATES = { GBP: '0.8571', JPY: '162.45', KWD: '0.3358', USD: '1.0850' };
@@ -464,7 +464,7 @@ describe('settle up in another currency', () => {
     });
 
     const state = await stateOf(seeded.groupId);
-    const balances = computeBalances(state);
+    const balances = computeBalances(everyExpense(state));
     expect(balances.get(seeded.ids.Ben!)).toBe(-4000 + 3428);
     expect([...balances.values()].reduce((n, v) => n + v, 0)).toBe(0);
     expect(project(seeded.events, seeded.groupId).group?.data.base_currency).toBe('GBP');

@@ -1,8 +1,10 @@
 import type { Context } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod/mini';
 import type { Api } from '../app';
 import type { AuthenticatedGroup, GroupCredentials } from '../auth/group-auth';
 import type { RateLimits } from '../security/rate-limit';
+import { errorBody } from './errors';
 
 export type { Api } from '../app';
 
@@ -28,6 +30,10 @@ export interface ApiEnv {
 }
 
 export type ApiContext = Context<ApiEnv>;
+
+/** Answers a request that a route turns down itself. */
+export const reject = (c: ApiContext, code: string, text: string, status: ContentfulStatusCode) =>
+  c.json(errorBody(code, text), status);
 
 type Schema = z.ZodMiniType;
 

@@ -110,10 +110,8 @@ const TEXT_PAIRS: [string, string[]][] = [
   ['cat-brown-fg', ['cat-brown-bg']],
   ['cat-slate-fg', ['cat-slate-bg']],
   ...[0, 1, 2, 3, 4].map((i): [string, string[]] => [`color-heat-ink-${i}`, [`color-heat-${i}`]]),
-  ...[0, 1, 2, 3].map((i): [string, string[]] => [
-    `color-avatar-${i}-text`,
-    [`color-avatar-${i}-bg`],
-  ]),
+  // The other avatar tones are the category colours above.
+  ...[0, 1].map((i): [string, string[]] => [`color-avatar-${i}-text`, [`color-avatar-${i}-bg`]]),
 ];
 
 const MARK_PAIRS: [string, string[]][] = [

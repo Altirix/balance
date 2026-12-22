@@ -53,7 +53,7 @@ its own chip, pill, tabs, avatar, notice or footer; the known ones are the follo
 
 <a id="part-card"></a>
 
-A section's name in mono caps above a rounded card, for something you fill in (a form), one thing and its facts (a code, an expense's details) or charts; a list of several things is a List. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).
+Card or no card: ask whether it is one thing or several things of one kind (21 Dec). One thing gets a card: something you fill in (a form), one record and its facts (an expense's details, a bill's lines and total, what an import holds, After this payment) or a chart. Several things of one kind are a List. A button never looks like a card: a lone action is a pill button or a plain row. A section's name in mono caps sits above the rounded card. The card holds rows, a muted empty line, or a screen's own content. Labels sit outside (above) cards, never inside. `split-card--even` gives a card of charts the same padding all round (Summary); the plain preset (`split-card__preset--plain`) is text on the label line (board ScanItemsPreset); `empty-line--centred` is the quiet line alone under a card on a page (board SearchBOver).
 
 Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.section-label`, `.split-card`, `.empty-line`.
 
@@ -68,7 +68,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 38 files: components (4), screens/account (4), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members, screens/presets (2), screens/recurring (3), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members, screens/presets (2), screens/recurring (2), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -109,9 +109,9 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 <a id="part-list"></a>
 
-A list of several things of one kind (places to go, people, categories, presets, bills, ways to pay) under its section label: plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3). Every row starts with its icon, tile or avatar: `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan).
+Several things of one kind under a section label, where each row stands on its own: it opens, is picked or is switched by itself (people, groups, categories, expenses, bills, payment details, passkeys and sign-in methods, settings switches, and the choices in a pick sheet). Plain rows on the page, no box and no lines between them (approved 20 Dec, sheets plain-rows 1-3; rule written 21 Dec). Every row starts with its icon, tile or avatar so the eye has somewhere to land; dates to come hang from a dot on a line (`timeline-row`, a bill's next runs); other rows with nothing to lead them (bare numbers) stay in a Card. `IconTile` for rows with no category of their own (a preset), `CategoryTile` for a category or bill, `HandleTile` for a payment detail. The add row's + tile is as big as the tiles above it. `PlainRows` is the same list with no name above it (Archive this member, the ways to start a scan). Sheets follow the same rule: a pick list is plain rows (`pick-list` round the choices, `choice-row` on each: no box, no lines, the tint 8px past the text), a form is a card.
 
-Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`.
+Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`, `.pick-list`, `.choice-row`, `.timeline-row`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/list.light.webp" width="300" alt="List (plain rows), light"></td><td><img src="parts/list.dark.webp" width="300" alt="List (plain rows), dark"></td></tr></table>
@@ -123,7 +123,7 @@ Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`.
 
 ### `List`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/account, screens/balances (3), screens/members, screens/pay, screens/presets.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/account, screens/balances (3), screens/members, screens/pay, screens/presets, screens/recurring, screens/summary.
 
 ### `PlainRows`
 
@@ -443,9 +443,9 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 <a id="part-buttons"></a>
 
-Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line).
+Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line). `button--delete` keeps a secondary pill's words red (Delete, Remove); `button--lone` centres a lone action under a card (Delete item, Clear all). A button never looks like a card.
 
-Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.card-button`, `.main-actions`.
+Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.main-actions`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/buttons.light.webp" width="300" alt="Buttons, light"></td><td><img src="parts/buttons.dark.webp" width="300" alt="Buttons, dark"></td></tr></table>
@@ -468,7 +468,6 @@ Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-
 **Variants** (part of the design):
 
 - `styles/forms.css` `.button`: button-row and the actions of a notice lay buttons out.
-- `styles/photos-sheet.css` `.card-button`: Photo viewer actions in one row.
 - `styles/scan-desk.css` `.button`: Desktop scan footer: Use these items takes half the bar.
 
 ## Transfer card
@@ -601,7 +600,7 @@ Canvas board: **ScanItemsFlags** (page "Shared parts"). Classes: `.flag-pills`, 
 
 <a id="part-avatars"></a>
 
-A member's initial on one of four tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
+A member's initial on one of seven tones (picked by join order, so a member keeps one colour), and a category's line icon on a round tile in its tone. The row size (32px) starts a list row or chip: Balances, Payments, Members, expense shares, Assign items; the mini size (24px) marks who has a receipt line. Other sizes are the boards' own, each a `size`: stack (22, who had an item), toggle (26, a member's toggle on a wide item row), group (34, the group card), tile (36, as big as a row's category tile on Activity), pair (48, payer and receiver on Settle up), head (56, a member's page); the default is 40. MemberStack tucks mini avatars under each other, ringed in the colour behind them, with a "+N" circle past its max: Paid by on an expense's details, the Members row of More. Both are decorative: the name is always written beside them.
 
 Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, `.member-stack`, `.cat-tile`.
 
@@ -1386,7 +1385,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 7 files: components, screens/members, screens/pay, screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 6 files: components, screens/members, screens/receipt-assign (2), screens/scan (2).
 
 ## Whole-row link
 

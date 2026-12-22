@@ -244,6 +244,8 @@ export const expenses = {
     payers: 'Who paid',
     splitLine: (method: string, people: number) =>
       people === 1 ? `${method} · 1 person` : `${method} · ${people} people`,
+    /** Under the amount: what of it is mine. */
+    yourShare: 'Your share',
     /** Me in the shares: "Marta (you)". */
     you: (name: string) => `${name} (you)`,
     delete: 'Delete expense',

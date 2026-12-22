@@ -1,9 +1,9 @@
+import { nameKey } from '@balance/core';
 import { useId, useState, type RefObject } from 'react';
 import { SearchIcon } from '../icons';
 import { MemberAvatar } from '../MemberAvatar';
 import { useModal } from '../useModal';
 import { BottomSheet } from '../BottomSheet';
-import { normalizeLabel } from '@balance/schema';
 import type { PersonChip } from './AddChips';
 import { t } from '../../i18n';
 import '../../styles/category-sheet.css';
@@ -79,9 +79,9 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
         />
       </label>
       <div className="cat-sheet__body">
-        <div className="cat-card add-split__list">
+        <div className="pick-list">
           {!searching && words.everyone !== null ? (
-            <label className="add-split__row add-split__row--all">
+            <label className="add-split__row add-split__row--all choice-row">
               <span className="add-split__name">{words.everyone}</span>
               <span className="text-meta">{props.people.length}</span>
               <input
@@ -94,7 +94,7 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
           {shown.map((m) => {
             const n = m.count;
             return (
-              <label key={m.id} className="add-split__row">
+              <label key={m.id} className="add-split__row choice-row">
                 <MemberAvatar name={m.name} index={m.tone} />
                 <span className="add-split__name">
                   {m.name}
@@ -130,17 +130,14 @@ export function AddToSplitSheet(props: AddToSplitSheetProps) {
   );
 }
 
-const searchKey = (name: string) =>
-  normalizeLabel(name).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-
 /** The members whose name holds the search, case and accents ignored; all while it is empty. */
 export function membersMatching<M extends { name: string }>(
   members: readonly M[],
   query: string,
 ): { searching: boolean; shown: M[] } {
-  const needle = searchKey(query.trim());
+  const needle = nameKey(query.trim());
   return {
     searching: needle !== '',
-    shown: members.filter((m) => needle === '' || searchKey(m.name).includes(needle)),
+    shown: members.filter((m) => needle === '' || nameKey(m.name).includes(needle)),
   };
 }

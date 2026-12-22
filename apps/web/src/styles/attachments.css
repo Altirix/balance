@@ -120,20 +120,17 @@
   margin: 0;
 }
 
-/* Add tile: thumbnail sized and greyed, last in the row. */
-/* The add tile: the line-art plus (an svg, so it sits in the true centre, unlike a "+" glyph). */
+/* The add tile, last in the row: tinted like the + of an add row, in a dashed frame. The plus is an
+   svg, so it sits in the true centre, unlike a "+" glyph. */
 .photos__add {
-  border-style: dashed;
-  background: var(--color-bg);
+  border: 1px dashed var(--color-token-dashed);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
 }
 
 .photos__add .icon {
   width: 24px;
   height: 24px;
-}
-
-.photos__add:hover:not(:disabled) {
-  color: var(--color-text);
 }
 
 .photos__add:disabled {

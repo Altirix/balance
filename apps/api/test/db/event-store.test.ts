@@ -6,10 +6,10 @@ import {
   appendEvents,
   createGroupWithEvents,
   readEvents,
-  rowToStoredEvent,
   toStoredEventJson,
   SERVER_CALLER,
 } from '../../src/db/event-store';
+import { rowToStoredEvent } from '../../src/db/stored-event';
 import { hashGroupToken, newGroupToken } from '../../src/auth/token';
 import { Refusal } from '../../src/http/errors';
 import { events, groups } from '../../src/db/schema/index';

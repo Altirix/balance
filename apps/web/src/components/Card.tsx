@@ -68,8 +68,10 @@ function NamedSection({ id, title, count, action, className, children }: CardPro
 }
 
 /**
- * A card under its name, for something you fill in, one thing and its facts, or charts: the label
- * line, then whatever the screen puts in it (usually `Rows`). A list of things is a `List`.
+ * A card under its name. Card or no card: is it one thing, or several things of one kind? One
+ * thing gets a card: something you fill in, one record and its facts, or a chart. Several things
+ * are a `List`. A button never looks like a card. The label line, then whatever the screen puts in
+ * it (usually `Rows`).
  */
 export function Card({ className, ...props }: CardProps) {
   return (
@@ -81,9 +83,10 @@ export function Card({ className, ...props }: CardProps) {
 }
 
 /**
- * A list of several things of one kind under its name (places to go, people, categories, bills,
- * ways to pay): plain rows on the page, no box and no lines between them, each row led by its
- * icon, tile or avatar.
+ * Several things of one kind under its name, each row standing on its own (people, groups,
+ * categories, bills, ways to pay, settings switches, a pick sheet's choices): plain rows on the
+ * page, no box and no lines between them, each row led by its icon, tile or avatar. Rows with
+ * nothing to lead them stay in a `Card`.
  */
 export function List(props: Omit<CardProps, 'className'>) {
   return <NamedSection {...props} className="plain-list" />;

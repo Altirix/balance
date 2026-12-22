@@ -1,6 +1,7 @@
 import { MAX_IMPORT_BATCH_EVENTS, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvent,
   checkBatchCommit,
   computeBalances,
@@ -97,8 +98,8 @@ function visible(state: ProjectionState) {
     members: Object.keys(state.members).sort(),
     expenses: Object.keys(state.expenses).sort(),
     settlements: Object.keys(state.settlements).sort(),
-    balances: [...computeBalances(state)].sort(),
-    summary: summarize(state),
+    balances: [...computeBalances(everyExpense(state))].sort(),
+    summary: summarize(everyExpense(state)),
   };
 }
 

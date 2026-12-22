@@ -11,6 +11,7 @@ import {
   loadDriftList,
   type PictureBox,
 } from '@balance/tools-ci/design-drift';
+import { cutOffTexts, rawTexts } from '@balance/tools-ci/screen-text';
 import { fallbackText } from './painted-fonts.ts';
 
 /**
@@ -231,6 +232,8 @@ export async function captureDesign(
   expect
     .soft(await fallbackText(page), `text of ${screen.id} in a font the app does not ship`)
     .toEqual([]);
+  expect.soft(await page.evaluate(rawTexts), `raw values shown on ${screen.id}`).toEqual([]);
+  expect.soft(await page.evaluate(cutOffTexts), `words cut off on ${screen.id}`).toEqual([]);
   const now = page.viewportSize();
   if (viewport !== null && (now?.width !== viewport.width || now.height !== viewport.height))
     await page.setViewportSize(viewport);

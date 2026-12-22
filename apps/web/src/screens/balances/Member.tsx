@@ -21,7 +21,7 @@ import { loadLazyCopy, t } from '../../i18n';
 import { createStore, useOwned } from '../../state/store';
 import type { RemindSheet as RemindSheetPart } from '../push/RemindSheet';
 import { useRecord } from '../RecordPage';
-import { myTransfer, settlePath } from './shared';
+import { myTransfer, transferPath } from './shared';
 import '../../styles/reach-row.css';
 import '../../styles/expenses.css';
 import '../../styles/balances.css';
@@ -121,7 +121,7 @@ function MyTransfers({ g, transfers }: { g: GroupView; transfers: Transfer[] }) 
         <TransferRow
           key={`${x.from}:${x.to}`}
           {...myTransfer(x, view, g.who.memberId)}
-          to={settlePath(x)}
+          to={transferPath(g, x)}
         />
       ))}
     </TransferCard>
@@ -147,8 +147,6 @@ function MemberTransfers({
   const { view } = g;
   const meId = g.who.memberId;
   const name = view.nameOf(otherId);
-  const canPay = (g.state.members[otherId]?.data.payment_handles.length ?? 0) > 0;
-  const pathOf = (x: Transfer) => settlePath(x, x.from === meId && canPay ? 'pay' : 'settle');
   const money = (minor: number) => formatAmount(minor, view.currency);
   const mine = (x: Transfer) => x.from === meId || x.to === meId;
   const only = transfers.length === 1 ? transfers[0] : undefined;
@@ -158,7 +156,7 @@ function MemberTransfers({
     return (
       <Link
         className="member-transfer"
-        to={pathOf(only)}
+        to={transferPath(g, only)}
         state={origin}
         aria-label={pays ? t.balances.payLabel(name, amount) : m.paysYouLabel(name, amount)}
       >
@@ -185,7 +183,7 @@ function MemberTransfers({
         <TransferRow
           key={`${x.from}:${x.to}`}
           {...myTransfer(x, view, meId)}
-          to={pathOf(x)}
+          to={transferPath(g, x)}
           state={origin}
         />
       ))}
@@ -194,7 +192,7 @@ function MemberTransfers({
         .map((x) => (
           <OtherTransfer
             key={`${x.from}:${x.to}`}
-            to={pathOf(x)}
+            to={transferPath(g, x)}
             state={origin}
             text={m.notYours(view.nameOf(x.from), view.nameOf(x.to), money(x.amount))}
           />

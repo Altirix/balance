@@ -60,29 +60,18 @@
   outline: none;
 }
 
-/* One card per top-level category, its sub-categories under it. */
-.cat-card {
-  margin-top: var(--space-3);
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
 .cat-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   height: 50px;
-  padding: 0 var(--space-4) 0 var(--space-3);
   font-weight: 600;
   cursor: pointer;
 }
 
 .cat-item--sub {
   height: 42px;
-  padding-inline-start: 52px;
-  border-top: 1px solid var(--color-border);
+  padding-inline-start: 48px;
   font-size: var(--text-sm);
   font-weight: var(--weight-text);
 }
@@ -119,19 +108,9 @@
   font-weight: 700;
 }
 
-@media (hover: hover) {
-  .cat-item:hover {
-    background: var(--color-accent-tint);
-  }
-}
-
 .cat-list:focus-visible .cat-item--active {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
-}
-
-.cat-card--create {
-  padding: var(--space-1) var(--space-4);
 }
 
 .cat-create {
@@ -140,7 +119,7 @@
   gap: var(--space-2);
   width: 100%;
   height: 40px;
-  padding: 0;
+  padding-block: 0;
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--text-sm);

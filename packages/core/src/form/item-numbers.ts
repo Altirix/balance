@@ -35,7 +35,7 @@ export function itemNumbers(line: ItemLineNumbers, currency: string): ItemNumber
 }
 
 /** A minus line (a voucher) keeps its sign. */
-function priceText(amount: number, currency: string): string {
+export function priceText(amount: number, currency: string): string {
   return `${amount < 0 ? '-' : ''}${amountToInputText(amount, currency)}`;
 }
 

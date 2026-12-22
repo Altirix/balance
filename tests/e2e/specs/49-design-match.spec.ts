@@ -1598,10 +1598,13 @@ const BALANCES: Record<string, Reach> = {
     await tab(page, 'Balances');
   },
   'balances-settled': async (page) => {
-    // Each payment from its "Others" line on Balances, which opens Settle up filled in.
+    // Each payment between others, picked in Settle up.
     for (const { from, to, amount } of FIXTURE.balancesGroup.settled) {
       await tab(page, 'Balances');
-      await page.getByRole('link', { name: new RegExp(`^Others: ${from} → ${to} `) }).click();
+      await page.getByRole('link', { name: 'Settle up' }).click();
+      await page.getByRole('button', { name: /^Choose a payment/ }).click();
+      await page.getByRole('radio', { name: `${from} → ${to}` }).check();
+      await page.getByRole('button', { name: 'Use this payment' }).click();
       await expect(page.getByLabel('Amount to pay')).toHaveValue(amount);
       await page.getByRole('button', { name: 'Mark as paid' }).click();
       await page.getByRole('heading', { level: 1, name: /^Hi, / }).waitFor();

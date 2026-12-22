@@ -5,7 +5,7 @@ import {
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ROWS,
 } from '@balance/schema';
-import { parseSplitwiseCsv, planSplitwiseImport } from '../../src/index';
+import { everyExpense, parseSplitwiseCsv, planSplitwiseImport } from '../../src/index';
 import { balancesByCurrency, columnIds, options, startGroup } from './helpers';
 import { renderSplitwiseCsv, ledgerTotals, type Ledger, type LedgerExpense } from './ledger';
 
@@ -45,7 +45,7 @@ describe('very large Splitwise files (generated, not stored)', () => {
     const { log } = startGroup('GBP');
     log.push(plan.events);
     const ids = columnIds(plan);
-    const projected = balancesByCurrency(log.state);
+    const projected = balancesByCurrency(everyExpense(log.state));
     for (const [currency, sums] of ledgerTotals(ledger)) {
       sums.forEach((v, i) => expect(projected.get(currency)?.get(ids[i] as string)).toBe(v));
     }

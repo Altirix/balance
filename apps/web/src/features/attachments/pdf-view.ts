@@ -52,7 +52,7 @@ export function usePdfPageCount(id: string): number | null {
   return pageCounts.use()[id] ?? null;
 }
 
-/** Tests. */
+/** @internal For tests. */
 export function forgetPdfPages(): void {
   kept.clear();
 }

@@ -34,7 +34,7 @@ export function DeleteAction(props: {
         className={
           look === 'trash'
             ? 'icon-button icon-button--framed header-delete'
-            : 'button button--secondary detail-delete'
+            : 'button button--secondary button--delete'
         }
         aria-label={t.expenses.detail.delete}
         aria-haspopup="dialog"

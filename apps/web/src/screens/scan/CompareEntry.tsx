@@ -1,4 +1,5 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { onFilesPicked } from '../../components/take-files';
+import { useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 
@@ -15,11 +16,7 @@ export function CompareEntry({ toward, hasPhotos, ready, onStart, onPick }: Comp
   const e = t.scan.compare.entry;
   const [gone, setGone] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const picked = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
-    event.target.value = '';
-    if (files.length > 0) onPick(files);
-  };
+  const picked = onFilesPicked(onPick);
   return (
     <section className="stack" aria-label={e.toServer} data-testid="compare-entry">
       <button

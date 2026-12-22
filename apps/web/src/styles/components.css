@@ -245,7 +245,7 @@ a.app-brand:hover .app-brand__switch {
   transform: scale(0.98);
 }
 
-/* Secondary: grey filled, no frame (sweep 05). Danger text on it stays red (.detail-delete). */
+/* Secondary: grey filled, no frame (sweep 05). `button--delete` keeps its words red (Delete, Remove). */
 .button--secondary {
   border-color: transparent;
   background: var(--color-sunken);
@@ -257,6 +257,16 @@ a.app-brand:hover .app-brand__switch {
   border-color: transparent;
   background: var(--color-skeleton);
   color: var(--color-text);
+}
+
+.button.button--delete {
+  color: var(--color-error);
+}
+
+/* A lone action under a card (Delete item, Clear all): a pill in the middle, never a card. */
+.button.button--lone {
+  align-self: center;
+  justify-self: center;
 }
 
 /* Icon: a bare icon on a row (Assign items: the shares ⚖ of a line), a 44px target with no pill of
@@ -783,6 +793,7 @@ a.more__row--danger[aria-current='true'] {
 
 /* A long group name ends in an ellipsis there, as titles do, instead of breaking the row. */
 .app-shell:not(.app-shell--wide) .app-header .app-brand__name {
+  --typed: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1189,7 +1200,7 @@ details[open] > summary::after {
   border-top: 1px dashed var(--color-border-strong);
 }
 
-/* Member avatar (components/MemberAvatar.tsx): the initial on one of four tones. */
+/* Member avatar (components/MemberAvatar.tsx): the initial on one of seven tones. */
 .member-avatar {
   display: flex;
   flex: none;
@@ -1292,13 +1303,28 @@ details[open] > summary::after {
 }
 
 .member-avatar[data-tone='2'] {
-  background: var(--color-avatar-2-bg);
-  color: var(--color-avatar-2-text);
+  background: var(--cat-orange-bg);
+  color: var(--cat-orange-fg);
 }
 
 .member-avatar[data-tone='3'] {
-  background: var(--color-avatar-3-bg);
-  color: var(--color-avatar-3-text);
+  background: var(--cat-sky-bg);
+  color: var(--cat-sky-fg);
+}
+
+.member-avatar[data-tone='4'] {
+  background: var(--cat-pink-bg);
+  color: var(--cat-pink-fg);
+}
+
+.member-avatar[data-tone='5'] {
+  background: var(--cat-amber-bg);
+  color: var(--cat-amber-fg);
+}
+
+.member-avatar[data-tone='6'] {
+  background: var(--cat-slate-bg);
+  color: var(--cat-slate-fg);
 }
 
 /* A pill at the end of the header (boards AddExpense "Scan", CategoryDetailYours "Edit"): panel colours, an icon and a short word. */

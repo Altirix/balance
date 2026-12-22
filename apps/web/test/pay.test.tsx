@@ -282,6 +282,13 @@ describe('Pay on the member screen (D47)', () => {
     expect(button).toHaveAttribute('href', expect.stringMatching(/^\/group\/pay\?from=.+&to=.+/));
   });
 
+  it('opens from my transfer on Balances too', async () => {
+    await flat().save({ me: 'Ben' });
+    renderAt('/group');
+    const transfer = await screen.findByRole('link', { name: /^Pay Ana / });
+    expect(transfer.getAttribute('href')).toMatch(/^\/group\/pay\?/);
+  });
+
   it('opens Settle up instead when the payee has no details (gap 70)', async () => {
     const seeded = await flat(null).save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ana}`);
@@ -329,7 +336,7 @@ describe('Pay screen', () => {
   it('follows an edited amount in the links', async () => {
     const user = userEvent.setup();
     renderAt(await payPath());
-    const field = await screen.findByLabelText(s.amountLabel);
+    const field = await screen.findByLabelText(en.balances.settle.amountLabel);
     expect(field).toHaveValue('40.00');
     await user.clear(field);
     await user.type(field, '12.50');

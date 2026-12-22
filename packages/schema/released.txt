@@ -1,0 +1,1691 @@
+0.7.2
+.events
+.events[]<attachment.added>.author_kind
+.events[]<attachment.added>.author_kind = member
+.events[]<attachment.added>.author_kind = system
+.events[]<attachment.added>.author_member_id
+.events[]<attachment.added>.base_version
+.events[]<attachment.added>.batch_id
+.events[]<attachment.added>.client_ts
+.events[]<attachment.added>.conflict
+.events[]<attachment.added>.device_id
+.events[]<attachment.added>.entity_id
+.events[]<attachment.added>.entity_type
+.events[]<attachment.added>.entity_type = attachment
+.events[]<attachment.added>.entity_version
+.events[]<attachment.added>.group_id
+.events[]<attachment.added>.id
+.events[]<attachment.added>.payload
+.events[]<attachment.added>.payload.bytes
+.events[]<attachment.added>.payload.height
+.events[]<attachment.added>.payload.mime
+.events[]<attachment.added>.payload.mime = application/pdf
+.events[]<attachment.added>.payload.mime = image/jpeg
+.events[]<attachment.added>.payload.mime = image/webp
+.events[]<attachment.added>.payload.owner_id
+.events[]<attachment.added>.payload.owner_type
+.events[]<attachment.added>.payload.owner_type = expense
+.events[]<attachment.added>.payload.owner_type = settlement
+.events[]<attachment.added>.payload.sha256
+.events[]<attachment.added>.payload.width
+.events[]<attachment.added>.schema_version
+.events[]<attachment.added>.seq
+.events[]<attachment.added>.server_ts
+.events[]<attachment.added>.type
+.events[]<attachment.added>.type = attachment.added
+.events[]<attachment.removed>.author_kind
+.events[]<attachment.removed>.author_kind = member
+.events[]<attachment.removed>.author_kind = system
+.events[]<attachment.removed>.author_member_id
+.events[]<attachment.removed>.base_version
+.events[]<attachment.removed>.batch_id
+.events[]<attachment.removed>.client_ts
+.events[]<attachment.removed>.conflict
+.events[]<attachment.removed>.device_id
+.events[]<attachment.removed>.entity_id
+.events[]<attachment.removed>.entity_type
+.events[]<attachment.removed>.entity_type = attachment
+.events[]<attachment.removed>.entity_version
+.events[]<attachment.removed>.group_id
+.events[]<attachment.removed>.id
+.events[]<attachment.removed>.payload
+.events[]<attachment.removed>.schema_version
+.events[]<attachment.removed>.seq
+.events[]<attachment.removed>.server_ts
+.events[]<attachment.removed>.type
+.events[]<attachment.removed>.type = attachment.removed
+.events[]<batch.rolled_back>.author_kind
+.events[]<batch.rolled_back>.author_kind = member
+.events[]<batch.rolled_back>.author_kind = system
+.events[]<batch.rolled_back>.author_member_id
+.events[]<batch.rolled_back>.base_version
+.events[]<batch.rolled_back>.batch_id
+.events[]<batch.rolled_back>.client_ts
+.events[]<batch.rolled_back>.conflict
+.events[]<batch.rolled_back>.device_id
+.events[]<batch.rolled_back>.entity_id
+.events[]<batch.rolled_back>.entity_type
+.events[]<batch.rolled_back>.entity_type = batch
+.events[]<batch.rolled_back>.entity_version
+.events[]<batch.rolled_back>.group_id
+.events[]<batch.rolled_back>.id
+.events[]<batch.rolled_back>.payload
+.events[]<batch.rolled_back>.payload.target_batch_id
+.events[]<batch.rolled_back>.schema_version
+.events[]<batch.rolled_back>.seq
+.events[]<batch.rolled_back>.server_ts
+.events[]<batch.rolled_back>.type
+.events[]<batch.rolled_back>.type = batch.rolled_back
+.events[]<budget.cleared>.author_kind
+.events[]<budget.cleared>.author_kind = member
+.events[]<budget.cleared>.author_kind = system
+.events[]<budget.cleared>.author_member_id
+.events[]<budget.cleared>.base_version
+.events[]<budget.cleared>.batch_id
+.events[]<budget.cleared>.client_ts
+.events[]<budget.cleared>.conflict
+.events[]<budget.cleared>.device_id
+.events[]<budget.cleared>.entity_id
+.events[]<budget.cleared>.entity_type
+.events[]<budget.cleared>.entity_type = budget
+.events[]<budget.cleared>.entity_version
+.events[]<budget.cleared>.group_id
+.events[]<budget.cleared>.id
+.events[]<budget.cleared>.payload
+.events[]<budget.cleared>.schema_version
+.events[]<budget.cleared>.seq
+.events[]<budget.cleared>.server_ts
+.events[]<budget.cleared>.type
+.events[]<budget.cleared>.type = budget.cleared
+.events[]<budget.set>.author_kind
+.events[]<budget.set>.author_kind = member
+.events[]<budget.set>.author_kind = system
+.events[]<budget.set>.author_member_id
+.events[]<budget.set>.base_version
+.events[]<budget.set>.batch_id
+.events[]<budget.set>.client_ts
+.events[]<budget.set>.conflict
+.events[]<budget.set>.device_id
+.events[]<budget.set>.entity_id
+.events[]<budget.set>.entity_type
+.events[]<budget.set>.entity_type = budget
+.events[]<budget.set>.entity_version
+.events[]<budget.set>.group_id
+.events[]<budget.set>.id
+.events[]<budget.set>.payload
+.events[]<budget.set>.payload.amount
+.events[]<budget.set>.payload.category_id
+.events[]<budget.set>.schema_version
+.events[]<budget.set>.seq
+.events[]<budget.set>.server_ts
+.events[]<budget.set>.type
+.events[]<budget.set>.type = budget.set
+.events[]<category.archived>.author_kind
+.events[]<category.archived>.author_kind = member
+.events[]<category.archived>.author_kind = system
+.events[]<category.archived>.author_member_id
+.events[]<category.archived>.base_version
+.events[]<category.archived>.batch_id
+.events[]<category.archived>.client_ts
+.events[]<category.archived>.conflict
+.events[]<category.archived>.device_id
+.events[]<category.archived>.entity_id
+.events[]<category.archived>.entity_type
+.events[]<category.archived>.entity_type = category
+.events[]<category.archived>.entity_version
+.events[]<category.archived>.group_id
+.events[]<category.archived>.id
+.events[]<category.archived>.payload
+.events[]<category.archived>.schema_version
+.events[]<category.archived>.seq
+.events[]<category.archived>.server_ts
+.events[]<category.archived>.type
+.events[]<category.archived>.type = category.archived
+.events[]<category.created>.author_kind
+.events[]<category.created>.author_kind = member
+.events[]<category.created>.author_kind = system
+.events[]<category.created>.author_member_id
+.events[]<category.created>.base_version
+.events[]<category.created>.batch_id
+.events[]<category.created>.client_ts
+.events[]<category.created>.conflict
+.events[]<category.created>.device_id
+.events[]<category.created>.entity_id
+.events[]<category.created>.entity_type
+.events[]<category.created>.entity_type = category
+.events[]<category.created>.entity_version
+.events[]<category.created>.group_id
+.events[]<category.created>.id
+.events[]<category.created>.payload
+.events[]<category.created>.payload.icon
+.events[]<category.created>.payload.name
+.events[]<category.created>.payload.parent_id
+.events[]<category.created>.schema_version
+.events[]<category.created>.seq
+.events[]<category.created>.server_ts
+.events[]<category.created>.type
+.events[]<category.created>.type = category.created
+.events[]<category.updated>.author_kind
+.events[]<category.updated>.author_kind = member
+.events[]<category.updated>.author_kind = system
+.events[]<category.updated>.author_member_id
+.events[]<category.updated>.base_version
+.events[]<category.updated>.batch_id
+.events[]<category.updated>.client_ts
+.events[]<category.updated>.conflict
+.events[]<category.updated>.device_id
+.events[]<category.updated>.entity_id
+.events[]<category.updated>.entity_type
+.events[]<category.updated>.entity_type = category
+.events[]<category.updated>.entity_version
+.events[]<category.updated>.group_id
+.events[]<category.updated>.id
+.events[]<category.updated>.payload
+.events[]<category.updated>.payload.icon
+.events[]<category.updated>.payload.name
+.events[]<category.updated>.payload.parent_id
+.events[]<category.updated>.schema_version
+.events[]<category.updated>.seq
+.events[]<category.updated>.server_ts
+.events[]<category.updated>.type
+.events[]<category.updated>.type = category.updated
+.events[]<entity.rolled_back>.author_kind
+.events[]<entity.rolled_back>.author_kind = member
+.events[]<entity.rolled_back>.author_kind = system
+.events[]<entity.rolled_back>.author_member_id
+.events[]<entity.rolled_back>.base_version
+.events[]<entity.rolled_back>.batch_id
+.events[]<entity.rolled_back>.client_ts
+.events[]<entity.rolled_back>.conflict
+.events[]<entity.rolled_back>.device_id
+.events[]<entity.rolled_back>.entity_id
+.events[]<entity.rolled_back>.entity_type
+.events[]<entity.rolled_back>.entity_type = attachment
+.events[]<entity.rolled_back>.entity_type = budget
+.events[]<entity.rolled_back>.entity_type = category
+.events[]<entity.rolled_back>.entity_type = expense
+.events[]<entity.rolled_back>.entity_type = group
+.events[]<entity.rolled_back>.entity_type = member
+.events[]<entity.rolled_back>.entity_type = preset
+.events[]<entity.rolled_back>.entity_type = recurring
+.events[]<entity.rolled_back>.entity_type = settlement
+.events[]<entity.rolled_back>.entity_version
+.events[]<entity.rolled_back>.group_id
+.events[]<entity.rolled_back>.id
+.events[]<entity.rolled_back>.payload
+.events[]<entity.rolled_back>.payload.target_event_id
+.events[]<entity.rolled_back>.schema_version
+.events[]<entity.rolled_back>.seq
+.events[]<entity.rolled_back>.server_ts
+.events[]<entity.rolled_back>.type
+.events[]<entity.rolled_back>.type = entity.rolled_back
+.events[]<expense.created>.author_kind
+.events[]<expense.created>.author_kind = member
+.events[]<expense.created>.author_kind = system
+.events[]<expense.created>.author_member_id
+.events[]<expense.created>.base_version
+.events[]<expense.created>.batch_id
+.events[]<expense.created>.client_ts
+.events[]<expense.created>.conflict
+.events[]<expense.created>.device_id
+.events[]<expense.created>.entity_id
+.events[]<expense.created>.entity_type
+.events[]<expense.created>.entity_type = expense
+.events[]<expense.created>.entity_version
+.events[]<expense.created>.group_id
+.events[]<expense.created>.id
+.events[]<expense.created>.payload
+.events[]<expense.created>.payload.amount
+.events[]<expense.created>.payload.base_amount
+.events[]<expense.created>.payload.category_id
+.events[]<expense.created>.payload.currency
+.events[]<expense.created>.payload.estimate
+.events[]<expense.created>.payload.estimate = true
+.events[]<expense.created>.payload.expense_date
+.events[]<expense.created>.payload.items
+.events[]<expense.created>.payload.items[].amount
+.events[]<expense.created>.payload.items[].assignee_ids
+.events[]<expense.created>.payload.items[].id
+.events[]<expense.created>.payload.items[].kind
+.events[]<expense.created>.payload.items[].kind = discount
+.events[]<expense.created>.payload.items[].kind = item
+.events[]<expense.created>.payload.items[].kind = service
+.events[]<expense.created>.payload.items[].kind = tax
+.events[]<expense.created>.payload.items[].kind = tip
+.events[]<expense.created>.payload.items[].label
+.events[]<expense.created>.payload.note
+.events[]<expense.created>.payload.occurrence_date
+.events[]<expense.created>.payload.payers
+.events[]<expense.created>.payload.payers[].amount
+.events[]<expense.created>.payload.payers[].base_amount
+.events[]<expense.created>.payload.payers[].member_id
+.events[]<expense.created>.payload.preset_id
+.events[]<expense.created>.payload.rate
+.events[]<expense.created>.payload.rate_date
+.events[]<expense.created>.payload.rate_source
+.events[]<expense.created>.payload.rate_source = manual
+.events[]<expense.created>.payload.rate_source = provider
+.events[]<expense.created>.payload.rate_source = provisional
+.events[]<expense.created>.payload.recurring_bill_id
+.events[]<expense.created>.payload.refund_of
+.events[]<expense.created>.payload.shares
+.events[]<expense.created>.payload.shares[].amount
+.events[]<expense.created>.payload.shares[].base_amount
+.events[]<expense.created>.payload.shares[].member_id
+.events[]<expense.created>.payload.split
+.events[]<expense.created>.payload.split<equal>.inputs
+.events[]<expense.created>.payload.split<equal>.inputs.participants
+.events[]<expense.created>.payload.split<equal>.inputs.participants[].member_id
+.events[]<expense.created>.payload.split<equal>.method
+.events[]<expense.created>.payload.split<equal>.method = equal
+.events[]<expense.created>.payload.split<exact>.inputs
+.events[]<expense.created>.payload.split<exact>.inputs.participants
+.events[]<expense.created>.payload.split<exact>.inputs.participants[].amount
+.events[]<expense.created>.payload.split<exact>.inputs.participants[].member_id
+.events[]<expense.created>.payload.split<exact>.method
+.events[]<expense.created>.payload.split<exact>.method = exact
+.events[]<expense.created>.payload.split<item>.inputs
+.events[]<expense.created>.payload.split<item>.inputs.discount
+.events[]<expense.created>.payload.split<item>.inputs.discount_split
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<equal>.mode
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<member>.member_id
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<member>.mode
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<member>.mode = member
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<proportional>.mode
+.events[]<expense.created>.payload.split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<expense.created>.payload.split<item>.inputs.fees
+.events[]<expense.created>.payload.split<item>.inputs.fees[].amount
+.events[]<expense.created>.payload.split<item>.inputs.fees[].name
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<equal>.mode
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<member>.member_id
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<member>.mode
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<member>.mode = member
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<proportional>.mode
+.events[]<expense.created>.payload.split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<expense.created>.payload.split<item>.inputs.items
+.events[]<expense.created>.payload.split<item>.inputs.items[].assignees
+.events[]<expense.created>.payload.split<item>.inputs.items[].assignees[].member_id
+.events[]<expense.created>.payload.split<item>.inputs.items[].assignees[].weight
+.events[]<expense.created>.payload.split<item>.inputs.items[].coupon
+.events[]<expense.created>.payload.split<item>.inputs.items[].item_id
+.events[]<expense.created>.payload.split<item>.inputs.items[].position
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.box
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.box.x0
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.box.x1
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.box.y0
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.box.y1
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.coupon
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.coupon.x0
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.coupon.x1
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.coupon.y0
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.coupon.y1
+.events[]<expense.created>.payload.split<item>.inputs.items[].position.picture
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].box
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].box.x0
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].box.x1
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].box.y0
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].box.y1
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].coupon
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].coupon.x0
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].coupon.x1
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].coupon.y0
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].coupon.y1
+.events[]<expense.created>.payload.split<item>.inputs.items[].positions[].picture
+.events[]<expense.created>.payload.split<item>.inputs.items[].price
+.events[]<expense.created>.payload.split<item>.inputs.items[].quantity
+.events[]<expense.created>.payload.split<item>.inputs.items[].tax_code
+.events[]<expense.created>.payload.split<item>.inputs.receipt_pictures
+.events[]<expense.created>.payload.split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<expense.created>.payload.split<item>.inputs.receipt_pictures[].top
+.events[]<expense.created>.payload.split<item>.inputs.service
+.events[]<expense.created>.payload.split<item>.inputs.service_split
+.events[]<expense.created>.payload.split<item>.inputs.service_split<equal>.mode
+.events[]<expense.created>.payload.split<item>.inputs.service_split<equal>.mode = equal
+.events[]<expense.created>.payload.split<item>.inputs.service_split<member>.member_id
+.events[]<expense.created>.payload.split<item>.inputs.service_split<member>.mode
+.events[]<expense.created>.payload.split<item>.inputs.service_split<member>.mode = member
+.events[]<expense.created>.payload.split<item>.inputs.service_split<proportional>.mode
+.events[]<expense.created>.payload.split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<expense.created>.payload.split<item>.inputs.tax
+.events[]<expense.created>.payload.split<item>.inputs.tax_groups
+.events[]<expense.created>.payload.split<item>.inputs.tax_groups[].amount
+.events[]<expense.created>.payload.split<item>.inputs.tax_groups[].code
+.events[]<expense.created>.payload.split<item>.inputs.tax_groups[].rate
+.events[]<expense.created>.payload.split<item>.inputs.tax_included
+.events[]<expense.created>.payload.split<item>.inputs.tip
+.events[]<expense.created>.payload.split<item>.inputs.tip_split
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<equal>.mode
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<member>.member_id
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<member>.mode
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<member>.mode = member
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<proportional>.mode
+.events[]<expense.created>.payload.split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<expense.created>.payload.split<item>.method
+.events[]<expense.created>.payload.split<item>.method = item
+.events[]<expense.created>.payload.split<percent>.inputs
+.events[]<expense.created>.payload.split<percent>.inputs.participants
+.events[]<expense.created>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<expense.created>.payload.split<percent>.inputs.participants[].member_id
+.events[]<expense.created>.payload.split<percent>.method
+.events[]<expense.created>.payload.split<percent>.method = percent
+.events[]<expense.created>.payload.split<weight>.inputs
+.events[]<expense.created>.payload.split<weight>.inputs.participants
+.events[]<expense.created>.payload.split<weight>.inputs.participants[].member_id
+.events[]<expense.created>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<expense.created>.payload.split<weight>.method
+.events[]<expense.created>.payload.split<weight>.method = weight
+.events[]<expense.created>.payload.title
+.events[]<expense.created>.schema_version
+.events[]<expense.created>.seq
+.events[]<expense.created>.server_ts
+.events[]<expense.created>.type
+.events[]<expense.created>.type = expense.created
+.events[]<expense.deleted>.author_kind
+.events[]<expense.deleted>.author_kind = member
+.events[]<expense.deleted>.author_kind = system
+.events[]<expense.deleted>.author_member_id
+.events[]<expense.deleted>.base_version
+.events[]<expense.deleted>.batch_id
+.events[]<expense.deleted>.client_ts
+.events[]<expense.deleted>.conflict
+.events[]<expense.deleted>.device_id
+.events[]<expense.deleted>.entity_id
+.events[]<expense.deleted>.entity_type
+.events[]<expense.deleted>.entity_type = expense
+.events[]<expense.deleted>.entity_version
+.events[]<expense.deleted>.group_id
+.events[]<expense.deleted>.id
+.events[]<expense.deleted>.payload
+.events[]<expense.deleted>.schema_version
+.events[]<expense.deleted>.seq
+.events[]<expense.deleted>.server_ts
+.events[]<expense.deleted>.type
+.events[]<expense.deleted>.type = expense.deleted
+.events[]<expense.items_assigned>.author_kind
+.events[]<expense.items_assigned>.author_kind = member
+.events[]<expense.items_assigned>.author_kind = system
+.events[]<expense.items_assigned>.author_member_id
+.events[]<expense.items_assigned>.base_version
+.events[]<expense.items_assigned>.batch_id
+.events[]<expense.items_assigned>.client_ts
+.events[]<expense.items_assigned>.conflict
+.events[]<expense.items_assigned>.device_id
+.events[]<expense.items_assigned>.entity_id
+.events[]<expense.items_assigned>.entity_type
+.events[]<expense.items_assigned>.entity_type = expense
+.events[]<expense.items_assigned>.entity_version
+.events[]<expense.items_assigned>.group_id
+.events[]<expense.items_assigned>.id
+.events[]<expense.items_assigned>.payload
+.events[]<expense.items_assigned>.payload.assignments
+.events[]<expense.items_assigned>.payload.assignments[].item_id
+.events[]<expense.items_assigned>.payload.assignments[].member_id
+.events[]<expense.items_assigned>.payload.assignments[].weight
+.events[]<expense.items_assigned>.schema_version
+.events[]<expense.items_assigned>.seq
+.events[]<expense.items_assigned>.server_ts
+.events[]<expense.items_assigned>.type
+.events[]<expense.items_assigned>.type = expense.items_assigned
+.events[]<expense.rate_confirmed>.author_kind
+.events[]<expense.rate_confirmed>.author_kind = member
+.events[]<expense.rate_confirmed>.author_kind = system
+.events[]<expense.rate_confirmed>.author_member_id
+.events[]<expense.rate_confirmed>.base_version
+.events[]<expense.rate_confirmed>.batch_id
+.events[]<expense.rate_confirmed>.client_ts
+.events[]<expense.rate_confirmed>.conflict
+.events[]<expense.rate_confirmed>.device_id
+.events[]<expense.rate_confirmed>.entity_id
+.events[]<expense.rate_confirmed>.entity_type
+.events[]<expense.rate_confirmed>.entity_type = expense
+.events[]<expense.rate_confirmed>.entity_version
+.events[]<expense.rate_confirmed>.group_id
+.events[]<expense.rate_confirmed>.id
+.events[]<expense.rate_confirmed>.payload
+.events[]<expense.rate_confirmed>.payload.base_amount
+.events[]<expense.rate_confirmed>.payload.payers
+.events[]<expense.rate_confirmed>.payload.payers[].base_amount
+.events[]<expense.rate_confirmed>.payload.payers[].member_id
+.events[]<expense.rate_confirmed>.payload.rate
+.events[]<expense.rate_confirmed>.payload.rate_date
+.events[]<expense.rate_confirmed>.payload.shares
+.events[]<expense.rate_confirmed>.payload.shares[].base_amount
+.events[]<expense.rate_confirmed>.payload.shares[].member_id
+.events[]<expense.rate_confirmed>.schema_version
+.events[]<expense.rate_confirmed>.seq
+.events[]<expense.rate_confirmed>.server_ts
+.events[]<expense.rate_confirmed>.type
+.events[]<expense.rate_confirmed>.type = expense.rate_confirmed
+.events[]<expense.restored>.author_kind
+.events[]<expense.restored>.author_kind = member
+.events[]<expense.restored>.author_kind = system
+.events[]<expense.restored>.author_member_id
+.events[]<expense.restored>.base_version
+.events[]<expense.restored>.batch_id
+.events[]<expense.restored>.client_ts
+.events[]<expense.restored>.conflict
+.events[]<expense.restored>.device_id
+.events[]<expense.restored>.entity_id
+.events[]<expense.restored>.entity_type
+.events[]<expense.restored>.entity_type = expense
+.events[]<expense.restored>.entity_version
+.events[]<expense.restored>.group_id
+.events[]<expense.restored>.id
+.events[]<expense.restored>.payload
+.events[]<expense.restored>.schema_version
+.events[]<expense.restored>.seq
+.events[]<expense.restored>.server_ts
+.events[]<expense.restored>.type
+.events[]<expense.restored>.type = expense.restored
+.events[]<expense.updated>.author_kind
+.events[]<expense.updated>.author_kind = member
+.events[]<expense.updated>.author_kind = system
+.events[]<expense.updated>.author_member_id
+.events[]<expense.updated>.base_version
+.events[]<expense.updated>.batch_id
+.events[]<expense.updated>.client_ts
+.events[]<expense.updated>.conflict
+.events[]<expense.updated>.device_id
+.events[]<expense.updated>.entity_id
+.events[]<expense.updated>.entity_type
+.events[]<expense.updated>.entity_type = expense
+.events[]<expense.updated>.entity_version
+.events[]<expense.updated>.group_id
+.events[]<expense.updated>.id
+.events[]<expense.updated>.payload
+.events[]<expense.updated>.payload.amount
+.events[]<expense.updated>.payload.base_amount
+.events[]<expense.updated>.payload.category_id
+.events[]<expense.updated>.payload.currency
+.events[]<expense.updated>.payload.estimate
+.events[]<expense.updated>.payload.estimate = true
+.events[]<expense.updated>.payload.expense_date
+.events[]<expense.updated>.payload.items
+.events[]<expense.updated>.payload.items[].amount
+.events[]<expense.updated>.payload.items[].assignee_ids
+.events[]<expense.updated>.payload.items[].id
+.events[]<expense.updated>.payload.items[].kind
+.events[]<expense.updated>.payload.items[].kind = discount
+.events[]<expense.updated>.payload.items[].kind = item
+.events[]<expense.updated>.payload.items[].kind = service
+.events[]<expense.updated>.payload.items[].kind = tax
+.events[]<expense.updated>.payload.items[].kind = tip
+.events[]<expense.updated>.payload.items[].label
+.events[]<expense.updated>.payload.note
+.events[]<expense.updated>.payload.occurrence_date
+.events[]<expense.updated>.payload.payers
+.events[]<expense.updated>.payload.payers[].amount
+.events[]<expense.updated>.payload.payers[].base_amount
+.events[]<expense.updated>.payload.payers[].member_id
+.events[]<expense.updated>.payload.preset_id
+.events[]<expense.updated>.payload.rate
+.events[]<expense.updated>.payload.rate_date
+.events[]<expense.updated>.payload.rate_source
+.events[]<expense.updated>.payload.rate_source = manual
+.events[]<expense.updated>.payload.rate_source = provider
+.events[]<expense.updated>.payload.rate_source = provisional
+.events[]<expense.updated>.payload.recurring_bill_id
+.events[]<expense.updated>.payload.refund_of
+.events[]<expense.updated>.payload.shares
+.events[]<expense.updated>.payload.shares[].amount
+.events[]<expense.updated>.payload.shares[].base_amount
+.events[]<expense.updated>.payload.shares[].member_id
+.events[]<expense.updated>.payload.split
+.events[]<expense.updated>.payload.split<equal>.inputs
+.events[]<expense.updated>.payload.split<equal>.inputs.participants
+.events[]<expense.updated>.payload.split<equal>.inputs.participants[].member_id
+.events[]<expense.updated>.payload.split<equal>.method
+.events[]<expense.updated>.payload.split<equal>.method = equal
+.events[]<expense.updated>.payload.split<exact>.inputs
+.events[]<expense.updated>.payload.split<exact>.inputs.participants
+.events[]<expense.updated>.payload.split<exact>.inputs.participants[].amount
+.events[]<expense.updated>.payload.split<exact>.inputs.participants[].member_id
+.events[]<expense.updated>.payload.split<exact>.method
+.events[]<expense.updated>.payload.split<exact>.method = exact
+.events[]<expense.updated>.payload.split<item>.inputs
+.events[]<expense.updated>.payload.split<item>.inputs.discount
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<equal>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<member>.member_id
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<member>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<member>.mode = member
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<proportional>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<expense.updated>.payload.split<item>.inputs.fees
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].amount
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].name
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<equal>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<member>.member_id
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<member>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<member>.mode = member
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<proportional>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<expense.updated>.payload.split<item>.inputs.items
+.events[]<expense.updated>.payload.split<item>.inputs.items[].assignees
+.events[]<expense.updated>.payload.split<item>.inputs.items[].assignees[].member_id
+.events[]<expense.updated>.payload.split<item>.inputs.items[].assignees[].weight
+.events[]<expense.updated>.payload.split<item>.inputs.items[].coupon
+.events[]<expense.updated>.payload.split<item>.inputs.items[].item_id
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.box
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.box.x0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.box.x1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.box.y0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.box.y1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.coupon
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.coupon.x0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.coupon.x1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.coupon.y0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.coupon.y1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].position.picture
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].box
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].box.x0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].box.x1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].box.y0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].box.y1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].coupon
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].coupon.x0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].coupon.x1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].coupon.y0
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].coupon.y1
+.events[]<expense.updated>.payload.split<item>.inputs.items[].positions[].picture
+.events[]<expense.updated>.payload.split<item>.inputs.items[].price
+.events[]<expense.updated>.payload.split<item>.inputs.items[].quantity
+.events[]<expense.updated>.payload.split<item>.inputs.items[].tax_code
+.events[]<expense.updated>.payload.split<item>.inputs.receipt_pictures
+.events[]<expense.updated>.payload.split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<expense.updated>.payload.split<item>.inputs.receipt_pictures[].top
+.events[]<expense.updated>.payload.split<item>.inputs.service
+.events[]<expense.updated>.payload.split<item>.inputs.service_split
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<equal>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<equal>.mode = equal
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<member>.member_id
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<member>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<member>.mode = member
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<proportional>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<expense.updated>.payload.split<item>.inputs.tax
+.events[]<expense.updated>.payload.split<item>.inputs.tax_groups
+.events[]<expense.updated>.payload.split<item>.inputs.tax_groups[].amount
+.events[]<expense.updated>.payload.split<item>.inputs.tax_groups[].code
+.events[]<expense.updated>.payload.split<item>.inputs.tax_groups[].rate
+.events[]<expense.updated>.payload.split<item>.inputs.tax_included
+.events[]<expense.updated>.payload.split<item>.inputs.tip
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<equal>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<member>.member_id
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<member>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<member>.mode = member
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<proportional>.mode
+.events[]<expense.updated>.payload.split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<expense.updated>.payload.split<item>.method
+.events[]<expense.updated>.payload.split<item>.method = item
+.events[]<expense.updated>.payload.split<percent>.inputs
+.events[]<expense.updated>.payload.split<percent>.inputs.participants
+.events[]<expense.updated>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<expense.updated>.payload.split<percent>.inputs.participants[].member_id
+.events[]<expense.updated>.payload.split<percent>.method
+.events[]<expense.updated>.payload.split<percent>.method = percent
+.events[]<expense.updated>.payload.split<weight>.inputs
+.events[]<expense.updated>.payload.split<weight>.inputs.participants
+.events[]<expense.updated>.payload.split<weight>.inputs.participants[].member_id
+.events[]<expense.updated>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<expense.updated>.payload.split<weight>.method
+.events[]<expense.updated>.payload.split<weight>.method = weight
+.events[]<expense.updated>.payload.title
+.events[]<expense.updated>.schema_version
+.events[]<expense.updated>.seq
+.events[]<expense.updated>.server_ts
+.events[]<expense.updated>.type
+.events[]<expense.updated>.type = expense.updated
+.events[]<group.created>.author_kind
+.events[]<group.created>.author_kind = member
+.events[]<group.created>.author_kind = system
+.events[]<group.created>.author_member_id
+.events[]<group.created>.base_version
+.events[]<group.created>.batch_id
+.events[]<group.created>.client_ts
+.events[]<group.created>.conflict
+.events[]<group.created>.device_id
+.events[]<group.created>.entity_id
+.events[]<group.created>.entity_type
+.events[]<group.created>.entity_type = group
+.events[]<group.created>.entity_version
+.events[]<group.created>.group_id
+.events[]<group.created>.id
+.events[]<group.created>.payload
+.events[]<group.created>.payload.base_currency
+.events[]<group.created>.payload.name
+.events[]<group.created>.payload.time_zone
+.events[]<group.created>.schema_version
+.events[]<group.created>.seq
+.events[]<group.created>.server_ts
+.events[]<group.created>.type
+.events[]<group.created>.type = group.created
+.events[]<group.updated>.author_kind
+.events[]<group.updated>.author_kind = member
+.events[]<group.updated>.author_kind = system
+.events[]<group.updated>.author_member_id
+.events[]<group.updated>.base_version
+.events[]<group.updated>.batch_id
+.events[]<group.updated>.client_ts
+.events[]<group.updated>.conflict
+.events[]<group.updated>.device_id
+.events[]<group.updated>.entity_id
+.events[]<group.updated>.entity_type
+.events[]<group.updated>.entity_type = group
+.events[]<group.updated>.entity_version
+.events[]<group.updated>.group_id
+.events[]<group.updated>.id
+.events[]<group.updated>.payload
+.events[]<group.updated>.payload.name
+.events[]<group.updated>.payload.time_zone
+.events[]<group.updated>.schema_version
+.events[]<group.updated>.seq
+.events[]<group.updated>.server_ts
+.events[]<group.updated>.type
+.events[]<group.updated>.type = group.updated
+.events[]<import.committed>.author_kind
+.events[]<import.committed>.author_kind = member
+.events[]<import.committed>.author_kind = system
+.events[]<import.committed>.author_member_id
+.events[]<import.committed>.base_version
+.events[]<import.committed>.batch_id
+.events[]<import.committed>.client_ts
+.events[]<import.committed>.conflict
+.events[]<import.committed>.device_id
+.events[]<import.committed>.entity_id
+.events[]<import.committed>.entity_type
+.events[]<import.committed>.entity_type = batch
+.events[]<import.committed>.entity_version
+.events[]<import.committed>.group_id
+.events[]<import.committed>.id
+.events[]<import.committed>.payload
+.events[]<import.committed>.payload.event_count
+.events[]<import.committed>.payload.file_sha256
+.events[]<import.committed>.payload.replaced
+.events[]<import.committed>.payload.source
+.events[]<import.committed>.payload.source = backup
+.events[]<import.committed>.payload.source = settleup
+.events[]<import.committed>.payload.source = splitwise
+.events[]<import.committed>.schema_version
+.events[]<import.committed>.seq
+.events[]<import.committed>.server_ts
+.events[]<import.committed>.type
+.events[]<import.committed>.type = import.committed
+.events[]<member.added>.author_kind
+.events[]<member.added>.author_kind = member
+.events[]<member.added>.author_kind = system
+.events[]<member.added>.author_member_id
+.events[]<member.added>.base_version
+.events[]<member.added>.batch_id
+.events[]<member.added>.client_ts
+.events[]<member.added>.conflict
+.events[]<member.added>.device_id
+.events[]<member.added>.entity_id
+.events[]<member.added>.entity_type
+.events[]<member.added>.entity_type = member
+.events[]<member.added>.entity_version
+.events[]<member.added>.group_id
+.events[]<member.added>.id
+.events[]<member.added>.payload
+.events[]<member.added>.payload.name
+.events[]<member.added>.payload.payment_handles
+.events[]<member.added>.payload.payment_handles[].label
+.events[]<member.added>.payload.payment_handles[].provider
+.events[]<member.added>.payload.payment_handles[].provider = bank
+.events[]<member.added>.payload.payment_handles[].provider = iban
+.events[]<member.added>.payload.payment_handles[].provider = monzo
+.events[]<member.added>.payload.payment_handles[].provider = paypal
+.events[]<member.added>.payload.payment_handles[].provider = revolut
+.events[]<member.added>.payload.payment_handles[].provider = uk_bank
+.events[]<member.added>.payload.payment_handles[].provider = venmo
+.events[]<member.added>.payload.payment_handles[].use_for
+.events[]<member.added>.payload.payment_handles[].value
+.events[]<member.added>.payload.periods
+.events[]<member.added>.payload.periods[].join_date
+.events[]<member.added>.payload.periods[].leave_date
+.events[]<member.added>.schema_version
+.events[]<member.added>.seq
+.events[]<member.added>.server_ts
+.events[]<member.added>.type
+.events[]<member.added>.type = member.added
+.events[]<member.archived>.author_kind
+.events[]<member.archived>.author_kind = member
+.events[]<member.archived>.author_kind = system
+.events[]<member.archived>.author_member_id
+.events[]<member.archived>.base_version
+.events[]<member.archived>.batch_id
+.events[]<member.archived>.client_ts
+.events[]<member.archived>.conflict
+.events[]<member.archived>.device_id
+.events[]<member.archived>.entity_id
+.events[]<member.archived>.entity_type
+.events[]<member.archived>.entity_type = member
+.events[]<member.archived>.entity_version
+.events[]<member.archived>.group_id
+.events[]<member.archived>.id
+.events[]<member.archived>.payload
+.events[]<member.archived>.payload.reason
+.events[]<member.archived>.payload.reason = import_rollback
+.events[]<member.archived>.payload.reason = manual
+.events[]<member.archived>.schema_version
+.events[]<member.archived>.seq
+.events[]<member.archived>.server_ts
+.events[]<member.archived>.type
+.events[]<member.archived>.type = member.archived
+.events[]<member.period_changed>.author_kind
+.events[]<member.period_changed>.author_kind = member
+.events[]<member.period_changed>.author_kind = system
+.events[]<member.period_changed>.author_member_id
+.events[]<member.period_changed>.base_version
+.events[]<member.period_changed>.batch_id
+.events[]<member.period_changed>.client_ts
+.events[]<member.period_changed>.conflict
+.events[]<member.period_changed>.device_id
+.events[]<member.period_changed>.entity_id
+.events[]<member.period_changed>.entity_type
+.events[]<member.period_changed>.entity_type = member
+.events[]<member.period_changed>.entity_version
+.events[]<member.period_changed>.group_id
+.events[]<member.period_changed>.id
+.events[]<member.period_changed>.payload
+.events[]<member.period_changed>.payload.periods
+.events[]<member.period_changed>.payload.periods[].join_date
+.events[]<member.period_changed>.payload.periods[].leave_date
+.events[]<member.period_changed>.schema_version
+.events[]<member.period_changed>.seq
+.events[]<member.period_changed>.server_ts
+.events[]<member.period_changed>.type
+.events[]<member.period_changed>.type = member.period_changed
+.events[]<member.restored>.author_kind
+.events[]<member.restored>.author_kind = member
+.events[]<member.restored>.author_kind = system
+.events[]<member.restored>.author_member_id
+.events[]<member.restored>.base_version
+.events[]<member.restored>.batch_id
+.events[]<member.restored>.client_ts
+.events[]<member.restored>.conflict
+.events[]<member.restored>.device_id
+.events[]<member.restored>.entity_id
+.events[]<member.restored>.entity_type
+.events[]<member.restored>.entity_type = member
+.events[]<member.restored>.entity_version
+.events[]<member.restored>.group_id
+.events[]<member.restored>.id
+.events[]<member.restored>.payload
+.events[]<member.restored>.schema_version
+.events[]<member.restored>.seq
+.events[]<member.restored>.server_ts
+.events[]<member.restored>.type
+.events[]<member.restored>.type = member.restored
+.events[]<member.updated>.author_kind
+.events[]<member.updated>.author_kind = member
+.events[]<member.updated>.author_kind = system
+.events[]<member.updated>.author_member_id
+.events[]<member.updated>.base_version
+.events[]<member.updated>.batch_id
+.events[]<member.updated>.client_ts
+.events[]<member.updated>.conflict
+.events[]<member.updated>.device_id
+.events[]<member.updated>.entity_id
+.events[]<member.updated>.entity_type
+.events[]<member.updated>.entity_type = member
+.events[]<member.updated>.entity_version
+.events[]<member.updated>.group_id
+.events[]<member.updated>.id
+.events[]<member.updated>.payload
+.events[]<member.updated>.payload.name
+.events[]<member.updated>.payload.payment_handles
+.events[]<member.updated>.payload.payment_handles[].label
+.events[]<member.updated>.payload.payment_handles[].provider
+.events[]<member.updated>.payload.payment_handles[].provider = bank
+.events[]<member.updated>.payload.payment_handles[].provider = iban
+.events[]<member.updated>.payload.payment_handles[].provider = monzo
+.events[]<member.updated>.payload.payment_handles[].provider = paypal
+.events[]<member.updated>.payload.payment_handles[].provider = revolut
+.events[]<member.updated>.payload.payment_handles[].provider = uk_bank
+.events[]<member.updated>.payload.payment_handles[].provider = venmo
+.events[]<member.updated>.payload.payment_handles[].use_for
+.events[]<member.updated>.payload.payment_handles[].value
+.events[]<member.updated>.schema_version
+.events[]<member.updated>.seq
+.events[]<member.updated>.server_ts
+.events[]<member.updated>.type
+.events[]<member.updated>.type = member.updated
+.events[]<preset.created>.author_kind
+.events[]<preset.created>.author_kind = member
+.events[]<preset.created>.author_kind = system
+.events[]<preset.created>.author_member_id
+.events[]<preset.created>.base_version
+.events[]<preset.created>.batch_id
+.events[]<preset.created>.client_ts
+.events[]<preset.created>.conflict
+.events[]<preset.created>.device_id
+.events[]<preset.created>.entity_id
+.events[]<preset.created>.entity_type
+.events[]<preset.created>.entity_type = preset
+.events[]<preset.created>.entity_version
+.events[]<preset.created>.group_id
+.events[]<preset.created>.id
+.events[]<preset.created>.payload
+.events[]<preset.created>.payload.name
+.events[]<preset.created>.payload.split
+.events[]<preset.created>.payload.split<percent>.inputs
+.events[]<preset.created>.payload.split<percent>.inputs.participants
+.events[]<preset.created>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<preset.created>.payload.split<percent>.inputs.participants[].member_id
+.events[]<preset.created>.payload.split<percent>.method
+.events[]<preset.created>.payload.split<percent>.method = percent
+.events[]<preset.created>.payload.split<weight>.inputs
+.events[]<preset.created>.payload.split<weight>.inputs.participants
+.events[]<preset.created>.payload.split<weight>.inputs.participants[].member_id
+.events[]<preset.created>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<preset.created>.payload.split<weight>.method
+.events[]<preset.created>.payload.split<weight>.method = weight
+.events[]<preset.created>.schema_version
+.events[]<preset.created>.seq
+.events[]<preset.created>.server_ts
+.events[]<preset.created>.type
+.events[]<preset.created>.type = preset.created
+.events[]<preset.deleted>.author_kind
+.events[]<preset.deleted>.author_kind = member
+.events[]<preset.deleted>.author_kind = system
+.events[]<preset.deleted>.author_member_id
+.events[]<preset.deleted>.base_version
+.events[]<preset.deleted>.batch_id
+.events[]<preset.deleted>.client_ts
+.events[]<preset.deleted>.conflict
+.events[]<preset.deleted>.device_id
+.events[]<preset.deleted>.entity_id
+.events[]<preset.deleted>.entity_type
+.events[]<preset.deleted>.entity_type = preset
+.events[]<preset.deleted>.entity_version
+.events[]<preset.deleted>.group_id
+.events[]<preset.deleted>.id
+.events[]<preset.deleted>.payload
+.events[]<preset.deleted>.schema_version
+.events[]<preset.deleted>.seq
+.events[]<preset.deleted>.server_ts
+.events[]<preset.deleted>.type
+.events[]<preset.deleted>.type = preset.deleted
+.events[]<preset.updated>.author_kind
+.events[]<preset.updated>.author_kind = member
+.events[]<preset.updated>.author_kind = system
+.events[]<preset.updated>.author_member_id
+.events[]<preset.updated>.base_version
+.events[]<preset.updated>.batch_id
+.events[]<preset.updated>.client_ts
+.events[]<preset.updated>.conflict
+.events[]<preset.updated>.device_id
+.events[]<preset.updated>.entity_id
+.events[]<preset.updated>.entity_type
+.events[]<preset.updated>.entity_type = preset
+.events[]<preset.updated>.entity_version
+.events[]<preset.updated>.group_id
+.events[]<preset.updated>.id
+.events[]<preset.updated>.payload
+.events[]<preset.updated>.payload.name
+.events[]<preset.updated>.payload.split
+.events[]<preset.updated>.payload.split<percent>.inputs
+.events[]<preset.updated>.payload.split<percent>.inputs.participants
+.events[]<preset.updated>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<preset.updated>.payload.split<percent>.inputs.participants[].member_id
+.events[]<preset.updated>.payload.split<percent>.method
+.events[]<preset.updated>.payload.split<percent>.method = percent
+.events[]<preset.updated>.payload.split<weight>.inputs
+.events[]<preset.updated>.payload.split<weight>.inputs.participants
+.events[]<preset.updated>.payload.split<weight>.inputs.participants[].member_id
+.events[]<preset.updated>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<preset.updated>.payload.split<weight>.method
+.events[]<preset.updated>.payload.split<weight>.method = weight
+.events[]<preset.updated>.schema_version
+.events[]<preset.updated>.seq
+.events[]<preset.updated>.server_ts
+.events[]<preset.updated>.type
+.events[]<preset.updated>.type = preset.updated
+.events[]<recurring.created>.author_kind
+.events[]<recurring.created>.author_kind = member
+.events[]<recurring.created>.author_kind = system
+.events[]<recurring.created>.author_member_id
+.events[]<recurring.created>.base_version
+.events[]<recurring.created>.batch_id
+.events[]<recurring.created>.client_ts
+.events[]<recurring.created>.conflict
+.events[]<recurring.created>.device_id
+.events[]<recurring.created>.entity_id
+.events[]<recurring.created>.entity_type
+.events[]<recurring.created>.entity_type = recurring
+.events[]<recurring.created>.entity_version
+.events[]<recurring.created>.group_id
+.events[]<recurring.created>.id
+.events[]<recurring.created>.payload
+.events[]<recurring.created>.payload.amount
+.events[]<recurring.created>.payload.anchor_date
+.events[]<recurring.created>.payload.category_id
+.events[]<recurring.created>.payload.currency
+.events[]<recurring.created>.payload.day_of_month
+.events[]<recurring.created>.payload.end_date
+.events[]<recurring.created>.payload.estimate_from
+.events[]<recurring.created>.payload.estimate_from = amount
+.events[]<recurring.created>.payload.estimate_from = recent
+.events[]<recurring.created>.payload.frequency
+.events[]<recurring.created>.payload.frequency = monthly
+.events[]<recurring.created>.payload.frequency = weekly
+.events[]<recurring.created>.payload.frequency = yearly
+.events[]<recurring.created>.payload.payer_member_id
+.events[]<recurring.created>.payload.preset_id
+.events[]<recurring.created>.payload.pro_rata
+.events[]<recurring.created>.payload.split
+.events[]<recurring.created>.payload.split<equal>.inputs
+.events[]<recurring.created>.payload.split<equal>.inputs.participants
+.events[]<recurring.created>.payload.split<equal>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.split<equal>.method
+.events[]<recurring.created>.payload.split<equal>.method = equal
+.events[]<recurring.created>.payload.split<exact>.inputs
+.events[]<recurring.created>.payload.split<exact>.inputs.participants
+.events[]<recurring.created>.payload.split<exact>.inputs.participants[].amount
+.events[]<recurring.created>.payload.split<exact>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.split<exact>.method
+.events[]<recurring.created>.payload.split<exact>.method = exact
+.events[]<recurring.created>.payload.split<item>.inputs
+.events[]<recurring.created>.payload.split<item>.inputs.discount
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<equal>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<member>.member_id
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<member>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<member>.mode = member
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<proportional>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.split<item>.inputs.fees
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].amount
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].name
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<equal>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<member>.member_id
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<member>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<member>.mode = member
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<proportional>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.split<item>.inputs.items
+.events[]<recurring.created>.payload.split<item>.inputs.items[].assignees
+.events[]<recurring.created>.payload.split<item>.inputs.items[].assignees[].member_id
+.events[]<recurring.created>.payload.split<item>.inputs.items[].assignees[].weight
+.events[]<recurring.created>.payload.split<item>.inputs.items[].coupon
+.events[]<recurring.created>.payload.split<item>.inputs.items[].item_id
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.box
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.box.x0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.box.x1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.box.y0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.box.y1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.coupon
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.coupon.x0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.coupon.x1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.coupon.y0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.coupon.y1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].position.picture
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].box
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].box.x0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].box.x1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].box.y0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].box.y1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].coupon
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].coupon.x0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].coupon.x1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].coupon.y0
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].coupon.y1
+.events[]<recurring.created>.payload.split<item>.inputs.items[].positions[].picture
+.events[]<recurring.created>.payload.split<item>.inputs.items[].price
+.events[]<recurring.created>.payload.split<item>.inputs.items[].quantity
+.events[]<recurring.created>.payload.split<item>.inputs.items[].tax_code
+.events[]<recurring.created>.payload.split<item>.inputs.receipt_pictures
+.events[]<recurring.created>.payload.split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<recurring.created>.payload.split<item>.inputs.receipt_pictures[].top
+.events[]<recurring.created>.payload.split<item>.inputs.service
+.events[]<recurring.created>.payload.split<item>.inputs.service_split
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<equal>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<equal>.mode = equal
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<member>.member_id
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<member>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<member>.mode = member
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<proportional>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.split<item>.inputs.tax
+.events[]<recurring.created>.payload.split<item>.inputs.tax_groups
+.events[]<recurring.created>.payload.split<item>.inputs.tax_groups[].amount
+.events[]<recurring.created>.payload.split<item>.inputs.tax_groups[].code
+.events[]<recurring.created>.payload.split<item>.inputs.tax_groups[].rate
+.events[]<recurring.created>.payload.split<item>.inputs.tax_included
+.events[]<recurring.created>.payload.split<item>.inputs.tip
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<equal>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<member>.member_id
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<member>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<member>.mode = member
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<proportional>.mode
+.events[]<recurring.created>.payload.split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.split<item>.method
+.events[]<recurring.created>.payload.split<item>.method = item
+.events[]<recurring.created>.payload.split<percent>.inputs
+.events[]<recurring.created>.payload.split<percent>.inputs.participants
+.events[]<recurring.created>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<recurring.created>.payload.split<percent>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.split<percent>.method
+.events[]<recurring.created>.payload.split<percent>.method = percent
+.events[]<recurring.created>.payload.split<weight>.inputs
+.events[]<recurring.created>.payload.split<weight>.inputs.participants
+.events[]<recurring.created>.payload.split<weight>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<recurring.created>.payload.split<weight>.method
+.events[]<recurring.created>.payload.split<weight>.method = weight
+.events[]<recurring.created>.payload.steps
+.events[]<recurring.created>.payload.steps[].amount
+.events[]<recurring.created>.payload.steps[].from
+.events[]<recurring.created>.payload.steps[].payer_member_id
+.events[]<recurring.created>.payload.steps[].preset_id
+.events[]<recurring.created>.payload.steps[].split
+.events[]<recurring.created>.payload.steps[].split<equal>.inputs
+.events[]<recurring.created>.payload.steps[].split<equal>.inputs.participants
+.events[]<recurring.created>.payload.steps[].split<equal>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.steps[].split<equal>.method
+.events[]<recurring.created>.payload.steps[].split<equal>.method = equal
+.events[]<recurring.created>.payload.steps[].split<exact>.inputs
+.events[]<recurring.created>.payload.steps[].split<exact>.inputs.participants
+.events[]<recurring.created>.payload.steps[].split<exact>.inputs.participants[].amount
+.events[]<recurring.created>.payload.steps[].split<exact>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.steps[].split<exact>.method
+.events[]<recurring.created>.payload.steps[].split<exact>.method = exact
+.events[]<recurring.created>.payload.steps[].split<item>.inputs
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<equal>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<member>.member_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<member>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<member>.mode = member
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<proportional>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].amount
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].name
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<equal>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<member>.member_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<member>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<member>.mode = member
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<proportional>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].assignees
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].assignees[].member_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].assignees[].weight
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].coupon
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].item_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.box
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.box.x0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.box.x1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.box.y0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.box.y1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.coupon
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.coupon.x0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.coupon.x1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.coupon.y0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.coupon.y1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].position.picture
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].box
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].box.x0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].box.x1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].box.y0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].box.y1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].coupon
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].coupon.x0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].coupon.x1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].coupon.y0
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].coupon.y1
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].positions[].picture
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].price
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].quantity
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.items[].tax_code
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.receipt_pictures
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.receipt_pictures[].top
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<equal>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<equal>.mode = equal
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<member>.member_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<member>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<member>.mode = member
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<proportional>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax_groups
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax_groups[].amount
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax_groups[].code
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax_groups[].rate
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tax_included
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<equal>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<member>.member_id
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<member>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<member>.mode = member
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<proportional>.mode
+.events[]<recurring.created>.payload.steps[].split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<recurring.created>.payload.steps[].split<item>.method
+.events[]<recurring.created>.payload.steps[].split<item>.method = item
+.events[]<recurring.created>.payload.steps[].split<percent>.inputs
+.events[]<recurring.created>.payload.steps[].split<percent>.inputs.participants
+.events[]<recurring.created>.payload.steps[].split<percent>.inputs.participants[].basis_points
+.events[]<recurring.created>.payload.steps[].split<percent>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.steps[].split<percent>.method
+.events[]<recurring.created>.payload.steps[].split<percent>.method = percent
+.events[]<recurring.created>.payload.steps[].split<weight>.inputs
+.events[]<recurring.created>.payload.steps[].split<weight>.inputs.participants
+.events[]<recurring.created>.payload.steps[].split<weight>.inputs.participants[].member_id
+.events[]<recurring.created>.payload.steps[].split<weight>.inputs.participants[].thousandths
+.events[]<recurring.created>.payload.steps[].split<weight>.method
+.events[]<recurring.created>.payload.steps[].split<weight>.method = weight
+.events[]<recurring.created>.payload.title
+.events[]<recurring.created>.payload.varies
+.events[]<recurring.created>.schema_version
+.events[]<recurring.created>.seq
+.events[]<recurring.created>.server_ts
+.events[]<recurring.created>.type
+.events[]<recurring.created>.type = recurring.created
+.events[]<recurring.deleted>.author_kind
+.events[]<recurring.deleted>.author_kind = member
+.events[]<recurring.deleted>.author_kind = system
+.events[]<recurring.deleted>.author_member_id
+.events[]<recurring.deleted>.base_version
+.events[]<recurring.deleted>.batch_id
+.events[]<recurring.deleted>.client_ts
+.events[]<recurring.deleted>.conflict
+.events[]<recurring.deleted>.device_id
+.events[]<recurring.deleted>.entity_id
+.events[]<recurring.deleted>.entity_type
+.events[]<recurring.deleted>.entity_type = recurring
+.events[]<recurring.deleted>.entity_version
+.events[]<recurring.deleted>.group_id
+.events[]<recurring.deleted>.id
+.events[]<recurring.deleted>.payload
+.events[]<recurring.deleted>.schema_version
+.events[]<recurring.deleted>.seq
+.events[]<recurring.deleted>.server_ts
+.events[]<recurring.deleted>.type
+.events[]<recurring.deleted>.type = recurring.deleted
+.events[]<recurring.paused>.author_kind
+.events[]<recurring.paused>.author_kind = member
+.events[]<recurring.paused>.author_kind = system
+.events[]<recurring.paused>.author_member_id
+.events[]<recurring.paused>.base_version
+.events[]<recurring.paused>.batch_id
+.events[]<recurring.paused>.client_ts
+.events[]<recurring.paused>.conflict
+.events[]<recurring.paused>.device_id
+.events[]<recurring.paused>.entity_id
+.events[]<recurring.paused>.entity_type
+.events[]<recurring.paused>.entity_type = recurring
+.events[]<recurring.paused>.entity_version
+.events[]<recurring.paused>.group_id
+.events[]<recurring.paused>.id
+.events[]<recurring.paused>.payload
+.events[]<recurring.paused>.schema_version
+.events[]<recurring.paused>.seq
+.events[]<recurring.paused>.server_ts
+.events[]<recurring.paused>.type
+.events[]<recurring.paused>.type = recurring.paused
+.events[]<recurring.resumed>.author_kind
+.events[]<recurring.resumed>.author_kind = member
+.events[]<recurring.resumed>.author_kind = system
+.events[]<recurring.resumed>.author_member_id
+.events[]<recurring.resumed>.base_version
+.events[]<recurring.resumed>.batch_id
+.events[]<recurring.resumed>.client_ts
+.events[]<recurring.resumed>.conflict
+.events[]<recurring.resumed>.device_id
+.events[]<recurring.resumed>.entity_id
+.events[]<recurring.resumed>.entity_type
+.events[]<recurring.resumed>.entity_type = recurring
+.events[]<recurring.resumed>.entity_version
+.events[]<recurring.resumed>.group_id
+.events[]<recurring.resumed>.id
+.events[]<recurring.resumed>.payload
+.events[]<recurring.resumed>.payload.resume_from
+.events[]<recurring.resumed>.schema_version
+.events[]<recurring.resumed>.seq
+.events[]<recurring.resumed>.server_ts
+.events[]<recurring.resumed>.type
+.events[]<recurring.resumed>.type = recurring.resumed
+.events[]<recurring.updated>.author_kind
+.events[]<recurring.updated>.author_kind = member
+.events[]<recurring.updated>.author_kind = system
+.events[]<recurring.updated>.author_member_id
+.events[]<recurring.updated>.base_version
+.events[]<recurring.updated>.batch_id
+.events[]<recurring.updated>.client_ts
+.events[]<recurring.updated>.conflict
+.events[]<recurring.updated>.device_id
+.events[]<recurring.updated>.entity_id
+.events[]<recurring.updated>.entity_type
+.events[]<recurring.updated>.entity_type = recurring
+.events[]<recurring.updated>.entity_version
+.events[]<recurring.updated>.group_id
+.events[]<recurring.updated>.id
+.events[]<recurring.updated>.payload
+.events[]<recurring.updated>.payload.amount
+.events[]<recurring.updated>.payload.anchor_date
+.events[]<recurring.updated>.payload.category_id
+.events[]<recurring.updated>.payload.currency
+.events[]<recurring.updated>.payload.day_of_month
+.events[]<recurring.updated>.payload.end_date
+.events[]<recurring.updated>.payload.estimate_from
+.events[]<recurring.updated>.payload.estimate_from = amount
+.events[]<recurring.updated>.payload.estimate_from = recent
+.events[]<recurring.updated>.payload.frequency
+.events[]<recurring.updated>.payload.frequency = monthly
+.events[]<recurring.updated>.payload.frequency = weekly
+.events[]<recurring.updated>.payload.frequency = yearly
+.events[]<recurring.updated>.payload.payer_member_id
+.events[]<recurring.updated>.payload.preset_id
+.events[]<recurring.updated>.payload.pro_rata
+.events[]<recurring.updated>.payload.split
+.events[]<recurring.updated>.payload.split<equal>.inputs
+.events[]<recurring.updated>.payload.split<equal>.inputs.participants
+.events[]<recurring.updated>.payload.split<equal>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.split<equal>.method
+.events[]<recurring.updated>.payload.split<equal>.method = equal
+.events[]<recurring.updated>.payload.split<exact>.inputs
+.events[]<recurring.updated>.payload.split<exact>.inputs.participants
+.events[]<recurring.updated>.payload.split<exact>.inputs.participants[].amount
+.events[]<recurring.updated>.payload.split<exact>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.split<exact>.method
+.events[]<recurring.updated>.payload.split<exact>.method = exact
+.events[]<recurring.updated>.payload.split<item>.inputs
+.events[]<recurring.updated>.payload.split<item>.inputs.discount
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<equal>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<member>.member_id
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<member>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<member>.mode = member
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<proportional>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.split<item>.inputs.fees
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].amount
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].name
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<equal>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<member>.member_id
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<member>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<member>.mode = member
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<proportional>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.split<item>.inputs.items
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].assignees
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].assignees[].member_id
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].assignees[].weight
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].coupon
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].item_id
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.box
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.box.x0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.box.x1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.box.y0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.box.y1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.coupon
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.coupon.x0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.coupon.x1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.coupon.y0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.coupon.y1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].position.picture
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].box
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].box.x0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].box.x1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].box.y0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].box.y1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].coupon
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].coupon.x0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].coupon.x1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].coupon.y0
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].coupon.y1
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].positions[].picture
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].price
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].quantity
+.events[]<recurring.updated>.payload.split<item>.inputs.items[].tax_code
+.events[]<recurring.updated>.payload.split<item>.inputs.receipt_pictures
+.events[]<recurring.updated>.payload.split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<recurring.updated>.payload.split<item>.inputs.receipt_pictures[].top
+.events[]<recurring.updated>.payload.split<item>.inputs.service
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<equal>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<member>.member_id
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<member>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<member>.mode = member
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<proportional>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.split<item>.inputs.tax
+.events[]<recurring.updated>.payload.split<item>.inputs.tax_groups
+.events[]<recurring.updated>.payload.split<item>.inputs.tax_groups[].amount
+.events[]<recurring.updated>.payload.split<item>.inputs.tax_groups[].code
+.events[]<recurring.updated>.payload.split<item>.inputs.tax_groups[].rate
+.events[]<recurring.updated>.payload.split<item>.inputs.tax_included
+.events[]<recurring.updated>.payload.split<item>.inputs.tip
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<equal>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<member>.member_id
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<member>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<member>.mode = member
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<proportional>.mode
+.events[]<recurring.updated>.payload.split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.split<item>.method
+.events[]<recurring.updated>.payload.split<item>.method = item
+.events[]<recurring.updated>.payload.split<percent>.inputs
+.events[]<recurring.updated>.payload.split<percent>.inputs.participants
+.events[]<recurring.updated>.payload.split<percent>.inputs.participants[].basis_points
+.events[]<recurring.updated>.payload.split<percent>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.split<percent>.method
+.events[]<recurring.updated>.payload.split<percent>.method = percent
+.events[]<recurring.updated>.payload.split<weight>.inputs
+.events[]<recurring.updated>.payload.split<weight>.inputs.participants
+.events[]<recurring.updated>.payload.split<weight>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.split<weight>.inputs.participants[].thousandths
+.events[]<recurring.updated>.payload.split<weight>.method
+.events[]<recurring.updated>.payload.split<weight>.method = weight
+.events[]<recurring.updated>.payload.steps
+.events[]<recurring.updated>.payload.steps[].amount
+.events[]<recurring.updated>.payload.steps[].from
+.events[]<recurring.updated>.payload.steps[].payer_member_id
+.events[]<recurring.updated>.payload.steps[].preset_id
+.events[]<recurring.updated>.payload.steps[].split
+.events[]<recurring.updated>.payload.steps[].split<equal>.inputs
+.events[]<recurring.updated>.payload.steps[].split<equal>.inputs.participants
+.events[]<recurring.updated>.payload.steps[].split<equal>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.steps[].split<equal>.method
+.events[]<recurring.updated>.payload.steps[].split<equal>.method = equal
+.events[]<recurring.updated>.payload.steps[].split<exact>.inputs
+.events[]<recurring.updated>.payload.steps[].split<exact>.inputs.participants
+.events[]<recurring.updated>.payload.steps[].split<exact>.inputs.participants[].amount
+.events[]<recurring.updated>.payload.steps[].split<exact>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.steps[].split<exact>.method
+.events[]<recurring.updated>.payload.steps[].split<exact>.method = exact
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<equal>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<member>.member_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<member>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<member>.mode = member
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<proportional>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.discount_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].amount
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].name
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<equal>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<equal>.mode = equal
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<member>.member_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<member>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<member>.mode = member
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<proportional>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.fees[].split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].assignees
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].assignees[].member_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].assignees[].weight
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].coupon
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].item_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.box
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.box.x0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.box.x1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.box.y0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.box.y1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.coupon
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.coupon.x0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.coupon.x1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.coupon.y0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.coupon.y1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].position.picture
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].box
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].box.x0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].box.x1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].box.y0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].box.y1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].coupon
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].coupon.x0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].coupon.x1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].coupon.y0
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].coupon.y1
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].positions[].picture
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].price
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].quantity
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.items[].tax_code
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.receipt_pictures
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.receipt_pictures[].attachment_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.receipt_pictures[].top
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<equal>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<member>.member_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<member>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<member>.mode = member
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<proportional>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.service_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax_groups
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax_groups[].amount
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax_groups[].code
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax_groups[].rate
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tax_included
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<equal>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<equal>.mode = equal
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<member>.member_id
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<member>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<member>.mode = member
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<proportional>.mode
+.events[]<recurring.updated>.payload.steps[].split<item>.inputs.tip_split<proportional>.mode = proportional
+.events[]<recurring.updated>.payload.steps[].split<item>.method
+.events[]<recurring.updated>.payload.steps[].split<item>.method = item
+.events[]<recurring.updated>.payload.steps[].split<percent>.inputs
+.events[]<recurring.updated>.payload.steps[].split<percent>.inputs.participants
+.events[]<recurring.updated>.payload.steps[].split<percent>.inputs.participants[].basis_points
+.events[]<recurring.updated>.payload.steps[].split<percent>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.steps[].split<percent>.method
+.events[]<recurring.updated>.payload.steps[].split<percent>.method = percent
+.events[]<recurring.updated>.payload.steps[].split<weight>.inputs
+.events[]<recurring.updated>.payload.steps[].split<weight>.inputs.participants
+.events[]<recurring.updated>.payload.steps[].split<weight>.inputs.participants[].member_id
+.events[]<recurring.updated>.payload.steps[].split<weight>.inputs.participants[].thousandths
+.events[]<recurring.updated>.payload.steps[].split<weight>.method
+.events[]<recurring.updated>.payload.steps[].split<weight>.method = weight
+.events[]<recurring.updated>.payload.title
+.events[]<recurring.updated>.payload.varies
+.events[]<recurring.updated>.schema_version
+.events[]<recurring.updated>.seq
+.events[]<recurring.updated>.server_ts
+.events[]<recurring.updated>.type
+.events[]<recurring.updated>.type = recurring.updated
+.events[]<settlement.created>.author_kind
+.events[]<settlement.created>.author_kind = member
+.events[]<settlement.created>.author_kind = system
+.events[]<settlement.created>.author_member_id
+.events[]<settlement.created>.base_version
+.events[]<settlement.created>.batch_id
+.events[]<settlement.created>.client_ts
+.events[]<settlement.created>.conflict
+.events[]<settlement.created>.device_id
+.events[]<settlement.created>.entity_id
+.events[]<settlement.created>.entity_type
+.events[]<settlement.created>.entity_type = settlement
+.events[]<settlement.created>.entity_version
+.events[]<settlement.created>.group_id
+.events[]<settlement.created>.id
+.events[]<settlement.created>.payload
+.events[]<settlement.created>.payload.amount
+.events[]<settlement.created>.payload.base_amount
+.events[]<settlement.created>.payload.currency
+.events[]<settlement.created>.payload.from_member_id
+.events[]<settlement.created>.payload.method
+.events[]<settlement.created>.payload.method = bank
+.events[]<settlement.created>.payload.method = iban
+.events[]<settlement.created>.payload.method = manual
+.events[]<settlement.created>.payload.method = monzo
+.events[]<settlement.created>.payload.method = paypal
+.events[]<settlement.created>.payload.method = revolut
+.events[]<settlement.created>.payload.method = uk_bank
+.events[]<settlement.created>.payload.method = venmo
+.events[]<settlement.created>.payload.note
+.events[]<settlement.created>.payload.rate
+.events[]<settlement.created>.payload.rate_date
+.events[]<settlement.created>.payload.rate_source
+.events[]<settlement.created>.payload.rate_source = manual
+.events[]<settlement.created>.payload.rate_source = provider
+.events[]<settlement.created>.payload.rate_source = provisional
+.events[]<settlement.created>.payload.settled_date
+.events[]<settlement.created>.payload.to_member_id
+.events[]<settlement.created>.schema_version
+.events[]<settlement.created>.seq
+.events[]<settlement.created>.server_ts
+.events[]<settlement.created>.type
+.events[]<settlement.created>.type = settlement.created
+.events[]<settlement.deleted>.author_kind
+.events[]<settlement.deleted>.author_kind = member
+.events[]<settlement.deleted>.author_kind = system
+.events[]<settlement.deleted>.author_member_id
+.events[]<settlement.deleted>.base_version
+.events[]<settlement.deleted>.batch_id
+.events[]<settlement.deleted>.client_ts
+.events[]<settlement.deleted>.conflict
+.events[]<settlement.deleted>.device_id
+.events[]<settlement.deleted>.entity_id
+.events[]<settlement.deleted>.entity_type
+.events[]<settlement.deleted>.entity_type = settlement
+.events[]<settlement.deleted>.entity_version
+.events[]<settlement.deleted>.group_id
+.events[]<settlement.deleted>.id
+.events[]<settlement.deleted>.payload
+.events[]<settlement.deleted>.schema_version
+.events[]<settlement.deleted>.seq
+.events[]<settlement.deleted>.server_ts
+.events[]<settlement.deleted>.type
+.events[]<settlement.deleted>.type = settlement.deleted
+.events[]<settlement.rate_confirmed>.author_kind
+.events[]<settlement.rate_confirmed>.author_kind = member
+.events[]<settlement.rate_confirmed>.author_kind = system
+.events[]<settlement.rate_confirmed>.author_member_id
+.events[]<settlement.rate_confirmed>.base_version
+.events[]<settlement.rate_confirmed>.batch_id
+.events[]<settlement.rate_confirmed>.client_ts
+.events[]<settlement.rate_confirmed>.conflict
+.events[]<settlement.rate_confirmed>.device_id
+.events[]<settlement.rate_confirmed>.entity_id
+.events[]<settlement.rate_confirmed>.entity_type
+.events[]<settlement.rate_confirmed>.entity_type = settlement
+.events[]<settlement.rate_confirmed>.entity_version
+.events[]<settlement.rate_confirmed>.group_id
+.events[]<settlement.rate_confirmed>.id
+.events[]<settlement.rate_confirmed>.payload
+.events[]<settlement.rate_confirmed>.payload.base_amount
+.events[]<settlement.rate_confirmed>.payload.rate
+.events[]<settlement.rate_confirmed>.payload.rate_date
+.events[]<settlement.rate_confirmed>.schema_version
+.events[]<settlement.rate_confirmed>.seq
+.events[]<settlement.rate_confirmed>.server_ts
+.events[]<settlement.rate_confirmed>.type
+.events[]<settlement.rate_confirmed>.type = settlement.rate_confirmed
+.events[]<settlement.restored>.author_kind
+.events[]<settlement.restored>.author_kind = member
+.events[]<settlement.restored>.author_kind = system
+.events[]<settlement.restored>.author_member_id
+.events[]<settlement.restored>.base_version
+.events[]<settlement.restored>.batch_id
+.events[]<settlement.restored>.client_ts
+.events[]<settlement.restored>.conflict
+.events[]<settlement.restored>.device_id
+.events[]<settlement.restored>.entity_id
+.events[]<settlement.restored>.entity_type
+.events[]<settlement.restored>.entity_type = settlement
+.events[]<settlement.restored>.entity_version
+.events[]<settlement.restored>.group_id
+.events[]<settlement.restored>.id
+.events[]<settlement.restored>.payload
+.events[]<settlement.restored>.schema_version
+.events[]<settlement.restored>.seq
+.events[]<settlement.restored>.server_ts
+.events[]<settlement.restored>.type
+.events[]<settlement.restored>.type = settlement.restored
+.events[]<settlement.updated>.author_kind
+.events[]<settlement.updated>.author_kind = member
+.events[]<settlement.updated>.author_kind = system
+.events[]<settlement.updated>.author_member_id
+.events[]<settlement.updated>.base_version
+.events[]<settlement.updated>.batch_id
+.events[]<settlement.updated>.client_ts
+.events[]<settlement.updated>.conflict
+.events[]<settlement.updated>.device_id
+.events[]<settlement.updated>.entity_id
+.events[]<settlement.updated>.entity_type
+.events[]<settlement.updated>.entity_type = settlement
+.events[]<settlement.updated>.entity_version
+.events[]<settlement.updated>.group_id
+.events[]<settlement.updated>.id
+.events[]<settlement.updated>.payload
+.events[]<settlement.updated>.payload.amount
+.events[]<settlement.updated>.payload.base_amount
+.events[]<settlement.updated>.payload.currency
+.events[]<settlement.updated>.payload.from_member_id
+.events[]<settlement.updated>.payload.method
+.events[]<settlement.updated>.payload.method = bank
+.events[]<settlement.updated>.payload.method = iban
+.events[]<settlement.updated>.payload.method = manual
+.events[]<settlement.updated>.payload.method = monzo
+.events[]<settlement.updated>.payload.method = paypal
+.events[]<settlement.updated>.payload.method = revolut
+.events[]<settlement.updated>.payload.method = uk_bank
+.events[]<settlement.updated>.payload.method = venmo
+.events[]<settlement.updated>.payload.note
+.events[]<settlement.updated>.payload.rate
+.events[]<settlement.updated>.payload.rate_date
+.events[]<settlement.updated>.payload.rate_source
+.events[]<settlement.updated>.payload.rate_source = manual
+.events[]<settlement.updated>.payload.rate_source = provider
+.events[]<settlement.updated>.payload.rate_source = provisional
+.events[]<settlement.updated>.payload.settled_date
+.events[]<settlement.updated>.payload.to_member_id
+.events[]<settlement.updated>.schema_version
+.events[]<settlement.updated>.seq
+.events[]<settlement.updated>.server_ts
+.events[]<settlement.updated>.type
+.events[]<settlement.updated>.type = settlement.updated
+.has_more
+.head_seq
+.next

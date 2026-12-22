@@ -9,6 +9,7 @@ import {
 } from '../../src/projection/invariants';
 import type { ProjectionState } from '../../src/projection/state';
 import { capViolations, liveRefunds } from '../../src/refund/rules';
+import { tallyRefunds } from '../../src/refund/tally';
 
 // Whole-state checks the tests run after every fold. The fold checks each event on its own; these
 // read the whole state again, so a fold bug shows as a broken invariant.
@@ -96,7 +97,7 @@ export function stateRefundViolations(state: ProjectionState): InvariantViolatio
       out.push({ invariant: 'I29', message: `live refunds of ${originalId} name no expense` });
       continue;
     }
-    out.push(...capViolations(original, refunds));
+    out.push(...capViolations(original, tallyRefunds(refunds)));
   }
   return out;
 }

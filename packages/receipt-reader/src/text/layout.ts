@@ -24,8 +24,6 @@ import { buildRows, readSource, type Row } from './rows';
 import type { OcrBox, OcrPage, ReceiptTextOptions } from './types';
 import { lowerConfidence } from './words';
 
-export { readPriceWord } from './layout-row';
-
 /*
  * The receipt layout reader (D33, 04 Algorithms 3.10), the one reader for every receipt: it reads
  * each row (layout-row.ts) and walks the rows in order.

@@ -21,7 +21,7 @@ import {
 import type { LimitsConfig } from '../config';
 import { announcedLength, readCapped } from '../http/capped-body';
 import { errorBody, refusalResponse, routeNotFound, tooManyRequests } from '../http/errors';
-import { feature, type Api, type ApiContext } from '../http/route';
+import { feature, type Api, type ApiContext, reject } from '../http/route';
 import { inspectScanImage, scanMimeOfHeader, sniffScanImage } from '../scan/image';
 import type { ScanImage } from '../scan/provider';
 import type { ScanJobView, ScanRefusal } from '../scan/service';
@@ -179,9 +179,6 @@ async function uploadOfBody(
  * Scan (D20): with no service, or `enabled()` false, the job routes answer 404 before auth. Upload
  * rules follow the attachment order plus queue and quota; client budgets key IPv6 by /56 (U2).
  */
-
-const reject = (c: ApiContext, code: string, text: string, status: 408 | 413 | 415 | 422) =>
-  c.json(errorBody(code, text), status);
 
 export function scanStatus(c: ApiContext, api: Api): Response {
   const { scan } = api;

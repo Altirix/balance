@@ -112,7 +112,8 @@ export async function lockAndMarkDeleted(
   return 'marked';
 }
 
-const PURGED_TABLES = [
+/** Every table with a `group_id` (test/db/tables.test.ts), but the log and the group itself. */
+export const PURGED_TABLES = [
   attachmentObjects,
   pinGrants,
   pushSubscriptions,

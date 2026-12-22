@@ -1,4 +1,29 @@
 import { useEffect, useRef } from 'react';
+import { useOwned } from '../state/store';
+
+/** One timeout at a time: a new start replaces the last one. */
+function createTimer() {
+  let id: number | null = null;
+  const stop = () => {
+    if (id !== null) window.clearTimeout(id);
+    id = null;
+  };
+  const start = (run: () => void, ms: number) => {
+    stop();
+    id = window.setTimeout(() => {
+      id = null;
+      run();
+    }, ms);
+  };
+  return { start, stop };
+}
+
+/** A timeout of this component, stopped when it goes. */
+export function useTimer() {
+  const timer = useOwned(createTimer);
+  useEffect(() => timer.stop, [timer]);
+  return timer;
+}
 
 /** Press time that counts as a long press, in milliseconds. */
 export const LONG_PRESS_MS = 500;
@@ -12,23 +37,15 @@ export const DOUBLE_TAP_MS = 350;
  * `fired()` answers true once for it, so the click handler can skip it.
  */
 export function useLongPress<T = void>(onLongPress: (target: T) => void) {
-  const timer = useRef<number | null>(null);
+  const { start, stop } = useTimer();
   const done = useRef(false);
-
-  const stop = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-  useEffect(() => stop, []);
 
   return {
     bind: (target: T) => ({
       onPointerDown: () => {
         done.current = false;
-        stop();
-        timer.current = window.setTimeout(() => {
+        start(() => {
           done.current = true;
-          timer.current = null;
           onLongPress(target);
         }, LONG_PRESS_MS);
       },

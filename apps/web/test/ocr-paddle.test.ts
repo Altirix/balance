@@ -1,17 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { EN_CHARSET } from '@balance/receipt-reader';
-import { OcrError } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 import {
   createPaddleEngine,
-  isPaddleRead,
-  paddleFiles,
   paddleThreads,
-  type PaddleFiles,
   type PaddleFromWorker,
   type PaddleToWorker,
   type PaddleWorkerLike,
 } from '../src/features/scan/ocr/paddle-engine';
+import {
+  isPaddleRead,
+  paddleFiles,
+  type PaddleFiles,
+} from '../src/features/scan/ocr/paddle-messages';
 import {
   createPaddleWorker,
   paddleErrorCode,

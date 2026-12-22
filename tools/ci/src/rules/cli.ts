@@ -1,10 +1,11 @@
 /**
  * The checks of the six 0.6 rules (CONTRIBUTING.md, "The six rules").
  *
- * Usage: tsx src/rules/cli.ts [lint|duplication|one-offs|boundary|areas|flaky ...] [--base <ref>]
+ * Usage: tsx src/rules/cli.ts [lint|duplication|copies|typed|one-offs|boundary|areas|flaky ...] [--base <ref>]
  *        tsx src/rules/cli.ts --write-baseline
  *
- * `flaky` is not one of the six: it keeps tools/ci/known-flaky.json from growing.
+ * Two are not of the six: `typed` finds files that no typecheck reads, and `flaky` keeps
+ * tools/ci/known-flaky.json from growing.
  *
  * With no check named, runs them all. Exits 1 when a check has an error. Warnings (stale
  * bookkeeping) never fail. `--base` names the commit to compare with (CI: HEAD^1, the pull
@@ -13,6 +14,7 @@
  */
 import process from 'node:process';
 import { areasCheck } from './areas';
+import { copiesCheck } from './copies';
 import { duplicationRatchet, JSCPD_CONFIG, scan } from './duplication-ratchet';
 import { lintRatchet, lintTotals } from './lint-ratchet';
 import {
@@ -27,6 +29,7 @@ import {
 import { REPO_ROOT, runIfMain } from '../config';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { typedCheck } from './typed';
 import {
   BASELINE_FILE,
   gitAt,
@@ -42,6 +45,8 @@ import {
 const CHECKS = {
   lint: lintRatchet,
   duplication: duplicationRatchet,
+  copies: (git: Git) => copiesCheck(git),
+  typed: (git: Git) => typedCheck(git),
   'one-offs': oneOffsRatchet,
   boundary: boundaryRatchet,
   areas: (git: Git) => areasCheck(git),

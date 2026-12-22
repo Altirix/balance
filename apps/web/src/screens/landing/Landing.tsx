@@ -6,7 +6,7 @@ import { ChildLink } from '../../components/ChildLink';
 import { FootPage } from '../../components/FootPage';
 import { GreetingHero } from '../../components/GreetingHero';
 import { ScreenBar } from '../../components/HeaderSlot';
-import { ChevronRightIcon, InfoIcon, PlusIcon } from '../../components/icons';
+import { ChevronRightIcon, InfoIcon, PlusIcon, RestoreIcon } from '../../components/icons';
 import { ThemeToggle } from './ThemeToggle';
 import { formatAmount, formatSigned } from '../../components/money';
 import { formatMonth, formatWeekdayName } from '../../group/format';
@@ -24,13 +24,15 @@ import { notSaved } from '../../components/useSubmit';
 import { useTask } from '../../components/useTask';
 import { useWide } from '../../features/layout/wide';
 import { t } from '../../i18n';
+import '../../styles/split-card.css';
 import '../../styles/landing.css';
 
 const s = t.screens.landing;
 
 /**
  * Start screen: the first visit, or this device's groups. The header pill holds the brand and the
- * theme toggle; on desktop "Restore a backup" moves into it. Where only the operator creates groups
+ * theme toggle; on desktop "Restore a backup" moves into it, and on a phone with groups it is the
+ * list's last row. Where only the operator creates groups
  * (D36), restore is hidden (boards LandingClosed, LandingReturningClosed).
  */
 export function Landing() {
@@ -40,6 +42,7 @@ export function Landing() {
   const demo = useDemoAvailable();
   // Wait for the server's answer too: Create group and Restore must not show, then vanish.
   if (device === undefined || closed === undefined) return null;
+  const returning = device.groups.length > 0;
   const restore = closed ? null : (
     <ChildLink className={wide ? 'landing-bar__restore' : 'landing__restore'} to={IMPORT_PATH}>
       {t.common.restoreABackup}
@@ -59,37 +62,43 @@ export function Landing() {
         {wide ? restore : null}
         <ThemeToggle />
       </ScreenBar>
-      {device.groups.length > 0 ? (
+      {returning ? (
         <GroupList {...device} closed={closed} wide={wide} />
       ) : (
         <FirstVisit closed={closed} demo={demo} wide={wide} />
       )}
-      {wide ? null : restore}
+      {wide || returning ? null : restore}
     </FootPage>
   );
 }
 
-/** Boards LandingReturning and LandingDesktopReturning. `closed`: no "Create group" row. */
+/** Boards LandingReturning and LandingDesktopReturning. `closed`: no "Create group" or Restore. */
 function GroupList(props: DeviceGroups & { closed: boolean; wide: boolean }) {
   const { groups, total, closed, wide } = props;
   return (
     <div className={wide ? 'landing-groups landing-groups--wide' : 'landing-groups'}>
-      <div className="landing-groups__head">
-        <GreetingHero meta={s.onThisDevice(groups.length)} title={s.yourGroups}>
-          {total === null ? null : <Total {...total} />}
-        </GreetingHero>
-      </div>
-      <ul className="landing-groups__list" aria-label={s.groupsLabel}>
+      <GreetingHero meta={s.onThisDevice(groups.length)} title={s.yourGroups}>
+        {total === null ? null : <Total {...total} />}
+      </GreetingHero>
+      <ul className="plain-list landing-groups__list" aria-label={s.groupsLabel}>
         {groups.map((group) => (
-          <li key={group.groupId} className="landing-groups__item">
+          <li key={group.groupId}>
             <GroupRow group={group} />
           </li>
         ))}
         {closed ? null : (
-          <li className="landing-groups__item">
-            <ChildLink className="landing-groups__create" to="/new">
-              <PlusIcon className="landing-groups__create-icon" />
+          <li>
+            <ChildLink className="add-row" to="/new">
+              <PlusIcon className="icon" />
               {t.common.createGroup}
+            </ChildLink>
+          </li>
+        )}
+        {closed || wide ? null : (
+          <li>
+            <ChildLink className="add-row" to={IMPORT_PATH}>
+              <RestoreIcon className="icon" />
+              {t.common.restoreABackup}
             </ChildLink>
           </li>
         )}
@@ -124,7 +133,7 @@ function GroupRow({ group }: { group: DeviceGroup }) {
 
   return (
     <a
-      className="landing-group"
+      className="reach-row landing-group"
       href="/group"
       onClick={(event) => {
         event.preventDefault();

@@ -161,6 +161,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@balance/tools-ci':
+        specifier: workspace:*
+        version: link:../../tools/ci
       '@size-limit/file':
         specifier: ^14.3.0
         version: 14.3.0(size-limit@14.3.0)
@@ -188,6 +191,9 @@ importers:
       fake-indexeddb:
         specifier: ^6.2.9
         version: 6.2.9
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       jsdom:
         specifier: ^31.3.0
         version: 31.3.0

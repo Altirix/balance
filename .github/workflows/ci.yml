@@ -41,7 +41,7 @@ jobs:
 
       # Side by side on the runner's 4 cores (one group each in the log): lint and typecheck take
       # about 40 seconds each, one after the other they took over 100. Dead code: unused files and
-      # dependencies fail, unused exports are warnings. Module graph: run-time import cycles and
+      # dependencies and exports fail. Module graph: run-time import cycles and
       # the layer rules on the resolved module graph. 0.6 rules (CONTRIBUTING.md, about 10 seconds):
       # the lint, duplication, one-off and screen-boundary ratchets against the pull request's
       # base (HEAD^1), and the area map.
@@ -265,6 +265,26 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
 
+  # The unit tests this pull request adds or edits, up to 10 times in about 3 minutes, shuffled, on
+  # a busy machine, with no retry (tools/ci/src/burn-in.ts): a flaky test is found before it merges.
+  new-tests:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit: HEAD^1 is the base it is compared with.
+          fetch-depth: 2
+
+      - uses: ./.github/actions/setup
+
+      - name: New and changed unit tests, again and again
+        run: pnpm --filter @balance/tools-ci burn-in HEAD^1
+        env:
+          BALANCE_CHROMIUM: ${{ env.RUNNER_CHROME }}
+
   # Merges the five parts: one test report, the coverage thresholds, and the coverage reports.
   coverage:
     needs: unit
@@ -441,7 +461,7 @@ jobs:
   # name alone keeps the ruleset right when a job is renamed or a matrix changes.
   ci-ok:
     name: CI result
-    needs: [check, boards, audit, unit, coverage, e2e]
+    needs: [check, boards, audit, unit, new-tests, coverage, e2e]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

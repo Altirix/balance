@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHash, randomBytes } from 'node:crypto';
-import { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH } from '../../src/constants';
+import { GROUP_TOKEN_BYTES, GROUP_TOKEN_LENGTH } from '@balance/schema';
 import {
   hashGroupToken,
   isGroupTokenFormat,

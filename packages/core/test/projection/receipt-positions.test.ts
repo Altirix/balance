@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import type {} from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   computeBalances,
   project,
   receiptPositionViolations,
@@ -103,7 +104,9 @@ describe('receipt positions in the fold (I24)', () => {
     const placed = flatGroup();
     placed.log.add(E, body('expense.created', withPositions(placed.ana, placed.ben)));
     expect(sharesOf(placed.log.state)).toEqual(sharesOf(plain.log.state));
-    expect([...computeBalances(placed.log.state)]).toEqual([...computeBalances(plain.log.state)]);
+    expect([...computeBalances(everyExpense(placed.log.state))]).toEqual([
+      ...computeBalances(everyExpense(plain.log.state)),
+    ]);
     const split = placed.log.state.expenses[E]?.data.split;
     expect(split?.method === 'item' && split.inputs.receipt_pictures?.length).toBe(2);
   });

@@ -172,7 +172,7 @@ export const splitwise = {
   },
   run: {
     title: 'Importing',
-    keepOpen: 'Keep this page open. If you leave, you can continue from Settings.',
+    keepOpen: 'Keep this page open. If you leave, you can continue from Group data.',
     sending: (sent: number, total: number) => `Sent ${sent} of ${total}`,
     progressLabel: 'Import progress',
     stalled:

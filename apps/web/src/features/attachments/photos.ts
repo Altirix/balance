@@ -9,7 +9,7 @@ import { downloadAttachment, type DownloadFn } from '../../api/attachments';
 import { ApiError, groupAuth } from '../../api/client';
 import { getDeviceId } from '../../db/identity';
 import { getDb, type AttachmentRow, type BalanceDb } from '../../db/store';
-import { buildEnvelope, changeOf, type EventAuthor, eventOf } from '../../group/events';
+import { envelopeNow, changeOf, type EventAuthor, eventOf } from '../../group/events';
 import { isRecord } from '../../workers/owner-message';
 import { prepareImage, sha256Hex, type PreparedImage } from './image';
 import { looksLikePdf, preparePdf, type PreparedPdf } from './pdf-file';
@@ -107,7 +107,7 @@ export function buildAttachmentAdded(
   payload: AttachmentAddedPayload,
 ): ClientEvent {
   return ClientEvent.parse({
-    ...buildEnvelope(author, attachmentId, 0),
+    ...envelopeNow(author, attachmentId, 0),
     id: eventId,
     type: 'attachment.added',
     entity_type: 'attachment',

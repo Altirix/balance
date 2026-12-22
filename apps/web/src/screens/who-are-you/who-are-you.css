@@ -67,7 +67,7 @@
   height: 40px;
   border-radius: 50%;
   background: var(--color-accent-tint);
-  color: var(--color-avatar-3-text);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 

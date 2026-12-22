@@ -9,6 +9,7 @@ import {
   setLeaveDate,
   sortPeriods,
   type MemberRecord,
+  type CountedState,
   type ProjectionState,
   nameProblem,
 } from '@balance/core';
@@ -29,7 +30,7 @@ import { t } from '../i18n';
 // The roster on this device (F06, D30): member status, period changes planned with core, and saves.
 
 export { activeMembers, addMeToGroup, memberTones, type MemberChoice } from '../group/local';
-export { nameKey } from '../group/name-check';
+export { nameKey } from '@balance/core';
 export { addMember } from '../group/queue';
 
 export type MemberStatus =
@@ -75,8 +76,8 @@ export function rosterOf(state: ProjectionState) {
   return { active: all.filter((m) => !m.archived), archived: all.filter((m) => m.archived) };
 }
 
-/** Base minor units, from the counted state (`GroupView.counted`). Negative means the member owes. */
-export const memberBalance = (state: ProjectionState, memberId: string): number =>
+/** Base minor units. Negative means the member owes. */
+export const memberBalance = (state: CountedState, memberId: string): number =>
   computeBalances(state).get(memberId) ?? 0;
 
 /** The last day of the latest period, or null when it is open. */

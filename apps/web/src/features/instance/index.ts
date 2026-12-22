@@ -73,7 +73,7 @@ export function markGroupCreationClosed(): void {
 export const isGroupCreationClosed = (err: unknown): boolean =>
   err instanceof ApiError && err.status === 403 && err.code === GROUP_CREATION_CLOSED_CODE;
 
-/** For tests. */
+/** @internal For tests. */
 export function resetGroupCreation(): void {
   instance.set(UNKNOWN);
   loading = null;

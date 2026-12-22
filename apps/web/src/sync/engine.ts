@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import { MAX_PULL_LIMIT, newId } from '@balance/schema';
 import {
   ApiError,
@@ -16,7 +17,6 @@ import {
   isStorageFull,
   type BalanceDb,
 } from '../db/store';
-import { isRecord } from '../db/record';
 import { forgetDeletedGroup } from '../group/deleted';
 import { recoverCredentials } from '../group/security';
 import { createStore, type Store } from '../state/store';

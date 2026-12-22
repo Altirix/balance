@@ -13,6 +13,7 @@ import {
 } from '@balance/schema';
 import fc from 'fast-check';
 import {
+  everyExpense,
   allocate,
   applyEvent,
   compareMemberIds,
@@ -431,7 +432,7 @@ function buildSettlement(state: ProjectionState, spec: SettleSpec): SettlementCr
   let amount = spec.amount;
   let rate = spec.rate;
   if (spec.partial) {
-    const balances = computeBalances(state);
+    const balances = computeBalances(everyExpense(state));
     const debtors = all.filter((id) => (balances.get(id) ?? 0) < 0);
     const creditors = all.filter((id) => (balances.get(id) ?? 0) > 0);
     if (debtors.length > 0 && creditors.length > 0) {

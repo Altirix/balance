@@ -99,14 +99,14 @@ describe('member screen', () => {
     }
   });
 
-  it('shows my own transfers in the transfer card, each one link to Settle up (D47)', async () => {
+  it('shows my own transfers in the transfer card, each one link to Pay or Settle up (D47)', async () => {
     const seeded = await group().save({ me: 'Ben' });
     renderAt(`/group/member/${seeded.ids.Ben}`);
     const card = await screen.findByRole('region', { name: m.transfersTitle });
     const links = within(card).getAllByRole('link');
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
-      expect(link.getAttribute('href')).toMatch(/^\/group\/settle\?from=/);
+      expect(link.getAttribute('href')).toMatch(/^\/group\/(pay|settle)\?from=/);
     }
   });
 

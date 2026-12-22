@@ -1,6 +1,12 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { allocate, applyTransfers, computeBalances, simplifyDebts } from '../../src/index';
+import {
+  everyExpense,
+  allocate,
+  applyTransfers,
+  computeBalances,
+  simplifyDebts,
+} from '../../src/index';
 import {
   body,
   expensePayload,
@@ -38,7 +44,7 @@ describe('balance properties (section 9)', () => {
     fc.assert(
       fc.property(steps(), (program) => {
         runProgram(program, (state) => {
-          const balances = computeBalances(state);
+          const balances = computeBalances(everyExpense(state));
           expectZeroSum([...balances.values()]);
           expect([...balances.keys()].sort()).toEqual(Object.keys(state.members).sort());
           const after = applyTransfers(balances, simplifyDebts(balances));
@@ -53,10 +59,10 @@ describe('balance properties (section 9)', () => {
     fc.assert(
       fc.property(steps(12), tail, (program, t) => {
         const log = runProgram(program);
-        const before = computeBalances(log.state);
+        const before = computeBalances(everyExpense(log.state));
         const [from, to] = memberPair(log, t.a, t.b);
         log.add(fresh(), body('settlement.created', settlementPayload(from, to, t.amount)));
-        const after = computeBalances(log.state);
+        const after = computeBalances(everyExpense(log.state));
         for (const [id, value] of before) {
           const delta = BigInt(after.get(id) as number) - BigInt(value);
           expect(delta).toBe(id === from ? BigInt(t.amount) : id === to ? -BigInt(t.amount) : 0n);
@@ -71,7 +77,7 @@ describe('balance properties (section 9)', () => {
     fc.assert(
       fc.property(steps(12), tail, (program, t) => {
         const log = runProgram(program);
-        const before = computeBalances(log.state);
+        const before = computeBalances(everyExpense(log.state));
         const members = Object.keys(log.state.members);
         const [payer] = memberPair(log, t.a, t.b);
         const picked = members.filter((_, i) => (t.mask >> i) & 1);
@@ -85,7 +91,7 @@ describe('balance properties (section 9)', () => {
         log.add(fresh(), body('expense.created', expensePayload(t.amount, payer, shares)));
         const mirror = shares.map(([id, v]): [string, number] => [id, -v || 0]);
         log.add(fresh(), body('expense.created', expensePayload(-t.amount, payer, mirror)));
-        expect(computeBalances(log.state)).toEqual(before);
+        expect(computeBalances(everyExpense(log.state))).toEqual(before);
       }),
       fcParams(),
     );

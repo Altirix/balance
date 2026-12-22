@@ -1,4 +1,4 @@
-import { applyPending, computeBalances, project } from '@balance/core';
+import { everyExpense, applyPending, computeBalances, project } from '@balance/core';
 import {
   EXPORT_FORMAT,
   EXPORT_VERSION,
@@ -81,7 +81,7 @@ describe('JSON export', () => {
   it('states the balances of the log and the photo count', () => {
     const { log } = richLog();
     const file = buildExportFile({ confirmed: log.events, pending: [], now: NOW });
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     expect(file.balances).toHaveLength(balances.size);
     for (const row of file.balances) expect(balances.get(row.member_id)).toBe(row.amount);
     expect(file.attachments).toEqual({ mode: 'metadata', count: 2 });

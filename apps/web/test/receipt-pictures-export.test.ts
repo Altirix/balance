@@ -1,3 +1,4 @@
+import { everyExpense } from '@balance/core';
 import { newId, type ReceiptPicture } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildActivity, type LooseEvent } from '../src/features/activity/build';
@@ -93,11 +94,11 @@ describe('receipt pictures in the exports', () => {
 
   it('builds the CSV and the print model of a receipt with pictures', () => {
     const { log } = receiptLog();
-    const csv = buildExpensesCsv(log.state, log.state);
+    const csv = buildExpensesCsv(log.state, everyExpense(log.state));
     expect(csv.rowCount).toBe(1);
     expect(csv.text).toContain('Dinner');
     expect(csv.text).not.toContain('receipt_pictures');
-    const model = buildPrintModel(log.state, { from: null, to: null }, '2026-04-02');
+    const model = buildPrintModel(everyExpense(log.state), { from: null, to: null }, '2026-04-02');
     expect(JSON.stringify(model)).toContain('Dinner');
   });
 

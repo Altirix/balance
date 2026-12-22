@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 
-/** How many avatar tones the tokens define (`--color-avatar-N-bg`, `--color-avatar-N-text`). */
-const AVATAR_TONES = 4;
+/** How many avatar tones components.css has (`.member-avatar[data-tone]`). */
+const AVATAR_TONES = 7;
 
 type AvatarSize = 'stack' | 'mini' | 'toggle' | 'row' | 'group' | 'tile' | 'pair' | 'head';
 

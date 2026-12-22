@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  everyExpense,
   computeBalances,
   parseSplitwiseCsv,
   planSplitwiseImport,
@@ -70,7 +71,7 @@ describe('Splitwise import properties', () => {
         log.push(plan.events);
         const state = log.state;
         const ids = columnIds(plan);
-        const projected = balancesByCurrency(state);
+        const projected = balancesByCurrency(everyExpense(state));
         const expected = ledgerTotals(c.ledger);
         for (const [currency, sums] of expected) {
           sums.forEach((value, i) => {
@@ -84,7 +85,7 @@ describe('Splitwise import properties', () => {
         for (const byMember of projected.values()) {
           expect([...byMember.values()].reduce((a, b) => a + b, 0)).toBe(0);
         }
-        const base = computeBalances(state);
+        const base = computeBalances(everyExpense(state));
         expect([...base.values()].reduce((a, b) => a + b, 0)).toBe(0);
         for (const b of plan.baseBalances ?? []) expect(base.get(b.memberId)).toBe(b.amount);
         // Every row is accounted for.

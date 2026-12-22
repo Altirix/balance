@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeBalances, planRefund, project, refundStatus } from '@balance/core';
+import { everyExpense, computeBalances, planRefund, project, refundStatus } from '@balance/core';
 import { ClientEvent, newId, PullResponse, PushRejectedResponse } from '@balance/schema';
 import type { Hono } from 'hono';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
@@ -123,7 +123,7 @@ describe('refund links on pushed expenses (I29)', () => {
     ).toBe(200);
     s = await state(g);
     expect(refundStatus(s, original)?.kind).toBe('full');
-    expect([...computeBalances(s).values()].every((v) => v === 0)).toBe(true);
+    expect([...computeBalances(everyExpense(s)).values()].every((v) => v === 0)).toBe(true);
   });
 
   it('refuses a refund above what is left, a refund of a refund, and a link on a positive amount', async () => {

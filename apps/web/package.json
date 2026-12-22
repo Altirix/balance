@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sw.json",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -23,6 +23,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@balance/tools-ci": "workspace:*",
     "@size-limit/file": "^14.3.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -32,6 +33,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "dexie": "^4.4.7",
     "fake-indexeddb": "^6.2.9",
+    "fast-check": "^4.11.0",
     "jsdom": "^31.3.0",
     "postcss": "^8.5.34",
     "size-limit": "^14.3.0",

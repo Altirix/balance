@@ -29,6 +29,6 @@ export const whoAreYou = {
   errorName: (max: number) => `Enter your name. Use 1 to ${max} characters.`,
   errorNameChars: 'Remove hidden characters from your name.',
   errorFailed: 'Could not save your choice on this device. Try again.',
-  foot: 'Only this device stores your choice. You can change it in Settings.',
+  foot: 'Only this device stores your choice. You can change it in Members.',
   footChange: 'Switching only changes this device. Nothing in the group changes.',
 } as const;

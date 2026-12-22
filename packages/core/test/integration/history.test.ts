@@ -2,6 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvents,
   computeBalances,
   emptyState,
@@ -47,7 +48,7 @@ function shuffleMemberBlock(
 }
 
 function transfersJson(state: ProjectionState): string {
-  return JSON.stringify(simplifyDebts(computeBalances(state)));
+  return JSON.stringify(simplifyDebts(computeBalances(everyExpense(state))));
 }
 
 describe('whole-group history: projection', () => {
@@ -59,7 +60,7 @@ describe('whole-group history: projection', () => {
         for (const state of prefixStates(h.events)) {
           expect(validateStateInvariants(state)).toEqual([]);
           let sum = 0n;
-          for (const v of computeBalances(state).values()) sum += BigInt(v);
+          for (const v of computeBalances(everyExpense(state)).values()) sum += BigInt(v);
           expect(sum).toBe(0n);
         }
       }),
@@ -109,7 +110,7 @@ describe('whole-group history: projection', () => {
         expect(balanceJson(shuffled)).toBe(balanceJson(h.state));
         expect(transfersJson(shuffled)).toBe(transfersJson(h.state));
         // The balances map itself, built in another insertion order, simplifies the same way.
-        const entries = [...computeBalances(h.state)];
+        const entries = [...computeBalances(everyExpense(h.state))];
         const reordered = entries
           .map((entry, i) => ({ entry, key: keys[i % keys.length] ?? 0, i }))
           .sort((a, b) => a.key - b.key || a.i - b.i)

@@ -5,12 +5,8 @@
   font-weight: 500;
 }
 
-/* The row's second line stays on one line (OpenRow's wraps). */
 .items-extra__sub {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .items-extra__amount {

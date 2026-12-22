@@ -1,4 +1,5 @@
-import { useId, useRef, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { takeFiles } from './take-files';
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
 import { PlusIcon, TrashIcon } from './icons';
@@ -128,13 +129,6 @@ export function PhotosSheet(props: PhotosSheetProps) {
   );
 }
 
-/** The picked files of an input, which is then cleared so the same file can be picked again. */
-function takeFiles(event: ChangeEvent<HTMLInputElement>): File[] {
-  const picked = [...(event.target.files ?? [])];
-  event.target.value = '';
-  return picked;
-}
-
 /** Retake photo N and Remove side by side, then Add a photo across, with their file inputs. */
 function EditButtons(props: Edit & { n: number }) {
   const { n, busy, full, onRetake, onDownload, onRemove, onAdd, accept } = props;
@@ -145,20 +139,20 @@ function EditButtons(props: Edit & { n: number }) {
       {onDownload === undefined ? (
         <button
           type="button"
-          className="card-button"
+          className="button button--secondary"
           disabled={busy}
           onClick={() => retake.current?.click()}
         >
           {v.retake(n)}
         </button>
       ) : (
-        <button type="button" className="card-button" onClick={onDownload}>
+        <button type="button" className="button button--secondary" onClick={onDownload}>
           {t.attachments.pdf.download}
         </button>
       )}
       <button
         type="button"
-        className="card-button card-button--danger"
+        className="button button--secondary button--delete"
         disabled={busy}
         onClick={onRemove}
       >
@@ -167,7 +161,7 @@ function EditButtons(props: Edit & { n: number }) {
       </button>
       <button
         type="button"
-        className="card-button photos-sheet__add"
+        className="button button--secondary photos-sheet__add"
         disabled={busy || full}
         onClick={() => add.current?.click()}
       >

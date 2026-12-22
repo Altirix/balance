@@ -20,7 +20,7 @@ import {
   rowSlopes,
   shearRows,
 } from '../src/text/paper';
-import { readPriceWord } from '../src/text/layout';
+import { readPriceWord } from '../src/text/layout-row';
 import { forcedChoices, MAX_REPAIR_CHOICES } from '../src/text/repair';
 import { lineSimilarity, LINE_MATCH_MIN } from '../src/text/similarity';
 

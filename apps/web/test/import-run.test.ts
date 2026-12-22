@@ -1,4 +1,4 @@
-import { computeBalances, inactiveMembersIn } from '@balance/core';
+import { everyExpense, computeBalances, inactiveMembersIn } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '../src/db/store';
@@ -48,7 +48,7 @@ function network(w: OnServer) {
 }
 
 async function balancesOf(w: OnServer): Promise<ReadonlyMap<string, number>> {
-  return computeBalances(w.server.state);
+  return computeBalances(everyExpense(w.server.state));
 }
 
 function change(
@@ -92,7 +92,7 @@ describe('a small import', () => {
     expect(await loadJob(w.groupId)).toBeNull();
     const state = await loadState(w.groupId);
     expect(state.batches[plan.batchId]?.rolledBack).toBe(false);
-    expect(computeBalances(state).get(w.chloe)).toBe(before.get(w.chloe)! - 18000);
+    expect(computeBalances(everyExpense(state)).get(w.chloe)).toBe(before.get(w.chloe)! - 18000);
   });
 
   it('refuses a plan that is not ready, and writes nothing', async () => {

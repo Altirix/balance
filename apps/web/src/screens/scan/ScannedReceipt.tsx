@@ -1,4 +1,3 @@
-import { parseAmountText } from '@balance/core';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import type { LineFlag } from '../../features/scan/flags';
 import { LineFlags } from './FlagPills';
@@ -11,6 +10,7 @@ import {
   type ItemLineDraft,
   type ItemsDraft,
   lineAfterDelete,
+  linePrice,
   newItemLine,
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
@@ -102,7 +102,8 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
   const setLines = (lines: ItemLineDraft[]) => onChange({ ...items, lines });
   // Boards ScanItemsList/Clear: the card's figure is the whole, charges included.
   const sum =
-    props.receiptTotal ?? items.lines.reduce((total, l) => total + (priceOf(l, currency) ?? 0), 0);
+    props.receiptTotal ??
+    items.lines.reduce((total, l) => total + (linePrice(l, currency) ?? 0), 0);
 
   return (
     <section aria-labelledby="scan-title" className="scanned">
@@ -172,7 +173,11 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
           </li>
         </ul>
       </Card>
-      <button type="button" className="card-button card-button--danger" onClick={props.onClear}>
+      <button
+        type="button"
+        className="button button--secondary button--delete button--lone"
+        onClick={props.onClear}
+      >
         {s.clearAll}
       </button>
       {props.checks}
@@ -256,13 +261,8 @@ function pickedKey(
   return feeKey(made.id);
 }
 
-function priceOf(line: ItemLineDraft, currency: string): number | null {
-  const parsed = parseAmountText(line.price, currency, { allowNegative: true });
-  return parsed.ok ? parsed.amount : null;
-}
-
-function priceText(line: ItemLineDraft, currency: string): string {
-  const price = priceOf(line, currency);
+function shownPrice(line: ItemLineDraft, currency: string): string {
+  const price = linePrice(line, currency);
   if (price === null) return line.price;
   return `${price < 0 ? '−' : ''}${amountToInputText(Math.abs(price), currency)}`;
 }
@@ -296,7 +296,7 @@ function ItemRows(props: {
             </span>
             <LineFlags flags={props.flagsOf(line)} currency={props.currency} />
           </span>
-          <span className="scanned__price">{priceText(line, props.currency)}</span>
+          <span className="scanned__price">{shownPrice(line, props.currency)}</span>
         </button>
       </li>
       {props.ghostsAfter(line.id)}

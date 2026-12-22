@@ -1,4 +1,4 @@
-import { computeBalances, project } from '@balance/core';
+import { everyExpense, computeBalances, project } from '@balance/core';
 import { MAX_PUSH_EVENTS, newId, type ClientEvent } from '@balance/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadState } from '../../src/group/local';
@@ -71,7 +71,7 @@ async function fillOutbox(): Promise<{ events: ClientEvent[]; bad: ClientEvent[]
 }
 
 function sumOf(state: ReturnType<typeof project>): number {
-  return [...computeBalances(state).values()].reduce((x, y) => x + y, 0);
+  return [...computeBalances(everyExpense(state)).values()].reduce((x, y) => x + y, 0);
 }
 
 describe('long offline: a large outbox reconnects', () => {

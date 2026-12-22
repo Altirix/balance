@@ -73,7 +73,7 @@ import { devices, events, groups, type EventRow } from './schema/index';
 import { isInputDataError, isStorable, UNSTORABLE_REASON } from './storable';
 
 export type { Transaction } from './client';
-export { rowToStoredEvent, toStoredEventJson } from './stored-event';
+export { toStoredEventJson } from './stored-event';
 
 export interface AppendResult {
   id: string;

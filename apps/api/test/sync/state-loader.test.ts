@@ -1,12 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from '@balance/core';
 import { MAX_PULL_LIMIT, MAX_PUSH_EVENTS, type ClientEvent } from '@balance/schema';
-import {
-  appendEvents,
-  readEvents,
-  rowToStoredEvent,
-  SERVER_CALLER,
-} from '../../src/db/event-store';
+import { appendEvents, readEvents, SERVER_CALLER } from '../../src/db/event-store';
+import { rowToStoredEvent } from '../../src/db/stored-event';
 import { createFoldingStateLoader, type FoldReport } from '../../src/sync/state-loader';
 import { CREATOR, expenseEvent, openTestDb, seedGroup, type TestDb } from '../db/helpers';
 

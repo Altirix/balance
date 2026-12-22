@@ -1,4 +1,4 @@
-import { computeBalances, detectImportSource } from '@balance/core';
+import { everyExpense, computeBalances, detectImportSource } from '@balance/core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -229,7 +229,7 @@ describe('Settle Up in the wizard', () => {
   it('imports a Settle Up file, shows balances from the rows, and the log can undo it', async () => {
     const w = await groupOnServer();
     vi.stubGlobal('fetch', w.server.fetch);
-    const before = computeBalances(w.server.state);
+    const before = computeBalances(everyExpense(w.server.state));
     renderAt('/more/import');
     await pick(settleUpFile('transfers'));
     await screen.findByRole('heading', { name: s.members.title });
@@ -260,7 +260,7 @@ describe('Settle Up in the wizard', () => {
     expect(await screen.findByText(en.activity.undo.alreadyUndone)).toBeVisible();
     const state = await loadState(w.groupId);
     for (const id of [w.ana, w.ben, w.chloe]) {
-      expect(computeBalances(state).get(id) ?? 0).toBe(before.get(id) ?? 0);
+      expect(computeBalances(everyExpense(state)).get(id) ?? 0).toBe(before.get(id) ?? 0);
     }
   });
 

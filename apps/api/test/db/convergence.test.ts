@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvent,
   applyPending,
   computeBalances,
@@ -11,12 +12,8 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { ClientEvent, MAX_PULL_LIMIT, newId, type StoredEvent } from '@balance/schema';
-import {
-  appendEvents,
-  readEvents,
-  rowToStoredEvent,
-  SERVER_CALLER,
-} from '../../src/db/event-store';
+import { appendEvents, readEvents, SERVER_CALLER } from '../../src/db/event-store';
+import { rowToStoredEvent } from '../../src/db/stored-event';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, expenseEvent, memberAdded, openTestDb, seedGroup, type TestDb } from './helpers';
 
@@ -238,7 +235,7 @@ describe('convergence on the real event store (property)', () => {
         model = applyEvent(model, e);
       }
       const final = project(server, groupId);
-      expect([...computeBalances(final).values()].reduce((x, y) => x + y, 0)).toBe(0);
+      expect([...computeBalances(everyExpense(final)).values()].reduce((x, y) => x + y, 0)).toBe(0);
       for (const d of devices) {
         expect(d.log).toEqual(server);
         expect(project(d.log, groupId)).toEqual(final);

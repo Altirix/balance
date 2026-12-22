@@ -205,8 +205,8 @@ interface AppendRuns {
 
 /** The failure of a push that a group or instance cap refused, or null for another error. */
 function capFailure(err: unknown, first: Run): RunFailure | null {
-  if (err instanceof QuotaExceededError) return { code: 'QUOTA_EXCEEDED', ...at(first) };
-  if (err instanceof InstanceFullError) return { code: 'INSTANCE_FULL', ...at(first) };
+  if (err instanceof QuotaExceededError) return { code: 'QUOTA_EXCEEDED', ...dateOf(first) };
+  if (err instanceof InstanceFullError) return { code: 'INSTANCE_FULL', ...dateOf(first) };
   return null;
 }
 
@@ -280,7 +280,12 @@ async function appendRuns(
       failure = sorted.failure ?? failure;
       if (sorted.next.length === pending.length) {
         // Nothing named a run: stop the bill here rather than loop.
-        return { appended: null, posted: 0, skipped, failure: { code: 'INTERNAL', ...at(first) } };
+        return {
+          appended: null,
+          posted: 0,
+          skipped,
+          failure: { code: 'INTERNAL', ...dateOf(first) },
+        };
       }
       pending = sorted.next;
     }
@@ -288,7 +293,7 @@ async function appendRuns(
   return { appended: null, posted: 0, skipped, failure };
 }
 
-function at(run: Run): { date: string } {
+function dateOf(run: Run): { date: string } {
   return { date: run.date };
 }
 

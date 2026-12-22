@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { categoryById } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   allocate,
   budgetIdFor,
   budgetReport,
@@ -86,7 +87,7 @@ function refusal(
 }
 
 function zeroBalances(state: ProjectionState): boolean {
-  return [...computeBalances(state).values()].every((v) => v === 0);
+  return [...computeBalances(everyExpense(state)).values()].every((v) => v === 0);
 }
 
 const lines = (state: ProjectionState, id: string, kind: 'shares' | 'payers') =>
@@ -480,7 +481,7 @@ describe('refunds in summaries', () => {
   it('reduce spending in the category of the original, in the month of the refund date', () => {
     const { log } = dinnerGroup();
     refund(log, DINNER, 2_500, '2026-02-03');
-    const all = summarize(log.state, { from: null, to: null });
+    const all = summarize(everyExpense(log.state), { from: null, to: null });
     expect(all.total).toBe(7_500);
     // Both entries have the category of the dinner, so they meet in one row.
     expect(all.byCategory.map((c) => [c.total, c.count])).toEqual([[7_500, 2]]);
@@ -518,7 +519,7 @@ describe('refunds in summaries', () => {
       body('budget.set', { category_id: utilities, amount: 8_000 }),
     );
     const month = { from: '2026-01-01', to: '2026-01-31' };
-    const before = budgetReport(log.state, summarize(log.state, month));
+    const before = budgetReport(log.state, summarize(everyExpense(log.state), month));
     expect(before.categories.map((l) => [l.name, l.spent, l.over])).toEqual([
       ['Utilities', 9_500, true],
       ['Water', 6_000, true],
@@ -536,7 +537,7 @@ describe('refunds in summaries', () => {
       );
     }
 
-    const s = summarize(log.state, month);
+    const s = summarize(everyExpense(log.state), month);
     expect(s.total).toBe(6_000);
     expect(s.byCategory.map((c) => [c.categoryId, c.total, c.count])).toEqual([
       ['utilities', 6_000, 5],

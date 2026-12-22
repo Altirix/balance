@@ -1,6 +1,7 @@
 import { DEFAULT_CATEGORIES, isUuidV7 } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyPending,
   budgetEntityId,
   budgetIdFor,
@@ -191,7 +192,7 @@ describe('budget report', () => {
     set(IDS.category, 9_000);
     log.add(budgetIdFor(log.state, IDS.category), body('budget.cleared'));
 
-    const march = summarize(log.state, { from: '2026-03-01', to: '2026-03-31' });
+    const march = summarize(everyExpense(log.state), { from: '2026-03-01', to: '2026-03-31' });
     const report = budgetReport(log.state, march);
     expect(report.group).toMatchObject({ amount: 5_000, spent: march.total, categoryId: null });
     expect(report.categories).toHaveLength(1);
@@ -238,7 +239,7 @@ describe('budget report', () => {
       },
     } as typeof log.state;
     expect(resolveCategory(state, FOOD)).toMatchObject({ categoryId: 'food', custom: false });
-    const march = summarize(state, { from: '2026-03-01', to: '2026-03-31' });
+    const march = summarize(everyExpense(state), { from: '2026-03-01', to: '2026-03-31' });
     expect(march.byCategory.map((c) => c.categoryId)).toEqual(['food']);
     expect(budgetReport(state, march).categories[0]).toMatchObject({ name: 'Food', spent: 4_000 });
   });

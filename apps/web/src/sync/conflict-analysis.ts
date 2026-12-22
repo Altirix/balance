@@ -6,9 +6,9 @@ import {
   type ProjectionState,
   type Revision,
   type RollbackTarget,
+  isRecord,
 } from '@balance/core';
 import type { StoredEvent } from '@balance/schema';
-import { isRecord } from '../db/record';
 import { isRateConfirmation } from './outbox';
 
 /**

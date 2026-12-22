@@ -14,15 +14,15 @@ const home = {
   shareGroupLink: 'Share group link',
   // The card of your transfers (boards Main, BalancesOwed, BalancesSquare).
   yourTransfers: 'Your transfers',
-  youPay: (n: number) => (n === 1 ? 'You pay · 1 transfer' : `You pay · ${n} transfers`),
-  youGet: (n: number) => (n === 1 ? 'You get · 1 transfer' : `You get · ${n} transfers`),
+  youPay: (n: number) => (n === 1 ? 'You pay' : `You pay · ${n} transfers`),
+  youGet: (n: number) => (n === 1 ? 'You get' : `You get · ${n} transfers`),
   nothingForYou: 'Nothing for you to pay',
   routeFromYou: (to: string) => `You → ${to}`,
   routeToYou: (from: string) => `${from} → You`,
   payLabel: (to: string, amount: string) => `Pay ${to} ${amount}`,
   receiveLabel: (amount: string, from: string) => `Mark ${amount} from ${from} as received`,
   others: (from: string, to: string, amount: string) => `Others: ${from} → ${to} ${amount}`,
-  othersMore: (n: number) => `and ${n} more · see all in Settle up`,
+  othersMore: (n: number, afterMine: boolean) => `${n} ${afterMine ? 'more ' : ''}between others`,
   // Board Settled.
   nothingToSettle: 'Nothing to settle',
   everyoneEven: 'Everyone is even.',

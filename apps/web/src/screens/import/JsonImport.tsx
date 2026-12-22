@@ -1,3 +1,5 @@
+import { todayOf } from '../../group/events';
+import { shortDatesFor } from '../../group/format';
 import { useNavigate } from '../../app/router';
 import { inBackground } from '../../app/background';
 import { useKnownGroupCreationClosed } from '../../features/instance';
@@ -168,7 +170,8 @@ function Preview({ prepared, photos }: { prepared: PreparedImport; photos: Backu
     [ActivityIcon, s.previewChanges, p.eventCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([CalendarIcon, t.common.period, s.previewPeriod(p.firstDate, p.lastDate)]);
+    const day = shortDatesFor([p.firstDate, p.lastDate], todayOf(prepared.state));
+    facts.push([CalendarIcon, t.common.period, s.previewPeriod(day(p.firstDate), day(p.lastDate))]);
   }
   return (
     <>
