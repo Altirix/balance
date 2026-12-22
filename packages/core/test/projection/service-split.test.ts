@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import type {} from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   computeBalances,
   isOpenReceipt,
   project,
@@ -90,7 +91,9 @@ describe('service split in the fold (I26)', () => {
       body('expense.created', receipt(named.ana, named.ben, shares, { mode: 'proportional' })),
     );
     expect(sharesOf(named.log.state)).toEqual(sharesOf(plain.log.state));
-    expect([...computeBalances(named.log.state)]).toEqual([...computeBalances(plain.log.state)]);
+    expect([...computeBalances(everyExpense(named.log.state))]).toEqual([
+      ...computeBalances(everyExpense(plain.log.state)),
+    ]);
   });
 
   it('equal: 2.00 each on top of the items', () => {
@@ -113,7 +116,7 @@ describe('service split in the fold (I26)', () => {
     const rule = { mode: 'member', member_id: CLEO };
     log.add(E, body('expense.created', receipt(ana, ben, shares, rule)));
     expect(sharesOf(log.state)).toEqual(shares);
-    expect(computeBalances(log.state).get(CLEO)).toBe(-400);
+    expect(computeBalances(everyExpense(log.state)).get(CLEO)).toBe(-400);
   });
 
   it('refuses stored shares that ignore the rule', () => {

@@ -35,8 +35,8 @@ import {
   reserveAttachment,
 } from '../attachments/store';
 import { announcedLength, readCapped } from '../http/capped-body';
-import { errorBody, refuse, tooManyRequests } from '../http/errors';
-import { feature, type Api, type ApiContext } from '../http/route';
+import { refuse, tooManyRequests } from '../http/errors';
+import { feature, type Api, type ApiContext, reject } from '../http/route';
 import { clientIpKey } from '../security/rate-limit';
 import { objectKey } from '../storage/keys';
 import { StorageError } from '../storage/types';
@@ -119,10 +119,6 @@ function checkUpload(bytes: Uint8Array, declared: FileFormat, declaredSha: strin
  * Uploads (D19, F09): a body slot before any byte (S1), size enforced while streaming, bytes
  * checked, then one short transaction that rechecks the credentials (R2).
  */
-
-type Status = 400 | 404 | 408 | 409 | 413 | 415 | 422 | 503;
-const reject = (c: ApiContext, code: string, text: string, status: Status) =>
-  c.json(errorBody(code, text), status);
 
 const storageDown = (c: ApiContext) =>
   reject(c, STORAGE_UNAVAILABLE_CODE, 'File storage is not available. Try again later.', 503);

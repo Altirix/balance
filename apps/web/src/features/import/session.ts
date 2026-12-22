@@ -1,5 +1,10 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
-import { suggestMemberMapping, type ImportPlan, type ProjectionState } from '@balance/core';
+import {
+  suggestMemberMapping,
+  type ImportPlan,
+  type ProjectionState,
+  sameItems,
+} from '@balance/core';
 import { MAX_IMPORT_FILE_BYTES } from '@balance/schema';
 import { inBackground } from '../../app/background';
 import { getDeviceId } from '../../db/identity';
@@ -123,10 +128,6 @@ const FRESH: ImportView = {
 
 type WizardAction = Parameters<typeof reducer>[1];
 
-function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((item, i) => Object.is(item, b[i]));
-}
-
 export class ImportSession {
   private view: ImportView = FRESH;
   private readonly listeners = new Set<() => void>();
@@ -205,7 +206,7 @@ export class ImportSession {
     const { loaded, mapping, needed, rates, useFileRates } = wizard;
     const deps = [planStep, choices, loaded, mapping, needed, rates, useFileRates, deviceId];
     deps.push(groupId, currency, memberId);
-    if (sameList(deps, this.planDeps)) return;
+    if (sameItems(deps, this.planDeps)) return;
     this.planDeps = deps;
     if (!planStep || loaded === null || deviceId === null) return;
     const input = planInputFor({

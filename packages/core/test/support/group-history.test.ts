@@ -1,7 +1,7 @@
 import { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { computeBalances, project } from '../../src/index';
+import { everyExpense, computeBalances, project } from '../../src/index';
 import { validateStateInvariants } from './state-invariants';
 import { fcParams } from './fc-config';
 import { buildHistory, groupHistory, historyPlan, type GroupHistory } from './group-history';
@@ -43,7 +43,7 @@ describe('group history generator', () => {
         });
         expect(project(h.events)).toEqual(h.state);
         expect(validateStateInvariants(h.state)).toEqual([]);
-        expect(() => computeBalances(h.state)).not.toThrow();
+        expect(() => computeBalances(everyExpense(h.state))).not.toThrow();
       }),
       fcParams(),
     );

@@ -1,4 +1,4 @@
-import { computeBalances } from '@balance/core';
+import { everyExpense, computeBalances } from '@balance/core';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -222,7 +222,7 @@ describe('step 4, the preview', () => {
     expect(value(en.common.expenses)).toHaveTextContent('3');
     expect(value(en.common.payments)).toHaveTextContent('2');
     expect(
-      within(counts).getByText(s.preview.dateRangeValue('2026-04-01', '2026-04-05')),
+      within(counts).getByText(s.preview.dateRangeValue('1 Apr 2026', '5 Apr 2026')),
     ).toBeVisible();
     const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
     const rows = within(balances).getAllByRole('listitem');
@@ -273,7 +273,7 @@ describe('steps 5 and 6, import and done', () => {
   it('imports, shows done only after the commit, and the log can undo the import', async () => {
     const w = await groupOnServer();
     vi.stubGlobal('fetch', w.server.fetch);
-    const before = computeBalances(w.server.state);
+    const before = computeBalances(everyExpense(w.server.state));
     await toPreview();
     await userEvent.click(screen.getByRole('button', { name: s.preview.import }));
     expect(
@@ -297,7 +297,7 @@ describe('steps 5 and 6, import and done', () => {
     expect(await screen.findByText(en.activity.undo.alreadyUndone)).toBeVisible();
     const state = await loadState(w.groupId);
     for (const id of [w.ana, w.ben, w.chloe]) {
-      expect(computeBalances(state).get(id) ?? 0).toBe(before.get(id) ?? 0);
+      expect(computeBalances(everyExpense(state)).get(id) ?? 0).toBe(before.get(id) ?? 0);
     }
   });
 

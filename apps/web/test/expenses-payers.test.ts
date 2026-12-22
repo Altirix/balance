@@ -1,4 +1,5 @@
 import {
+  everyExpense,
   computeBalances,
   splitAmongPayers,
   validateExpenseInvariants,
@@ -78,7 +79,7 @@ describe('several payers: the saved event', () => {
     const g = await world().member('Dan', { joined: '2025-10-15' }).save();
     const payload = buildExpensePayload(draftOf(g, {}, exact(g, '40.00', '20.00')), ctxOf(g));
     await addExpense({ groupId: g.groupId, memberId: g.ana }, payload);
-    const balances = computeBalances(await loadState(g.groupId));
+    const balances = computeBalances(everyExpense(await loadState(g.groupId)));
     expect(balances.get(g.ana)).toBe(2000);
     expect(balances.get(g.ben)).toBe(0);
     expect(balances.get(g.chloe)).toBe(-2000);

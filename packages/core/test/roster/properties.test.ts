@@ -2,6 +2,7 @@ import { PresetSplit, RecurringCreatedPayload, type MemberPeriod } from '@balanc
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   activeMemberIds,
   applyPresetSplit,
   buildOccurrenceExpense,
@@ -198,7 +199,7 @@ describe(
           // Repeating gives the same answer.
           expect(periodChangeImpact(state, memberId, periods, '9999-12-31')).toEqual(impact);
           expect(impact.memberId).toBe(memberId);
-          expect(impact.balance).toBe(computeBalances(state).get(memberId) ?? 0);
+          expect(impact.balance).toBe(computeBalances(everyExpense(state)).get(memberId) ?? 0);
           const open = periods.some((p) => p.leave_date === null);
           expect(impact.leavesWithBalance).toBe(!open && impact.balance !== 0);
           // Flags: live expenses that name the member on a date outside the new periods.

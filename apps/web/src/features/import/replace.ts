@@ -10,6 +10,7 @@ import {
   validateExpenseInvariants,
   type MemberMapping,
   type ProjectionState,
+  sameJson,
 } from '@balance/core';
 import {
   MAX_IMPORT_BATCH_EVENTS,
@@ -112,8 +113,6 @@ function refit(e: ExpenseCreatedPayload, baseCurrency: string): ExpenseCreatedPa
   } as ExpenseCreatedPayload;
 }
 
-const samePeriods = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 /** Children before their parents (sub-categories first). */
 const childrenFirst = <C extends { data: { parent_id?: string | null } }>(list: readonly C[]) => [
   ...list.filter((c) => c.data.parent_id != null),
@@ -189,7 +188,7 @@ function matchMembers(p: Planning): ClientEvent[] {
     const restore = mine.archived && !theirs.archived;
     if (restore) events.push(p.event('member', memberId, 'member.restored', {}, mine.version));
     const theirPeriods = p.periodsOf(backupId);
-    if (!samePeriods(mine.data.periods, theirPeriods)) {
+    if (!sameJson(mine.data.periods, theirPeriods)) {
       const periods = { periods: theirPeriods };
       const version = mine.version + (restore ? 1 : 0);
       events.push(p.event('member', memberId, 'member.period_changed', periods, version));

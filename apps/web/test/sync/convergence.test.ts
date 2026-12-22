@@ -1,4 +1,4 @@
-import { computeBalances, planRollback, project, undoTarget } from '@balance/core';
+import { everyExpense, computeBalances, planRollback, project, undoTarget } from '@balance/core';
 import { newId, type ClientEvent, type StoredEvent } from '@balance/schema';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { BalanceDb } from '../../src/db/store';
@@ -235,7 +235,7 @@ describe('convergence of N devices (property)', () => {
       expect(new Set(ids).size).toBe(ids.length);
       const stored = new Set(ids);
       seen.conflicts += serverLog.filter((e) => e.conflict).length;
-      const balances = computeBalances(serverState);
+      const balances = computeBalances(everyExpense(serverState));
       expect([...balances.values()].reduce((x, y) => x + y, 0)).toBe(0);
 
       for (const a of actors) {
@@ -246,7 +246,7 @@ describe('convergence of N devices (property)', () => {
         // Only rejected rows may stay; they are not part of the state.
         expect(rows.every((r) => r.state === 'rejected')).toBe(true);
         expect(state).toEqual(serverState);
-        expect(computeBalances(state)).toEqual(balances);
+        expect(computeBalances(everyExpense(state))).toEqual(balances);
         const rejected = new Set(rows.map((r) => r.id));
         for (const id of a.made) {
           expect(stored.has(id as StoredEvent['id']) !== rejected.has(id)).toBe(true);

@@ -1,6 +1,6 @@
 import { t } from '../../../i18n';
 import { currencyPrefix } from '../../../components/money';
-import { addDays } from '../../../group/format';
+import { shiftDay } from '../../../group/format';
 
 /**
  * The values of the expense search (project file balance-design/build/search-syntax.md): folded
@@ -147,9 +147,9 @@ export function latest(date: DateRead, today: string): DaySpan | null {
 
 /** Monday of the week of `today`, moved by `weeks`. */
 function weekOf(today: string, weeks: number): DaySpan {
-  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
-  const from = addDays(monday, weeks * 7);
-  return { from, to: addDays(from, 6) };
+  const monday = shiftDay(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const from = shiftDay(monday, weeks * 7);
+  return { from, to: shiftDay(from, 6) };
 }
 
 function monthAround(today: string, months: number): DaySpan {
@@ -166,7 +166,7 @@ const yearAround = (today: string, years: number) => ({
 /** Days named by words, around `today`. A week starts on Monday. */
 export const RELATIVE_DAYS = {
   today: (today) => ({ from: today, to: today }),
-  yesterday: (today) => ({ from: addDays(today, -1), to: addDays(today, -1) }),
+  yesterday: (today) => ({ from: shiftDay(today, -1), to: shiftDay(today, -1) }),
   'this week': (today) => weekOf(today, 0),
   'last week': (today) => weekOf(today, -1),
   'this month': (today) => monthAround(today, 0),
@@ -208,7 +208,7 @@ function shapeOf({ from, to }: DaySpan): 'day' | 'year' | 'month' | 'range' {
   if (from.slice(5) === '01-01' && to.slice(5) === '12-31' && yearOf(from) === yearOf(to)) {
     return 'year';
   }
-  const wholeMonth = from.slice(8) === '01' && addDays(to, 1).slice(8) === '01';
+  const wholeMonth = from.slice(8) === '01' && shiftDay(to, 1).slice(8) === '01';
   return wholeMonth && from.slice(0, 7) === to.slice(0, 7) ? 'month' : 'range';
 }
 

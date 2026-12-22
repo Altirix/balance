@@ -2,7 +2,7 @@ import type { RateTable } from '@balance/core';
 import type { RatesRange } from '../api/client';
 import type { BalanceDb, FxRateRow } from '../db/store';
 import { MAX_RATES_RANGE_DAYS } from '@balance/schema';
-import { addDays } from '../group/format';
+import { shiftDay } from '../group/format';
 
 const DAY_MS = 86_400_000;
 
@@ -72,7 +72,7 @@ export async function storeRates(db: BalanceDb, range: RatesRange): Promise<void
  * rates request.
  */
 export async function pruneRates(db: BalanceDb, today: string): Promise<void> {
-  const old = IDBKeyRange.upperBound(addDays(today, -MAX_RATES_RANGE_DAYS), true);
+  const old = IDBKeyRange.upperBound(shiftDay(today, -MAX_RATES_RANGE_DAYS), true);
   await db.fx_rates.deleteWhere('date', old);
 }
 

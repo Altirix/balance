@@ -1,6 +1,7 @@
 import { at } from './lookup';
 import { compareMemberIds } from './money/allocate';
 import { CodedError } from './money/errors';
+import type { CountedMark } from './counted';
 import type { ProjectionState } from './projection/state';
 
 /*
@@ -31,7 +32,9 @@ export interface Transfer {
   readonly amount: number;
 }
 
-export type BalanceSource = Pick<ProjectionState, 'members' | 'expenses' | 'settlements'>;
+/** Only a counted state (`countedState`): an upcoming expense must not move a balance. */
+export type BalanceSource = Pick<ProjectionState, 'members' | 'expenses' | 'settlements'> &
+  CountedMark;
 
 /** Largest count of non-zero members for the exact method (D16): 2^20 table entries. */
 export const EXACT_MEMBER_LIMIT = 20;

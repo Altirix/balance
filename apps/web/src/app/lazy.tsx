@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import {
   Component,
   Suspense,
@@ -6,7 +7,6 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { isRecord } from '../db/record';
 import { loadLazyCopy, t } from '../i18n';
 import { inBackground } from './background';
 import { useAfter } from './use-after';
@@ -99,6 +99,18 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
 }
 
 /**
+ * Marks a promise with its result once it settles, in the fields that React's `use` reads first.
+ * So `use` of a chunk that has loaded (preloaded, or seen before) draws at once, with no suspend.
+ */
+function readAtOnce<T>(promise: Promise<T>): Promise<T> {
+  promise.then(
+    (value) => Object.assign(promise, { status: 'fulfilled', value }),
+    (reason: unknown) => Object.assign(promise, { status: 'rejected', reason }),
+  );
+  return promise;
+}
+
+/**
  * A screen that is fetched on first use. It needs no props from the route table.
  * Every lazy chunk is in the service worker precache, so this also works offline.
  */
@@ -111,15 +123,15 @@ export function lazyScreen(
 ): ComponentType {
   // The copy of the screens that load on first use (i18n/en.lazy.ts) comes first: some of their
   // modules read it as they load.
-  let loaded: { default: Screen } | null = null;
   let pending: Promise<{ default: Screen }> | null = null;
   const load = () => {
-    pending ??= loadLazyCopy()
-      .then(loadScreen)
-      .then((module) => (loaded = module))
-      .catch((cause: unknown) => {
-        throw new ChunkLoadError('Screen chunk failed to load', { cause });
-      });
+    pending ??= readAtOnce(
+      loadLazyCopy()
+        .then(loadScreen)
+        .catch((cause: unknown) => {
+          throw new ChunkLoadError('Screen chunk failed to load', { cause });
+        }),
+    );
     return pending;
   };
   // A failed preload is forgotten, so the screen tries again when it is opened.
@@ -129,9 +141,8 @@ export function lazyScreen(
       throw cause;
     }),
   );
-  /** Once the chunk has loaded (preloaded, or seen before) the screen draws at once, no suspend. */
   function Loaded() {
-    const { default: Screen } = loaded ?? use(load());
+    const { default: Screen } = use(load());
     return <Screen />;
   }
   function LazyScreen() {
@@ -162,17 +173,13 @@ export function lazyScreen(
 export function partOnUse<P extends object>(
   load: () => Promise<{ default: ComponentType<P> }>,
 ): ComponentType<P> & { preload: () => Promise<unknown> } {
-  let loaded: ComponentType<P> | null = null;
   let pending: Promise<{ default: ComponentType<P> }> | null = null;
   const preload = () => {
-    pending ??= load().then((module) => {
-      loaded = module.default;
-      return module;
-    });
+    pending ??= readAtOnce(load());
     return pending;
   };
   function Part(props: P) {
-    const Shown = loaded ?? use(preload()).default;
+    const { default: Shown } = use(preload());
     return <Shown {...props} />;
   }
   return Object.assign(Part, { preload });

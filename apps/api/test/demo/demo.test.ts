@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { computeBalances, project } from '@balance/core';
+import { everyExpense, computeBalances, project } from '@balance/core';
 import {
   ClientEvent,
   DEMO_REFUSED_CODE,
@@ -126,7 +126,7 @@ describe('demo seed', () => {
     expect(Object.keys(state.categories)).toHaveLength(DEMO_SEED.categories.length);
     expect(Object.keys(state.settlements)).toHaveLength(DEMO_SEED.settlements.length);
     // Balances are not trivial: nobody is square, and they sum to 0.
-    const balances = [...computeBalances(state).values()];
+    const balances = [...computeBalances(everyExpense(state)).values()];
     expect(balances.every((b) => b !== 0)).toBe(true);
     expect(balances.reduce((a, b) => a + b, 0)).toBe(0);
     // Dates are relative to the reset, so the group always looks recent.

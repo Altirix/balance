@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import type { ImportPlan } from '@balance/core';
 import {
   ClientEvent,
@@ -7,7 +8,6 @@ import {
   PAYLOAD_STORAGE_RATIO,
 } from '@balance/schema';
 import { getGroup, groupAuth } from '../../api/client';
-import { isRecord } from '../../db/record';
 import { getDb, type BalanceDb } from '../../db/store';
 import { countWaiting } from '../../sync/outbox';
 import { IMPORT_JOB_KEY_PREFIX } from './constants';

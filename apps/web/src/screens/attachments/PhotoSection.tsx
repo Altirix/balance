@@ -1,3 +1,4 @@
+import { takeFiles } from '../../components/take-files';
 import { PlusIcon } from '../../components/icons';
 import {
   useEffect,
@@ -236,11 +237,7 @@ export function PhotoSection(props: Props) {
           full={full}
           pick={pick}
           camera={camera}
-          onFiles={(event) => {
-            const files = [...(event.currentTarget.files ?? [])];
-            event.currentTarget.value = '';
-            addFiles(files);
-          }}
+          onFiles={(event) => addFiles(takeFiles(event))}
         />
       )}
 

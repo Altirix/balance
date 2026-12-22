@@ -7,6 +7,7 @@
     "./design-drift": "./src/design-review/drift.ts",
     "./chromium": "./src/chromium.ts",
     "./static-server": "./src/static-server.ts",
+    "./screen-text": "./src/screen-text.ts",
     "./e2e-failures": "./src/e2e-failures.ts"
   },
   "scripts": {
@@ -23,6 +24,8 @@
     "design-review": "tsx src/design-review/cli.ts",
     "red-vs-main": "tsx src/red-vs-main.ts",
     "rules": "tsx src/rules/cli.ts",
+    "wire-contract": "tsx src/wire-contract.ts",
+    "burn-in": "tsx src/burn-in.ts",
     "dev-check": "tsx src/dev-check.ts"
   },
   "devDependencies": {

@@ -34,7 +34,8 @@ function ascii(bytes: Uint8Array, start: number, length: number): string {
 }
 
 const u16be = (b: Uint8Array, at: number): number => ((b[at] ?? 0) << 8) | (b[at + 1] ?? 0);
-const u16le = (b: Uint8Array, at: number): number => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
+/** The 16-bit number at `at`, low byte first. */
+export const u16le = (b: Uint8Array, at: number): number => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
 const u24le = (b: Uint8Array, at: number): number => u16le(b, at) | ((b[at + 2] ?? 0) << 16);
 const u32le = (b: Uint8Array, at: number): number =>
   (u24le(b, at) | ((b[at + 3] ?? 0) << 24)) >>> 0;

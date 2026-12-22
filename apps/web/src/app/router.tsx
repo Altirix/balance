@@ -1,3 +1,4 @@
+import { isRecord } from '@balance/core';
 import {
   Component,
   createContext,
@@ -10,7 +11,6 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { isRecord } from '../db/record';
 import { inBackground } from './background';
 import { moveScreens, screensMove, type MoveKind } from './screen-move';
 

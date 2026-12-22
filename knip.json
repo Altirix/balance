@@ -40,10 +40,10 @@
     }
   },
   "rules": {
-    "exports": "warn",
-    "types": "warn",
+    "exports": "error",
+    "types": "error",
     "duplicates": "warn",
-    "enumMembers": "warn"
+    "enumMembers": "error"
   },
   "ignoreDependencies": ["@stryker-mutator/api"]
 }

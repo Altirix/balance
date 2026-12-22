@@ -7,6 +7,7 @@ import {
   type BudgetLine,
   type CategorySpend,
   type MonthSpend,
+  type CountedState,
   type ProjectionState,
   type Summary,
   type SummaryRange,
@@ -30,7 +31,7 @@ type State = Pick<ProjectionState, 'categories' | 'budgets'>;
 // A state is replaced, never changed: each summary is worked out once per state and range.
 const summaries = new WeakMap<ProjectionState, Map<string, Summary>>();
 
-export function summaryOf(state: ProjectionState, range: SummaryRange): Summary {
+export function summaryOf(state: CountedState, range: SummaryRange): Summary {
   const key = `${range.from ?? ''}/${range.to ?? ''}`;
   const byRange = summaries.get(state) ?? new Map<string, Summary>();
   summaries.set(state, byRange);

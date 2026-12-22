@@ -1,3 +1,4 @@
+import { formatDate } from '../../group/format';
 import { useRef, type RefObject } from 'react';
 import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
@@ -258,7 +259,11 @@ function CheckStep({ prepared, plan, groupName, json }: CheckStepProps) {
     [SwapIcon, t.common.payments, p.paymentCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([CalendarIcon, t.common.period, i.previewPeriod(p.firstDate, p.lastDate)]);
+    facts.push([
+      CalendarIcon,
+      t.common.period,
+      i.previewPeriod(formatDate(p.firstDate), formatDate(p.lastDate)),
+    ]);
   }
   const r = plan?.replaced;
   return (

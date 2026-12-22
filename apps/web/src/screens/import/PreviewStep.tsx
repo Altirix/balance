@@ -1,3 +1,4 @@
+import { formatDate } from '../../group/format';
 import type { ReactNode } from 'react';
 import type {
   CurrencyCheck,
@@ -174,7 +175,12 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
     labelled(s.events, String(c.events)),
   ];
   if (plan.dateRange !== null) {
-    counts.push(labelled(s.dateRange, s.dateRangeValue(plan.dateRange.from, plan.dateRange.to)));
+    counts.push(
+      labelled(
+        s.dateRange,
+        s.dateRangeValue(formatDate(plan.dateRange.from), formatDate(plan.dateRange.to)),
+      ),
+    );
   }
   const nameOf = new Map(plan.members.map((m) => [m.memberId, m.name]));
   const actionOf = (m: ImportPlan['members'][number]) =>
@@ -207,7 +213,7 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
         title={t.common.members}
         label={s.membersLabel}
         rows={plan.members.map((m) => ({
-          key: `${m.column}`,
+          key: String(m.index),
           label: m.sourceName,
           value: actionOf(m),
         }))}

@@ -5,6 +5,8 @@ import {
   type MemberRecord,
   type ProjectionState,
   type RecordByType,
+  isRecord,
+  sameJson,
 } from '@balance/core';
 import { ENTITY_TYPES, EntityType } from '@balance/schema';
 import { categoryDisplay, categoryLead, membersLead } from '../expenses/list';
@@ -53,7 +55,6 @@ type ItemInputs = Extract<ExpenseData['split'], { method: 'item' }>['inputs'];
 type ItemLine = ItemInputs['items'][number];
 type TaxGroup = NonNullable<ItemInputs['tax_groups']>[number];
 
-const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 export const date = (ctx: LineContext, iso: string) => formatShortDate(iso, ctx.today);
 const who = (ctx: LineContext, id: string) => memberName(ctx.state, id);
 const baseCurrencyOf = (ctx: LineContext, fallback: string): string =>
@@ -150,7 +151,7 @@ function flatDiff(before: Data, after: Data, ctx: LineContext): DiffLine[] {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const lines: DiffLine[] = [];
   let other = false;
-  for (const key of keys.filter((k) => !same(before[k], after[k]))) {
+  for (const key of keys.filter((k) => !sameJson(before[k], after[k]))) {
     const from = showValue(key, before[key], before, ctx);
     const to = showValue(key, after[key], after, ctx);
     if (from === null || to === null) other = true;
@@ -182,7 +183,7 @@ function diffFields<D>(
   return parts.flatMap((part): DiffLine[] => {
     if (typeof part === 'function') return part(before, after, ctx);
     const key = part.key ?? ((data: D) => part.show(data, ctx, after));
-    if (same(key(before), key(after)) || part.when?.(before, after, ctx) === false) return [];
+    if (sameJson(key(before), key(after)) || part.when?.(before, after, ctx) === false) return [];
     return [
       { label: part.label, from: part.show(before, ctx, after), to: part.show(after, ctx, after) },
     ];
@@ -273,9 +274,10 @@ function splitLines(b: ExpenseData, e: ExpenseData, ctx: LineContext): DiffLine[
   if (b.split.method !== e.split.method)
     return [{ label: t.common.split, from: method(b), to: method(e) }];
   const tax = taxLines(b, e, ctx);
-  const otherDiffers = !same(withoutTax(b), withoutTax(e));
-  const inputsDiffer = !same(b.split.inputs, e.split.inputs);
-  const quiet = same(b.shares, e.shares) && (otherDiffers || (inputsDiffer && tax.length === 0));
+  const otherDiffers = !sameJson(withoutTax(b), withoutTax(e));
+  const inputsDiffer = !sameJson(b.split.inputs, e.split.inputs);
+  const quiet =
+    sameJson(b.shares, e.shares) && (otherDiffers || (inputsDiffer && tax.length === 0));
   return quiet ? [d.splitInputs, ...tax] : tax;
 }
 
@@ -333,7 +335,7 @@ const EXPENSE_DIFF: readonly DiffPart<ExpenseData>[] = [
   { label: t.common.paidBy, show: (x, ctx) => payersText(ctx, x) },
   splitLines,
   shareLines,
-  (b, e) => (same(b.items, e.items) ? [] : [d.items]),
+  (b, e) => (sameJson(b.items, e.items) ? [] : [d.items]),
   {
     label: t.common.preset,
     key: (x) => x.preset_id,
@@ -378,7 +380,7 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
     diff: [
       { label: t.common.name, show: (x) => x.name || none },
       { label: l.periods, key: (x) => x.periods, show: (x, ctx) => periodsText(ctx, x.periods) },
-      (b, e) => (same(b.payment_handles, e.payment_handles) ? [] : [d.handles]),
+      (b, e) => (sameJson(b.payment_handles, e.payment_handles) ? [] : [d.handles]),
     ],
   },
   expense: {
@@ -447,12 +449,8 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
   batch: { label: () => '' },
 };
 
-/** A plain object: what the plain field rules can read. */
-export const isData = (value: unknown): value is Data =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** A batch that never committed has no data. */
-export const dataOf = (record: EntityRecord): Data => (isData(record.data) ? record.data : {});
+export const dataOf = (record: EntityRecord): Data => (isRecord(record.data) ? record.data : {});
 
 /** Null for a type this version does not know. */
 export const entityTypeFrom = (text: string): EntityType | null => {

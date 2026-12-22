@@ -1,7 +1,9 @@
+import { format } from 'node:util';
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
+import { rawTexts } from '@balance/tools-ci/screen-text';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { en } from '../src/i18n/en';
 import { lazyCopy } from '../src/i18n/en.lazy';
 
@@ -58,6 +60,24 @@ if (typeof Blob !== 'undefined' && !('stream' in Blob.prototype)) {
   });
 }
 
+// React and the browser report broken use (a missing key, an update outside `act`, an unknown
+// prop) on the console and carry on, so the test passes. Here it fails. A test about an error the
+// app reports itself spies on the console, and so says that it expects it.
+const reported: string[] = [];
+/** Many tests render a screen and wait for its chunk with `findBy`, which React asks to await. */
+const WAITS_FOR_CHUNK = /^A component suspended inside an `act` scope/;
+beforeEach(() => {
+  reported.length = 0;
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    const text = format(...args);
+    if (!WAITS_FOR_CHUNK.test(text)) reported.push(text);
+  });
+});
+
 afterEach(() => {
+  // What the test left on the screen reads as a person would write it, whatever the test is about.
+  const raw = typeof document === 'undefined' ? [] : rawTexts();
   cleanup();
+  expect.soft(reported, 'errors on the console').toEqual([]);
+  expect.soft(raw, 'stored dates or broken values shown as text').toEqual([]);
 });

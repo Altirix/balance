@@ -317,11 +317,12 @@ A pull request runs only the checks that are fast or that its changes can break.
 |---|---|---|
 | Coverage | `pnpm test:coverage` | Coverage falls under the floor in `vitest.config.ts`. |
 | Complexity and test lint | `pnpm lint` | New code breaks a rule of section 10.2. |
-| Dead code | `pnpm knip` | A file or a dependency is not used. Unused exports are warnings. |
+| Dead code | `pnpm knip` | A file or a dependency is not used. An export is not used outside its file. |
 | Changed-line coverage | `pnpm --filter @balance/tools-ci diff-coverage coverage/lcov.info origin/main` | Under 80% of the code lines the pull request changes are covered (`tools/ci/diff-coverage.config.json`). |
 | Duplication | `pnpm duplication` | More than 1% of the source lines are copies (`.jscpd.json`). |
 | Module graph | `pnpm depcruise` | Two modules load each other, a package imports a layer it may not, or a `@balance/` import does not resolve (`.dependency-cruiser.mjs`). A screen loads the data layer (section 10.10). |
-| The six rules | `pnpm rules:check` | A ratchet rises above the base, or a source file has no area or two (section 10.10). |
+| The six rules | `pnpm rules:check` | A ratchet rises above the base, or a source file has no area or two, a function is written twice, or a code file is in no typecheck (section 10.10). |
+| New tests | `pnpm --filter @balance/tools-ci burn-in origin/main` | A unit test that the pull request adds or edits fails in one of up to 10 shuffled rounds without a retry (`new-tests` job, section 10.11). |
 | Mutation testing of changed lines | section 10.4 | A changed line of the money logic has a mutant that no test notices: score under 75%. |
 | Security scan | CodeQL (section 10.6) | CodeQL finds a security problem. |
 | Bundle size | `pnpm --filter @balance/tools-ci bundle-size`, then `pnpm --filter @balance/tools-ci precache-size --dir apps/web/dist` | A script or style file is over its budget (`apps/web/.size-limit.json`; a warning from 90% does not fail), or the files the service worker downloads on install are over their raw limit (`tools/ci/precache-size.config.json`). Build first. |
@@ -581,6 +582,8 @@ The six rules of 0.6 are listed in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-s
 |---|---|---|
 | Lint ratchet | Per rule: `eslint-suppressions.json` entries plus inline `eslint-disable` comments, now and on the base | Any rule rises. The error names the files where it rose. |
 | Duplication ratchet | jscpd clones and duplicated lines, now and on the base, both with today's `.jscpd.json` | Either rises. The error names the new copies. |
+| Copies | Every named function of `apps/*/src` and `packages/*/src` (`tools/ci/src/rules/copies.ts`) | Two have the same body under any names, or an app has its own function with the name of one that a package offers. |
+| Typed | The tsconfig files of the `typecheck` scripts (`tools/ci/src/rules/typed.ts`) | A TypeScript file, or a script in `apps/*/public`, is in none of them. |
 | One-offs ratchet | The `oneOffs` list of `docs/design/parts.json`, now and on the base | The list grows. |
 | Screen boundary | `screens-no-data-layer`, `features-never-import-screens` and `components-no-features` in `.dependency-cruiser.mjs` | A screen or component loads the data layer at run time, outside the known list; a shared component loads a feature module at run time (it takes plain values and callbacks). |
 | Boundary ratchet | `tools/ci/depcruise-known-violations.json`, now and on the base | The list gains an entry. |
@@ -595,6 +598,29 @@ Stale bookkeeping warns and never fails:
 - A glob in `areas.json` that matches no file. Remove it.
 
 The known boundary list holds the breaches from before the rule. Fixing them is the pass 2 target, so the list should end empty.
+
+### 10.11 Checks that need no new test
+
+Each of these came from a bug that every other check let through. They look at the whole app, so a new screen, table or event is covered with nothing to add.
+
+| Check | Where | Fails when |
+|---|---|---|
+| Counted expenses | Types: `CountedState` in `packages/core/src/counted.ts` | Balances or a summary are worked out from a state that still holds upcoming expenses. This is a type error. `everyExpense` is only for checking a log against itself, such as a backup file. |
+| Totals agree | `apps/web/test/totals-agree.test.ts` | Two places show another total or balance for the same history, on any day. |
+| Texts on screen | `rawTexts` in `tools/ci/src/screen-text.ts`, after every web test and on every screen of e2e spec 49 | A stored date (`2026-12-22`), `undefined`, `NaN` or an unfilled `{name}` is shown. |
+| Words that do not fit | `cutOffTexts` in the same file, on every screen of e2e spec 49 | A box cuts its text off, or text runs past the side of the window. |
+| Console errors | `apps/web/test/setup.ts`, in every web test | React or the app reports an error that the test does not expect. A test that expects one spies on `console.error`. |
+| Places in the copy | `apps/web/test/copy-places.test.ts` | A sentence sends people to a screen or button that no copy names. |
+| Someone to split with | `apps/web/test/split-offers.test.ts` | An expense on some date offers nobody. |
+| Server tables | `apps/api/test/db/tables.test.ts` | A table has no limit on its growth, or keeps rows of a deleted group. |
+| Older apps | `tools/ci/test/wire-contract.test.ts` | Apps on the last release cannot read what this one writes, and the release notes do not say "Update every device". |
+| New tests | `tools/ci/src/burn-in.ts` | A new or changed unit test is flaky. |
+
+After a release that older apps cannot read, record what it reads, so the next notes start clean:
+
+```bash
+pnpm contract:released v0.8.0
+```
 
 ## 11. Making a release
 

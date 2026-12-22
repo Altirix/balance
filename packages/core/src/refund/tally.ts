@@ -1,3 +1,4 @@
+import { addTo } from '../lookup';
 import type { ExpenseRecord } from '../projection/state';
 
 /**
@@ -16,16 +17,12 @@ export interface RefundTally {
   readonly back: Map<string, number>;
 }
 
-function bump(map: Map<string, number>, key: string, by: number): void {
-  map.set(key, (map.get(key) ?? 0) + by);
-}
-
 /** Adds a live refund to the tally (`sign` 1), or takes it out (`sign` -1). */
 export function countRefund(tally: RefundTally, refund: ExpenseRecord, sign: 1 | -1): void {
   tally.count += sign;
-  bump(tally.currencies, refund.data.currency, sign);
+  addTo(tally.currencies, refund.data.currency, sign);
   tally.total -= sign * refund.data.amount;
-  for (const line of refund.data.shares) bump(tally.back, line.member_id, -sign * line.amount);
+  for (const line of refund.data.shares) addTo(tally.back, line.member_id, -sign * line.amount);
 }
 
 /** The tally of `refunds`, which must be live. */

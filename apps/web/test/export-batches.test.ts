@@ -1,4 +1,4 @@
-import { computeBalances, project } from '@balance/core';
+import { everyExpense, computeBalances, project } from '@balance/core';
 import { ExportFile, newId, type StoredEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
@@ -102,13 +102,15 @@ describe('JSON export and batches without a commit', () => {
   it('keeps the balances of the file equal to the balances of the log', () => {
     const b = build();
     const result = buildExportResult({ confirmed: b.log.events, pending: [], now: NOW });
-    const shown = computeBalances(project(b.log.events, b.log.groupId));
+    const shown = computeBalances(everyExpense(project(b.log.events, b.log.groupId)));
     expect(new Map(result.file.balances.map((x) => [x.member_id, x.amount]))).toEqual(shown);
     // The file replays to the same balances without the left out events.
     const replay = computeBalances(
-      project(
-        b.log.events.filter((e) => !b.hidden.has(e.id)).map((e, i) => ({ ...e, seq: i + 1 })),
-        b.log.groupId,
+      everyExpense(
+        project(
+          b.log.events.filter((e) => !b.hidden.has(e.id)).map((e, i) => ({ ...e, seq: i + 1 })),
+          b.log.groupId,
+        ),
       ),
     );
     expect(replay).toEqual(shown);

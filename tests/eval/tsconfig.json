@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   // The PDF eval runs the app's own scan code, which can reach .tsx modules of apps/web.
   "compilerOptions": { "jsx": "react-jsx" },
-  "include": ["src", "test"]
+  "include": ["src", "test", "vitest.config.ts"]
 }

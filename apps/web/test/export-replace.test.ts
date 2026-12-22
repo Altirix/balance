@@ -1,4 +1,9 @@
-import { computeBalances, inactiveMembersIn, suggestMemberMapping } from '@balance/core';
+import {
+  everyExpense,
+  computeBalances,
+  inactiveMembersIn,
+  suggestMemberMapping,
+} from '@balance/core';
 import { MAX_PUSH_EVENTS, newId, type ClientEvent } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import { buildExportFile } from '../src/features/export';
@@ -70,7 +75,10 @@ function send(log: World<string>, events: readonly ClientEvent[]): FakeServer {
 /** Balances by member name. */
 const byName = (state: FakeServer['state']) =>
   new Map(
-    [...computeBalances(state)].map(([id, amount]) => [state.members[id]?.data.name, amount]),
+    [...computeBalances(everyExpense(state))].map(([id, amount]) => [
+      state.members[id]?.data.name,
+      amount,
+    ]),
   );
 
 describe('restore a backup into this group', () => {

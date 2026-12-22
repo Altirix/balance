@@ -6,7 +6,7 @@ import {
   simplifyDebts,
   type Balances,
   type ExpenseRecord,
-  type ProjectionState,
+  type CountedState,
   type SettlementRecord,
   type SimplifyMethod,
   type Transfer,
@@ -85,7 +85,7 @@ const firstWhere = <T>(items: readonly T[], test: (item: T) => boolean) => [
   ...items.filter((item) => !test(item)),
 ];
 
-export function buildBalanceView(state: ProjectionState, memberId: string): BalanceView {
+export function buildBalanceView(state: CountedState, memberId: string): BalanceView {
   const currency = state.group?.data.base_currency ?? 'GBP';
   const balances = computeBalances(state);
   const nameOf = (id: string) => state.members[id]?.data.name ?? id;

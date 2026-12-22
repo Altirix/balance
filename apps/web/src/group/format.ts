@@ -17,7 +17,7 @@ const isoOf = (time: number) =>
   Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
 
 /** `date` moved by `days` calendar days. */
-export const addDays = (date: string, days: number) => isoOf(calendarTime(date) + days * DAY_MS);
+export const shiftDay = (date: string, days: number) => isoOf(calendarTime(date) + days * DAY_MS);
 
 /** A `YYYY-MM` month moved by `by` months. */
 export function shiftMonth(month: string, by: number): string {

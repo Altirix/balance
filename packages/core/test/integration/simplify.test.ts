@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   computeBalances,
   exactTransfers,
   greedyTransfers,
@@ -24,13 +25,13 @@ describe('whole-group history: simplification', () => {
   it('P15 settling every suggested transfer with real settlement events zeroes all balances', () => {
     fc.assert(
       fc.property(groupHistory, options, (h, opts) => {
-        const transfers = simplifyDebts(computeBalances(h.state), opts);
+        const transfers = simplifyDebts(computeBalances(everyExpense(h.state)), opts);
         const builder = HistoryBuilder.resume(h.events);
         for (const t of transfers) addSettlement(builder, t.from, t.to, t.amount);
         const settled = project(builder.events, GROUP_ID);
         expect(validateStateInvariants(settled)).toEqual([]);
-        for (const [, value] of computeBalances(settled)) expect(value).toBe(0);
-        expect(simplifyDebts(computeBalances(settled))).toEqual([]);
+        for (const [, value] of computeBalances(everyExpense(settled))) expect(value).toBe(0);
+        expect(simplifyDebts(computeBalances(everyExpense(settled)))).toEqual([]);
       }),
       fcParams(),
     );
@@ -39,7 +40,7 @@ describe('whole-group history: simplification', () => {
   it('P16, P17, P18 transfer count is at most n - 1, exact is at most greedy, and exact is minimal', () => {
     fc.assert(
       fc.property(groupHistory, options, (h, opts) => {
-        const balances = computeBalances(h.state);
+        const balances = computeBalances(everyExpense(h.state));
         const values = [...balances.values()].filter((v) => v !== 0);
         const n = values.length;
         const bound = Math.max(0, n - 1);
@@ -75,9 +76,9 @@ describe('whole-group history: simplification', () => {
         const x = Math.max(1, Math.floor((Math.min(-owed, due) * frac) / 100));
         const builder = HistoryBuilder.resume(h.events);
         addSettlement(builder, from, to, x);
-        const rest = simplifyDebts(computeBalances(builder.state));
+        const rest = simplifyDebts(computeBalances(everyExpense(builder.state)));
         for (const t of rest) addSettlement(builder, t.from, t.to, t.amount);
-        for (const [, value] of computeBalances(builder.state)) expect(value).toBe(0);
+        for (const [, value] of computeBalances(everyExpense(builder.state))) expect(value).toBe(0);
       }),
       fcParams(),
     );

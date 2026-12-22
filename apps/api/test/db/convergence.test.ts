@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvent,
   applyPending,
   computeBalances,
@@ -238,7 +239,7 @@ describe('convergence on the real event store (property)', () => {
         model = applyEvent(model, e);
       }
       const final = project(server, groupId);
-      expect([...computeBalances(final).values()].reduce((x, y) => x + y, 0)).toBe(0);
+      expect([...computeBalances(everyExpense(final)).values()].reduce((x, y) => x + y, 0)).toBe(0);
       for (const d of devices) {
         expect(d.log).toEqual(server);
         expect(project(d.log, groupId)).toEqual(final);

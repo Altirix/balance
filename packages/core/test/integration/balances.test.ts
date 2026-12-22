@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   computeBalances,
   expenseMemberIds,
   type ExpenseRecord,
@@ -69,7 +70,7 @@ describe('whole-group history: balances', () => {
   it('P12 balances sum to exactly 0 and match the formula of section 5.1', () => {
     fc.assert(
       fc.property(groupHistory, (h) => {
-        const balances = computeBalances(h.state);
+        const balances = computeBalances(everyExpense(h.state));
         let sum = 0n;
         for (const v of balances.values()) sum += BigInt(v);
         expect(sum).toBe(0n);
@@ -89,7 +90,7 @@ describe('whole-group history: balances', () => {
         fc.nat(),
         fc.integer({ min: 1, max: 100 }),
         (h, a, b, frac) => {
-          const before = computeBalances(h.state);
+          const before = computeBalances(everyExpense(h.state));
           const { debtors, creditors } = sides(before);
           fc.pre(debtors.length > 0 && creditors.length > 0);
           const from = debtors[a % debtors.length] as string;
@@ -98,7 +99,7 @@ describe('whole-group history: balances', () => {
           const x = Math.max(1, Math.floor((room * frac) / 100));
           const builder = HistoryBuilder.resume(h.events);
           addSettlement(builder, from, to, x);
-          const after = computeBalances(builder.state);
+          const after = computeBalances(everyExpense(builder.state));
           expectUnchangedExcept(
             before,
             after,
@@ -124,7 +125,7 @@ describe('whole-group history: balances', () => {
         fc.nat(),
         fc.integer({ min: 1, max: 20_000_000 }),
         (h, a, b, x) => {
-          const before = computeBalances(h.state);
+          const before = computeBalances(everyExpense(h.state));
           const ids = canonicalMemberIds(h.state);
           const from = ids[a % ids.length] as string;
           const to = ids[(a + 1 + (b % (ids.length - 1))) % ids.length] as string;
@@ -132,7 +133,7 @@ describe('whole-group history: balances', () => {
           addSettlement(builder, from, to, x);
           expectUnchangedExcept(
             before,
-            computeBalances(builder.state),
+            computeBalances(everyExpense(builder.state)),
             new Map([
               [from, x],
               [to, -x],
@@ -275,13 +276,13 @@ describe('whole-group history: roster', () => {
           const builder = HistoryBuilder.resume(h.events);
           const active = activeMemberIds(builder.state, spec.day);
           fc.pre(active.length > 0);
-          const before = computeBalances(builder.state);
+          const before = computeBalances(everyExpense(builder.state));
           const built = buildExpense(builder.state, spec, builder.fresh).payload;
           const named = new Set(expenseMemberIds(built));
           const inactive = canonicalMemberIds(builder.state).filter((id) => !active.includes(id));
           for (const id of inactive) expect(named.has(id)).toBe(false);
           builder.add(builder.fresh(KIND.entity), eventOf('expense.created', 'expense', built));
-          const after = computeBalances(builder.state);
+          const after = computeBalances(everyExpense(builder.state));
           // Every member that the expense does not name, inactive ones included, keeps its balance.
           for (const [id, value] of [...before].filter(([key]) => !named.has(key))) {
             expect(after.get(id)).toBe(value);
@@ -296,7 +297,7 @@ describe('whole-group history: roster', () => {
     fc.assert(
       fc.property(groupHistory, (h) => {
         const named = namedInLiveRecords(h.state);
-        const balances = computeBalances(h.state);
+        const balances = computeBalances(everyExpense(h.state));
         for (const id of h.memberIds.filter((key) => !named.has(key))) {
           expect(balances.get(id)).toBe(0);
         }
@@ -309,7 +310,7 @@ describe('whole-group history: roster', () => {
         for (const [id, s] of Object.entries(builder.state.settlements)) {
           if (live(s)) builder.add(id, eventOf('settlement.deleted', 'settlement', {}));
         }
-        for (const [, value] of computeBalances(builder.state)) expect(value).toBe(0);
+        for (const [, value] of computeBalances(everyExpense(builder.state))) expect(value).toBe(0);
       }),
       fcParams(),
     );

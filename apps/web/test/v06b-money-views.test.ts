@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyState } from '@balance/core';
+import { everyExpense, emptyState } from '@balance/core';
 import { keyedLines } from '../src/features/activity/lines';
 import { heatMove, summaryOf, weekCells, type HeatDay } from '../src/features/summary';
 
@@ -60,10 +60,10 @@ describe('summaries per state', () => {
   it('works a summary out once for a state and a range, and again for a new range or state', () => {
     const state = emptyState('g1');
     const range = { from: '2025-09-01', to: '2025-09-30' };
-    const first = summaryOf(state, range);
-    expect(summaryOf(state, { ...range })).toBe(first);
-    expect(summaryOf(state, { from: null, to: null })).not.toBe(first);
-    expect(summaryOf(emptyState('g1'), range)).not.toBe(first);
+    const first = summaryOf(everyExpense(state), range);
+    expect(summaryOf(everyExpense(state), { ...range })).toBe(first);
+    expect(summaryOf(everyExpense(state), { from: null, to: null })).not.toBe(first);
+    expect(summaryOf(everyExpense(emptyState('g1')), range)).not.toBe(first);
     expect(first.count).toBe(0);
   });
 });

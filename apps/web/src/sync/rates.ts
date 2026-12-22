@@ -7,6 +7,7 @@ import {
   type ProjectionState,
   type RateConfirmationBody,
   type Revision,
+  isRecord,
 } from '@balance/core';
 import {
   type ClientEvent,
@@ -15,9 +16,8 @@ import {
   type StoredEvent,
 } from '@balance/schema';
 import { type GroupAuth, fetchRates as defaultFetchRates, type FetchRates } from '../api/client';
-import { isRecord } from '../db/record';
 import { getDeviceId } from '../db/identity';
-import { addDays } from '../group/format';
+import { shiftDay } from '../group/format';
 import {
   loadRateTable,
   mergeRanges,
@@ -72,12 +72,12 @@ function provisionalDates(state: ProjectionState): string[] {
  * days after it up to today (a final rate needs a later published day). Newest first.
  */
 export function refreshRanges(today: string, dates: readonly string[]): DateRange[] {
-  const windowStart = addDays(today, -(RATE_CACHE_DAYS - 1));
+  const windowStart = shiftDay(today, -(RATE_CACHE_DAYS - 1));
   const ranges: DateRange[] = [{ from: windowStart, to: today }];
   for (const date of dates) {
     if (date > today) continue;
-    const to = addDays(date, MAX_RATE_LOOKBACK_DAYS);
-    ranges.push({ from: addDays(date, -MAX_RATE_LOOKBACK_DAYS), to: to < today ? to : today });
+    const to = shiftDay(date, MAX_RATE_LOOKBACK_DAYS);
+    ranges.push({ from: shiftDay(date, -MAX_RATE_LOOKBACK_DAYS), to: to < today ? to : today });
   }
   return mergeRanges(ranges)
     .sort((a, b) => (a.to < b.to ? 1 : a.to > b.to ? -1 : 0))

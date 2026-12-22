@@ -1,4 +1,4 @@
-import { FxError, parseRate, utcDate } from '@balance/core';
+import { FxError, parseRate, utcDate, isRecord } from '@balance/core';
 import { CURRENCIES, IsoDate, isKnownCurrency } from '@balance/schema';
 import { FX_BLEND_SOURCE, readResponseCapped } from '@balance/api/store';
 import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
@@ -79,17 +79,11 @@ export interface FrankfurterOptions {
   minCurrencies?: number;
 }
 
-type Obj = Record<string, unknown>;
-
 /** A failed fetch or body read as a provider error: TIMEOUT when the abort signal fired. */
 function transportError(err: unknown): RateProviderError {
   const timedOut =
     err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
   return new RateProviderError(timedOut ? 'TIMEOUT' : 'NETWORK');
-}
-
-function isObject(v: unknown): v is Obj {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 /** Reads a body as text, at most `max` bytes. Throws TOO_LARGE past that. */
@@ -127,7 +121,7 @@ function checkedRecord(
   record: unknown,
   today: string,
 ): { date: string; quote: string; rate: unknown } {
-  if (!isObject(record)) throw new RateProviderError('BAD_RESPONSE');
+  if (!isRecord(record)) throw new RateProviderError('BAD_RESPONSE');
   if (record.base !== FRANKFURTER_BASE) throw new RateProviderError('BAD_BASE');
   const day = IsoDate.safeParse(record.date);
   if (!day.success || typeof record.quote !== 'string') {

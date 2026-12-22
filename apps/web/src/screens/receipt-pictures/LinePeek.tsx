@@ -1,3 +1,4 @@
+import { useTimer } from '../../components/useLongPress';
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { NormBox } from '@balance/receipt-reader';
 import { t } from '../../i18n';
@@ -129,7 +130,7 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
   const popId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | null>(null);
+  const timer = useTimer();
   const held = useRef(false);
   const [open, setOpen] = useState<Open>('closed');
   const [side, setSide] = useState<'above' | 'below'>('above');
@@ -150,25 +151,18 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
     [place],
   );
 
-  const stopTimer = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-
   const pressStart = useCallback(() => {
     held.current = false;
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
+    timer.start(() => {
       held.current = true;
       show(open === 'pinned' ? 'pinned' : 'peek');
     }, PEEK_HOLD_MS);
-  }, [open, show]);
+  }, [open, show, timer]);
 
   const pressEnd = useCallback(() => {
-    stopTimer();
+    timer.stop();
     if (held.current) setOpen((o) => (o === 'peek' ? 'closed' : o));
-  }, []);
+  }, [timer]);
 
   // Escape closes a pinned peek from anywhere, and focus goes back to the handle.
   useEffect(() => {
@@ -209,8 +203,6 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
       for (const [type, fn] of listeners) row.removeEventListener(type, fn);
     };
   }, [holdTarget, pressStart, pressEnd]);
-
-  useEffect(() => stopTimer, []);
 
   return (
     <div className="line-peek" ref={rootRef}>

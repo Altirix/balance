@@ -1,3 +1,4 @@
+import { formatDate } from '../../group/format';
 import { useNavigate } from '../../app/router';
 import { inBackground } from '../../app/background';
 import { useKnownGroupCreationClosed } from '../../features/instance';
@@ -168,7 +169,11 @@ function Preview({ prepared, photos }: { prepared: PreparedImport; photos: Backu
     [ActivityIcon, s.previewChanges, p.eventCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([CalendarIcon, t.common.period, s.previewPeriod(p.firstDate, p.lastDate)]);
+    facts.push([
+      CalendarIcon,
+      t.common.period,
+      s.previewPeriod(formatDate(p.firstDate), formatDate(p.lastDate)),
+    ]);
   }
   return (
     <>

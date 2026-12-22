@@ -12,6 +12,7 @@ import {
   type ProjectionState,
   type RecordByType,
   type Revision,
+  isRecord,
 } from '@balance/core';
 import {
   EVENT_TYPES,
@@ -38,7 +39,6 @@ import {
   factLines,
   lineText,
   removedLines,
-  isData,
   type DiffLine,
   type LineContext,
 } from './lines';
@@ -528,7 +528,7 @@ function importedItem(item: Item, feed: Feed): ActivityEntry | null {
   if (kind === undefined) return null;
   const entry = single(item, feed);
   const { payload } = item.event;
-  const date = isData(payload) ? payload[kind.date] : undefined;
+  const date = isRecord(payload) ? payload[kind.date] : undefined;
   const when =
     typeof date === 'string' ? [a.meta.dated(formatShortDate(date, feed.ctx.today))] : [];
   const sentence =
@@ -563,7 +563,7 @@ function importEntry(items: Run, batchId: string, ctx: LineContext): ActivityEnt
 /** A group created with its first members: one entry that names them. */
 function groupCreateEntry(run: Run, feed: Feed): ActivityEntry {
   const nameOf = ({ event: { payload } }: Item) =>
-    isData(payload) && typeof payload.name === 'string' ? payload.name : '';
+    isRecord(payload) && typeof payload.name === 'string' ? payload.name : '';
   const first = run[0];
   if (run.length === 1) return single(first, feed);
   const names = run.slice(1).map(nameOf).filter(Boolean);

@@ -9,6 +9,7 @@ import {
   outlierItemIndexes,
   parseDecimalMinor,
   scanTaxWarnings,
+  isRecord,
 } from '@balance/core';
 import {
   MAX_ITEM_LABEL_LENGTH,
@@ -33,10 +34,6 @@ import {
 
 const MAX_OBJECT_TRIES = 8;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** Index of the `}` that closes the `{` at `start`, or -1. */
 function closingBrace(text: string, start: number): number {
   let depth = 0;
@@ -60,7 +57,7 @@ function closingBrace(text: string, start: number): number {
 export function extractJsonObject(text: string): Record<string, unknown> | undefined {
   try {
     const whole: unknown = JSON.parse(text.trim());
-    if (isPlainObject(whole)) return whole;
+    if (isRecord(whole)) return whole;
   } catch {
     // Not pure JSON.
   }
@@ -70,7 +67,7 @@ export function extractJsonObject(text: string): Record<string, unknown> | undef
     if (end < 0) return undefined;
     try {
       const found: unknown = JSON.parse(text.slice(start, end + 1));
-      if (isPlainObject(found)) return found;
+      if (isRecord(found)) return found;
     } catch {
       // Try the next opening brace.
     }

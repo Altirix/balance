@@ -1,6 +1,7 @@
 import type { ExpenseCreatedPayload } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   ProjectionError,
   applyPending,
   computeBalances,
@@ -80,7 +81,7 @@ describe('expense.items_assigned in the fold', () => {
     const { log, ana } = threeMembers();
     log.add(E, body('expense.created', openReceipt(ana)));
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(true);
-    expect([...computeBalances(log.state).values()].every((v) => v === 0)).toBe(true);
+    expect([...computeBalances(everyExpense(log.state)).values()].every((v) => v === 0)).toBe(true);
   });
 
   it('merges taps on different lines from two phones on the same base version', () => {
@@ -106,7 +107,7 @@ describe('expense.items_assigned in the fold', () => {
       [ben, 990],
       [cy, 2640],
     ]);
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     expect([...balances.values()].reduce((a, b) => a + b, 0)).toBe(0);
     expect(balances.get(ana)).toBe(6215 - 2585);
   });
@@ -135,10 +136,10 @@ describe('expense.items_assigned in the fold', () => {
       body('expense.items_assigned', rows([PIZZA, ben, 1], [PASTA, ben, 1], [WINE, ben, 1])),
     );
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(false);
-    expect(computeBalances(log.state).get(ben)).toBe(-6215);
+    expect(computeBalances(everyExpense(log.state)).get(ben)).toBe(-6215);
     log.add(E, body('expense.items_assigned', rows([WINE, ben, 0])));
     expect(isOpenReceipt(dataOf(log.state).split)).toBe(true);
-    expect(computeBalances(log.state).get(ben)).toBe(0);
+    expect(computeBalances(everyExpense(log.state)).get(ben)).toBe(0);
   });
 
   it('skips taps on a line that an edit removed, and the stale edit raises a conflict', () => {

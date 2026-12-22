@@ -1,4 +1,5 @@
 import {
+  everyExpense,
   allocate,
   applyEvent,
   applyPending,
@@ -154,8 +155,8 @@ describe('JSON export then import', () => {
       const plan = planNewGroup(prepared, newId());
       const server = judge(plan);
 
-      const source = computeBalances(log.state);
-      const target = computeBalances(server.state);
+      const source = computeBalances(everyExpense(log.state));
+      const target = computeBalances(everyExpense(server.state));
       expect(target.size, `seed ${seed}`).toBe(source.size);
       for (const [oldId, amount] of source) {
         expect(target.get(backupIdMap(prepared, plan.groupId)(oldId)), `seed ${seed}`).toBe(amount);
@@ -209,8 +210,8 @@ describe('JSON export then import', () => {
     const plan = planNewGroup(second, newId());
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
-    expect([...computeBalances(view.state).values()]).toEqual([
-      ...computeBalances(log.state).values(),
+    expect([...computeBalances(everyExpense(view.state)).values()]).toEqual([
+      ...computeBalances(everyExpense(log.state)).values(),
     ]);
   });
 
@@ -244,7 +245,7 @@ describe('JSON export then import', () => {
     ]);
 
     const breakdown = (state: typeof log.state) =>
-      summarize(state).byCategory.map((c) => ({
+      summarize(everyExpense(state)).byCategory.map((c) => ({
         name: c.name,
         total: c.total,
         subs: c.subcategories.map((s) => `${s.name}|${s.total}|${s.remainder}`),

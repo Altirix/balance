@@ -1,6 +1,6 @@
 import type { ProjectionState } from '@balance/core';
 import { MIN_YEAR } from '@balance/schema';
-import { addDays } from '../../group/format';
+import { shiftDay } from '../../group/format';
 
 // Days of the date sheets, as `YYYY-MM-DD` text.
 
@@ -9,17 +9,17 @@ export function monthWeeks(month: string): string[][] {
   const first = `${month}-01`;
   const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
   const days: string[] = [];
-  let day = addDays(first, -lead);
+  let day = shiftDay(first, -lead);
   while (day < first || day.startsWith(month) || days.length % 7 !== 0) {
     days.push(day);
-    day = addDays(day, 1);
+    day = shiftDay(day, 1);
   }
   return Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
 }
 
 /** The newest of `dates` before yesterday: the Date sheet's "last date used" chip. */
 export function lastUsedDay(dates: Iterable<string>, today: string): string | null {
-  const yesterday = addDays(today, -1);
+  const yesterday = shiftDay(today, -1);
   let best: string | null = null;
   for (const day of dates) {
     if (day < yesterday && (best === null || day > best)) best = day;

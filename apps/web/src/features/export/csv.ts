@@ -1,14 +1,16 @@
+import { memberName } from '../expenses/data';
 import {
   computeBalances,
   formatMoney,
   money,
   refundOriginal,
+  type CountedState,
   type ProjectionState,
 } from '@balance/core';
 import { t } from '../../i18n';
 import { monthRange } from '../summary/dates';
 import { categoryDisplay } from '../expenses/list';
-import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
+import { balanceDirection, budgetRows, columnMembers, payerNames } from './rows';
 
 const s = t.exportData.csv;
 
@@ -185,7 +187,7 @@ const currencyOf = (state: ProjectionState) => state.group?.data.base_currency ?
  * effect in base currency, "Refund of", and a last row of balances that ties out with the app.
  * Expenses dated after today are listed, but the balances (from `counted`) leave them out.
  */
-export function buildExpensesCsv(state: ProjectionState, counted: ProjectionState): CsvResult {
+export function buildExpensesCsv(state: ProjectionState, counted: CountedState): CsvResult {
   const entries = ledgerRows(state);
   const balances = computeBalances(counted);
   const involved = entries.flatMap((entry) => [...entry.net.keys()]);
@@ -220,7 +222,7 @@ const BALANCE_COLUMNS = [
 ] as const satisfies readonly CsvColumn<BalanceRow>[];
 
 /** CSV of the balances (F13): one row for each member who gets a column. */
-export function buildBalancesCsv(state: ProjectionState): CsvResult {
+export function buildBalancesCsv(state: CountedState): CsvResult {
   const balances = computeBalances(state);
   const rows = columnMembers(state, balances).map((m) => ({
     header: m.header,
@@ -241,7 +243,7 @@ const BUDGET_COLUMNS = [
 ] as const satisfies readonly CsvColumn<BudgetRow>[];
 
 /** CSV of the monthly budgets (F15-A4), the group budget first, for the month of `today`. */
-export function buildBudgetsCsv(state: ProjectionState, today: string): CsvResult {
+export function buildBudgetsCsv(state: CountedState, today: string): CsvResult {
   const { month, rows } = budgetRows(state, monthRange(today.slice(0, 7)));
   const withMonth = rows.map((row) => ({ ...row, month: month ?? '' }));
   return { text: writeCsv(BUDGET_COLUMNS, withMonth, currencyOf(state)), rowCount: rows.length };
