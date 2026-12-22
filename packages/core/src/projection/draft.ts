@@ -275,17 +275,14 @@ export class Draft implements IndexedState {
 
   /**
    * Sums of the live refunds of `originalId` (I29): counted on the first read, then changed by
-   * each stored refund, so n refunds of one expense fold in O(n) (Fable review S2).
+   * each stored refund, so n refunds of one expense fold in O(n) (Fable review S2). A live refund is
+   * checked, so counted here, before it is stored: an undo leaves the sums as they were read.
    */
   refundTally(originalId: string): RefundTally {
     let tally = this.refundTallies.get(originalId);
     if (tally === undefined) {
       tally = tallyRefunds(liveRefunds(this, originalId));
       this.refundTallies.set(originalId, tally);
-      // Counted after a write of this event, it holds what an undo takes out.
-      if ((this.journal?.length ?? 0) > 0) {
-        this.journal?.push(() => this.refundTallies.delete(originalId));
-      }
     }
     return tally;
   }
