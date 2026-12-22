@@ -119,6 +119,7 @@ const eager = {
     next: 'Next',
     noMatch: 'No member has this name.',
     none: 'none',
+    notifications: 'Notifications',
     notAssignedYet: 'Not assigned yet',
     notNow: 'Not now',
     note: 'Note',
@@ -308,6 +309,8 @@ const eager = {
     more: {
       youHeading: 'You',
       groupDataSub: 'Backup, restore, import, spreadsheets',
+      notificationsSub: 'For this group, on this device',
+      notificationsOff: 'Off',
       accessHeading: 'Access',
       recurringActive: (active: number) => `${active} active`,
       recurringPaused: (active: number, paused: number) => `${active} active · ${paused} paused`,

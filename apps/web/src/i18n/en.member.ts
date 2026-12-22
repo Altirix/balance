@@ -14,6 +14,8 @@ export const member = {
   /** Board PersonPaysYou: "Jonas pays you €40.00", then a hint to record it. */
   paysYou: (name: string) => `${name} pays you`,
   paysYouLabel: (name: string, amount: string) => `${name} pays you ${amount}, record it`,
+  /** Opens the sheet that asks them to pay (D61). */
+  remind: (name: string) => `Remind ${name}`,
   recordHint: 'Got it? Record the payment.',
   /** Board PersonSeveral: "Transfers with Tiago · 2", the others' lines muted. */
   transfersWith: (name: string) => `Transfers with ${name}`,

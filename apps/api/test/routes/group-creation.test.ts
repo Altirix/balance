@@ -37,6 +37,7 @@ describe('GROUP_CREATION', () => {
       group_creation: 'open',
       demo: false,
       accounts: false,
+      push: false,
     });
   });
 
@@ -54,7 +55,12 @@ describe('GROUP_CREATION', () => {
     });
     expect(await groupCount()).toBe(0);
     const info = await app.request('/v1/instance', {}, socket('198.51.100.1'));
-    expect(await info.json()).toEqual({ group_creation: 'operator', demo: false, accounts: false });
+    expect(await info.json()).toEqual({
+      group_creation: 'operator',
+      demo: false,
+      accounts: false,
+      push: false,
+    });
   });
 
   it('refuses before any create budget is spent, even for a bad body or no token', async () => {

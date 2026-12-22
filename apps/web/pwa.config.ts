@@ -32,13 +32,21 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     ],
   },
   workbox: {
+    // Shows notifications (D61).
+    importScripts: ['push-sw.js'],
     // The self-hosted fonts (woff2) are in the precache, so the app keeps its type offline.
     globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
     // The device reader (D33) is lazy: its files are fetched at the first scan (about 21 MB for
     // PaddleOCR), then kept by the runtime cache below. They are never in the precache.
     // pdf.js (13.6) is lazy too: its code chunk, its worker and its data files are fetched at the
     // first PDF and kept by the pdf.js cache below.
-    globIgnores: ['ocr/**', 'pdfjs/**', 'assets/pdfjs-*.js', 'assets/pdf.worker-*.js'],
+    globIgnores: [
+      'push-sw.js',
+      'ocr/**',
+      'pdfjs/**',
+      'assets/pdfjs-*.js',
+      'assets/pdf.worker-*.js',
+    ],
     runtimeCaching: [
       {
         // The PaddleOCR reader: same origin and its version folder only. Workbox copies this

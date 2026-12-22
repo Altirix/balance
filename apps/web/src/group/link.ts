@@ -19,17 +19,15 @@ export function newGroupToken(): string {
 
 export type ShareResult = 'shared' | 'cancelled' | 'copied' | 'failed';
 
-/** The share sheet when the browser has one, else the clipboard. */
-export async function shareGroupLink(
-  groupId: string,
-  token: string,
-  groupName: string,
-  message: string,
-): Promise<ShareResult> {
-  const url = buildGroupLink(groupId, token);
+/** The share sheet when the browser has one, else the clipboard: the link, or the text without one. */
+export async function shareText(data: {
+  title: string;
+  text: string;
+  url?: string;
+}): Promise<ShareResult> {
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: groupName, text: message, url });
+      await navigator.share(data);
       return 'shared';
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
@@ -37,9 +35,18 @@ export async function shareGroupLink(
     }
   }
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(data.url ?? data.text);
     return 'copied';
   } catch {
     return 'failed';
   }
+}
+
+export async function shareGroupLink(
+  groupId: string,
+  token: string,
+  groupName: string,
+  message: string,
+): Promise<ShareResult> {
+  return shareText({ title: groupName, text: message, url: buildGroupLink(groupId, token) });
 }

@@ -42,6 +42,7 @@ import {
   syncByReload,
   chooseOption,
   SCREEN_BACK,
+  withPushService,
 } from '../support/app.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device, type Watch } from '../support/fixtures.ts';
@@ -137,6 +138,23 @@ async function moreLink(page: Page, name: string): Promise<void> {
 async function openSettings(page: Page): Promise<void> {
   await tab(page, 'More');
   await page.getByRole('heading', { level: 1, name: 'More' }).waitFor();
+}
+
+/** Opens the Notifications row and turns reminders on, as its boards show; the undo turns them off. */
+async function openNotifications(page: Page, row: 'button' | 'link'): Promise<() => Promise<void>> {
+  await withPushService(page);
+  await page.getByRole(row, { name: /^Notifications/ }).click();
+  const reminders = page.getByRole('switch', { name: 'Reminders to pay' });
+  await page.getByText('Reminders to pay').click();
+  await expect(reminders).toBeChecked();
+  return async () => {
+    // The screens after it show the row as Off, and More from its top.
+    await page.goto('/more');
+    await page.getByRole(row, { name: /^Notifications/ }).click();
+    await page.getByText('Reminders to pay').click();
+    await expect(reminders).not.toBeChecked();
+    await page.goto('/more');
+  };
 }
 
 /**
@@ -930,6 +948,10 @@ const REACH: Record<string, Reach> = {
     const sheet = page.getByRole('dialog', { name: 'Group link' });
     await sheet.getByRole('button', { name: 'Get a new link' }).click();
   },
+  'settings-notifications': async (page) => {
+    await openSettings(page);
+    return openNotifications(page, 'button');
+  },
   'settings-leave': async (page) => {
     await openSettings(page);
     await page.getByRole('button', { name: /^Leave group on this device/ }).click();
@@ -1012,6 +1034,10 @@ const REACH: Record<string, Reach> = {
     await page.goto('/more');
     await page.getByRole('link', { name: 'Group link' }).click();
     await page.getByRole('heading', { level: 1, name: 'Group link' }).waitFor();
+  },
+  'more-notifications-desktop': async (page) => {
+    await page.goto('/more');
+    return openNotifications(page, 'link');
   },
   'more-leave-desktop': async (page) => {
     await page.goto('/more');
@@ -1543,6 +1569,29 @@ const BALANCES: Record<string, Reach> = {
   'balances-owed': async (page) => {
     await addExpenses(page, FIXTURE.balancesGroup.owed);
     await tab(page, 'Balances');
+  },
+  'member-owes': async (page) => {
+    await openMember(page, 'Dan');
+    await page.getByRole('button', { name: 'Remind Dan' }).waitFor();
+  },
+  'member-remind': async (page) => {
+    // Dan's phone takes reminders.
+    const dan = page.url().split('/').at(-1);
+    await page.route('**/push', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), reachable: [dan] } });
+    });
+    await page.getByRole('button', { name: 'Remind Dan' }).click();
+    await page.getByRole('button', { name: 'Send notification' }).waitFor();
+    return async () => {
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.unroute('**/push');
+    };
+  },
+  'member-remind-share': async (page) => {
+    await page.getByRole('button', { name: 'Remind Dan' }).click();
+    await page.getByText(/^Dan has not turned on reminders/).waitFor();
+    return () => page.getByRole('button', { name: 'Close' }).click();
   },
   'balances-square': async (page) => {
     await addExpenses(page, FIXTURE.balancesGroup.square);

@@ -24,5 +24,6 @@ export {
   type DecimalProblem,
   type DecimalRead,
 } from './parse-format';
+export { currencyPrefix, currencySymbol, formatAmount, MONEY_GAP } from './format-amount';
 export { divRound, type RoundingMode } from './rounding';
 export { allocate, compareMemberIds } from './allocate';

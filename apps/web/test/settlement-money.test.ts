@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, formatSigned } from '../src/components/money';
+import { formatSigned } from '../src/components/money';
 import { cleanAmountText } from '../src/components/money';
 import { previewPayment, readAmount } from '../src/features/settlements/model';
 
@@ -28,12 +28,10 @@ describe('amount input', () => {
     expect(readAmount('5-', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
   });
 
-  it('formats amounts with a symbol and sign', () => {
-    expect(formatAmount(3000, 'GBP')).toBe('£\u202f30.00');
+  it('formats a balance with its sign', () => {
     expect(formatSigned(-3000, 'GBP')).toBe('\u2212£\u202f30.00');
     expect(formatSigned(4500, 'GBP')).toBe('+£\u202f45.00');
     expect(formatSigned(0, 'GBP')).toBe('£\u202f0.00');
-    expect(formatAmount(1500, 'JPY')).toBe('¥\u202f1,500');
   });
 });
 

@@ -53,6 +53,10 @@ const ACCESS: Record<string, AccessClass> = {
   'GET /v1/groups/:id/attachments/:attachmentId': 'group-grant',
   // A reset may be started by any holder of the link (D52): the account is optional.
   'POST /v1/groups/:id/members/:memberId/reset': 'group-grant',
+  'GET /v1/groups/:id/push': 'group-grant',
+  'POST /v1/groups/:id/push': 'group-grant',
+  'POST /v1/groups/:id/push/remove': 'group-grant',
+  'POST /v1/groups/:id/members/:memberId/remind': 'group-grant',
 
   'POST /v1/groups/:id/members/:memberId/link': 'group-grant-session',
   'POST /v1/groups/:id/members/:memberId/unlink': 'group-grant-session',
@@ -152,8 +156,8 @@ describe('route table', () => {
   it('gives every route the class of the fixed list, and lists no other route', () => {
     const table = Object.fromEntries(ROUTES.map((r) => [keyOf(r), r.access]));
     expect(table).toEqual(ACCESS);
-    expect(ROUTES).toHaveLength(52);
-    expect(Object.keys(ACCESS)).toHaveLength(52);
+    expect(ROUTES).toHaveLength(56);
+    expect(Object.keys(ACCESS)).toHaveLength(56);
   });
 
   it('holds every route of the app once, and no route that is gone', () => {

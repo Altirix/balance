@@ -4,6 +4,8 @@ import {
   createObjectStorage,
   createFoldingStateLoader,
   createInstanceGuard,
+  createPgHeadListener,
+  ensurePushKeys,
   loadLimits,
   logMigrationReport,
   migrationErrorLabel,
@@ -13,6 +15,9 @@ import {
 import { createAttachmentGc } from './attachments/gc';
 import { loadWorkerConfig } from './config';
 import { createDemoJob } from './demo/job';
+import { createPushJob } from './push/job';
+import { runOnChange } from './push/prompt';
+import { createSendPush } from './push/send';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
 import { createResetJob } from './resets/job';
@@ -87,6 +92,17 @@ async function main(): Promise<void> {
   if (config.demoGroup) {
     jobs.push({ name: 'demo reset', ...createDemoJob({ db, loader, limits, log }) });
   }
+  let onChange: ReturnType<typeof runOnChange> | null = null;
+  if (config.push) {
+    const send = createSendPush(await ensurePushKeys(db), () => new Date());
+    const push = createPushJob({ db, loader, send, log });
+    jobs.push({ name: 'notifications', ...push });
+    const listener = createPgHeadListener({
+      connectionString: config.databaseUrl,
+      onError: (label) => log('warn', `notification listener: ${label}`),
+    });
+    onChange = runOnChange(listener, push.run, log);
+  }
   const worker = createWorker({
     db,
     loader,
@@ -112,8 +128,7 @@ async function main(): Promise<void> {
     log('info', `received ${signal}, shutting down`);
     const timer = setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS);
     timer.unref();
-    worker
-      .stop()
+    Promise.all([onChange?.stop(), worker.stop()])
       .then(() => dbClient.close())
       .then(
         () => process.exit(0),

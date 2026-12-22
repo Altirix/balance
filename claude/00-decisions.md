@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D57, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D61, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -167,6 +167,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D58 | Every text in the app is in Maple Mono: body text, rows, hints, buttons and tab labels too, not only amounts, labels and titles. Inter is gone. This narrows D42 and D48. | The owner chose it (2026-12-20): Inter read as a system font beside the mono titles. | One font token, `--font`, set on the body; the boards were redrawn with it. |
 | D59 | Plain text is Maple Mono Light (300): body text, rows, hints and fields. Labels, names, titles and amounts keep 500 or 700. | The owner chose it (2026-12-20) from before/after pictures: a thinner plain text under the same letter shapes. | One weight token, `--weight-text`, used wherever text was 400; the Light face is subset like the others. |
 | D60 | Members can comment on an expense. A comment is its own entity (`comment.added`, `comment.removed`), never edited, shown as chat bubbles under Photos on the expense, as a count on its row, and quoted in Activity. Only its writer adds or deletes it, and a deleted comment does not come back. The shared note of an expense stays. | The owner chose it for 0.8, and the bubbles over plain rows (2026-12-21). An entity of its own means a comment never conflicts with an edit of the expense. | Invariant I30. The payload names the writer and the time, because every event of a restored backup has one author. A backup restore can therefore show comments under any member's name, as it already can for expenses. |
+| D61 | A device can turn on notifications for its member: new expenses and comments on them, payments, and reminders to pay. A member who is owed can remind the one who owes them, once a day. The worker sends them with Web Push. | The owner asked for them for 0.8. Web Push works in every current browser, and on iPhones once the app is on the Home Screen, with no app store and no Balance service in the middle. | The worker reads the log after each device's own position, so events and the append path do not change. It moves the position before it sends: a crash loses a message and never repeats one. An import notifies nobody. Several new entries make one message. Messages are encrypted for the device (RFC 8291). The server sends only to the push hosts of the known browsers. A new link or PIN removes every subscription; a device that still has access subscribes again when it opens the app. A linked member's reminder needs their account (D52). The key pair is made at first use. `PUSH_ENABLED=false` turns all of it off. |
 
 ## 4. Stack
 
