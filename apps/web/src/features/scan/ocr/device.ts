@@ -14,8 +14,6 @@ import {
 // The reader of this device: PaddleOCR, loaded at first use so a page that never scans costs no
 // bundle bytes. Everything after the reading uses only the `OcrPage` it gives.
 
-export { OcrError } from '../failure';
-
 export interface RecognizeOptions {
   signal: AbortSignal;
   /** The reader is starting (its files load). */

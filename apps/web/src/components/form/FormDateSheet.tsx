@@ -4,7 +4,7 @@ import { BottomSheet } from '../BottomSheet';
 import { PillActions } from '../PillActions';
 import type { ProjectionState } from '@balance/core';
 import { MAX_YEAR, MIN_YEAR } from '@balance/schema';
-import { addDays, daysBetween, shiftMonth } from '../../group/format';
+import { shiftDay, daysBetween, shiftMonth } from '../../group/format';
 import { expenseDates, isPickableDay, lastUsedDay } from './days';
 import { t } from '../../i18n';
 import '../../styles/category-picker.css';
@@ -50,7 +50,7 @@ export default function FormDateSheet(props: FormDateSheetProps) {
   };
   const chips: { key: string; label: string; day: string }[] = [
     { key: 'today', label: t.common.today, day: props.today },
-    { key: 'yesterday', label: t.common.yesterday, day: addDays(props.today, -1) },
+    { key: 'yesterday', label: t.common.yesterday, day: shiftDay(props.today, -1) },
   ];
   const [lastUsed] = useState(() => lastUsedDay(expenseDates(props.state), props.today));
   if (lastUsed !== null) chips.push({ key: 'last', label: longDay(lastUsed), day: lastUsed });

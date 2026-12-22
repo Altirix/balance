@@ -1,4 +1,11 @@
-import { computeBalances, formatMoney, money, project, simplifyDebts } from '@balance/core';
+import {
+  everyExpense,
+  computeBalances,
+  formatMoney,
+  money,
+  project,
+  simplifyDebts,
+} from '@balance/core';
 import { ClientEvent } from '@balance/schema';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -59,7 +66,7 @@ describe('balances screen', () => {
     const seeded = await flat().save({ me: 'Ben' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
-    const expected = computeBalances(state);
+    const expected = computeBalances(everyExpense(state));
     const rows = within(await balancesSection()).getAllByRole('listitem');
     expect(rows).toHaveLength(expected.size);
     for (const [id, amount] of expected) {
@@ -114,7 +121,7 @@ describe('balances screen', () => {
       .save({ me: 'Dan' });
     renderAt('/group');
     const state = project(seeded.events, seeded.groupId);
-    const core = simplifyDebts(computeBalances(state));
+    const core = simplifyDebts(computeBalances(everyExpense(state)));
     const others = core.filter((t) => t.from !== seeded.ids.Dan && t.to !== seeded.ids.Dan);
     expect(others.length).toBe(3);
     expect(await screen.findByText(s.youPay(1))).toBeInTheDocument();

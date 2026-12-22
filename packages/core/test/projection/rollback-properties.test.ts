@@ -2,6 +2,7 @@ import type { StoredEvent } from '@balance/schema';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   allocate,
   applyEvents,
   applyPending,
@@ -100,13 +101,13 @@ function checkState(run: Run, lengthBefore: number): void {
   expect(log.events.length).toBeGreaterThanOrEqual(lengthBefore);
   expect(log.state.lastSeq).toBe(log.events.length);
   expect(validateStateInvariants(log.state)).toEqual([]);
-  expect(sumOf([...computeBalances(log.state).values()])).toBe(0n);
+  expect(sumOf([...computeBalances(everyExpense(log.state)).values()])).toBe(0n);
 }
 
 /** Rolls back, sends the plan and checks content, preview and balances. */
 function rollbackNow(run: Run, target: RollbackTarget, revisionRecord: EntityRecord): void {
   const { log } = run;
-  const before = computeBalances(log.state);
+  const before = computeBalances(everyExpense(log.state));
   const logBefore = log.events.length;
   const plan = planRollback(log.state, target);
   const { id, body: b, baseVersion } = planBody(plan);
@@ -129,7 +130,7 @@ function rollbackNow(run: Run, target: RollbackTarget, revisionRecord: EntityRec
     lastSeq: stored.seq,
     lastEventId: stored.id,
   });
-  const after = computeBalances(log.state);
+  const after = computeBalances(everyExpense(log.state));
   let effect = 0n;
   for (const m of new Set([...before.keys(), ...after.keys()])) {
     const delta = (after.get(m) ?? 0) - (before.get(m) ?? 0);
@@ -439,7 +440,7 @@ describe('rollback properties (F08, D05, D07)', { timeout: 300_000 }, () => {
           expect(view3.failed).toEqual([]);
           const optimistic = view3.state;
           expect(validateStateInvariants(optimistic)).toEqual([]);
-          expect(sumOf([...computeBalances(optimistic).values()])).toBe(0n);
+          expect(sumOf([...computeBalances(everyExpense(optimistic)).values()])).toBe(0n);
           if (foreign) {
             // Another device wrote first on the same version: the pending events become conflicts.
             log.add(e, edit(333), { baseVersion: confirmed.expenses[e]?.version as number });
@@ -461,7 +462,9 @@ describe('rollback properties (F08, D05, D07)', { timeout: 300_000 }, () => {
           expect(recordContent(log.state.expenses[e] as EntityRecord)).toEqual(
             recordContent(optimistic.expenses[e] as EntityRecord),
           );
-          expect(computeBalances(log.state)).toEqual(computeBalances(optimistic));
+          expect(computeBalances(everyExpense(log.state))).toEqual(
+            computeBalances(everyExpense(optimistic)),
+          );
         },
       ),
       fcParams(),

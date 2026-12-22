@@ -81,7 +81,7 @@ describe('SSO sign-in (D57)', () => {
     await waitFor(() => expect(signedIn.get()).toBe(true));
     await waitFor(() => expect(router.state.location.search).toBe(''));
     // An account made through SSO has no app passkey and no recovery code.
-    expect(await screen.findByText(s.linked('2026-12-17', '2026-12-17'))).toBeInTheDocument();
+    expect(await screen.findByText(s.linked('17 Dec', '17 Dec'))).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /^Passkeys/ })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: new RegExp(a.recovery.renew) }),

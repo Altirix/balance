@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  everyExpense,
   computeBalances,
   parseSettleUpCsv,
   planSettleUpImport,
@@ -99,7 +100,7 @@ export function importSettleUp(
   log.push(plan.events);
   const state = log.state;
   const ids = plan.members.map((m) => m.memberId as string);
-  const projected = balancesByCurrency(state);
+  const projected = balancesByCurrency(everyExpense(state));
   for (const [currency, values] of expected) {
     values.forEach((v, i) => {
       const got = projected.get(currency)?.get(ids[i] as string) ?? 0;
@@ -111,7 +112,7 @@ export function importSettleUp(
   for (const byMember of projected.values()) {
     if ([...byMember.values()].reduce((a, b) => a + b, 0) !== 0) throw new Error('not zero sum');
   }
-  const baseBalances = computeBalances(state);
+  const baseBalances = computeBalances(everyExpense(state));
   if ([...baseBalances.values()].reduce((a, b) => a + b, 0) !== 0) {
     throw new Error('base not zero sum');
   }

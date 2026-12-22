@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OcrEngine } from '../src/features/scan/ocr/device';
-import { OcrError } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 import { runOnePhoto } from '../src/features/scan/stitch/run';
 import type { DeviceStage } from '../src/features/scan/stitch/read-page';
 import { ImageError, type PreparedImage } from '../src/features/attachments/image';

@@ -17,7 +17,8 @@ import {
   PADDLE_FILES,
   PADDLE_VERSION,
 } from '../src/features/scan/ocr/paddle-constants';
-import { paddleFileSet, paddleUrls } from '../src/features/scan/ocr/paddle-engine';
+import { paddleFileSet } from '../src/features/scan/ocr/paddle-engine';
+import { paddleUrls } from '../src/features/scan/ocr/paddle-messages';
 
 const ORIGIN = 'https://balance.example';
 

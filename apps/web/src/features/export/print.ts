@@ -1,15 +1,17 @@
+import { memberName } from '../expenses/data';
 import {
   computeBalances,
   simplifyDebts,
   summarize,
-  type ProjectionState,
+  type CountedState,
   type SummaryRange,
 } from '@balance/core';
+import { formatDate, formatMonthLong } from '../../group/format';
 import { t } from '../../i18n';
 import { formatAmount, formatSigned } from '../../components/money';
 import { categoryDisplay } from '../expenses/list';
 import { formatPercent } from '../summary';
-import { balanceDirection, budgetRows, columnMembers, memberName, payerNames } from './rows';
+import { balanceDirection, budgetRows, columnMembers, payerNames } from './rows';
 
 const s = t.exportData.print;
 
@@ -19,9 +21,9 @@ function periodText(range: SummaryRange, sortedDates: readonly string[]): string
     range.from === null && range.to === null
       ? { from: sortedDates[0] ?? null, to: sortedDates.at(-1) ?? null }
       : range;
-  if (from !== null && to !== null) return s.periodRange(from, to);
-  if (from !== null) return s.periodFrom(from);
-  if (to !== null) return s.periodUntil(to);
+  if (from !== null && to !== null) return s.periodRange(formatDate(from), formatDate(to));
+  if (from !== null) return s.periodFrom(formatDate(from));
+  if (to !== null) return s.periodUntil(formatDate(to));
   return s.periodAll;
 }
 
@@ -37,7 +39,7 @@ function budgetStatus(remaining: number | null, currency: string): string | null
  * balances, suggested transfers, the expense table, totals by category, and budgets. Balances and
  * transfers count every entry, so the page agrees with the Balances tab; the rest follows `range`.
  */
-export function buildPrintModel(state: ProjectionState, range: SummaryRange, madeOn: string) {
+export function buildPrintModel(state: CountedState, range: SummaryRange, madeOn: string) {
   const currency = state.group?.data.base_currency ?? '';
   const nameOf = (id: string) => memberName(state, id);
   const balances = computeBalances(state);
@@ -55,7 +57,7 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
     groupName: state.group?.data.name ?? '',
     currency,
     periodText: periodText(range, records.map((r) => r.data.expense_date).sort()),
-    madeOn: s.generated(madeOn),
+    madeOn: s.generated(formatDate(madeOn)),
     balances: columnMembers(state, balances).map((m) => {
       const amount = balances.get(m.id) ?? 0;
       return {
@@ -76,7 +78,7 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
       const foreign = e.currency !== currency;
       return {
         id,
-        date: e.expense_date,
+        date: formatDate(e.expense_date),
         title: e.title,
         category: categoryDisplay(state, e.category_id).label,
         paidBy: payerNames(state, e.payers),
@@ -95,7 +97,8 @@ export function buildPrintModel(state: ProjectionState, range: SummaryRange, mad
       percentText: c.percent > 0 ? formatPercent(c.percent) : '',
     })),
     budgets: {
-      noteText: budget.month === null ? s.budgetsNeedMonth : s.budgetsNote(budget.month),
+      noteText:
+        budget.month === null ? s.budgetsNeedMonth : s.budgetsNote(formatMonthLong(budget.month)),
       rows: budget.rows.map((row) => ({
         key: row.key,
         name: row.name,

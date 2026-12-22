@@ -10,7 +10,7 @@ import {
   type ReadyRate,
 } from '../../src/features/expenses/form';
 import { loadRateTable, mergeRanges, pruneRates, storeRates } from '../../src/fx/cache';
-import { addDays } from '../../src/group/format';
+import { shiftDay } from '../../src/group/format';
 import { loadState } from '../../src/group/local';
 import { loadSyncNotices } from '../../src/sync/notices';
 import {
@@ -138,8 +138,8 @@ describe('rate cache (fx/cache.ts)', () => {
   it('prunes rows older than the keep window, and an empty cache is an empty EUR table', async () => {
     expect(await loadRateTable(db)).toEqual({ pivot: 'EUR', days: {} });
     const today = '2026-06-01';
-    const old = addDays(today, -MAX_RATES_RANGE_DAYS - 1);
-    const kept = addDays(today, -MAX_RATES_RANGE_DAYS);
+    const old = shiftDay(today, -MAX_RATES_RANGE_DAYS - 1);
+    const kept = shiftDay(today, -MAX_RATES_RANGE_DAYS);
     await storeRates(db, { base: 'EUR', days: { [old]: { GBP: '0.8' }, [kept]: { GBP: '0.9' } } });
     await pruneRates(db, today);
     expect(Object.keys((await loadRateTable(db)).days)).toEqual([kept]);

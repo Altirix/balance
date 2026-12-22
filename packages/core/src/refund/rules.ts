@@ -1,24 +1,13 @@
 import { ownEntry } from '../lookup';
 import type { InvariantViolation } from '../projection/errors';
 import type { ExpenseRecord, ProjectionState } from '../projection/state';
-import { copyTally, countRefund, tallyRefunds, withinCaps, type RefundTally } from './tally';
+import { copyTally, countRefund, tallyRefunds, type RefundTally } from './tally';
 
-/**
- * Refunds that give money back for `originalId` and are not deleted, in log order. `next` stands
- * in for its own record: the record an event is about to store, also when it is not in the
- * index yet (a create).
- */
-export function liveRefunds(
-  state: ProjectionState,
-  originalId: string,
-  next?: ExpenseRecord,
-): ExpenseRecord[] {
-  const ids = ownEntry(state.refunds, originalId) ?? [];
-  const records = ids.map((id) =>
-    next !== undefined && id === next.id ? next : ownEntry(state.expenses, id),
-  );
-  if (next !== undefined && !ids.includes(next.id)) records.push(next);
-  return records.filter((r): r is ExpenseRecord => r !== undefined && !r.deleted);
+/** Refunds that give money back for `originalId` and are not deleted, in log order. */
+export function liveRefunds(state: ProjectionState, originalId: string): ExpenseRecord[] {
+  return (ownEntry(state.refunds, originalId) ?? [])
+    .map((id) => ownEntry(state.expenses, id))
+    .filter((r): r is ExpenseRecord => r !== undefined && !r.deleted);
 }
 
 /** What one member's shares in `refunds` give back, in positive minor units. */
@@ -36,33 +25,23 @@ export function refundedByMember(
 }
 
 /**
- * The amount rules of I29 for an original and its live refunds: same currency, the refunds sum
- * to at most its amount, and no member gets back more of their share than the share.
+ * The amount rules of I29 for an original and the sums of its live refunds: same currency, the
+ * refunds sum to at most its amount, and no member gets back more of their share than the share.
  */
-export function capViolations(
-  original: ExpenseRecord,
-  refunds: readonly ExpenseRecord[],
-): InvariantViolation[] {
-  const out: InvariantViolation[] = [];
-  const { data } = original;
-  if (refunds.some((r) => r.data.currency !== data.currency)) {
-    out.push({ invariant: 'I29', message: `a refund of ${original.id} is in another currency` });
-    return out;
+export function capViolations(original: ExpenseRecord, tally: RefundTally): InvariantViolation[] {
+  const { data, id } = original;
+  const violation = (message: string) => ({ invariant: 'I29' as const, message });
+  if ([...tally.currencies].some(([currency, n]) => n > 0 && currency !== data.currency)) {
+    return [violation(`a refund of ${id} is in another currency`)];
   }
-  const total = refunds.reduce((acc, r) => acc - r.data.amount, 0);
-  if (total > data.amount) {
-    out.push({
-      invariant: 'I29',
-      message: `refunds of ${original.id} sum to ${total}, more than ${data.amount}`,
-    });
+  const out: InvariantViolation[] = [];
+  if (tally.total > data.amount) {
+    out.push(violation(`refunds of ${id} sum to ${tally.total}, more than ${data.amount}`));
   }
   const shares = new Map<string, number>(data.shares.map((s) => [s.member_id, s.amount]));
-  for (const [member, back] of refundedByMember(refunds, 'shares')) {
+  for (const [member, back] of tally.back) {
     if (back > (shares.get(member) ?? 0)) {
-      out.push({
-        invariant: 'I29',
-        message: `refunds of ${original.id} give ${member} back ${back}, more than the share`,
-      });
+      out.push(violation(`refunds of ${id} give ${member} back ${back}, more than the share`));
     }
   }
   return out;
@@ -80,8 +59,7 @@ export function capViolations(
  * refunds, and those refunds then stay (03 Data model, I29).
  *
  * `tallyOf` gives the sums of the live refunds of an original in `state`; the fold passes the
- * tallies it keeps, so a check costs O(members), not O(refunds) (Fable review S2). Only when the
- * sums break a cap are the refunds read one by one, for the same messages as before.
+ * tallies it keeps, so a check costs O(members), not O(refunds) (Fable review S2).
  */
 export function refundLinkViolations(
   state: ProjectionState,
@@ -102,8 +80,7 @@ export function refundLinkViolations(
   if (next.data.amount <= 0) {
     return [{ invariant: 'I29', message: `expense ${next.id} has refunds and must stay above 0` }];
   }
-  if (withinCaps(next, tally)) return [];
-  return capViolations(next, liveRefunds(state, next.id));
+  return capViolations(next, tally);
 }
 
 /** `refundLinkViolations` for a refund record `next` that names `link`. */
@@ -131,6 +108,5 @@ function refundViolations(
     countRefund(tally, stored, -1);
   }
   countRefund(tally, next, 1);
-  if (withinCaps(original, tally)) return [];
-  return capViolations(original, liveRefunds(state, link, next));
+  return capViolations(original, tally);
 }

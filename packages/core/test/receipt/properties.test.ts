@@ -9,6 +9,7 @@ import type {
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   buildReceiptExpense,
   computeBalances,
   computeShares,
@@ -394,7 +395,7 @@ describe('concurrent tap-to-assign properties', () => {
           after.shares.map((s) => s.amount),
           after.amount,
         );
-        expectSumsTo([...computeBalances(state).values()], 0);
+        expectSumsTo([...computeBalances(everyExpense(state)).values()], 0);
       }),
       fcParams({ numRuns: Math.max(20, Math.floor((fcParams().numRuns ?? 200) / 4)) }),
     );

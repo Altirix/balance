@@ -1,4 +1,4 @@
-import { applyPending, computeBalances, emptyState } from '@balance/core';
+import { everyExpense, applyPending, computeBalances, emptyState } from '@balance/core';
 import {
   ClientEvent,
   CreateGroupRequest,
@@ -58,7 +58,7 @@ describe('prepareImport', () => {
     expect(p.expenseCount).toBe(live.length);
     expect(p.paymentCount).toBe(2);
     expect(p.balances).toHaveLength(3);
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     for (const row of p.balances) expect(balances.get(row.memberId)).toBe(row.amount);
     expect(p.firstDate).toBe('2026-01-01');
   });
@@ -371,8 +371,8 @@ describe('planNewGroup', () => {
     const newIdOf = backupIdMap(p, plan.groupId);
     const view = applyPending(emptyState(plan.groupId), [...plan.create, ...plan.replay]);
     expect(view.failed).toEqual([]);
-    const source = computeBalances(log.state);
-    const target = computeBalances(view.state);
+    const source = computeBalances(everyExpense(log.state));
+    const target = computeBalances(everyExpense(view.state));
     expect(target.size).toBe(source.size);
     for (const [oldId, amount] of source) {
       expect(target.get(newIdOf(oldId))).toBe(amount);
@@ -431,8 +431,8 @@ describe('restoreNewGroup', () => {
     expect(pushes.length).toBeGreaterThanOrEqual(3);
     for (const r of pushes) expect(r.ids.length).toBeLessThanOrEqual(MAX_PUSH_EVENTS);
 
-    const source = computeBalances(log.state);
-    const target = computeBalances(remote!.state);
+    const source = computeBalances(everyExpense(log.state));
+    const target = computeBalances(everyExpense(remote!.state));
     for (const [oldId, amount] of source) {
       expect(target.get(newIdOf(oldId))).toBe(amount);
     }

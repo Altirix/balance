@@ -1,4 +1,4 @@
-import { isRecord } from '../db/record';
+import { isRecord } from '@balance/core';
 
 /** Most characters of one block, whole or unfinished: a longer one means a broken stream. */
 export const SSE_MAX_BLOCK_CHARS = 16_384;

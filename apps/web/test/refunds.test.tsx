@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { computeBalances, summarize } from '@balance/core';
+import { everyExpense, computeBalances, summarize } from '@balance/core';
 import { categoryById, type ClientEvent } from '@balance/schema';
 import { addExpense, refundExpense } from '../src/features/expenses/data';
 import { buildExpensePayload, newExpenseDraft } from '../src/features/expenses/form';
@@ -93,7 +93,7 @@ describe('Refund action and step', () => {
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: en.common.refund })).toBeNull();
     const state = await loadState(g.groupId);
-    expect([...computeBalances(state).values()].every((v) => v === 0)).toBe(true);
+    expect([...computeBalances(everyExpense(state)).values()].every((v) => v === 0)).toBe(true);
   });
 
   it('takes a partial refund, shows the state on the detail and the list, and links back', async () => {
@@ -257,7 +257,7 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     const dinner = await seedDinner(g);
     await refundExpense(who(g), dinner.entity_id, { amount: 2000, date: '2025-11-03', note: null });
     const state = await loadState(g.groupId);
-    const rows = buildExpensesCsv(state, state)
+    const rows = buildExpensesCsv(state, everyExpense(state))
       .text.split('\r\n')
       .filter((line) => line !== '')
       .map((line) => line.replace('﻿', '').split(','));
@@ -289,12 +289,12 @@ describe('edit form, CSV, and restore of linked refunds', () => {
     });
     const state = await loadState(g.groupId);
     expect(state.expenses[refund.entity_id]?.data.category_id).toBe(water);
-    const all = summarize(state, { from: null, to: null });
+    const all = summarize(everyExpense(state), { from: null, to: null });
     expect(all.byCategory.map((c) => [c.categoryId, c.total])).toEqual([['utilities', 4000]]);
     expect(all.byCategory[0]?.subcategories.map((c) => [c.categoryId, c.total])).toEqual([
       ['water', 4000],
     ]);
-    const rows = buildExpensesCsv(state, state)
+    const rows = buildExpensesCsv(state, everyExpense(state))
       .text.split('\r\n')
       .filter((line) => line !== '')
       .map((line) => line.replace('\ufeff', '').split(','));

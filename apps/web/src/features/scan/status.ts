@@ -21,7 +21,7 @@ export function loadScanStatus(
   return pending;
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function resetScanStatus(): void {
   cached = null;
 }

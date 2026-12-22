@@ -1,5 +1,5 @@
 import type { SummaryRange } from '@balance/core';
-import { addDays, daysBetween, shiftMonth } from '../../group/format';
+import { shiftDay, daysBetween, shiftMonth } from '../../group/format';
 
 // Dates of the Summary, the budgets and the export: `YYYY-MM-DD` ranges in the group time zone,
 // `YYYY-MM` months. Their labels are in group/format.ts. All maths is on UTC midnights.
@@ -14,7 +14,7 @@ export interface CustomRange {
 }
 
 export function monthRange(month: string): SummaryRange {
-  return { from: `${month}-01`, to: addDays(shiftMonth(month, 1), -1) };
+  return { from: `${month}-01`, to: shiftDay(shiftMonth(month, 1), -1) };
 }
 
 /** The month a range covers exactly, first day to last; else null (a budget is monthly). */

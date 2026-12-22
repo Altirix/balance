@@ -1,3 +1,4 @@
+import { createListeners } from '../../state/store';
 import { useSyncExternalStore } from 'react';
 import { moveScreens, screensMove } from '../../app/screen-move';
 
@@ -9,7 +10,7 @@ type Theme = 'light' | 'dark';
 
 const KEY = 'balance:theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
-const listeners = new Set<() => void>();
+const { subscribe, tell } = createListeners();
 
 function currentTheme(): Theme {
   try {
@@ -23,7 +24,7 @@ function currentTheme(): Theme {
 
 function apply(theme: Theme = currentTheme()): void {
   document.documentElement.dataset.theme = theme;
-  for (const listener of listeners) listener();
+  tell();
 }
 
 /** Call once, before the first render. */
@@ -42,11 +43,6 @@ export function toggleTheme(): void {
   // The page fades from one theme to the other (styles/motion.css), or changes at once.
   if (screensMove()) moveScreens(() => apply(next), 'theme');
   else apply(next);
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
 }
 
 /** For the toggle's icon. */

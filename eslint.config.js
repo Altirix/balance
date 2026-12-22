@@ -130,6 +130,11 @@ export default tseslint.config(
             // The web tests use the item data of the Costco UK receipt of core. One copy of the
             // data, read as JSON (the node:fs reader of costco-uk.ts does not load under jsdom).
             'apps/web/test/costco-support.ts -> packages/core/test/receipt/fixtures/uk-warehouse.truth.json',
+            // The web's tests of every history run the histories of core's own tests.
+            'apps/web/test/any-history.ts -> packages/core/test/projection/program',
+            'apps/web/test/any-history.ts -> packages/core/test/projection/saved-logs',
+            'apps/web/test/any-history.ts -> packages/core/test/projection/scaled-log',
+            'apps/web/test/any-history.ts -> packages/core/test/support/work',
             // The stitch tests read the synthetic OCR pages of the same receipt (7 photos).
             'apps/web/test/stitch-support.ts -> packages/receipt-reader/test/fixtures/uk-warehouse-pages',
             // The receipt reader tests share the test helpers and the Costco UK receipt of core.

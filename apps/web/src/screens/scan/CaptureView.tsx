@@ -1,4 +1,5 @@
-import { useRef, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { onFilesPicked } from '../../components/take-files';
+import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { browserCamera } from '../../features/scan/camera/browser';
 import { PageHeader } from '../../components/PageHeader';
 import { Segments } from '../../components/Segments';
@@ -70,12 +71,7 @@ export function CaptureView({ capture }: { capture: Capture }) {
   const several = active === 'device' || manyOnServer;
   const blocked = active === 'device' && reader === 'missing' && !online;
 
-  const picked = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
-    // The same photo can be picked twice in a row.
-    event.target.value = '';
-    if (files.length > 0) onPick(files);
-  };
+  const picked = onFilesPicked(onPick);
 
   return (
     <section aria-labelledby="scan-title" className="scan-start">

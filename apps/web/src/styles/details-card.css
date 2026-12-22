@@ -80,12 +80,6 @@
   gap: var(--space-2);
 }
 
-.details-card__path {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .details-card__category .details-card__chevron {
   flex: none;
   width: 14px;

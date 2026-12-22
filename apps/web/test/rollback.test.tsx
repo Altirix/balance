@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computeBalances, undoTarget, type ProjectionState } from '@balance/core';
+import { everyExpense, computeBalances, undoTarget, type ProjectionState } from '@balance/core';
 import { getDb } from '../src/db/store';
 import { buildActivity, type LooseEvent } from '../src/features/activity';
 import { prepareRollback, prepareRestoreOther } from '../src/features/activity/rollback';
@@ -197,8 +197,8 @@ describe('undo in the activity log', () => {
     expect(record.version).toBe(preview.after.version);
     expect(record.deleted).toBe(false);
     // The balance effect equals the change of the computed balances.
-    const was = computeBalances(before);
-    const now = computeBalances(after);
+    const was = computeBalances(everyExpense(before));
+    const now = computeBalances(everyExpense(after));
     for (const memberId of new Set([...was.keys(), ...now.keys()])) {
       const delta = (now.get(memberId) ?? 0) - (was.get(memberId) ?? 0);
       expect(preview.balanceEffect.get(memberId) ?? 0).toBe(delta);

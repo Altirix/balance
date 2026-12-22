@@ -115,7 +115,7 @@ export async function readSecurityLog(group: GroupRef): Promise<SecurityLogEntry
   return entries.map((entry, at) => ({ ...entry, id: entries.length - at }));
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function resetLinks(): void {
   links.set({});
 }

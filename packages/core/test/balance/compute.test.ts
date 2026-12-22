@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   BalanceError,
   checkOverpayment,
   computeBalances,
@@ -53,7 +54,7 @@ function addSettlement(log: LogBuilder, from: string, to: string, amount: number
 }
 
 function values(state: ProjectionState, ids: readonly string[]): number[] {
-  const balances = computeBalances(state);
+  const balances = computeBalances(everyExpense(state));
   return ids.map((id) => balances.get(id) as number);
 }
 
@@ -69,21 +70,27 @@ describe('section 5.3 worked example', () => {
     addExpense(log, 6000, b, [a, b]); // E2
     expect(values(log.state, ids)).toEqual([3000, 0, -3000]);
 
-    expect(checkOverpayment(computeBalances(log.state), { from: c, to: a, amount: 2000 })).toEqual({
+    expect(
+      checkOverpayment(computeBalances(everyExpense(log.state)), { from: c, to: a, amount: 2000 }),
+    ).toEqual({
       fromOverpays: false,
       toOverpaid: false,
     });
     addSettlement(log, c, a, 2000); // S1, partial
     expect(values(log.state, ids)).toEqual([1000, 0, -1000]);
 
-    expect(checkOverpayment(computeBalances(log.state), { from: c, to: a, amount: 1500 })).toEqual({
+    expect(
+      checkOverpayment(computeBalances(everyExpense(log.state)), { from: c, to: a, amount: 1500 }),
+    ).toEqual({
       fromOverpays: true,
       toOverpaid: true,
     });
     addSettlement(log, c, a, 1500); // S2, over-payment by 5.00
     expect(values(log.state, ids)).toEqual([-500, 0, 500]);
 
-    expect(simplifyDebts(computeBalances(log.state))).toEqual([{ from: a, to: c, amount: 500 }]);
+    expect(simplifyDebts(computeBalances(everyExpense(log.state)))).toEqual([
+      { from: a, to: c, amount: 500 },
+    ]);
   });
 });
 
@@ -104,7 +111,7 @@ describe('section 2.5 multiple payers', () => {
 describe('computeBalances', () => {
   it('an empty group, and members with no records, have balance 0', () => {
     const { log, a, b, c } = threeMembers();
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     expect([...balances]).toEqual([
       [a, 0],
       [b, 0],
@@ -118,7 +125,7 @@ describe('computeBalances', () => {
       ...log.state,
       members: Object.fromEntries(Object.entries(log.state.members).reverse()),
     };
-    expect([...computeBalances(reversed).keys()]).toEqual([a, b, c]);
+    expect([...computeBalances(everyExpense(reversed)).keys()]).toEqual([a, b, c]);
   });
 
   it('a refund is a negative expense; a mirror refund cancels the original (P13)', () => {
@@ -167,7 +174,7 @@ describe('computeBalances', () => {
     addExpense(log, 900, a, [a, b, dan]);
     log.add(b, body('member.archived', { reason: 'manual' }));
     expect(values(log.state, [a, b, dan])).toEqual([600, -300, -300]);
-    expect(simplifyDebts(computeBalances(log.state))).toEqual([
+    expect(simplifyDebts(computeBalances(everyExpense(log.state)))).toEqual([
       { from: b, to: a, amount: 300 },
       { from: dan, to: a, amount: 300 },
     ]);
@@ -236,7 +243,7 @@ describe('computeBalances', () => {
     const { log, ana: a, ben: b } = flatGroup();
     const big = 9_999_999_999_999;
     for (let i = 0; i < 3; i += 1) addExpense(log, big, a, [b]);
-    const balances = computeBalances(log.state);
+    const balances = computeBalances(everyExpense(log.state));
     expect([balances.get(a), balances.get(b)]).toEqual([3 * big, -3 * big]);
     expectZeroSum([...balances.values()]);
   });
@@ -250,8 +257,10 @@ describe('computeBalances', () => {
       data: { ...record.data, payers: record.data.payers.map((p) => ({ ...p, base_amount: 999 })) },
     };
     const state = { ...log.state, expenses: { ...log.state.expenses, [e]: broken } };
-    expect(() => computeBalances(state)).toThrow(BalanceError);
-    expect(() => computeBalances(state)).toThrow('BALANCE_INVARIANT: balances sum to -1, not 0');
+    expect(() => computeBalances(everyExpense(state))).toThrow(BalanceError);
+    expect(() => computeBalances(everyExpense(state))).toThrow(
+      'BALANCE_INVARIANT: balances sum to -1, not 0',
+    );
   });
 });
 

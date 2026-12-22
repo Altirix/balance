@@ -1,3 +1,5 @@
+import { todayOf } from '../../group/events';
+import { shortDatesFor } from '../../group/format';
 import { useRef, type RefObject } from 'react';
 import { inBackground } from '../../app/background';
 import { Link, useNavigate } from '../../app/router';
@@ -258,7 +260,8 @@ function CheckStep({ prepared, plan, groupName, json }: CheckStepProps) {
     [SwapIcon, t.common.payments, p.paymentCount],
   ];
   if (p.firstDate !== null && p.lastDate !== null) {
-    facts.push([CalendarIcon, t.common.period, i.previewPeriod(p.firstDate, p.lastDate)]);
+    const day = shortDatesFor([p.firstDate, p.lastDate], todayOf(prepared.state));
+    facts.push([CalendarIcon, t.common.period, i.previewPeriod(day(p.firstDate), day(p.lastDate))]);
   }
   const r = plan?.replaced;
   return (

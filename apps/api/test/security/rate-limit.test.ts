@@ -8,7 +8,7 @@ import {
   createRateLimits,
   createWorkGate,
   normalizeIp,
-  takeAll,
+  takeFromAll,
 } from '../../src/security/rate-limit';
 import { CREATOR, groupCreated, memberAdded, openTestDb, type TestDb } from '../db/helpers';
 import {
@@ -93,7 +93,7 @@ describe('token bucket', () => {
     const a = createRateLimiter({ budget: { max: 1, windowSeconds: 60 }, maxKeys: 10 });
     const b = createRateLimiter({ budget: { max: 3, windowSeconds: 60 }, maxKeys: 10 });
     expect(
-      takeAll([
+      takeFromAll([
         [a, 'x'],
         [b, 'y'],
       ]).allowed,
@@ -101,13 +101,13 @@ describe('token bucket', () => {
     // a is empty: b must not lose a token for the refused request, before or after a in the list.
     for (let i = 0; i < 5; i += 1) {
       expect(
-        takeAll([
+        takeFromAll([
           [a, 'x'],
           [b, 'y'],
         ]).allowed,
       ).toBe(false);
       expect(
-        takeAll([
+        takeFromAll([
           [b, 'y'],
           [a, 'x'],
         ]).allowed,

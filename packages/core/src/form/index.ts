@@ -8,6 +8,7 @@ export {
 } from './amount';
 export {
   itemNumbers,
+  priceText,
   MAX_QUANTITY,
   withDiscount,
   withEach,
@@ -16,7 +17,7 @@ export {
 } from './item-numbers';
 export { amountAtRate, cleanRate, rateOf } from './rate';
 export { readSum, SUM_MARKS } from './sum';
-export { nameProblem, type NameProblem, titleErrorOf, type TitleError } from './name';
+export { nameKey, nameProblem, type NameProblem, titleErrorOf, type TitleError } from './name';
 export {
   evaluatePayers,
   gapBalance,

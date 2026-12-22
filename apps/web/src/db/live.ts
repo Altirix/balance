@@ -1,3 +1,4 @@
+import { sameItems } from '@balance/core';
 import { useReducer, useRef, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -245,10 +246,6 @@ class LiveCell<T, V> {
   };
 }
 
-function sameDeps(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((dep, i) => Object.is(dep, b[i]));
-}
-
 /**
  * `initial` until the first result, then the latest; new `deps` keep it until the next one. A
  * failed query throws in the component. With a `cache`, a screen that opens again shows its data
@@ -272,7 +269,7 @@ export function useLiveQuery<T, D>(
 ): T | D | undefined {
   const ref = useRef<LiveCell<T, D | undefined> | null>(null);
   let cell = ref.current;
-  if (cell === null || !sameDeps(cell.deps, deps)) {
+  if (cell === null || !sameItems(cell.deps, deps)) {
     let from: T | D | undefined = initial;
     if (cell !== null) from = cell.shown.value;
     else if (cache?.last != null) from = cache.last.value;

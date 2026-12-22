@@ -30,6 +30,19 @@ export function keysOf<K extends string>(record: Readonly<Partial<Record<K, unkn
 }
 
 /** True for an object (not null, not an array): its keys can be read as unknown values. */
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** True for two lists with the same items in the same order. */
+export function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((item, i) => Object.is(item, b[i]));
+}
+
+/** True for two values that JSON writes the same way. */
+export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Adds `by` to the number kept under `key`, 0 while there is none. */
+export function addTo<K>(map: Map<K, number>, key: K, by: number): void {
+  map.set(key, (map.get(key) ?? 0) + by);
 }

@@ -1,6 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  emptyState,
+  everyExpense,
   PERCENT_TOTAL,
   summarize,
   type ExpenseRecord,
@@ -53,7 +55,7 @@ describe('summarize with a real log', () => {
     log.add(gone, body('expense.deleted'));
     log.add(fresh(), body('settlement.created', settlementPayload(ben, ana, 1000)));
 
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.currency).toBe('EUR');
     expect(s.total).toBe(11000);
     expect(s.count).toBe(2);
@@ -84,7 +86,7 @@ describe('summarize with a real log', () => {
       inputs: { items: [line], discount: 0, tax: 0, tax_included: false, tip: 0 },
     };
     addExpense(log, 1000, ana, [[ana, 1000]], { split });
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect([s.total, s.count]).toEqual([900, 1]);
     expect(s.byMember.map((m) => [m.share, m.paid])).toEqual([
       [0, 900],
@@ -101,7 +103,7 @@ describe('summarize with a real log', () => {
     addExpense(log, 700, chi, [[ana, 700]]);
     log.add(chi, body('member.archived', { reason: 'manual' }));
     log.add(dan, body('member.archived', { reason: 'manual' }));
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.byMember.map((m) => m.name)).toEqual(['Ana', 'Ben', 'Chi']);
     expect(s.byMember[2]).toMatchObject({ share: 0, paid: 700 });
   });
@@ -109,7 +111,7 @@ describe('summarize with a real log', () => {
   it('treats an unknown category id as other', () => {
     const { log, ana } = flatGroup();
     addExpense(log, 1000, ana, [[ana, 1000]]);
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.byCategory).toHaveLength(1);
     expect(s.byCategory[0]).toMatchObject({ categoryId: 'other', name: 'Other', percent: 10000 });
   });
@@ -119,7 +121,7 @@ describe('summarize with a real log', () => {
     for (const date of ['2026-01-31', '2026-02-01', '2026-02-28', '2026-03-01']) {
       addExpense(log, 100, ana, [[ana, 100]], { expense_date: date });
     }
-    const s = summarize(log.state, { from: '2026-02-01', to: '2026-02-28' });
+    const s = summarize(everyExpense(log.state), { from: '2026-02-01', to: '2026-02-28' });
     expect(s.total).toBe(200);
     expect(s.byMonth).toEqual([{ month: '2026-02', total: 200 }]);
     expect(s.byDay.map((d) => d.date)).toEqual(['2026-02-01', '2026-02-28']);
@@ -129,18 +131,20 @@ describe('summarize with a real log', () => {
     const { log, ana } = flatGroup();
     addExpense(log, 100, ana, [[ana, 100]], { expense_date: '2025-11-30' });
     addExpense(log, 300, ana, [[ana, 300]], { expense_date: '2026-02-01' });
-    expect(summarize(log.state, ALL).byMonth.map((m) => [m.month, m.total])).toEqual([
+    expect(summarize(everyExpense(log.state), ALL).byMonth.map((m) => [m.month, m.total])).toEqual([
       ['2025-11', 100],
       ['2025-12', 0],
       ['2026-01', 0],
       ['2026-02', 300],
     ]);
-    expect(summarize(log.state, ALL, { fillEmptyMonths: false }).byMonth).toHaveLength(2);
+    expect(
+      summarize(everyExpense(log.state), ALL, { fillEmptyMonths: false }).byMonth,
+    ).toHaveLength(2);
   });
 
   it('gives an empty summary for an empty range', () => {
     const { log } = flatGroup();
-    const s = summarize(log.state, { from: '2026-05-01', to: '2026-05-31' });
+    const s = summarize(everyExpense(log.state), { from: '2026-05-01', to: '2026-05-31' });
     expect(s).toMatchObject({ total: 0, count: 0, byCategory: [] });
     expect(s.byMonth).toEqual([{ month: '2026-05', total: 0 }]);
     expect(s.byDay).toEqual([]);
@@ -163,7 +167,7 @@ describe('refunds', () => {
       [ana, -500],
       [ben, -500],
     ]);
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.total).toBe(0);
     expect(s.byCategory[0]?.total).toBe(0);
     expect(s.byCategory[0]?.percent).toBe(0);
@@ -178,7 +182,7 @@ describe('refunds', () => {
     log.add(custom, body('category.created', { name: 'Back', icon: '↩' }));
     addExpense(log, 3000, ana, [[ana, 3000]]);
     addExpense(log, -500, ana, [[ana, -500]], { category_id: custom });
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.total).toBe(2500);
     expect(s.byCategory.map((c) => [c.total, c.percent])).toEqual([
       [3000, PERCENT_TOTAL],
@@ -225,12 +229,12 @@ function source(
       },
     } as unknown as ExpenseRecord;
   });
-  return {
+  return everyExpense({
+    ...emptyState(),
     group: { data: { base_currency: 'EUR' } } as unknown as SummarySource['group'],
     members: { [m1]: member(m1, 'Ana'), [m2]: member(m2, 'Ben') },
     expenses: records,
-    categories: {},
-  };
+  });
 }
 
 describe('summarize with seed ids', () => {

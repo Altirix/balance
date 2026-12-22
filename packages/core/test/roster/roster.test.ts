@@ -2,6 +2,7 @@ import type { MemberPeriod } from '@balance/schema';
 import { MAX_MEMBER_PERIODS } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   activeMemberIds,
   checkPeriods,
   computeBalances,
@@ -277,15 +278,15 @@ describe('a leave keeps history and balances (F06-A4, 04 Algorithms section 6.5)
 
   it('keeps the balance and every expense when the leave is applied', () => {
     const { log, ana, ben } = withExpenses();
-    const before = computeBalances(log.state);
+    const before = computeBalances(everyExpense(log.state));
     const expenses = log.state.expenses;
     log.add(ben, body('member.period_changed', { periods: [closed('2026-01-01', '2026-04-30')] }));
-    expect(computeBalances(log.state)).toEqual(before);
+    expect(computeBalances(everyExpense(log.state))).toEqual(before);
     expect(log.state.expenses).toBe(expenses);
     expect(before.get(ben)).toBe(-1000);
     // A settlement with the inactive member is allowed and settles the kept balance.
     log.add(uid(KIND.entity, 3), body('settlement.created', settlementPayload(ben, ana, 1000)));
-    expect(computeBalances(log.state).get(ben)).toBe(0);
+    expect(computeBalances(everyExpense(log.state)).get(ben)).toBe(0);
     expect(validateStateInvariants(log.state)).toEqual([]);
   });
 

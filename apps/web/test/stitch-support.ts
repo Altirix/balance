@@ -5,7 +5,8 @@ import {
   TRUTH,
 } from '../../../packages/receipt-reader/test/fixtures/uk-warehouse-pages';
 import type { PreparedImage } from '../src/features/attachments/image';
-import { OcrError, type OcrEngine } from '../src/features/scan/ocr/device';
+import { type OcrEngine } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 import type { StitchDeps } from '../src/features/scan/stitch/run';
 
 /** The 7 synthetic OCR pages of the UK warehouse receipt, and the truth they come from. */

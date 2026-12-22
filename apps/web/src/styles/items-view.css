@@ -93,6 +93,7 @@
 }
 
 .items-view__name {
+  --typed: 1;
   justify-self: start;
   max-width: 100%;
   overflow: hidden;

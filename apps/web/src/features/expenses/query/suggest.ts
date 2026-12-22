@@ -1,5 +1,5 @@
 import { t } from '../../../i18n';
-import { addDays } from '../../../group/format';
+import { shiftDay } from '../../../group/format';
 import { findCategory, findMember, type QueryContext } from './keys';
 import { lex, readWord, type Lexeme } from './parse';
 import {
@@ -47,10 +47,10 @@ const THROUGH = ['to', 'until', 'till', '-'];
 const OPEN_RANGES: Readonly<Record<string, (span: DaySpan) => DaySpan>> = {
   since: (span) => ({ from: span.from, to: LAST_DAY }),
   from: (span) => ({ from: span.from, to: LAST_DAY }),
-  after: (span) => ({ from: addDays(span.to, 1), to: LAST_DAY }),
+  after: (span) => ({ from: shiftDay(span.to, 1), to: LAST_DAY }),
   until: (span) => ({ from: FIRST_DAY, to: span.to }),
   till: (span) => ({ from: FIRST_DAY, to: span.to }),
-  before: (span) => ({ from: FIRST_DAY, to: addDays(span.from, -1) }),
+  before: (span) => ({ from: FIRST_DAY, to: shiftDay(span.from, -1) }),
 };
 
 /** Words before an amount that make a limit: "over 50", "under 20". */
@@ -144,11 +144,11 @@ function dateOffer(span: DaySpan, used: number, ctx: QueryContext): Offer {
   const s = t.search.suggest;
   if (span.to === LAST_DAY) {
     const label = s.dateSince(dayLabel(span.from, ctx.today));
-    return { label, operator: `after:${dayToken(addDays(span.from, -1), ctx.today)}`, used };
+    return { label, operator: `after:${dayToken(shiftDay(span.from, -1), ctx.today)}`, used };
   }
   if (span.from === FIRST_DAY) {
     const label = s.dateUntil(dayLabel(span.to, ctx.today));
-    return { label, operator: `before:${dayToken(addDays(span.to, 1), ctx.today)}`, used };
+    return { label, operator: `before:${dayToken(shiftDay(span.to, 1), ctx.today)}`, used };
   }
   return {
     label: s.date(spanLabel(span, ctx.today)),

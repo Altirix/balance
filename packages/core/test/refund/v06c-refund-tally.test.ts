@@ -112,6 +112,42 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   }),
 );
 
+describe('refund sums after a refused batch', () => {
+  it('leave out the refunds of the batch', () => {
+    const { ana, builder, stamp, apply } = setup();
+    const batchId = uid(KIND.batch, 7_001);
+    const stage = (b: Body) =>
+      builder.apply(
+        stampEvent(builder.state, clientEvent(builder.state, nextId(), b, { batchId }), {
+          seq: builder.state.lastSeq + 1,
+          serverTs: '2026-01-02T00:00:00.000Z',
+        }),
+      );
+    // Ana's share is half: the first refund gives it back, so the second refuses the batch.
+    stage(refundBody(ana, AMOUNT / 2));
+    stage(refundBody(ana, 1));
+    const commit = stampEvent(
+      builder.state,
+      clientEvent(
+        builder.state,
+        batchId,
+        body('import.committed', {
+          source: 'backup',
+          file_sha256: 'c'.repeat(64),
+          event_count: 2,
+        }),
+        { batchId },
+      ),
+      { seq: builder.state.lastSeq + 1, serverTs: '2026-01-02T00:00:00.000Z' },
+    );
+
+    expect(codeOf(() => builder.apply(commit), ProjectionError)).toBeDefined();
+
+    const alone = stamp(nextId(), refundBody(ana, AMOUNT / 2));
+    expect(apply({ ...alone, seq: builder.state.lastSeq + 1 })).toBeUndefined();
+  });
+});
+
 describe('refund sums give the same verdicts as the full check (Fable review S2)', () => {
   it('accepts and refuses each refund event like a fold that has no sums kept yet', () => {
     fc.assert(

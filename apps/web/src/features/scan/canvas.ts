@@ -99,7 +99,7 @@ function keptRows(bitmap: ImageBitmap, cut: { y0: number; y1: number }) {
 }
 
 /** Cuts rows `y0` to `y1` (normalised) out of a picture. The whole picture when the cut is 0 to 1. */
-export async function cutStrip(image: Blob, cut: { y0: number; y1: number }): Promise<Blob> {
+export async function cutImage(image: Blob, cut: { y0: number; y1: number }): Promise<Blob> {
   if (cut.y0 <= 0 && cut.y1 >= 1) return image;
   const bitmap = await createImageBitmap(image);
   try {

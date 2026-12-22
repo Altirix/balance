@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_TOTALS, readReceiptLayout } from '@balance/receipt-reader';
 import { SCAN_MAX_PHOTOS } from '../src/features/scan/constants';
-import { OcrError } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 import {
   addPhotos,
   emptyPhotoList,

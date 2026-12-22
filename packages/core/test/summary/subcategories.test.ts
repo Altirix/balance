@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { categoryById } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  everyExpense,
   applyEvent,
   budgetIdFor,
   budgetReport,
@@ -217,7 +218,7 @@ describe('summaries with sub-categories (D37)', () => {
     spend(log, ana, 500, tax);
     spend(log, ana, 4000, FOOD);
 
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.total).toBe(15_500);
     expect(s.byCategory.map((c) => [c.categoryId, c.total, c.count])).toEqual([
       ['utilities', 11_500, 5],
@@ -244,7 +245,7 @@ describe('summaries with sub-categories (D37)', () => {
     const pets = category(log, 'Pets');
     const vet = category(log, 'Vet', pets);
     spend(log, ana, 700, vet);
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.byCategory).toHaveLength(1);
     expect(s.byCategory[0]).toMatchObject({
       categoryId: pets,
@@ -266,7 +267,7 @@ describe('summaries with sub-categories (D37)', () => {
     const { log, ana } = flatGroup();
     spend(log, ana, 2500, INTERNET);
     spend(log, ana, 4000, categoryById('fuel').entityId);
-    const s = summarize(log.state, ALL);
+    const s = summarize(everyExpense(log.state), ALL);
     expect(s.byCategory.map((c) => [c.categoryId, c.total])).toEqual([
       ['transport', 4000],
       ['utilities', 2500],
@@ -290,7 +291,7 @@ describe('summaries with sub-categories (D37)', () => {
         (rows) => {
           const { log, ana } = flatGroup();
           for (const r of rows) if (r.amount !== 0) spend(log, ana, r.amount, subs[r.c] as string);
-          const s = summarize(log.state, ALL);
+          const s = summarize(everyExpense(log.state), ALL);
           expect(s.byCategory.reduce((a, c) => a + c.total, 0)).toBe(s.total);
           for (const c of s.byCategory) {
             if (c.subcategories.length === 0) continue;
@@ -327,7 +328,7 @@ describe('budgets with sub-categories (D37)', () => {
     );
     const report = budgetReport(
       log.state,
-      summarize(log.state, { from: '2026-01-01', to: '2026-01-31' }),
+      summarize(everyExpense(log.state), { from: '2026-01-01', to: '2026-01-31' }),
     );
     expect(report.categories.map((l) => [l.name, l.parentName, l.spent, l.over])).toEqual([
       ['Utilities', '', 10_000, true],

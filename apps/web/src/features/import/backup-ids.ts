@@ -20,12 +20,13 @@ const ID_KEYS: ReadonlySet<string> = new Set([
   'expense_id',
   'item_id',
   'owner_id',
+  'attachment_id',
   'target_event_id',
   'target_batch_id',
   'use_for',
 ]);
 
-const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids']);
+const ID_LIST_KEYS: ReadonlySet<string> = new Set(['assignee_ids', 'replaced']);
 
 /** The value with each ID replaced through `visit`; only strings under ID keys change. */
 export function mapIds<T>(value: T, visit: (id: string) => string): T;

@@ -1,3 +1,4 @@
+import { createListeners } from '../state/store';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -8,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 export type RateDirection = 'group-first' | 'foreign-first';
 
 const KEY = 'balance:rate-direction';
-const listeners = new Set<() => void>();
+const { subscribe, tell } = createListeners();
 let unsaved: RateDirection | null = null;
 
 function stored(): RateDirection {
@@ -28,12 +29,7 @@ export function flipRateDirection(): void {
   } catch {
     unsaved = next;
   }
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  tell();
 }
 
 export function useRateDirection(): RateDirection {

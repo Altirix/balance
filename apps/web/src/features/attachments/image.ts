@@ -6,6 +6,7 @@ import {
   isCleanImage,
   readImageFile,
   stripImageMetadata,
+  u16le,
 } from '@balance/schema';
 import { en } from '../../i18n/en';
 
@@ -100,7 +101,6 @@ export function sizeIsSane(
 const ascii = (bytes: Uint8Array, start: number, length: number) =>
   String.fromCharCode(...bytes.subarray(start, start + length));
 const u32be = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset).getUint32(at);
-const u16le = (b: Uint8Array, at: number) => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
 
 /**
  * What the first bytes say (the MIME type is not trusted): null for no image this app reads, else

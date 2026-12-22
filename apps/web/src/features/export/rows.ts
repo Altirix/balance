@@ -1,8 +1,10 @@
+import { memberName } from '../expenses/data';
 import {
   budgetReport,
   compareMemberIds,
   summarize,
   type MemberRecord,
+  type CountedState,
   type ProjectionState,
   type SummaryRange,
 } from '@balance/core';
@@ -10,10 +12,6 @@ import { wholeMonthOf } from '../summary/dates';
 import { budgetLineName } from '../budget';
 
 const PAYER_SEPARATOR = '; ';
-
-export function memberName(state: ProjectionState, id: string): string {
-  return state.members[id]?.data.name ?? '?';
-}
 
 export function payerNames(
   state: ProjectionState,
@@ -57,7 +55,7 @@ export function columnMembers(
  * monthly, so spending is compared only when `range` is one whole calendar month (`month` is then
  * `YYYY-MM`); else `spent` and `remaining` are null.
  */
-export function budgetRows(state: ProjectionState, range: SummaryRange) {
+export function budgetRows(state: CountedState, range: SummaryRange) {
   const month = wholeMonthOf(range);
   const report = budgetReport(
     state,

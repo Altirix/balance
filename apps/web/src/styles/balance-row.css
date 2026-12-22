@@ -12,6 +12,7 @@ li + li > .balance-row {
 }
 
 .balance-row__name {
+  --typed: 1;
   flex: 1;
   min-width: 0;
   font-weight: 500;

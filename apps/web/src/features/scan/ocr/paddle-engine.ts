@@ -17,14 +17,7 @@ import {
   type PaddleToWorker,
 } from './paddle-messages';
 
-export {
-  isPaddleRead,
-  paddleFiles,
-  paddleUrls,
-  type PaddleFiles,
-  type PaddleFromWorker,
-  type PaddleToWorker,
-} from './paddle-messages';
+export type { PaddleFromWorker, PaddleToWorker } from './paddle-messages';
 
 // The PaddleOCR engine: one module worker at a time, made at the first picture and kept for the
 // next ones, ended after a short idle time, a cancel or a timeout so its memory goes back.

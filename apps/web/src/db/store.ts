@@ -1,6 +1,6 @@
 import type { ClientEvent, DemoInfo, PushKind, StoredEvent } from '@balance/schema';
 import { announce, noteRead } from './live';
-import { isRecord } from './record';
+import { isRecord } from '@balance/core';
 
 /*
  * The client database (claude/03-data-model.md section 6). A table call is its own transaction,

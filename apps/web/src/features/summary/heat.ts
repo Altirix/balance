@@ -1,5 +1,5 @@
 import type { DaySpend, SummaryRange } from '@balance/core';
-import { addDays } from '../../group/format';
+import { shiftDay } from '../../group/format';
 import { daysIn } from './dates';
 
 /** The grid shows at most this many weeks: the ones that end with the last day of spending. */
@@ -24,8 +24,8 @@ export interface HeatModel {
 
 /** Monday is 0, Sunday is 6. */
 const weekday = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
-const monday = (date: string) => addDays(date, -weekday(date));
-const sunday = (date: string) => addDays(date, 6 - weekday(date));
+const monday = (date: string) => shiftDay(date, -weekday(date));
+const sunday = (date: string) => shiftDay(date, 6 - weekday(date));
 const min = (a: string, b: string) => (a < b ? a : b);
 
 /** A day's share of the peak, in four steps; no positive spending is 0. */
@@ -60,14 +60,14 @@ export function heatModel(
   if (capped) {
     end = min(end, sunday(last));
     gridEnd = sunday(end);
-    gridStart = addDays(gridEnd, 1 - HEAT_MAX_WEEKS * 7);
+    gridStart = shiftDay(gridEnd, 1 - HEAT_MAX_WEEKS * 7);
     if (start < gridStart) start = gridStart;
   }
 
   const days = new Map(byDay.map((d) => [d.date, d]));
   const weeks: (HeatDay | null)[][] = [];
   let peak: HeatDay | null = null;
-  for (let date = gridStart; date <= gridEnd; date = addDays(date, 1)) {
+  for (let date = gridStart; date <= gridEnd; date = shiftDay(date, 1)) {
     if (weekday(date) === 0) weeks.push([]);
     let day: HeatDay | null = null;
     if (date >= start && date <= end) {
@@ -88,7 +88,7 @@ export function weekCells(
   const at = week.findIndex((d) => d !== null);
   const known = week[at];
   return week.map((day, i) => ({
-    date: day?.date ?? (known ? addDays(known.date, i - at) : ''),
+    date: day?.date ?? (known ? shiftDay(known.date, i - at) : ''),
     day,
   }));
 }

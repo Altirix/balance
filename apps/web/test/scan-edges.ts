@@ -14,7 +14,8 @@ import { ApiError } from '../src/api/client';
 import type { PreparedImage } from '../src/features/attachments/image';
 import { SCAN_POLL_INTERVAL_MS } from '../src/features/scan/constants';
 import type { ScanLimits } from '../src/features/scan/run';
-import { OcrError, type OcrEngine, type ReaderModule } from '../src/features/scan/ocr/device';
+import { type OcrEngine, type ReaderModule } from '../src/features/scan/ocr/device';
+import { OcrError } from '../src/features/scan/failure';
 /** A valid 22 character job ID. */
 const JOB_ID = 'AAAAAAAAAAAAAAAAAAAAAA';
 

@@ -1,3 +1,4 @@
+import { shareGroup } from '../../features/security';
 import { Suspense, useRef, useState, type ComponentProps } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
 import { partOnUse } from '../../app/lazy';
@@ -21,12 +22,7 @@ import { useIsDemoGroup } from '../../features/demo';
 import { useWide } from '../../features/layout/wide';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { openReceiptIds } from '../../features/receipt-assign/model';
-import {
-  inviteLinkOf,
-  shareGroup,
-  useGroupView,
-  type GroupView,
-} from '../../features/settlements/group-view';
+import { inviteLinkOf, useGroupView, type GroupView } from '../../features/settlements/group-view';
 import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { createStore, useOwned } from '../../state/store';

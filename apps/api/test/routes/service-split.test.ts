@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { computeShares, computeBalances, project } from '@balance/core';
+import { everyExpense, computeShares, computeBalances, project } from '@balance/core';
 import { ClientEvent, newId, PullResponse, PushRejectedResponse, Split } from '@balance/schema';
 import type { Hono } from 'hono';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
@@ -140,7 +140,7 @@ describe('service split on pushed expenses (I26)', () => {
       return split?.method === 'item' ? split.inputs.service_split : null;
     });
     expect(rules).toEqual([undefined, { mode: 'equal' }, { mode: 'member', member_id: CLEO }]);
-    const balances = computeBalances(state);
+    const balances = computeBalances(everyExpense(state));
     // Ana paid 132.00 and owes 33.00 + 32.00 + 30.00. Ben owes 11.00 + 12.00 + 10.00. Cleo 4.00.
     expect(balances.get(CREATOR)).toBe(13_200 - 9_500);
     expect(balances.get(BEN)).toBe(-3_300);
