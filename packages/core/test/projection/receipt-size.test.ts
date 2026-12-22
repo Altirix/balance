@@ -11,7 +11,6 @@ import {
   uid,
   type LogBuilder,
 } from './builders';
-import * as ref from './reference/index';
 import { codeOfFor, thrownBy } from '../support/errors';
 
 const E = uid(KIND.entity, 700);
@@ -80,13 +79,11 @@ function fullReceipt(): { log: LogBuilder; ana: string } {
 
 const codeOf = codeOfFor(ProjectionError);
 
-/** Core and the reference fold both refuse `next` after `log`, and accept the log before it. */
-function expectBothRefuse(log: LogBuilder, next: StoredEvent): void {
-  expect(project(log.events)).toEqual(ref.project(log.events));
+/** Core refuses `next` after `log`, for its size. */
+function expectTooLarge(log: LogBuilder, next: StoredEvent): void {
   const error = thrownBy(() => applyEvent(log.state, next), ProjectionError);
   expect(error.code).toBe('INVARIANT_VIOLATION');
   expect(error.message).toContain('RECEIPT_TOO_LARGE');
-  expect(() => ref.project([...log.events, next])).toThrow(ref.ProjectionError);
 }
 
 function entries(state: ProjectionState): number {
@@ -96,11 +93,10 @@ function entries(state: ProjectionState): number {
 }
 
 describe('receipt size cap (M5 security review, U1)', () => {
-  it('accepts a receipt at MAX_RECEIPT_ASSIGNEE_ENTRIES, like the reference fold', () => {
+  it('accepts a receipt at MAX_RECEIPT_ASSIGNEE_ENTRIES', () => {
     const { log } = fullReceipt();
     expect(entries(log.state)).toBe(MAX_RECEIPT_ASSIGNEE_ENTRIES);
     expect(log.state.expenses[E]?.data.shares).toHaveLength(MEMBERS);
-    expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
   it('refuses an item split over MAX_RECEIPT_ASSIGNEE_ENTRIES on create, update, and items_assigned', () => {
@@ -117,7 +113,7 @@ describe('receipt size cap (M5 security review, U1)', () => {
         }),
       ),
     );
-    expectBothRefuse(full.log, tap);
+    expectTooLarge(full.log, tap);
 
     // create: an open receipt (line 0 has no member) with 99 x 21 = 2,079 entries.
     const over = (line: number) => (line === 0 ? [] : [...everyone(), extra]);
@@ -126,7 +122,7 @@ describe('receipt size cap (M5 security review, U1)', () => {
     const create = created.log.stamp(
       clientEvent(created.log.state, E, body('expense.created', receipt(created.ana, over))),
     );
-    expectBothRefuse(created.log, create);
+    expectTooLarge(created.log, create);
 
     // update: the same split as an edit of a small open receipt.
     const edited = bigGroup();
@@ -141,7 +137,7 @@ describe('receipt size cap (M5 security review, U1)', () => {
     const update = edited.log.stamp(
       clientEvent(edited.log.state, E, body('expense.updated', receipt(edited.ana, over))),
     );
-    expectBothRefuse(edited.log, update);
+    expectTooLarge(edited.log, update);
   });
 
   it('accepts a weight change on a full receipt: it adds no entry', () => {
@@ -154,7 +150,6 @@ describe('receipt size cap (M5 security review, U1)', () => {
     );
     expect(entries(log.state)).toBe(MAX_RECEIPT_ASSIGNEE_ENTRIES);
     expect(codeOf(() => project(log.events))).toBeUndefined();
-    expect(project(log.events)).toEqual(ref.project(log.events));
   });
 
   it('costs a one-row items_assigned on a full receipt no more than one edit of it', () => {

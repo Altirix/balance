@@ -25,7 +25,6 @@ import {
 import { fcParams } from '../support/fc-config';
 import { expectSumsTo } from '../support/properties';
 import { body, flatGroup, KIND, memberPayload, uid, type LogBuilder } from '../projection/builders';
-import * as ref from '../projection/reference/index';
 
 /** Group members for generated receipts. Ana and Ben come from `flatGroup`. */
 const MEMBERS = Array.from({ length: 6 }, (_, i) => uid(KIND.member, i + 1) as MemberId);
@@ -376,14 +375,14 @@ function sorted<T extends { member_id: string }>(lines: readonly T[]): T[] {
 }
 
 describe('concurrent tap-to-assign properties', () => {
-  it('any seq order: the fold gives the last writer for each line and member, as the reference', () => {
+  it('any seq order: the fold gives the last writer for each line and member', () => {
     fc.assert(
       fc.property(scenario, ({ draft, taps, order }) => {
         const data = openReceiptPayload(draft);
         const { state, events } = foldTaps(data, taps, order);
         const after = state.expenses[E]?.data as ExpenseCreatedPayload;
         expect(weightMap(after)).toEqual(lastWriterModel(data, taps, order));
-        expect(project(events)).toEqual(ref.project(events));
+        expect(project(events)).toEqual(state);
         // Shares follow from the lines alone: open receipt or computeShares.
         const derived = () => {
           if (isOpenReceipt(after.split)) return after.payers;

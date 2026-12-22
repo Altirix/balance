@@ -12,3 +12,4 @@ reports
 .lighthouseci
 claude/0*.md
 claude/reviews
+packages/core/test/projection/saved

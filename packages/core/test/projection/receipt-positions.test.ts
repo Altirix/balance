@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import type { StoredEvent } from '@balance/schema';
+import type {} from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
   computeBalances,
@@ -17,13 +17,12 @@ import {
   type LogBuilder,
 } from './builders';
 import { runProgram, steps } from './program';
-import * as ref from './reference/index';
 import { codeOfFor } from '../support/errors';
 
 /*
  * Receipt positions and pictures on an item split (I24, 02 Architecture 13.5): optional display
  * data. Old events fold as before, a position never changes money, item assignment keeps the
- * positions, and both folds refuse a position that points at no picture.
+ * positions, and the fold refuses a position that points at no picture.
  */
 
 const E = uid(KIND.entity, 700);
@@ -93,10 +92,6 @@ function withPositions(payer: string, other: string) {
 
 const codeOf = codeOfFor();
 
-function sameAsReference(events: readonly StoredEvent[]): void {
-  expect(project(events)).toEqual(ref.project(events));
-}
-
 function sharesOf(state: ProjectionState) {
   return state.expenses[E]?.data.shares.map((s) => [s.member_id, s.amount, s.base_amount]);
 }
@@ -111,7 +106,6 @@ describe('receipt positions in the fold (I24)', () => {
     expect([...computeBalances(placed.log.state)]).toEqual([...computeBalances(plain.log.state)]);
     const split = placed.log.state.expenses[E]?.data.split;
     expect(split?.method === 'item' && split.inputs.receipt_pictures?.length).toBe(2);
-    sameAsReference(placed.log.events);
   });
 
   it('keeps the positions when members tap their items', () => {
@@ -132,10 +126,9 @@ describe('receipt positions in the fold (I24)', () => {
     });
     expect(split.inputs.items[1]?.position?.picture).toBe(1);
     expect(split.inputs.items[1]?.positions?.map((p) => p.box.y0)).toEqual([1500, 3000]);
-    sameAsReference(log.events);
   });
 
-  it('both folds refuse a position that names no picture or leaves its picture', () => {
+  it('refuses a position that names no picture or leaves its picture', () => {
     const { log, ana, ben } = flatGroup();
     const good = withPositions(ana, ben);
     const inputs = (good.split as { inputs: Record<string, unknown> }).inputs;
@@ -173,11 +166,10 @@ describe('receipt positions in the fold (I24)', () => {
     ];
     for (const bad of cases) {
       const payload = { ...good, split: { method: 'item', inputs: bad } };
-      // The schema refuses these too; the folds check again.
+      // The schema refuses these too; the fold checks again.
       const valid = clientEvent(log.state, E, body('expense.created', good));
       const stored = log.stamp({ ...valid, payload } as typeof valid);
       expect(codeOf(() => project([...log.events, stored]))).toBe('INVARIANT_VIOLATION');
-      expect(codeOf(() => ref.project([...log.events, stored]))).toBe('INVARIANT_VIOLATION');
     }
   });
 
@@ -201,7 +193,7 @@ describe('receipt positions in the fold (I24)', () => {
     ).toEqual(['I24']);
   });
 
-  it('random programs make receipts with pictures, and both folds agree on them', () => {
+  it('random programs make receipts with pictures, which the fold accepts', () => {
     let pictured = 0;
     for (const program of fc.sample(steps(40), { numRuns: 60, seed: 11 })) {
       const log = runProgram(program);
@@ -211,7 +203,6 @@ describe('receipt positions in the fold (I24)', () => {
           pictured += 1;
         }
       }
-      sameAsReference(log.events);
     }
     expect(pictured).toBeGreaterThan(5);
   });

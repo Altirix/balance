@@ -1,0 +1,43 @@
+groupId: "00000001-0000-7000-8000-000000000001"
+lastSeq: 24
+group:
+  id "00000001-0000-7000-8000-000000000001"
+  version 1
+  lastSeq 1
+  lastEventId "00000004-0000-7000-8000-000000000001"
+  conflict false
+  batchId null
+  data {"base_currency":"EUR","name":"Flat 3","time_zone":"Europe/Berlin"}
+members:
+  00000002-0000-7000-8000-000000000001 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ana","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000001","lastEventId":"00000004-0000-7000-8000-00000000000d","lastSeq":13,"version":2}
+  00000002-0000-7000-8000-000000000002 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ben","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000002","lastEventId":"00000004-0000-7000-8000-000000000003","lastSeq":3,"version":1}
+expenses:
+  00000003-0000-7000-8000-000000002711 {"batchId":null,"conflict":false,"data":{"amount":38752,"base_amount":38752,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":"2026-01-12","payers":[{"amount":38752,"base_amount":38752,"member_id":"00000002-0000-7000-8000-000000000001"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":"00000003-0000-7000-8000-000000002328","shares":[{"amount":38752,"base_amount":38752,"member_id":"00000002-0000-7000-8000-000000000001"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002711","lastEventId":"00000004-0000-7000-8000-000000000004","lastSeq":4,"version":1}
+  00000003-0000-7000-8000-000000002715 {"batchId":null,"conflict":false,"data":{"amount":-1166,"base_amount":-1166,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-12","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":-1166,"base_amount":-1166,"member_id":"00000002-0000-7000-8000-000000000001"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"refund_of":"00000003-0000-7000-8000-000000002711","shares":[{"amount":-1166,"base_amount":-1166,"member_id":"00000002-0000-7000-8000-000000000001"}],"split":{"inputs":{"participants":[{"amount":-1166,"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"exact"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002715","lastEventId":"00000004-0000-7000-8000-000000000008","lastSeq":8,"version":1}
+  00000003-0000-7000-8000-000000002718 {"batchId":null,"conflict":true,"data":{"amount":37632,"base_amount":37632,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":37632,"base_amount":37632,"member_id":"00000002-0000-7000-8000-000000000002"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":37632,"base_amount":37632,"member_id":"00000002-0000-7000-8000-000000000001"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-000000002718","lastEventId":"00000004-0000-7000-8000-000000000015","lastSeq":21,"version":4}
+  00000003-0000-7000-8000-00000000271a {"batchId":null,"conflict":false,"data":{"amount":-12405,"base_amount":-12405,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2026-01-10","items":[],"note":null,"occurrence_date":"2026-01-10","payers":[{"amount":-12405,"base_amount":-12405,"member_id":"00000002-0000-7000-8000-000000000001"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":"00000003-0000-7000-8000-000000002329","shares":[{"amount":-12405,"base_amount":-12405,"member_id":"00000002-0000-7000-8000-000000000002"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"equal"},"title":"Groceries"},"deleted":false,"id":"00000003-0000-7000-8000-00000000271a","lastEventId":"00000004-0000-7000-8000-000000000012","lastSeq":18,"version":2}
+settlements:
+presets:
+  00000003-0000-7000-8000-000000002716 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000001"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000002"}]},"method":"percent"}},"deleted":true,"id":"00000003-0000-7000-8000-000000002716","lastEventId":"00000004-0000-7000-8000-000000000016","lastSeq":22,"version":2}
+  00000003-0000-7000-8000-000000002717 {"batchId":null,"conflict":false,"data":{"name":"Rent","split":{"inputs":{"participants":[{"basis_points":4000,"member_id":"00000002-0000-7000-8000-000000000002"},{"basis_points":6000,"member_id":"00000002-0000-7000-8000-000000000001"}]},"method":"percent"}},"deleted":true,"id":"00000003-0000-7000-8000-000000002717","lastEventId":"00000004-0000-7000-8000-00000000000c","lastSeq":12,"version":2}
+recurring:
+categories:
+  00000003-0000-7000-8000-00000000271b {"archived":false,"batchId":null,"conflict":false,"data":{"icon":"paw","name":"C11"},"id":"00000003-0000-7000-8000-00000000271b","lastEventId":"00000004-0000-7000-8000-000000000013","lastSeq":19,"version":1}
+attachments:
+batches:
+  00000005-0000-7000-8000-000000002713 {"batchId":"00000005-0000-7000-8000-000000002713","committedSeq":null,"conflict":false,"data":null,"entities":[],"id":"00000005-0000-7000-8000-000000002713","lastEventId":"00000004-0000-7000-8000-000000000018","lastSeq":24,"rolledBack":true,"version":2}
+budgets:
+  00000000-0000-79e5-bcae-bb8b853df747 {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":42644,"category_id":null},"id":"00000000-0000-79e5-bcae-bb8b853df747","lastEventId":"00000004-0000-7000-8000-000000000006","lastSeq":6,"version":1}
+comments:
+  00000003-0000-7000-8000-000000002712 {"batchId":null,"conflict":false,"data":{"expense_id":"00000003-0000-7000-8000-000000002711","member_id":"00000002-0000-7000-8000-000000000001","text":"Was this the big shop?","written_at":"2026-01-11T09:30:00.000Z"},"id":"00000003-0000-7000-8000-000000002712","lastEventId":"00000004-0000-7000-8000-000000000009","lastSeq":9,"removed":true,"version":2}
+history: "left out: its records are the states after each event"
+stagedBatches:
+conflicts:
+  0 {"entityId":"00000003-0000-7000-8000-000000002718","entityType":"expense","eventId":"00000004-0000-7000-8000-000000000014","seq":20,"version":3}
+  1 {"entityId":"00000003-0000-7000-8000-000000002718","entityType":"expense","eventId":"00000004-0000-7000-8000-000000000015","seq":21,"version":4}
+pendingEventIds:
+occurrences:
+  00000003-0000-7000-8000-000000002328:2026-01-12 "00000003-0000-7000-8000-000000002711"
+  00000003-0000-7000-8000-000000002329:2026-01-10 "00000003-0000-7000-8000-00000000271a"
+refunds:
+  00000003-0000-7000-8000-000000002711 ["00000003-0000-7000-8000-000000002715"]
