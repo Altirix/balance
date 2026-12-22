@@ -535,8 +535,8 @@
   border-top: 0;
 }
 
-/* In a list the add row is the li's only child: it keeps its line unless it is the first row. */
-li:not(:first-child) > .add-row {
+/* In a card's list the add row is the li's only child: it keeps its line unless it is the first row. */
+.split-card li:not(:first-child) > .add-row {
   border-top: 1px solid var(--color-border);
 }
 
