@@ -1,4 +1,5 @@
-import { formatDate } from '../../group/format';
+import { todayOf } from '../../group/events';
+import { shortDatesFor } from '../../group/format';
 import type { ReactNode } from 'react';
 import type {
   CurrencyCheck,
@@ -72,6 +73,7 @@ function IssueList(props: {
           {issues.slice(0, PREVIEW_LIST_LIMIT).map((issue) => (
             <Row
               key={`${issue.code}:${issue.line ?? ''}:${issue.column ?? ''}:${issue.message}`}
+              className="split-line--wrap"
               label={issueText(issue)}
               sub={issue.line === null ? undefined : s.line(issue.line, issue.column)}
             />
@@ -158,7 +160,7 @@ function ValueCard(props: { id: string; title: ReactNode; label?: string; rows: 
 }
 
 function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
-  const baseCurrency = useImport().session.context.currency;
+  const { currency: baseCurrency, state } = useImport().session.context;
   const c = plan.counts;
   const recurring =
     c.recurringBills > 0
@@ -175,12 +177,9 @@ function PlanView({ plan, source }: { plan: ImportPlan; source: SourceId }) {
     labelled(s.events, String(c.events)),
   ];
   if (plan.dateRange !== null) {
-    counts.push(
-      labelled(
-        s.dateRange,
-        s.dateRangeValue(formatDate(plan.dateRange.from), formatDate(plan.dateRange.to)),
-      ),
-    );
+    const { from, to } = plan.dateRange;
+    const day = shortDatesFor([from, to], todayOf(state));
+    counts.push(labelled(s.dateRange, s.dateRangeValue(day(from), day(to))));
   }
   const nameOf = new Map(plan.members.map((m) => [m.memberId, m.name]));
   const actionOf = (m: ImportPlan['members'][number]) =>

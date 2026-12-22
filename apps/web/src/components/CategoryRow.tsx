@@ -85,7 +85,7 @@ export function CategoryRow({
           {shown === '' ? null : (
             <CategoryTile visual={categoryVisual(state, categoryId)} size="chip" />
           )}
-          <span className="details-card__path">{shown === '' ? empty : shown}</span>
+          <span>{shown === '' ? empty : shown}</span>
         </span>
         <ChevronRightIcon className="icon details-card__chevron" />
       </button>

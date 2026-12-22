@@ -608,7 +608,7 @@ Each of these came from a bug that every other check let through. They look at t
 | Counted expenses | Types: `CountedState` in `packages/core/src/counted.ts` | Balances or a summary are worked out from a state that still holds upcoming expenses. This is a type error. `everyExpense` is only for checking a log against itself, such as a backup file. |
 | Totals agree | `apps/web/test/totals-agree.test.ts` | Two places show another total or balance for the same history, on any day. |
 | Texts on screen | `rawTexts` in `tools/ci/src/screen-text.ts`, after every web test and on every screen of e2e spec 49 | A stored date (`2026-12-22`), `undefined`, `NaN` or an unfilled `{name}` is shown. |
-| Words that do not fit | `cutOffTexts` in the same file, on every screen of e2e spec 49 | A box cuts its text off, or text runs past the side of the window. |
+| Words that do not fit | `cutOffTexts` in the same file, on every screen of e2e spec 49 | A box cuts its text off, or text runs past the side of the window. The app's own words wrap; only text a person typed may be cut, with `--typed: 1` beside the ellipsis in the CSS. |
 | Console errors | `apps/web/test/setup.ts`, in every web test | React or the app reports an error that the test does not expect. A test that expects one spies on `console.error`. |
 | Places in the copy | `apps/web/test/copy-places.test.ts` | A sentence sends people to a screen or button that no copy names. |
 | Someone to split with | `apps/web/test/split-offers.test.ts` | An expense on some date offers nobody. |

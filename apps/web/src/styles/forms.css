@@ -342,6 +342,7 @@ input.input[aria-invalid='true']:not([type='search'], [readonly], [role='combobo
 }
 
 .link-pill__text {
+  --typed: 1;
   flex: 1;
   min-width: 0;
   overflow: hidden;

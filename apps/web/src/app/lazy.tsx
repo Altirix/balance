@@ -103,9 +103,14 @@ export function preloaded<T>(load: () => Promise<T>): () => Promise<T> {
  * So `use` of a chunk that has loaded (preloaded, or seen before) draws at once, with no suspend.
  */
 function readAtOnce<T>(promise: Promise<T>): Promise<T> {
+  const fields: object = promise;
   promise.then(
-    (value) => Object.assign(promise, { status: 'fulfilled', value }),
-    (reason: unknown) => Object.assign(promise, { status: 'rejected', reason }),
+    (value) => {
+      Object.assign(fields, { status: 'fulfilled', value });
+    },
+    (reason: unknown) => {
+      Object.assign(fields, { status: 'rejected', reason });
+    },
   );
   return promise;
 }

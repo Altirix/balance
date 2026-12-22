@@ -221,9 +221,7 @@ describe('step 4, the preview', () => {
     const value = (label: string) => within(counts).getByText(label).closest('li');
     expect(value(en.common.expenses)).toHaveTextContent('3');
     expect(value(en.common.payments)).toHaveTextContent('2');
-    expect(
-      within(counts).getByText(s.preview.dateRangeValue('1 Apr 2026', '5 Apr 2026')),
-    ).toBeVisible();
+    expect(within(counts).getByText(s.preview.dateRangeValue('1 Apr', '5 Apr'))).toBeVisible();
     const balances = screen.getByRole('list', { name: s.preview.balanceLabel('GBP') });
     const rows = within(balances).getAllByRole('listitem');
     expect(rows).toHaveLength(3);

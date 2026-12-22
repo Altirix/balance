@@ -18,6 +18,7 @@
 }
 
 .delete-sheet__name {
+  --typed: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

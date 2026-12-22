@@ -76,15 +76,10 @@
 }
 
 .expense-row__title {
+  --typed: 1;
   min-width: 0;
   overflow: hidden;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.expense-row__meta {
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
