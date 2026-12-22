@@ -93,6 +93,15 @@ describe('tax lines of Assign items', () => {
     expect(dropped.lines.every((l) => l.taxCode === undefined)).toBe(true);
     expect(removeTaxLine(receipt('2.60'), null, EUR).tax).toBe('');
   });
+
+  it("keeps a receipt's 0% tax line, and the code of its items", () => {
+    const items = tickItem(receipt(), 'Z', 'a', true);
+    const zeroRated = { ...items, taxGroups: [{ code: 'Z', rate: '0', amount: 0 }] };
+
+    const tidied = dropEmptyGroups(zeroRated, EUR);
+
+    expect(tidied).toEqual(zeroRated);
+  });
 });
 
 describe('more tax lines and the rate', () => {
