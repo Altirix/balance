@@ -1,6 +1,7 @@
 import { type GroupRow, getDb } from '../../db/store';
 import { useLiveQuery } from '../../db/live';
 import { forgetLastCurrency } from '../currency/last';
+import { forgetPush } from '../push';
 import { joinFromPendingLink } from '../../group/join';
 import { shareGroupLink } from '../../group/link';
 import { leaveGroupOnDevice } from '../../group/security';
@@ -38,6 +39,7 @@ export const shareGroup = (group: GroupRow, message: string) =>
 
 /** "Leave group on this device" (F11): the group and its data leave; the server keeps it. */
 export async function leaveGroup(groupId: string): Promise<void> {
+  await forgetPush(groupId);
   await leaveGroupOnDevice(groupId);
   forgetLastCurrency(groupId);
 }

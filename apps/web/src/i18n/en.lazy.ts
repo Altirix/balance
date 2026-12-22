@@ -4,6 +4,7 @@ import { billCheck } from './en.bill-check';
 import { exportData } from './en.export';
 import { splitwise } from './en.import';
 import { members } from './en.members';
+import { push } from './en.push';
 import { pictures } from './en.receipt-pictures';
 import { scan } from './en.scan';
 import { summary } from './en.summary';
@@ -20,6 +21,7 @@ export const lazyCopy = {
   exportData,
   members,
   pictures,
+  push,
   scan,
   splitwise,
   summary,

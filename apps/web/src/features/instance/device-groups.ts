@@ -84,5 +84,9 @@ export function useDeviceGroups(): DeviceGroups | undefined {
   );
 }
 
+/** Whether this device holds the group. */
+export const knowsGroup = async (groupId: string): Promise<boolean> =>
+  (await getDb().groups.get(groupId)) !== undefined;
+
 /** The group screens then show this group. */
 export const openGroup = (groupId: string): Promise<void> => setActiveGroupId(groupId);

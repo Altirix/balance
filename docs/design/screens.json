@@ -391,6 +391,22 @@
       ]
     },
     {
+      "id": "more-notifications-desktop",
+      "route": "/more/notifications",
+      "state": "a desktop window: the More list 40%, Notifications 60%",
+      "wide": true,
+      "boards": {
+        "light": "DesktopMoreNotifications",
+        "dark": "DesktopMoreNotificationsDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Notifications", "level": 1 },
+        { "role": "switch", "name": "Expenses and comments" },
+        { "role": "switch", "name": "Payments" },
+        { "role": "switch", "name": "Reminders to pay" }
+      ]
+    },
+    {
       "id": "more-leave-desktop",
       "route": "/more/leave",
       "state": "a desktop window: the More list 40%, Leave group 60%",
@@ -1353,35 +1369,58 @@
       "id": "member",
       "route": "/group/member/:memberId",
       "boards": {
-        "light": "PersonSeveral"
+        "light": "PersonSeveral",
+        "dark": "PersonSeveralDark"
       },
       "elements": [
-        {
-          "role": "link",
-          "name": "Back to balances"
-        },
-        {
-          "role": "heading",
-          "name": "Ben"
-        },
-        {
-          "role": "region",
-          "name": "/^Transfers with /"
-        },
-        {
-          "role": "link",
-          "name": "/^Pay /"
-        },
-        {
-          "role": "link",
-          "name": "/· not yours to pay$/"
-        },
-        {
-          "role": "region",
-          "name": "/^Shared with /"
-        }
+        { "role": "link", "name": "Back to balances" },
+        { "role": "heading", "name": "Ben" },
+        { "role": "region", "name": "/^Transfers with /" },
+        { "role": "link", "name": "/^Pay /" },
+        { "role": "link", "name": "/· not yours to pay$/" },
+        { "role": "region", "name": "/^Shared with /" }
       ],
       "state": "two transfers with the member, one of them yours"
+    },
+    {
+      "id": "member-owes",
+      "route": "/group/member/:memberId",
+      "state": "a member who owes you: Remind",
+      "boards": {
+        "light": "PersonPaysYou",
+        "dark": "PersonPaysYouDark"
+      },
+      "elements": [
+        { "role": "heading", "name": "Dan" },
+        { "role": "button", "name": "Remind Dan" }
+      ]
+    },
+    {
+      "id": "member-remind",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who takes reminders",
+      "boards": {
+        "light": "PersonRemind",
+        "dark": "PersonRemindDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Remind Dan" },
+        { "role": "button", "name": "Send notification" },
+        { "role": "button", "name": "Share a message" }
+      ]
+    },
+    {
+      "id": "member-remind-share",
+      "route": "/group/member/:memberId",
+      "state": "Remind, for a member who does not take reminders",
+      "boards": {
+        "light": "PersonRemindShare",
+        "dark": "PersonRemindShareDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Remind Dan" },
+        { "role": "button", "name": "Share a message" }
+      ]
     },
     {
       "id": "assign-items",
@@ -3366,6 +3405,21 @@
       ]
     },
     {
+      "id": "settings-notifications",
+      "route": "/more",
+      "state": "the Notifications row on More: what this phone is told about, reminders on",
+      "boards": {
+        "light": "SettingsNotifications",
+        "dark": "SettingsNotificationsDark"
+      },
+      "elements": [
+        { "role": "dialog", "name": "Notifications" },
+        { "role": "switch", "name": "Expenses and comments" },
+        { "role": "switch", "name": "Payments" },
+        { "role": "switch", "name": "Reminders to pay" }
+      ]
+    },
+    {
       "id": "settings-link",
       "route": "/more",
       "state": "the Group link row on More: the link as a QR code to scan and a pill to copy",
@@ -3921,5 +3975,10 @@
       "state": "SSO_ONLY, account made before SSO (D57)"
     }
   ],
-  "gaps": []
+  "gaps": [
+    {
+      "route": "/open/:groupId",
+      "ask": "None: a tapped notification passes through it to the screen it is about"
+    }
+  ]
 }

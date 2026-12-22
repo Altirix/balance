@@ -1,7 +1,12 @@
+import { Suspense, useRef, type ComponentProps } from 'react';
 import type { Transfer } from '@balance/core';
+import { partOnUse } from '../../app/lazy';
 import { Link, useLocation, useParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { Card, List } from '../../components/Card';
+import { categoryVisual } from '../../components/category-visual';
+import { CategoryTile } from '../../components/CategoryTile';
+import { BellIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PageHeader } from '../../components/PageHeader';
 import { formatAmount, formatSigned } from '../../components/money';
@@ -9,14 +14,24 @@ import { OtherTransfer, RoundGo, TransferCard, TransferRow } from '../../compone
 import { originState } from '../../app/up';
 import type { GroupView } from '../../features/settlements/group-view';
 import { directionOf, sharedExpenses } from '../../features/settlements/model';
+import { usePushAvailable } from '../../features/instance';
+import { useIsDemoGroup } from '../../features/demo';
 import { formatShortDate } from '../../group/format';
-import { t } from '../../i18n';
+import { loadLazyCopy, t } from '../../i18n';
+import { createStore, useOwned } from '../../state/store';
+import type { RemindSheet as RemindSheetPart } from '../push/RemindSheet';
 import { useRecord } from '../RecordPage';
 import { myTransfer, settlePath } from './shared';
 import '../../styles/reach-row.css';
+import '../../styles/expenses.css';
 import '../../styles/balances.css';
 
 const m = t.member;
+const RemindSheet = partOnUse<ComponentProps<typeof RemindSheetPart>>(() =>
+  loadLazyCopy()
+    .then(() => import('../push/RemindSheet'))
+    .then((part) => ({ default: part.RemindSheet })),
+);
 const BALANCES_GONE = {
   body: m.notFound,
   back: { to: '/group', label: t.common.backToBalances },
@@ -76,6 +91,10 @@ export function MemberBalance() {
       ) : (
         <>
           <MemberTransfers g={g} otherId={otherId} transfers={transfers} />
+          <Remind
+            g={g}
+            debt={transfers.find((x) => x.from === otherId && x.to === g.who.memberId)}
+          />
           <Shared g={g} otherId={otherId} />
         </>
       )}
@@ -184,6 +203,43 @@ function MemberTransfers({
   );
 }
 
+/** Asks the member to pay what they owe me (D61). */
+function Remind({ g, debt }: { g: GroupView; debt: Transfer | undefined }) {
+  const available = usePushAvailable();
+  const demo = useIsDemoGroup();
+  const open = useOwned(() => createStore(false));
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const shown = open.use();
+  if (debt === undefined || !available || demo) return null;
+  const name = g.view.nameOf(debt.from);
+  return (
+    <>
+      <button
+        ref={opener}
+        type="button"
+        className="button button--secondary button--block"
+        onClick={() => open.set(true)}
+      >
+        <BellIcon />
+        {m.remind(name)}
+      </button>
+      {shown ? (
+        <Suspense fallback={null}>
+          <RemindSheet
+            groupId={g.groupId}
+            groupName={g.group.name}
+            me={g.memberId}
+            member={{ id: debt.from, name }}
+            amount={formatAmount(debt.amount, g.view.currency)}
+            returnRef={opener}
+            onClose={() => open.set(false)}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}
+
 /** The expenses I share with another member, each with what it moved between us. */
 function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
   const origin = originState(useLocation());
@@ -199,14 +255,15 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
             {shared.map(({ record: { id, data }, payerId, between }) => (
               <li key={id}>
                 <Link
-                  className="reach-row shared-row"
+                  className="reach-row expense-row shared-row"
                   to={`/expenses/${id}`}
                   state={origin}
                   data-direction={between > 0 ? 'owed' : 'owes'}
                 >
-                  <span className="shared-row__main">
-                    <span className="shared-row__title">{data.title}</span>
-                    <span className="text-meta">
+                  <CategoryTile visual={categoryVisual(g.state, data.category_id)} />
+                  <span className="expense-row__main">
+                    <span className="expense-row__title">{data.title}</span>
+                    <span className="text-meta expense-row__meta">
                       {m.paidLine(
                         payerId === g.who.memberId ? t.common.you : g.view.nameOf(payerId),
                         formatAmount(data.amount, data.currency),
@@ -214,7 +271,7 @@ function Shared({ g, otherId }: { g: GroupView; otherId: string }) {
                       )}
                     </span>
                   </span>
-                  <span className="shared-row__amount">
+                  <span className="text-amount expense-row__money shared-row__amount">
                     {formatSigned(between, g.view.currency)}
                   </span>
                 </Link>

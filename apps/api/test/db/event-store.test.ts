@@ -89,6 +89,8 @@ describe('migrations', () => {
       'member_reset_votes',
       'member_resets',
       'pin_grants',
+      'push_keys',
+      'push_subscriptions',
       'recurring_bills',
       'recurring_occurrences',
     ]);

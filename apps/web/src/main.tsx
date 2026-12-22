@@ -13,6 +13,7 @@ import { createBrowserRouter } from './app/router';
 import { showFirstScreen } from './app/screen-move';
 import { routes } from './app/routes';
 import { startSync } from './sync/runtime';
+import { startPush } from './features/push';
 import { startTheme } from './features/theme/theme';
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -38,7 +39,10 @@ if (import.meta.env.PROD) preloadScreensWhenIdle();
 inBackground(
   loadAccountSession()
     .catch(() => undefined)
-    .finally(() => startSync()),
+    .finally(() => {
+      startSync();
+      startPush();
+    }),
 );
 
 const router = createBrowserRouter(routes, { ready: screensReady });

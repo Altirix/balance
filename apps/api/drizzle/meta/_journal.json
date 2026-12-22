@@ -120,6 +120,13 @@
       "when": 1797887917868,
       "tag": "0016_quiet_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797895621910,
+      "tag": "0017_bizarre_talos",
+      "breakpoints": true
     }
   ]
 }

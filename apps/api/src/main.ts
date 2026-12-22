@@ -36,6 +36,7 @@ async function main(): Promise<void> {
   logMigrationReport(await runMigrations(dbClient.pool), log, 'applied');
   log('info', `group creation: ${config.groupCreation}`);
   log('info', `demo group: ${config.demoGroup ? 'on' : 'off'}`);
+  log('info', `push notifications: ${config.push ? 'on' : 'off'}`);
   log('info', `accounts: ${config.passkey === null ? 'off' : `on for ${config.passkey.rpId}`}`);
   // Discovery waits for the first sign-in, so a provider down at start does not stop the API.
   const sso =
@@ -90,6 +91,7 @@ async function main(): Promise<void> {
     scan,
     passkey: config.passkey,
     sso,
+    push: config.push,
     ...(config.demoGroup ? { demo: { enabled: () => true } } : {}),
     onUnhandledError: logUnhandledError(log),
   });

@@ -1691,20 +1691,22 @@
    "title": "Expenses, row states, dark"
   },
   "PersonPaysYou.dc.html": {
-   "page": "person",
-   "x": 0,
-   "y": 2640,
-   "w": 390,
    "h": 900,
-   "title": "Person: they pay you"
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: they owe you, Remind",
+   "w": 390,
+   "x": 0,
+   "y": 2640
   },
   "PersonPaysYouDark.dc.html": {
-   "page": "person",
-   "x": 470,
-   "y": 2640,
-   "w": 390,
    "h": 900,
-   "title": "Person: they pay you, dark"
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: they owe you, Remind, dark",
+   "w": 390,
+   "x": 470,
+   "y": 2640
   },
   "ActivityStates.dc.html": {
    "page": "activity",
@@ -4671,6 +4673,78 @@
    "h": 1080,
    "title": "Landing, desktop, several groups, dark",
    "is_interactive": true
+  },
+  "SettingsNotifications.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "More: Notifications sheet",
+   "w": 390,
+   "x": 2820,
+   "y": 2200
+  },
+  "SettingsNotificationsDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "settings",
+   "title": "More: Notifications sheet, dark",
+   "w": 390,
+   "x": 3290,
+   "y": 2200
+  },
+  "DesktopMoreNotifications.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Notifications, desktop",
+   "w": 1280,
+   "x": 0,
+   "y": 10800
+  },
+  "DesktopMoreNotificationsDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "page": "more",
+   "title": "More beside Notifications, desktop, dark",
+   "w": 1280,
+   "x": 1400,
+   "y": 10800
+  },
+  "PersonRemind.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Remind sheet",
+   "w": 390,
+   "x": 940,
+   "y": 2640
+  },
+  "PersonRemindDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Remind sheet, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 2640
+  },
+  "PersonRemindShare.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Remind sheet, no reminders on",
+   "w": 390,
+   "x": 1880,
+   "y": 2640
+  },
+  "PersonRemindShareDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "person",
+   "title": "Person: Remind sheet, no reminders on, dark",
+   "w": 390,
+   "x": 2350,
+   "y": 2640
   }
  },
  "createdOnFiles": {
@@ -6843,7 +6917,15 @@
   "LandingReturningTotal.dc.html",
   "LandingReturningTotalDark.dc.html",
   "LandingDesktopReturningTotal.dc.html",
-  "LandingDesktopReturningTotalDark.dc.html"
+  "LandingDesktopReturningTotalDark.dc.html",
+  "SettingsNotifications.dc.html",
+  "SettingsNotificationsDark.dc.html",
+  "DesktopMoreNotifications.dc.html",
+  "DesktopMoreNotificationsDark.dc.html",
+  "PersonRemind.dc.html",
+  "PersonRemindDark.dc.html",
+  "PersonRemindShare.dc.html",
+  "PersonRemindShareDark.dc.html"
  ],
  "pages": [
   {

@@ -289,6 +289,12 @@ export default tseslint.config(
   },
 
   // apps/web: never the API or the worker. Banned React hooks (eslint/banned-patterns.js).
+  // The notification part of the service worker runs in the browser's worker scope, unbundled.
+  {
+    files: ['apps/web/public/push-sw.js'],
+    languageOptions: { globals: { self: 'readonly', URLSearchParams: 'readonly' } },
+  },
+
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {

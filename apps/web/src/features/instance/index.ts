@@ -23,12 +23,20 @@ interface Instance {
   mode: GroupCreationMode | null;
   demo: boolean;
   accounts: boolean;
+  push: boolean;
   sso: SsoInfo | null;
   /** The server answered, or could not be asked this time. */
   asked: boolean;
 }
 
-const UNKNOWN: Instance = { mode: null, demo: false, accounts: false, sso: null, asked: false };
+const UNKNOWN: Instance = {
+  mode: null,
+  demo: false,
+  accounts: false,
+  push: false,
+  sso: null,
+  asked: false,
+};
 const instance = createStore<Instance>(UNKNOWN);
 
 let loading: Promise<void> | null = null;
@@ -42,6 +50,7 @@ function load(): Promise<void> {
         mode: answer.group_creation,
         demo: answer.demo === true,
         accounts: answer.accounts === true,
+        push: answer.push === true,
         sso: answer.accounts === true ? (answer.sso ?? null) : null,
         asked: true,
       }),
@@ -94,4 +103,5 @@ export const useKnownGroupCreationClosed = (): boolean => instance.use().mode ==
 
 export const useDemoAvailable = (): boolean => useInstance().demo;
 export const useAccountsAvailable = (): boolean => useInstance().accounts;
+export const usePushAvailable = (): boolean => useInstance().push;
 export const useSso = (): SsoInfo | null => useInstance().sso;
