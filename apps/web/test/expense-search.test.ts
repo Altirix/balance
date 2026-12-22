@@ -220,6 +220,7 @@ function row(over: Partial<ExpenseRow>): ExpenseRow {
     id: 'x',
     title: 'Thing',
     date: '2026-03-12',
+    countsFrom: '2026-03-12',
     amount: 1000,
     currency: 'GBP',
     baseAmount: 1000,

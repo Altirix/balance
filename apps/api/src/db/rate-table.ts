@@ -1,6 +1,5 @@
 import { and, asc, eq, gt, gte, inArray, lte, sql } from 'drizzle-orm';
-import { FX_LOOKBACK_DAYS, type RateTable } from '@balance/core';
-import { addDays } from '../local-date';
+import { FX_LOOKBACK_DAYS, type RateTable, addDays } from '@balance/core';
 import type { Database, Transaction } from './client';
 import { fxRates } from './schema/fx-rates';
 

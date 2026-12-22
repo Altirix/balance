@@ -12,6 +12,7 @@ import { createdLines, diffChanges, lineText } from '../src/features/activity/li
 import {
   amountToInputText,
   COMMON_CHOICES,
+  formatScaled,
   formatWithBase,
   searchCurrencies,
 } from '../src/components/money';
@@ -59,6 +60,12 @@ describe('money formatter', () => {
   it('types an amount with the decimals of its currency', () => {
     expect(amountToInputText(12345, 'KWD')).toBe('12.345');
     expect(amountToInputText(4800, 'JPY')).toBe('4800');
+  });
+
+  it('writes percents and weights without their end zeros', () => {
+    expect(formatScaled(3333, 2)).toBe('33.33');
+    expect(formatScaled(1500, 3)).toBe('1.5');
+    expect(formatScaled(10_000, 2)).toBe('100');
   });
 
   it('shows the original and the base amount where they differ', () => {

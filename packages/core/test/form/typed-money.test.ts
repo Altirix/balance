@@ -1,7 +1,12 @@
-import { parseAmountText } from '@balance/core';
 import { describe, expect, it } from 'vitest';
-import { parseScaled } from '../src/features/expenses/split';
-import { cleanAmountText, formatScaled } from '../src/components/money';
+import {
+  amountAtRate,
+  cleanAmountText,
+  cleanRate,
+  parseAmountText,
+  parseScaled,
+  rateOf,
+} from '../../src/index';
 
 describe('money input', () => {
   it('cleans pasted text: symbols and spaces go, comma becomes the decimal point', () => {
@@ -51,8 +56,31 @@ describe('money input', () => {
     expect(parseScaled('100.01', 2, 10_000)).toBeNull();
     expect(parseScaled('1.234', 2, 10_000)).toBeNull();
     expect(parseScaled('1,5', 3, 1_000_000_000)).toBe(1500);
-    expect(formatScaled(3333, 2)).toBe('33.33');
-    expect(formatScaled(1500, 3)).toBe('1.5');
-    expect(formatScaled(10_000, 2)).toBe('100');
+  });
+});
+
+describe('a tax rate', () => {
+  it('is typed in percent, up to 100', () => {
+    expect(cleanRate('23,5')).toBe('23.5');
+    expect(cleanRate('200')).toBeNull();
+    expect(cleanRate('x')).toBeNull();
+  });
+
+  it('gives its amount, and an amount gives its rate', () => {
+    expect(amountAtRate(690, '23')).toBe(159);
+    expect(amountAtRate(690, 'x')).toBeNull();
+    expect(amountAtRate(690, '101')).toBeNull();
+    expect(rateOf(690, 159)).toBe('23.04');
+    expect(rateOf(1000, 55)).toBe('5.5');
+  });
+
+  it('is on the part without the tax when the prices hold it, both ways', () => {
+    expect(amountAtRate(1200, '20', true)).toBe(200);
+    expect(rateOf(1200, 200, true)).toBe('20');
+  });
+
+  it('is none on no base, or above 100%', () => {
+    expect(rateOf(0, 55)).toBeNull();
+    expect(rateOf(100, 101)).toBeNull();
   });
 });

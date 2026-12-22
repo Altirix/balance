@@ -873,9 +873,9 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.c
 
 <a id="part-notices"></a>
 
-A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short "done" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. Looks for a place of their own: bar (Notice look="bar", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).
+A notice line in the page: info, warning or error. FieldError is the red line under a field or a form. A short "done" message (added, saved, deleted, copied) is a Toast: a success notice fixed above the tab bar that leaves after 5 seconds and never moves the page (boards CategoriesDeleted, CategoryDetailYours). The header's sync pill and notice cards are on board HeaderNotices. A new version is an UpdateCard: one line with Update and a cross for later; orange, without the cross and in place of the sync pill, while this device cannot sync until it updates. Looks for a place of their own: bar (Notice look="bar", a short line under a control row with a bar in the tone colour), link (`notice--link`, the whole notice one link in a dashed frame: receipts waiting on Balances) and framed (`notice--framed`, a warning card whose items each have `notice__title`, `notice__text` and `notice__item-actions` with `notice__pill` and `notice__ok`: the conflict card, board ExpenseDetailConflict).
 
-Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast-region`, `.toast`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.sync-pill-wrap`.
+Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast-region`, `.toast`, `.field__error`, `.sync-pill`, `.sync-notices`, `.app-notices`, `.update-banner`, `.update-card`, `.sync-pill-wrap`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/notices.light.webp" width="300" alt="Notices and errors, light"></td><td><img src="parts/notices.dark.webp" width="300" alt="Notices and errors, dark"></td></tr></table>
@@ -914,6 +914,14 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 | --- | --- | --- |
 | `message` | `string \| null` |  |
 | `onDone` | `() => void` |  |
+
+### `UpdateCard`
+
+[components/UpdateBanner.tsx](../../apps/web/src/components/UpdateBanner.tsx). Not used by any screen yet.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `toSync` | `boolean` |  |
 
 ## Empty state
 
@@ -1502,7 +1510,11 @@ One message of a conversation: the comments on an expense. Someone else's sits o
 Canvas board: **ExpenseDetailComments** (page "Shared parts"). Classes: `.chat-bubble`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
-<tr><td><em>No picture yet: run pnpm design:parts</em></td><td><em>No picture yet: run pnpm design:parts</em></td></tr></table>
+<tr><td><img src="parts/chat-bubble.light.webp" width="300" alt="Chat bubble, light"></td><td><img src="parts/chat-bubble.dark.webp" width="300" alt="Chat bubble, dark"></td></tr></table>
+
+| Spacing | Measured in the app |
+| --- | --- |
+| Bubble | padding 10px 14px · border-radius 20px · max-width 78% |
 
 ### `ChatBubble`
 

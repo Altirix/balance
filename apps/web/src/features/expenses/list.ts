@@ -2,6 +2,7 @@ import { commentCounts } from './comments';
 import { type Day, groupByDay } from '../day-list';
 import { categoryVisual, type CategoryVisual } from '../../components/category-visual';
 import {
+  countsFrom,
   type ExpenseRecord,
   isOpenReceipt,
   type ProjectionState,
@@ -29,6 +30,8 @@ export interface ExpenseRow {
   id: string;
   title: string;
   date: string;
+  /** The date it counts from (core `countsFrom`): a refund waits for its expense. */
+  countsFrom: string;
   /** Signed minor units; negative is a refund. */
   amount: number;
   currency: string;
@@ -138,6 +141,7 @@ function toRow(
     id: record.id,
     title: data.title,
     date: data.expense_date,
+    countsFrom: countsFrom(state, record),
     amount: data.amount,
     currency: data.currency,
     baseAmount: data.base_amount,
@@ -270,9 +274,9 @@ export const isPayment = (entry: ListEntry): entry is PaymentRow => 'yourSide' i
 
 export const countPayments = (entries: readonly ListEntry[]) => entries.filter(isPayment).length;
 
-/** An expense dated after today: it is listed, and counts from its date (core `isUpcoming`). */
+/** An expense that is listed but does not count yet (core `isUpcoming`). */
 export const isUpcomingRow = (entry: ListEntry, today: string) =>
-  !isPayment(entry) && entry.date > today;
+  !isPayment(entry) && entry.countsFrom > today;
 
 /** Sum of the expenses' group-currency amounts: refunds count as negative, payments not at all. */
 export const sumOf = (entries: readonly ListEntry[]) =>
@@ -341,18 +345,24 @@ export function expenseList(state: ProjectionState, memberId: string, today: str
 export interface ListDay extends Day<ListEntry> {
   /** Every row of the day, so a day cut by "Show more" keeps its total. */
   all: ListEntry[];
-  /** The day's expense total over every row of the day. */
+  /** The day's expense total over every row of the day; on a past day, those that count yet. */
   total: number;
   /** A day of payments only shows no total. */
   hasExpense: boolean;
 }
 
 /** `shown`, the first rows of `all`, by day; each day's total counts every row of `all` that day. */
-export function groupDays(shown: readonly ListEntry[], all: readonly ListEntry[]): ListDay[] {
+export function groupDays(
+  shown: readonly ListEntry[],
+  all: readonly ListEntry[],
+  today: string,
+): ListDay[] {
   const whole = groupByDay(all, (r) => r.date);
   return groupByDay(shown, (r) => r.date).map((day, i) => {
     const rows = whole[i]?.rows ?? [];
-    return { ...day, all: rows, total: sumOf(rows), hasExpense: rows.some((r) => !isPayment(r)) };
+    const counted = day.date > today ? rows : rows.filter((r) => !isUpcomingRow(r, today));
+    const hasExpense = rows.some((r) => !isPayment(r));
+    return { ...day, all: rows, total: sumOf(counted), hasExpense };
   });
 }
 

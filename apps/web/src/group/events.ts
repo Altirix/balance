@@ -3,19 +3,19 @@ import {
   firstGroupEvents,
   type EventAuthor as AuthorAt,
   type ProjectionState,
+  localDate,
 } from '@balance/core';
 import { ClientEvent, isKnownTimeZone } from '@balance/schema';
-import { isoDateIn } from './format';
 
 const FALLBACK_TIME_ZONE = 'UTC';
 
 /** Calendar date `YYYY-MM-DD` of an instant in an IANA time zone (D28). */
 export function dateInZone(timeZone: string, at: Date = new Date()): string {
   try {
-    return isoDateIn(timeZone, at);
+    return localDate(timeZone, at);
   } catch {
     // An unknown zone makes Intl throw: a screen never fails on a date.
-    return isoDateIn(FALLBACK_TIME_ZONE, at);
+    return localDate(FALLBACK_TIME_ZONE, at);
   }
 }
 

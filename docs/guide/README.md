@@ -458,7 +458,7 @@ Balance keeps a full copy of the group on your phone. You can add and change exp
 
 Other phones see your changes within seconds of a sync.
 
-When a new version of the app is ready, it says "A new version is ready." Tap **"Update now"**.
+When a new version of the app is ready, it says "New version". Tap **"Update"**. If it says "Update to sync", this device gets no changes until you do.
 
 ## 14. Keep the group safe
 

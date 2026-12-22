@@ -1,4 +1,4 @@
-import { allocate } from '../../../src/money/allocate';
+import { allocate } from '../../src/money/allocate';
 
 /** Item split inputs, as plain data (the schema type fits). */
 interface ItemInputs {
@@ -28,7 +28,7 @@ function feesOf(inputs: ItemInputs): readonly { amount: number; split?: Rule | u
 
 /*
  * The item split with tax groups (04 Algorithms sections 3 and 3.11), written out plainly for the
- * reference fold. It does not call the item split code of `src`; only `allocate`.
+ * tests. It does not call the item split code of `src`; only `allocate`.
  */
 
 function sum(values: readonly number[]): bigint {
@@ -37,24 +37,6 @@ function sum(values: readonly number[]): bigint {
 
 function byId(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** The broken tax group rule of a receipt, or null when every rule holds. */
-export function taxRuleViolation(inputs: ItemInputs): string | null {
-  const groups = inputs.tax_groups ?? [];
-  const codes = groups.map((g) => g.code);
-  if (new Set(codes).size !== codes.length) return 'a tax code appears twice';
-  if (sum(groups.map((g) => g.amount)) > BigInt(inputs.tax)) return 'tax groups exceed the tax';
-  for (const line of inputs.items) {
-    if (line.tax_code !== undefined && !codes.includes(line.tax_code)) {
-      return `line code ${line.tax_code} names no group`;
-    }
-  }
-  for (const g of groups) {
-    const prices = inputs.items.filter((l) => l.tax_code === g.code).map((l) => l.price);
-    if (g.amount > 0 && sum(prices) <= 0n) return `group ${g.code} has tax but no value`;
-  }
-  return null;
 }
 
 /** Tax of each line from its group: the group amount shared by signed price. */

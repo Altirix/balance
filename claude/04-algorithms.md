@@ -394,7 +394,7 @@ sequenceDiagram
 | Rate confirmation | A tap moves the version, so a confirmation planned before it is stale and is planned again (D13). |
 | Limits | At most 400 rows in one event (`MAX_ITEM_ASSIGNMENTS_PER_EVENT`), each pair once. At most 200 lines (`MAX_RECEIPT_ITEMS`). |
 | Activity log | `assignmentSessions` groups taps of one author on one expense within 10 minutes into one entry. `diffItemAssignments(before, after)` lists, for each member, the lines added, removed, and reweighted. |
-| Reference fold | `test/projection/reference` has its own plain version of the rule. `fold-equivalence.test.ts` runs random programs with receipts and taps on both folds. |
+| Reference | `test/support/reference-receipt.ts` has its own plain version of the rule. Random programs take the shares of their receipts from it, and the fold checks them. |
 
 ### 3.9 Pure API for the screens
 
@@ -1390,7 +1390,7 @@ Each property runs in Vitest with fast-check. Generators use random members (1 t
 | P29 | Import | Zero sum | After import, balances sum to 0 per currency and in the base currency |
 | P30 | Item | Fairness | Each member part of discount, tax, service (in proportion), and tip differs from its exact proportion of `s(m)` by less than 1 minor unit |
 | P31 | Item | Receipt payload | A built receipt expense (open or counted, any rate) passes every invariant; shares and base shares sum exactly; an open receipt has shares equal to its payers |
-| P32 | Assign | Convergence | Concurrent `expense.items_assigned` events in any seq order give, for each line and member, the last row by seq; the real fold equals the reference fold; balances sum to 0 |
+| P32 | Assign | Convergence | Concurrent `expense.items_assigned` events in any seq order give, for each line and member, the last row by seq; every way into the fold gives the same state; balances sum to 0 |
 | P33 | Assign | Commute | Two seq orders that keep the order of rows on the same line and member give the same lines and shares |
 | P34 | Item | Service split | The service parts sum to the service. `equal`: parts of members with an item differ by at most 1 minor unit, and the others get 0. `member`: that member gets all of it. An absent rule gives exactly the shares of `proportional` and of the item split before the field existed. Core equals the plain reference for every rule |
 

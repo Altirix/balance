@@ -1,6 +1,6 @@
-import { FxError, parseRate } from '@balance/core';
+import { FxError, parseRate, utcDate } from '@balance/core';
 import { CURRENCIES, IsoDate, isKnownCurrency } from '@balance/schema';
-import { FX_BLEND_SOURCE, readResponseCapped, utcDate } from '@balance/api/store';
+import { FX_BLEND_SOURCE, readResponseCapped } from '@balance/api/store';
 import { parseJsonKeepingNumbers, plainDecimal } from './json-numbers';
 import { RateProviderError, type RateProvider, type RateSnapshot } from './provider';
 
@@ -16,7 +16,7 @@ const FRANKFURTER_NAME = 'frankfurter';
 export const DEFAULT_FRANKFURTER_URL = 'https://api.frankfurter.dev/v2';
 
 /** Base currency of every stored rate. */
-export const FRANKFURTER_BASE = 'EUR';
+const FRANKFURTER_BASE = 'EUR';
 
 /** Key of the default reference provider (European Central Bank). */
 export const DEFAULT_REFERENCE_PROVIDER = 'ECB';

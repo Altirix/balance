@@ -11,7 +11,7 @@ import {
 } from '../../src/index';
 import { fcParams } from '../support/fc-config';
 import { itemReceipt, partialItemReceipt, type ItemReceipt } from '../support/item-receipts';
-import { referenceReceipt } from '../projection/reference/item-split';
+import { referenceReceipt } from '../support/reference-receipt';
 import * as legacy from './legacy-item';
 import { codeOfFor } from '../support/errors';
 

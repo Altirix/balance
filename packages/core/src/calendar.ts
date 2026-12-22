@@ -135,3 +135,8 @@ export function localDate(timeZone: string, now: Date | number): string {
   const part = (type: string): number => Number(parts.find((p) => p.type === type)?.value);
   return formatCalendarDate({ year: part('year'), month: part('month'), day: part('day') });
 }
+
+/** Calendar date in UTC of an instant: rate providers' dates have no time zone. */
+export function utcDate(now: Date | number): string {
+  return new Date(now).toISOString().slice(0, 10);
+}

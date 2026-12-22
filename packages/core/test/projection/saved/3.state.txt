@@ -1,0 +1,34 @@
+groupId: "00000001-0000-7000-8000-000000000001"
+lastSeq: 21
+group:
+  id "00000001-0000-7000-8000-000000000001"
+  version 1
+  lastSeq 1
+  lastEventId "00000004-0000-7000-8000-000000000001"
+  conflict false
+  batchId null
+  data {"base_currency":"EUR","name":"Generated group","time_zone":"Europe/Berlin"}
+members:
+  00000002-0000-7000-8000-00000000227a {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"M8826","payment_handles":[],"periods":[{"join_date":"2020-02-26","leave_date":"2020-04-08"}]},"id":"00000002-0000-7000-8000-00000000227a","lastEventId":"00000004-0000-7000-8000-00000000000f","lastSeq":15,"version":3}
+  00000002-0000-7000-8000-00000000142a {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"M5162","payment_handles":[],"periods":[{"join_date":"2020-01-04","leave_date":"2020-03-01"}]},"id":"00000002-0000-7000-8000-00000000142a","lastEventId":"00000004-0000-7000-8000-000000000003","lastSeq":3,"version":1}
+  00000002-0000-7000-8000-00000007a121 {"archiveReason":"manual","archived":true,"batchId":null,"conflict":false,"data":{"name":"Late member","payment_handles":[],"periods":[{"join_date":"2020-01-03","leave_date":"2020-01-25"}]},"id":"00000002-0000-7000-8000-00000007a121","lastEventId":"00000004-0000-7000-8000-00000000000d","lastSeq":13,"version":2}
+expenses:
+  00000003-0000-7000-8000-00000007a122 {"batchId":null,"conflict":true,"data":{"amount":3415038428,"base_amount":3415038428,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"EUR","expense_date":"2020-05-10","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":189724357,"base_amount":189724357,"member_id":"00000002-0000-7000-8000-00000007a121"},{"amount":1517794857,"base_amount":1517794857,"member_id":"00000002-0000-7000-8000-00000000142a"},{"amount":1707519214,"base_amount":1707519214,"member_id":"00000002-0000-7000-8000-00000000227a"}],"preset_id":null,"rate":"1","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":1707519214,"base_amount":1707519214,"member_id":"00000002-0000-7000-8000-00000000227a"},{"amount":1707519214,"base_amount":1707519214,"member_id":"00000002-0000-7000-8000-00000007a121"}],"split":{"inputs":{"participants":[{"member_id":"00000002-0000-7000-8000-00000007a121"},{"member_id":"00000002-0000-7000-8000-00000000227a"}]},"method":"equal"},"title":"Expense"},"deleted":true,"id":"00000003-0000-7000-8000-00000007a122","lastEventId":"00000004-0000-7000-8000-000000000015","lastSeq":21,"version":11}
+  00000003-0000-7000-8000-00000007a126 {"batchId":null,"conflict":true,"data":{"amount":3303828,"base_amount":6607656,"category_id":"00000003-0000-7000-8000-00000000270f","currency":"USD","expense_date":"2020-01-14","items":[],"note":null,"occurrence_date":null,"payers":[{"amount":3303828,"base_amount":6607656,"member_id":"00000002-0000-7000-8000-00000000142a"}],"preset_id":null,"rate":"2","rate_source":"manual","recurring_bill_id":null,"shares":[{"amount":1651914,"base_amount":3303828,"member_id":"00000002-0000-7000-8000-00000000142a"},{"amount":1651914,"base_amount":3303828,"member_id":"00000002-0000-7000-8000-00000007a121"}],"split":{"inputs":{"participants":[{"amount":1651914,"member_id":"00000002-0000-7000-8000-00000007a121"},{"amount":1651914,"member_id":"00000002-0000-7000-8000-00000000142a"}]},"method":"exact"},"title":"Expense"},"deleted":true,"id":"00000003-0000-7000-8000-00000007a126","lastEventId":"00000004-0000-7000-8000-000000000014","lastSeq":20,"version":3}
+settlements:
+presets:
+recurring:
+categories:
+attachments:
+batches:
+budgets:
+comments:
+history: "left out: its records are the states after each event"
+stagedBatches:
+conflicts:
+  0 {"entityId":"00000003-0000-7000-8000-00000007a122","entityType":"expense","eventId":"00000004-0000-7000-8000-000000000011","seq":17,"version":9}
+  1 {"entityId":"00000003-0000-7000-8000-00000007a126","entityType":"expense","eventId":"00000004-0000-7000-8000-000000000014","seq":20,"version":3}
+  2 {"entityId":"00000003-0000-7000-8000-00000007a122","entityType":"expense","eventId":"00000004-0000-7000-8000-000000000015","seq":21,"version":11}
+pendingEventIds:
+occurrences:
+refunds:

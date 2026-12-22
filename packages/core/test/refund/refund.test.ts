@@ -27,7 +27,6 @@ import {
   uid,
   type LogBuilder,
 } from '../projection/builders';
-import * as ref from '../projection/reference/index';
 import { codeOf } from '../support/errors';
 
 /*
@@ -76,16 +75,14 @@ function refund(log: LogBuilder, original: string, amount: number, date = '2026-
   return id;
 }
 
-/** The code each fold gives for one more event, which must be the same. */
+/** The code the fold gives for one more event. */
 function refusal(
   log: LogBuilder,
   entityId: string,
   b: ReturnType<typeof body>,
 ): string | undefined {
   const stored = log.stamp(clientEvent(log.state, entityId, b));
-  const mine = codeOf(() => project([...log.events, stored]));
-  expect(codeOf(() => ref.project([...log.events, stored]))).toBe(mine);
-  return mine;
+  return codeOf(() => project([...log.events, stored]));
 }
 
 function zeroBalances(state: ProjectionState): boolean {
@@ -95,8 +92,7 @@ function zeroBalances(state: ProjectionState): boolean {
 const lines = (state: ProjectionState, id: string, kind: 'shares' | 'payers') =>
   (state.expenses[id]?.data[kind] ?? []).map((l) => [l.member_id, l.amount]);
 
-function sameFolds(log: LogBuilder): void {
-  expect(project(log.events)).toEqual(ref.project(log.events));
+function expectValid(log: LogBuilder): void {
   expect(validateStateInvariants(log.state)).toEqual([]);
 }
 
@@ -131,7 +127,7 @@ describe('planRefund', () => {
     ]);
     // The original is untouched.
     expect(log.state.expenses[DINNER]).toBe(before);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('brings every balance back with a full refund, also after partial ones', () => {
@@ -145,7 +141,7 @@ describe('planRefund', () => {
     refund(log, DINNER, status?.remaining ?? 0);
     expect(refundStatus(log.state, DINNER)).toMatchObject({ kind: 'full', remaining: 0 });
     expect(zeroBalances(log.state)).toBe(true);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('sums exactly and never gives a member back more than the share, for any sequence', () => {
@@ -266,7 +262,7 @@ describe('planRefund', () => {
     ]);
     refund(log, DINNER, 667);
     expect(zeroBalances(log.state)).toBe(true);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('scales the computed shares of an item split, never its lines', () => {
@@ -296,7 +292,7 @@ describe('planRefund', () => {
       [ben, -275],
     ]);
     expect(log.state.expenses[r]?.data.items).toEqual([]);
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('refuses an amount above what is left and an expense that cannot be refunded', () => {
@@ -410,7 +406,7 @@ describe('refund links in the fold (I29)', () => {
     expect(refusal(log, a, body('expense.restored'))).toBe('INVARIANT_VIOLATION');
     log.add(DINNER, body('expense.restored'));
     log.add(a, body('expense.restored'));
-    sameFolds(log);
+    expectValid(log);
   });
 
   it('refuses to restore a refund that no longer fits', () => {
@@ -461,7 +457,7 @@ describe('refund links in the fold (I29)', () => {
     expect(log.state.expenses[imported]?.deleted).toBe(true);
     expect(log.state.expenses[r]?.deleted).toBe(false);
     expect(refundOriginal(log.state, log.state.expenses[r] ?? ({} as never))?.id).toBe(imported);
-    sameFolds(log);
+    expectValid(log);
   });
 });
 

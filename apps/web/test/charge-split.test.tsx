@@ -3,11 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemberId, newId, type ServiceSplit } from '@balance/schema';
 import { describe, expect, it } from 'vitest';
 import {
-  amountAtRate,
   evaluateSplit,
   newItemLine,
   newSplitDraft,
-  rateOf,
   type SplitDraft,
 } from '../src/features/expenses/split';
 import { en } from '../src/i18n/en';
@@ -86,14 +84,6 @@ describe('tip and discount rules in the item split draft', () => {
     const { split } = evaluate(order(ana, ben, { tip: { mode: 'proportional' } }), ids);
     expect(split?.method).toBe('item');
     expect(split?.inputs).not.toHaveProperty('tip_split');
-  });
-});
-
-describe('the rate of a tax already in the prices', () => {
-  it('is on the part without the tax, both ways', () => {
-    expect(rateOf(1200, 200, true)).toBe('20');
-    expect(amountAtRate(1200, '20', true)).toBe(200);
-    expect(rateOf(1000, 200)).toBe('20');
   });
 });
 
