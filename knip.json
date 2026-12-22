@@ -2,11 +2,13 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
+      "entry": ["knip.shipped.config.ts"],
       "ignoreDependencies": ["@swc/core"]
     },
     "apps/web": {
       "entry": [
-        "ocr-assets.ts",
+        "ocr-assets.ts!",
+        "pwa.config.ts!",
         "public/push-sw.js",
         "src/features/scan/pdf/eval-entry.ts",
         "tools/category-icons.mjs",

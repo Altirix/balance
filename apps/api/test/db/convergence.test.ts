@@ -12,12 +12,8 @@ import {
   type ProjectionState,
 } from '@balance/core';
 import { ClientEvent, MAX_PULL_LIMIT, newId, type StoredEvent } from '@balance/schema';
-import {
-  appendEvents,
-  readEvents,
-  rowToStoredEvent,
-  SERVER_CALLER,
-} from '../../src/db/event-store';
+import { appendEvents, readEvents, SERVER_CALLER } from '../../src/db/event-store';
+import { rowToStoredEvent } from '../../src/db/stored-event';
 import { createFoldingStateLoader, type GroupStateLoader } from '../../src/sync/state-loader';
 import { CREATOR, expenseEvent, memberAdded, openTestDb, seedGroup, type TestDb } from './helpers';
 

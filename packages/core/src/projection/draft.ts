@@ -282,7 +282,10 @@ export class Draft implements IndexedState {
     if (tally === undefined) {
       tally = tallyRefunds(liveRefunds(this, originalId));
       this.refundTallies.set(originalId, tally);
-      this.dropTallyOnUndo(originalId);
+      // Counted after a write of this event, it holds what an undo takes out.
+      if ((this.journal?.length ?? 0) > 0) {
+        this.journal?.push(() => this.refundTallies.delete(originalId));
+      }
     }
     return tally;
   }
@@ -313,15 +316,18 @@ export class Draft implements IndexedState {
     const link = next.data.refund_of;
     const tally = link === undefined ? undefined : this.refundTallies.get(link);
     if (link === undefined || tally === undefined) return;
-    this.dropTallyOnUndo(link);
     const prev = ownEntry(this.expenses, next.id);
     if (prev !== undefined && prev.data.refund_of !== link) {
       // A link never changes (I29); if one ever did, count again from the state.
       this.refundTallies.delete(link);
       return;
     }
-    if (prev !== undefined && !prev.deleted) countRefund(tally, prev, -1);
-    if (!next.deleted) countRefund(tally, next, 1);
+    const move = (from: ExpenseRecord | undefined, to: ExpenseRecord | undefined) => {
+      if (from !== undefined && !from.deleted) countRefund(tally, from, -1);
+      if (to !== undefined && !to.deleted) countRefund(tally, to, 1);
+    };
+    move(prev, next);
+    this.journal?.push(() => move(next, prev));
   }
 
   private categoryCounts(): CategoryIndex {
@@ -341,10 +347,6 @@ export class Draft implements IndexedState {
     if (ownEntry(this.budgets, next.id) !== undefined) return;
     this.budgetIndex?.add(next);
     this.journal?.push(() => this.budgetIndex?.remove(next));
-  }
-
-  private dropTallyOnUndo(originalId: string): void {
-    this.journal?.push(() => this.refundTallies.delete(originalId));
   }
 
   private replace<K extends StateKey>(key: K, value: ProjectionState[K]): void {

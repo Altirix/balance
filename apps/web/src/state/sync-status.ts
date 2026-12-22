@@ -39,6 +39,7 @@ function deriveStatus(i: SyncInputs): SyncStatus {
   return { kind: 'synced' };
 }
 
+/** @internal For tests. The app follows it with `useSyncStatus`. */
 export function getSyncStatus(): SyncStatus {
   return deriveStatus(syncInputs.get());
 }
@@ -79,7 +80,7 @@ export function watchOnline(target: Window = window): () => void {
   };
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function resetSyncStatus(): void {
   syncInputs.set(initialInputs());
 }

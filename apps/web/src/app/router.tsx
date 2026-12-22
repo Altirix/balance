@@ -271,7 +271,8 @@ function decodePart(value: string): string | null {
 
 /**
  * The params of `pattern` in `pathname`, or null when it does not match. A param that cannot be
- * decoded does not match, so a broken address shows Not found rather than a crash.
+ * decoded does not match, so a broken address shows Not found rather than a crash. Nor does a name
+ * that every object has, such as `__proto__`: a screen would find it in any record it looks in.
  */
 export function matchPath(
   pattern: string,
@@ -286,7 +287,7 @@ export function matchPath(
     const value = have[i] ?? '';
     if (part.startsWith(':')) {
       const decoded = decodePart(value);
-      if (decoded === null) return null;
+      if (decoded === null || decoded in {}) return null;
       params[part.slice(1)] = decoded;
     } else if (part.toLowerCase() !== value.toLowerCase()) return null;
   }
@@ -398,7 +399,7 @@ export function RouterProvider({ router }: { router: Router }) {
   return <RouterContext.Provider value={value}>{tree}</RouterContext.Provider>;
 }
 
-/** A router with no route table, for rendering one component in a test. */
+/** @internal A router with no route table, for one component in a test or a parts picture. */
 export function MemoryRouter({
   initialEntries,
   children,

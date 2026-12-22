@@ -24,7 +24,7 @@
     "lint:prune": "eslint . --prune-suppressions",
     "test:coverage": "vitest run --coverage",
     "test:timings": "vitest run --reporter=json --outputFile=.vitest/timings.json && pnpm --filter @balance/tools-ci exec tsx src/unit-shards.ts \"$PWD/.vitest/timings.json\"",
-    "knip": "knip",
+    "knip": "knip && knip --config knip.shipped.config.ts --production --include exports,types",
     "duplication": "jscpd",
     "depcruise": "depcruise apps/*/src packages/*/src tools/*/src --output-type err --ignore-known tools/ci/depcruise-known-violations.json",
     "depcruise:baseline": "depcruise apps/*/src packages/*/src tools/*/src --baseline tools/ci/depcruise-known-violations.json --baseline-mode shrink-only && prettier --write --log-level warn tools/ci/depcruise-known-violations.json",

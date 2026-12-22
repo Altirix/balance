@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   parseSearch,
   queryContextOf,
-  queryDocOf,
   queryMatcher,
   suggestFilter,
   type QueryContext,
   type QueryDoc,
 } from '../src/features/expenses/query';
+import { queryDocOf } from '../src/features/expenses/query/doc';
 import { inRange, parseAmount, parseDateValue } from '../src/features/expenses/query/values';
 import type { ExpenseRow } from '../src/features/expenses/list';
 

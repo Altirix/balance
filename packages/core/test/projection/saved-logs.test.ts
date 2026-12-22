@@ -1,9 +1,9 @@
-import { DEFAULT_CATEGORIES, StoredEvent } from '@balance/schema';
-import { readFileSync } from 'node:fs';
+import { DEFAULT_CATEGORIES, type StoredEvent } from '@balance/schema';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { project, ProjectionError } from '../../src/index';
 import { codeOfFor } from '../support/errors';
+import { SAVED_LOGS } from './saved-logs';
 
 /*
  * Logs that groups may hold on a server today, with the state each must fold to and what the fold
@@ -12,10 +12,6 @@ import { codeOfFor } from '../support/errors';
  * the diff. The results were first checked against a second, separately written fold.
  */
 const SAVED = resolve(import.meta.dirname, 'saved');
-const LOGS = (JSON.parse(readFileSync(`${SAVED}/logs.json`, 'utf8')) as unknown[][]).map((log) =>
-  log.map((e) => StoredEvent.parse(e)),
-);
-
 const codeOf = codeOfFor(ProjectionError);
 
 /** Each way to damage event `i` of a log; null when the log has nothing to damage that way. */
@@ -69,7 +65,7 @@ function lines(value: object): string {
 }
 
 describe('a saved log', () => {
-  it.each(LOGS.map((log, n) => ({ log, name: String(n + 1) })))(
+  it.each(SAVED_LOGS.map((log, n) => ({ log, name: String(n + 1) })))(
     'folds to its saved state: log $name',
     async ({ log, name }) => {
       await expect(
@@ -81,7 +77,7 @@ describe('a saved log', () => {
     },
   );
 
-  it.each(LOGS.map((log, n) => ({ log, name: String(n + 1) })))(
+  it.each(SAVED_LOGS.map((log, n) => ({ log, name: String(n + 1) })))(
     'is refused for the saved reason when damaged: log $name',
     async ({ log, name }) => {
       await expect(lines(verdicts(log))).toMatchFileSnapshot(`${SAVED}/${name}.damaged.txt`);

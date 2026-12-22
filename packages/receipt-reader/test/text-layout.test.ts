@@ -10,7 +10,7 @@ import {
 } from '../src/index';
 import { parseReceiptText } from './parse-text';
 import { checkReceiptLayout } from '../src/text/checks';
-import { readPriceWord } from '../src/text/layout';
+import { readPriceWord } from '../src/text/layout-row';
 import { seamSimilarity } from '../src/text/merge';
 import { receiptText, syntheticPages, TRUTH } from './fixtures/uk-warehouse-pages';
 

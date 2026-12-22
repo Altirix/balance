@@ -477,7 +477,7 @@ export function prepareBatchRollback(
   };
 }
 
-/** The events of a batch undo by `author`: `batch.rolled_back`, then the restore's rollbacks. */
+/** @internal For tests: the events of a batch undo by `author`: `batch.rolled_back`, then the restore's rollbacks. */
 export function batchRollbackEvents(
   author: EventAuthor,
   prepared: PreparedBatchRollback,

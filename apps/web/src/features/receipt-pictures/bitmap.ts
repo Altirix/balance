@@ -42,7 +42,7 @@ export function pictureBitmap(image: Blob): Promise<ImageBitmap | null> {
   return decoded.get(image)?.job ?? decode(image);
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function heldPictureCount(): number {
   return decoded.size;
 }

@@ -614,6 +614,12 @@ Each of these came from a bug that every other check let through. They look at t
 | Someone to split with | `apps/web/test/split-offers.test.ts` | An expense on some date offers nobody. |
 | Server tables | `apps/api/test/db/tables.test.ts` | A table has no limit on its growth, or keeps rows of a deleted group. |
 | Older apps | `tools/ci/test/wire-contract.test.ts` | Apps on the last release cannot read what this one writes, and the release notes do not say "Update every device". |
+| Growth of work | `packages/core/test/projection/growth.test.ts` for every event type, `apps/web/test/growth.test.ts` for what screens and files are worked out from | Four times the history takes far more than four times the work, as when each row reads the whole group. It counts steps, not time, so a slow machine does not matter. |
+| Addresses | `apps/web/test/addresses.test.tsx` | A route crashes or shows nothing when the IDs or the search of its address are hostile, such as `__proto__`. |
+| IDs in a backup | `apps/web/test/backup-ids.test.ts` | An event field that holds an ID keeps the old group's ID in a restored backup. |
+| Request budgets | `apps/api/test/routes/budgets.test.ts` | A route has no request budget. |
+| Queries of one group | `tools/ci/test/group-queries.test.ts` | A server query on a group's rows does not name the group, and is not in the list of those that look across groups. |
+| Code that only tests use | `knip.shipped.config.ts`, in `pnpm knip` | No shipped file uses an export. Mark one that a test must reach with `@internal`. The public functions of a package are not looked at. |
 | New tests | `tools/ci/src/burn-in.ts` | A new or changed unit test is flaky. |
 
 After a release that older apps cannot read, record what it reads, so the next notes start clean:

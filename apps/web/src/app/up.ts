@@ -65,7 +65,7 @@ export function previousPath(): string | null {
   return cursor > 0 ? (trail[cursor - 1]?.path ?? null) : null;
 }
 
-/** For tests. */
+/** @internal For tests. */
 export function resetTrail(): void {
   trail = [];
   cursor = -1;
