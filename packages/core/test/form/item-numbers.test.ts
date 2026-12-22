@@ -1,21 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type ItemLineDraft,
-  itemNumbers,
-  withDiscount,
-  withEach,
-  withQuantity,
-  withTotal,
-} from '../src/features/expenses/split';
+import { itemNumbers, withDiscount, withEach, withQuantity, withTotal } from '../../src/index';
 
-const line = (patch: Partial<ItemLineDraft> = {}): ItemLineDraft => ({
-  id: 'i1',
-  name: 'Croissant',
-  price: '8.25',
-  assignees: [],
-  quantity: 3,
-  ...patch,
-});
+type Line = Parameters<typeof itemNumbers>[0];
+
+const line = (patch: Partial<Line> = {}): Line => ({ price: '8.25', quantity: 3, ...patch });
 
 describe('the numbers of a receipt item', () => {
   it('reads quantity, each, total and discount from the line', () => {

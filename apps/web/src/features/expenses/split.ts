@@ -1,5 +1,7 @@
 import {
   allocate,
+  amountAtRate,
+  cleanRate,
   chargeSplitInput,
   computeShares,
   gapBalance,
@@ -13,7 +15,8 @@ import {
   negate,
   optionalMinor,
   parseAmountText,
-  readDecimal,
+  parseScaled,
+  rateOf,
   type PresetRecord,
   type ProjectionState,
   receiptFees,
@@ -23,12 +26,7 @@ import {
   type SplitErrorCode,
   sumMinor,
 } from '@balance/core';
-import {
-  amountToInputText,
-  cleanAmountText,
-  formatAmount,
-  formatScaled,
-} from '../../components/money';
+import { amountToInputText, formatAmount, formatScaled } from '../../components/money';
 import {
   ItemId,
   type ItemTaxGroup,
@@ -49,13 +47,6 @@ import { inactiveOnDate, type MemberOption } from './data';
 import { sharesText, totalShares } from '../../components/form/split-card-model';
 import { t } from '../../i18n';
 import { formatShortDate } from '../../group/format';
-
-/** "12.5" with 2 decimals gives 1250, without floats; null when not valid or above `max`. */
-export function parseScaled(raw: string, decimals: number, max: number): number | null {
-  const text = cleanAmountText(raw);
-  const read = readDecimal(text, decimals, { loose: true });
-  return read.ok && !text.startsWith('-') && read.value <= max ? read.value : null;
-}
 
 /** One receipt line in the item editor; text fields hold what the person typed. */
 export interface ItemLineDraft {
@@ -826,95 +817,6 @@ export function presetOnLine(
 }
 
 /*
- * The numbers of one receipt item in the item sheet (board ScanItemsSheet): quantity, the price
- * of one, the line total and its discount. The draft keeps the line total after the discount
- * (`price`) and the discount itself (`coupon`), as the schema does: the list price is
- * `price + coupon`. Each change here returns the fields to patch, so the line stays one record.
- */
-
-export interface ItemNumbers {
-  quantity: number;
-  /** Price of one before the discount, or null while the total does not read. */
-  each: number | null;
-  /** Line total after the discount, or null while it does not read. */
-  total: number | null;
-  discount: number;
-}
-
-type NumbersPatch = Pick<ItemLineDraft, 'price'> &
-  Partial<Pick<ItemLineDraft, 'quantity' | 'coupon'>>;
-
-export const MAX_QUANTITY = 999;
-
-export function itemNumbers(line: ItemLineDraft, currency: string): ItemNumbers {
-  const quantity = line.quantity ?? 1;
-  const discount = line.coupon ?? 0;
-  const read = parseAmountText(line.price, currency, { allowZero: true, allowNegative: true });
-  const total = read.ok ? read.amount : null;
-  const each = total === null ? null : Math.round((total + discount) / quantity);
-  return { quantity, each, total, discount };
-}
-
-/** A minus line (a voucher) keeps its sign. */
-function priceText(amount: number, currency: string): string {
-  return `${amount < 0 ? '-' : ''}${amountToInputText(amount, currency)}`;
-}
-
-function priceOf(each: number, quantity: number, discount: number, currency: string): string {
-  return priceText(each * quantity - discount, currency);
-}
-
-/** A new quantity keeps the price of one: the total follows. */
-export function withQuantity(
-  line: ItemLineDraft,
-  quantity: number,
-  currency: string,
-): NumbersPatch {
-  const n = itemNumbers(line, currency);
-  const q = Math.min(MAX_QUANTITY, Math.max(1, Math.round(quantity)));
-  const patch = { quantity: q === 1 ? undefined : q };
-  if (n.each === null) return { price: line.price, ...patch };
-  return { price: priceOf(n.each, q, n.discount, currency), ...patch };
-}
-
-/** A new price of one: the total follows. Null when the text is not an amount. */
-export function withEach(line: ItemLineDraft, text: string, currency: string): NumbersPatch | null {
-  const read = parseAmountText(text, currency, { allowZero: true });
-  if (!read.ok) return null;
-  const n = itemNumbers(line, currency);
-  return { price: priceOf(read.amount, n.quantity, n.discount, currency) };
-}
-
-/** A new line total, after the discount. Null when the text is not an amount. */
-export function withTotal(
-  line: ItemLineDraft,
-  text: string,
-  currency: string,
-): NumbersPatch | null {
-  const read = parseAmountText(text, currency, { allowZero: true, allowNegative: true });
-  if (!read.ok) return null;
-  return { price: priceText(read.amount, currency) };
-}
-
-/** A new discount keeps the list price: the total follows. Empty text is no discount. */
-export function withDiscount(
-  line: ItemLineDraft,
-  text: string,
-  currency: string,
-): NumbersPatch | null {
-  const read = parseAmountText(text, currency, { allowZero: true, emptyIsZero: true });
-  if (!read.ok) return null;
-  const n = itemNumbers(line, currency);
-  if (n.total === null) return null;
-  const list = n.total + n.discount;
-  if (read.amount > list) return null;
-  return {
-    price: amountToInputText(list - read.amount, currency),
-    coupon: read.amount === 0 ? undefined : read.amount,
-  };
-}
-
-/*
  * The rules of Assign items (boards ScanManual, ScanManualExtras, ScanManualTax): which row is
  * open, what closing one drops, a tap that gives an item to a person, and the tax, fee, discount
  * and tip rows under the items.
@@ -932,10 +834,6 @@ export interface TaxLine {
   /** As stored on a group ("23", "5.5"); null when not typed or on the all-items line. */
   rate: string | null;
 }
-
-/** Percent with 4 decimals, as `TaxRatePercent` allows. */
-const RATE_DECIMALS = 4;
-const RATE_MAX = 100 * 10 ** RATE_DECIMALS;
 
 const minorOf = (text: string, currency: string) => optionalMinor(text, currency) ?? 0;
 const groupsOf = (items: ItemsDraft): ItemTaxGroup[] => items.taxGroups ?? [];
@@ -969,33 +867,6 @@ export function taxBase(items: ItemsDraft, code: string | null, currency: string
 /** The value of the items: what a percent of a fee, tip or discount is taken of. */
 export function itemsValue(items: ItemsDraft, currency: string): number {
   return items.lines.reduce((sum, l) => sum + Math.max(0, minorOf(l.price, currency)), 0);
-}
-
-/**
- * "23" on 690 gives 159. With `included` the base already holds the tax: "20" on 1200 gives 200.
- * Null when the rate is not valid.
- */
-export function amountAtRate(base: number, rate: string, included = false): number | null {
-  const scaled = parseScaled(rate, RATE_DECIMALS, RATE_MAX);
-  if (scaled === null) return null;
-  const whole = 100 * 10 ** RATE_DECIMALS;
-  return Math.round((base * scaled) / (included ? whole + scaled : whole));
-}
-
-/** The rate an amount is of a base, to at most 2 decimals ("23", "5.5"); null on no base. */
-export function rateOf(base: number, amount: number, included = false): string | null {
-  // With the tax in the prices, the rate is on the part without it: 200 in 1200 is 20%.
-  const net = included ? base - amount : base;
-  if (net <= 0 || amount < 0) return null;
-  const hundredths = Math.round((amount * 10000) / net);
-  if (hundredths > 10000) return null;
-  return (hundredths / 100).toString();
-}
-
-/** A typed rate as stored ("23", "5.5"), or null when it is not a valid rate. */
-export function cleanRate(text: string): string | null {
-  const scaled = parseScaled(text, RATE_DECIMALS, RATE_MAX);
-  return scaled === null ? null : (scaled / 10 ** RATE_DECIMALS).toString();
 }
 
 /** Writes the tax lines back: the groups, and `tax` as the sum of every line. */

@@ -3,14 +3,11 @@ import { MAX_RECEIPT_FEES } from '@balance/schema';
 import {
   addFee,
   addTaxGroup,
-  amountAtRate,
   canAddFee,
-  cleanRate,
   dropEmptyGroups,
   extraAmount,
   feeAmounts,
   type ItemsDraft,
-  rateOf,
   removeFee,
   removeTaxLine,
   setFee,
@@ -45,7 +42,7 @@ describe('tax lines of Assign items', () => {
     expect(taxLines(receipt(), EUR)).toEqual([]);
   });
 
-  it('works out the amount of a rate on the ticked items', () => {
+  it('starts on every item, and counts the ticked ones', () => {
     const some = toSomeItems(receipt('2.60'), EUR);
     expect(some.code).toBe('T1');
     // It starts on every item, never on none; untick all but b.
@@ -55,9 +52,6 @@ describe('tax lines of Assign items', () => {
       .reduce((items, l) => tickItem(items, some.code, l.id, false), some.items);
     expect(taxBase(ticked, 'T1', EUR)).toBe(690);
     expect(taxBase(ticked, null, EUR)).toBe(3090);
-    expect(amountAtRate(690, '23')).toBe(159);
-    expect(amountAtRate(690, 'x')).toBeNull();
-    expect(amountAtRate(690, '101')).toBeNull();
   });
 
   it('keeps the total tax as the sum of every line', () => {
@@ -97,21 +91,16 @@ describe('tax lines of Assign items', () => {
     const dropped = dropEmptyGroups(empty, EUR);
     expect(dropped.taxGroups).toEqual([]);
     expect(dropped.lines.every((l) => l.taxCode === undefined)).toBe(true);
-    expect(cleanRate('23,5')).toBe('23.5');
-    expect(cleanRate('200')).toBeNull();
     expect(removeTaxLine(receipt('2.60'), null, EUR).tax).toBe('');
   });
 });
 
 describe('more tax lines and the rate', () => {
-  it('adds an empty tax line for some items and works out a rate from an amount', () => {
+  it('adds an empty tax line for some items', () => {
     const added = addTaxGroup(receipt('2.60'));
     expect(added.code).toBe('T1');
     expect(added.items.taxGroups).toEqual([{ code: 'T1', amount: 0 }]);
     expect(untypedTax(added.items, EUR)).toBe(260);
-    expect(rateOf(690, 159)).toBe('23.04');
-    expect(rateOf(1000, 55)).toBe('5.5');
-    expect(rateOf(0, 55)).toBeNull();
     expect(extraAmount({ ...receipt(), tip: '6' }, 'tip', EUR)).toBe(600);
     expect(extraAmount(receipt(), 'discount', EUR)).toBe(0);
   });

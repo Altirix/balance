@@ -1,4 +1,12 @@
-import { parseAmountText } from '@balance/core';
+import {
+  itemNumbers,
+  MAX_QUANTITY,
+  withDiscount,
+  withEach,
+  withQuantity,
+  withTotal,
+  parseAmountText,
+} from '@balance/core';
 import { type ItemTaxGroup, stripForbiddenChars } from '@balance/schema';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -7,16 +15,7 @@ import { Card, Rows, Row, SelectRow } from '../../components/Card';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount } from '../../components/money';
-import {
-  type ItemLineDraft,
-  itemLineProblems,
-  itemNumbers,
-  MAX_QUANTITY,
-  withDiscount,
-  withEach,
-  withQuantity,
-  withTotal,
-} from '../../features/expenses/split';
+import { type ItemLineDraft, itemLineProblems } from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';

@@ -1,4 +1,4 @@
-import { type AmountError, parseAmountText } from '@balance/core';
+import { itemNumbers, type AmountError, parseAmountText } from '@balance/core';
 import { AddRow, Card } from '../../components/Card';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
@@ -14,7 +14,6 @@ import {
   type ExtraKind,
   type ItemLineDraft,
   itemLineProblems,
-  itemNumbers,
   itemsAtLimit,
   type ItemsDraft,
   itemsGap,

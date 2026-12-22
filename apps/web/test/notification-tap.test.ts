@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { watchNotificationTaps } from '../src/features/push';
 
 const PATH = '/open/g1?to=%2Fexpenses%2Fe1';
-const SCRIPT = readFileSync(new URL('../public/push-sw.js', import.meta.url), 'utf8');
+const SCRIPT = readFileSync(resolve(__dirname, '../public/push-sw.js'), 'utf8');
 
 afterEach(() => vi.unstubAllGlobals());
 
