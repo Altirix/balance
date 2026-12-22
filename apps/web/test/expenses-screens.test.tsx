@@ -813,6 +813,22 @@ describe('expense detail', () => {
     expect(await outboxEvents()).toHaveLength(1);
   });
 
+  it('shows your share under the amount', async () => {
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save();
+    const created = await seedExpense(g);
+    renderAt(`/expenses/${created.entity_id}`);
+    const label = await screen.findByText(e.detail.yourShare, { exact: false });
+    expect(label).toHaveTextContent(`${e.detail.yourShare} £ 16.00`);
+  });
+
+  it('leaves your share out when you are not in the split', async () => {
+    const g = await world().member('Dan', { joined: '2025-10-15' }).save({ me: 'Dan' });
+    const created = await seedExpense(g);
+    renderAt(`/expenses/${created.entity_id}`);
+    expect(await findHeroAmount('£ 48.00')).toBeVisible();
+    expect(screen.queryByText(e.detail.yourShare, { exact: false })).not.toBeInTheDocument();
+  });
+
   it('a deleted or unknown expense shows a not-found message', async () => {
     await world().member('Dan', { joined: '2025-10-15' }).save();
     renderAt('/expenses/00000000-0000-7000-8000-0000000000ff');

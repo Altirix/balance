@@ -145,7 +145,7 @@
           "name": "Your transfers"
         },
         {
-          "text": "/^You pay · \\d+ transfers?$/"
+          "text": "You pay"
         },
         {
           "role": "navigation",

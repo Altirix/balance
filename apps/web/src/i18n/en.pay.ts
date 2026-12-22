@@ -14,9 +14,6 @@ const providers = {
 const screen = {
   title: 'Pay',
   noTransfer: 'There is nothing to pay between these members.',
-  suggested: (amount: string) => `Suggested transfer: ${amount}`,
-  amountLabel: 'Amount to send',
-  amountHint: 'Edit the amount to pay part of it.',
   waysTitle: (name: string) => `Pay ${name} with`,
   otherWays: 'Other ways',
   noHandles: (name: string) =>

@@ -31,14 +31,12 @@ import { formatShortDate } from '../../group/format';
 import { loadLazyCopy, t } from '../../i18n';
 import { createStore, useOwned } from '../../state/store';
 import { PaymentDetail } from './Payments';
-import { myTransfer, settlePath } from './shared';
+import { myTransfer, settlePath, transferPath } from './shared';
 import '../../styles/balances.css';
 
 const s = t.balances;
 /** Groups of this many members or fewer show every balance row; bigger ones show this many. */
 const SHOWN_ROWS = 5;
-/** Transfers between others on the card before "and N more" (board BalancesSquare). */
-const OTHERS_SHOWN = 2;
 
 // The side column of a wide window and the Recently and Payments lists, fetched with this screen so a move to
 // Balances draws them, not a gap where they come later. A failed fetch is tried again on draw.
@@ -98,6 +96,8 @@ function HomeBody({ g }: { g: GroupView }) {
       () => setShareNote(s.shareFailed),
     );
   };
+  // What to pay comes before everyone's balances; an invite or "all settled" comes after them.
+  const first = !wide && view.transfers.length > 0;
   const transfers = (
     <>
       {fresh ? (
@@ -152,6 +152,7 @@ function HomeBody({ g }: { g: GroupView }) {
           {t.receipt.homeNotice(open.length)}
         </Link>
       ) : null}
+      {first ? transfers : null}
       <BalanceList g={g} fresh={fresh} />
       {wide ? (
         <Side>
@@ -160,7 +161,7 @@ function HomeBody({ g }: { g: GroupView }) {
           </Suspense>
         </Side>
       ) : (
-        transfers
+        !first && transfers
       )}
       <Suspense fallback={null}>
         <Recently g={g} />
@@ -248,14 +249,16 @@ function BalanceList({ g: { view, tones }, fresh }: { g: GroupView; fresh: boole
 
 /**
  * My transfers (boards Main, BalancesOwed, BalancesSquare): "You pay" or "You get" with a round
- * button each, or "Nothing for you to pay", and Settle up in the head; then up to two transfers
- * between others and "and N more". Every line opens Settle up with it filled in.
+ * button each, or "Nothing for you to pay", and Settle up in the head; then one line for the
+ * transfers between others. A transfer opens Pay or Settle up with it filled in.
  */
-function YourTransfers({ g: { view, who } }: { g: GroupView }) {
+function YourTransfers({ g }: { g: GroupView }) {
+  const { view, who } = g;
   const meId = who.memberId;
   const paying = view.transfers.filter((x) => x.from === meId);
   const getting = view.transfers.filter((x) => x.to === meId);
   const others = view.transfers.filter((x) => x.from !== meId && x.to !== meId);
+  const only = others.length === 1 ? others[0] : undefined;
   const mine = paying.length > 0 ? paying : getting;
   const head =
     paying.length > 0
@@ -268,21 +271,23 @@ function YourTransfers({ g: { view, who } }: { g: GroupView }) {
     <TransferCard
       label={s.yourTransfers}
       title={head}
-      total={mine.length > 0 ? money(mine.reduce((sum, x) => sum + x.amount, 0)) : undefined}
+      total={mine.length > 1 ? money(mine.reduce((sum, x) => sum + x.amount, 0)) : undefined}
       action={{ to: '/group/settle', text: t.common.settleUp }}
     >
       {mine.map((x) => (
-        <TransferRow key={`${x.from}:${x.to}`} {...myTransfer(x, view, meId)} to={settlePath(x)} />
-      ))}
-      {others.slice(0, OTHERS_SHOWN).map((x) => (
-        <OtherTransfer
+        <TransferRow
           key={`${x.from}:${x.to}`}
-          to={settlePath(x)}
-          text={s.others(view.nameOf(x.from), view.nameOf(x.to), money(x.amount))}
+          {...myTransfer(x, view, meId)}
+          to={transferPath(g, x)}
         />
       ))}
-      {others.length > OTHERS_SHOWN ? (
-        <OtherTransfer to="/group/settle" text={s.othersMore(others.length - OTHERS_SHOWN)} />
+      {only !== undefined ? (
+        <OtherTransfer
+          to={settlePath(only)}
+          text={s.others(view.nameOf(only.from), view.nameOf(only.to), money(only.amount))}
+        />
+      ) : others.length > 1 ? (
+        <OtherTransfer to="/group/settle" text={s.othersMore(others.length, mine.length > 0)} />
       ) : null}
     </TransferCard>
   );

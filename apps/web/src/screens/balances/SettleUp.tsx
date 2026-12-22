@@ -6,11 +6,9 @@ import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { Dropdown } from '../../components/Dropdown';
 import { EmptyState } from '../../components/EmptyState';
-import { MoneyField } from '../../components/form/fields';
 import { usePaymentForm, type PaymentForm } from '../../features/settlements/payment-form';
 import { RateSection } from '../../components/form/RateSection';
 import { CheckIcon, CloseIcon } from '../../components/icons';
-import { MemberAvatar } from '../../components/MemberAvatar';
 import { FieldError, Notice } from '../../components/Notice';
 import { PageHeader } from '../../components/PageHeader';
 import { removePhoto } from '../../features/attachments/photos';
@@ -27,6 +25,7 @@ import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import { PhotoSection } from '../attachments/PhotoSection';
 import { photoItems, usePhotoFile, type Item } from '../attachments/usePhotoFile';
+import { AmountBlock, PairHead } from './payment-head';
 import { ALL_PAYMENTS } from './shared';
 import '../../styles/balances.css';
 import '../../styles/settle-up.css';
@@ -156,7 +155,7 @@ function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pai
           }}
         >
           <PairHead g={g} pair={pair} />
-          <AmountBlock form={form} view={view} suggested={suggested} />
+          <AmountBlock id="settle" form={form} view={view} suggested={suggested} />
           <RateSection {...form.rateProps} />
           <FieldError>{form.rateError}</FieldError>
           <Preview form={form} view={view} pair={pair} />
@@ -230,78 +229,6 @@ function Preview({ form, view, pair }: { form: PaymentForm; view: BalanceView; p
         ) : null}
       </div>
     </section>
-  );
-}
-
-/** Both avatars with a dashed arrow, and "Marta pays Ines" (board SettleUp). */
-function PairHead({ g, pair }: { g: GroupView; pair: Pair }) {
-  const name = g.view.nameOf;
-  return (
-    <div className="settle__pair-head">
-      <div className="settle__avatars" aria-hidden="true">
-        <MemberAvatar name={name(pair.from)} index={g.tones.get(pair.from) ?? 0} size="pair" />
-        <span className="settle__arrow" />
-        <MemberAvatar name={name(pair.to)} index={g.tones.get(pair.to) ?? 0} size="pair" />
-      </div>
-      <h2 className="settle__pays">
-        {name(pair.from)} <span className="settle__pays-word">{s.paysWord}</span> {name(pair.to)}
-      </h2>
-    </div>
-  );
-}
-
-/**
- * The amount, big, and the line under it: "Change it for a part payment.", for less than the
- * suggested transfer "Part payment of €188.01 · pay it all" (board SettleUpPartial), or for more
- * than owed "Ines is owed €188.01. This is €11.99 more." (board SettleUpOver); then the currency.
- */
-function AmountBlock(props: {
-  form: PaymentForm;
-  view: BalanceView;
-  suggested: Transfer | undefined;
-}) {
-  const { form, view, suggested } = props;
-  const { minor } = form.amount;
-  const over = form.preview?.over;
-  const money = (n: number) => formatAmount(n, view.currency);
-  const partial =
-    suggested && form.currency === view.currency && minor !== null && minor < suggested.amount;
-  const zero = form.amount.problem === 'zero' || form.amount.problem === 'negative';
-  return (
-    <div className={zero ? 'amount-hero amount-hero--zero' : 'amount-hero'}>
-      <MoneyField
-        id="settle-amount"
-        label={s.amountLabel}
-        currency={form.currency}
-        value={form.text}
-        onChange={form.setText}
-        error={form.error}
-      />
-      {form.error !== null ? null : over ? (
-        <p className="settle__over" role="status">
-          {s.overPill(
-            view.nameOf(over.id),
-            over.who === 'to',
-            over.owed > 0 ? money(over.owed) : null,
-            money(over.more),
-          )}
-        </p>
-      ) : partial ? (
-        <p className="amount-hero__hint">
-          {s.partOf} <strong>{money(suggested.amount)}</strong> ·{' '}
-          <button
-            type="button"
-            className="settle__pay-all"
-            onClick={() => form.setText(amountToInputText(suggested.amount, view.currency))}
-          >
-            {s.payAll}
-          </button>
-        </p>
-      ) : (
-        <p className="amount-hero__hint">{s.changeHint}</p>
-      )}
-      <CurrencyPicker id="settle-currency" pill value={form.currency} onChange={form.setCurrency} />
-    </div>
   );
 }
 

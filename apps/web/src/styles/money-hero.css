@@ -85,6 +85,10 @@
   font-size: var(--text-sm);
 }
 
+.amount-hero__sub strong {
+  color: var(--color-text);
+}
+
 .amount-hero__sub em {
   color: var(--color-primary);
   font-style: normal;

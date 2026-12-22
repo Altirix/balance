@@ -38,6 +38,30 @@ export function ExpenseDetail() {
   return <DetailScreen key={expenseId} expenseId={expenseId} />;
 }
 
+/** The refunds of this expense, each a link to its own expense. */
+function Refunds(props: { status: ReturnType<typeof refundStatus>; today: string }) {
+  const { status, today } = props;
+  if (status === null || status.refunds.length === 0) return null;
+  return (
+    <section className="card-section">
+      <SectionLabel>{t.refunds.listTitle}</SectionLabel>
+      <ul className="plain-list card__rows detail-shares">
+        {status.refunds.map((refund) => (
+          <li key={refund.id} className="card__row">
+            <Link to={`/expenses/${refund.id}`}>
+              {t.refunds.row(
+                formatShortDate(refund.data.expense_date, today),
+                formatAmount(-refund.data.amount, refund.data.currency),
+                refund.data.note,
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function DetailScreen({ expenseId }: { expenseId: string }) {
   const found = useRecord((g) => live(g.state.expenses[expenseId]), EXPENSE_GONE);
   if (found.page !== undefined) return found.page;
@@ -85,7 +109,13 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
           ) : null
         }
       />
-      <Hero record={record} refunded={refunded} both={both} foreign={foreign} />
+      <Hero
+        record={record}
+        refunded={refunded}
+        both={both}
+        foreign={foreign}
+        me={open ? undefined : memberId}
+      />
       {upcoming ? (
         <Notice role="status">
           {d.upcoming(formatShortDate(countsFrom(state, record), today))}
@@ -109,24 +139,7 @@ function DetailScreen({ expenseId }: { expenseId: string }) {
       {data.split.method === 'item' && open ? null : (
         <Rows title={t.common.shares} rows={money(data.shares)} tones={tones} />
       )}
-      {refunds === null || refunds.refunds.length === 0 ? null : (
-        <section className="card-section">
-          <SectionLabel>{t.refunds.listTitle}</SectionLabel>
-          <ul className="plain-list card__rows detail-shares">
-            {refunds.refunds.map((refund) => (
-              <li key={refund.id} className="card__row">
-                <Link to={`/expenses/${refund.id}`}>
-                  {t.refunds.row(
-                    formatShortDate(refund.data.expense_date, today),
-                    formatAmount(-refund.data.amount, refund.data.currency),
-                    refund.data.note,
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Refunds status={refunds} today={today} />
       {data.split.method === 'item' ? (
         <ReceiptSummary state={state} record={record} groupId={groupId} />
       ) : null}
