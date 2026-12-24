@@ -1122,6 +1122,10 @@ Canvas board: **PartDropArea** (page "Shared parts"). Classes: `.drop-area`.
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/drop-area.light.webp" width="300" alt="Drop area, light"></td><td><img src="parts/drop-area.dark.webp" width="300" alt="Drop area, dark"></td></tr></table>
 
+| Spacing | Measured in the app |
+| --- | --- |
+| Box | padding 36px 20px · border-radius 20px · gap 8px |
+
 ### `DropArea`
 
 [components/DropArea.tsx](../../apps/web/src/components/DropArea.tsx). 1 files: screens/scan.
