@@ -22,13 +22,13 @@
   "dependencies": {
     "@balance/core": "workspace:*",
     "@balance/schema": "workspace:*",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@simplewebauthn/server": "14.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.0",
     "openid-client": "6.9.1",
     "pg": "^8.23.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
