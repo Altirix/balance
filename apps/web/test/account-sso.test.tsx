@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepSession, signedIn } from '../src/features/account/session';
 import { startSsoSignIn } from '../src/features/account/account';
 import { takeAutoSignIn } from '../src/features/account/auto-sign-in';
+import { getDb } from '../src/db/store';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
@@ -183,6 +184,23 @@ describe('an SSO-only server signs in and out (D57)', () => {
       expect(starts()).toBe(0);
     },
   );
+
+  it('drops the answer "no account" once an older account signed in', async () => {
+    server.linkOnly = true;
+    renderAt('/account?sso=no_account');
+    expect(await screen.findByText(s.results.no_account('Kanidm'))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(a.signIn.submit) }));
+    expect(await screen.findByRole('button', { name: s.link('Kanidm') })).toBeInTheDocument();
+    expect(screen.queryByText(s.results.no_account('Kanidm'))).not.toBeInTheDocument();
+  });
+
+  it('stays on a signed-in device that opens before its session was read', async () => {
+    server.sessions.add(SESSION);
+    await getDb().meta.put({ key: 'account_session', value: SESSION });
+    renderAt('/account');
+    expect(await screen.findByRole('heading', { name: a.thisAccount })).toBeInTheDocument();
+    expect(starts()).toBe(0);
+  });
 
   it('waits at the button when the browser keeps nothing', async () => {
     const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
