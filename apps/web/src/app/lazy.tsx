@@ -86,7 +86,7 @@ type Loader = () => Promise<{ default: Screen }>;
 
 const loaders: (() => Promise<unknown>)[] = [];
 
-/** Each lazy screen component to the load of its chunk, for `screensReady`. */
+/** Each screen component to the load of its chunk or its parts, for `screensReady`. */
 const screenLoads = new WeakMap<object, () => Promise<unknown>>();
 
 /**
@@ -191,7 +191,18 @@ export function partOnUse<P extends object>(
 }
 
 /**
- * Resolves once every lazy screen among `elements` has its chunk (at once for any other element).
+ * A screen of the first load that shows parts fetched on first use. `prepare` fetches them before
+ * the screen is drawn (`screensReady`), so it moves in whole, and otherwise with the other screens
+ * after the page has loaded. So the start page never waits behind them.
+ */
+export function prepareScreen(screen: ComponentType, prepare: () => Promise<unknown>): void {
+  loaders.push(prepare);
+  screenLoads.set(screen, prepare);
+}
+
+/**
+ * Resolves once every screen among `elements` has its chunk and its parts (at once for any other
+ * element).
  * The router waits for it before a screen slides in, so the slide shows the screen, not a blank.
  * A failed load resolves too: the screen shows its own retry.
  */
