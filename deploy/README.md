@@ -1266,7 +1266,7 @@ docker compose -f deploy/compose.yaml up -d api
 | `SSO_CLIENT_ID` | none | The client ID at the provider. |
 | `SSO_CLIENT_SECRET` or `SSO_CLIENT_SECRET_FILE` | none | The client secret, or a file that holds it. Set one, or neither for a public client. |
 | `SSO_NAME` | `SSO` | The name on the button, "Continue with Kanidm". |
-| `SSO_ONLY` | `false` | `true`: new accounts only through the provider. Passkey sign-in, recovery codes and device codes are closed. An older account with no link keeps its locked members, but can only link the provider. |
+| `SSO_ONLY` | `false` | `true`: new accounts only through the provider. Passkey sign-in, recovery codes and device codes are closed. An older account with no link keeps its locked members, but can only link the provider. Your account then signs in and out through the provider: see below. |
 | `SSO_ALLOWED_GROUPS` | unset | A comma list. The ID token `groups` claim must hold one of them. |
 | `SSO_SESSION_DAYS` | `30` | Days a session made through the provider lasts. Then the device signs in at the provider again. |
 
@@ -1303,6 +1303,8 @@ SSO_NAME=Kanidm
 | What is stored | The SHA-256 of the issuer and the provider's user ID, and the link and last use dates. No email and no name. A sign-in in progress keeps its state, nonce and PKCE verifier for 10 minutes. |
 | Move to the provider only | A signed-in person links the provider, then picks "Use Kanidm only". That removes the account's app passkeys and its recovery code. Recovery is then done at the provider. |
 | Turning on `SSO_ONLY` | At the next start, every account with no link gets a link-only session: it can open the account screen, link the provider, sign out, or delete the account. Its members stay locked. |
+| Signing in with `SSO_ONLY` | Opening Your account goes to the provider without a press, once per tab until a sign-in works. After a problem it waits at the button. This never makes an account: a person with none comes back to the choice between a new one and linking an older one. |
+| Signing out with `SSO_ONLY` | Balance has no sign-out of its own. The provider does not tell Balance when its session ends, so a device stays signed in for up to `SSO_SESSION_DAYS`. Set fewer days to shorten that. Older sessions with no end get this one at the next start. |
 | Provider down | The button answers "Kanidm can't be reached right now". App passkeys still work unless `SSO_ONLY=true`. |
 
 ## Public demo group

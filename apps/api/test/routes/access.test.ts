@@ -372,7 +372,7 @@ describe('account routes', () => {
 
   it('a link-only session opens only the routes for any session', async () => {
     const a = await createAccount(full.app);
-    await applySsoOnly(t.db, true);
+    await applySsoOnly(t.db, '2100-01-01');
     const ssoOnly = fullApp(t, {}, true);
     try {
       const headers = { 'x-account-session': a.session };

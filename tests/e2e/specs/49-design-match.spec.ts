@@ -2285,10 +2285,12 @@ type SsoAccount = 'linked' | 'unlinked' | 'moved' | 'linkOnly';
 /**
  * The SSO boards (D57), on a device of their own, with Kanidm as the provider. The e2e server has
  * no provider, so this device answers the account routes itself. "Continue with Kanidm" leaves for
- * `/account?sso=signed_in` on this site: the same return the provider makes after a sign-in.
+ * `/account?sso=signed_in` on this site: the same return the provider makes after a sign-in. On an
+ * SSO-only server the screen leaves by itself: there the first return is `no_account`.
  */
 function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
   let account: SsoAccount = 'linked';
+  let returns = 'signed_in';
   let undoServer: (() => Promise<void>) | null = null;
   const sso = (only: boolean) => ({ name: 'Kanidm', only });
   const linked = { linked_on: '2026-12-17', last_used_on: '2026-12-17' };
@@ -2318,7 +2320,7 @@ function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
         const path = new URL(route.request().url()).pathname;
         if (path.endsWith('/sso/start')) {
           return route.fulfill({
-            json: { url: new URL('/account?sso=signed_in', page.url()).href },
+            json: { url: new URL(`/account?sso=${returns}`, page.url()).href },
           });
         }
         if (path.endsWith('/sso/move')) {
@@ -2349,6 +2351,14 @@ function ssoFlow(): Record<string, (page: Page) => Promise<void>> {
       // Signed out first: a reload while the sign-out is still on its way keeps the session.
       await expect(page.getByRole('button', { name: 'Continue with Kanidm' })).toBeVisible();
       await serve(page, true);
+      // A person who signed out is not sent straight back: a new tab would be.
+      await page.evaluate(() => window.sessionStorage.clear());
+      returns = 'no_account';
+      await page.reload();
+      await page.getByText(/^You have no account here yet/).waitFor({ timeout: 15_000 });
+      await page.waitForURL((url) => url.pathname === '/account' && url.search === '');
+      // Once per tab: the reload waits at the button.
+      returns = 'signed_in';
       await page.reload();
     },
     'account-sso-only-signed-in': async (page) => {

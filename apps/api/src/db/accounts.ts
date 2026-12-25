@@ -1,5 +1,17 @@
 import { utcDate } from '@balance/core';
-import { and, asc, count, eq, gt, inArray, isNull, lte, notExists } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  type SQL,
+} from 'drizzle-orm';
 import type { Database, Transaction } from './client';
 import {
   accountChallenges,
@@ -445,6 +457,8 @@ export interface SsoFlow {
   codeVerifier: string;
   sessionHash: Uint8Array | null;
   accountId: string | null;
+  /** The sign-in makes no account. */
+  existingOnly: boolean;
 }
 
 export async function putSsoFlow(
@@ -475,7 +489,10 @@ const newLink = (accountId: string, identityHash: Uint8Array, date: string) => (
   lastUsedOn: date,
 });
 
-/** An unknown identity makes a new account with no passkey and no recovery code. */
+/**
+ * An unknown identity makes a new account with no passkey and no recovery code. Null: it is unknown
+ * and `existingOnly` is set.
+ */
 export async function ssoSignIn(
   db: Database,
   input: {
@@ -484,8 +501,9 @@ export async function ssoSignIn(
     newAccountId: string;
     date: string;
     expiresOn: string;
+    existingOnly: boolean;
   },
-): Promise<{ accountId: string; created: boolean }> {
+): Promise<{ accountId: string; created: boolean } | null> {
   return db.transaction(async (tx) => {
     const { identityHash, date } = input;
     const [link] = await tx
@@ -493,6 +511,7 @@ export async function ssoSignIn(
       .from(accountSsoLinks)
       .where(eq(accountSsoLinks.identityHash, identityHash))
       .for('update');
+    if (link === undefined && input.existingOnly) return null;
     const accountId = link?.accountId ?? input.newAccountId;
     if (link === undefined) {
       await tx.insert(accounts).values({ id: accountId, recoveryHash: null, createdOn: date });
@@ -508,9 +527,10 @@ export async function ssoSignIn(
   });
 }
 
+/** `expiresOn` (SSO-only server): the account's sessions with no end get this one. */
 export async function linkSso(
   db: Database,
-  input: { accountId: string; identityHash: Uint8Array; date: string },
+  input: { accountId: string; identityHash: Uint8Array; date: string; expiresOn: string | null },
 ): Promise<void> {
   const { accountId, identityHash } = input;
   await db.transaction(async (tx) => {
@@ -529,6 +549,12 @@ export async function linkSso(
       .update(accountSessions)
       .set({ linkOnly: false })
       .where(eq(accountSessions.accountId, accountId));
+    if (input.expiresOn !== null) {
+      await tx
+        .update(accountSessions)
+        .set({ expiresOn: input.expiresOn })
+        .where(and(eq(accountSessions.accountId, accountId), isNull(accountSessions.expiresOn)));
+    }
   });
 }
 
@@ -554,22 +580,27 @@ export async function moveToSsoOnly(db: Database, accountId: string): Promise<vo
   });
 }
 
-/** At start (D57): link-only exactly for unlinked accounts while `SSO_ONLY` is on. */
-export async function applySsoOnly(db: Database, ssoOnly: boolean): Promise<number> {
-  const unlinked = notExists(
-    db
-      .select({ id: accountSsoLinks.accountId })
-      .from(accountSsoLinks)
-      .where(eq(accountSsoLinks.accountId, accountSessions.accountId)),
+/**
+ * At start (D57): link-only exactly for unlinked accounts while SSO is the only way in. Then a linked
+ * account's sessions with no end get one, `expiresOn`: only the provider signs in and out there.
+ * `expiresOn` is null when SSO is not the only way in. Returns how many sessions changed.
+ */
+export async function applySsoOnly(db: Database, expiresOn: string | null): Promise<number> {
+  const link = db
+    .select({ id: accountSsoLinks.accountId })
+    .from(accountSsoLinks)
+    .where(eq(accountSsoLinks.accountId, accountSessions.accountId));
+  const change = async (set: Partial<typeof accountSessions.$inferInsert>, where?: SQL) => {
+    const rows = await db
+      .update(accountSessions)
+      .set(set)
+      .where(where)
+      .returning({ id: accountSessions.id });
+    return rows.length;
+  };
+  if (expiresOn === null) return change({ linkOnly: false }, eq(accountSessions.linkOnly, true));
+  return (
+    (await change({ linkOnly: true }, and(eq(accountSessions.linkOnly, false), notExists(link)))) +
+    (await change({ expiresOn }, and(isNull(accountSessions.expiresOn), exists(link))))
   );
-  const changed = await db
-    .update(accountSessions)
-    .set({ linkOnly: ssoOnly })
-    .where(
-      ssoOnly
-        ? and(eq(accountSessions.linkOnly, false), unlinked)
-        : eq(accountSessions.linkOnly, true),
-    )
-    .returning({ id: accountSessions.id });
-  return changed.length;
 }

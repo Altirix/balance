@@ -132,6 +132,7 @@ export const accountSsoFlows = pgTable(
     codeVerifier: text('code_verifier').notNull(),
     sessionHash: bytea('session_hash'),
     accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'cascade' }),
+    existingOnly: boolean('existing_only').notNull().default(false),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
   (t) => [

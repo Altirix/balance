@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepSession, signedIn } from '../src/features/account/session';
 import { startSsoSignIn } from '../src/features/account/account';
+import { takeAutoSignIn } from '../src/features/account/auto-sign-in';
 import { en } from '../src/i18n/en';
 import { AccountServer } from './account-fake-server';
 import { resetAll } from './helpers';
@@ -27,7 +28,11 @@ async function signInHere() {
   await keepSession(SESSION);
 }
 
+const starts = () => server.calls.filter((path) => path === '/accounts/sso/start').length;
+const ssoButton = () => screen.findByRole('button', { name: s.submit('Kanidm') });
+
 beforeEach(async () => {
+  window.sessionStorage.clear();
   await resetAll();
   const seeded = await world({ members: ['Ana', 'Ben'] }).save({ me: 'Ben' });
   server = new AccountServer(seeded.groupId);
@@ -43,7 +48,7 @@ afterEach(async () => {
 describe('SSO sign-in (D57)', () => {
   it('leaves for the provider with a session made on this device', async () => {
     const go = vi.fn();
-    await startSsoSignIn(undefined, go);
+    await startSsoSignIn({ go });
     expect(go).toHaveBeenCalledWith(server.ssoUrl);
     expect(server.ssoPending).toMatch(/^[A-Za-z0-9_-]{22}$/);
     // Nothing is signed in until the provider sends the browser back.
@@ -62,8 +67,9 @@ describe('SSO sign-in (D57)', () => {
 
   it('on an SSO-only server offers the provider, and to older accounts only the passkey or code', async () => {
     server.sso = { name: 'Kanidm', only: true };
+    takeAutoSignIn();
     renderAt('/account');
-    expect(await screen.findByRole('button', { name: s.submit('Kanidm') })).toBeInTheDocument();
+    expect(await ssoButton()).toBeEnabled();
     expect(screen.queryByRole('button', { name: a.create.submit })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: s.olderHeading('Kanidm') })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: new RegExp(a.signIn.submit) })).toBeInTheDocument();
@@ -73,7 +79,7 @@ describe('SSO sign-in (D57)', () => {
   });
 
   it('keeps the session when the provider signed the person in', async () => {
-    await startSsoSignIn(undefined, () => undefined);
+    await startSsoSignIn({ go: () => undefined });
     server.passkeys = [];
     server.finishSsoSignIn();
     const router = renderAt('/account?sso=created');
@@ -89,7 +95,7 @@ describe('SSO sign-in (D57)', () => {
   });
 
   it('forgets the session and says why when the provider did not sign the person in', async () => {
-    await startSsoSignIn(undefined, () => undefined);
+    await startSsoSignIn({ go: () => undefined });
     renderAt('/account?sso=not_allowed');
     expect(await screen.findByText(s.results.not_allowed('Kanidm'))).toBeInTheDocument();
     // The same session cannot be kept by a later, made-up return.
@@ -135,4 +141,80 @@ describe('SSO sign-in (D57)', () => {
     expect(screen.queryByRole('heading', { name: /^Passkeys/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: a.signOut })).toBeInTheDocument();
   });
+});
+
+describe('an SSO-only server signs in and out (D57)', () => {
+  beforeEach(() => {
+    server.sso = { name: 'Kanidm', only: true };
+  });
+
+  it('goes to the provider by itself, once, and asks for an existing account', async () => {
+    renderAt('/account');
+    await waitFor(() => expect(server.ssoPending).not.toBeNull());
+    expect(server.ssoExistingOnly).toBe(true);
+    // Back without a session: no second trip, and the button may make an account.
+    cleanup();
+    renderAt('/account');
+    await waitFor(async () => expect(await ssoButton()).toBeEnabled());
+    expect(starts()).toBe(1);
+    await userEvent.click(await ssoButton());
+    await waitFor(() => expect(starts()).toBe(2));
+    expect(server.ssoExistingOnly).toBe(false);
+  });
+
+  it('goes again once the server knew the session and it ended', async () => {
+    takeAutoSignIn();
+    await signInHere();
+    renderAt('/account');
+    await screen.findByRole('heading', { name: a.thisAccount });
+    await waitFor(() => expect(server.calls).toContain('/accounts/me'));
+    cleanup();
+    server.sessions.clear();
+    renderAt('/account');
+    await waitFor(() => expect(starts()).toBe(1));
+  });
+
+  it.each(['no_account', 'not_allowed', 'unavailable'] as const)(
+    'waits at the button after the answer %s',
+    async (result) => {
+      renderAt(`/account?sso=${result}`);
+      expect(await screen.findByText(s.results[result]('Kanidm'))).toBeInTheDocument();
+      expect(await ssoButton()).toBeEnabled();
+      expect(starts()).toBe(0);
+    },
+  );
+
+  it('waits at the button when the browser keeps nothing', async () => {
+    const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    renderAt('/account');
+    expect(await ssoButton()).toBeEnabled();
+    expect(starts()).toBe(0);
+    blocked.mockRestore();
+  });
+
+  it('has no sign-out of its own, and stays put after the account is deleted', async () => {
+    server.ssoLink = { linked_on: '2026-12-17', last_used_on: '2026-12-17' };
+    await signInHere();
+    renderAt('/account');
+    expect(await screen.findByText(s.linked('17 Dec', '17 Dec'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: a.signOut })).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${en.common.deleteAccount}`) }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: a.remove.yes }));
+    expect(await ssoButton()).toBeEnabled();
+    expect(starts()).toBe(0);
+  });
+});
+
+it('stays at its own ways in, and keeps its sign-out, where SSO is one of them', async () => {
+  renderAt('/account');
+  expect(await ssoButton()).toBeEnabled();
+  expect(starts()).toBe(0);
+  cleanup();
+  await signInHere();
+  renderAt('/account');
+  expect(await screen.findByRole('button', { name: a.signOut })).toBeInTheDocument();
 });
