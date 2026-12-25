@@ -1,4 +1,4 @@
-0.8.0
+0.7.2
 .events
 .events[]<attachment.added>.author_kind
 .events[]<attachment.added>.author_kind = member
@@ -189,52 +189,6 @@
 .events[]<category.updated>.server_ts
 .events[]<category.updated>.type
 .events[]<category.updated>.type = category.updated
-.events[]<comment.added>.author_kind
-.events[]<comment.added>.author_kind = member
-.events[]<comment.added>.author_kind = system
-.events[]<comment.added>.author_member_id
-.events[]<comment.added>.base_version
-.events[]<comment.added>.batch_id
-.events[]<comment.added>.client_ts
-.events[]<comment.added>.conflict
-.events[]<comment.added>.device_id
-.events[]<comment.added>.entity_id
-.events[]<comment.added>.entity_type
-.events[]<comment.added>.entity_type = comment
-.events[]<comment.added>.entity_version
-.events[]<comment.added>.group_id
-.events[]<comment.added>.id
-.events[]<comment.added>.payload
-.events[]<comment.added>.payload.expense_id
-.events[]<comment.added>.payload.member_id
-.events[]<comment.added>.payload.text
-.events[]<comment.added>.payload.written_at
-.events[]<comment.added>.schema_version
-.events[]<comment.added>.seq
-.events[]<comment.added>.server_ts
-.events[]<comment.added>.type
-.events[]<comment.added>.type = comment.added
-.events[]<comment.removed>.author_kind
-.events[]<comment.removed>.author_kind = member
-.events[]<comment.removed>.author_kind = system
-.events[]<comment.removed>.author_member_id
-.events[]<comment.removed>.base_version
-.events[]<comment.removed>.batch_id
-.events[]<comment.removed>.client_ts
-.events[]<comment.removed>.conflict
-.events[]<comment.removed>.device_id
-.events[]<comment.removed>.entity_id
-.events[]<comment.removed>.entity_type
-.events[]<comment.removed>.entity_type = comment
-.events[]<comment.removed>.entity_version
-.events[]<comment.removed>.group_id
-.events[]<comment.removed>.id
-.events[]<comment.removed>.payload
-.events[]<comment.removed>.schema_version
-.events[]<comment.removed>.seq
-.events[]<comment.removed>.server_ts
-.events[]<comment.removed>.type
-.events[]<comment.removed>.type = comment.removed
 .events[]<entity.rolled_back>.author_kind
 .events[]<entity.rolled_back>.author_kind = member
 .events[]<entity.rolled_back>.author_kind = system
@@ -1026,7 +980,6 @@
 .events[]<recurring.created>.payload.estimate_from = amount
 .events[]<recurring.created>.payload.estimate_from = recent
 .events[]<recurring.created>.payload.frequency
-.events[]<recurring.created>.payload.frequency = daily
 .events[]<recurring.created>.payload.frequency = monthly
 .events[]<recurring.created>.payload.frequency = weekly
 .events[]<recurring.created>.payload.frequency = yearly
@@ -1349,7 +1302,6 @@
 .events[]<recurring.updated>.payload.estimate_from = amount
 .events[]<recurring.updated>.payload.estimate_from = recent
 .events[]<recurring.updated>.payload.frequency
-.events[]<recurring.updated>.payload.frequency = daily
 .events[]<recurring.updated>.payload.frequency = monthly
 .events[]<recurring.updated>.payload.frequency = weekly
 .events[]<recurring.updated>.payload.frequency = yearly
