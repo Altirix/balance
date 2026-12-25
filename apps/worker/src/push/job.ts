@@ -5,32 +5,16 @@ import {
   lockGroupRow,
   pushSubscriptions,
   rowToStoredEvent,
-  safeErrorLabel,
   type Database,
-  type GroupStateLoader,
-  type Log,
   type Transaction,
 } from '@balance/api/store';
-import { NOTIFIED, newsFor, reminderFor, type PushMessage } from './messages';
-import type { SendPush } from './send';
+import { deliverGroups, type Outgoing, type PushJobOptions } from './deliver';
+import { NOTIFIED, newsFor, reminderFor } from './messages';
 
 /** Groups handled by one run. The rest wait for the next. */
 const GROUPS_PER_RUN = 200;
 /** New entries read for one message: past this the count in it is a floor. */
 const EVENTS_PER_GROUP = 100;
-
-type Device = typeof pushSubscriptions.$inferSelect;
-interface Outgoing {
-  device: Device;
-  message: PushMessage;
-}
-
-export interface PushJobOptions {
-  db: Database;
-  loader: GroupStateLoader;
-  send: SendPush;
-  log: Log;
-}
 
 /** Groups with a device that has not heard of the head, or waits for a reminder. */
 async function waitingGroups(db: Database): Promise<string[]> {
@@ -97,26 +81,10 @@ async function takeMessages(options: PushJobOptions, groupId: string): Promise<O
 
 /** Sends what is new to every device that waits for it (D61). */
 export function createPushJob(options: PushJobOptions) {
-  const { db, send, log } = options;
-  const deliver = async ({ device, message }: Outgoing) => {
-    const result = await send(device, message);
-    if (result === 'gone') {
-      await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, device.id));
-    }
-    return result;
-  };
   return {
     async run(): Promise<void> {
-      for (const groupId of await waitingGroups(db)) {
-        try {
-          const results = await Promise.all((await takeMessages(options, groupId)).map(deliver));
-          const failed = results.filter((r) => r === 'failed').length;
-          if (failed > 0) log('warn', `notifications not sent: ${failed} of ${results.length}`);
-        } catch (err) {
-          // One bad group does not hold up the others.
-          log('error', `notifications of a group failed: ${safeErrorLabel(err)}`);
-        }
-      }
+      const waiting = await waitingGroups(options.db);
+      await deliverGroups(options, waiting, (groupId) => takeMessages(options, groupId));
     },
   };
 }

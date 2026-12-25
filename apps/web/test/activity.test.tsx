@@ -46,6 +46,14 @@ function fullLog() {
     { ts: day(21) },
   );
   expect_('You changed the group settings');
+  log.add(
+    log.groupId,
+    'group.updated',
+    'group',
+    { name: 'Flat 12', time_zone: 'Europe/Paris', pay_reminders: true },
+    { ts: '2025-11-21T10:30:00.000Z' },
+  );
+  expect_('You turned on weekly reminders to pay');
 
   const dan = log.member('Dan', { joined: '2025-11-21', ts: day(21, '11') }).id('Dan');
   expect_('Dan joined the group');

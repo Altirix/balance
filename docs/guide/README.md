@@ -353,6 +353,13 @@ If someone changed the payment details of a person, the Pay screen warns you. Ch
 
 If they have not turned on reminders, tap **"Share a message"** and send it with any app.
 
+Balance can also do this for you. Open **More**, then **Notifications**, and turn on **Weekly reminders**.
+
+- It is one switch for the whole group. Anyone in the group can turn it on or off, and Activity shows who did.
+- Once a week, in the morning, Balance reminds everyone who owes money.
+- It reaches only people who turned on **Reminders to pay** on their own device.
+- A device gets at most one of these a day, also when it is in several groups. A reminder you sent yourself counts too, so that person's next weekly one comes a week later.
+
 ### Change a payment
 
 Scroll to **Payments** on the Balances tab and tap **"All payments"**. Open a payment, then tap **"Edit"** or **"Delete"**.

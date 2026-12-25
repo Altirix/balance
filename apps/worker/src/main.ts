@@ -17,6 +17,7 @@ import { loadWorkerConfig } from './config';
 import { createDemoJob } from './demo/job';
 import { createPushJob } from './push/job';
 import { runOnChange } from './push/prompt';
+import { createReminderJob } from './push/reminders';
 import { createSendPush } from './push/send';
 import { createFrankfurterProvider } from './rates/frankfurter';
 import { createRateJob } from './rates/job';
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
     const send = createSendPush(await ensurePushKeys(db), () => new Date());
     const push = createPushJob({ db, loader, send, log });
     jobs.push({ name: 'notifications', ...push });
+    jobs.push({ name: 'reminders to pay', ...createReminderJob({ db, loader, send, log }) });
     const listener = createPgHeadListener({
       connectionString: config.databaseUrl,
       onError: (label) => log('warn', `notification listener: ${label}`),

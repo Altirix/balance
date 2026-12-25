@@ -218,7 +218,7 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Event type | Payload fields | Feature |
 |---|---|---|
 | `group.created` | name, base_currency, time_zone | F01 |
-| `group.updated` | name, time_zone | F01 |
+| `group.updated` | name, time_zone, optional pay_reminders (D63; absent keeps the choice) | F01 |
 | `member.added` | name, periods[], payment_handles[] | F01, F06 |
 | `member.updated` | name, payment_handles[] | F01, F11 |
 | `member.period_changed` | periods[] (join_date, leave_date) | F06 |

@@ -57,6 +57,15 @@ describe('one test for each event type', () => {
     expect(log.state.group?.version).toBe(2);
   });
 
+  it('keeps the reminders choice through a change that does not name it', () => {
+    const { log } = richGroup();
+    const groupId = log.state.group?.id ?? '';
+    const named = { name: 'Flat 4', time_zone: 'Europe/London' };
+    log.add(groupId, body('group.updated', { ...named, pay_reminders: true }));
+    log.add(groupId, body('group.updated', { ...named, name: 'Flat 5' }));
+    expect(log.state.group?.data).toMatchObject({ name: 'Flat 5', pay_reminders: true });
+  });
+
   eventTest('member.added', () => {
     const { log } = richGroup();
     const cy = uid(KIND.member, 3);

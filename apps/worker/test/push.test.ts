@@ -5,6 +5,7 @@ import { createFoldingStateLoader, groups, pushSubscriptions, silentLog } from '
 import { eq } from 'drizzle-orm';
 import { encryptFor } from '../src/push/encrypt';
 import { createPushJob } from '../src/push/job';
+import { createReminderJob } from '../src/push/reminders';
 import type { PushMessage } from '../src/push/messages';
 import type { SendResult } from '../src/push/send';
 import { memberEvent, openTestDb, push, seedGroup, type TestDb, type TestGroup } from './helpers';
@@ -21,22 +22,27 @@ beforeEach(async () => {
   answer = 'sent';
 }, 60_000);
 
-/** Runs the job; `sent` holds each message under the endpoint it went to. */
-const run = () =>
-  createPushJob({
-    db: t.db,
-    loader: createFoldingStateLoader(),
-    log: silentLog,
-    send: async (device, message) => {
-      sent.push({ to: device.endpoint, message: message as PushMessage });
-      return answer;
-    },
-  }).run();
+/** What the jobs run on; `sent` holds each message under the endpoint it went to. */
+const jobOptions = () => ({
+  db: t.db,
+  loader: createFoldingStateLoader(),
+  log: silentLog,
+  send: async (device: { endpoint: string }, message: object) => {
+    sent.push({ to: device.endpoint, message: message as PushMessage });
+    return answer;
+  },
+});
+const run = () => createPushJob(jobOptions()).run();
 
-async function subscribe(memberId: string, name: string, kinds: PushKind[]): Promise<void> {
-  const [group] = await t.db.select().from(groups).where(eq(groups.id, g.groupId));
+async function subscribe(
+  memberId: string,
+  name: string,
+  kinds: PushKind[],
+  groupId = g.groupId,
+): Promise<void> {
+  const [group] = await t.db.select().from(groups).where(eq(groups.id, groupId));
   await t.db.insert(pushSubscriptions).values({
-    groupId: g.groupId,
+    groupId,
     endpointHash: new Uint8Array(32).fill(name.charCodeAt(0)),
     endpoint: name,
     p256dh: '',
@@ -53,6 +59,7 @@ async function addExpense(
   title = 'Groceries',
   shares = [g.ana, g.ben, g.cleo],
   date = '2026-12-01',
+  payer = g.ana,
 ) {
   const id = newId();
   const amount = 1600 * shares.length;
@@ -70,7 +77,7 @@ async function addExpense(
       rate: '1',
       rate_source: 'manual',
       base_amount: amount,
-      payers: [{ member_id: g.ana, amount, base_amount: amount }],
+      payers: [{ member_id: payer, amount, base_amount: amount }],
       split: {
         method: 'equal',
         inputs: { participants: shares.map((member_id) => ({ member_id })) },
@@ -239,6 +246,154 @@ describe('reminders to pay', () => {
     await run();
 
     expect(sent).toEqual([]);
+  });
+});
+
+describe('automatic reminders to pay', () => {
+  /** Runs the job at a time in Berlin, where the group is, in December: UTC+1. */
+  const runAt = (date: string, time = '09:00') =>
+    createReminderJob(jobOptions()).run(new Date(`${date}T${time}:00+01:00`));
+  const bodies = () => sent.map((s) => `${s.to}: ${s.message.body}`);
+
+  const setReminders = (on: boolean, group = g, version = 1) =>
+    push(t.db, group.groupId, [
+      memberEvent(
+        group.groupId,
+        group.ana,
+        {
+          type: 'group.updated',
+          entity_type: 'group',
+          entity_id: group.groupId,
+          base_version: version,
+        },
+        { name: 'Flat 3', time_zone: 'Europe/Berlin', pay_reminders: on },
+      ),
+    ]);
+
+  it('reminds those who owe in the morning, and not the one who is owed', async () => {
+    await addExpense();
+    await subscribe(g.ana, 'ana', ['reminders']);
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await setReminders(true);
+
+    await runAt('2026-12-07');
+
+    expect(sent).toEqual([
+      {
+        to: 'ben',
+        message: {
+          title: 'Flat 3',
+          group: g.groupId,
+          body: 'You owe Ana €\u202f16.00.',
+          open: `/group/member/${g.ana}`,
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['never turned them on', async () => {}],
+    [
+      'turned them off again',
+      async () => {
+        await setReminders(true);
+        await setReminders(false, g, 2);
+      },
+    ],
+  ])('sends nothing in a group that %s', async (_what, choose) => {
+    await addExpense();
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await choose();
+
+    await runAt('2026-12-07');
+
+    expect(sent).toEqual([]);
+  });
+
+  it('leaves out a device that did not turn on reminders', async () => {
+    await addExpense();
+    await subscribe(g.ben, 'ben', ['expenses', 'payments']);
+    await setReminders(true);
+
+    await runAt('2026-12-07');
+
+    expect(sent).toEqual([]);
+  });
+
+  it.each(['08:59', '12:00', '23:00'])('waits for the morning at %s', async (time) => {
+    await addExpense();
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await setReminders(true);
+
+    await runAt('2026-12-07', time);
+
+    expect(sent).toEqual([]);
+  });
+
+  it('reminds a member again after a week, on all their devices at once', async () => {
+    await addExpense();
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await setReminders(true);
+    await runAt('2026-12-07');
+    // A second device does not bring the next reminder forward.
+    await subscribe(g.ben, 'tablet', ['reminders']);
+    sent = [];
+
+    await runAt('2026-12-07', '09:05');
+    await runAt('2026-12-13');
+    expect(bodies()).toEqual([]);
+    await runAt('2026-12-14');
+
+    expect(bodies().sort()).toEqual([
+      'ben: You owe Ana €\u202f16.00.',
+      'tablet: You owe Ana €\u202f16.00.',
+    ]);
+  });
+
+  it('counts a reminder that somebody asked for', async () => {
+    await addExpense();
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await setReminders(true);
+    await t.db.update(pushSubscriptions).set({ remindedAt: new Date('2026-12-06T20:00:00+01:00') });
+
+    await runAt('2026-12-07');
+
+    expect(sent).toEqual([]);
+  });
+
+  it('gives a device in two groups one reminder a day', async () => {
+    const flat = g;
+    await addExpense();
+    await setReminders(true);
+    await subscribe(g.ben, 'ben', ['reminders']);
+    g = await seedGroup(t.db);
+    await addExpense();
+    await setReminders(true);
+    await subscribe(g.ben, 'ben', ['reminders']);
+
+    await runAt('2026-12-07');
+    expect(sent).toHaveLength(1);
+    await runAt('2026-12-08');
+
+    expect(sent.map((s) => s.message.group).sort()).toEqual([flat.groupId, g.groupId].sort());
+  });
+
+  it('adds up what a member owes to several people', async () => {
+    await addExpense(g.ana, 'Milk', [g.ana, g.ben]);
+    await addExpense(g.cleo, 'Taxi', [g.cleo, g.ben], '2026-12-01', g.cleo);
+    await subscribe(g.ben, 'ben', ['reminders']);
+    await setReminders(true);
+
+    await runAt('2026-12-07');
+
+    expect(sent.map((s) => s.message)).toEqual([
+      {
+        title: 'Flat 3',
+        group: g.groupId,
+        body: 'You owe €\u202f32.00 to 2 people.',
+        open: '/group',
+      },
+    ]);
   });
 });
 

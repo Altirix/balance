@@ -92,7 +92,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `RowGroup`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 4 files: screens/account (2), screens/export, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/account (2), screens/export, screens/push, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
