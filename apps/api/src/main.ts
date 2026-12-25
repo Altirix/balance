@@ -1,3 +1,4 @@
+import { addDays, utcDate } from '@balance/core';
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { ConfigError, loadConfig, loadLimits } from './config';
@@ -43,7 +44,10 @@ async function main(): Promise<void> {
     config.sso === null || config.passkey === null
       ? null
       : ssoSetup(config.sso, config.passkey.origin);
-  const changed = await applySsoOnly(dbClient.db, sso?.config.only === true);
+  const changed = await applySsoOnly(
+    dbClient.db,
+    sso?.config.only === true ? addDays(utcDate(new Date()), sso.config.sessionDays) : null,
+  );
   log(
     'info',
     sso === null

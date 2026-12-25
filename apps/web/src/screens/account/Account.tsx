@@ -26,8 +26,8 @@ import { SignedIn } from './SignedIn';
 
 const HOME: AccountView = { kind: 'home' };
 
-/** The SSO results that worked (D57); the others are problems. */
-const SSO_WORKED = new Set<SsoResult>(['signed_in', 'created', 'linked']);
+/** The SSO results that are no problem (D57). `no_account`: the person chooses what comes next. */
+const SSO_FINE = new Set<SsoResult>(['signed_in', 'created', 'linked', 'no_account']);
 
 const c = t.common;
 const TITLES = {
@@ -122,7 +122,7 @@ export function Account() {
         return isSignedIn ? (
           <SignedIn onCode={setCode} onView={go} />
         ) : (
-          <SignedOut onCode={setCode} onView={go} />
+          <SignedOut onCode={setCode} onView={go} returned={ssoReturn !== null} />
         );
     }
   }
@@ -141,7 +141,7 @@ export function Account() {
       />
       {alert}
       {ssoReturn === null || code !== null ? null : (
-        <Notice tone={SSO_WORKED.has(ssoReturn) ? 'info' : 'error'} role="status">
+        <Notice tone={SSO_FINE.has(ssoReturn) ? 'info' : 'error'} role="status">
           {a.sso.results[ssoReturn](sso?.name ?? a.sso.section)}
         </Notice>
       )}
