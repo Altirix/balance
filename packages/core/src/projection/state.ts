@@ -9,6 +9,7 @@ import {
   type EventType,
   type ExpenseCreatedPayload,
   type GroupCreatedPayload,
+  type GroupUpdatedPayload,
   type ImportCommittedPayload,
   type MemberAddedPayload,
   type MemberArchivedPayload,
@@ -68,7 +69,9 @@ type RecordOf<Data, Flags = unknown> = RecordMeta & { readonly data: Data } & Re
 type Tombstone = { deleted: boolean };
 
 /** Base currency never changes (O7). */
-export type GroupRecord = RecordOf<GroupCreatedPayload>;
+export type GroupRecord = RecordOf<
+  GroupCreatedPayload & Pick<GroupUpdatedPayload, 'pay_reminders'>
+>;
 /** Never deleted, only archived (D14, I09). */
 export type MemberRecord = RecordOf<
   MemberAddedPayload,

@@ -403,7 +403,8 @@
         { "role": "heading", "name": "Notifications", "level": 1 },
         { "role": "switch", "name": "Expenses and comments" },
         { "role": "switch", "name": "Payments" },
-        { "role": "switch", "name": "Reminders to pay" }
+        { "role": "switch", "name": "Reminders to pay" },
+        { "role": "switch", "name": "Weekly reminders" }
       ]
     },
     {
@@ -3416,7 +3417,8 @@
         { "role": "dialog", "name": "Notifications" },
         { "role": "switch", "name": "Expenses and comments" },
         { "role": "switch", "name": "Payments" },
-        { "role": "switch", "name": "Reminders to pay" }
+        { "role": "switch", "name": "Reminders to pay" },
+        { "role": "switch", "name": "Weekly reminders" }
       ]
     },
     {

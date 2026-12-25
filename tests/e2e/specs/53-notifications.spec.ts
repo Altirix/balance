@@ -48,3 +48,21 @@ test('Ben turns on reminders, and Ana reminds him to pay once a day', async ({
     'Ben already got a reminder in the last day.',
   );
 });
+
+test('Ana turns on weekly reminders for the group, and Ben sees who did', async ({
+  newDevice,
+  watch,
+}) => {
+  const { a, b } = await startFlat(newDevice, watch);
+  await openTab(a.page, 'More');
+  await a.page.getByRole('button', { name: /^Notifications/ }).click();
+  const sheet = a.page.getByRole('dialog', { name: 'Notifications' });
+  await sheet.getByText('Weekly reminders').click();
+  await expect(sheet.getByRole('switch', { name: 'Weekly reminders' })).toBeChecked();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(pill(a.page)).toHaveText('Synced');
+
+  await syncByReload(b.page);
+  await openTab(b.page, 'Activity');
+  await expect(b.page.getByText('Ana turned on weekly reminders to pay')).toBeVisible();
+});

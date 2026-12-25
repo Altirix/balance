@@ -3,7 +3,12 @@ export const push = {
   kinds: {
     expenses: { label: 'Expenses and comments', sub: 'When you share or paid them' },
     payments: { label: 'Payments', sub: 'When someone records one with you' },
-    reminders: { label: 'Reminders to pay', sub: 'When someone you owe asks' },
+    reminders: { label: 'Reminders to pay', sub: 'When you owe someone' },
+  },
+  group: {
+    heading: 'For everyone in the group',
+    label: 'Weekly reminders',
+    sub: 'For whoever owes, if they take reminders',
   },
   install:
     'On an iPhone or iPad, notifications work once Balance is on the Home Screen. Tap Share, then Add to Home Screen, and open Balance from there.',

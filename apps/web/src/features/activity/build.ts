@@ -179,7 +179,14 @@ const payment = { subject: noSubject, amount: true } as const;
 /** Every event type and how its entry reads. Mapped, so `EVENTS[type]` keeps its event type. */
 const EVENTS: { [K in EventType]: EventKind<K> } = {
   'group.created': { sentence: s.groupCreated, lines: 'none', name: (w) => w.event.payload.name },
-  'group.updated': { sentence: s.groupUpdated, subject: noSubject },
+  'group.updated': {
+    sentence: (who, _name, w) => {
+      const { pay_reminders: on } = w.event.payload;
+      if (on === undefined) return s.groupUpdated(who);
+      return on ? s.remindersOn(who) : s.remindersOff(who);
+    },
+    subject: noSubject,
+  },
   'member.added': {
     sentence: (_, name) => s.memberAdded(name),
     ...created,
