@@ -15,7 +15,7 @@ function hold(session: string | null): void {
   signedIn.set(session !== null);
 }
 
-/** Call once at start. */
+/** Call at start, and before a step that must know whether this device is signed in. */
 export async function loadAccountSession(db: BalanceDb = getDb()): Promise<void> {
   const row = await db.meta.get(ACCOUNT_SESSION_KEY);
   hold(typeof row?.value === 'string' ? row.value : null);
