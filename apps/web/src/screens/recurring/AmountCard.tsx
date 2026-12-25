@@ -1,3 +1,4 @@
+import { SumInput } from '../../components/form/SumField';
 import { lazy, Suspense, useState } from 'react';
 import type { ProjectionState } from '@balance/core';
 import { Card, Row, Rows, AddRow, Tabs } from '../../components/Card';
@@ -234,15 +235,14 @@ function StepRow(props: StepRowProps) {
         <span className="details-card__unit" aria-hidden="true">
           {currencySymbol(props.currency)}
         </span>
-        <input
+        <SumInput
+          currency={props.currency}
           id={props.id}
           className="details-card__input"
-          inputMode="decimal"
-          autoComplete="off"
           placeholder="0.00"
           aria-label={a.stepAmount(day)}
           value={props.amount}
-          onChange={(e) => props.onAmount(e.target.value)}
+          onChange={props.onAmount}
         />
       </span>
       {props.onRemove === undefined ? (

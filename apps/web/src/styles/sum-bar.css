@@ -37,3 +37,19 @@
 .sum-bar__total:not(:empty) {
   padding: 0 var(--space-3) 0 var(--space-2);
 }
+
+/* A small field (SumInput): the wrapper makes no box, and the bar lies over what holds the input.
+   At the end of a row it lines up with the row's end, so it stays on the page. */
+.sum-input {
+  display: contents;
+}
+
+:has(> .sum-input) {
+  position: relative;
+}
+
+.split-line .sum-input > .sum-bar {
+  right: 0;
+  left: auto;
+  transform: none;
+}

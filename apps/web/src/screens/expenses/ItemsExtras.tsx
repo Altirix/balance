@@ -1,10 +1,11 @@
 import { rateOf } from '@balance/core';
 import type { ServiceSplit, ServiceSplitMode } from '@balance/schema';
-import { useCallback, useId, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useId, useRef, useState } from 'react';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, OpenRow, Row, Rows } from '../../components/Card';
 import { DropdownPanel } from '../../components/Dropdown';
 import { TextRow } from '../../components/form/DetailsCard';
+import { SumInput } from '../../components/form/SumField';
 import { PlusIcon, TrashIcon } from '../../components/icons';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { Segments } from '../../components/Segments';
@@ -299,12 +300,32 @@ interface ChargeContext {
   onChange: (items: ItemsDraft) => void;
 }
 
+/** The input of a charge's amount, the one big field of its hero. */
+function amountInput(
+  label: string,
+  currency: string,
+  value: string,
+  onChange: (text: string) => void,
+) {
+  return (
+    <SumInput
+      currency={currency}
+      className="typed-line"
+      aria-label={c().amount(label)}
+      placeholder="0.00"
+      size={6}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
 /** The name over the amount typed in place, in the item sheet's hero. */
 function ChargeHero(props: {
   label: string;
-  amount: string;
   currency: string;
-  onAmount: (text: string) => void;
+  /** The amount's input (`amountInput`). */
+  children: ReactNode;
   /** A fee's own name, typed in place of the label (boards ScanItemsChargeFee, ChargeNew). */
   name?: { text: string; onChange: (text: string) => void };
   /** How a charge with no choice of split is shared, as a plain line under the amount. */
@@ -328,16 +349,7 @@ function ChargeHero(props: {
         <span className="amount-hero__sign" aria-hidden="true">
           {currencySymbol(props.currency)}
         </span>
-        <input
-          className="typed-line"
-          aria-label={c().amount(props.label)}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0.00"
-          size={6}
-          value={props.amount}
-          onChange={(e) => props.onAmount(e.target.value)}
-        />
+        {props.children}
       </label>
       {props.note === undefined ? null : <p className="field__hint">{props.note}</p>}
     </div>
@@ -394,13 +406,11 @@ function TaxCharge(
   };
   return (
     <>
-      <ChargeHero
-        label={props.label}
-        amount={typing.amount}
-        currency={currency}
-        onAmount={(text) => apply(typeTaxAmount(typing, items, code, text, currency))}
-        note={c().sharedByValue}
-      />
+      <ChargeHero label={props.label} currency={currency} note={c().sharedByValue}>
+        {amountInput(props.label, currency, typing.amount, (text) =>
+          apply(typeTaxAmount(typing, items, code, text, currency)),
+        )}
+      </ChargeHero>
       <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
           <TextRow
@@ -533,17 +543,13 @@ function ValueCharge(
   const setRateText = (rate: string) => props.onTyping({ ...props.typing, rate });
   return (
     <>
-      <ChargeHero
-        label={props.label}
-        amount={props.amount}
-        currency={currency}
-        name={props.name}
-        onAmount={(text) => {
+      <ChargeHero label={props.label} currency={currency} name={props.name}>
+        {amountInput(props.label, currency, props.amount, (text) => {
           props.setAmount(text);
           const rate = rateForAmount(items, currency, text);
           if (rate !== null) setRateText(rate);
-        }}
-      />
+        })}
+      </ChargeHero>
       <Card id={`${uid}-details`} title={t.sheets.item.details}>
         <Rows>
           <TextRow

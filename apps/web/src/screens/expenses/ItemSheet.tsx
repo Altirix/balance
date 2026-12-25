@@ -190,7 +190,7 @@ function ItemBody(props: ItemSheetProps) {
       label={label}
       value={typing[field] ?? shown[field]}
       placeholder={placeholder}
-      inputMode="decimal"
+      currency={currency}
       error={errorOf(field)}
       onChange={(text) => type(field, text)}
       onBlur={() => leave(field)}
