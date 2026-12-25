@@ -96,7 +96,7 @@ describe('balances screen', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: s.shareGroupLink }));
     const sheet = await screen.findByRole('dialog', { name: en.security.link.title });
-    expect(within(sheet).getByRole('img', { name: en.security.link.qrLabel })).toBeVisible();
+    expect(await within(sheet).findByRole('img', { name: en.security.link.qrLabel })).toBeVisible();
     expect(
       within(sheet).getByRole('button', { name: en.screens.createGroup.shareCopy }),
     ).toBeVisible();

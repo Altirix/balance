@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { act } from '@testing-library/react';
+import { Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lazyScreen, screensReady } from '../src/app/lazy';
+import { lazyScreen, partOnUse, prepareScreen, screensReady } from '../src/app/lazy';
 import { createMemoryRouter, RouterProvider, type RouteObject } from '../src/app/router';
 import { showFirstScreen } from '../src/app/screen-move';
 import { loadsWith, useLiveQuery } from '../src/db/live';
@@ -119,6 +120,28 @@ describe('first screen of a page load', () => {
     });
 
     expect(shown).toEqual([{ text: 'Your groups, Your account', loadingBlock: false }]);
+  });
+
+  it('waits for the parts a screen of the first load is prepared with', async () => {
+    const { shown, boot } = loadPage();
+    const chunk = deferred<{ default: () => React.JSX.Element }>();
+    const Recently = partOnUse(() => chunk.promise);
+    function Balances() {
+      return (
+        <Suspense fallback="Balances">
+          Balances: <Recently />
+        </Suspense>
+      );
+    }
+    prepareScreen(Balances, () => Recently.preload());
+
+    const started = start([{ path: '/group', element: <Balances /> }], '/group', boot);
+    await act(async () => {
+      chunk.resolve({ default: () => <>Lunch</> });
+      await started;
+    });
+
+    expect(shown).toEqual([{ text: 'Balances: Lunch', loadingBlock: false }]);
   });
 
   it('waits for any other data handed to loadsWith', async () => {
