@@ -8,6 +8,6 @@
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "^12.2.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
