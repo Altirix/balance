@@ -5,13 +5,21 @@ import { newGroupToken } from '../../src/auth/token';
 import { createApp } from '../../src/app';
 import type { Database } from '../../src/db/client';
 import { CREATOR, openTestDb } from '../db/helpers';
-import { createGroup, deviceHeaders, expectCode, postAs, type Group } from '../security/helpers';
+import {
+  createGroup,
+  deviceHeaders,
+  expectCode,
+  oneMember,
+  postAs,
+  push,
+  type Group,
+} from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 
 const DAY_MS = 86_400_000;
-const BEN = newId();
 let app: Hono;
 let g: Group;
+let BEN: string;
 let now: number;
 
 beforeEach(async () => {
@@ -24,7 +32,14 @@ beforeEach(async () => {
     now: () => now,
   });
   g = await createGroup(app);
+  BEN = await addMember('Ben');
 }, 60_000);
+
+async function addMember(name: string): Promise<string> {
+  const event = oneMember(g, name);
+  await push(app, g, [event]);
+  return event.entity_id;
+}
 
 const device = (fields: object = {}) => ({
   member_id: BEN,
@@ -63,6 +78,21 @@ describe('push subscriptions', () => {
     'https://localhost/x',
   ])('refuses %s, which is no push service', async (endpoint) => {
     await expectCode(await subscribe({ endpoint }), 400, 'invalid_request');
+  });
+
+  it('refuses a device for someone who is no member', async () => {
+    await expectCode(await subscribe({ member_id: newId() }), 422, 'unknown_member');
+  });
+
+  it('keeps a member reachable when another member adds more devices than a group keeps', async () => {
+    await subscribe();
+    const crowd = await addMember('Crowd');
+    for (let i = 0; i < 201; i += 1) {
+      const endpoint = `https://fcm.googleapis.com/fcm/send/${i}`;
+      await subscribe({ member_id: crowd, endpoint });
+    }
+
+    expect(await reachable()).toContain(BEN);
   });
 
   it('ends with the group link: a new link drops every device', async () => {

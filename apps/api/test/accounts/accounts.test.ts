@@ -22,12 +22,13 @@ import { createFoldingStateLoader } from '../../src/sync/state-loader';
 import {
   accountPasskeys,
   accountSessions,
+  groups,
   groupSecurityLog,
   memberLinks,
 } from '../../src/db/schema/index';
 import { SECURITY_LOG_KEPT } from '../../src/db/member-access';
 import { CREATOR, DEVICE, memberAdded, openTestDb, type TestDb } from '../db/helpers';
-import { createGroup, makeApp, post, socket, type Group } from '../security/helpers';
+import { createGroup, expectCode, makeApp, post, socket, type Group } from '../security/helpers';
 import { PERMISSIVE_TEST_LIMITS } from '../security/limits';
 import { FakePasskey } from './fake-passkey';
 
@@ -76,22 +77,62 @@ interface Signed {
   accountId: string;
 }
 
-async function createAccount(): Promise<Signed> {
+async function createAccount(headers: Record<string, string> = {}): Promise<Signed> {
   const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
-  const opts = await options('/accounts/options/create', {}, { name: 'Ana' });
+  const opts = await options('/accounts/options/create', headers, { name: 'Ana' });
   const session = newGroupToken();
   const recovery = recoveryCode();
-  const res = await post(app, '/accounts', {
+  const request = {
     challenge_id: opts.challenge_id,
     answer: passkey.register(opts.options),
     label: 'Phone',
     session,
     recovery_code: recovery,
-  });
+  };
+  const res = await post(app, '/accounts', request, headers);
   expect(res.status).toBe(200);
   const body = AccountResponse.parse(await res.json());
   return { passkey, session, recovery, accountId: body.account_id };
 }
+
+describe('new accounts where only the operator makes groups (D64)', () => {
+  const bearer = (group: Group) => ({ authorization: `Bearer ${group.token}` });
+  let group: Group;
+
+  beforeEach(async () => {
+    group = await createGroup(app);
+    app = makeApp(t, PERMISSIVE_TEST_LIMITS, {
+      config: { maxBodyBytes: 1_048_576, version: 'test', groupCreation: 'operator' },
+      passkey: { origin: ORIGIN, rpId: RP_ID },
+      now: () => clock,
+    });
+  });
+
+  it('opens one for a device that holds the link of a group', async () => {
+    const { session } = await createAccount(bearer(group));
+    expect((await get('/accounts/me', sessionHeader(session))).status).toBe(200);
+  });
+
+  it.each(['/accounts/options/create', '/accounts'])('refuses %s without a link', async (path) => {
+    const passkey = new FakePasskey({ origin: ORIGIN, rpId: RP_ID });
+    const opts = await options('/accounts/options/create', bearer(group));
+    const body = {
+      challenge_id: opts.challenge_id,
+      answer: passkey.register(opts.options),
+      label: 'Phone',
+      session: newGroupToken(),
+      recovery_code: recoveryCode(),
+    };
+    const sent = path === '/accounts' ? body : {};
+    await expectCode(await post(app, path, sent), 403, 'group_needed');
+  });
+
+  it('refuses the public link of the demo group', async () => {
+    await t.db.update(groups).set({ demo: true }).where(eq(groups.id, group.id));
+    const res = await post(app, '/accounts/options/create', {}, bearer(group));
+    await expectCode(res, 403, 'group_needed');
+  });
+});
 
 describe('accounts with passkeys (D52)', () => {
   it('says so in the instance settings, and is off without a passkey origin', async () => {

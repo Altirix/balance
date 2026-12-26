@@ -4,6 +4,7 @@ import {
   CODE_INCORRECT_CODE,
   CONFIRMATION_MISMATCH_CODE,
   GROUP_DELETED_CODE,
+  GROUP_NEEDED_CODE,
   LAST_PASSKEY_CODE,
   LAST_WAY_IN_CODE,
   MEMBER_LINKED_CODE,
@@ -80,7 +81,9 @@ const REFUSALS = {
   not_admin: [403, 'not_admin', 'Only an admin of the group can do this.'],
   claim_needed: [403, 'claim_needed', 'This group needs a claim link from an admin.'],
   last_admin: [409, 'last_admin', 'Make another member an admin first.'],
+  no_member: [422, 'unknown_member', 'No such member in this group.'],
   // Accounts (D52, D57).
+  group_needed: [403, GROUP_NEEDED_CODE, 'Open a group of this server on this device first.'],
   no_account: [404, 'not_found', 'No such account.'],
   no_passkey: [404, 'not_found', 'No such passkey.'],
   passkey: [403, PASSKEY_FAILED_CODE, 'The passkey could not be checked.'],

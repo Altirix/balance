@@ -124,6 +124,8 @@ export const SSO_IN_USE_CODE = 'sso_in_use';
 export const NO_SSO_CODE = 'no_sso';
 /** The provider could not be reached (D57). */
 export const SSO_UNAVAILABLE_CODE = 'sso_unavailable';
+/** 403: the operator makes the groups here, so a new account needs the link of one (D64). */
+export const GROUP_NEEDED_CODE = 'group_needed';
 
 /**
  * How an SSO sign-in ended (D57): the `sso` query parameter of `/account` after the callback.
