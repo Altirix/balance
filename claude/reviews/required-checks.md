@@ -57,7 +57,7 @@ gh api -X PUT repos/Altirix/balance/rulesets/29716697 --input claude/reviews/rul
 | Case | What to do |
 |---|---|
 | A red check that also fails on main | The `red-vs-main` job says whether it is unrelated. It now also lists a red or unfinished Database, Mutation (changed lines) or CodeQL run as not safe. A required check that is red still blocks the merge: fix it, or have the owner remove the rule for that merge and put it back (the rollback and step 1 above). |
-| The design pictures pull request | It is opened with the workflow's token, which starts no `pull_request` run. The Design pictures workflow starts the four required checks on its branch by `workflow_dispatch` and turns on auto-merge (needs "Allow auto-merge" in the repository settings). |
+| The design pictures pull request | It is opened with the workflow's token, which starts no `pull_request` run. The Design pictures workflow starts the four required checks on its branch by `workflow_dispatch` and turns on auto-merge (needs "Allow auto-merge" in the repository settings). It first closes any older pictures pull request, so only one is open. |
 | Dependabot pull requests | They start the checks like any pull request. |
 
 ## 4. Release tags
