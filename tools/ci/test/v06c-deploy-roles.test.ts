@@ -69,7 +69,9 @@ describe('DC-4: the API and the worker connect as a role with rights on rows onl
       'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_user";',
     );
     expect(sql).toContain('REVOKE UPDATE, TRUNCATE, REFERENCES, TRIGGER ON public.events');
-    expect(sql).not.toMatch(/GRANT ALL|SUPERUSER(?! )|OWNER TO|pg_read_server_files|pg_execute/);
+    expect(sql).not.toMatch(
+      /GRANT CREATE|GRANT ALL|SUPERUSER(?! )|OWNER TO|pg_read_server_files|pg_execute/,
+    );
     // The password comes from the environment, never from the command line.
     expect(sql).toContain('\\getenv app_password APP_DB_PASSWORD');
     expect(await service('db-roles')).not.toMatch(/-v\s+app_password/);

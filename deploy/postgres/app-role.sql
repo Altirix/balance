@@ -44,10 +44,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA public
 GRANT USAGE ON SCHEMA drizzle TO :"app_user";
 GRANT SELECT ON drizzle.__drizzle_migrations TO :"app_user";
 
--- Until the API and the worker stop running the migration at their start (they find nothing to
--- apply, but the run begins with `create schema if not exists drizzle` and `create table if not
--- exists` on the journal, which Postgres checks for the right to create): the right to create a
--- schema and a table in `drizzle`. No right on any existing table comes with it. A pending
--- migration still fails for this role, so only `migrate` changes the schema.
-GRANT CREATE ON DATABASE :"db" TO :"app_user";
-GRANT CREATE ON SCHEMA drizzle TO :"app_user";
+-- The API and the worker look for pending migrations at their start and create nothing. Releases
+-- before 0.9 needed the right to create a schema and a table for that: it goes.
+REVOKE CREATE ON DATABASE :"db" FROM :"app_user";
+REVOKE CREATE ON SCHEMA drizzle FROM :"app_user";

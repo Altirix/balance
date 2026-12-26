@@ -121,12 +121,15 @@ export async function applyMigrations(
   await conn.query('begin');
   try {
     await conn.query(`select pg_advisory_xact_lock(${MIGRATION_LOCK_KEY})`);
-    await conn.query('create schema if not exists "drizzle"');
-    await conn.query(
-      `create table if not exists ${MIGRATIONS_TABLE} (id serial primary key, hash text not null, created_at bigint)`,
-    );
     const applied = await readApplied(conn);
     const pending = planMigrations(files, applied);
+    // With nothing to do it only reads: the app's database role may not create anything.
+    if (pending.length > 0) {
+      await conn.query('create schema if not exists "drizzle"');
+      await conn.query(
+        `create table if not exists ${MIGRATIONS_TABLE} (id serial primary key, hash text not null, created_at bigint)`,
+      );
+    }
     for (const file of pending) {
       for (const statement of file.statements) await conn.query(statement);
       await conn.query(`insert into ${MIGRATIONS_TABLE} (hash, created_at) values ($1, $2)`, [

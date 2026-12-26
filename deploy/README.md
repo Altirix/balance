@@ -201,6 +201,7 @@ With `operator`:
 |---|---|
 | `POST /v1/groups` | Answers `403 group_creation_closed` before it reads the token or spends a budget. Nothing is stored. |
 | The app | Reads `GET /v1/instance`. It hides "Create group" and "Restore from a file" and says: "New groups are created by the person who runs this server. Ask them for a link." An app that has not asked yet shows the form, and shows the same sentence when the server answers 403. |
+| New accounts | With accounts on, a new passkey account needs the link of a group on the device (D64). Without one the app says to open a group link first. New accounts through your SSO provider do not need it. |
 | Existing groups | Joining, syncing, pushing, exports, delete, and link rotation are unchanged. |
 | Restore from a file and the JSON import | Both make a new group with `POST /v1/groups`, so both are refused. The Splitwise import works inside an existing group and is not affected. To restore a file, set `GROUP_CREATION=open`, restart the API, let the member restore, then set it back. |
 | Your own groups | `balance-admin groups create` works in both modes. |
@@ -849,7 +850,7 @@ The API faces the internet, so it connects to Postgres as a role that can read a
 
 The one-shot `db-roles` service makes the app role after `migrate`, with `deploy/postgres/app-role.sql`. Each run sets the password of `postgres.env` and grants the same rights on every table, so a release that adds a table needs nothing from you. To change the app password, edit `postgres.env`, `api.env` and `worker.env`, then run `docker compose -f deploy/compose.yaml up -d db-roles api worker`.
 
-Until the API and the worker stop running the migration at their start, the app role also has the right to create a schema in the database and a table in the `drizzle` schema. They find nothing to apply, but that check asks for this right. It gives no right on any existing table, and a pending migration still fails for this role.
+The API and the worker look for pending migrations at their start. With none they only read, so the app role has no right to create anything. A pending migration fails for this role: only `migrate` changes the schema.
 
 **Move a running server to the app role.** A server set up before this section has one role, and `api.env` and `worker.env` connect as the owner. Nothing changes until you take these steps: with no `APP_DB_USER`, `db-roles` does nothing and exits.
 
@@ -890,7 +891,7 @@ Until the API and the worker stop running the migration at their start, the app 
 
 **Way back.** Set `DATABASE_URL` of `api.env` and `worker.env` back to the owner and run `docker compose -f deploy/compose.yaml up -d api worker`. The app role can stay; to remove it, take the two lines out of `postgres.env` and run `docker compose -f deploy/compose.yaml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "drop owned by balance_app; drop role balance_app"'`.
 
-This section is for the Compose stack. The NixOS module of Altirix/nix-packages does not read `postgres.env` or `deploy/postgres/app-role.sql`.
+This section is for the Compose stack. The NixOS module of Altirix/nix-packages does not read `postgres.env`. With a local database it runs `deploy/postgres/app-role.sql` itself.
 
 ## Update the pinned images
 

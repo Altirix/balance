@@ -171,6 +171,7 @@ export const account = {
     cancelled: 'The passkey prompt was closed. Try again.',
     passkey: 'The passkey did not work. Try again.',
     session: 'You were signed out. Sign in again.',
+    groupNeeded: 'Open the link of a group on this device first, then create your account.',
     busy: 'Too many tries. Wait a few minutes and try again.',
     failed: 'That did not work. Try again.',
   },

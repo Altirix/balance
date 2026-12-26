@@ -33,6 +33,7 @@ export function problemText(problem: AccountProblem): string {
     last_way_in: sso.lastWayIn,
     sso_only: sso.only,
     sso_unavailable: sso.unavailable,
+    group_needed: e.groupNeeded,
     busy: e.busy,
     offline,
     failed: e.failed,
