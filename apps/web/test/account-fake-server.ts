@@ -35,6 +35,8 @@ export class AccountServer {
   /** The check digits both devices get for an approved device code. */
   deviceCheck = '4719';
   accounts = true;
+  /** The group token a new account needs (D64), or null where anyone may make one. */
+  invite: string | null = null;
   /** SSO of the server (D57), or null for none. */
   sso: { name: string; only: boolean } | null = null;
   /** The SSO link of the account, or null. */
@@ -110,7 +112,7 @@ export class AccountServer {
         ...(this.sso === null ? {} : { sso: this.sso }),
       });
     }
-    if (path.startsWith('/accounts')) return this.accountRoute(path, session, body);
+    if (path.startsWith('/accounts')) return this.accountRoute(path, headers, body);
     const base = `/groups/${this.groupId}`;
     if (path === base) {
       return this.reply({
@@ -129,7 +131,10 @@ export class AccountServer {
     return this.error('not_found', 404);
   };
 
-  private accountRoute(path: string, session: string | null, body: Record<string, unknown>) {
+  private accountRoute(path: string, headers: Headers, body: Record<string, unknown>) {
+    const session = headers.get('X-Account-Session');
+    const invited =
+      this.invite === null || headers.get('Authorization') === `Bearer ${this.invite}`;
     const options = () => this.reply({ challenge_id: newId(), options: { challenge: 'x' } });
     // A new passkey's options also name the site, the person and the key types, as WebAuthn asks.
     const createOptions = () =>
@@ -144,10 +149,12 @@ export class AccountServer {
       });
     switch (path) {
       case '/accounts/options/create':
+        if (!invited) return this.error('group_needed', 403);
         return createOptions();
       case '/accounts/options/sign-in':
         return options();
       case '/accounts':
+        if (!invited) return this.error('group_needed', 403);
         this.recovery = String(body.recovery_code);
         return this.signIn(body.session);
       case '/accounts/sign-in':

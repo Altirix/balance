@@ -65,6 +65,21 @@ describe('account screen (D52)', () => {
     expect(await screen.findByRole('heading', { name: /^Passkeys/ })).toBeInTheDocument();
   });
 
+  it('creates an account with the link of a group where the server asks for one (D64)', async () => {
+    server.invite = (await getDb().groups.get(seeded.groupId))?.token ?? '';
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: a.create.submit }));
+    await waitFor(() => expect(signedIn.get()).toBe(true));
+  });
+
+  it('asks for a group link first when no group here is good enough (D64)', async () => {
+    server.invite = 'another group';
+    renderAt('/account');
+    await userEvent.click(await screen.findByRole('button', { name: a.create.submit }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(a.errors.groupNeeded);
+    expect(signedIn.get()).toBe(false);
+  });
+
   it('signs in with a passkey and says so when the prompt is closed', async () => {
     getPasskey.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
     renderAt('/account');

@@ -34,7 +34,11 @@ export async function subscribePush(
 ): Promise<Response> {
   const { tokenHash, grantHash } = c.get('credentials');
   const groupId = c.get('group').id;
-  await storeSubscription(api.db, { groupId, credentials: { tokenHash, grantHash }, device });
+  await storeSubscription(api.db, api.loader, {
+    groupId,
+    credentials: { tokenHash, grantHash },
+    device,
+  });
   return pushStatus(c, api);
 }
 

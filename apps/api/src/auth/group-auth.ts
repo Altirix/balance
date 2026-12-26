@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { PIN_GRANT_HEADER } from '@balance/schema';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -97,6 +97,18 @@ export function groupAuth(
     c.set('credentials', { tokenHash: hash, pinHash: row.pinHash, grantHash, accountSessionHash });
     await next();
   });
+}
+
+/** Whether the request holds the link of a group; the demo's link is public, so it does not count. */
+export async function holdsGroupLink(db: Database, c: Context): Promise<boolean> {
+  const token = readBearerToken(c.req.header(AUTH_HEADER));
+  if (token === null) return false;
+  const live = and(isNull(groups.deletedAt), eq(groups.demo, false));
+  const rows = await db
+    .select({ id: groups.id })
+    .from(groups)
+    .where(and(eq(groups.tokenHash, hashGroupToken(token)), live));
+  return rows.length > 0;
 }
 
 /** 128 bits: no slow hash. */

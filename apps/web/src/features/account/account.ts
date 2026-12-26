@@ -13,6 +13,7 @@ import {
   DeviceCodeApproved,
   DeviceCodeClaimed,
   DeviceCodeInfo,
+  GROUP_NEEDED_CODE,
   LAST_PASSKEY_CODE,
   LAST_WAY_IN_CODE,
   SSO_ONLY_CODE,
@@ -38,9 +39,16 @@ import {
   type StartDeviceCodeRequest,
   type StartSsoRequest,
 } from '@balance/schema';
-import { ApiError, apiFetch, call, classifyError, type ErrorTable } from '../../api/client';
+import {
+  ApiError,
+  apiFetch,
+  call,
+  classifyError,
+  groupAuth,
+  type ErrorTable,
+} from '../../api/client';
 import { PUBLIC_ORIGIN } from '../../config';
-import { getDb, type BalanceDb } from '../../db/store';
+import { getDb, type BalanceDb, type GroupRow } from '../../db/store';
 import { newGroupToken } from '../../group/link';
 import { forgetSession, keepSession } from './session';
 
@@ -60,6 +68,7 @@ export type AccountProblem =
   | 'last_way_in'
   | 'sso_only'
   | 'sso_unavailable'
+  | 'group_needed'
   | 'busy'
   | 'offline'
   | 'failed';
@@ -72,6 +81,7 @@ const CODE_PROBLEMS: [string, AccountProblem][] = [
   [LAST_WAY_IN_CODE, 'last_way_in'],
   [SSO_ONLY_CODE, 'sso_only'],
   [SSO_UNAVAILABLE_CODE, 'sso_unavailable'],
+  [GROUP_NEEDED_CODE, 'group_needed'],
 ];
 
 const PROBLEMS: ErrorTable<AccountProblem> = [
@@ -114,15 +124,26 @@ function checked<T extends object>(options: object, is: (o: object) => o is T): 
   throw new Error('Passkey options without a challenge');
 }
 
-const post = <T>(path: string, parse: (json: unknown) => T | null | undefined, body: object = {}) =>
-  call(path, parse, { method: 'POST', body });
-const passkeyOptions = (path: string, body = {}) =>
-  post(path, (json) => PasskeyOptionsResponse.safeParse(json).data, body);
+/** A group whose link goes with a call. */
+type Invite = GroupRow | undefined;
+
+const post = <T>(
+  path: string,
+  parse: (json: unknown) => T | null | undefined,
+  body: object = {},
+  invite?: Invite,
+) => call(path, parse, { method: 'POST', body, ...(invite && { auth: groupAuth(invite) }) });
+const passkeyOptions = (path: string, body = {}, invite?: Invite) =>
+  post(path, (json) => PasskeyOptionsResponse.safeParse(json).data, body, invite);
 
 /** Signs this device in with a session made here; it is kept only once the server accepted it. */
-async function signInWith(path: string, body: (session: string) => object): Promise<void> {
+async function signInWith(
+  path: string,
+  body: (session: string) => object,
+  invite?: Invite,
+): Promise<void> {
   const session = newGroupToken();
-  await post(path, account, body(session));
+  await post(path, account, body(session), invite);
   await keepSession(session);
 }
 
@@ -134,20 +155,30 @@ function newCode(length: number): string {
 
 const newRecoveryCode = () => newCode(RECOVERY_CODE_LENGTH);
 
+/**
+ * The options of a new account. A server whose operator makes the groups asks for the link of one
+ * (D64): only then do the groups of this device go along, one at a time, as a link may have ended.
+ */
+async function newAccountOptions(name: string) {
+  let refused: unknown;
+  for (const invite of [undefined, ...(await getDb().groups.toArray())]) {
+    try {
+      return { invite, ...(await passkeyOptions('/accounts/options/create', { name }, invite)) };
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== GROUP_NEEDED_CODE) throw error;
+      refused = error;
+    }
+  }
+  throw refused;
+}
+
 /** A new account with its first passkey. Returns the recovery code to show once. */
 export async function createAccount(label: string): Promise<string> {
-  const { challenge_id, options } = await passkeyOptions('/accounts/options/create', {
-    name: label,
-  });
+  const { invite, challenge_id, options } = await newAccountOptions(label);
   const answer = await startRegistration({ optionsJSON: checked(options, isCreationOptions) });
   const recovery_code = newRecoveryCode();
-  await signInWith('/accounts', (session): CreateAccountRequest => ({
-    challenge_id,
-    answer: { ...answer },
-    label,
-    session,
-    recovery_code,
-  }));
+  const body = { challenge_id, answer: { ...answer }, label, recovery_code };
+  await signInWith('/accounts', (session): CreateAccountRequest => ({ ...body, session }), invite);
   return recovery_code;
 }
 

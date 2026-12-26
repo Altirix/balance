@@ -1,7 +1,9 @@
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { and, arrayContains, desc, eq, inArray } from 'drizzle-orm';
+import { and, arrayContains, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ownEntry } from '@balance/core';
 import type { PushKind, RemindResponse, SubscribePushRequest } from '@balance/schema';
 import { refuse } from '../http/errors';
+import type { GroupStateLoader } from '../sync/state-loader';
 import type { Database, Transaction } from './client';
 import { lockForWrite, type RequestCredentials } from './group-security';
 import { notifyGroupChanged } from './head-notify';
@@ -10,7 +12,7 @@ import { pushKeys, pushSubscriptions } from './schema/index';
 
 /** Push notifications (D61): the devices of a group, and reminders to pay. The worker sends. */
 
-/** Devices kept for each group: the newest. */
+/** Devices kept for each group. At least one a member, as a group has at most as many members. */
 const MAX_DEVICES_PER_GROUP = 200;
 /** A member is reminded at most once in this time, whoever asks. */
 const REMIND_EVERY_MS = 24 * 3_600_000;
@@ -67,11 +69,14 @@ interface Asked {
 /** A device starts at the head: it hears of what comes next, never of the history. */
 export async function storeSubscription(
   db: Database,
+  loader: GroupStateLoader,
   input: Asked & { device: SubscribePushRequest },
 ): Promise<void> {
   const { groupId, device } = input;
   await db.transaction(async (tx) => {
     const group = await lockForWrite(tx, groupId, input.credentials);
+    const { state } = await loader.load(tx, groupId, group.headSeq);
+    if (ownEntry(state.members, device.member_id) === undefined) refuse('no_member');
     const fields = {
       endpoint: device.endpoint,
       p256dh: device.p256dh,
@@ -95,12 +100,17 @@ export async function storeSubscription(
   });
 }
 
+/**
+ * Over the cap, each member keeps their newest device before anyone keeps a second one, so many
+ * devices of one member never push out the others.
+ */
 async function dropOldest(tx: Transaction, groupId: string): Promise<void> {
+  const { id, memberId } = pushSubscriptions;
   const over = tx
-    .select({ id: pushSubscriptions.id })
+    .select({ id })
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.groupId, groupId))
-    .orderBy(desc(pushSubscriptions.id))
+    .orderBy(sql`row_number() over (partition by ${memberId} order by ${id} desc)`, desc(id))
     .offset(MAX_DEVICES_PER_GROUP);
   await tx.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, over));
 }

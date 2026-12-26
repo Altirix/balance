@@ -57,6 +57,25 @@ afterAll(async () => {
 });
 
 describe.skipIf(adminUrl === undefined)('migrations on a real Postgres server', () => {
+  it('starts for a role that may create nothing, once the migrations are applied', async () => {
+    const url = await scratchDatabase();
+    await withClient(url, async (client) => {
+      await migrateConnection(client);
+      const role = `reader_${randomBytes(6).toString('hex')}`;
+      await client.query(`create role ${role}`);
+      try {
+        await client.query(`grant usage on schema drizzle to ${role}`);
+        await client.query(`grant select on drizzle.__drizzle_migrations to ${role}`);
+        await client.query(`set role ${role}`);
+        expect((await migrateConnection(client)).pending).toEqual([]);
+      } finally {
+        await client.query('reset role');
+        await client.query(`drop owned by ${role}`);
+        await client.query(`drop role ${role}`);
+      }
+    });
+  });
+
   it('lets one of many processes that start at once migrate, and the rest wait', async () => {
     const url = await scratchDatabase();
     const pools = Array.from({ length: 6 }, () => new pg.Pool({ connectionString: url, max: 1 }));

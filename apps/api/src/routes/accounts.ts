@@ -33,6 +33,7 @@ import {
 } from '@balance/schema';
 import { groupsAllowed, SsoError, type SsoChecks } from '../accounts/sso/client';
 import { SSO_CALLBACK_PATH } from '../accounts/sso/config';
+import { holdsGroupLink } from '../auth/group-auth';
 import { hashGroupToken as hash, tokenHashesEqual } from '../auth/token';
 import {
   approveDeviceCode,
@@ -160,6 +161,15 @@ const open =
   (call) =>
     ssoOnly(call.api) ? Promise.resolve({ refuse: 'sso_only' }) : run(call);
 
+/** Where only the operator makes groups, a new passkey account needs the link of one (D64). */
+const invited =
+  <B>(run: Run<B>): Run<B> =>
+  async (call) => {
+    const { api, c } = call;
+    const welcome = api.groupCreation === 'open' || (await holdsGroupLink(api.db, c));
+    return welcome ? run(call) : { refuse: 'group_needed' };
+  };
+
 /** A 40-bit code is checked only while failed-auth budget is left (A4). */
 const guessing =
   <B>(run: Run<B>): Run<B> =>
@@ -250,32 +260,36 @@ async function registered(
 
 /** The challenge ID is the ID the account gets, so the passkey carries it. */
 export const createOptions = account(
-  open(async ({ api, body }: Call<z.infer<typeof CreateOptionsRequest>>) => {
-    const accountId = randomUUID();
-    const opts = await registration(api, body.name ?? DEFAULT_ACCOUNT_NAME, accountId);
-    return offer(api, 'register', opts, null, accountId);
-  }),
+  open(
+    invited(async ({ api, body }: Call<z.infer<typeof CreateOptionsRequest>>) => {
+      const accountId = randomUUID();
+      const opts = await registration(api, body.name ?? DEFAULT_ACCOUNT_NAME, accountId);
+      return offer(api, 'register', opts, null, accountId);
+    }),
+  ),
 );
 
 export const create = account(
-  open(async ({ api, body }: Call<CreateAccountRequest>) => {
-    const passkey = await registered(api, body, 'register', null);
-    if (passkey === null) return { refuse: 'passkey' };
-    const accountId = body.challenge_id;
-    const recoveryHash = hashRecovery(body.recovery_code);
-    const sessionHash = hash(body.session);
-    // Only a stored account keeps its place in the instance budget (Fable review, A5).
-    const slot = api.rate.takeAccountCreate();
-    if (!slot.allowed) return { limited: slot.retryAfterSeconds };
-    try {
-      const date = today(api);
-      await createAccount(api.db, { accountId, recoveryHash, passkey, sessionHash, date });
-    } catch (err) {
-      api.rate.refundAccountCreate();
-      throw err;
-    }
-    return { account: accountId };
-  }),
+  open(
+    invited(async ({ api, body }: Call<CreateAccountRequest>) => {
+      const passkey = await registered(api, body, 'register', null);
+      if (passkey === null) return { refuse: 'passkey' };
+      const accountId = body.challenge_id;
+      const recoveryHash = hashRecovery(body.recovery_code);
+      const sessionHash = hash(body.session);
+      // Only a stored account keeps its place in the instance budget (Fable review, A5).
+      const slot = api.rate.takeAccountCreate();
+      if (!slot.allowed) return { limited: slot.retryAfterSeconds };
+      try {
+        const date = today(api);
+        await createAccount(api.db, { accountId, recoveryHash, passkey, sessionHash, date });
+      } catch (err) {
+        api.rate.refundAccountCreate();
+        throw err;
+      }
+      return { account: accountId };
+    }),
+  ),
 );
 
 /** Discoverable passkeys: no list of credentials, so nothing about any account is shown. */
