@@ -192,6 +192,13 @@
       "padding": "0px 4px 0px 14px"
     }
   },
+  "drop-area": {
+    "Box": {
+      "padding": "36px 20px",
+      "border-radius": "20px",
+      "gap": "8px"
+    }
+  },
   "footer": {
     "Footer": {
       "padding": "8px 24px",
