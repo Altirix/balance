@@ -640,6 +640,7 @@ The band (`rates/band.ts`) checks every quote before it is stored, for each curr
 | What | `expense.created` and `comment.added` for those who share or paid the expense, `settlement.created` for the two in it, and reminders. Never the author's own entry. Never an import batch. |
 | Position | `push_subscriptions.seen_seq`, moved to the head under the group row lock before the send. Each message is sent at most once. |
 | Reminder | The API marks the member's devices. The worker works out the amount when it sends, without upcoming expenses, and sends nothing when the debt is gone. |
+| Weekly reminder (D63) | A job of each tick, in groups with `pay_reminders` on, from 9:00 to 12:00 in the group's time zone. A member is due when none of their devices got a reminder in the group in the last 7 days, asked for or not, or in any group in the last day. `reminded_at` is set before the send. An advisory lock makes groups take turns. |
 | Gone device | A 404 or 410 of the push service deletes the row. |
 | Tap | `public/push-sw.js` opens `/open/:groupId`, which switches to the group and goes to the entry. |
 

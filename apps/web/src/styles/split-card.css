@@ -428,6 +428,11 @@
   outline: none;
 }
 
+/* 96px holds about six characters: a box with a sum in it takes a sum's width. */
+.split-line__money:has([data-sum]) {
+  width: 152px;
+}
+
 .split-line__value {
   display: flex;
   align-items: center;

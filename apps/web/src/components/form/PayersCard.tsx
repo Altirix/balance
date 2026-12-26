@@ -1,11 +1,12 @@
 import { type PayersDraft, type PayersEvaluation } from '@balance/core';
 import { useState } from 'react';
 import { AlertCircleIcon, CloseIcon } from '../icons';
-import { amountToInputText, cleanAmountText, currencySymbol, formatAmount } from '../money';
+import { amountToInputText, currencySymbol, formatAmount } from '../money';
 import type { MemberOption } from '../../features/expenses/data';
 import type { PaidBy, PayersEdit } from '../../features/expenses/form';
 import { t } from '../../i18n';
 import { AbsentWho } from './absent';
+import { SumInput } from './SumField';
 import { AddChips, personChips } from './AddChips';
 import { PersonPick } from './PersonPick';
 
@@ -112,10 +113,8 @@ function PayerRow(
       {evaluation !== null ? (
         <label className="split-line__money typed-line">
           <span aria-hidden="true">{currencySymbol(currency)}</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
+          <SumInput
+            currency={currency}
             aria-label={p.amountLabel(props.name)}
             aria-invalid={bad ? true : undefined}
             aria-describedby={bad ? PROBLEM_ID : undefined}
@@ -130,8 +129,7 @@ function PayerRow(
               props.onEditing({ id, text: e.target.value });
               e.target.select();
             }}
-            onChange={(e) => {
-              const text = cleanAmountText(e.target.value);
+            onChange={(text) => {
               props.onEditing({ id, text });
               props.onEdit({ kind: 'amount', id, text });
             }}

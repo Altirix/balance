@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { inlineFavicon } from './favicon.ts';
+import { preloadFirstScreen } from './first-load.ts';
 import { ocrAssets } from './ocr-assets.ts';
 import { pdfAssets } from './pdf-assets.ts';
 import { pwaOptions } from './pwa.config.ts';
@@ -15,7 +16,14 @@ const treeshake = {
 };
 
 export default defineConfig({
-  plugins: [react(), inlineFavicon(), ocrAssets(), pdfAssets(), VitePWA(pwaOptions)],
+  plugins: [
+    react(),
+    inlineFavicon(),
+    preloadFirstScreen(),
+    ocrAssets(),
+    pdfAssets(),
+    VitePWA(pwaOptions),
+  ],
   build: {
     target: 'es2022',
     sourcemap: false,

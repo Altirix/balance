@@ -9,6 +9,9 @@ import { call, groupPath } from '../../api/client';
 import { liveQuery, useLiveQuery } from '../../db/live';
 import { getDb, type BalanceDb, type GroupRow } from '../../db/store';
 
+import { changeOf } from '../../group/events';
+import { queueEvents } from '../../group/queue';
+
 export { shareText } from '../../group/link';
 
 /*
@@ -96,6 +99,17 @@ export async function setPushKind(
   await (kinds.length === 0 ? unsubscribe(row) : subscribe(row, kinds));
   await getDb().groups.update(groupId, { push_kinds: kinds });
   return 'saved';
+}
+
+/** Turns the group's own weekly reminders to pay on or off, for everyone in it (D63). */
+export async function setPayReminders(groupId: string, on: boolean): Promise<void> {
+  const memberId = (await getDb().groups.get(groupId))?.selected_member_id;
+  if (!memberId) throw new Error('Unknown member');
+  await queueEvents({ groupId, memberId }, ({ group }) => {
+    if (group === null) throw new Error('Unknown group');
+    const { name, time_zone } = group.data;
+    return changeOf('group', 'updated', group, { name, time_zone, pay_reminders: on });
+  });
 }
 
 /** Before the group leaves this device. Offline it stays: the next message finds no group here. */

@@ -424,6 +424,8 @@ pnpm --filter @balance/tools-ci chunk-sources --dir /tmp/web-map/assets --top 20
 
 Start-up code must not import a module that pulls in a screen-only library. For example, `features/account/session.ts` holds the account session so that `main.tsx` does not load the passkey library.
 
+The build writes preload links into `index.html` for the start page's copy, chunk and two fonts (`apps/web/first-load.ts`). A screen of the first load must not fetch its parts when its module loads: they would hold up the start page. Give them to `prepareScreen` (`app/lazy.tsx`) instead.
+
 ESLint checks each import as it is written (section 2). dependency-cruiser checks what each file really loads, after package entry points and re-exports. Type-only imports do not count as a cycle, because they vanish at build. TypeScript 7.0 has no API that dependency-cruiser can use, so it parses with swc.
 
 ### 10.4 Mutation testing

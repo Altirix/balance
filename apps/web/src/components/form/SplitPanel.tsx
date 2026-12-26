@@ -1,3 +1,4 @@
+import { SumInput } from './SumField';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { DropdownPanel } from '../Dropdown';
 import type { SplitMethod } from '@balance/schema';
@@ -179,13 +180,17 @@ function SplitRow(
       ) : (
         who
       )}
-      <RowValue
-        split={props.split}
-        member={m}
-        share={props.share}
-        currency={props.currency}
-        onValue={(field, text) => props.onEdit({ kind: 'value', field, id: m.id, text })}
-      />
+      {props.split.method === 'exact' ? (
+        <ExactValue {...props} />
+      ) : (
+        <RowValue
+          split={props.split}
+          member={m}
+          share={props.share}
+          currency={props.currency}
+          onValue={(field, text) => props.onEdit({ kind: 'value', field, id: m.id, text })}
+        />
+      )}
       {alone ? (
         <span className="split-line__remove" aria-hidden="true" />
       ) : (
@@ -277,10 +282,26 @@ interface RowValueProps {
   /** This person's share in minor units, or null until the split and the amount are valid. */
   share: number | null;
   currency: string;
-  onValue: (kind: 'exact' | 'weight', value: string) => void;
+  onValue: (kind: 'weight', value: string) => void;
 }
 
-/** The right side of a row: the Equal amount, the Shares stepper, or the Exact amount. */
+/** The right side of a row on Exact: the person's amount, typed. */
+function ExactValue(props: SplitPanelProps & { member: MemberOption }) {
+  const { id, name } = props.member;
+  return (
+    <label className="split-line__money typed-line">
+      <span aria-hidden="true">{currencySymbol(props.currency)}</span>
+      <SumInput
+        currency={props.currency}
+        aria-label={t.expenses.split.exactLabel(name)}
+        value={props.split.exact[id] ?? ''}
+        onChange={(text) => props.onEdit({ kind: 'value', field: 'exact', id, text })}
+      />
+    </label>
+  );
+}
+
+/** The right side of a row: the Equal amount or the Shares stepper. */
 function RowValue({ split, member: m, share, currency, onValue }: RowValueProps) {
   const c = t.sheets.split;
   const symbol = currencySymbol(currency);
@@ -321,21 +342,6 @@ function RowValue({ split, member: m, share, currency, onValue }: RowValueProps)
           </button>
         </span>
       </span>
-    );
-  }
-  if (split.method === 'exact') {
-    return (
-      <label className="split-line__money typed-line">
-        <span aria-hidden="true">{symbol}</span>
-        <input
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          aria-label={t.expenses.split.exactLabel(m.name)}
-          value={split.exact[m.id] ?? ''}
-          onChange={(e) => onValue('exact', cleanAmountText(e.target.value))}
-        />
-      </label>
     );
   }
   return (

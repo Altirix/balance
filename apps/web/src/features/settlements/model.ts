@@ -1,3 +1,4 @@
+import { cleanSumText } from '../../components/money';
 import {
   applyTransfers,
   checkOverpayment,
@@ -13,7 +14,6 @@ import {
   type AmountError,
   parseAmountText,
 } from '@balance/core';
-import { cleanAmountText } from '../../components/money';
 
 // What the balances, member, settle up and pay screens show. Money maths stays in core; this
 // file only arranges its results.
@@ -196,12 +196,15 @@ export function previewPayment(
   };
 }
 
-/** An amount field of a payment, as pasted or typed: minor units above 0, or why not. */
+/**
+ * An amount field of a payment, as pasted or typed: minor units above 0, or why not. A sum with no
+ * total ("5÷0") stays one, so it is refused rather than read as its digits.
+ */
 export function readAmount(
   text: string,
   currency: string,
 ): { minor: number; problem: null } | { minor: null; problem: AmountError } {
-  const parsed = parseAmountText(cleanAmountText(text), currency);
+  const parsed = parseAmountText(cleanSumText(text), currency);
   return parsed.ok
     ? { minor: parsed.amount, problem: null }
     : { minor: null, problem: parsed.error };

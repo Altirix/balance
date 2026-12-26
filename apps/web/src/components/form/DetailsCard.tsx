@@ -81,8 +81,10 @@ interface TextRowProps {
   error: string | null;
   /** What an empty field asks when it has an error ("Enter a description"), shown in place. */
   ask?: string;
-  /** `decimal` for a money row (an item's Each, Total and Discount). */
+  /** `decimal` for a number row (a rate). */
   inputMode?: 'decimal';
+  /** A money row (an item's Each and Discount): it takes a sum in this currency. */
+  currency?: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
 }
@@ -104,6 +106,11 @@ export function TextRow(props: TextRowProps) {
       error={props.error}
       ask={props.ask}
       onChange={(e) => props.onChange(stripForbiddenChars(e.target.value, false))}
+      sum={
+        props.currency === undefined
+          ? undefined
+          : { currency: props.currency, onText: props.onChange }
+      }
       onBlur={props.onBlur}
     />
   );

@@ -15,6 +15,8 @@ export type GroupCreatedPayload = z.infer<typeof GroupCreatedPayload>;
 export const GroupUpdatedPayload = z.strictObject({
   name: label(MAX_GROUP_NAME_LENGTH),
   time_zone: TimeZone,
+  /** Members who owe get a reminder to pay without anyone asking (D63). Absent keeps the choice. */
+  pay_reminders: z.optional(z.boolean()),
 });
 export type GroupUpdatedPayload = z.infer<typeof GroupUpdatedPayload>;
 

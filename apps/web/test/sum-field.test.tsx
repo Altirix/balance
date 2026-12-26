@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MoneyField } from '../src/components/form/fields';
+import { SumInput } from '../src/components/form/SumField';
 import { cleanSumText } from '../src/components/money';
 
 /** A form that keeps the amount it gets, as every screen with an amount does. */
@@ -101,5 +102,41 @@ describe('a sum in the amount field', () => {
     ['12,5x', '12.5'],
   ])('cleans %j to %j', (raw, text) => {
     expect(cleanSumText(raw)).toBe(text);
+  });
+});
+
+/** An exact split or a payer's amount: a small input in a label, beside the currency sign. */
+function Small() {
+  const [amount, setAmount] = useState('');
+  return (
+    <label>
+      <span aria-hidden="true">£</span>
+      <SumInput aria-label="Amount" currency="GBP" value={amount} onChange={setAmount} />
+    </label>
+  );
+}
+
+describe('a sum in a small amount field', () => {
+  it('shows the total while typing and leaves it in the field', async () => {
+    const user = userEvent.setup();
+    render(<Small />);
+    await user.type(screen.getByLabelText('Amount'), '12.50+8');
+    expect(screen.getByRole('status')).toHaveTextContent('= £ 20.50');
+
+    await user.click(document.body);
+
+    expect(screen.getByLabelText('Amount')).toHaveValue('20.50');
+  });
+
+  it('keeps the label on the input, not on a mark', async () => {
+    phone();
+    const user = userEvent.setup();
+    render(<Small />);
+    await user.click(screen.getByLabelText('Amount'));
+
+    await user.click(screen.getByText('£'));
+
+    expect(screen.getByLabelText('Amount')).toHaveFocus();
+    expect(screen.getByLabelText('Amount')).toHaveValue('');
   });
 });

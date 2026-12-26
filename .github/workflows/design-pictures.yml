@@ -106,6 +106,12 @@ jobs:
             echo "Pictures pull request: $url" >> "$GITHUB_STEP_SUMMARY"
           fi
           [ "$FAILED" = true ] && exit 0
+          # One pictures pull request at a time: these pictures are newer than any still open.
+          older=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\" and (.head.ref | startswith(\"design-pictures/\")) and .head.ref != \"$branch\") | .number")
+          for number in $older; do
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -f state=closed --silent
+          done
           # A pull request opened with this workflow's token starts no pull_request run, so the
           # required checks (claude/reviews/required-checks.md) are started by hand on the branch.
           # Their check runs land on the branch's commit, which is the pull request's head.

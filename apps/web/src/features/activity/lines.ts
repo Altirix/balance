@@ -112,7 +112,6 @@ const FIELD_LABELS: Record<string, string> = {
   settled_date: t.common.date,
   expense_date: t.common.date,
   method: l.method,
-  time_zone: t.common.timeZone,
 };
 
 export const fieldLabel = (key: string) => FIELD_LABELS[key] ?? l.field(key);
@@ -366,7 +365,14 @@ const expenseFacts = (e: ExpenseData, ctx: LineContext) => [
 
 /** Mapped, so `ENTITIES[type]` keeps the data type of `type`. A batch has nothing to show. */
 const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
-  group: { label: (x) => x.name },
+  group: {
+    label: (x) => x.name,
+    diff: [
+      { label: t.common.name, show: (x) => x.name },
+      { label: t.common.timeZone, show: (x) => x.time_zone },
+      { label: l.reminders, show: (x) => (x.pay_reminders === true ? l.on : l.off) },
+    ],
+  },
   member: {
     label: (x) => x.name,
     created: (x, ctx) => {

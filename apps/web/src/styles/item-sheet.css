@@ -196,6 +196,11 @@
   text-align: left;
 }
 
+/* Room for a sum while one is typed. */
+.charge-sheet__amount input[data-sum] {
+  width: 9ch;
+}
+
 .charge-sheet__check {
   width: 20px;
   height: 20px;

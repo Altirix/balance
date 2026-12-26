@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { SumInput } from './form/SumField';
 
 interface FieldRowProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -13,29 +14,41 @@ interface FieldRowProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | null;
   /** The short ask an empty field shows in place of `error` ("Enter a description"). */
   ask?: string;
+  /** A money row: it takes a sum in this currency, and `onText` gets what was typed or its total. */
+  sum?: { currency: string; onText: (value: string) => void };
 }
 
 /**
  * A card row typed in place (Details card): the label on the left, the input on the right and an
  * optional unit after it.
  */
-export function FieldRow({ id, label, unit, error, ask, ...input }: FieldRowProps) {
+export function FieldRow({ id, label, unit, error, ask, sum, ...input }: FieldRowProps) {
   const empty = !input.value;
   const asking = Boolean(error) && empty;
+  const field = {
+    id,
+    className: 'details-card__input',
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? `${id}-error` : undefined,
+    ...input,
+    placeholder: asking ? (ask ?? error ?? undefined) : input.placeholder,
+  };
   return (
     <li className={`split-line details-card__row${error ? ' details-card__row--error' : ''}`}>
       <label className="split-line__name" htmlFor={id}>
         {label}
       </label>
       <span className="details-card__field">
-        <input
-          id={id}
-          className="details-card__input"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          {...input}
-          placeholder={asking ? (ask ?? error ?? undefined) : input.placeholder}
-        />
+        {sum === undefined ? (
+          <input {...field} />
+        ) : (
+          <SumInput
+            {...field}
+            currency={sum.currency}
+            value={String(input.value ?? '')}
+            onChange={sum.onText}
+          />
+        )}
         {unit && <span className="details-card__unit">{unit}</span>}
       </span>
       {asking ? (
