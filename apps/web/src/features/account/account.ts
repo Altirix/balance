@@ -42,6 +42,7 @@ import { ApiError, apiFetch, call, classifyError, type ErrorTable } from '../../
 import { PUBLIC_ORIGIN } from '../../config';
 import { getDb, type BalanceDb } from '../../db/store';
 import { newGroupToken } from '../../group/link';
+import { allowAutoSignIn, takeAutoSignIn } from './auto-sign-in';
 import { forgetSession, keepSession } from './session';
 
 /*
@@ -181,7 +182,9 @@ export const claimPair = (code: string) =>
 /** The account of this device. Forgets a session the server no longer knows. */
 export async function readAccount(): Promise<AccountResponse | null> {
   try {
-    return await call('/accounts/me', account);
+    const known = await call('/accounts/me', account);
+    allowAutoSignIn();
+    return known;
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== SESSION_INVALID_CODE) throw error;
     await forgetSession();
@@ -204,8 +207,12 @@ export async function renewRecovery(): Promise<string> {
   return recovery_code;
 }
 
-/** The device forgets its session even when the server is not reached. */
+/**
+ * The device forgets its session even when the server is not reached. A person who leaves, here or
+ * by deleting the account, is not sent to the SSO provider to come straight back in.
+ */
 export async function signOut(): Promise<void> {
+  takeAutoSignIn();
   try {
     await post('/accounts/me/sign-out', anyObject);
   } finally {
@@ -215,6 +222,7 @@ export async function signOut(): Promise<void> {
 
 export async function deleteAccount(): Promise<void> {
   await post('/accounts/me/delete', anyObject);
+  takeAutoSignIn();
   await forgetSession();
 }
 
@@ -359,14 +367,22 @@ const SSO_PENDING_KEY = 'sso_pending_session';
 const startAnswer = (json: unknown) => SsoStartResponse.safeParse(json).data;
 const assign = (url: string) => window.location.assign(url);
 
-/** Signs in (or makes the account) through SSO: the page leaves for the provider. */
-export async function startSsoSignIn(
-  db: BalanceDb = getDb(),
-  go: (url: string) => void = assign,
-): Promise<void> {
+/**
+ * Signs in (or makes the account) through SSO: the page leaves for the provider. `existingOnly`:
+ * the screen went by itself, so an account is opened and never made.
+ */
+export async function startSsoSignIn({
+  existingOnly = false,
+  db = getDb(),
+  go = assign,
+}: {
+  existingOnly?: boolean;
+  db?: BalanceDb;
+  go?: (url: string) => void;
+} = {}): Promise<void> {
   const session = newGroupToken();
   await db.meta.put({ key: SSO_PENDING_KEY, value: session });
-  const body: StartSsoRequest = { session };
+  const body: StartSsoRequest = existingOnly ? { session, existing_only: true } : { session };
   go((await post('/accounts/sso/start', startAnswer, body)).url);
 }
 

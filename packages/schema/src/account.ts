@@ -127,12 +127,14 @@ export const SSO_UNAVAILABLE_CODE = 'sso_unavailable';
 
 /**
  * How an SSO sign-in ended (D57): the `sso` query parameter of `/account` after the callback.
- * `signed_in` and `linked` succeeded; `created` is a sign-in that made the account.
+ * `signed_in` and `linked` succeeded; `created` is a sign-in that made the account. `no_account`:
+ * the start asked for an existing account only, and this identity has none.
  */
 export const SSO_RESULTS = [
   'signed_in',
   'created',
   'linked',
+  'no_account',
   'cancelled',
   'not_allowed',
   'in_use',
@@ -143,8 +145,14 @@ export const SSO_RESULTS = [
 ] as const;
 export type SsoResult = (typeof SSO_RESULTS)[number];
 
-/** Body of the SSO sign-in start: the session the device made, as for the other sign-ins. */
-export const StartSsoRequest = z.strictObject({ session: AccountSession });
+/**
+ * Body of the SSO sign-in start: the session the device made, as for the other sign-ins.
+ * `existing_only`: open the account of this identity, and make none when it has none.
+ */
+export const StartSsoRequest = z.strictObject({
+  session: AccountSession,
+  existing_only: z.optional(z.boolean()),
+});
 export type StartSsoRequest = z.infer<typeof StartSsoRequest>;
 
 /** Answer of an SSO start: the provider's sign-in page to open. */
