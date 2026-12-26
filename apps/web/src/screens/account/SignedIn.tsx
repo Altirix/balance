@@ -89,13 +89,16 @@ export function SignedIn(props: {
 
   const add = () => run(async () => setAccount(await addPasskey(t.common.thisDevice)));
   // SSO (D57): an SSO-only server hides what no longer signs in there. An account that moved to
-  // SSO only shows no passkey card until it adds one again, and gets no new recovery code.
+  // SSO only shows no passkey card until it adds one again, and gets no new recovery code. There the
+  // provider signs people in and out; only a link-only device, which a passkey opened, signs out here.
   const only = sso?.only === true;
   const groups = ROW_GROUPS.filter((g) => !only || g.id !== 'device-title').map((g) => ({
     ...g,
     rows: g.rows.filter(
       (row) =>
-        row.step !== 'renew' || (!only && (account?.recovery !== false || account.sso === null)),
+        (row.step !== 'renew' ||
+          (!only && (account?.recovery !== false || account.sso === null))) &&
+        (row.step !== 'signOut' || !only || account?.link_only === true),
     ),
   }));
 
