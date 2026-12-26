@@ -1188,8 +1188,8 @@ const REACH: Record<string, Reach> = {
   'add-expense-payer-invalid': async (page) => {
     await newExpense(page, '38.00', 'Cocktails in Bairro Alto');
     await page.getByRole('button', { name: 'Add Ben as a payer' }).click();
-    // A typing slip the field cannot read (the board shows "30.0.0", which the field tidies).
-    await page.getByLabel('Ana: amount paid').fill('30-0');
+    // A typing slip the field cannot read: pennies have two digits ("30-0" would be a sum).
+    await page.getByLabel('Ana: amount paid').fill('3.005');
     await page.getByLabel('Ben: amount paid').fill('8.00');
     await page.getByLabel('Ana: amount paid').blur();
   },

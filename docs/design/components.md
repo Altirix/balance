@@ -696,6 +696,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
 | `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
 | `ask?` | `string` | The short ask an empty field shows in place of `error` ("Enter a description"). |
+| `sum?` | `{ currency: string; onText: (value: string) => void }` | A money row: it takes a sum in this currency, and `onText` gets what was typed or its total. |
 
 ### `FieldProblems`
 
@@ -798,6 +799,7 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 | `unit?` | `string` | A unit after the value, such as a currency code or "%". |
 | `error?` | `string \| null` | What is wrong (Shared parts, 16 Dec): only the input turns red, never the label. An empty field shows it as its placeholder; a typed value's error is listed by FieldProblems under the card, which this input points to. |
 | `ask?` | `string` | The short ask an empty field shows in place of `error` ("Enter a description"). |
+| `sum?` | `{ currency: string; onText: (value: string) => void }` | A money row: it takes a sum in this currency, and `onText` gets what was typed or its total. |
 
 ### `AmountField`
 
@@ -819,12 +821,12 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 | Prop | Type | |
 | --- | --- | --- |
-| `className` | `string` |  |
 | `value` | `string` |  |
 | `currency` | `string` |  |
 | `onChange` | `(value: string) => void` |  |
 | `onBlur?` | `() => void` |  |
-| `children` | `( input: { value: string; onChange: (e: { target: { value: string } }) => void }, ref: RefObject<HTMLInputElement \| null>, ) => ReactNode` | The field around its input, which takes `input` and the ref. |
+| `className` | `string` |  |
+| `children` | `( input: ReturnType<typeof useSum>['input'], ref: RefObject<HTMLInputElement \| null>, ) => ReactNode` | The field around its input, which takes `input` and the ref. |
 
 **Variants** (part of the design):
 

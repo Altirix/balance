@@ -1,5 +1,6 @@
-import { useId, useState, type Ref } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useModal } from '../../components/useModal';
+import { SumInput } from '../../components/form/SumField';
 import { BottomSheet } from '../../components/BottomSheet';
 import type { BudgetTarget } from '../../features/budget';
 import { amountToInputText, currencySymbol, formatAmount } from '../../components/money';
@@ -39,12 +40,11 @@ function showsNote(group: boolean, spent: number, amount: number, currency: stri
 /** The currency symbol, the amount, "a month" at the end, and what Summary will show. */
 function MonthlyAmount(props: {
   id: string;
-  inputRef: Ref<HTMLInputElement>;
   currency: string;
-  value: string;
   error: string | null;
   note: string | null;
-  onChange: (value: string) => void;
+  /** The amount's input. */
+  children: ReactNode;
 }) {
   const s = t.categories.budgetSheet;
   const invalid = props.error !== null;
@@ -57,18 +57,7 @@ function MonthlyAmount(props: {
         <span className="budget-sheet__symbol" aria-hidden="true">
           {currencySymbol(props.currency)}
         </span>
-        <input
-          id={props.id}
-          ref={props.inputRef}
-          className="budget-sheet__input"
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          value={props.value}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={`${props.id}-note`}
-          onChange={(e) => props.onChange(e.target.value)}
-        />
+        {props.children}
         <span className="budget-sheet__unit">{s.perMonth}</span>
       </div>
       <p
@@ -127,17 +116,25 @@ export function BudgetSheet(props: BudgetSheetProps) {
       <form onSubmit={saving.onSubmit} noValidate>
         <MonthlyAmount
           id={amountId}
-          inputRef={keepRef}
           currency={props.currency}
-          value={text}
           error={error}
           note={
             parsed.minor === null
               ? null
               : showsNote(group, props.spent, parsed.minor, props.currency)
           }
-          onChange={setText}
-        />
+        >
+          <SumInput
+            currency={props.currency}
+            id={amountId}
+            inputRef={keepRef}
+            className="budget-sheet__input"
+            value={text}
+            aria-invalid={error === null ? undefined : true}
+            aria-describedby={`${amountId}-note`}
+            onChange={setText}
+          />
+        </MonthlyAmount>
         <Notice tone="error" role="alert">
           {saving.problem && t.common.changeNotSaved}
         </Notice>

@@ -25,6 +25,8 @@ describe('amount input', () => {
     expect(readAmount('£-5', 'GBP')).toEqual({ minor: null, problem: 'negative' });
     expect(readAmount('-£\u202f5', 'GBP')).toEqual({ minor: null, problem: 'negative' });
     expect(readAmount('5-', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
+    // A sum with no total is not the number its digits would make.
+    expect(readAmount('5÷0', 'GBP')).toEqual({ minor: null, problem: 'invalid' });
   });
 
   it('formats a balance with its sign', () => {

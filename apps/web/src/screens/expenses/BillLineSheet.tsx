@@ -100,7 +100,7 @@ export function BillLineSheet(props: BillLineSheetProps) {
                 label={s.amount}
                 value={amount}
                 placeholder="0.00"
-                inputMode="decimal"
+                currency={props.currency}
                 error={amountError}
                 onChange={setAmount}
               />

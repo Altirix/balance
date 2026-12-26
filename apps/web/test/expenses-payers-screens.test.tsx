@@ -427,7 +427,7 @@ describe('edit, list, detail and activity with several payers', () => {
     expect(ben).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ben$`));
     const ana = screen.getByLabelText(p.amountLabel('Ana'));
     await userEvent.clear(ana);
-    await userEvent.type(ana, '3-0');
+    await userEvent.type(ana, '3/0');
     expect(ana).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ana and Ben$`));
     expect(ben).toHaveAccessibleDescription(new RegExp(`^${p.invalidAmount}: ?Ana and Ben$`));
     expect(screen.getAllByText(p.invalidAmount)).toHaveLength(1);
