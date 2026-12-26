@@ -143,6 +143,8 @@ export const account = {
       signed_in: (name: string) => `Signed in with ${name}.`,
       created: (name: string) => `Your account is ready. You sign in with ${name}.`,
       linked: (name: string) => `${name} is linked. It signs you in from now on.`,
+      no_account: (name: string) =>
+        `You have no account here yet. Continue with ${name} to make one. If you made one before ${name}, sign in with it below and link ${name}.`,
       cancelled: (name: string) => `The sign-in at ${name} was stopped. Try again.`,
       not_allowed: (name: string) =>
         `${name} did not sign you in. Your account there is not allowed on this server. Ask the person who runs it.`,

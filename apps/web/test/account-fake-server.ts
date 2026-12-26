@@ -43,6 +43,8 @@ export class AccountServer {
   linkOnly = false;
   /** The session an SSO sign-in started with, until the provider sends the browser back. */
   ssoPending: string | null = null;
+  /** Whether that sign-in asked for an existing account only. */
+  ssoExistingOnly = false;
   /** The provider's sign-in page the start answers with. */
   readonly ssoUrl = 'https://idm.example.org/ui/oauth2?state=s';
   readonly calls: string[] = [];
@@ -172,6 +174,7 @@ export class AccountServer {
         return this.claimDevice(body);
       case '/accounts/sso/start':
         this.ssoPending = String(body.session);
+        this.ssoExistingOnly = body.existing_only === true;
         return this.reply({ url: this.ssoUrl });
     }
     if (session === null || !this.sessions.has(session)) {

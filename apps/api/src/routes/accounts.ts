@@ -488,7 +488,7 @@ const LINK_REFUSALS: Partial<Record<RefusalCode, SsoResult>> = {
 async function startSso(
   c: ApiContext,
   api: Api,
-  purpose: Pick<SsoFlow, 'sessionHash' | 'accountId'>,
+  purpose: Pick<SsoFlow, 'sessionHash' | 'accountId' | 'existingOnly'>,
 ): Promise<Reply> {
   let opened: { url: string; checks: SsoChecks };
   try {
@@ -505,12 +505,16 @@ async function startSso(
 }
 
 export const ssoStart = account(({ api, body, c }: Call<StartSsoRequest>) =>
-  startSso(c, api, { sessionHash: hash(body.session), accountId: null }),
+  startSso(c, api, {
+    sessionHash: hash(body.session),
+    accountId: null,
+    existingOnly: body.existing_only === true,
+  }),
 );
 
 /** A link-only session may link: it is the way out of link-only on an SSO-only server. */
 export const ssoStartLink = account(({ api, accountId, c }: Call<unknown>) =>
-  startSso(c, api, { sessionHash: null, accountId }),
+  startSso(c, api, { sessionHash: null, accountId, existingOnly: false }),
 );
 
 /** Never throws for a bad answer: it names it. */
@@ -538,20 +542,27 @@ async function finishSso(c: ApiContext, api: Api): Promise<SsoResult> {
   if (!groupsAllowed(config.allowedGroups, identity.groups)) return 'not_allowed';
   const { identityHash } = identity;
   const date = today(api);
+  const expiresOn = addDays(date, config.sessionDays);
   try {
     if (flow.sessionHash !== null) {
-      const expiresOn = addDays(date, config.sessionDays);
       const signedIn = await ssoSignIn(db, {
         identityHash,
         sessionHash: flow.sessionHash,
         newAccountId: randomUUID(),
         date,
         expiresOn,
+        existingOnly: flow.existingOnly,
       });
+      if (signedIn === null) return 'no_account';
       return signedIn.created ? 'created' : 'signed_in';
     }
     if (flow.accountId === null) return 'failed';
-    await linkSso(db, { accountId: flow.accountId, identityHash, date });
+    await linkSso(db, {
+      accountId: flow.accountId,
+      identityHash,
+      date,
+      expiresOn: config.only ? expiresOn : null,
+    });
     return 'linked';
   } catch (err) {
     // A sign-in whose session another account holds is refused; nothing changed.

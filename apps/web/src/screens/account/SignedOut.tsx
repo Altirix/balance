@@ -4,6 +4,9 @@ import { ActionRow, Card, Row, RowGroup, Rows } from '../../components/Card';
 import { CameraIcon, KeyIcon, ShieldIcon, UndoIcon } from '../../components/icons';
 
 import { createAccount, recover, signIn, startSsoSignIn } from '../../features/account/account';
+import { takeAutoSignIn } from '../../features/account/auto-sign-in';
+import { loadAccountSession, signedIn } from '../../features/account/session';
+import { useAsyncEffect } from '../../components/useTask';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
 import { QrCodeIcon, useStep, type AccountView } from './parts';
@@ -16,12 +19,25 @@ export function SignedOut(props: {
   /** A new recovery code was made: show it once. */
   onCode: (code: string) => void;
   onView: (view: AccountView) => void;
+  /** Back from the SSO provider: its answer shows, and the button waits. */
+  returned: boolean;
 }) {
-  const { onCode, onView } = props;
+  const { onCode, onView, returned } = props;
   const sso = useSso();
   // Read when the form is sent: nothing else shows what is typed.
   const label = useRef<HTMLInputElement>(null);
   const { busy, run, alert } = useStep();
+
+  // SSO is the only way in: go there without a press. An account made before SSO is not replaced by
+  // a new one this way: the provider's answer then leads back here, to the ways in below.
+  // After a reload this screen can open before the kept session is read, so that comes first.
+  useAsyncEffect(async (signal) => {
+    if (sso?.only !== true || returned) return;
+    await loadAccountSession();
+    if (!signal.aborted && !signedIn.get() && takeAutoSignIn()) {
+      run(() => startSsoSignIn({ existingOnly: true }));
+    }
+  }, []);
 
   const create = (event: FormEvent) => {
     event.preventDefault();

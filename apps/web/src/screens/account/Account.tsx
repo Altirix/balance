@@ -26,8 +26,8 @@ import { SignedIn } from './SignedIn';
 
 const HOME: AccountView = { kind: 'home' };
 
-/** The SSO results that worked (D57); the others are problems. */
-const SSO_WORKED = new Set<SsoResult>(['signed_in', 'created', 'linked']);
+/** The SSO results that are no problem (D57). `no_account`: the person chooses what comes next. */
+const SSO_FINE = new Set<SsoResult>(['signed_in', 'created', 'linked', 'no_account']);
 
 const c = t.common;
 const TITLES = {
@@ -66,6 +66,10 @@ export function Account() {
       await navigate('/account', { replace: true });
     }
   }, []);
+
+  // "No account here yet" offers the ways in on this view: it goes once the person took one.
+  const tookAWay = isSignedIn || view.kind !== 'home';
+  const answer = ssoReturn === 'no_account' && tookAWay ? null : ssoReturn;
 
   // An approve link opens nothing by itself (Fable review, A3): its code waits until the person
   // picks Add a device › Scan a code, and then stands for the scan.
@@ -122,7 +126,7 @@ export function Account() {
         return isSignedIn ? (
           <SignedIn onCode={setCode} onView={go} />
         ) : (
-          <SignedOut onCode={setCode} onView={go} />
+          <SignedOut onCode={setCode} onView={go} returned={ssoReturn !== null} />
         );
     }
   }
@@ -140,9 +144,9 @@ export function Account() {
         backLabel={t.common.back}
       />
       {alert}
-      {ssoReturn === null || code !== null ? null : (
-        <Notice tone={SSO_WORKED.has(ssoReturn) ? 'info' : 'error'} role="status">
-          {a.sso.results[ssoReturn](sso?.name ?? a.sso.section)}
+      {answer === null || code !== null ? null : (
+        <Notice tone={SSO_FINE.has(answer) ? 'info' : 'error'} role="status">
+          {a.sso.results[answer](sso?.name ?? a.sso.section)}
         </Notice>
       )}
       {isSignedIn && claim !== null && code === null ? (
