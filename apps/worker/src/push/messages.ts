@@ -109,25 +109,48 @@ export function newsFor(
   return { ...head(state), ...(lines.length === 1 ? first : several) };
 }
 
+/** What the reader has to pay today, by whom they pay. */
+function debtsOf(state: ProjectionState, reader: Pick<Reader, 'memberId'>, at: Date) {
+  const group = state.group?.data;
+  if (group === undefined) return [];
+  const counted = countedState(state, localDate(group.time_zone, at));
+  return simplifyDebts(computeBalances(counted))
+    .filter((debt) => debt.from === reader.memberId)
+    .map(({ to, amount }) => ({ to, amount, currency: group.base_currency }));
+}
+
 /** "Ana asks for £16.00", or null when the reader owes the one who asked nothing today. */
 export function reminderFor(
   state: ProjectionState,
   reader: Reader,
   from: string,
 ): PushMessage | null {
-  const group = state.group?.data;
-  if (group === undefined) return null;
-  const counted = countedState(state, localDate(group.time_zone, Date.now()));
-  const debt = simplifyDebts(computeBalances(counted)).find(
-    (x) => x.from === reader.memberId && x.to === from,
-  );
+  const debt = debtsOf(state, reader, new Date()).find((x) => x.to === from);
   if (debt === undefined) return null;
-  const amount = formatAmount(debt.amount, group.base_currency);
+  const amount = formatAmount(debt.amount, debt.currency);
   return {
     ...head(state),
     body: `${nameOf(state, from)} asks you to pay ${amount}.`,
     open: `/group/member/${from}`,
   };
+}
+
+/** The group's own reminder (D63), which names nobody as asking, or null when nothing is owed. */
+export function groupReminderFor(
+  state: ProjectionState,
+  memberId: string,
+  at: Date,
+): PushMessage | null {
+  const debts = debtsOf(state, { memberId }, at);
+  const [first] = debts;
+  if (first === undefined) return null;
+  const total = debts.reduce((sum, debt) => sum + debt.amount, 0);
+  const amount = formatAmount(total, first.currency);
+  const line =
+    debts.length === 1
+      ? { body: `You owe ${nameOf(state, first.to)} ${amount}.`, open: `/group/member/${first.to}` }
+      : { body: `You owe ${amount} to ${debts.length} people.`, open: '/group' };
+  return { ...head(state), ...line };
 }
 
 const head = (state: ProjectionState) => ({

@@ -15,3 +15,6 @@ export const MAX_APPEND_ATTEMPTS = 3;
 
 /** Days that the due query looks ahead of the UTC date: no time zone is more than 14 hours ahead. */
 export const DUE_LOOKAHEAD_DAYS = 1;
+
+/** First key of the advisory lock that automatic reminders take, so groups take turns. */
+export const AUTO_REMINDER_LOCK = 1_801_005;

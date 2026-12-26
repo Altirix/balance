@@ -13,7 +13,8 @@ const ACROSS_GROUPS: Record<string, string> = {
   'deleteAccount memberLinks': 'an account that is deleted leaves all its groups',
   'appendInTransaction events': 'event IDs are unique across the server, so a taken one is refused',
   'removeDemoGroup demoGroup': 'the table holds one row',
-  'createPushJob pushSubscriptions': 'deletes a row by the ID it read from the group',
+  'deliverGroups pushSubscriptions': 'deletes a row by the ID it read from the group',
+  'remindedToday pushSubscriptions': 'one device gets one automatic reminder a day over its groups',
 };
 
 const SCHEMA = `export const events = pgTable('events', { id: uuid('id'), groupId: groupRef() });

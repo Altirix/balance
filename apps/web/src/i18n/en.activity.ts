@@ -60,6 +60,8 @@ export const activity = {
   sentences: {
     groupCreated: (who: string, name: string) => `${who} created the group ${name}`,
     groupUpdated: (who: string) => `${who} changed the group settings`,
+    remindersOn: (who: string) => `${who} turned on weekly reminders to pay`,
+    remindersOff: (who: string) => `${who} turned off weekly reminders to pay`,
     memberAdded: (name: string) => `${name} joined the group`,
     memberUpdated: (who: string, name: string) => `${who} updated ${name}`,
     memberUpdatedOwn: (who: string) =>
@@ -170,6 +172,9 @@ export const activity = {
       rate: 'Rate',
       method: 'Method',
       periods: 'Active dates',
+      reminders: 'Weekly reminders',
+      on: 'On',
+      off: 'Off',
       field: (key: string) => key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
     },
   },
