@@ -10,10 +10,12 @@ import { ClientEvent } from '@balance/schema';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screensReady } from '../src/app/lazy';
 import { getDb } from '../src/db/store';
 import { dateInZone } from '../src/group/events';
 import { formatShortDate } from '../src/group/format';
 import { en } from '../src/i18n/en';
+import { GroupHome } from '../src/screens';
 import { pickFormDate } from './date-sheet-support';
 import { resetAll, expectHeading, chooseOption } from './helpers';
 import { renderAt } from './render-at';
@@ -92,11 +94,13 @@ describe('balances screen', () => {
 
   it('opens the group link as a QR code from the header button', async () => {
     await flat().save({ me: 'Ben' });
+    // As the router does before it shows Balances: the sheet's code is in before the first tap.
+    await screensReady([<GroupHome key="home" />]);
     renderAt('/group');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: s.shareGroupLink }));
     const sheet = await screen.findByRole('dialog', { name: en.security.link.title });
-    expect(within(sheet).getByRole('img', { name: en.security.link.qrLabel })).toBeVisible();
+    expect(await within(sheet).findByRole('img', { name: en.security.link.qrLabel })).toBeVisible();
     expect(
       within(sheet).getByRole('button', { name: en.screens.createGroup.shareCopy }),
     ).toBeVisible();

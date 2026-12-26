@@ -1,7 +1,7 @@
 import { shareGroup } from '../../features/security';
 import { Suspense, useRef, useState, type ComponentProps } from 'react';
 import { EXACT_MEMBER_LIMIT } from '@balance/core';
-import { partOnUse } from '../../app/lazy';
+import { partOnUse, prepareScreen } from '../../app/lazy';
 import { Link, useNavigate, useSearchParams } from '../../app/router';
 import { AmountHero, Money } from '../../components/AmountHero';
 import { BalanceRow } from '../../components/BalanceRow';
@@ -47,9 +47,6 @@ const Recently = partOnUse<{ g: GroupView }>(() =>
 const GroupLinkSheet = partOnUse<ComponentProps<typeof import('../security').GroupLinkSheet>>(() =>
   import('../security/GroupLinkSheet').then((part) => ({ default: part.GroupLinkSheet })),
 );
-DeskSide.preload().catch(() => undefined);
-GroupLinkSheet.preload().catch(() => undefined);
-Recently.preload().catch(() => undefined);
 
 /**
  * Group home (Balances tab, boards Main, BalancesOwed, BalancesSquare, Settled, NewGroup): where
@@ -64,6 +61,9 @@ export function GroupHome() {
   if (paymentId !== null) return <PaymentDetail g={g} id={paymentId} />;
   return <HomeBody g={g} />;
 }
+prepareScreen(GroupHome, () =>
+  Promise.all([DeskSide.preload(), GroupLinkSheet.preload(), Recently.preload()]),
+);
 
 function HomeBody({ g }: { g: GroupView }) {
   const { view, group } = g;
