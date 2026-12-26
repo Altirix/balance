@@ -67,6 +67,10 @@ export function Account() {
     }
   }, []);
 
+  // "No account here yet" offers the ways in on this view: it goes once the person took one.
+  const tookAWay = isSignedIn || view.kind !== 'home';
+  const answer = ssoReturn === 'no_account' && tookAWay ? null : ssoReturn;
+
   // An approve link opens nothing by itself (Fable review, A3): its code waits until the person
   // picks Add a device › Scan a code, and then stands for the scan.
   function go(next: AccountView) {
@@ -140,9 +144,9 @@ export function Account() {
         backLabel={t.common.back}
       />
       {alert}
-      {ssoReturn === null || code !== null ? null : (
-        <Notice tone={SSO_FINE.has(ssoReturn) ? 'info' : 'error'} role="status">
-          {a.sso.results[ssoReturn](sso?.name ?? a.sso.section)}
+      {answer === null || code !== null ? null : (
+        <Notice tone={SSO_FINE.has(answer) ? 'info' : 'error'} role="status">
+          {a.sso.results[answer](sso?.name ?? a.sso.section)}
         </Notice>
       )}
       {isSignedIn && claim !== null && code === null ? (

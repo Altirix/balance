@@ -5,6 +5,7 @@ import { CameraIcon, KeyIcon, ShieldIcon, UndoIcon } from '../../components/icon
 
 import { createAccount, recover, signIn, startSsoSignIn } from '../../features/account/account';
 import { takeAutoSignIn } from '../../features/account/auto-sign-in';
+import { loadAccountSession, signedIn } from '../../features/account/session';
 import { useAsyncEffect } from '../../components/useTask';
 import { t } from '../../i18n';
 import { useSso } from '../../features/instance';
@@ -29,8 +30,11 @@ export function SignedOut(props: {
 
   // SSO is the only way in: go there without a press. An account made before SSO is not replaced by
   // a new one this way: the provider's answer then leads back here, to the ways in below.
-  useAsyncEffect(() => {
-    if (sso?.only === true && !returned && takeAutoSignIn()) {
+  // After a reload this screen can open before the kept session is read, so that comes first.
+  useAsyncEffect(async (signal) => {
+    if (sso?.only !== true || returned) return;
+    await loadAccountSession();
+    if (!signal.aborted && !signedIn.get() && takeAutoSignIn()) {
       run(() => startSsoSignIn({ existingOnly: true }));
     }
   }, []);
