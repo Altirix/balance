@@ -26,10 +26,10 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 
 | Screen | Theme | Drift |
 | --- | --- | --- |
-| [scan-desk-item](#scan-desk-item) | dark | 8.4% |
-| [scan-desk](#scan-desk) | dark | 8.3% |
-| [scan-desk](#scan-desk) | light | 7.3% |
-| [scan-desk-item](#scan-desk-item) | light | 7.2% |
+| [scan-desk-item](#scan-desk-item) | dark | 7.6% |
+| [scan-desk](#scan-desk) | dark | 7.6% |
+| [scan-desk](#scan-desk) | light | 6.8% |
+| [scan-desk-item](#scan-desk-item) | light | 6.7% |
 | [scan-receipt](#scan-receipt) | dark | 6.4% |
 | [activity-desktop-deleted](#activity-desktop-deleted) | dark | 6.3% |
 | [scan-receipt](#scan-receipt) | light | 6.3% |
@@ -37,15 +37,15 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 | [add-expense-date](#add-expense-date) | dark | 4.2% |
 | [add-expense-date](#add-expense-date) | light | 4.2% |
 | [expense-photos-pdf](#expense-photos-pdf) | dark | 3.5% |
-| [settings-link](#settings-link) | dark | 3.3% |
-| [settings-link](#settings-link) | light | 3.2% |
+| [scan-who-big-sheet](#scan-who-big-sheet) | dark | 2.8% |
+| [scan-desk-assign](#scan-desk-assign) | dark | 2.7% |
+| [scan-desk-assign](#scan-desk-assign) | light | 2.5% |
+| [scan-desk-form](#scan-desk-form) | dark | 2.4% |
+| [scan-assign](#scan-assign) | light | 2.3% |
+| [scan-assign](#scan-assign) | dark | 2.2% |
+| [edit-expense-payers-sheet](#edit-expense-payers-sheet) | dark | 2.1% |
 | [print-summary](#print-summary) | dark | 2.1% |
 | [print-summary](#print-summary) | light | 2.1% |
-| [expenses-waiting](#expenses-waiting) | dark | 2% |
-| [expense-photos-pdf](#expense-photos-pdf) | light | 1.9% |
-| [scan-desk-form](#scan-desk-form) | dark | 1.8% |
-| [group-deleted](#group-deleted) | dark | 1.7% |
-| [scan-desk-form](#scan-desk-form) | light | 1.6% |
 
 ## Screens
 
@@ -453,8 +453,8 @@ Route `/group/scan` · a receipt of shorthand: one readable name suggested, two 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNames.png" width="320" alt="Board ScanItemsNames"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesDark.png" width="320" alt="Board ScanItemsNamesDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNames.png" width="320" alt="Board ScanItemsNames"></td><td><img src="app/light/mobile/scan-names.webp" width="320" alt="App, scan-names, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesDark.png" width="320" alt="Board ScanItemsNamesDark"></td><td><img src="app/dark/mobile/scan-names.webp" width="320" alt="App, scan-names, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### scan-names-item
@@ -463,8 +463,8 @@ Route `/group/scan` · the item with a suggested name, open
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNamesSheet.png" width="320" alt="Board ScanItemsNamesSheet"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesSheetDark.png" width="320" alt="Board ScanItemsNamesSheetDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNamesSheet.png" width="320" alt="Board ScanItemsNamesSheet"></td><td><img src="app/light/mobile/scan-names-item.webp" width="320" alt="App, scan-names-item, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesSheetDark.png" width="320" alt="Board ScanItemsNamesSheetDark"></td><td><img src="app/dark/mobile/scan-names-item.webp" width="320" alt="App, scan-names-item, dark"></td><td>0.4%</td></tr>
 </table>
 
 ### scan-scanned-clear
@@ -483,8 +483,8 @@ Route `/group/scan` · Scanned receipt on a desktop window: the list in a wider 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>7.3%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>8.3%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>6.8%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>7.6%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
 </table>
 
 ### scan-desk-item
@@ -493,8 +493,8 @@ Route `/group/scan` · An item open on a desktop window: a column beside the lis
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>7.2%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>8.4%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>6.7%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>7.6%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
 </table>
 
 ### scan-form
@@ -523,8 +523,8 @@ Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsAssign.png" width="320" alt="Board ScanItemsAssign"></td><td><img src="app/light/mobile/scan-assign.webp" width="320" alt="App, scan-assign, light"></td><td>0.3%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>0.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsAssign.png" width="320" alt="Board ScanItemsAssign"></td><td><img src="app/light/mobile/scan-assign.webp" width="320" alt="App, scan-assign, light"></td><td>2.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%</td></tr>
 </table>
 
 ### scan-desk-form
@@ -533,8 +533,8 @@ Route `/group/scan` · Use these items on a desktop window: New expense in the l
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>1.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>1.8%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>2.4%</td></tr>
 </table>
 
 ### scan-desk-assign
@@ -543,8 +543,8 @@ Route `/group/scan` · New expense of a scan on a desktop window: the items give
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>1.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>1.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>2.5%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>2.7%</td></tr>
 </table>
 
 ### scan-who
@@ -584,7 +584,7 @@ Route `/group/scan` · A bigger group: Add a person shows three chips and All N 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigAdd.png" width="320" alt="Board ScanItemsBigAdd"></td><td><img src="app/light/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigAddDark.png" width="320" alt="Board ScanItemsBigAddDark"></td><td><img src="app/dark/mobile/scan-who-big.webp" width="320" alt="App, scan-who-big, dark"></td><td>0.9%</td></tr>
 </table>
 
 ### scan-who-big-sheet
@@ -593,8 +593,8 @@ Route `/group/scan` · All N members… opened: everyone who did not have the it
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>0.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="320" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, dark"></td><td>1.2%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsBigSheet.png" width="320" alt="Board ScanItemsBigSheet"></td><td><img src="app/light/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, light"></td><td>1.9%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsBigSheetDark.png" width="320" alt="Board ScanItemsBigSheetDark"></td><td><img src="app/dark/mobile/scan-who-big-sheet.webp" width="320" alt="App, scan-who-big-sheet, dark"></td><td>2.8%<br>accepted 5%:<br><em>Same layout and data as the board. The score moves between 2.3 and 5.6 across CI runs: the sheet search field is shot with or without its focus ring, and the sheet slide-in sometimes has not settled.</em></td></tr>
 </table>
 
 ## Settle
@@ -717,8 +717,8 @@ Route `/expenses` · offline, one expense waiting to sync
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="320" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="320" alt="App, expenses-waiting, light"></td><td>1.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="320" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="320" alt="App, expenses-waiting, dark"></td><td>2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ExpensesWaiting.png" width="320" alt="Board ExpensesWaiting"></td><td><img src="app/light/mobile/expenses-waiting.webp" width="320" alt="App, expenses-waiting, light"></td><td>0.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ExpensesWaitingDark.png" width="320" alt="Board ExpensesWaitingDark"></td><td><img src="app/dark/mobile/expenses-waiting.webp" width="320" alt="App, expenses-waiting, dark"></td><td>0.3%</td></tr>
 </table>
 
 ### expenses-search-open
@@ -940,7 +940,7 @@ Route `/expenses/:expenseId/edit` · a big group: three chips, then All N member
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersMany.png" width="320" alt="Board EditExpensePayersMany"></td><td><img src="app/light/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, light"></td><td>1.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="320" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, dark"></td><td>1.3%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersManyDark.png" width="320" alt="Board EditExpensePayersManyDark"></td><td><img src="app/dark/mobile/edit-expense-payers-many.webp" width="320" alt="App, edit-expense-payers-many, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### edit-expense-payers-sheet
@@ -949,8 +949,8 @@ Route `/expenses/:expenseId/edit` · All N members… open: pick several payers
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="320" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, light"></td><td>0.8%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="320" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, dark"></td><td>1.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayersSheet.png" width="320" alt="Board EditExpensePayersSheet"></td><td><img src="app/light/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, light"></td><td>1.8%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayersSheetDark.png" width="320" alt="Board EditExpensePayersSheetDark"></td><td><img src="app/dark/mobile/edit-expense-payers-sheet.webp" width="320" alt="App, edit-expense-payers-sheet, dark"></td><td>2.1%</td></tr>
 </table>
 
 ### edit-expense-payer-left
@@ -960,7 +960,7 @@ Route `/expenses/:expenseId/edit` · the payer left before the expense date
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/EditExpensePayerLeft.png" width="320" alt="Board EditExpensePayerLeft"></td><td><img src="app/light/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, light"></td><td>1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="320" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, dark"></td><td>1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/EditExpensePayerLeftDark.png" width="320" alt="Board EditExpensePayerLeftDark"></td><td><img src="app/dark/mobile/edit-expense-payer-left.webp" width="320" alt="App, edit-expense-payer-left, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### edit-expense-delete
@@ -1011,7 +1011,7 @@ Route `/more/pin` · a desktop window: the More list 40%, Group PIN 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.9%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMorePin.png" width="320" alt="Board DesktopMorePin"></td><td><img src="app/light/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMorePinDark.png" width="320" alt="Board DesktopMorePinDark"></td><td><img src="app/dark/desktop/more-pin-desktop.webp" width="320" alt="App, more-pin-desktop, dark"></td><td>0.2%</td></tr>
 </table>
 
@@ -1041,8 +1041,8 @@ Route `/more/leave` · a desktop window: the More list 40%, Leave group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>1.1%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreLeave.png" width="320" alt="Board DesktopMoreLeave"></td><td><img src="app/light/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreLeaveDark.png" width="320" alt="Board DesktopMoreLeaveDark"></td><td><img src="app/dark/desktop/more-leave-desktop.webp" width="320" alt="App, more-leave-desktop, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### more-delete-desktop
@@ -1051,8 +1051,8 @@ Route `/more/delete` · a desktop window: the More list 40%, Delete group 60%
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.9%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>1.2%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/DesktopMoreDelete.png" width="320" alt="Board DesktopMoreDelete"></td><td><img src="app/light/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/DesktopMoreDeleteDark.png" width="320" alt="Board DesktopMoreDeleteDark"></td><td><img src="app/dark/desktop/more-delete-desktop.webp" width="320" alt="App, more-delete-desktop, dark"></td><td>0.2%</td></tr>
 </table>
 
 ### more
@@ -1431,8 +1431,8 @@ Route `/more/members` · a member opened, on a server with accounts: you are lin
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/MemberAccount.png" width="320" alt="Board MemberAccount"></td><td><img src="app/light/mobile/member-account.webp" width="320" alt="App, member-account, light"></td><td>0.1%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberAccountDark.png" width="320" alt="Board MemberAccountDark"></td><td><img src="app/dark/mobile/member-account.webp" width="320" alt="App, member-account, dark"></td><td>0%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/MemberAccount.png" width="320" alt="Board MemberAccount"></td><td><img src="app/light/mobile/member-account.webp" width="320" alt="App, member-account, light"></td><td>0.2%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/MemberAccountDark.png" width="320" alt="Board MemberAccountDark"></td><td><img src="app/dark/mobile/member-account.webp" width="320" alt="App, member-account, dark"></td><td>0.1%</td></tr>
 </table>
 
 ## Assign
@@ -1773,8 +1773,8 @@ Route `/more/item-names`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ItemNames.png" width="320" alt="Board ItemNames"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesDark.png" width="320" alt="Board ItemNamesDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNames.png" width="320" alt="Board ItemNames"></td><td><img src="app/light/mobile/item-names.webp" width="320" alt="App, item-names, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesDark.png" width="320" alt="Board ItemNamesDark"></td><td><img src="app/dark/mobile/item-names.webp" width="320" alt="App, item-names, dark"></td><td>0%</td></tr>
 </table>
 
 ### item-names-seen
@@ -1783,8 +1783,8 @@ Route `/more/item-names` · shorthand of a saved receipt that nobody has named y
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSeen.png" width="320" alt="Board ItemNamesSeen"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSeenDark.png" width="320" alt="Board ItemNamesSeenDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSeen.png" width="320" alt="Board ItemNamesSeen"></td><td><img src="app/light/mobile/item-names-seen.webp" width="320" alt="App, item-names-seen, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSeenDark.png" width="320" alt="Board ItemNamesSeenDark"></td><td><img src="app/dark/mobile/item-names-seen.webp" width="320" alt="App, item-names-seen, dark"></td><td>0%</td></tr>
 </table>
 
 ### item-names-suggested
@@ -1793,8 +1793,8 @@ Route `/more/item-names` · the LLM suggested a name for one of the two
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSuggested.png" width="320" alt="Board ItemNamesSuggested"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSuggestedDark.png" width="320" alt="Board ItemNamesSuggestedDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSuggested.png" width="320" alt="Board ItemNamesSuggested"></td><td><img src="app/light/mobile/item-names-suggested.webp" width="320" alt="App, item-names-suggested, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSuggestedDark.png" width="320" alt="Board ItemNamesSuggestedDark"></td><td><img src="app/dark/mobile/item-names-suggested.webp" width="320" alt="App, item-names-suggested, dark"></td><td>0%</td></tr>
 </table>
 
 ### item-name-editor
@@ -1803,8 +1803,8 @@ Route `/more/item-names/:nameId`
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/ItemNameEditor.png" width="320" alt="Board ItemNameEditor"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNameEditorDark.png" width="320" alt="Board ItemNameEditorDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNameEditor.png" width="320" alt="Board ItemNameEditor"></td><td><img src="app/light/mobile/item-name-editor.webp" width="320" alt="App, item-name-editor, light"></td><td>0.1%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNameEditorDark.png" width="320" alt="Board ItemNameEditorDark"></td><td><img src="app/dark/mobile/item-name-editor.webp" width="320" alt="App, item-name-editor, dark"></td><td>0%</td></tr>
 </table>
 
 ## Categories
@@ -1992,7 +1992,7 @@ Route `/more` · the Notifications row on More: what this phone is told about, r
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/SettingsNotifications.png" width="320" alt="Board SettingsNotifications"></td><td><img src="app/light/mobile/settings-notifications.webp" width="320" alt="App, settings-notifications, light"></td><td>0%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsNotificationsDark.png" width="320" alt="Board SettingsNotificationsDark"></td><td><img src="app/dark/mobile/settings-notifications.webp" width="320" alt="App, settings-notifications, dark"></td><td>0%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsNotificationsDark.png" width="320" alt="Board SettingsNotificationsDark"></td><td><img src="app/dark/mobile/settings-notifications.webp" width="320" alt="App, settings-notifications, dark"></td><td>0.1%</td></tr>
 </table>
 
 ### settings-link
@@ -2001,8 +2001,8 @@ Route `/more` · the Group link row on More: the link as a QR code to scan and a
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>3.2%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>3.3%</td></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/SettingsLink.png" width="320" alt="Board SettingsLink"></td><td><img src="app/light/mobile/settings-link.webp" width="320" alt="App, settings-link, light"></td><td>0.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/SettingsLinkDark.png" width="320" alt="Board SettingsLinkDark"></td><td><img src="app/dark/mobile/settings-link.webp" width="320" alt="App, settings-link, dark"></td><td>0.6%</td></tr>
 </table>
 
 ### settings-link-new
