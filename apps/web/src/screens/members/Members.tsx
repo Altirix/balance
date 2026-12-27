@@ -43,6 +43,7 @@ import {
   checkMemberName,
   chooseMember,
   FILTER_FROM,
+  joinDateOf,
   filterByName,
   memberTones,
   restoreMember,
@@ -460,13 +461,16 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
       onSaved(i.saved(name));
     });
 
-  const date = change.date === null ? '' : formatShortDate(change.date, today);
-  const summary =
-    change.kind === 'rejoin'
-      ? i.rejoins(name, date)
-      : change.date === null
-        ? i.leaveRemoved(name)
-        : i.leaves(name, date);
+  const { join, leave, rejoin } = change.picks;
+  const day = (date: string) => formatShortDate(date, today);
+  const summary = [
+    join === undefined ? null : i.joins(name, day(join)),
+    join !== undefined && join < (joinDateOf(member.data.periods) ?? '')
+      ? i.joinsEarlier(name)
+      : null,
+    leave === undefined ? null : leave === null ? i.leaveRemoved(name) : i.leaves(name, day(leave)),
+    rejoin === undefined ? null : i.rejoins(name, day(rejoin)),
+  ].filter((line) => line !== null);
 
   if (impact instanceof Error) {
     return (
@@ -506,7 +510,9 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
   return (
     <section aria-labelledby="screen-title" className="stack members">
       <PageHeader title={i.title} titleRef={focusOnMount} onBack={onBack} backWithin />
-      <p>{summary}</p>
+      {summary.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
 
       {impact.leavesWithBalance ? (
         <Notice tone="warning" role="status">

@@ -13,6 +13,7 @@ import {
   periodChangeImpact,
   rejoinPeriods,
   RosterError,
+  setJoinDate,
   setLeaveDate,
   validateMemberPeriods,
 } from '../../src/index';
@@ -233,6 +234,21 @@ describe('setLeaveDate', () => {
     const input = Object.freeze([Object.freeze(closed('2026-01-01', '2026-02-01'))]);
     setLeaveDate(input, null);
     expect(input).toEqual([closed('2026-01-01', '2026-02-01')]);
+  });
+});
+
+describe('setJoinDate', () => {
+  const two = [closed('2026-02-01', '2026-02-20'), open('2026-04-01')];
+
+  it('moves the first join date, earlier or later, and keeps the other periods', () => {
+    expect(setJoinDate(two, '2026-01-10')).toEqual([closed('2026-01-10', '2026-02-20'), two[1]]);
+    expect(setJoinDate(two, '2026-02-20')).toEqual([closed('2026-02-20', '2026-02-20'), two[1]]);
+  });
+
+  it('refuses a bad date, a join after the last day, and a member without periods', () => {
+    expect(codeOf(() => setJoinDate(two, 'soon'))).toBe('DATE_INVALID');
+    expect(codeOf(() => setJoinDate(two, '2026-02-21'))).toBe('LEAVE_BEFORE_JOIN');
+    expect(codeOf(() => setJoinDate([], '2026-01-01'))).toBe('NO_PERIODS');
   });
 });
 

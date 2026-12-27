@@ -1,7 +1,7 @@
 import type { MemberPeriod } from '@balance/schema';
 import { compareMemberIds } from './money/allocate';
 import type { ProjectionState } from './projection/state';
-import { sortPeriods } from './roster';
+import { setJoinDate, sortPeriods } from './roster';
 
 /**
  * Join dates that history says are too late. An import or an old group can hold expenses and
@@ -67,13 +67,13 @@ export function joinDateFixes(state: JoinDateSource, batchId?: string): JoinDate
   for (const [memberId, firstUse] of firstUseByMember(state, batchId)) {
     const member = state.members[memberId];
     if (member === undefined || member.archived) continue;
-    const [earliest, ...rest] = sortPeriods(member.data.periods);
+    const [earliest] = sortPeriods(member.data.periods);
     if (earliest === undefined || firstUse >= earliest.join_date) continue;
     fixes.push({
       memberId,
       from: earliest.join_date,
       to: firstUse,
-      periods: [{ ...earliest, join_date: firstUse }, ...rest],
+      periods: setJoinDate(member.data.periods, firstUse, memberId),
     });
   }
   return fixes.sort((a, b) => compareMemberIds(a.memberId, b.memberId));

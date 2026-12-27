@@ -6,6 +6,7 @@ import {
   nameSkeleton,
   rejoinPeriods,
   RosterError,
+  setJoinDate,
   setLeaveDate,
   sortPeriods,
   type MemberRecord,
@@ -84,28 +85,38 @@ export const memberBalance = (state: CountedState, memberId: string): number =>
 export const lastDayOf = (periods: readonly MemberPeriod[]): string | null =>
   sortPeriods(periods).at(-1)?.leave_date ?? null;
 
-/**
- * `leave`: the open period ends on `date`; `editLeave`: the latest period gets a new last day, or
- * none; `rejoin`: a new open period starts on `date`.
- */
+/** The day the member first joined, or null without periods. */
+export const joinDateOf = (periods: readonly MemberPeriod[]): string | null =>
+  sortPeriods(periods)[0]?.join_date ?? null;
+
+/** The dates picked for a member. A last day and a rejoin are never picked together. */
+export interface PeriodPicks {
+  /** A new first join date. */
+  join?: string;
+  /** A new last day of the latest period, or null for none. */
+  leave?: string | null;
+  /** A new open period starts on this day. */
+  rejoin?: string;
+}
+
 export interface PeriodChange {
-  kind: 'leave' | 'editLeave' | 'rejoin';
-  date: string | null;
+  picks: PeriodPicks;
   periods: MemberPeriod[];
 }
 
 /** Throws `RosterError` with a code the screen can name. */
-export function planPeriods(
-  member: MemberRecord,
-  kind: PeriodChange['kind'],
-  date: string | null,
-): PeriodChange {
-  const { periods } = member.data;
-  const next =
-    kind === 'editLeave'
-      ? setLeaveDate(periods, date, member.id)
-      : (kind === 'leave' ? leavePeriods : rejoinPeriods)(periods, date ?? '', member.id);
-  return { kind, date, periods: next };
+export function planPeriods(member: MemberRecord, picks: PeriodPicks): PeriodChange {
+  const { join, leave, rejoin } = picks;
+  let { periods } = member.data;
+  if (join !== undefined) periods = setJoinDate(periods, join, member.id);
+  if (leave !== undefined) {
+    periods =
+      leave !== null && lastDayOf(periods) === null
+        ? leavePeriods(periods, leave, member.id)
+        : setLeaveDate(periods, leave, member.id);
+  }
+  if (rejoin !== undefined) periods = rejoinPeriods(periods, rejoin, member.id);
+  return { picks, periods };
 }
 
 /** A `RosterError`'s text; any other error is a change that was not saved. */

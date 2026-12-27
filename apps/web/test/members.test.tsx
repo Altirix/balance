@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { membersForSplit } from '../src/features/expenses/data';
+import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
 import { pickFormDate } from './date-sheet-support';
@@ -194,6 +196,56 @@ describe('members screen', () => {
         /Left\. Last day 15 Nov/,
       ),
     );
+  });
+
+  it('moves the join date back, so the member is offered on an earlier expense', async () => {
+    const { groupId, ids } = await seedFlat();
+    renderAt('/more/members');
+    await manage('Chloe');
+    expect(screen.getByLabelText(en.common.joinDate)).toHaveTextContent('1 Sep');
+    await pickFormDate('2025-08-10', en.common.joinDate);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
+
+    await expectHeading({ name: m.impact.title });
+    expect(screen.getByText(m.impact.joinsEarlier('Chloe'))).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: m.impact.confirm }));
+    await screen.findByText(m.impact.saved('Chloe'));
+
+    // One change of dates, and no expense is touched.
+    expect(await outboxEvents()).toMatchObject([
+      {
+        type: 'member.period_changed',
+        payload: { periods: [{ join_date: '2025-08-10', leave_date: null }] },
+      },
+    ]);
+    const offered = membersForSplit(await loadState(groupId), '2025-08-15', []);
+    expect(offered.map((x) => x.id)).toContain(ids.Chloe);
+  });
+
+  it('lists the expenses left outside when the join date moves later', async () => {
+    await seedFlat();
+    renderAt('/more/members');
+    await manage('Chloe');
+    await pickFormDate('2025-11-25', en.common.joinDate);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
+
+    const newly = await screen.findByRole('heading', { name: m.impact.newlyOutside('Chloe') });
+    expect(within(newly.parentElement as HTMLElement).getByText(/^Dinner, 20 Nov/)).toBeVisible();
+    expect(screen.queryByText(m.impact.joinsEarlier('Chloe'))).toBeNull();
+  });
+
+  it('saves a join date and a last day picked together', async () => {
+    await seedFlat();
+    renderAt('/more/members');
+    await manage('Chloe');
+    await pickFormDate('2025-08-10', en.common.joinDate);
+    await pickFormDate('2025-11-30', m.detail.leaveLabel);
+    await userEvent.click(screen.getByRole('button', { name: en.common.save }));
+    await userEvent.click(await screen.findByRole('button', { name: m.impact.confirm }));
+    await screen.findByText(m.impact.saved('Chloe'));
+    expect(await outboxEvents()).toMatchObject([
+      { payload: { periods: [{ join_date: '2025-08-10', leave_date: '2025-11-30' }] } },
+    ]);
   });
 
   it('says that no expense is affected when a leave touches none', async () => {

@@ -161,6 +161,19 @@ export const setLeaveDate = (
   memberId: string | null = null,
 ) => closePeriod(periods, leaveDate, 'last closed', memberId);
 
+/** Periods after a change of the first join date, earlier or later. No expense changes with it. */
+export function setJoinDate(
+  periods: readonly MemberPeriod[],
+  joinDate: string,
+  memberId: string | null = null,
+): MemberPeriod[] {
+  const [first, ...rest] = sortPeriods(periods);
+  if (first === undefined) throw new RosterError('NO_PERIODS', 'no join date to change', memberId);
+  const next = [{ ...first, join_date: joinDate }, ...rest];
+  checkPeriods(next, memberId);
+  return next;
+}
+
 /** Periods after a rejoin (F06-A5): a new open period from `joinDate`. */
 export function rejoinPeriods(
   periods: readonly MemberPeriod[],

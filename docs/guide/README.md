@@ -371,7 +371,8 @@ Open **More**, then **Members**.
 | To | Do this |
 |---|---|
 | Add someone | Tap **"Add a member"**, enter the **Name** and the **Join date**, and tap **"Add member"**. |
-| Let someone move out | Open the member, set the **Last day** under "Move out", tap **"Review change"**, then **"Save change"**. |
+| Change when someone joined | Open the member, set the **Join date**, tap **"Save"**, then **"Save change"**. Then edit any earlier expense they were part of to add them. |
+| Let someone move out | Open the member, set the **Last day**, tap **"Save"**, then **"Save change"**. |
 | Let someone move back in | Open the member and use **"Move back in"**. |
 | Hide someone for good | Open the member and tap **"Archive member"**. You can restore them later. |
 
