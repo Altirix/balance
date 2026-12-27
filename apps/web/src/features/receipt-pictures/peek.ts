@@ -57,20 +57,6 @@ export function boxInCrop(
   };
 }
 
-/** Above the row when there is room, else below. */
-export function peekSide(
-  rowTop: number,
-  rowBottom: number,
-  viewportHeight: number,
-  needed: number,
-): 'above' | 'below' {
-  const above = rowTop;
-  const below = viewportHeight - rowBottom;
-  if (above >= needed) return 'above';
-  if (below >= needed) return 'below';
-  return above >= below ? 'above' : 'below';
-}
-
 /** For tests and tools. */
 export function boxText(box: NormBox): string {
   return [box.x0, box.y0, box.x1, box.y1].map((n) => n.toFixed(4)).join(',');

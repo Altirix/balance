@@ -20,12 +20,7 @@ import {
   type SavePictures,
   type ScanPictures,
 } from '../src/features/scan/save';
-import {
-  boxInCrop,
-  PLACES_CONTEXT,
-  peekRect,
-  peekSide,
-} from '../src/features/receipt-pictures/peek';
+import { boxInCrop, PLACES_CONTEXT, peekRect } from '../src/features/receipt-pictures/peek';
 import {
   clampView,
   fitView,
@@ -506,11 +501,6 @@ describe('peek and viewer geometry', () => {
     expect(place.h).toBeGreaterThan(own.h);
     expect(0.5 * 1800 - place.y).toBeGreaterThanOrEqual(2 * 0.01 * 1800);
     expect(place.y + place.h - 0.51 * 1800).toBeGreaterThanOrEqual(2 * 0.01 * 1800);
-  });
-
-  it('opens above the row when there is room, else below', () => {
-    expect(peekSide(400, 450, 800, 200)).toBe('above');
-    expect(peekSide(100, 150, 800, 200)).toBe('below');
   });
 
   it('places strips by the merge offsets, stacks the rest, and keeps zoom and pan inside', () => {

@@ -151,8 +151,8 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Grocer PDF').click();
-  const row = b.page.getByTestId('receipt-item-peek-row').filter({ hasText: /oat drink/i });
-  await row.getByRole('button', { name: 'Show where this line was read' }).click();
+  const rows = b.page.getByRole('list', { name: 'Receipt items' });
+  await rows.getByRole('button', { name: /oat drink/i }).click();
   const stored = b.page.getByTestId('line-peek-canvas');
   await expect(stored).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(stored).toHaveAttribute('data-picture', '0');

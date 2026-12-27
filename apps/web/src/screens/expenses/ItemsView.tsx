@@ -8,7 +8,7 @@ import { MemberChip } from '../../components/MemberChip';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
 import { Tick } from '../../components/Tick';
-import { amountToInputText, formatAmount } from '../../components/money';
+import { formatAmount, formatPlain } from '../../components/money';
 import {
   countOf,
   type ExtraKey,
@@ -700,9 +700,7 @@ function ItemLine(props: {
           </span>
         )}
         <span className="items-view__price" aria-hidden="true">
-          {props.price === null
-            ? line.price
-            : `${props.price < 0 ? '−' : ''}${amountToInputText(props.price, props.currency)}`}
+          {props.price === null ? line.price : formatPlain(props.price, props.currency)}
         </span>
         {/* The row ticks the item for the chosen people; only Edit opens it. */}
         <button

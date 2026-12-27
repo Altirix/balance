@@ -1,4 +1,4 @@
-import { cleanAmountText, currencySymbol, formatAmount } from '@balance/core';
+import { amountToInputText, cleanAmountText, currencySymbol, formatAmount } from '@balance/core';
 import { COMMON_CURRENCIES, CURRENCIES, currencyByCode, type CurrencySeed } from '@balance/schema';
 
 // Money text and typed money for the screens (docs/05 "Money input"). The plain amount is core's.
@@ -16,6 +16,11 @@ export {
 export function formatSigned(minor: number, currency: string): string {
   const body = formatAmount(Math.abs(minor), currency);
   return minor > 0 ? `+${body}` : minor < 0 ? `\u2212${body}` : body;
+}
+
+/** "30.00" or "−30.00" for a column of amounts in one currency, which its heading or total names. */
+export function formatPlain(minor: number, currency: string): string {
+  return `${minor < 0 ? '\u2212' : ''}${amountToInputText(minor, currency)}`;
 }
 
 export function sharesSymbol(a: string, b: string): boolean {

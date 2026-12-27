@@ -132,7 +132,7 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   // The detail lists the code of each item and the coupon.
   await openTab(page, 'Expenses');
   await expenseRow(page, 'Warehouse run').click();
-  const notes = page.getByTestId('receipt-line-tax');
+  const notes = page.getByRole('list', { name: 'Receipt items' }).getByText(/^Tax [AZ] /);
   await expect(notes).toHaveCount(4);
   await expect(notes.nth(0)).toHaveText('Tax Z 0%');
   await expect(notes.nth(3)).toHaveText('Tax A 20%, Coupon -£ 1.00');

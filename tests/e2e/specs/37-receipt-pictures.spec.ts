@@ -230,18 +230,19 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   await syncByReload(b.page);
   await openTab(b.page, 'Expenses');
   await expenseRow(b.page, 'Warehouse').click();
-  // The expense: each placed row has a handle that peeks at the stored picture.
-  const first = b.page.getByTestId('receipt-item-peek-row').filter({ hasText: /artichokes/i });
-  await first.getByRole('button', { name: 'Show where this line was read' }).click();
+  // The expense: a tap on an item opens it, with its place on the stored picture.
+  const rows = b.page.getByRole('list', { name: 'Receipt items' });
+  const first = rows.getByRole('button', { name: /artichokes/i });
+  await first.click();
   const stored = b.page.getByTestId('line-peek-canvas');
   await expect(stored).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });
   await expect(stored).toHaveAttribute('data-picture', '0');
   const storedInk = await inkOf(stored);
   expect(storedInk.dark).toBeGreaterThan(50);
   expect(storedInk.light).toBeGreaterThan(50);
-  await b.page.keyboard.press('Escape');
+  await first.click();
   await expect(stored).toBeHidden();
-  // Every row peeks, and the joined pictures open from there.
-  await expect(b.page.getByTestId('receipt-item-peek-row')).toHaveCount(ITEMS.length);
+  // Every item opens, and so do the joined pictures.
+  await expect(rows.locator('button[aria-expanded]')).toHaveCount(ITEMS.length);
   await expect(b.page.getByTestId('receipt-pictures-open')).toBeVisible();
 });
