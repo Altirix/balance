@@ -1,11 +1,10 @@
-import type { ProjectionState, RecurringRecord } from '@balance/core';
+import type { RecurringRecord } from '@balance/core';
 import { formatAmount } from '../../components/money';
 import {
   type BillSchedule,
-  billSchedule,
   type BillSummary,
   billSummary,
-  liveBills,
+  listedBills,
 } from '../../features/recurring';
 import { formatMonth, formatShortDate, formatWeekday } from '../../group/format';
 import { LinkRow } from '../../components/Card';
@@ -28,7 +27,7 @@ export function Recurring() {
       hint={r.hint}
       rows={(ctx) => {
         const { today } = ctx;
-        return liveBills(ctx.state).map((bill) => {
+        return listedBills(ctx.state, today).map(({ bill, schedule }) => {
           const summary = billSummary(ctx.state, bill, today);
           const amount = formatAmount(summary.amount, bill.data.currency);
           return (
@@ -37,7 +36,7 @@ export function Recurring() {
               lead={<CategoryTile visual={categoryVisual(ctx.state, bill.data.category_id)} />}
               to={`/more/recurring/${bill.id}`}
               label={bill.data.title}
-              sub={<BillState state={ctx.state} bill={bill} summary={summary} today={today} />}
+              sub={<BillState bill={bill} schedule={schedule} summary={summary} today={today} />}
               value={summary.varies ? `≈ ${amount}` : amount}
             />
           );
@@ -81,14 +80,13 @@ function nextText(schedule: BillSchedule, today: string): string {
  * due), its status and a resume date (16 Dec).
  */
 function BillState(props: {
-  state: ProjectionState;
   bill: RecurringRecord;
+  schedule: BillSchedule;
   summary: BillSummary;
   today: string;
 }) {
-  const { bill, today } = props;
+  const { bill, schedule, today } = props;
   const r = t.recurring;
-  const schedule = billSchedule(props.state, bill, today);
   return (
     <>
       {everyText(bill, today)}

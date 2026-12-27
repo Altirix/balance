@@ -368,6 +368,18 @@ export function liveBills(state: ProjectionState): RecurringRecord[] {
     .sort((a, b) => a.data.title.localeCompare(b.data.title) || compareMemberIds(a.id, b.id));
 }
 
+const STATUS_ORDER = { active: 0, paused: 1, ended: 2 };
+
+/** The list's order: live bills with their schedules, active ones first, then paused, then ended. */
+export function listedBills(
+  state: ProjectionState,
+  today: string,
+): { bill: RecurringRecord; schedule: BillSchedule }[] {
+  return liveBills(state)
+    .map((bill) => ({ bill, schedule: billSchedule(state, bill, today) }))
+    .sort((a, b) => STATUS_ORDER[a.schedule.status] - STATUS_ORDER[b.schedule.status]);
+}
+
 /**
  * The latest `occurrence_date` among the local expenses of the bill. Deleted expenses count, like
  * on the server: a run that was deleted does not post again.
