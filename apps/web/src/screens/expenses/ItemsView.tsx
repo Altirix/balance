@@ -173,11 +173,7 @@ export function ItemsView(props: ItemsViewProps) {
         onPick={row.pick}
         onMenu={() => setOpen(null)}
       />
-      {row.atLimit ? (
-        <p className="field__hint" role="status">
-          {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
-        </p>
-      ) : null}
+      {row.atLimit ? <LimitReached /> : null}
     </>
   );
   const openItem =
@@ -230,6 +226,12 @@ export function ItemsView(props: ItemsViewProps) {
     </section>
   );
 }
+
+const LimitReached = () => (
+  <p className="field__hint" role="status">
+    {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
+  </p>
+);
 
 function whoseItems(chosen: readonly MemberOption[], meId: string): string {
   const c = t.sheets.items;

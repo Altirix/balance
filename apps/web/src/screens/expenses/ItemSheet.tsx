@@ -142,6 +142,12 @@ function ItemPanel(props: ItemSheetProps) {
   );
 }
 
+/** A typed name: the group learns it when the receipt prints another. */
+const typedName = (line: ItemLineDraft, name: string) => ({
+  name,
+  namedBy: line.printed === undefined ? undefined : ('person' as const),
+});
+
 /** What the item shows: its places, name and total, Details, Who had it and Delete item. */
 function ItemBody(props: ItemSheetProps) {
   const { line, currency } = props;
@@ -219,14 +225,10 @@ function ItemBody(props: ItemSheetProps) {
         line={line}
         currency={currency}
         nameError={props.nameError}
-        onName={(name) =>
-          props.onPatch({ name, namedBy: line.printed === undefined ? undefined : 'person' })
-        }
+        onName={(name) => props.onPatch(typedName(line, name))}
         onNameLeft={() => {
-          // An emptied name goes back to the receipt's own.
-          if (line.name.trim() === '' && line.printed !== undefined) {
+          if (line.name.trim() === '' && line.printed !== undefined)
             props.onPatch({ name: line.printed, namedBy: undefined });
-          }
         }}
         total={{
           id: `${uid}-total`,

@@ -1,5 +1,4 @@
 import { printedKey } from '@balance/core';
-import { useState } from 'react';
 import { askItemNames } from '../../api/scan';
 import { AddRow } from '../../components/Card';
 import { SparkleIcon } from '../../components/icons';
@@ -9,6 +8,7 @@ import type { ItemsDraft } from '../../features/expenses/split';
 import { namesToAsk, withAskedNames } from '../../features/scan/names';
 import { useScanAuth } from '../../features/scan/session';
 import { t } from '../../i18n';
+import { createStore, useOwned } from '../../state/store';
 import { useScanScreen } from './scan-screen';
 
 /**
@@ -18,7 +18,8 @@ import { useScanScreen } from './scan-screen';
 export function NameItems({ items }: { items: ItemsDraft }) {
   const { ctx, flow } = useScanScreen();
   const auth = useScanAuth();
-  const [unknown, setUnknown] = useState<ReadonlySet<string>>(new Set());
+  const missed = useOwned(() => createStore<ReadonlySet<string>>(new Set()));
+  const unknown = missed.use();
   const asking = useTask(notSaved);
   const s = t.scan.scanned.naming;
   const names = namesToAsk(items).filter((name) => !unknown.has(printedKey(name)));
@@ -33,8 +34,8 @@ export function NameItems({ items }: { items: ItemsDraft }) {
         const { split } = draft;
         return { ...draft, split: { ...split, items: withAskedNames(split.items, names, given) } };
       });
-      const missed = names.filter((_, i) => given[i] == null).map(printedKey);
-      setUnknown((known) => new Set([...known, ...missed]));
+      const without = names.filter((_, i) => given[i] == null).map(printedKey);
+      missed.set((known) => new Set([...known, ...without]));
     });
   return (
     <li>

@@ -1,6 +1,5 @@
 import { type ItemNameRecord, liveItemNames, nameProblem, printedKey } from '@balance/core';
 import { MAX_ITEM_LABEL_LENGTH, normalizeLabel } from '@balance/schema';
-import { useState } from 'react';
 import { useNavigate, useParams } from '../../app/router';
 import { Card, Rows } from '../../components/Card';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
@@ -12,6 +11,7 @@ import { clearItemName, saveItemName } from '../../features/item-names';
 import type { GroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
 import { ManageCard } from '../presets/PresetActions';
+import { createStore, useOwned } from '../../state/store';
 import { useRecord } from '../RecordPage';
 import '../../styles/details-card.css';
 
@@ -37,9 +37,14 @@ function Editor({ ctx, saved }: { ctx: GroupView; saved?: ItemNameRecord }) {
   const s = t.itemNames;
   const navigate = useNavigate();
   // An edit saves against the version the editor opened with, so a change from elsewhere conflicts.
-  const [opened] = useState(saved);
-  const [printed, setPrinted] = useState(saved?.data.printed_name ?? '');
-  const [name, setName] = useState(saved?.data.name ?? '');
+  const draft = useOwned(() =>
+    createStore({
+      opened: saved,
+      printed: saved?.data.printed_name ?? '',
+      name: saved?.data.name ?? '',
+    }),
+  );
+  const { opened, printed, name } = draft.use();
   const toList = (notice: string) => navigate(LIST, { replace: true, state: { notice } });
 
   const taken = liveItemNames(ctx.state).some(
@@ -79,7 +84,7 @@ function Editor({ ctx, saved }: { ctx: GroupView; saved?: ItemNameRecord }) {
               placeholder={s.receiptNameHint}
               ask={t.common.ask.name}
               error={printedError}
-              onChange={setPrinted}
+              onChange={(text) => draft.set((d) => ({ ...d, printed: text }))}
             />
             <TextRow
               id={NAME_ID}
@@ -89,7 +94,7 @@ function Editor({ ctx, saved }: { ctx: GroupView; saved?: ItemNameRecord }) {
               placeholder={t.common.ask.name}
               ask={t.common.ask.name}
               error={nameError}
-              onChange={setName}
+              onChange={(text) => draft.set((d) => ({ ...d, name: text }))}
             />
           </Rows>
         </Card>
