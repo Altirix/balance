@@ -291,6 +291,49 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await expect(item).toHaveCount(0);
 });
 
+test('the people stay on top while the items scroll in a scan on a wide window', async ({
+  page,
+}) => {
+  // Low enough that one item is already too long for the window.
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto('/group/scan');
+  await page.getByRole('button', { name: 'Enter the items by hand' }).click();
+  const item = page.getByRole('region', { name: 'Item', exact: true });
+  await item.getByLabel('Item name').fill('Tea');
+  await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
+  await item.getByRole('button', { name: 'Save item' }).click();
+  await page.getByRole('button', { name: 'Use these items' }).click();
+  const people = page.getByRole('group', { name: 'Choosing items for' });
+  await expect(people).toBeVisible();
+
+  // Behind the footer bar they are under it, not over Save.
+  const save = page.getByRole('button', { name: 'Save expense' });
+  const middle = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return box.y + box.height / 2;
+  };
+  const by = (await people.evaluate(middle)) - (await save.evaluate(middle));
+  await page.evaluate((top) => window.scrollBy(0, top), by);
+  const saveShows = save.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return el.contains(at);
+  });
+  expect(await saveShows, 'Save is over the people').toBe(true);
+
+  // The end of the items, at the top of the window.
+  await page
+    .getByRole('button', { name: 'Add tax, tip or charge' })
+    .evaluate((row) => row.scrollIntoView({ block: 'start' }));
+  // A click reaches a chip only where nothing covers it, and does not scroll to it.
+  const ben = people.getByRole('button', { name: 'Ben' });
+  await expect(ben).toBeInViewport({ ratio: 1 });
+  const box = await ben.boundingBox();
+  if (box === null) throw new Error('no chip');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(ben).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a new item beside the receipt on a wide window is saved into the list', async ({ page }) => {
   await page.setViewportSize(WIDE);
   await page.goto('/group/scan');

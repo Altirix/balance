@@ -6,7 +6,7 @@
  */
 .search-bar {
   position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--search-bar-below, 0px));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top));
   z-index: 3;
   container-type: scroll-state;
   margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-2)) 0;
@@ -37,32 +37,22 @@
   );
 }
 
-/* The search of the items sticks under the people; in the form's card (inline) it has none over it
-   while stuck, and is on the card's colour. */
-.items-view > .search-bar {
-  --search-bar-below: calc(var(--space-0-5) + var(--size-touch) + var(--space-2));
+/* The search of the items is in the band of the people (items-view.css), which sticks for both. */
+.items-view__stuck > .search-bar {
+  position: static;
+  container-type: normal;
   margin-top: 0;
-  padding-top: 0;
+  padding-top: var(--space-2);
+  background: inherit;
 }
 
-.items-view--inline > .search-bar {
-  --search-bar-below: var(--space-2);
-  background: var(--color-surface);
-}
-
-.items-view--inline > .search-bar::after {
+.items-view--inline .search-bar::after {
   background: linear-gradient(var(--color-surface), transparent);
 }
 
-/* The page's own scroll padding (below) has the header and the people. */
-.items-view > .search-bar ~ .card-section .split-card__rows > li {
-  scroll-margin-top: calc(var(--size-touch) + var(--space-2));
-}
-
-@media (max-height: 480px) {
-  .items-view > .search-bar {
-    --search-bar-below: 0px;
-  }
+/* The page's own scroll padding (items-view.css) has the header and the people. */
+.items-view:has(.search-bar) .split-card__rows > li {
+  scroll-margin-top: calc(var(--size-touch) + 2 * var(--space-2));
 }
 
 /* Day heads stick under the bar, not under the header pill: the bar's top room and its field. */
