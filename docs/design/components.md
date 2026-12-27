@@ -1170,7 +1170,7 @@ Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 
 ### `FormFooter`
 
-[components/FormFooter.tsx](../../apps/web/src/components/FormFooter.tsx). 10 files: components, screens/balances, screens/categories, screens/create-group (2), screens/expenses, screens/import (3), screens/pay.
+[components/FormFooter.tsx](../../apps/web/src/components/FormFooter.tsx). 12 files: components, screens/balances, screens/categories, screens/create-group (2), screens/expenses, screens/import (3), screens/members (2), screens/pay.
 
 | Prop | Type | |
 | --- | --- | --- |
