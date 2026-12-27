@@ -65,6 +65,20 @@ function expanded(short: string): string | null {
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+/** A printed part as a word of a readable name; null when it is not known for sure. */
+function wordOf(text: string): string | null {
+  if (SIZE.test(text)) return text.replace(/(\d)l$/, '$1L');
+  if (text === '&' || SMALL_WORDS.has(text) || isWord(text)) return text;
+  return BRAND_WORDS.has(text) ? capital(text) : expanded(text);
+}
+
+const printedParts = (printed: string) =>
+  foldText(printed)
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/[.,]+$/, ''))
+    .filter((text) => text !== '' && !STOCK_NUMBER.test(text));
+
 /**
  * The readable name of a printed one: the one the group used before, else worked out word by
  * word. Null when a word is not known for sure, or when the print is no shorthand.
@@ -72,22 +86,19 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 export function readableName(printed: string, known: KnownNames): string | null {
   const before = known.get(printedKey(printed));
   if (before !== undefined) return before;
-  let changed = false;
-  const words: string[] = [];
-  for (const part of foldText(printed).trim().split(/\s+/)) {
-    const text = part.replace(/[.,]+$/, '');
-    if (text === '' || STOCK_NUMBER.test(text)) continue;
-    if (SIZE.test(text)) words.push(text.replace(/(\d)l$/, '$1L'));
-    else if (text === '&' || SMALL_WORDS.has(text) || isWord(text)) words.push(text);
-    else if (BRAND_WORDS.has(text)) words.push(capital(text));
-    else {
-      const word = expanded(text);
-      if (word === null) return null;
-      changed = true;
-      words.push(word);
-    }
-  }
-  return changed ? capital(words.join(' ')) : null;
+  const parts = printedParts(printed);
+  const words = parts.map(wordOf);
+  if (words.includes(null)) return null;
+  const name = words.join(' ');
+  return name.toLowerCase() === parts.join(' ') ? null : capital(name);
+}
+
+/**
+ * Whether a print that has no readable name still needs one: shorthand, all capitals, with a word
+ * that is not known. A name printed in small letters reads well as it is.
+ */
+export function needsName(printed: string): boolean {
+  return !/\p{Ll}/u.test(printed) && printedParts(printed).some((part) => wordOf(part) === null);
 }
 
 /** From here up, a name typed over a printed one mends a misread. */

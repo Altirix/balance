@@ -87,6 +87,15 @@ export interface ScanService {
     since: number,
     ocr?: ScanOcrLines | null,
   ): { ok: true; jobId: string } | ScanRefusal;
+  /**
+   * Readable names for printed ones, answered at once: no job, and nothing is kept. It costs one
+   * photo token. `names` is null when the provider failed or did not answer in time.
+   */
+  nameItems(
+    groupId: string,
+    ipKey: string,
+    names: readonly string[],
+  ): Promise<{ ok: true; names: (string | null)[] | null } | ScanRefusal>;
   /** Null for no such job of this group. A finished job is deleted by this read. */
   read(groupId: string, jobId: string): ScanJobView | null;
   /** Drops every job of the group (M5 review, U12) and leaves a marker for `submit`. */
@@ -121,6 +130,8 @@ export function createScanService(options: ScanServiceOptions): ScanService {
   const photosPerGroup = limiter(limits.apiImagesPerGroup);
   const maxPhotos = Math.max(1, Math.min(reader.maxPhotos, limits.maxPhotos, SCAN_MAX_PHOTOS));
   const jobs = new Map<string, Job>();
+  /** The questions for names in flight. */
+  const asking = new Set<AbortController>();
   // M5 review, U2: one list per IP key; `pump` takes the first key's job and moves it to the back.
   const queues = new Map<string, Job[]>();
   let queued = 0;
@@ -217,54 +228,57 @@ export function createScanService(options: ScanServiceOptions): ScanService {
     }
   }
 
-  async function run(job: Job): Promise<void> {
-    job.state = 'running';
+  /** One call of the reader in one of the places, ended by the time limit or `controller`. */
+  async function call<T>(
+    controller: AbortController,
+    work: (signal: AbortSignal) => Promise<T>,
+  ): Promise<{ value: T } | { reason: ScanFailureReason; detail: ScanFailureDetail | null }> {
     running += 1;
-    const controller = new AbortController();
-    job.controller = controller;
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
     }, settings.timeoutMs);
-    try {
-      const images = job.images;
-      if (images === null || images.length === 0) throw new ScanRuntimeError('internal');
-      // A provider that ignores the signal must not hold the job.
-      const aborted = new Promise<never>((_, reject) => {
-        controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
-          once: true,
-        });
+    // A provider that ignores the signal must not hold the place.
+    const aborted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error('aborted')), {
+        once: true,
       });
-      aborted.catch(() => undefined);
-      const built = await Promise.race([
-        reader.read(images, { baseCurrency: job.baseCurrency, ocr: job.ocr }, controller.signal),
-        aborted,
-      ]);
-      // M5 review, U10: a read-once answer that fails its schema in the app would be lost.
-      const { draft, warnings, itemLines } = built;
-      const lines = itemLines === undefined ? {} : { itemLines };
-      const answerOk = ScanJobResponse.safeParse({
-        job_id: job.id,
-        status: 'done',
-        draft,
-        warnings,
-        ...(itemLines === undefined ? {} : { item_lines: itemLines }),
-      }).success;
-      if (answerOk) finish(job, { draft, warnings, ...lines }, null);
-      else finish(job, null, 'bad_output');
+    });
+    aborted.catch(() => undefined);
+    try {
+      return { value: await Promise.race([work(controller.signal), aborted]) };
     } catch (err) {
+      if (timedOut) return { reason: 'timeout', detail: null };
       const known = err instanceof ScanRuntimeError ? err : null;
-      const reason: ScanFailureReason = timedOut ? 'timeout' : (known?.reason ?? 'internal');
-      finish(job, null, reason, timedOut ? null : (known?.detail ?? null));
+      return { reason: known?.reason ?? 'internal', detail: known?.detail ?? null };
     } finally {
       clearTimeout(timer);
-      job.images = null;
-      job.ocr = null;
-      job.controller = null;
       running -= 1;
-      pump();
     }
+  }
+
+  async function run(job: Job): Promise<void> {
+    job.state = 'running';
+    const controller = new AbortController();
+    job.controller = controller;
+    const { images, ocr, baseCurrency } = job;
+    const answer = await call(controller, async (signal) => {
+      if (images === null || images.length === 0) throw new ScanRuntimeError('internal');
+      const built = await reader.read(images, { baseCurrency, ocr }, signal);
+      // M5 review, U10: a read-once answer that fails its schema in the app would be lost.
+      const { draft, warnings, itemLines } = built;
+      const lines = itemLines === undefined ? {} : { item_lines: itemLines };
+      const wire = { job_id: job.id, status: 'done', draft, warnings, ...lines };
+      if (!ScanJobResponse.safeParse(wire).success) throw new ScanRuntimeError('bad_output');
+      return { draft, warnings, ...(itemLines === undefined ? {} : { itemLines }) };
+    });
+    if ('value' in answer) finish(job, answer.value, null);
+    else finish(job, null, answer.reason, answer.detail);
+    job.images = null;
+    job.ocr = null;
+    job.controller = null;
+    pump();
   }
 
   function pump(): void {
@@ -338,6 +352,25 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       return { ok: true, jobId: job.id };
     },
 
+    async nameItems(groupId, ipKey, names) {
+      sweep();
+      const busy = refusal(groupId, ipKey, 1);
+      if (busy !== null) return busy;
+      if (running >= settings.concurrency) {
+        return { ok: false, reason: 'busy', retryAfterSeconds: limits.queueRetrySeconds };
+      }
+      photosPerIp.take(ipKey, 1);
+      photosPerGroup.take(groupId, 1);
+      const controller = new AbortController();
+      asking.add(controller);
+      const answer = await call(controller, (signal) => reader.nameItems(names, signal));
+      asking.delete(controller);
+      pump();
+      if ('value' in answer) return { ok: true, names: answer.value };
+      options.onFailure?.(answer.reason, answer.detail);
+      return { ok: true, names: null };
+    },
+
     read(groupId, jobId) {
       sweep();
       const job = jobs.get(jobId);
@@ -375,6 +408,7 @@ export function createScanService(options: ScanServiceOptions): ScanService {
       closed = true;
       clearInterval(timer);
       for (const job of [...jobs.values()]) drop(job);
+      for (const controller of asking) controller.abort();
       dropped.clear();
     },
   };

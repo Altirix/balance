@@ -329,7 +329,9 @@ function ItemHero(props: {
         copy
       ) : (
         <p className="item-sheet__printed">
-          {line.namedBy === 'app' ? s.suggested(printed) : s.onReceipt(printed)}
+          {line.namedBy === 'app' || line.namedBy === 'llm'
+            ? s.suggested(printed)
+            : s.onReceipt(printed)}
           {copy}
         </p>
       )}

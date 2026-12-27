@@ -18,6 +18,7 @@ import {
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
+import { NameItems } from './NameItems';
 import { ItemSearch, type SearchProps } from '../expenses/ItemSearch';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
@@ -139,6 +140,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
               setOpenId(line);
             }}
           />
+          <NameItems items={items} />
           <li>
             <AddRow
               label={t.sheets.items.add}

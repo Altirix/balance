@@ -14,6 +14,7 @@ import {
   RemovePinRequest,
   RemovePushRequest,
   RotateLinkRequest,
+  ScanNamesRequest,
   SetPinRequest,
   SignInRequest,
   StartDeviceCodeRequest,
@@ -40,7 +41,7 @@ import {
 } from './groups';
 import { pushStatus, remind, removePush, subscribePush } from './push';
 import { rates } from './rates';
-import { readScan, scanOn, scanStatus, startScan } from './scan';
+import { nameItems, readScan, scanOn, scanStatus, startScan } from './scan';
 
 /** Every `/v1` route; the access test walks this table. */
 
@@ -89,6 +90,12 @@ export const ROUTES: readonly Route[] = [
     when: scanOn,
     demoRefused: true,
     body: 'raw',
+  }),
+  // Same budgets as a scan of one photo, in the handler.
+  route('POST /groups/:id/scan/names', grant, nameItems, {
+    when: scanOn,
+    demoRefused: true,
+    body: ScanNamesRequest,
   }),
   route('GET /groups/:id/scan/:jobId', grant, readScan, { when: scanOn, rate: 'pull' }),
   route('PUT /groups/:id/attachments/:attachmentId', grant, upload, {

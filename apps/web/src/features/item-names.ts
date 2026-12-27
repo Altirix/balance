@@ -28,19 +28,46 @@ export async function setItemNames(
   if (changes.length > 0) await queueEvents(who, changes, db);
 }
 
-/** Keeps the names a person typed over those of a receipt, for the next receipts. */
+/**
+ * Keeps the names that a person typed or the LLM gave, for the next receipts. The app works its
+ * own out again.
+ */
 export function learnItemNames(
   who: Who,
   lines: readonly ItemLineDraft[],
   db: BalanceDb = getDb(),
 ): Promise<void> {
-  const typed = lines.flatMap((line) => {
+  const learned = lines.flatMap((line) => {
     const { label, printed_name } = savedNames(line);
-    return line.namedBy === 'person' && printed_name !== undefined && label !== ''
+    return line.namedBy !== undefined &&
+      line.namedBy !== 'app' &&
+      printed_name !== undefined &&
+      label !== ''
       ? [{ printed_name, name: label }]
       : [];
   });
-  return setItemNames(who, typed, db);
+  return setItemNames(who, learned, db);
+}
+
+/** Saves an edit of the list. A changed receipt name is another entry, so the old one goes. */
+export async function saveItemName(
+  who: Who,
+  opened: ItemNameRecord | undefined,
+  names: ItemNameSetPayload,
+): Promise<void> {
+  if (
+    opened === undefined ||
+    printedKey(opened.data.printed_name) === printedKey(names.printed_name)
+  ) {
+    return setItemNames(who, [names]);
+  }
+  await queueEvents(who, (state) => {
+    const id = itemNameIdFor(state, names.printed_name);
+    return [
+      changeOf('item_name', 'cleared', opened),
+      changeOf('item_name', 'set', { id, version: state.itemNames[id]?.version ?? 0 }, names),
+    ];
+  });
 }
 
 export const clearItemName = (who: Who, record: ItemNameRecord): Promise<void> =>

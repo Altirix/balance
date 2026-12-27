@@ -10,6 +10,7 @@ import {
   KeyIcon,
   LinkIcon,
   LockIcon,
+  ReceiptIcon,
   RepeatIcon,
   SignOutIcon,
   SwapIcon,
@@ -97,6 +98,7 @@ export function More() {
     },
     { to: '/more/categories', label: t.common.categories, Icon: TagIcon },
     { to: '/more/presets', label: t.common.presets, Icon: BookmarkIcon },
+    { to: '/more/item-names', label: t.itemNames.title, Icon: ReceiptIcon },
     {
       to: '/more/recurring',
       label: t.recurring.title,

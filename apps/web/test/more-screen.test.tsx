@@ -37,6 +37,7 @@ describe('More screen', () => {
       [en.common.members, '/more/members'],
       [en.common.categories, '/more/categories'],
       [en.common.presets, '/more/presets'],
+      [en.itemNames.title, '/more/item-names'],
       [en.recurring.title, '/more/recurring'],
       [en.common.groupData, '/more/export'],
     ];

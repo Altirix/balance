@@ -367,6 +367,16 @@ export const scan = {
     compareDevice: 'Compare with on-device OCR',
     compareServer: 'Compare with the LLM',
     compareSub: 'Read it again, side by side',
+    /** The LLM fills in the names the app could not work out. */
+    naming: {
+      ask: (n: number) => `Name ${n === 1 ? '1 item' : `${n} items`} with the LLM`,
+      busy: 'Asking the LLM…',
+      sends: (to: string | null) =>
+        to === null ? 'Sends only their names' : `Sends only their names, to ${to}`,
+      failed: 'The LLM did not answer. Try again.',
+      unknown: (n: number) =>
+        n === 1 ? 'The LLM did not know 1 name.' : `The LLM did not know ${n} names.`,
+    },
     keptBadge: 'Scan',
     keptTile: (n: number, total: number) =>
       total === 1

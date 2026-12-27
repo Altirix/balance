@@ -68,6 +68,7 @@ function fakeProvider() {
       limits.maxImageSide > 2000 ? ['scan.maxImageSide must be at most 2000 for fake'] : [],
     open: (config) => ({
       maxPhotos: config.maxPhotos,
+      nameItems: () => Promise.resolve([]),
       async read(images, options) {
         expect((config as FakeConfig).endpoint).toBe('http://fake.test');
         expect(options.baseCurrency).toMatch(/^[A-Z]{3}$/);

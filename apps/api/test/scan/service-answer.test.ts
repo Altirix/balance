@@ -11,6 +11,7 @@ import { createScanService, type ScanService } from '../../src/scan/service';
 
 const brokenReader: ScanReader = {
   maxPhotos: 1,
+  nameItems: () => Promise.resolve([]),
   read: () =>
     Promise.resolve({
       draft: {

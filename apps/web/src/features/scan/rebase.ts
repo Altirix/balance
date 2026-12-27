@@ -13,7 +13,7 @@ export interface FormBase {
   form: ScanHandOff;
 }
 
-const READ_FIELDS = ['name', 'printed', 'price', 'quantity', 'taxCode', 'coupon'] as const;
+const READ_FIELDS = ['price', 'quantity', 'taxCode', 'coupon'] as const;
 
 const ROW = 'row:';
 
@@ -36,7 +36,12 @@ function identities(base: FormBase) {
   return { of, places, keys };
 }
 
-const sameRead = (a: ItemLineDraft, b: ItemLineDraft) => READ_FIELDS.every((f) => a[f] === b[f]);
+/** The name as it was read, or as the person changed it: a suggestion is no change. */
+const readName = (line: ItemLineDraft) =>
+  line.namedBy === 'person' ? line.name : (line.printed ?? line.name);
+
+const sameRead = (a: ItemLineDraft, b: ItemLineDraft) =>
+  readName(a) === readName(b) && READ_FIELDS.every((f) => a[f] === b[f]);
 
 function readInto(place: ItemLineDraft, from: ItemLineDraft): ItemLineDraft {
   const out: ItemLineDraft = { ...place, name: from.name, price: from.price };

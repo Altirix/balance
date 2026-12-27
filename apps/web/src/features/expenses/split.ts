@@ -56,8 +56,8 @@ export interface ItemLineDraft {
   name: string;
   /** A line read from a receipt: its name there, however `name` is changed. */
   printed?: string;
-  /** Draft only: `name` was suggested, or typed over the one read. */
-  namedBy?: 'app' | 'person';
+  /** Draft only: `name` was worked out by the app or the LLM, or typed over the one read. */
+  namedBy?: 'app' | 'llm' | 'person';
   price: string;
   assignees: string[];
   /** By member: 2 of 3 beers is 2; no entry is 1. Kept from a saved receipt, never reset. */
