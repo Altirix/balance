@@ -425,7 +425,7 @@ The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an
 |---|---|
 | Header | Back to the expense, title "Assign items", and "7 items". |
 | Choosing items for | The name of the receipt, and one chip for each member. This device's member ("You") is chosen at the start. A tap on a chip chooses that member too, or leaves them out, so several can be chosen at once. With no one chosen the label says "Choose who had the items" and the rows take no tap. The chips stay under the header. |
-| Item rows | A tick circle, the name, the initials of who had it, and the price. A tap adds every chosen member to the line. When all of them have it, a tap removes them. The tick shows when all of them have it. Several members on one line share it equally. |
+| Item rows | A tick circle, the name, the tax code and coupon under it if the receipt has them, the initials of who had it, and the price. A tap adds every chosen member to the line. When all of them have it, a tap removes them. The tick shows when all of them have it. Several members on one line share it equally. |
 | Edit | Opens the item's sheet: name, amounts, who had it and how many each had ("Ana 2 of 3"), the receipt picture, delete. |
 | Add item, and the Charges card | As on a new expense. The amount of the expense follows the items and charges. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |

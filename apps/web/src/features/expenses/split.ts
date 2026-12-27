@@ -1085,6 +1085,21 @@ export function patchedLine(
   return { ...items, lines: items.lines.map((l) => (l.id === id ? next(l) : l)) };
 }
 
+/** What the receipt says about a line beside its price: "Tax A 20%, Coupon -£2.00". */
+export function receiptNote(
+  line: { taxCode?: string | null; rate?: string | null; coupon?: number },
+  currency: string,
+): string {
+  const d = t.receipt.detail;
+  const { taxCode, rate, coupon = 0 } = line;
+  return [
+    taxCode == null ? '' : d.taxCode(taxCode, rate ?? null),
+    coupon > 0 ? d.coupon(`-${formatAmount(coupon, currency)}`) : '',
+  ]
+    .filter((x) => x !== '')
+    .join(', ');
+}
+
 /** Whether all of these people have the item, some of them (`mixed`), or none. */
 export function hadBy(line: ItemLineDraft, memberIds: readonly string[]): boolean | 'mixed' {
   const having = memberIds.filter((id) => line.assignees.includes(id)).length;

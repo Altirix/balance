@@ -11,7 +11,7 @@ export const receipt = {
     itemsHeading: 'Receipt items',
     memberWeight: (name: string, weight: number, total: number) => `${name} ${weight} of ${total}`,
     taxCode: (code: string, rate: string | null) =>
-      rate === null ? `Tax code ${code}` : `Tax code ${code}, ${rate}%`,
+      rate === null ? `Tax code ${code}` : `Tax ${code} ${rate}%`,
     coupon: (amount: string) => `Coupon ${amount}`,
     discount: 'Discount',
     tax: 'Tax',

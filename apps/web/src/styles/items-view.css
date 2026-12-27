@@ -67,6 +67,7 @@ html:has(.items-view > .items-view__people) {
   align-items: center;
   column-gap: var(--space-3);
   min-height: 50px;
+  padding-block: var(--space-1);
   border-top: 1px solid var(--color-border);
 }
 
@@ -129,6 +130,13 @@ html:has(.items-view > .items-view__people) {
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The tax code and coupon under the name: they wrap, so a coupon is never cut off. */
+.items-view__note {
+  display: block;
+  font-size: var(--text-xs);
+  white-space: normal;
 }
 
 .items-view__avatars {

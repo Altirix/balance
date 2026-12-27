@@ -5,6 +5,7 @@ import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balanc
 import { t } from '../../i18n';
 import { formatAmount } from '../../components/money';
 import { memberName } from '../../features/expenses/data';
+import { receiptNote } from '../../features/expenses/split';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
@@ -64,12 +65,7 @@ export function ReceiptSummary(props: {
             </span>
             {line.taxCode !== null || line.coupon > 0 ? (
               <span className="field__hint card__sub" data-testid="receipt-line-tax">
-                {[
-                  line.taxCode === null ? null : d.taxCode(line.taxCode, line.rate),
-                  line.coupon > 0 ? d.coupon(`-${formatAmount(line.coupon, currency)}`) : null,
-                ]
-                  .filter((x): x is string => x !== null)
-                  .join(', ')}
+                {receiptNote(line, currency)}
               </span>
             ) : null}
           </ItemRow>

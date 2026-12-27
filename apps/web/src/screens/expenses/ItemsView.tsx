@@ -27,6 +27,7 @@ import {
   patchedLine,
   pickedExtra,
   pricesSum,
+  receiptNote,
   rowMark,
   rowToggles,
   type SplitEvaluation,
@@ -494,6 +495,10 @@ function ItemRows(props: {
       key={line.id}
       line={line}
       price={linePrice(line, currency)}
+      note={receiptNote(
+        { ...line, rate: props.items.taxGroups?.find((g) => g.code === line.taxCode)?.rate },
+        currency,
+      )}
       errors={props.evaluation.itemErrors.lines[line.id]}
       on={hadBy(line, props.chosenIds)}
       disabled={props.chosenIds.length === 0}
@@ -612,6 +617,8 @@ type LineErrors = SplitEvaluation['itemErrors']['lines'][string];
 function ItemLine(props: {
   line: ItemLineDraft;
   price: number | null;
+  /** The line's tax code and coupon, from the receipt; empty without them. */
+  note: string;
   errors: LineErrors | undefined;
   /** `mixed`: some of the chosen people have it, and a tap gives it to the rest. */
   on: boolean | 'mixed';
@@ -632,6 +639,10 @@ function ItemLine(props: {
   const { nameError, priceError } = lineErrors(line, props.errors, props.currency);
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
+  const noteId = `items-view-note-${line.id}`;
+  const described = [props.note === '' ? '' : noteId, error === null ? '' : errorId]
+    .join(' ')
+    .trim();
   return (
     <li aria-current={props.mark === 'open' ? 'true' : undefined}>
       <div
@@ -645,7 +656,7 @@ function ItemLine(props: {
           aria-pressed={props.on}
           disabled={props.disabled}
           aria-label={c.toggle(isolateRtl(line.name), price, who)}
-          aria-describedby={error === null ? undefined : errorId}
+          aria-describedby={described === '' ? undefined : described}
           onClick={props.onToggle}
         />
         <Tick on={props.on === true} />
@@ -654,6 +665,11 @@ function ItemLine(props: {
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
+          {props.note === '' ? null : (
+            <span id={noteId} className="field__hint items-view__note">
+              {props.note}
+            </span>
+          )}
         </span>
         {props.people === undefined ? (
           <span className="items-view__avatars" aria-hidden="true">
