@@ -69,7 +69,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/members, screens/presets (2), screens/recurring (2), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/item-names, screens/members, screens/presets (2), screens/recurring (2), screens/scan (3), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`, `.pick-
 
 ### `List`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 9 files: screens/account, screens/balances (3), screens/members, screens/pay, screens/presets, screens/recurring, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 10 files: screens/account, screens/balances (3), screens/item-names, screens/members, screens/pay, screens/presets, screens/recurring, screens/summary.
 
 ### `PlainRows`
 
@@ -156,7 +156,7 @@ Canvas board: **Presets** (page "Shared parts"). Classes: `.plain-list`, `.pick-
 
 <a id="part-rows"></a>
 
-Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words.
+Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words. PrintedName is the small second line of an item: what the receipt prints, under its readable name.
 
 Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open-row`, `.link-row`, `.pick-row`, `.add-row`, `.switch`, `.stepper`.
 
@@ -171,9 +171,17 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | AddRow | min-height 52px · gap 12px · padding 0px |
 | AddRow tile | width 28px · height 28px · border-radius 50% |
 
+### `PrintedName`
+
+[components/PrintedName.tsx](../../apps/web/src/components/PrintedName.tsx). 3 files: screens/expenses, screens/receipt-assign, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `name` | `string \| null` |  |
+
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/item-names (2), screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -195,7 +203,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `OpenRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/expenses, screens/import, screens/members, screens/pay, screens/receipt-assign, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 7 files: screens/expenses, screens/import, screens/item-names, screens/members, screens/pay, screens/receipt-assign, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -212,7 +220,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `LinkRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 2 files: screens/presets, screens/recurring.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 3 files: screens/item-names, screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -270,7 +278,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 17 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2), screens/who-are-you.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 19 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/item-names (2), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2), screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -701,7 +709,7 @@ Canvas board: **PartFields** (page "Shared parts"). Classes: `.details-card`, `.
 
 ### `FieldProblems`
 
-[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 11 files: components, screens/categories (2), screens/create-group, screens/expenses (3), screens/members, screens/presets, screens/recurring (2).
+[components/FieldRow.tsx](../../apps/web/src/components/FieldRow.tsx). 12 files: components, screens/categories (2), screens/create-group, screens/expenses (3), screens/item-names, screens/members, screens/presets, screens/recurring (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -993,7 +1001,7 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 
 ### `PageHeader`
 
-[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 42 files: components, screens/account, screens/activity (3), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (2), screens/import (2), screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
+[components/PageHeader.tsx](../../apps/web/src/components/PageHeader.tsx). 43 files: components, screens/account, screens/activity (3), screens/balances (3), screens/categories (2), screens/create-group (2), screens/expenses (7), screens/export (2), screens/import (2), screens/item-names, screens/join, screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring, screens/scan (8), screens/security, screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1109,7 +1117,7 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 
 ### `SearchBar`
 
-[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 1 files: screens/search.
+[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 2 files: screens/expenses, screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1118,6 +1126,7 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 | `value` | `string` |  |
 | `onChange` | `(value: string) => void` |  |
 | `onFocus?` | `() => void` |  |
+| `onEnter?` | `() => void` | Enter in the field; without it, nothing. |
 | `inputRef?` | `Ref<HTMLInputElement>` |  |
 | `id?` | `string` |  |
 | `describedBy?` | `string` |  |
@@ -1181,11 +1190,11 @@ Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 
 ### `SaveRow`
 
-[components/SaveRow.tsx](../../apps/web/src/components/SaveRow.tsx). 4 files: screens/balances, screens/expenses, screens/presets, screens/recurring.
+[components/SaveRow.tsx](../../apps/web/src/components/SaveRow.tsx). 5 files: screens/balances, screens/expenses, screens/item-names, screens/presets, screens/recurring.
 
 | Prop | Type | |
 | --- | --- | --- |
-| `summary` | `ReactNode` | What is about to be saved, such as the split. |
+| `summary?` | `ReactNode` | What is about to be saved, such as the split; none when the fields say it all. |
 | `problem` | `string \| null` | Fields to fix after a try, or why a save failed: in place of the summary, in red. |
 | `busy` | `boolean` |  |
 | `label` | `string` |  |

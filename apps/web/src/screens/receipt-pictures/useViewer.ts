@@ -110,7 +110,7 @@ function wheelFactor(event: WheelEvent): number {
 }
 
 /**
- * `key` names the picture: a new one starts fitted. One pointer drags, two pinch, the wheel (or a
+ * `key` names the picture: a new one starts fitted, or at `start`. One pointer drags, two pinch, the wheel (or a
  * trackpad pinch) zooms; a zoom keeps the point under the pointer or between the fingers in place.
  * The picture is an SVG letterboxed in `bodyRef` (preserveAspectRatio meet).
  */
@@ -118,11 +118,12 @@ export function usePanZoom(
   content: Size | null,
   key: string,
   bodyRef: RefObject<HTMLDivElement | null>,
+  start?: ViewBox,
 ): PanZoom {
   const [view, setView] = useState<ViewBox | null>(null);
   useEffect(() => {
-    setView(content === null ? null : fitView(content));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts fitted, see above
+    setView(content === null ? null : (start ?? fitView(content)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts fitted (or at `start`), see above
   }, [key]);
 
   const width = content?.width ?? 0;

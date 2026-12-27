@@ -2132,6 +2132,10 @@
         },
         {
           "role": "link",
+          "name": "Item names"
+        },
+        {
+          "role": "link",
           "name": "/^Recurring bills/"
         },
         {
@@ -2437,6 +2441,36 @@
         { "text": "/^Items £\\s25\\.76/" },
         { "role": "button", "name": "/^Photos\\s*\\d/" },
         { "text": "Delivery fee", "drift": "Named fees come with the charge sheets (S3)." }
+      ]
+    },
+    {
+      "id": "scan-names",
+      "route": "/group/scan",
+      "state": "a receipt of shorthand: one readable name suggested, two left for the LLM",
+      "boards": {
+        "light": "ScanItemsNames",
+        "dark": "ScanItemsNamesDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Name 2 items with the LLM/"
+        }
+      ]
+    },
+    {
+      "id": "scan-names-item",
+      "route": "/group/scan",
+      "state": "the item with a suggested name, open",
+      "boards": {
+        "light": "ScanItemsNamesSheet",
+        "dark": "ScanItemsNamesSheetDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "Copy name"
+        }
       ]
     },
     {
@@ -3046,6 +3080,84 @@
         "light": "PresetEditor",
         "dark": "PresetEditorDark"
       }
+    },
+    {
+      "id": "item-names",
+      "route": "/more/item-names",
+      "boards": {
+        "light": "ItemNames",
+        "dark": "ItemNamesDark"
+      },
+      "elements": [
+        {
+          "role": "link",
+          "name": "/^Edit Paper towels, KS TWL 12PK$/"
+        },
+        {
+          "role": "button",
+          "name": "Add a name"
+        }
+      ]
+    },
+    {
+      "id": "item-names-seen",
+      "route": "/more/item-names",
+      "state": "shorthand of a saved receipt that nobody has named yet",
+      "boards": {
+        "light": "ItemNamesSeen",
+        "dark": "ItemNamesSeenDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^FLAMIN CHICK/"
+        },
+        {
+          "role": "button",
+          "name": "/^Name 2 items with the LLM/"
+        }
+      ]
+    },
+    {
+      "id": "item-names-suggested",
+      "route": "/more/item-names",
+      "state": "the LLM suggested a name for one of the two",
+      "boards": {
+        "light": "ItemNamesSuggested",
+        "dark": "ItemNamesSuggestedDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Paper towels/"
+        },
+        {
+          "role": "button",
+          "name": "Save the suggested name"
+        }
+      ]
+    },
+    {
+      "id": "item-name-editor",
+      "route": "/more/item-names/:nameId",
+      "boards": {
+        "light": "ItemNameEditor",
+        "dark": "ItemNameEditorDark"
+      },
+      "elements": [
+        {
+          "role": "textbox",
+          "name": "Receipt name"
+        },
+        {
+          "role": "textbox",
+          "name": "Readable name"
+        },
+        {
+          "role": "button",
+          "name": "Save name"
+        }
+      ]
     },
     {
       "id": "categories",

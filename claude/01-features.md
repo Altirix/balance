@@ -452,7 +452,12 @@ flowchart LR
 | F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and Scanned receipt says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
 | F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
 | F14-A15 | Each receipt can say how each charge is split: by item value (the default), equally between everyone with an item, or one person pays it all. A receipt can have several named fees, each with its own split. The choice is the "Split it" row of the charge's sheet, on Scanned receipt and in Assign items. It is kept when the expense is edited. |
-| F14-A17 | An item's name can be copied from its sheet with one tap, and selected as text on the saved expense, to look the item up. |
+| F14-A16 | A receipt with more than 12 items has a search, on Scanned receipt and in Assign items. It goes to the item in the list and on the receipt picture, and leaves the list whole. It matches shorthand (CHKN BRST for chicken breast), and a misread name when nothing else matches. The expense search matches receipt lines the same way, except words in quotes, and the expense opens at the line. |
+| F14-A17 | An item's name can be copied with one tap, from its sheet and from the opened item on the saved expense, to look the item up. |
+| F14-A18 | A shorthand item name gets a readable one, with the receipt's name kept small under it (D65). It comes from the group's own list, else from word rules on the device, and only when every word is known. A name that is not worked out shows as printed. A person can change it, and clearing it brings the receipt's name back. |
+| F14-A19 | The group has a list of item names under More. A name that a person types over a receipt's, or that the LLM gives, joins it once the expense is saved. A member can add, change and delete its names. |
+| F14-A20 | Where the server scan is on, Scanned receipt offers to name what is left with the LLM. It sends only those names, and only on a tap. A name the LLM does not know stays as printed. |
+| F14-A21 | Item names also lists the shorthand of saved receipts that nobody has named yet, newest first, each with its last expense. A tap opens it to be named. Where the server scan is on, a tap asks the LLM to suggest names for them, there or while adding one. A suggestion counts only once a member saves it. |
 
 ### F15 Category and spending summaries
 

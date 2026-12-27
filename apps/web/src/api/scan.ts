@@ -1,6 +1,7 @@
 import {
   ScanJobCreatedResponse,
   ScanJobResponse,
+  ScanNamesResponse,
   ScanStatusResponse,
   SCAN_OCR_FIELD,
   SCAN_PHOTO_FIELD,
@@ -52,6 +53,23 @@ export function startScan(
     signal,
     ok: (status) => status === 202,
   });
+}
+
+/**
+ * `POST /v1/groups/{id}/scan/names`: a readable name for each printed one, in order, or null.
+ * The server's model needs a while, as for a file.
+ */
+export async function askItemNames(
+  groupId: string,
+  auth: GroupAuth,
+  names: readonly string[],
+): Promise<(string | null)[]> {
+  const answer = await call(
+    groupPath(groupId, 'scan', 'names'),
+    (json) => ScanNamesResponse.safeParse(json).data,
+    { method: 'POST', auth, body: { names }, timeoutMs: API_FILE_TIMEOUT_MS },
+  );
+  return answer.names;
 }
 
 /** A `done` or `failed` job answers once: the server deletes it at the first read (then 404). */

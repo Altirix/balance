@@ -14,9 +14,9 @@
       "name": "expense-extras",
       "owner": "P-B expense extras",
       "globs": [
-        "apps/web/src/screens/{receipt-assign,presets,recurring,categories}/**",
+        "apps/web/src/screens/{receipt-assign,presets,recurring,categories,item-names}/**",
         "apps/web/src/features/{receipt-assign,categories,budget}/**",
-        "apps/web/src/features/{presets,recurring}.ts"
+        "apps/web/src/features/{presets,recurring,item-names}.ts"
       ]
     },
     {

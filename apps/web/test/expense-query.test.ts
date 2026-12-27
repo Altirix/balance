@@ -77,7 +77,7 @@ function doc(over: Partial<QueryDoc> = {}): QueryDoc {
       by: new Set(),
     },
     flags: new Set(['equal']),
-    items: '',
+    items: [],
     currency: 'EUR',
     ...over,
   };
@@ -244,13 +244,22 @@ describe('query match', () => {
   it('reads has, item, split, cur and is', () => {
     const full = doc({
       flags: new Set(['receipt', 'note', 'shares', 'recurring', 'pending', 'refund']),
-      items: 'garlic bread\ntip',
+      items: ['Garlic bread', 'tip'],
       currency: 'USD',
     });
     expect(finds(full, 'has:receipt has:note item:"garlic bread" split:shares cur:usd')).toBe(true);
     expect(finds(full, 'is:recurring is:pending is:refund')).toBe(true);
     expect(finds(d, 'has:receipt')).toBe(false);
     expect(finds(d, 'item:taxi')).toBe(false);
+  });
+
+  it('finds a receipt line by the word its shorthand stands for, unless it is in quotes', () => {
+    const scanned = doc({ items: ['CHKN BRST', 'SEMI SKM MLK'] });
+    expect(finds(scanned, 'chicken')).toBe(true);
+    expect(finds(scanned, 'item:"chicken breast"')).toBe(true);
+    expect(finds(scanned, '-milk')).toBe(false);
+    expect(finds(scanned, '"chicken"')).toBe(false);
+    expect(finds(scanned, 'salmon')).toBe(false);
   });
 
   it('finds nothing for an error chip', () => {

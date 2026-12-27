@@ -261,7 +261,7 @@ describe('split draft editing', () => {
       groupMemberIds: ids,
     }).split;
     if (saved === null) throw new Error('split not valid');
-    const again = draftFromSplit(saved, 'GBP', { [line.id]: 'Soup' });
+    const again = draftFromSplit(saved, 'GBP', { [line.id]: { name: 'Soup' } });
     expect(again.items).toMatchObject({ discount: '', tax: '', tip: '1.50', fees: [] });
     expect(again.items.lines).toMatchObject([{ id: line.id, name: 'Soup', price: '10.00' }]);
   });

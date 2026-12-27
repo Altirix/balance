@@ -16,6 +16,8 @@ import {
   UNSUPPORTED_MEDIA_TYPE_CODE,
   type ScanImageMime,
   type ScanJobCreatedResponse,
+  type ScanNamesRequest,
+  type ScanNamesResponse,
   type ScanStatusResponse,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
@@ -297,6 +299,24 @@ export async function startScan(c: ApiContext, api: Api): Promise<Response> {
     status: 'queued',
   };
   return c.json(body, 202);
+}
+
+/** Readable names for printed ones, from the reader's model. The names go nowhere else. */
+export async function nameItems(c: ApiContext, api: Api, { names }: ScanNamesRequest) {
+  const ip = clientIpKey(c, api.trustedProxyHops);
+  const budget = api.scanPerIp.take(ip);
+  if (!budget.allowed) return tooManyRequests(c, budget.retryAfterSeconds);
+  const asked = await serviceOf(api).nameItems(c.get('group').id, ip, names);
+  if (!asked.ok) return refuse(c, asked);
+  if (asked.names === null) {
+    return refuse(c, {
+      ok: false,
+      reason: 'busy',
+      retryAfterSeconds: api.limits.scan.queueRetrySeconds,
+    });
+  }
+  const body: ScanNamesResponse = { names: asked.names };
+  return c.json(body);
 }
 
 /** A finished job answers once. */

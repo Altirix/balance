@@ -1,6 +1,12 @@
 import { isRecord } from '@balance/core';
-import { SCAN_MAX_PHOTOS, SCAN_MAX_RESPONSE_BYTES, type ScanOcrLines } from '@balance/schema';
+import {
+  SCAN_MAX_PHOTOS,
+  SCAN_MAX_RESPONSE_BYTES,
+  scanModelJsonSchema,
+  scanNamesJsonSchema,
+} from '@balance/schema';
 import { isPlainUrl, parseInteger, readInt, type Get } from '../env';
+import { SCAN_NAMES_SYSTEM_PROMPT, SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   readerFromAnswers,
   readText,
@@ -149,28 +155,43 @@ async function postWithRetry(
   return outcome.text;
 }
 
-/** One JSON POST a job; `answer` reads the text from the parsed 2xx body. */
+/** One question to the model: its fixed rules, the shape of the answer, and the data. */
+export interface ScanAsk {
+  system: string;
+  /** For the endpoints that name the shape. */
+  name: string;
+  schema: Record<string, unknown>;
+  images: readonly ScanImage[];
+  /** The JSON array keeps the lines data: a line cannot close it or start a new block. */
+  lines: readonly string[] | null;
+}
+
+/** One JSON POST a question; `answer` reads the text from the parsed 2xx body. */
 export function jsonPostRuntime(
   post: Omit<ScanPost, 'body'>,
-  body: (images: readonly ScanImage[], ocr: ScanOcrLines | null) => string,
+  body: (ask: ScanAsk) => string,
   answer: (parsed: unknown) => string,
   options: ScanHttpOptions,
 ): ScanRuntime {
+  const send = async (ask: ScanAsk, signal: AbortSignal) => {
+    const text = await postWithRetry({ ...post, body: body(ask) }, signal, options);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new ScanRuntimeError('bad_output', 'empty');
+    }
+    return answer(parsed);
+  };
   return {
     maxPhotos: SCAN_MAX_PHOTOS,
     async infer(images, signal, ocr = null) {
       if (images.length < 1 || images.length > SCAN_MAX_PHOTOS) {
         throw new ScanRuntimeError('internal', 'photo_count');
       }
-      const text = await postWithRetry({ ...post, body: body(images, ocr) }, signal, options);
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        throw new ScanRuntimeError('bad_output', 'empty');
-      }
-      return answer(parsed);
+      return send({ ...RECEIPT_ASK, images, lines: ocr }, signal);
     },
+    nameItems: (names, signal) => send({ ...NAMES_ASK, images: [], lines: names }, signal),
   };
 }
 
@@ -206,6 +227,17 @@ function stripSchema(value: unknown): unknown {
   }
   return out;
 }
+
+const RECEIPT_ASK = {
+  system: SCAN_SYSTEM_PROMPT,
+  name: 'receipt',
+  schema: stripSchemaObject(scanModelJsonSchema()),
+};
+const NAMES_ASK = {
+  system: SCAN_NAMES_SYSTEM_PROMPT,
+  name: 'names',
+  schema: stripSchemaObject(scanNamesJsonSchema()),
+};
 
 function hasControlChar(text: string): boolean {
   for (let i = 0; i < text.length; i++) {

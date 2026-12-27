@@ -3,11 +3,14 @@ import type { LineFlag } from '../../features/scan/flags';
 import { LineFlags } from './FlagPills';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
+import { snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
+import { PrintedName } from '../../components/PrintedName';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
   addFee,
   type ItemLineDraft,
+  printedBeside,
   type ItemsDraft,
   lineAfterDelete,
   linePrice,
@@ -15,6 +18,9 @@ import {
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
+import { AskNames } from '../item-names/AskNames';
+import { namesToAsk, withAskedNames } from '../../features/scan/names';
+import { ItemSearch, type SearchProps } from '../expenses/ItemSearch';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
   AddExtra,
@@ -49,12 +55,14 @@ interface ScannedReceiptProps {
   onOpen: (id: string | null) => void;
   onClear: () => void;
   onUse: () => void;
-  /** Wide windows: the column the open item shows in, and the item under the pointer. */
+  /** Wide windows: the column the open item shows in, and what tells of the pointer. */
   desk?: {
     panel: HTMLElement | null;
-    hoverId: string | null;
     onHover: (id: string | null) => void;
   };
+  /** The item under the pointer, else the one the search found. */
+  hoverId: string | null;
+  search: SearchProps['search'];
 }
 
 /** "Items £x · receipt total £y" over "Use these items". */
@@ -88,7 +96,7 @@ function UseFooter(props: ScannedReceiptProps & { total: number }) {
 export function ScannedReceipt(props: ScannedReceiptProps) {
   const { items, currency } = props;
   const s = t.scan.scanned;
-  const { members, meId, tones, back, onChange } = useScanItems();
+  const { members, meId, tones, back, onChange, naming } = useScanItems();
   const { openId, onOpen: setOpenId } = props;
   const [extra, setExtra] = useState<ExtraKey | null>(null);
   const rowRef = useRef<HTMLElement | null>(null);
@@ -116,6 +124,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         onBack={back}
         action={<span className="text-meta items-view__count">{s.count(items.lines.length)}</span>}
       />
+      <ItemSearch lines={items.lines} currency={currency} search={props.search} />
       <Card
         id="scanned-items"
         title={s.items}
@@ -124,17 +133,15 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         <ul aria-labelledby="scanned-items" className="split-card__rows">
           {props.ghostsAfter(null)}
           <ItemRows
+            {...props}
             lines={items.lines}
-            currency={currency}
             openId={props.desk === undefined ? null : openId}
-            desk={props.desk}
-            flagsOf={props.flagsOf}
-            ghostsAfter={props.ghostsAfter}
             onOpen={(line, row) => {
               rowRef.current = row;
               setOpenId(line);
             }}
           />
+          <AskNames {...naming} names={namesToAsk(items)} />
           <li>
             <AddRow
               label={t.sheets.items.add}
@@ -211,9 +218,15 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
 
 function useScanItems() {
   const { ctx, flow, back } = useScanScreen();
-  const onChange = (next: ItemsDraft) =>
-    flow.session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
-  return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange };
+  const edit = (change: (items: ItemsDraft) => ItemsDraft) =>
+    flow.session.editDraft((d) => ({ ...d, split: { ...d.split, items: change(d.split.items) } }));
+  const naming = {
+    groupId: ctx.groupId,
+    onNamed: (asked: readonly string[], given: readonly (string | null)[]) =>
+      edit((items) => withAskedNames(items, asked, given)),
+  };
+  const onChange = (next: ItemsDraft) => edit(() => next);
+  return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange, naming };
 }
 
 /** "Add item" holds the new item out of the list until Save; opening another drops it. */
@@ -244,7 +257,7 @@ function useNewItem(
 
 function rowClass(id: string, openId: string | null, hoverId: string | null): string {
   if (id === openId) return 'split-line scanned__row scanned__row--open';
-  return id === hoverId ? 'split-line scanned__row scanned__row--hover' : 'split-line scanned__row';
+  return id === hoverId ? 'split-line scanned__row row-found' : 'split-line scanned__row';
 }
 
 /** A new fee is added first. */
@@ -271,17 +284,19 @@ function ItemRows(props: {
   lines: readonly ItemLineDraft[];
   currency: string;
   openId: string | null;
-  desk: ScannedReceiptProps['desk'];
+  desk?: ScannedReceiptProps['desk'];
+  hoverId: string | null;
+  search: SearchProps['search'];
   flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
   ghostsAfter: (afterId: string | null) => ReactNode;
   onOpen: (id: string, row: HTMLElement) => void;
 }) {
   return props.lines.map((line) => (
     <Fragment key={line.id}>
-      <li>
+      <li ref={line.id === props.search.foundId ? snapToTop : undefined}>
         <button
           type="button"
-          className={rowClass(line.id, props.openId, props.desk?.hoverId ?? null)}
+          className={rowClass(line.id, props.openId, props.hoverId)}
           aria-current={props.desk !== undefined && line.id === props.openId ? 'true' : undefined}
           onClick={(e) => props.onOpen(line.id, e.currentTarget)}
           onPointerEnter={() => props.desk?.onHover(line.id)}
@@ -293,6 +308,7 @@ function ItemRows(props: {
               {(line.quantity ?? 1) > 1 ? (
                 <span className="split-line__sub"> ×{line.quantity}</span>
               ) : null}
+              <PrintedName name={printedBeside(line)} />
             </span>
             <LineFlags flags={props.flagsOf(line)} currency={props.currency} />
           </span>

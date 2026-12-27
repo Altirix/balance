@@ -78,7 +78,7 @@ export function lineSlots({
           key={g.rowId}
           ghost={g}
           currency={currency}
-          onAdd={() => session.editForm((f) => addGhost(f, g))}
+          onAdd={() => session.editForm((f) => addGhost(f, g, session.names()))}
         />
       ));
   const readsOf = (line: ItemLineDraft) => {
@@ -102,7 +102,7 @@ export function lineSlots({
         <ReadsCard
           flags={flagsOf(line)}
           currency={currency}
-          onUse={(value) => setItems(readInto(items, line.id, value))}
+          onUse={(value) => setItems(readInto(items, line.id, value, session.names()))}
         />
       </>
     );

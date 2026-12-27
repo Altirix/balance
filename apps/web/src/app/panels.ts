@@ -23,6 +23,8 @@ const MORE_PAGES = [
   '/more/categories/:categoryId/edit',
   '/more/presets',
   '/more/presets/:presetId',
+  '/more/item-names',
+  '/more/item-names/:nameId',
   '/more/recurring',
   '/more/recurring/:billId',
   '/more/export',

@@ -48,6 +48,7 @@ const ACCESS: Record<string, AccessClass> = {
   'POST /v1/groups/:id/delete': 'group-grant',
   'POST /v1/groups/:id/keep': 'group-grant',
   'POST /v1/groups/:id/scan': 'group-grant',
+  'POST /v1/groups/:id/scan/names': 'group-grant',
   'GET /v1/groups/:id/scan/:jobId': 'group-grant',
   'PUT /v1/groups/:id/attachments/:attachmentId': 'group-grant',
   'GET /v1/groups/:id/attachments/:attachmentId': 'group-grant',
@@ -156,8 +157,8 @@ describe('route table', () => {
   it('gives every route the class of the fixed list, and lists no other route', () => {
     const table = Object.fromEntries(ROUTES.map((r) => [keyOf(r), r.access]));
     expect(table).toEqual(ACCESS);
-    expect(ROUTES).toHaveLength(56);
-    expect(Object.keys(ACCESS)).toHaveLength(56);
+    expect(ROUTES).toHaveLength(57);
+    expect(Object.keys(ACCESS)).toHaveLength(57);
   });
 
   it('holds every route of the app once, and no route that is gone', () => {

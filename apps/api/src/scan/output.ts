@@ -12,6 +12,7 @@ import {
   isRecord,
 } from '@balance/core';
 import {
+  ItemLabel,
   MAX_ITEM_LABEL_LENGTH,
   MAX_MINOR_AMOUNT,
   MAX_RECEIPT_TAX_GROUPS,
@@ -21,6 +22,7 @@ import {
   SCAN_MAX_WARNINGS,
   ScanDraft,
   ScanModelOutput,
+  ScanNamesModelOutput,
   hasForbiddenChars,
   normalizeLabel,
   type ScanDraftItem,
@@ -74,6 +76,17 @@ export function extractJsonObject(text: string): Record<string, unknown> | undef
     start = text.indexOf('{', start + 1);
   }
   return undefined;
+}
+
+/** The model's names in the order of `printed`, cleaned; null when it did not write the JSON. */
+export function readableNames(
+  answer: string,
+  printed: readonly string[],
+): (string | null)[] | null {
+  const parsed = ScanNamesModelOutput.safeParse(extractJsonObject(answer));
+  if (!parsed.success) return null;
+  const byLine = new Map(parsed.data.names.map(({ line, name }) => [line, name]));
+  return printed.map((_, line) => ItemLabel.safeParse(byLine.get(line)).data ?? null);
 }
 
 export function parseModelOutput(answer: string): ScanModelOutput | null {

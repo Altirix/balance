@@ -1,8 +1,8 @@
+import { foldText, itemHasText } from '@balance/core';
 import { t } from '../../../i18n';
 import {
   amountTestLabel,
   dayLabel,
-  foldText,
   handleOf,
   inRange,
   parseAmountTest,
@@ -65,8 +65,8 @@ export interface QueryDoc {
   people: Readonly<Record<PersonKey, ReadonlySet<string>>>;
   /** The `has:`, `is:` and `split:` words it meets: `receipt`, `refund`, `payment`, `shares`. */
   flags: ReadonlySet<string>;
-  /** Folded receipt lines, one per line. */
-  items: string;
+  /** The names of the receipt lines. */
+  items: readonly string[];
   currency: string;
 }
 
@@ -275,7 +275,7 @@ const TABLE = {
     syntax: ['item:'],
     problem: 'choice',
     read: (raw) => ({ word: foldText(raw) }),
-    matches: (doc, value) => doc.items.includes(value.word),
+    matches: (doc, value) => doc.items.some((item) => itemHasText(item, value.word)),
     chip: one((value) => c.item(value.word)),
     phrase: one((value) => rest(p.item(value.word))),
   }),

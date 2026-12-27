@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { type ExpenseRecord, splitUnassignedAmong } from '@balance/core';
 import { type ItemAssignmentChange, MemberId } from '@balance/schema';
 import type { ItemsDraft, ItemsOpen } from '../expenses/split';
+import { learnItemNames } from '../item-names';
 import { type Receipt, saveAssignments, saveReceiptItems } from './actions';
 import { contentOf, draftContentOf, receiptItems, tapsBetween, withPeopleOf } from './items';
 import { applyRowsToInputs, overReceiptLimit, type ItemInputs } from './model';
@@ -180,6 +181,8 @@ export function useReceiptItems(
           own.current.content = saved.content;
         }
         settle(saved?.version ?? null);
+        // Last: until the save is known as this screen's own, it reads as another device's.
+        if (saved !== null) await learnItemNames(receipt, saving.items.lines);
       })
       .catch(() => {
         settle(null);

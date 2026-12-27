@@ -1,4 +1,4 @@
-import { currencyExponent, type ProjectionState } from '@balance/core';
+import { currencyExponent, foldText, itemHasText, type ProjectionState } from '@balance/core';
 import { t } from '../../../i18n';
 import { allCategoryOptions } from '../../categories';
 import { memberName } from '../data';
@@ -11,7 +11,7 @@ import {
   type QueryMember,
 } from './keys';
 import type { ParsedQuery, QueryNode } from './parse';
-import { foldText, handleOf } from './values';
+import { handleOf } from './values';
 
 /**
  * The search data of the expense list: one doc per row, the test of a row against a query, and
@@ -95,7 +95,10 @@ export function queryDocOf(
   const lines = data === undefined ? [] : [...data.payers, ...data.shares];
   const lineNames = lines.filter((l) => l.amount !== 0).map((l) => memberName(state, l.member_id));
   const names = new Set([...row.payerNames, ...lineNames]);
-  const items = (data?.items ?? []).map((i) => i.label);
+  const items = (data?.items ?? []).flatMap((i) => [
+    i.label,
+    ...(i.printed_name === undefined ? [] : [i.printed_name]),
+  ]);
   const words = [row.title, row.category.label, row.currency];
   words.push(...marks.filter(([on]) => on).map(([, mark]) => mark));
   words.push(...(data?.note == null ? [] : [data.note]), ...items, ...names);
@@ -120,7 +123,7 @@ export function queryDocOf(
     categoryId: row.categoryId,
     people,
     flags: new Set(split === undefined ? flags : [...flags, split]),
-    items: foldText(items.join('\n')),
+    items,
     currency: row.currency,
   };
 }
@@ -150,7 +153,7 @@ export function paymentDocOf(row: PaymentRow): QueryDoc {
       by: none,
     },
     flags: new Set(row.pending ? ['payment', 'pending'] : ['payment']),
-    items: '',
+    items: [],
     currency: row.currency,
   };
 }
@@ -174,6 +177,23 @@ export function asksFor(parsed: ParsedQuery, word: string): boolean {
   return parsed.terms.some(asks);
 }
 
+/** The words of a query that a receipt line can have met: plain words and `item:`, not excluded. */
+export function itemWordsOf(parsed: ParsedQuery): string[] {
+  const wordsOf = (node: QueryNode): string[] => {
+    switch (node.kind) {
+      case 'text':
+        return [node.text];
+      case 'filter':
+        return node.filter.key === 'item' ? [node.filter.word] : [];
+      case 'not':
+        return [];
+      default:
+        return node.children.flatMap(wordsOf);
+    }
+  };
+  return parsed.terms.flatMap(wordsOf);
+}
+
 /** Search data for every row, by expense ID. */
 export function queryDocs(
   state: ProjectionState,
@@ -187,7 +207,10 @@ export function queryDocs(
 function nodeMatches(doc: QueryDoc, node: QueryNode): boolean {
   switch (node.kind) {
     case 'text':
-      return doc.text.includes(node.text);
+      return (
+        doc.text.includes(node.text) ||
+        (!node.exact && doc.items.some((item) => itemHasText(item, node.text)))
+      );
     case 'filter':
       return filterMatches(doc, node.filter);
     case 'not':

@@ -27,21 +27,32 @@
   white-space: nowrap;
 }
 
-/* The people stay under the header, so changing person never means scrolling back up. */
-.items-view:not(.items-view--inline) > .items-view__people {
+/* The people, and the search under them, stay under the header, so changing person never means
+   scrolling back up. */
+.items-view__stuck {
   position: sticky;
   top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 6;
+  /* Under the footer bar (form-actions.css), which it passes on the way up. */
+  z-index: 3;
+  container-type: scroll-state;
   background: var(--color-bg);
 }
 
+/* In the form's card (a wide window) the band is on the card's colour, and keeps the chips off the
+   header pill. */
+.items-view--inline > .items-view__stuck {
+  margin-top: calc(-1 * var(--space-2));
+  padding-top: var(--space-2);
+  background: var(--color-surface);
+}
+
 @media (max-height: 480px) {
-  .items-view:not(.items-view--inline) > .items-view__people {
+  .items-view__stuck {
     position: static;
   }
 }
 
-html:has(.items-view > .items-view__people) {
+html:has(.items-view__stuck) {
   scroll-padding-top: calc(var(--size-header-space) + 4.5rem + env(safe-area-inset-top));
 }
 

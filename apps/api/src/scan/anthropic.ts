@@ -1,10 +1,5 @@
 import { isRecord } from '@balance/core';
-import {
-  SCAN_HOSTED_MAX_IMAGE_SIDE,
-  SCAN_MAX_PHOTOS,
-  scanModelJsonSchema,
-  type ScanOcrLines,
-} from '@balance/schema';
+import { SCAN_HOSTED_MAX_IMAGE_SIDE, SCAN_MAX_PHOTOS } from '@balance/schema';
 import type { Get } from '../env';
 import {
   checkApiKey,
@@ -13,14 +8,12 @@ import {
   jsonPostRuntime,
   readBaseUrl,
   readHostedLimits,
-  stripSchemaObject,
+  type ScanAsk,
   type ScanHttpOptions,
 } from './http';
-import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   ScanRuntimeError,
   type ScanConfig,
-  type ScanImage,
   type ScanRuntime,
   type ScanSharedSettings,
 } from './provider';
@@ -42,10 +35,6 @@ export interface AnthropicScanConfig extends ScanConfig {
   requestTimeoutMs: number;
 }
 
-export function anthropicOutputSchema(): Record<string, unknown> {
-  return stripSchemaObject(scanModelJsonSchema());
-}
-
 export interface AnthropicRuntimeOptions extends ScanHttpOptions {
   config: Pick<
     AnthropicScanConfig,
@@ -55,7 +44,7 @@ export interface AnthropicRuntimeOptions extends ScanHttpOptions {
 
 /**
  * `POST {base}/v1/messages`. The key goes in `x-api-key` only. The rules are the system prompt;
- * the user message holds the photos, then the OCR lines as one JSON text block, nothing of ours.
+ * the user message holds the photos, then the lines as one JSON text block, nothing of ours.
  * `refusal`, another stop reason, or an empty answer is `bad_output`; `max_tokens` is
  * `response_too_large`.
  */
@@ -63,13 +52,12 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
   const { config } = options;
   // A typed config always has a key; this guards a config made by hand.
   if (!config.apiKey) throw new Error('The hosted scan provider needs a key');
-  const schema = config.responseFormat === 'json_schema' ? anthropicOutputSchema() : null;
 
-  const body = (images: readonly ScanImage[], ocr: ScanOcrLines | null): string =>
+  const body = ({ system, schema, images, lines }: ScanAsk): string =>
     JSON.stringify({
       model: config.model,
       max_tokens: config.maxTokens,
-      system: SCAN_SYSTEM_PROMPT,
+      system,
       messages: [
         {
           role: 'user',
@@ -82,12 +70,13 @@ export function createAnthropicRuntime(options: AnthropicRuntimeOptions): ScanRu
                 data: Buffer.from(image.bytes).toString('base64'),
               },
             })),
-            // The JSON array keeps the lines data: a line cannot close it or start a new block.
-            ...(ocr === null ? [] : [{ type: 'text', text: JSON.stringify(ocr) }]),
+            ...(lines === null ? [] : [{ type: 'text', text: JSON.stringify(lines) }]),
           ],
         },
       ],
-      ...(schema === null ? {} : { output_config: { format: { type: 'json_schema', schema } } }),
+      ...(config.responseFormat === 'json_schema'
+        ? { output_config: { format: { type: 'json_schema', schema } } }
+        : {}),
     });
 
   const answerOf = (parsed: unknown): string => {

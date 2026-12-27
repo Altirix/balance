@@ -144,7 +144,7 @@ function suggestionsOf(
         key: g.rowId,
         name: `${g.value.name} ${formatAmount(price.amount, form.currency)}`,
         note: g.reader === 'server' ? s.flags.onlyServer : s.flags.onlyDevice,
-        onAdd: () => session.editForm((f) => addGhost(f, g)),
+        onAdd: () => session.editForm((f) => addGhost(f, g, session.names())),
       },
     ];
   });

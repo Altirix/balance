@@ -30,6 +30,7 @@ budgets:
   00000000-0000-79e5-bcae-bb8b853df747 {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":42644,"category_id":null},"id":"00000000-0000-79e5-bcae-bb8b853df747","lastEventId":"00000004-0000-7000-8000-000000000006","lastSeq":6,"version":1}
 comments:
   00000003-0000-7000-8000-000000002712 {"batchId":null,"conflict":false,"data":{"expense_id":"00000003-0000-7000-8000-000000002711","member_id":"00000002-0000-7000-8000-000000000001","text":"Was this the big shop?","written_at":"2026-01-11T09:30:00.000Z"},"id":"00000003-0000-7000-8000-000000002712","lastEventId":"00000004-0000-7000-8000-000000000009","lastSeq":9,"removed":true,"version":2}
+itemNames:
 history: "left out: its records are the states after each event"
 stagedBatches:
 conflicts:

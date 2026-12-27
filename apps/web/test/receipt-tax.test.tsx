@@ -8,7 +8,7 @@ import {
   type ExpenseDraft,
 } from '../src/features/expenses/form';
 import { updateExpense } from '../src/features/expenses/data';
-import { evaluateSplit, draftFromSplit } from '../src/features/expenses/split';
+import { draftFromSplit, evaluateSplit, lineNamesOf } from '../src/features/expenses/split';
 import { receiptLines, type ItemInputs } from '../src/features/receipt-assign/model';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
@@ -185,9 +185,9 @@ describe('the item split editor keeps tax data on edit and save', () => {
     const record = state.expenses[g.expenseId];
     if (record === undefined || record.data.split.method !== 'item') throw new Error('no receipt');
     const saved = record.data.split.inputs;
-    const labels = Object.fromEntries(record.data.items.map((i) => [i.id, i.label]));
+    const names = lineNamesOf(record.data.items);
 
-    const split = draftFromSplit(record.data.split, 'GBP', labels);
+    const split = draftFromSplit(record.data.split, 'GBP', names);
     expect(split.items.taxGroups).toEqual(saved.tax_groups);
     expect(split.items.lines.filter((l) => l.taxCode !== undefined)).toHaveLength(45);
     expect(split.items.lines.filter((l) => l.coupon !== undefined)).toHaveLength(11);

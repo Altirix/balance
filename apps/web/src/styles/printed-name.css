@@ -1,0 +1,12 @@
+/* What a receipt prints for an item, small under the item's readable name. */
+.printed-name {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+/* A list row with both names shows them in full, on more lines when they are long. */
+:is(.items-view__name, .split-line__name):has(> .printed-name) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

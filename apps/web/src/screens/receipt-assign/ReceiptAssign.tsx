@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { useParams } from '../../app/router';
+import { useLocation, useParams } from '../../app/router';
 import type { ExpenseRecord } from '@balance/core';
 import { PageHeader } from '../../components/PageHeader';
 import { NotFound } from '../NotFound';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { t } from '../../i18n';
 import { memberName } from '../../features/expenses/data';
+import { askedItem } from '../../features/expenses/list';
 import { evaluateSplit, newSplitDraft } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
 import { type GroupView, useGroupView } from '../../features/settlements/group-view';
@@ -130,6 +131,7 @@ function ReceiptItems(props: {
   const { view, tones } = data;
   const { currency, title } = record.data;
   const [note, setNote] = useState('');
+  const find = askedItem(useLocation().state);
   const receipt = useReceiptItems(
     {
       groupId: ctx.groupId,
@@ -167,6 +169,7 @@ function ReceiptItems(props: {
       stored={{ groupId: ctx.groupId, state: ctx.state }}
       presets={livePresets(ctx.state)}
       onChange={receipt.change}
+      find={find}
       saved={{
         title,
         backTo: to,

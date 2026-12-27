@@ -105,8 +105,12 @@
       "id": "rows",
       "name": "Text rows",
       "board": "PartRows",
-      "what": "Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words.",
+      "what": "Label on the left, value or control on the right, an optional muted second line. Rows in a text card are divided by a line; there is no line above the first row. AddRow is an action as a row: a round tile, then the words. PrintedName is the small second line of an item: what the receipt prints, under its readable name.",
       "components": [
+        {
+          "name": "PrintedName",
+          "file": "apps/web/src/components/PrintedName.tsx"
+        },
         {
           "name": "Rows",
           "file": "apps/web/src/components/Card.tsx"

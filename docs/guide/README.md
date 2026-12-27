@@ -256,9 +256,18 @@ One item listed twice is never marked. That is often a real second purchase.
 Scanned receipt lists each item with its price, then the charges, such as tax or a tip. A coloured mark says why a line needs a look.
 
 - Tap a line to open its sheet. Change the name, the price or the quantity there.
+- A receipt with more than 12 items has **"Search items"** at the top. Type a name or a price: the list and the receipt picture go to that item. It knows the short names on receipts, so "chicken breast" finds "CHKN BRST". Press Enter or the arrow for the next match. Assign items has the same search.
 - **"See the photo"** shows the picture the reader used. Tap a line to find it on the picture.
 - The card above **"Use these items"** compares the items with the printed total. When they differ, it says by how much. Fix a price, tap **"Add an adjustment line"**, or tap **"Use the sum of the lines"**.
 - When the lines do not add up and the server offers it, **"Check with the external LLM"** reads the photos again, with the text your phone found. Lines where the two readings differ are marked.
+
+### Names you can read
+
+Receipts shorten names. Where the app is sure what one means, it shows the readable name first, with the receipt's name small under it: **Chicken breast fillet**, CHKN BRST FILLET. Tap an item to change its name, or to copy the receipt's name and look it up. Clear the name to get the receipt's back.
+
+Some servers can ask an LLM for the rest: tap **"Name 2 items with the LLM"** under the items. It sends only those names, not the photo.
+
+Your group remembers the names you type and the ones the LLM gives, once you save the expense. **"More"**, then **"Item names"**, lists them. Add, change or delete a name there. **"Not named yet"** under it has the shortened names from your saved receipts that still need one: tap one to name it, or ask the LLM to suggest names and save the ones you like.
 
 ### Compare two readers
 

@@ -7,7 +7,7 @@ import { assignPath } from '../../features/receipt-assign/constants';
 import { PAYMENT_FROM_EXPENSES } from '../../app/panels';
 import { useWide } from '../../features/layout/wide';
 import { formatAmount, formatWithBase, sharesSymbol } from '../../components/money';
-import type { ExpenseRow, PaymentRow } from '../../features/expenses/list';
+import { type ExpenseRow, findState, type PaymentRow } from '../../features/expenses/list';
 import { formatShortDate } from '../../group/format';
 import { t } from '../../i18n';
 import '../../styles/reach-row.css';
@@ -72,6 +72,8 @@ function rowLabel(row: ExpenseRow, today: string): string {
 /** `open`: the row is open in the panel beside the list (screens/expenses/found-row.ts). */
 interface RowProps {
   today: string;
+  /** The words of the search that a receipt line may have met: the row opens at that line. */
+  find?: string;
   open?: boolean;
 }
 
@@ -82,6 +84,7 @@ interface RowProps {
 export const ExpenseListRow = memo(function ExpenseListRow({
   row,
   today,
+  find = '',
   open,
 }: RowProps & { row: ExpenseRow }) {
   return (
@@ -89,6 +92,7 @@ export const ExpenseListRow = memo(function ExpenseListRow({
       className="reach-row expense-row"
       aria-current={open === true ? 'true' : undefined}
       to={row.openReceipt ? assignPath(row.id) : `/expenses/${row.id}`}
+      state={findState(find)}
       aria-label={rowLabel(row, today)}
     >
       <CategoryTile visual={row.tile} />

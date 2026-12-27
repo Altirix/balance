@@ -103,6 +103,10 @@ export const UsersIcon = lineIcon(
 
 export const TagIcon = lineIcon('M3 12V3h9l9 9-9 9zM7.5 7.5h.01');
 
+export const SparkleIcon = lineIcon(
+  'M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 16v5M16 18.5h5',
+);
+
 export const BookmarkIcon = lineIcon('M6 3h12v18l-6-4-6 4z');
 
 export const RepeatIcon = lineIcon(

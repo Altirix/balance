@@ -8,6 +8,7 @@ import { groupDelete } from './en.delete';
 import { demo } from './en.demo';
 import { expenses } from './en.expenses';
 import { pay } from './en.pay';
+import { itemNames } from './en.item-names';
 import { presets } from './en.presets';
 import { rates } from './en.rates';
 import { receipt } from './en.receipt';
@@ -208,6 +209,7 @@ const eager = {
   expenses,
   groupDelete,
   pay,
+  itemNames,
   presets,
   rates,
   receipt,

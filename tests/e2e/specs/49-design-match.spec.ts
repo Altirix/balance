@@ -44,6 +44,7 @@ import {
   SCREEN_BACK,
   withPushService,
 } from '../support/app.ts';
+import { saveScanned } from '../support/scanned.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device, type Watch } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
@@ -1438,6 +1439,22 @@ const ALONE: Record<string, Reach> = {
   'members-alone': async (page) => {
     await moreLink(page, 'Members');
   },
+  'item-names': async (page) => {
+    await moreLink(page, 'Item names');
+    for (const [printed, name] of FIXTURE.itemNames) {
+      await page.getByRole('button', { name: 'Add a name' }).click();
+      await page.getByLabel('Receipt name').fill(printed);
+      await page.getByLabel('Readable name').fill(name);
+      await page.getByRole('button', { name: 'Save name' }).click();
+      await page.getByRole('link', { name: `Edit ${name}, ${printed}` }).waitFor();
+    }
+    // The list as it opens, without the note of the last save.
+    await moreLink(page, 'Item names');
+  },
+  'item-name-editor': async (page) => {
+    await page.getByRole('link', { name: /^Edit Paper towels/ }).click();
+    await page.getByLabel('Receipt name').waitFor();
+  },
 };
 
 /** A phone in the fixture's `severalGroups`: the start page adds them up. */
@@ -1792,6 +1809,38 @@ const PHOTO_SCAN: Record<string, Reach> = {
   },
 };
 
+/** A receipt of shorthand: one name the app works out, two for the LLM. A group of its own. */
+const NAMES_SCAN: Record<string, Reach> = {
+  'scan-names': async (page) => {
+    await scanPhotos(page, 'names');
+  },
+  'scan-names-item': async (page) => {
+    await page.getByRole('button', { name: /^Chicken breast fillet/ }).click();
+    await page.getByRole('dialog', { name: 'Item' }).waitFor();
+    await picturesReady(page);
+  },
+  // The receipt saved: its two names that were not worked out wait in the list.
+  'item-names-seen': async (page) => {
+    await page.keyboard.press('Escape');
+    await saveScanned(page, 'Corner shop');
+    await expenseRow(page, 'Corner shop').waitFor();
+    await expect(pill(page)).toHaveText('Synced');
+    await moreLink(page, 'Item names');
+    await page.getByRole('button', { name: /^Name 2 items with the LLM/ }).waitFor();
+  },
+  // The LLM's answer is the fixture's: one name, and one that it does not know.
+  'item-names-suggested': async (page) => {
+    await page.route('**/scan/names', (route) => {
+      const { names } = route.request().postDataJSON() as { names: string[] };
+      const known = new Map(FIXTURE.itemNames);
+      const given = names.map((name, i) => (i === 0 ? (known.get(name) ?? null) : null));
+      return route.fulfill({ json: { names: given } });
+    });
+    await page.getByRole('button', { name: /^Name 2 items with the LLM/ }).click();
+    await page.getByRole('button', { name: 'Save the suggested name' }).waitFor();
+  },
+};
+
 /**
  * The drawn receipt read on a second phone at the desktop size. Its own device: a phone that
  * already scanned reopens that draft in place of the scan screen.
@@ -1849,7 +1898,7 @@ async function serverScans(device: Device): Promise<void> {
 }
 
 /** A new expense, Scan receipt, and the fixture receipt's photos read on the device. */
-async function scanPhotos(page: Page, receipt: 'phone' | 'desk'): Promise<void> {
+async function scanPhotos(page: Page, receipt: 'phone' | 'desk' | 'names'): Promise<void> {
   await newExpense(page);
   await scanFromForm(page);
   // The PNGs the scan boards show (docs/design/receipts, drawn by `pnpm design:receipts`).
@@ -2542,6 +2591,7 @@ function reachable(id: string): boolean {
     OPEN_RECEIPT,
     PIN_PHONE,
     PHOTO_SCAN,
+    NAMES_SCAN,
     DESK_SCAN,
     ACCOUNT_FLOW,
     SSO_SCREENS,
@@ -2762,6 +2812,12 @@ for (let part = 1; part <= PARTS; part++)
       ],
       ['R', RESTORE_INTO, (device: Device) => groupToRestoreInto(device, watch), false],
       ['Q', OPEN_RECEIPT, (device: Device) => group(device, FIXTURE.group), false],
+      [
+        'W',
+        NAMES_SCAN,
+        (device: Device) => serverScans(device).then(() => group(device, FIXTURE.group)),
+        false,
+      ],
       ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],
       ['I', DESK_SCAN, asAna, true],
       // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.

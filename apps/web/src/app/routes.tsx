@@ -58,6 +58,12 @@ const ExpensesPayment = lazyScreen(() =>
 const ExpenseRefund = lazyScreen(() =>
   import('../screens/expenses/ExpenseRefund').then((m) => ({ default: m.ExpenseRefund })),
 );
+const ItemNameEditor = lazyScreen(() =>
+  import('../screens/item-names').then((m) => ({ default: m.ItemNameEditor })),
+);
+const ItemNames = lazyScreen(() =>
+  import('../screens/item-names').then((m) => ({ default: m.ItemNames })),
+);
 const Members = lazyScreen(() =>
   import('../screens/members').then((m) => ({ default: m.Members })),
 );
@@ -171,6 +177,8 @@ export const routes: RouteObject[] = [
           { path: '/more/categories/:categoryId', element: <CategoryPage /> },
           { path: '/more/categories/:categoryId/edit', element: <CategoryPage /> },
           { path: '/more/presets/:presetId', element: <PresetEditor /> },
+          { path: '/more/item-names', element: <ItemNames /> },
+          { path: '/more/item-names/:nameId', element: <ItemNameEditor /> },
           { path: '/more/recurring', element: <Recurring /> },
           { path: '/more/recurring/:billId', element: <RecurringEditor /> },
           // Settings moved onto More: old links land there.

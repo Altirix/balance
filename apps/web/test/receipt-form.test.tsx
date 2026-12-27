@@ -117,7 +117,7 @@ describe('item split draft', () => {
         },
       },
       'GBP',
-      { [item]: 'Beer' },
+      { [item]: { name: 'Beer' } },
     );
     expect(draft.items.lines[0]).toMatchObject({
       weights: { [ana]: 2, [ben]: 1 },
