@@ -38,7 +38,7 @@ import {
 // scanned pages rendered and read like photos, one tall slid picture cut at blank rows. DOM-free.
 
 export class PdfReadError extends Error {
-  constructor(readonly code: 'locked' | 'damaged') {
+  constructor(readonly code: 'locked' | 'damaged' | 'not_loaded') {
     super(code);
     this.name = 'PdfReadError';
   }
@@ -78,16 +78,32 @@ export interface PdfPiece {
   prepared: PreparedPhoto | null;
 }
 
+/** Which page of the PDF is being read or drawn. */
+export interface PageAt {
+  index: number;
+  count: number;
+}
+
+export type PdfStage = 'opening' | 'page_reading' | 'page_drawing';
+
 type PdfOutcome =
   | { kind: 'ok'; pieces: PdfPiece[]; review: ReviewPieces }
   | { kind: 'failed'; failure: ScanFailure }
   | { kind: 'cancelled' };
 
-interface ReadPdfInput {
+export interface ReadPdfInput {
   file: Blob;
   currency: string;
   signal: AbortSignal;
+  /** `share` is of the whole PDF: each page is read, then each is drawn. */
+  onStage?: (stage: PdfStage, share: number, page: PageAt | null) => void;
 }
+
+const FAILURES = {
+  locked: { kind: 'pdf_locked' },
+  damaged: { kind: 'pdf_damaged' },
+  not_loaded: { kind: 'reader_download' },
+} as const satisfies Record<PdfReadError['code'], ScanFailure>;
 
 function renderScale(width: number): number {
   if (!(width > 0)) return PDF_MIN_SCALE;
@@ -128,6 +144,7 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
   if (file.size > PDF_MAX_BYTES) return fail({ kind: 'pdf_too_large' });
   let doc: PdfDocument | null = null;
   try {
+    input.onStage?.('opening', 0, null);
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (signal.aborted) return CANCELLED;
     doc = await deps.open(bytes, signal);
@@ -135,6 +152,8 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
     if (doc.pageCount < 1) return fail({ kind: 'pdf_empty' });
     const pages: PdfPageData[] = [];
     for (let i = 0; i < doc.pageCount; i += 1) {
+      const at = { index: i + 1, count: doc.pageCount };
+      input.onStage?.('page_reading', i / (2 * at.count), at);
       pages.push(await doc.page(i));
       if (signal.aborted) return CANCELLED;
     }
@@ -144,8 +163,7 @@ export async function readPdf(input: ReadPdfInput, deps: PdfDeps): Promise<PdfOu
     return image ?? (await pagePieces(doc, pages, input));
   } catch (error) {
     if (signal.aborted) return CANCELLED;
-    const locked = error instanceof PdfReadError && error.code === 'locked';
-    return fail({ kind: locked ? 'pdf_locked' : 'pdf_damaged' });
+    return fail(FAILURES[error instanceof PdfReadError ? error.code : 'damaged']);
   } finally {
     await doc?.close().catch(() => undefined);
   }
@@ -235,11 +253,13 @@ function textRead(
 async function pagePieces(
   doc: PdfDocument,
   pages: readonly PdfPageData[],
-  { currency, signal }: ReadPdfInput,
+  { currency, signal, onStage }: ReadPdfInput,
 ): Promise<PdfOutcome> {
   const pieces: PdfPiece[] = [];
   const pictured: number[] = [];
   for (const [index, page] of pages.entries()) {
+    const at = { index: index + 1, count: pages.length };
+    onStage?.('page_drawing', (at.count + index) / (2 * at.count), at);
     const kind = pdfPageKind(page.facts);
     if (kind === 'empty') continue;
     if (kind === 'picture') pictured.push(index + 1);
@@ -250,9 +270,9 @@ async function pagePieces(
       const height = strip.y1 - strip.y0;
       const image = await doc.render(index, { scale, rotation, top: strip.y0, height });
       const file = new File([image], `pdf-page-${index + 1}-${k + 1}.png`, { type: 'image/png' });
-      const at = pieces.length;
       if (ocr === null) pieces.push({ file, read: null, prepared: null });
-      else pieces.push({ file, ...textRead(ocr, image, at, { width, height }, currency) });
+      else
+        pieces.push({ file, ...textRead(ocr, image, pieces.length, { width, height }, currency) });
     }
     if (signal.aborted) return CANCELLED;
     if (pieces.length >= PDF_MAX_STRIPS) break;

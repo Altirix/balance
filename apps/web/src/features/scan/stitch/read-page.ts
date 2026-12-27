@@ -14,13 +14,16 @@ import { failureFromImageError, OcrError, type ScanFailure } from '../failure';
 import { OCR_MAX_SIDE } from '../constants';
 import { deviceReader, type DeviceReader, type OcrEngine } from '../ocr/device';
 import { DIGITAL_READ_WIDTH } from '../pdf/constants';
+import type { PdfStage } from '../pdf/read';
 import type { PhotoRead } from './photos';
 
 // One photo of a receipt to a page of lines: the image pipeline (upright, no metadata), the
 // pixels, the paper made straight and prepared, the reader, and the layout
 // reader. Each big buffer is let go as soon as the next step has it. No request.
 
-export type DeviceStage = 'preparing' | 'download' | 'loading' | 'reading';
+export type ReadStage = 'preparing' | 'loading' | 'reading';
+
+export type DeviceStage = ReadStage | 'download' | PdfStage;
 
 export interface PageDeps {
   prepare?: (file: Blob, options: { maxSide: number }) => Promise<PreparedImage>;
@@ -38,7 +41,8 @@ export interface ReadPhotoInput {
   currency: string;
   index: number;
   signal: AbortSignal;
-  onStage: (stage: DeviceStage, share: number | null) => void;
+  /** `share` is of the reading of this photo, 0 before it. */
+  onStage: (stage: ReadStage, share: number) => void;
   onPrepared?: (prepared: PreparedPhoto) => void;
   /**
    * A page of a scanned PDF: no paper edges are looked for (grain and the page border can pass
@@ -164,7 +168,7 @@ async function recognize(
   try {
     return await engine.recognize(image, {
       signal: input.signal,
-      onLoading: () => input.onStage('loading', null),
+      onLoading: () => input.onStage('loading', 0),
       onReading: (share) => input.onStage('reading', share),
     });
   } catch (error) {
@@ -179,7 +183,7 @@ export async function readPhoto(input: ReadPhotoInput, deps: PageDeps = {}): Pro
   try {
     const engine = deps.engine ?? (await (deps.reader ?? deviceReader).engine());
     if (engine === null) return { kind: 'stopped', failure: { kind: 'reader_unavailable' } };
-    input.onStage('preparing', null);
+    input.onStage('preparing', 0);
     await yieldToUi();
     let prepared: Omit<PreparedPhoto, 'index'> | null;
     try {
