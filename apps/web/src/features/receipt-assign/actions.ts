@@ -15,7 +15,6 @@ import {
   savedRate,
 } from '../expenses/form';
 import type { ItemsDraft } from '../expenses/split';
-import { learnItemNames } from '../item-names';
 import { contentOf, receiptItems, withPeopleOf } from './items';
 import { effectiveRows, overReceiptLimit, readReceipt } from './model';
 
@@ -123,6 +122,5 @@ export async function saveReceiptItems(
   const content = contentOf(payload);
   if (content === before) return null;
   await updateExpense(receipt, receipt.expenseId, version, payload, db);
-  await learnItemNames(receipt, items.lines, db);
   return { version: version + 1, content };
 }
