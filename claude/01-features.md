@@ -457,6 +457,7 @@ flowchart LR
 | F14-A18 | A shorthand item name gets a readable one, with the receipt's name kept small under it (D65). It comes from the group's own list, else from word rules on the device, and only when every word is known. A name that is not worked out shows as printed. A person can change it, and clearing it brings the receipt's name back. |
 | F14-A19 | The group has a list of item names under More. A name that a person types over a receipt's, or that the LLM gives, joins it once the expense is saved. A member can add, change and delete its names. |
 | F14-A20 | Where the server scan is on, Scanned receipt offers to name what is left with the LLM. It sends only those names, and only on a tap. A name the LLM does not know stays as printed. |
+| F14-A21 | Item names also lists the shorthand of saved receipts that nobody has named yet, newest first, each with its last expense. A tap opens it to be named. Where the server scan is on, a tap asks the LLM to suggest names for them, there or while adding one. A suggestion counts only once a member saves it. |
 
 ### F15 Category and spending summaries
 

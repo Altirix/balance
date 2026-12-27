@@ -18,7 +18,8 @@ import {
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
-import { NameItems } from './NameItems';
+import { AskNames } from '../item-names/AskNames';
+import { namesToAsk, withAskedNames } from '../../features/scan/names';
 import { ItemSearch, type SearchProps } from '../expenses/ItemSearch';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
@@ -95,7 +96,7 @@ function UseFooter(props: ScannedReceiptProps & { total: number }) {
 export function ScannedReceipt(props: ScannedReceiptProps) {
   const { items, currency } = props;
   const s = t.scan.scanned;
-  const { members, meId, tones, back, onChange } = useScanItems();
+  const { members, meId, tones, back, onChange, naming } = useScanItems();
   const { openId, onOpen: setOpenId } = props;
   const [extra, setExtra] = useState<ExtraKey | null>(null);
   const rowRef = useRef<HTMLElement | null>(null);
@@ -140,7 +141,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
               setOpenId(line);
             }}
           />
-          <NameItems items={items} />
+          <AskNames {...naming} names={namesToAsk(items)} />
           <li>
             <AddRow
               label={t.sheets.items.add}
@@ -217,9 +218,15 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
 
 function useScanItems() {
   const { ctx, flow, back } = useScanScreen();
-  const onChange = (next: ItemsDraft) =>
-    flow.session.editDraft((d) => ({ ...d, split: { ...d.split, items: next } }));
-  return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange };
+  const edit = (change: (items: ItemsDraft) => ItemsDraft) =>
+    flow.session.editDraft((d) => ({ ...d, split: { ...d.split, items: change(d.split.items) } }));
+  const naming = {
+    groupId: ctx.groupId,
+    onNamed: (asked: readonly string[], given: readonly (string | null)[]) =>
+      edit((items) => withAskedNames(items, asked, given)),
+  };
+  const onChange = (next: ItemsDraft) => edit(() => next);
+  return { ...scanPeople(ctx.state), meId: ctx.memberId, back, onChange, naming };
 }
 
 /** "Add item" holds the new item out of the list until Save; opening another drops it. */

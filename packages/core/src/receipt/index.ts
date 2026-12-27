@@ -7,6 +7,6 @@ export * from './outlier';
 export * from './repeats';
 export * from './tax';
 export * from './names';
-export { itemNameIdFor, knownNames, liveItemNames } from './item-names';
+export { itemNameIdFor, knownNames, liveItemNames, unnamedPrints } from './item-names';
 export { keepsPrinted, needsName, printedKey, readableName, type KnownNames } from './readable';
 export * from './find';

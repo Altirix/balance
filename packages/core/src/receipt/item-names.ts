@@ -1,6 +1,6 @@
 import type { ItemNameRecord, ProjectionState } from '../projection/state';
 import { derivedUuid } from '../sha256';
-import { type KnownNames, printedKey } from './readable';
+import { type KnownNames, needsName, printedKey } from './readable';
 
 /** The group's own readable names, in name order. */
 export function liveItemNames(state: Pick<ProjectionState, 'itemNames'>): ItemNameRecord[] {
@@ -12,6 +12,33 @@ export function liveItemNames(state: Pick<ProjectionState, 'itemNames'>): ItemNa
 /** The group's own names by printed name. */
 export function knownNames(state: Pick<ProjectionState, 'itemNames'>): KnownNames {
   return new Map(liveItemNames(state).map((r) => [printedKey(r.data.printed_name), r.data.name]));
+}
+
+/** A shorthand name on the group's receipts that has no readable one, and the last expense with it. */
+export interface UnnamedPrint {
+  printed: string;
+  expense: { title: string; date: string };
+}
+
+/** The shorthand names of the group's saved receipts that nobody has named yet, newest first. */
+export function unnamedPrints(state: ProjectionState): UnnamedPrint[] {
+  const known = knownNames(state);
+  const found = new Map<string, UnnamedPrint>();
+  const newestFirst = Object.values(state.expenses)
+    .filter((e) => !e.deleted)
+    .sort(
+      (a, b) => b.data.expense_date.localeCompare(a.data.expense_date) || (a.id < b.id ? -1 : 1),
+    );
+  for (const { data } of newestFirst) {
+    for (const { kind, label, printed_name } of data.items) {
+      const key = printedKey(label);
+      if (kind !== 'item' || printed_name !== undefined || found.has(key) || known.has(key))
+        continue;
+      if (!needsName(label)) continue;
+      found.set(key, { printed: label, expense: { title: data.title, date: data.expense_date } });
+    }
+  }
+  return [...found.values()];
 }
 
 /**

@@ -44,6 +44,7 @@ import {
   SCREEN_BACK,
   withPushService,
 } from '../support/app.ts';
+import { saveScanned } from '../support/scanned.ts';
 import { captureDesign as sideBySide } from '../support/design-shots.ts';
 import { expect, test, type Device, type Watch } from '../support/fixtures.ts';
 import { installImageFixtures } from '../support/image-fixtures.ts';
@@ -1817,6 +1818,26 @@ const NAMES_SCAN: Record<string, Reach> = {
     await page.getByRole('button', { name: /^Chicken breast fillet/ }).click();
     await page.getByRole('dialog', { name: 'Item' }).waitFor();
     await picturesReady(page);
+  },
+  // The receipt saved: its two names that were not worked out wait in the list.
+  'item-names-seen': async (page) => {
+    await page.keyboard.press('Escape');
+    await saveScanned(page, 'Corner shop');
+    await expenseRow(page, 'Corner shop').waitFor();
+    await expect(pill(page)).toHaveText('Synced');
+    await moreLink(page, 'Item names');
+    await page.getByRole('button', { name: /^Name 2 items with the LLM/ }).waitFor();
+  },
+  // The LLM's answer is the fixture's: one name, and one that it does not know.
+  'item-names-suggested': async (page) => {
+    await page.route('**/scan/names', (route) => {
+      const { names } = route.request().postDataJSON() as { names: string[] };
+      const known = new Map(FIXTURE.itemNames);
+      const given = names.map((name, i) => (i === 0 ? (known.get(name) ?? null) : null));
+      return route.fulfill({ json: { names: given } });
+    });
+    await page.getByRole('button', { name: /^Name 2 items with the LLM/ }).click();
+    await page.getByRole('button', { name: 'Save the suggested name' }).waitFor();
   },
 };
 

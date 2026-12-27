@@ -4,9 +4,6 @@ import { knownNames, type KnownNames } from '@balance/core';
 import type { ScanOcrLines } from '@balance/schema';
 import type { ExpenseDraft } from '../expenses/form';
 import type { GroupView } from '../settlements/group-view';
-import { groupAuth } from '../../api/client';
-import { useGroupSession } from '../../group/session';
-import { useIsDemoGroup } from '../demo/state';
 import { t } from '../../i18n';
 import { syncInputs } from '../../state/sync-status';
 import {
@@ -54,15 +51,8 @@ import {
   stitchResult,
 } from './results';
 import { emptyReview, type ReviewState } from './review';
-import {
-  runScan,
-  scanMaxPhotos,
-  sentToOf,
-  type ScanLimits,
-  type ScanOutcome,
-  type ScanStage,
-} from './run';
-import { useScanLimits } from './status';
+import { runScan, type ScanLimits, type ScanOutcome, type ScanStage } from './run';
+import { useServerReader } from './reader';
 import { placesOfLines, type StitchPieces } from './stitch/draft';
 import { addPhotos, emptyPhotoList, withRead, type PhotoList } from './stitch/photos';
 import type { DeviceStage, PreparedPhoto } from './stitch/read-page';
@@ -825,16 +815,6 @@ function tryServerOffered(snapshot: ScanSnapshot, limits: ScanLimits | null): bo
   );
 }
 
-function serverReaderOf(scanLimits: ScanLimits | null, demo: boolean) {
-  const limits = demo ? null : scanLimits;
-  return {
-    limits,
-    serverMax: limits === null ? 1 : scanMaxPhotos(limits),
-    sentTo: limits === null ? null : sentToOf(limits),
-    note: demo && scanLimits !== null ? t.demo.refused.serverReader : null,
-  };
-}
-
 let handedOver: ScanSession | null = null;
 
 export function handOverScan(session: ScanSession): void {
@@ -848,13 +828,8 @@ function takeHandedOver(groupId: string): ScanSession | null {
   return session !== null && session.groupId === groupId ? session : null;
 }
 
-export function useScanAuth(): ScanEnv['auth'] | null {
-  const session = useGroupSession();
-  return session.status === 'ready' ? groupAuth(session.group) : null;
-}
-
 export function useScanSession(ctx: ScanEnv['ctx'], auth: ScanEnv['auth']) {
-  const reader = serverReaderOf(useScanLimits(), useIsDemoGroup());
+  const reader = useServerReader();
   const { online } = syncInputs.use();
   const env: ScanEnv = { ctx, auth, limits: reader.limits, serverMax: reader.serverMax, online };
   const [session] = useState(() => takeHandedOver(ctx.groupId) ?? new ScanSession(env));

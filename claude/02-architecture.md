@@ -1515,7 +1515,7 @@ Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03
 
 #### Naming items (D65)
 
-`POST /groups/{id}/scan/names` asks the same provider for readable item names. `ScanReader.nameItems` sends the printed names as numbered lines with its own prompt (`SCAN_NAMES_SYSTEM_PROMPT`), and the model answers by line number, or null for a name it cannot tell. The answer must match `ScanNamesModelOutput`; a line it leaves out counts as null. The call takes a free place of the scan queue and one photo of the budgets, and is not stored or logged. The prompt has no eval yet.
+`POST /groups/{id}/scan/names` asks the same provider for readable item names. `ScanReader.nameItems` sends the printed names as numbered lines with its own prompt (`SCAN_NAMES_SYSTEM_PROMPT`), and the model answers by line number, or null for a name it cannot tell. The answer must match `ScanNamesModelOutput`; a line it leaves out counts as null. The call takes a free place of the scan queue and one photo of the budgets, and is not stored or logged. The app keeps the answers until it is closed (`features/scan/names.ts`), so no name is asked for twice; a saved one is in the group's list and is never asked for again. The prompt has no eval yet.
 
 ### 13.3 Guided camera
 

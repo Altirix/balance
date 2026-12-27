@@ -6,8 +6,9 @@ import {
   liveItemNames,
   printedKey,
   readableName,
+  unnamedPrints,
 } from '../src/receipt';
-import { body } from './projection/builders';
+import { body, expensePayload, flatGroup, KIND, uid } from './projection/builders';
 import { richGroup } from './projection/fixture';
 
 const nothingKnown = new Map<string, string>();
@@ -83,5 +84,52 @@ describe("the group's own item names", () => {
     log.add(id, named('KS TWL', 'Paper towels'));
 
     expect(() => log.add(id, named('GRK YOG', 'Greek yogurt'))).toThrow('I31');
+  });
+});
+
+describe('the shorthand names that nobody has named yet', () => {
+  /** A group with two receipts: the older one first, then a newer one with the same towels. */
+  function twoReceipts() {
+    const { log, ana } = flatGroup();
+    const receipt = (n: number, title: string, expense_date: string, labels: string[]) =>
+      log.add(
+        uid(KIND.entity, 500 + n),
+        body(
+          'expense.created',
+          expensePayload(labels.length * 100, ana, [[ana, labels.length * 100]], {
+            title,
+            expense_date,
+            items: labels.map((label, i) => ({
+              id: uid(KIND.item, n * 10 + i),
+              kind: 'item',
+              label,
+              amount: 100,
+              assignee_ids: [],
+            })),
+          }),
+        ),
+      );
+    receipt(1, 'Old shop', '2026-02-01', ['KS TWL', 'FLAMIN CHKN', 'WHT BRD', 'Milk']);
+    receipt(2, 'New shop', '2026-03-01', ['KS TWL', 'KS TWL']);
+    return log;
+  }
+
+  it('are listed once, with the newest receipt that has them', () => {
+    expect(unnamedPrints(twoReceipts().state)).toEqual([
+      { printed: 'KS TWL', expense: { title: 'New shop', date: '2026-03-01' } },
+      { printed: 'FLAMIN CHKN', expense: { title: 'Old shop', date: '2026-02-01' } },
+    ]);
+  });
+
+  it('leave out what the group has named and what a deleted expense had', () => {
+    const log = twoReceipts();
+    log.add(
+      itemNameIdFor(log.state, 'KS TWL'),
+      body('item_name.set', { printed_name: 'KS TWL', name: 'Paper towels' }),
+    );
+    expect(unnamedPrints(log.state).map((x) => x.printed)).toEqual(['FLAMIN CHKN']);
+
+    log.add(uid(KIND.entity, 501), body('expense.deleted'));
+    expect(unnamedPrints(log.state)).toEqual([]);
   });
 });

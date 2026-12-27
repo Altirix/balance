@@ -20,6 +20,8 @@ export function ListPage(props: {
   newPath: string;
   hint: string;
   rows: (ctx: GroupView) => ReactNode;
+  /** More cards under the list. */
+  more?: (ctx: GroupView) => ReactNode;
 }) {
   const ctx = useGroupView();
   const toast = useToast();
@@ -44,6 +46,7 @@ export function ListPage(props: {
         </Rows>
       </List>
       <p className="card-hint">{props.hint}</p>
+      {props.more?.(ctx)}
       <Toast message={toast.message} onDone={toast.clear} />
     </section>
   );

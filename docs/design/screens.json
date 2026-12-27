@@ -3099,6 +3099,44 @@
       ]
     },
     {
+      "id": "item-names-seen",
+      "route": "/more/item-names",
+      "state": "shorthand of a saved receipt that nobody has named yet",
+      "boards": {
+        "light": "ItemNamesSeen",
+        "dark": "ItemNamesSeenDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^FLAMIN CHICK/"
+        },
+        {
+          "role": "button",
+          "name": "/^Name 2 items with the LLM/"
+        }
+      ]
+    },
+    {
+      "id": "item-names-suggested",
+      "route": "/more/item-names",
+      "state": "the LLM suggested a name for one of the two",
+      "boards": {
+        "light": "ItemNamesSuggested",
+        "dark": "ItemNamesSuggestedDark"
+      },
+      "elements": [
+        {
+          "role": "button",
+          "name": "/^Paper towels/"
+        },
+        {
+          "role": "button",
+          "name": "Save the suggested name"
+        }
+      ]
+    },
+    {
       "id": "item-name-editor",
       "route": "/more/item-names/:nameId",
       "boards": {

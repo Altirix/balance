@@ -4833,6 +4833,42 @@
    "w": 390,
    "x": 1410,
    "y": 23400
+  },
+  "ItemNamesSeen.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names, not named yet",
+   "w": 390,
+   "x": 0,
+   "y": 1000
+  },
+  "ItemNamesSeenDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names, not named yet, dark",
+   "w": 390,
+   "x": 470,
+   "y": 1000
+  },
+  "ItemNamesSuggested.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names, suggested by the LLM",
+   "w": 390,
+   "x": 940,
+   "y": 1000
+  },
+  "ItemNamesSuggestedDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names, suggested by the LLM, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 1000
   }
  },
  "createdOnFiles": {
@@ -7033,7 +7069,11 @@
   "ScanItemsNames.dc.html",
   "ScanItemsNamesDark.dc.html",
   "ScanItemsNamesSheet.dc.html",
-  "ScanItemsNamesSheetDark.dc.html"
+  "ScanItemsNamesSheetDark.dc.html",
+  "ItemNamesSeen.dc.html",
+  "ItemNamesSeenDark.dc.html",
+  "ItemNamesSuggested.dc.html",
+  "ItemNamesSuggestedDark.dc.html"
  ],
  "pages": [
   {

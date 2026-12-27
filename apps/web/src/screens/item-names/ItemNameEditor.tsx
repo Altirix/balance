@@ -1,6 +1,12 @@
-import { type ItemNameRecord, liveItemNames, nameProblem, printedKey } from '@balance/core';
+import {
+  isRecord,
+  type ItemNameRecord,
+  liveItemNames,
+  nameProblem,
+  printedKey,
+} from '@balance/core';
 import { MAX_ITEM_LABEL_LENGTH, normalizeLabel } from '@balance/schema';
-import { useNavigate, useParams } from '../../app/router';
+import { useLocation, useNavigate, useParams } from '../../app/router';
 import { Card, Rows } from '../../components/Card';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
@@ -12,6 +18,7 @@ import type { GroupView } from '../../features/settlements/group-view';
 import { t } from '../../i18n';
 import { ManageCard } from '../presets/PresetActions';
 import { createStore, useOwned } from '../../state/store';
+import { AskNames } from './AskNames';
 import { useRecord } from '../RecordPage';
 import '../../styles/details-card.css';
 
@@ -32,16 +39,25 @@ export function ItemNameEditor() {
   return record === 'new' ? <Editor ctx={g} /> : <Editor key={record.id} ctx={g} saved={record} />;
 }
 
+/** The names that a row of "Not named yet" opens the editor with. */
+function filledIn(state: unknown): { printed: string; name: string } {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return isRecord(state)
+    ? { printed: text(state.printed), name: text(state.name) }
+    : { printed: '', name: '' };
+}
+
 /** One receipt name and the readable name for it (board ItemNameEditor). */
 function Editor({ ctx, saved }: { ctx: GroupView; saved?: ItemNameRecord }) {
   const s = t.itemNames;
   const navigate = useNavigate();
   // An edit saves against the version the editor opened with, so a change from elsewhere conflicts.
+  const from = filledIn(useLocation().state);
   const draft = useOwned(() =>
     createStore({
       opened: saved,
-      printed: saved?.data.printed_name ?? '',
-      name: saved?.data.name ?? '',
+      printed: saved?.data.printed_name ?? from.printed,
+      name: saved?.data.name ?? from.name,
     }),
   );
   const { opened, printed, name } = draft.use();
@@ -96,6 +112,16 @@ function Editor({ ctx, saved }: { ctx: GroupView; saved?: ItemNameRecord }) {
               error={nameError}
               onChange={(text) => draft.set((d) => ({ ...d, name: text }))}
             />
+            {noName && !noPrinted && !taken ? (
+              <AskNames
+                groupId={ctx.groupId}
+                names={[normalizeLabel(printed)]}
+                onNamed={(_, [given]) => {
+                  // A name typed while the LLM was asked stays.
+                  draft.set((d) => (d.name.trim() === '' ? { ...d, name: given ?? '' } : d));
+                }}
+              />
+            ) : null}
           </Rows>
         </Card>
         <FieldProblems

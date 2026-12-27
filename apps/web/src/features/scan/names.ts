@@ -1,4 +1,7 @@
 import { needsName, printedKey } from '@balance/core';
+import { askItemNames } from '../../api/scan';
+import type { GroupAuth } from '../../api/client';
+import { createStore } from '../../state/store';
 import type { ItemLineDraft, ItemsDraft } from '../expenses/split';
 
 // The names of a reading that the app could not work out, for the LLM to fill in.
@@ -27,4 +30,30 @@ export function withAskedNames(
     return { ...line, ...parts, name, namedBy: 'llm' };
   };
   return { ...items, lines: items.lines.map(named) };
+}
+
+/** What the LLM answered since the app opened, so that no name is asked for twice. */
+const answers = createStore<ReadonlyMap<string, string | null>>(new Map());
+
+const answerKey = (groupId: string, printed: string) => `${groupId} ${printedKey(printed)}`;
+
+/** The LLM's name for a printed one: null when it does not know it, undefined when not asked. */
+export function useNameAnswers(groupId: string): (printed: string) => string | null | undefined {
+  const given = answers.use();
+  return (printed) => given.get(answerKey(groupId, printed));
+}
+
+/** A readable name or null for each of `names`, in order. Only those not asked before are sent. */
+export async function answerNames(
+  groupId: string,
+  auth: GroupAuth,
+  names: readonly string[],
+): Promise<(string | null)[]> {
+  const isNew = names.filter((name) => !answers.get().has(answerKey(groupId, name)));
+  if (isNew.length > 0) {
+    const given = await askItemNames(groupId, auth, isNew);
+    const added = isNew.map((name, i) => [answerKey(groupId, name), given[i] ?? null] as const);
+    answers.set((known) => new Map([...known, ...added]));
+  }
+  return names.map((name) => answers.get().get(answerKey(groupId, name)) ?? null);
 }

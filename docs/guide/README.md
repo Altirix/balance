@@ -267,7 +267,7 @@ Receipts shorten names. Where the app is sure what one means, it shows the reada
 
 Some servers can ask an LLM for the rest: tap **"Name 2 items with the LLM"** under the items. It sends only those names, not the photo.
 
-Your group remembers the names you type and the ones the LLM gives, once you save the expense. **"More"**, then **"Item names"**, lists them. Add, change or delete a name there.
+Your group remembers the names you type and the ones the LLM gives, once you save the expense. **"More"**, then **"Item names"**, lists them. Add, change or delete a name there. **"Not named yet"** under it has the shortened names from your saved receipts that still need one: tap one to name it, or ask the LLM to suggest names and save the ones you like.
 
 ### Compare two readers
 

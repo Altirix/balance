@@ -77,7 +77,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Members](#members) (2)
 - [Presets](#presets) (1)
 - [Preset](#preset) (1)
-- [Item](#item) (2)
+- [Item](#item) (4)
 - [Categories](#categories) (4)
 - [Category](#category) (5)
 - [Recurring](#recurring) (7)
@@ -1775,6 +1775,26 @@ Route `/more/item-names`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ItemNames.png" width="320" alt="Board ItemNames"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesDark.png" width="320" alt="Board ItemNamesDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### item-names-seen
+
+Route `/more/item-names` · shorthand of a saved receipt that nobody has named yet
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSeen.png" width="320" alt="Board ItemNamesSeen"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSeenDark.png" width="320" alt="Board ItemNamesSeenDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### item-names-suggested
+
+Route `/more/item-names` · the LLM suggested a name for one of the two
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNamesSuggested.png" width="320" alt="Board ItemNamesSuggested"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesSuggestedDark.png" width="320" alt="Board ItemNamesSuggestedDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### item-name-editor
