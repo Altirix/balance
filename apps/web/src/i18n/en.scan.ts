@@ -152,15 +152,13 @@ export const scan = {
     uploading: 'Sending the photo',
     queued: 'Waiting for a free place in the line',
     running: 'Reading the items',
-    download: (mb: number, percent: number | null) =>
-      percent === null
-        ? `Getting the reader ready, about ${mb} MB, once`
-        : `Getting the reader ready, about ${mb} MB, once (${percent}%)`,
+    download: (mb: number, percent: number) =>
+      `Getting the reader ready, about ${mb} MB, once (${percent}%)`,
     loading: 'Starting the reader',
-    reading: (percent: number | null) =>
-      percent === null
-        ? 'Reading the receipt on this device'
-        : `Reading the receipt on this device (${percent}%)`,
+    reading: (percent: number) => `Reading the receipt on this device (${percent}%)`,
+    opening: 'Opening the PDF',
+    pageReading: (index: number, count: number) => `Reading page ${index} of ${count}`,
+    pageDrawing: (index: number, count: number) => `Preparing page ${index} of ${count}`,
     preparingMany: (n: number) => `Preparing ${n} photos`,
     uploadingMany: (n: number) => `Sending ${n} photos`,
     note: 'This can take up to a minute. Keep this screen open.',

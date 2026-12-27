@@ -339,7 +339,9 @@ export class ScanSession {
       signal,
       working: (path, progress) => {
         if (signal.aborted) return;
-        const base = { stage: 'preparing' as const, share: null, photo: null };
+        // A read on this device can tell how far it is; the server only names its step.
+        const share = path === 'device' ? 0 : null;
+        const base = { stage: 'preparing' as const, share, photo: null };
         this.set({ phase: { kind: 'working', path, ...base, ...progress } });
       },
       keep: (file, picture) => {
@@ -617,7 +619,11 @@ export class ScanSession {
     this.run(
       (live) => {
         live.working('device');
-        return planPicked(files, { currency: this.env.ctx.currency, signal: live.signal });
+        return planPicked(files, {
+          currency: this.env.ctx.currency,
+          signal: live.signal,
+          onStage: (stage, share, photo) => live.working('device', { stage, share, photo }),
+        });
       },
       (plan) => {
         if (plan.kind === 'failed') this.fail(plan.failure, 'device');

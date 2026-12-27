@@ -175,27 +175,30 @@ describe('stitching photos of one receipt', () => {
     }
   });
 
-  it('shows the share of the whole photo while it is read', async () => {
-    const shares: (number | null)[] = [];
+  it('tells how far all the photos are, never going back', async () => {
+    const shares: number[] = [];
     const reader = fakeReader(WAREHOUSE_PAGES);
     const engine = reader.deps.engine as NonNullable<typeof reader.deps.engine>;
     const recognize = engine.recognize.bind(engine);
     engine.recognize = async (image, options) => {
-      options.onReading?.(0.5);
+      options.onLoading?.();
+      options.onReading?.(0);
+      options.onReading?.(1);
       return recognize(image, options);
     };
     await runStitch(
       {
-        photos: listOf([0]).photos,
+        photos: listOf([0, 1]).photos,
         currency: GBP,
         signal: new AbortController().signal,
-        onStage: (stage, share) => {
-          if (stage === 'reading') shares.push(share);
-        },
+        onStage: (_stage, share) => shares.push(share),
       },
       reader.deps,
     );
-    expect(shares).toEqual([0.5]);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(shares[0]).toBe(0);
+    expect(shares).toContain(0.5);
+    expect(shares.at(-1)).toBe(1);
   });
 
   it('does not touch the network when the reader is not on the device and the device is offline', async () => {

@@ -3,7 +3,13 @@ import { ReaderDownloadError, type DownloadOptions } from '../ocr/assets';
 import { deviceReader, type OcrEngine } from '../ocr/device';
 import { assembleStitch, type Assembled, type StitchPieces } from './draft';
 import type { PhotoRead, ScanPhoto } from './photos';
-import { readPhoto, type DeviceStage, type PageDeps, type PreparedPhoto } from './read-page';
+import {
+  readPhoto,
+  type DeviceStage,
+  type PageDeps,
+  type PreparedPhoto,
+  type ReadStage,
+} from './read-page';
 
 // The reading on this device: each photo that has no read yet is prepared, read once the reader
 // files are on the device, then the reads are joined. A photo that cannot be read is skipped; a
@@ -15,11 +21,8 @@ export interface StitchInput {
   photos: readonly Pick<ScanPhoto, 'id' | 'file' | 'read'>[];
   currency: string;
   signal: AbortSignal;
-  onStage: (
-    stage: DeviceStage,
-    share: number | null,
-    photo: { index: number; count: number },
-  ) => void;
+  /** `share` is of all the photos, or in `download` of the reader files. */
+  onStage: (stage: DeviceStage, share: number, photo: { index: number; count: number }) => void;
   onRead?: (id: string, read: PhotoRead) => void;
   onPrepared?: (id: string, prepared: PreparedPhoto) => void;
   pieces?: StitchPieces;
@@ -31,6 +34,12 @@ export interface StitchDeps extends PageDeps {
   download?: (options: DownloadOptions) => Promise<void>;
   online?: () => boolean;
 }
+
+/** Where each step of a photo starts, as a share of the photo. The reading takes most of the time. */
+const STEP_START = { preparing: 0, loading: 0.1, reading: 0.2 } as const;
+
+const photoShare = (stage: ReadStage, share: number): number =>
+  STEP_START[stage] + (stage === 'reading' ? share * (1 - STEP_START.reading) : 0);
 
 const CANCELLED: StitchOutcome = { kind: 'cancelled' };
 
@@ -84,8 +93,10 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
     const engine = photos.some((p) => p.read === null) ? await engineOf(signal, deps) : null;
     if (engine === 'cancelled') return CANCELLED;
     if (engine !== null && !('recognize' in engine)) return { kind: 'failed', failure: engine };
+    const unread = photos.filter((p) => p.read === null).length;
     for (const [index, photo] of photos.entries()) {
       if (photo.read !== null) continue;
+      const before = reads.size;
       if (signal.aborted) return CANCELLED;
       const at = { index: index + 1, count: photos.length };
       const onDownload = (share: number) => input.onStage('download', share, at);
@@ -95,7 +106,8 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
           currency: input.currency,
           index,
           signal,
-          onStage: (stage, share) => input.onStage(stage, share, at),
+          onStage: (stage, share) =>
+            input.onStage(stage, (before + photoShare(stage, share)) / unread, at),
           onPrepared: (prepared) => input.onPrepared?.(photo.id, prepared),
           // Unread parts of a PDF are its scanned pages.
           flat: input.pieces?.review.kind === 'pdf',
@@ -123,7 +135,7 @@ export async function runStitch(input: StitchInput, deps: StitchDeps = {}): Prom
 export function runOnePhoto(
   input: Pick<StitchInput, 'currency' | 'signal'> & {
     file: File;
-    onStage: (stage: DeviceStage, share: number | null) => void;
+    onStage: (stage: DeviceStage, share: number) => void;
     onPrepared?: (prepared: PreparedPhoto) => void;
   },
   deps: StitchDeps = {},
