@@ -76,6 +76,17 @@ describe('assign screen with tax codes (Costco UK)', () => {
   });
 });
 
+describe('Assign items with tax codes', () => {
+  it('describes an item by its tax code and coupon', async () => {
+    const g = await seedCostco(anaA_benZ(false));
+    renderAt(`/expenses/${g.expenseId}/assign`);
+    const [dates] = await screen.findAllByRole('button', { name: /^PITD MEDJOOL DATE, / });
+    expect(dates).toHaveAccessibleDescription(
+      `${d.taxCode('Z', '0')}, ${d.coupon('-£\u202f4.50')}`,
+    );
+  });
+});
+
 describe('expense detail with tax codes', () => {
   it('lists the tax code and the coupon of each item', async () => {
     const g = await seedCostco(anaA_benZ(false));
@@ -90,7 +101,7 @@ describe('expense detail with tax codes', () => {
       `${d.taxCode('Z', '0')}, ${d.coupon('-£ 4.50')}`,
     );
     const purina = within(list).getByText('PURINA ONE 7.5KG').closest('li') as HTMLElement;
-    expect(within(purina).getByTestId('receipt-line-tax')).toHaveTextContent('Tax code A, 20%');
+    expect(within(purina).getByTestId('receipt-line-tax')).toHaveTextContent('Tax A 20%');
   });
 });
 

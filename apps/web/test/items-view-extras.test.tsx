@@ -48,6 +48,15 @@ describe('Assign items: changing items and the extras', () => {
     expect(screen.getByRole('status', { name: it_.summary })).toHaveTextContent(/items £\s30\.00$/);
   });
 
+  it('adds up over Done what everyone chosen has', async () => {
+    const user = await twoItems();
+    await user.click(screen.getByRole('button', { name: 'Ben' }));
+    await user.click(screen.getByRole('button', { name: /^Salad, / }));
+    // Ana has the pizza (30.00) and half the salad, Ben the other half.
+    const summary = screen.getByRole('status', { name: it_.summary });
+    expect(summary).toHaveTextContent(/^2 people’s items £\s40\.00$/);
+  });
+
   it('puts a tax rate on some items, and a tax and tip on top go over the amount', async () => {
     const user = await twoItems();
     await addExtra('tax', '', user);

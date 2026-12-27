@@ -96,9 +96,13 @@ export const sheets = {
     // Assign items (board ScanManual)
     title: 'Assign items',
     choosing: 'Choosing items for',
+    /** In its place while every chip is off: a tap on an item has no one to give it to. */
+    chooseWho: 'Choose who had the items',
     you: 'You',
     yours: 'Your items',
     theirs: (name: string) => `${name}’s items`,
+    several: (n: number) => `${n} people’s items`,
+    noOnes: 'No one’s items',
     itemsOf: 'Items',
     of: 'of',
     toggle: (name: string, price: string, who: string) => `${name}, ${price}, ${who}`,

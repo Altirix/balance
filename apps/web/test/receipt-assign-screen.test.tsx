@@ -9,6 +9,7 @@ import { ReceiptAssign } from '../src/screens/receipt-assign';
 import { loadState } from '../src/group/local';
 import { en } from '../src/i18n/en';
 import { outboxEvents } from './expenses-support';
+import { chooseFor } from './item-editor-support';
 import { resetAll, expectHeading } from './helpers';
 import { receiptPayload, seedReceipt } from './receipt-support';
 import { renderAt } from './render-at';
@@ -192,17 +193,63 @@ describe('assign screen: tapping', () => {
       'aria-pressed',
       'true',
     );
-    await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
+    await chooseFor('Ben');
     await userEvent.click(line('Beer'));
     expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, shared by Ben' })).toBeVisible();
     // The pressed state follows the chosen member.
     expect(line('Beer')).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(within(group).getByRole('button', { name: items.you }));
+    await chooseFor('Ana');
     expect(line('Beer')).toHaveAttribute('aria-pressed', 'false');
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     const [event] = await tapEvents();
     expect(event?.author_member_id).toBe(g.ana);
     expect(rowsOf(event)).toEqual([{ item_id: g.lineIds.Beer, member_id: g.ben, weight: 1 }]);
+  });
+
+  it('gives an item to everyone chosen with one tap, and takes it back with the next', async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId);
+    const group = within(await screen.findByRole('group', { name: items.choosing }));
+    await userEvent.click(group.getByRole('button', { name: 'Ben' }));
+    expect(group.getAllByRole('button', { pressed: true })).toHaveLength(2);
+    await userEvent.click(line('Pizza'));
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, shared by Ana, Ben');
+    await userEvent.click(line('Pizza'));
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, no one yet');
+  });
+
+  it('marks an item only some of the chosen people have as mixed', async () => {
+    const g = await seedReceipt({ assigned: ({ ana }) => ({ Pizza: [[ana, 1]] }) });
+    renderAssign(g.expenseId);
+    const group = within(await screen.findByRole('group', { name: items.choosing }));
+    await userEvent.click(group.getByRole('button', { name: 'Ben' }));
+    expect(line('Pizza')).toHaveAttribute('aria-pressed', 'mixed');
+  });
+
+  it('asks who had the items while no one is chosen, and gives them to no one', async () => {
+    const g = await seedReceipt();
+    renderAssign(g.expenseId);
+    const group = within(await screen.findByRole('group', { name: items.choosing }));
+    await userEvent.click(group.getByRole('button', { name: items.you }));
+    expect(screen.getByRole('group', { name: items.chooseWho })).toBeVisible();
+    expect(line('Pizza')).toBeDisabled();
+  });
+
+  it('clears the items of everyone chosen, counting a shared item once', async () => {
+    const g = await seedReceipt({
+      assigned: ({ ana, ben }) => ({
+        Pizza: [
+          [ana, 1],
+          [ben, 1],
+        ],
+      }),
+    });
+    renderAssign(g.expenseId);
+    const group = within(await screen.findByRole('group', { name: items.choosing }));
+    await userEvent.click(group.getByRole('button', { name: 'Ben' }));
+    await userEvent.click(screen.getByRole('button', { name: s.clearSeveral(2) }));
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, no one yet');
+    expect(screen.getByText(s.clearSeveralDone(2, 1))).toBeVisible();
   });
 
   it('shows each member with their own avatar tone on chips, lines and totals', async () => {
@@ -258,6 +305,7 @@ describe('assign screen: tapping', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
+    // Ana stays chosen and has it already, so the tap gives it to Ben too.
     await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
     await userEvent.click(line('Pizza'));
     expect(
@@ -380,19 +428,18 @@ describe('assign screen: totals and actions', () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
     await userEvent.click(line('Beer'));
-    await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
+    await chooseFor('Ben');
     await userEvent.click(line('Beer'));
-    await userEvent.click(within(group).getByRole('button', { name: items.you }));
+    await chooseFor('Ana');
     await userEvent.click(screen.getByRole('button', { name: s.clearMine }));
     expect(screen.getByRole('button', { name: 'Pizza, £\u202f12.00, no one yet' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, shared by Ben' })).toBeVisible();
     expect(screen.getByText(s.clearDone('Ana', 2))).toBeVisible();
     expect(screen.getByRole('button', { name: s.clearMine })).toBeDisabled();
     // Clearing for another member names them.
-    await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
+    await chooseFor('Ben');
     expect(screen.getByRole('button', { name: s.clearFor('Ben') })).toBeEnabled();
     await waitFor(async () => expect((await tapEvents()).length).toBeGreaterThan(0));
     void g;

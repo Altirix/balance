@@ -393,12 +393,18 @@ export async function openSplitOf(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
 }
 
-/** In Assign items over the form: the person a tap gives items to. Ana is you on device a. */
+/** In Assign items: only this person gets the items tapped next. Ana is you on device a. */
 export async function chooseItemsFor(page: Page, name: string): Promise<void> {
-  await page
-    .getByRole('group', { name: 'Choosing items for' })
-    .getByRole('button', { name: name === 'Ana' ? 'You' : name, exact: true })
-    .click();
+  const text = name === 'Ana' ? 'You' : name;
+  const chips = page.getByRole('group', { name: 'Choosing items for' });
+  const chip = chips.getByRole('button', { name: text, exact: true });
+  // On before the others go off: with no one chosen the group has another name.
+  if ((await chip.getAttribute('aria-pressed')) === 'false') await chip.click();
+  const chosen = await chips.getByRole('button', { pressed: true }).allInnerTexts();
+  for (const other of chosen.map((t) => t.split('\n').at(-1) ?? '').filter((t) => t !== text)) {
+    await chips.getByRole('button', { name: other, exact: true }).click();
+  }
+  await expect(chips.getByRole('button', { pressed: true })).toHaveCount(1);
 }
 
 /**

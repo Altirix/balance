@@ -13,6 +13,7 @@ import {
   countOf,
   type ExtraKey,
   type ExtraKind,
+  hadBy,
   type ItemLineDraft,
   itemLineProblems,
   itemsAtLimit,
@@ -26,6 +27,7 @@ import {
   patchedLine,
   pickedExtra,
   pricesSum,
+  receiptNote,
   rowMark,
   rowToggles,
   type SplitEvaluation,
@@ -86,23 +88,26 @@ export interface SavedReceipt {
   backTo: string;
   /** Over the people: what is wrong, or changed elsewhere. */
   notices: ReactNode;
-  /** Under the charges, for the chosen person. */
-  more: (chosen: MemberOption) => ReactNode;
+  /** Under the charges, for the chosen people. */
+  more: (chosen: readonly MemberOption[]) => ReactNode;
   footer: ReactNode;
 }
 
 /**
- * Assign items, over the expense form (board ScanManual) and of a saved receipt (Scan): choose a person, tap items to give them
- * to that person, and type new items in with "+ Add item". The line above Done says what the
- * chosen person has and what is left to add to reach the amount.
+ * Assign items, over the expense form (board ScanManual) and of a saved receipt (Scan): tap people to
+ * choose them or not, tap items to give them to everyone chosen, and type new items in with
+ * "+ Add item". The line above Done says what the chosen people have and what is left to add to
+ * reach the amount.
  */
 export function ItemsView(props: ItemsViewProps) {
   const { items, members, evaluation, total, currency, saved } = props;
   const c = t.sheets.items;
-  const [pickedId, setChosenId] = useState(props.meId);
-  // Someone who left the list hands the choice to the first of it.
-  const chosen = members.find((m) => m.id === pickedId) ?? members[0];
-  const chosenId = chosen?.id ?? '';
+  const [pickedIds, setPickedIds] = useState<readonly string[]>([props.meId]);
+  // Someone who left the list is no longer chosen.
+  const chosen = members.filter((m) => pickedIds.includes(m.id));
+  const chosenIds = chosen.map((m) => m.id);
+  const choose = (id: string) =>
+    setPickedIds(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
   const frame = useFormDeskState();
   const inline = props.inline === true ? frame : null;
   const row = useOpenRow(items, currency, props.onChange, inline);
@@ -118,9 +123,9 @@ export function ItemsView(props: ItemsViewProps) {
     setOpen(null);
     props.onDone?.();
   };
-  const { mine, receiptSum } = useSums(items, evaluation, chosenId, currency);
+  const { mine, receiptSum } = useSums(items, evaluation, chosenIds, currency);
   const gap = itemsGap(total, receiptSum);
-  const people = <People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />;
+  const people = <People {...props} members={members} chosenIds={chosenIds} onChoose={choose} />;
   const lists = (
     <>
       <Card
@@ -132,17 +137,17 @@ export function ItemsView(props: ItemsViewProps) {
           <ItemRows
             items={items}
             evaluation={evaluation}
-            chosenId={chosenId}
+            chosenIds={chosenIds}
             currency={currency}
             tones={props.tones}
             openId={openLine?.id ?? null}
             desk={desk.desk}
             onEdit={(id) => setOpen({ line: id })}
             onToggle={(id) => {
-              setOpen(null, toggledItem(tidy(items), id, chosenId, members));
+              setOpen(null, toggledItem(tidy(items), id, chosenIds, members));
             }}
             onToggleMember={(id, memberId) =>
-              props.onChange(toggledItem(tidy(items), id, memberId, members), row.open)
+              props.onChange(toggledItem(tidy(items), id, [memberId], members), row.open)
             }
             members={members}
           />
@@ -201,10 +206,10 @@ export function ItemsView(props: ItemsViewProps) {
         head={people}
       >
         {lists}
-        {chosen === undefined ? null : saved?.more(chosen)}
+        {saved?.more(chosen)}
         {saved?.footer ?? (
           <ItemsFooter
-            whose={chosenId === props.meId ? c.yours : c.theirs(chosen?.name ?? '')}
+            whose={whoseItems(chosen, props.meId)}
             mine={mine}
             gap={gap}
             currency={currency}
@@ -215,6 +220,14 @@ export function ItemsView(props: ItemsViewProps) {
       {openItem}
     </section>
   );
+}
+
+function whoseItems(chosen: readonly MemberOption[], meId: string): string {
+  const c = t.sheets.items;
+  const [first] = chosen;
+  if (first === undefined) return c.noOnes;
+  if (chosen.length > 1) return c.several(chosen.length);
+  return first.id === meId ? c.yours : c.theirs(first.name);
 }
 
 function ItemsHeader(props: {
@@ -234,7 +247,7 @@ function ItemsHeader(props: {
   );
 }
 
-/** The line above Done: what the chosen person has, and what is left to add or over. */
+/** The line above Done: what the chosen people have, and what is left to add or over. */
 function ItemsFooter(props: {
   whose: string;
   mine: number;
@@ -436,11 +449,11 @@ function useOpenRow(
   };
 }
 
-/** The chosen person's share, and the receipt total so far. */
+/** The chosen people's shares together, and the receipt total so far. */
 function useSums(
   items: ItemsDraft,
   evaluation: SplitEvaluation,
-  chosenId: string,
+  chosenIds: readonly string[],
   currency: string,
 ) {
   const itemsSum = pricesSum(items, currency);
@@ -448,16 +461,18 @@ function useSums(
   const lastPreview = useRef(evaluation.preview);
   if (evaluation.preview !== null) lastPreview.current = evaluation.preview;
   const preview = evaluation.preview ?? lastPreview.current;
-  const mine = preview?.members.find((m) => m.member_id === chosenId)?.total ?? 0;
+  const mine = (preview?.members ?? [])
+    .filter((m) => chosenIds.includes(m.member_id))
+    .reduce((sum, m) => sum + m.total, 0);
   // While an item is still being typed the receipt has no total yet: the prices so far count.
   return { mine, receiptSum: evaluation.receiptTotal ?? itemsSum };
 }
 
-/** The items: a tap gives one to the chosen person; Edit opens its sheet. */
+/** The items: a tap gives one to the chosen people; Edit opens its sheet. */
 function ItemRows(props: {
   items: ItemsDraft;
   evaluation: SplitEvaluation;
-  chosenId: string;
+  chosenIds: readonly string[];
   currency: string;
   tones: ReadonlyMap<string, number>;
   /** On a wide window: the item open beside the list, and the one under the pointer. */
@@ -480,8 +495,13 @@ function ItemRows(props: {
       key={line.id}
       line={line}
       price={linePrice(line, currency)}
+      note={receiptNote(
+        { ...line, rate: props.items.taxGroups?.find((g) => g.code === line.taxCode)?.rate },
+        currency,
+      )}
       errors={props.evaluation.itemErrors.lines[line.id]}
-      on={line.assignees.includes(props.chosenId)}
+      on={hadBy(line, props.chosenIds)}
+      disabled={props.chosenIds.length === 0}
       currency={currency}
       personOf={personOf}
       mark={desk === undefined ? null : rowMark(line.id, props.openId, desk.hoverId)}
@@ -531,19 +551,19 @@ function ItemsSum(props: { sum: number; gap: ItemsGap; total: number | null; cur
   );
 }
 
-/** The chosen person's chip sits in the middle of the row, if it can. */
+/** The chip of someone just chosen sits in the middle of the row, if it can. */
 function intoView(chip: HTMLElement | null) {
   const row = chip?.parentElement;
   if (chip == null || row == null) return;
   row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-/** "Choosing items for" and a chip per person; the chosen one is dark (board ScanManual). */
+/** "Choosing items for" and a chip per person that a tap turns on (dark) or off (board ScanManual). */
 function People(props: {
   members: readonly MemberOption[];
   tones: ReadonlyMap<string, number>;
   meId: string;
-  chosenId: string;
+  chosenIds: readonly string[];
   onChoose: (id: string) => void;
   saved?: SavedReceipt;
 }) {
@@ -551,7 +571,9 @@ function People(props: {
   return (
     <>
       <div className="text-meta items-view__choosing">
-        <span id="items-view-choosing">{c.choosing}</span>
+        <span id="items-view-choosing">
+          {props.chosenIds.length === 0 ? c.chooseWho : c.choosing}
+        </span>
         {props.saved === undefined ? null : (
           <span className="items-view__receipt">{props.saved.title}</span>
         )}
@@ -563,8 +585,8 @@ function People(props: {
             name={m.name}
             tone={props.tones.get(m.id) ?? 0}
             text={m.id === props.meId ? c.you : m.name}
-            aria-pressed={m.id === props.chosenId}
-            ref={m.id === props.chosenId ? intoView : undefined}
+            aria-pressed={props.chosenIds.includes(m.id)}
+            ref={props.chosenIds.includes(m.id) ? intoView : undefined}
             onClick={() => props.onChoose(m.id)}
           />
         ))}
@@ -589,14 +611,19 @@ function GapText({ gap, currency }: { gap: ItemsGap; currency: string }) {
 type LineErrors = SplitEvaluation['itemErrors']['lines'][string];
 
 /**
- * An item: a tap on the row gives it to the chosen person or takes it back; a tap on its name or
+ * An item: a tap on the row gives it to the chosen people or takes it back; a tap on its name or
  * price opens its sheet (board ScanItemsSheet).
  */
 function ItemLine(props: {
   line: ItemLineDraft;
   price: number | null;
+  /** The line's tax code and coupon, from the receipt; empty without them. */
+  note: string;
   errors: LineErrors | undefined;
-  on: boolean;
+  /** `mixed`: some of the chosen people have it, and a tap gives it to the rest. */
+  on: boolean | 'mixed';
+  /** No one is chosen. */
+  disabled: boolean;
   currency: string;
   personOf: (id: string) => Person;
   mark: 'open' | 'hover' | null;
@@ -612,6 +639,10 @@ function ItemLine(props: {
   const { nameError, priceError } = lineErrors(line, props.errors, props.currency);
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
+  const noteId = `items-view-note-${line.id}`;
+  const described = [props.note === '' ? '' : noteId, error === null ? '' : errorId]
+    .join(' ')
+    .trim();
   return (
     <li aria-current={props.mark === 'open' ? 'true' : undefined}>
       <div
@@ -623,16 +654,22 @@ function ItemLine(props: {
           type="button"
           className="items-view__line"
           aria-pressed={props.on}
+          disabled={props.disabled}
           aria-label={c.toggle(isolateRtl(line.name), price, who)}
-          aria-describedby={error === null ? undefined : errorId}
+          aria-describedby={described === '' ? undefined : described}
           onClick={props.onToggle}
         />
-        <Tick on={props.on} />
+        <Tick on={props.on === true} />
         <span className="items-view__name" aria-hidden="true">
           {line.name}
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
+          {props.note === '' ? null : (
+            <span id={noteId} className="field__hint items-view__note">
+              {props.note}
+            </span>
+          )}
         </span>
         {props.people === undefined ? (
           <span className="items-view__avatars" aria-hidden="true">
@@ -667,7 +704,7 @@ function ItemLine(props: {
             ? line.price
             : `${props.price < 0 ? '−' : ''}${amountToInputText(props.price, props.currency)}`}
         </span>
-        {/* The row ticks the item for the chosen person; only Edit opens it. */}
+        {/* The row ticks the item for the chosen people; only Edit opens it. */}
         <button
           type="button"
           className="chip items-view__edit"

@@ -291,8 +291,8 @@ The demo group keeps no photos, and says so in place of the switch.
 After a scan, or after you enter the items by hand, you say who had each item. On Add expense, the **Items** tab of the split card shows who had what so far.
 
 1. Tap **"Open items"**. The "Assign items" screen opens over the form.
-2. Under **"Choosing items for"**, pick a name. **"You"** is you.
-3. Tap each item that person had. Tap again to take them off.
+2. Under **"Choosing items for"**, tap a name to choose it, and tap it again to leave it out. **"You"** is you, and is chosen at the start. Choose two or more people for items they shared.
+3. Tap each item those people had. Tap again to take them off.
 4. To change who had one item, or how many each had, tap its name. Its sheet has **"Who had it"**, with a count for each person.
 5. To give everything left to everyone, tap **"Split the rest"**.
 6. Tap **"Done"**, then **"Save expense"**.
