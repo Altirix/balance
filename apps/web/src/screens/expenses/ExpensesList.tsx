@@ -139,7 +139,13 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
               isPayment(row) ? (
                 <PaymentListRow row={row} today={today} open={row.id === openId} />
               ) : (
-                <ExpenseListRow row={row} today={today} find={find} open={row.id === openId} />
+                <ExpenseListRow
+                  row={row}
+                  today={today}
+                  // Only a row with receipt lines needs the words; the rest are not drawn again.
+                  find={row.items === null ? '' : find}
+                  open={row.id === openId}
+                />
               )
             }
             openKey={openId}
