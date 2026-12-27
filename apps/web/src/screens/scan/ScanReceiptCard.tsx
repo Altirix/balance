@@ -24,7 +24,7 @@ export function ScanReceiptCard({
   /** Null in the demo group, which keeps no pictures. */
   pictures: ReviewPictures | null;
   thumbs: ReturnType<typeof usePhotoThumbs>;
-  openViewer: (at: number) => void;
+  openViewer: () => void;
   compare: { toward: 'device' | 'server'; onStart: () => void } | undefined;
 }) {
   const s = t.scan.scanned;
@@ -59,7 +59,7 @@ export function ScanReceiptCard({
             aside={<PhotoThumbs thumbs={thumbsOf} />}
           />
         ) : photos === 0 ? null : (
-          <OpenRow label={s.photos} sub={s.photosSub(photos)} onClick={() => openViewer(0)} />
+          <OpenRow label={s.photos} sub={s.photosSub(photos)} onClick={openViewer} />
         )}
         {compare === undefined ? null : (
           <OpenRow

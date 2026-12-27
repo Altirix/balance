@@ -12,14 +12,27 @@ ReceiptPane.preload().catch(() => undefined);
 
 type PaneProps = ComponentProps<typeof ReceiptPane>;
 
+/** The search over the items: what is typed, which of the found it is at, and that item. */
+export interface ItemSearchState {
+  typed: string;
+  at: number;
+  foundId: string | null;
+}
+
+const NO_SEARCH: ItemSearchState = { typed: '', at: 0, foundId: null };
+
 /**
  * What a wide window adds to the scan's lists (boards ScanItemsDesk, ScanItemsDeskItem). On a
- * phone (or with `on` false) `desk` and `places` are undefined.
+ * phone (or with `on` false) `desk` and `places` are undefined. `search` is what the search over the items starts with.
  */
-export function useDesk(openId: string | null, on = true) {
+export function useDesk(openId: string | null, on = true, search = NO_SEARCH) {
   const wide = useWide() && on;
   const [panel, setPanel] = useState<HTMLElement | null>(null);
-  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [pointedId, setHoverId] = useState<string | null>(null);
+  const [searched, setSearched] = useState(search);
+  const { foundId } = searched;
+  // The item a search found is marked like one under the pointer, until an item opens.
+  const hoverId = pointedId ?? (openId === null ? foundId : null);
   const [place, setPlace] = useState({ id: openId, at: 0 });
   // Another item opens on its first place.
   const placeAt = place.id === openId ? place.at : 0;
@@ -28,6 +41,8 @@ export function useDesk(openId: string | null, on = true) {
     setPanel,
     hoverId,
     setHoverId,
+    foundId,
+    search: { ...searched, onSearch: setSearched },
     placeAt,
     desk: wide ? { panel, hoverId, onHover: setHoverId } : undefined,
     places: wide ? { at: placeAt, onAt: (at: number) => setPlace({ id: openId, at }) } : undefined,

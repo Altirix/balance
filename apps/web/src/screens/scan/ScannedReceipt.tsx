@@ -3,6 +3,7 @@ import type { LineFlag } from '../../features/scan/flags';
 import { LineFlags } from './FlagPills';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
+import { snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../../features/expenses/split';
 import { scanPeople } from '../../features/scan/people';
 import { t } from '../../i18n';
+import { ItemSearch, type SearchProps } from '../expenses/ItemSearch';
 import { ItemSheet, saveOf } from '../expenses/ItemSheet';
 import {
   AddExtra,
@@ -49,12 +51,14 @@ interface ScannedReceiptProps {
   onOpen: (id: string | null) => void;
   onClear: () => void;
   onUse: () => void;
-  /** Wide windows: the column the open item shows in, and the item under the pointer. */
+  /** Wide windows: the column the open item shows in, and what tells of the pointer. */
   desk?: {
     panel: HTMLElement | null;
-    hoverId: string | null;
     onHover: (id: string | null) => void;
   };
+  /** The item under the pointer, else the one the search found. */
+  hoverId: string | null;
+  search: SearchProps['search'];
 }
 
 /** "Items £x · receipt total £y" over "Use these items". */
@@ -116,6 +120,7 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         onBack={back}
         action={<span className="text-meta items-view__count">{s.count(items.lines.length)}</span>}
       />
+      <ItemSearch lines={items.lines} currency={currency} search={props.search} />
       <Card
         id="scanned-items"
         title={s.items}
@@ -124,12 +129,9 @@ export function ScannedReceipt(props: ScannedReceiptProps) {
         <ul aria-labelledby="scanned-items" className="split-card__rows">
           {props.ghostsAfter(null)}
           <ItemRows
+            {...props}
             lines={items.lines}
-            currency={currency}
             openId={props.desk === undefined ? null : openId}
-            desk={props.desk}
-            flagsOf={props.flagsOf}
-            ghostsAfter={props.ghostsAfter}
             onOpen={(line, row) => {
               rowRef.current = row;
               setOpenId(line);
@@ -244,7 +246,7 @@ function useNewItem(
 
 function rowClass(id: string, openId: string | null, hoverId: string | null): string {
   if (id === openId) return 'split-line scanned__row scanned__row--open';
-  return id === hoverId ? 'split-line scanned__row scanned__row--hover' : 'split-line scanned__row';
+  return id === hoverId ? 'split-line scanned__row row-found' : 'split-line scanned__row';
 }
 
 /** A new fee is added first. */
@@ -271,17 +273,19 @@ function ItemRows(props: {
   lines: readonly ItemLineDraft[];
   currency: string;
   openId: string | null;
-  desk: ScannedReceiptProps['desk'];
+  desk?: ScannedReceiptProps['desk'];
+  hoverId: string | null;
+  search: SearchProps['search'];
   flagsOf: (line: ItemLineDraft) => readonly LineFlag[];
   ghostsAfter: (afterId: string | null) => ReactNode;
   onOpen: (id: string, row: HTMLElement) => void;
 }) {
   return props.lines.map((line) => (
     <Fragment key={line.id}>
-      <li>
+      <li ref={line.id === props.search.foundId ? snapToTop : undefined}>
         <button
           type="button"
-          className={rowClass(line.id, props.openId, props.desk?.hoverId ?? null)}
+          className={rowClass(line.id, props.openId, props.hoverId)}
           aria-current={props.desk !== undefined && line.id === props.openId ? 'true' : undefined}
           onClick={(e) => props.onOpen(line.id, e.currentTarget)}
           onPointerEnter={() => props.desk?.onHover(line.id)}

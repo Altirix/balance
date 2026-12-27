@@ -46,6 +46,13 @@ export function zoomView(
   return clampView({ x, y, w, h }, content);
 }
 
+/** Two zoom steps closer, at the start of a line (`box`), where its name is. */
+export function viewAt(content: { width: number; height: number }, box: ViewBox): ViewBox {
+  const w = content.width / ZOOM_STEP ** 2;
+  const h = content.height / ZOOM_STEP ** 2;
+  return clampView({ x: box.x - w / 20, y: box.y + (box.h - h) / 2, w, h }, content);
+}
+
 export function panView(
   view: ViewBox,
   content: { width: number; height: number },

@@ -28,6 +28,7 @@ import {
 } from '../src/features/receipt-pictures/peek';
 import {
   clampView,
+  viewAt,
   fitView,
   joinedLayout,
   panView,
@@ -631,5 +632,22 @@ describe('the expense form keeping the photos of a scan', () => {
     });
     await kept.store({ groupId: g.groupId, memberId: g.ana, expenseId: 'e3' }, getDb());
     expect(await getDb().attachments.count()).toBe(1);
+  });
+});
+
+describe('viewAt', () => {
+  const content = { width: 1000, height: 3000 };
+
+  it('is closer, with the line at mid height from its first letter', () => {
+    const line = { x: 60, y: 1500, w: 880, h: 40 };
+    const view = viewAt(content, line);
+    expect(view.w).toBeLessThan(content.width);
+    expect(view.x).toBeLessThanOrEqual(line.x);
+    expect(view.y + view.h / 2).toBeCloseTo(line.y + line.h / 2);
+  });
+
+  it('stays on the picture for its last line', () => {
+    const view = viewAt(content, { x: 60, y: 2960, w: 880, h: 40 });
+    expect(view.y + view.h).toBeCloseTo(content.height);
   });
 });

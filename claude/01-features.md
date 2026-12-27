@@ -453,6 +453,7 @@ flowchart LR
 | F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
 | F14-A15 | Each receipt can say how each charge is split: by item value (the default), equally between everyone with an item, or one person pays it all. A receipt can have several named fees, each with its own split. The choice is the "Split it" row of the charge's sheet, on Scanned receipt and in Assign items. It is kept when the expense is edited. |
 | F14-A17 | An item's name can be copied from its sheet with one tap, and selected as text on the saved expense, to look the item up. |
+| F14-A16 | A receipt with more than 12 items has a search, on Scanned receipt and in Assign items. It goes to the item in the list and on the receipt picture, and leaves the list whole. It matches shorthand (CHKN BRST for chicken breast), and a misread name when nothing else matches. The expense search matches receipt lines the same way, except words in quotes, and the expense opens at the line. |
 
 ### F15 Category and spending summaries
 

@@ -7,3 +7,5 @@ export * from './outlier';
 export * from './repeats';
 export * from './tax';
 export * from './names';
+export { keepsPrinted, printedKey, readableName, type KnownNames } from './readable';
+export * from './find';

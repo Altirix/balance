@@ -71,6 +71,11 @@
   grid-column: 1;
 }
 
+/* Scanned receipt's search is over its first card. */
+.scan-desk:has(> .scan-desk__list > .scanned > .search-bar) {
+  --scan-desk-card-top: calc(var(--size-touch) + 2 * var(--space-2) + 24px);
+}
+
 /* The list: its cards, clear of the footer bar at the foot. A long name must not widen the column. */
 
 .scan-desk__list {
@@ -187,22 +192,13 @@
   background: var(--color-bg);
 }
 
-/* The open item's row in the list, and the row under the pointer: tinted across the card (the
-   shadows carry the tint over the card's padding without moving the row). */
+/* The open item's row in the list: tinted across the card, as a found row is (split-card.css). */
 .scan-desk .scanned__row--open,
 .scan-desk .items-view__item--open {
   background: var(--color-accent-tint);
   box-shadow:
     calc(-1 * var(--space-4)) 0 0 var(--color-accent-tint),
     var(--space-4) 0 0 var(--color-accent-tint);
-}
-
-.scan-desk .scanned__row--hover,
-.scan-desk .items-view__item--hover {
-  background: var(--color-sunken);
-  box-shadow:
-    calc(-1 * var(--space-4)) 0 0 var(--color-sunken),
-    var(--space-4) 0 0 var(--color-sunken);
 }
 
 /* A scan's New expense gives out the items in its Items tab: the people over the items. */
