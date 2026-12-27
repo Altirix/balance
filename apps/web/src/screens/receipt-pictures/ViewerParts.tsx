@@ -145,18 +145,29 @@ function LineRect({
   line,
   box,
   first,
+  found,
   onLine,
 }: {
   line: ViewerLine;
   box: Rect;
   first: boolean;
+  found: boolean;
   onLine: ((key: string) => void) | undefined;
 }) {
   const button =
     onLine === undefined || !first
       ? {}
       : svgButton(v.lineButton(line.name || t.common.unnamedLine), () => onLine(line.key));
-  return <ReadLine box={box} data-testid="receipt-viewer-line" data-line={line.key} {...button} />;
+  const state = found ? 'hover' : null;
+  return (
+    <ReadLine
+      box={box}
+      state={state}
+      data-testid="receipt-viewer-line"
+      data-line={line.key}
+      {...button}
+    />
+  );
 }
 
 interface ViewerPictureProps {
@@ -169,6 +180,7 @@ interface ViewerPictureProps {
   ready: ViewerProcessed | null;
   joined: readonly JoinedStripView[];
   lineRects: readonly LineRects[];
+  foundKey: string | null;
   onLine: ((key: string) => void) | undefined;
 }
 
@@ -182,6 +194,7 @@ export function ViewerPicture({
   ready,
   joined,
   lineRects,
+  foundKey,
   onLine,
 }: ViewerPictureProps) {
   // The lens follows the mouse (or a held finger); over a read line it shows the whole line.
@@ -200,9 +213,15 @@ export function ViewerPicture({
           ) : null}
           {lineRects.map(({ line, rect, coupon }) => (
             <Fragment key={line.key}>
-              <LineRect line={line} box={rect} first onLine={onLine} />
+              <LineRect
+                line={line}
+                box={rect}
+                first
+                found={line.key === foundKey}
+                onLine={onLine}
+              />
               {coupon === null ? null : (
-                <LineRect line={line} box={coupon} first={false} onLine={onLine} />
+                <LineRect line={line} box={coupon} first={false} found={false} onLine={onLine} />
               )}
             </Fragment>
           ))}

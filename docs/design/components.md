@@ -1109,7 +1109,7 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 
 ### `SearchBar`
 
-[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 1 files: screens/search.
+[components/SearchBar.tsx](../../apps/web/src/components/SearchBar.tsx). 2 files: screens/expenses, screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1118,6 +1118,7 @@ Canvas board: **PartSearch** (page "Shared parts"). Classes: `.search-bar`.
 | `value` | `string` |  |
 | `onChange` | `(value: string) => void` |  |
 | `onFocus?` | `() => void` |  |
+| `onEnter?` | `() => void` | Enter in the field; without it, nothing. |
 | `inputRef?` | `Ref<HTMLInputElement>` |  |
 | `id?` | `string` |  |
 | `describedBy?` | `string` |  |

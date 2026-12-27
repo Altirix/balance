@@ -1,7 +1,7 @@
+import { foldText } from '@balance/core';
 import { dateInZone } from '../../group/events';
 import {
   asksFor,
-  foldText,
   parseSearch,
   queryContextOf,
   queryMatcher,
@@ -37,7 +37,7 @@ function docOf(entry: ActivityEntry, timeZone: string): QueryDoc {
     categoryId: '',
     people: { paid: none, with: none, involved: author, owes: none, owed: none, by: author },
     flags: new Set(flags),
-    items: '',
+    items: [],
     currency: '',
   };
 }

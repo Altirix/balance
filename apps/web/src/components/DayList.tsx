@@ -1,13 +1,7 @@
 import '../styles/day-list.css';
 import type { ReactNode, Ref } from 'react';
 import { DayGap } from './DayGap';
-
-/** Scrolls the open row's item into view when it comes to be the open one. */
-function bringIntoView(item: HTMLElement | null) {
-  if (item === null) return;
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  item.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-}
+import { bringIntoView } from './into-view';
 
 /** One day of a list: its rows, newest first, and whether days with no rows lie above it. */
 export interface DayListDay<R> {

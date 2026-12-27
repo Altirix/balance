@@ -49,6 +49,7 @@ export function ScannedView({
   const receiptTotal = evaluateExpense(form.draft, { currency, groupMemberIds }).split.receiptTotal;
   const flags = scanFlags(form, review, appliedOf(snapshot.compare), receiptTotal);
   const lines = viewerLinesOf(items.lines, form.lineKeys, review);
+  const foundLine = lines.find((line) => line.key === desk.foundId);
   const slots = lineSlots({
     form,
     review,
@@ -79,7 +80,12 @@ export function ScannedView({
         pane={
           viewer === null || viewer.kind === 'server'
             ? null
-            : { ...viewer, lines, onLine: setOpenId, onOpen: () => setViewerAt(0) }
+            : {
+                ...viewer,
+                lines,
+                onLine: setOpenId,
+                onOpen: () => setViewerAt(foundLine?.page ?? 0),
+              }
         }
       >
         <ScannedReceipt
@@ -93,7 +99,7 @@ export function ScannedView({
               review={review}
               pictures={demo ? null : pictures}
               thumbs={thumbs}
-              openViewer={setViewerAt}
+              openViewer={() => setViewerAt(foundLine?.page ?? 0)}
               compare={offered && inMemory ? { toward, onStart: session.startCompare } : undefined}
             />
           }
@@ -120,6 +126,8 @@ export function ScannedView({
           onClear={() => setClearing(true)}
           onUse={() => applyTheseItems(session, receiptTotal, currency)}
           desk={desk.desk}
+          hoverId={desk.hoverId}
+          search={desk.search}
         />
       </DeskFrame>
       <ScannedSheets
@@ -127,6 +135,7 @@ export function ScannedView({
         viewerAt={viewerAt}
         setViewerAt={setViewerAt}
         lines={lines}
+        foundKey={desk.foundId}
         clearing={clearing ? { count: items.lines.length, total: receiptTotal, currency } : null}
         setClearing={setClearing}
         setOpenId={setOpenId}

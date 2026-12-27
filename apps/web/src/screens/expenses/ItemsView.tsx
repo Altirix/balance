@@ -1,10 +1,11 @@
-import { itemNumbers, type AmountError, parseAmountText } from '@balance/core';
+import { itemNumbers, itemWithWords, type AmountError, parseAmountText } from '@balance/core';
 import { AddRow, Card } from '../../components/Card';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
+import { snapToMiddle, snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
 import { Tick } from '../../components/Tick';
@@ -40,9 +41,10 @@ import { loadLazyCopy, t } from '../../i18n';
 import { isolateRtl } from '../../i18n/rtl';
 import { AddExtra, ExtraRows } from './ItemsExtras';
 import type { StoredSource } from '../receipt-pictures/StoredPictures';
-import { DeskFrame, useDesk } from '../scan/ScanDesk';
+import { DeskFrame, type ItemSearchState, useDesk } from '../scan/ScanDesk';
 import { useFormDeskState } from '../scan/ScanFormDesk';
 import type { ScanDesk } from './scan-step';
+import { ItemSearch } from './ItemSearch';
 import { ItemSheet, saveOf } from './ItemSheet';
 import { WhoHadIt } from './WhoHadIt';
 import { amountMessage, itemNameMessage } from '../../components/form/messages';
@@ -77,6 +79,8 @@ interface ItemsViewProps {
    * items and charges only; the form's frame holds what is open and the open item's column.
    */
   inline?: boolean;
+  /** The words that found this receipt in Expenses: it opens at their item. */
+  find?: string;
   /** What the screen of a saved receipt has of its own. */
   saved?: SavedReceipt;
 }
@@ -116,7 +120,8 @@ export function ItemsView(props: ItemsViewProps) {
     editing === null
       ? undefined
       : (editing.draft ?? items.lines.find((l) => l.id === editing.line));
-  const ownDesk = useDesk(openLine?.id ?? null, props.desk !== undefined);
+  const openId = openLine?.id ?? null;
+  const ownDesk = useDesk(openId, props.desk !== undefined, startOf(items, props.find));
   const desk = inline === null ? ownDesk : inline.desk;
   const pane = props.desk?.pane(items.lines) ?? null;
   const done = () => {
@@ -125,7 +130,7 @@ export function ItemsView(props: ItemsViewProps) {
   };
   const { mine, receiptSum } = useSums(items, evaluation, chosenIds, currency);
   const gap = itemsGap(total, receiptSum);
-  const people = <People {...props} members={members} chosenIds={chosenIds} onChoose={choose} />;
+  const people = <People {...props} chosenIds={chosenIds} onChoose={choose} search={desk.search} />;
   const lists = (
     <>
       <Card
@@ -140,8 +145,8 @@ export function ItemsView(props: ItemsViewProps) {
             chosenIds={chosenIds}
             currency={currency}
             tones={props.tones}
-            openId={openLine?.id ?? null}
-            desk={desk.desk}
+            openId={openId}
+            desk={desk}
             onEdit={(id) => setOpen({ line: id })}
             onToggle={(id) => {
               setOpen(null, toggledItem(tidy(items), id, chosenIds, members));
@@ -201,7 +206,7 @@ export function ItemsView(props: ItemsViewProps) {
       {saved?.notices}
       <DeskFrame
         desk={desk}
-        openId={openLine?.id ?? null}
+        openId={openId}
         pane={pane === null ? null : { ...pane, onLine: (id: string) => setOpen({ line: id }) }}
         head={people}
       >
@@ -220,6 +225,12 @@ export function ItemsView(props: ItemsViewProps) {
       {openItem}
     </section>
   );
+}
+
+/** The search as it opens: at the item that `find` found this receipt by. */
+function startOf(items: ItemsDraft, find = ''): ItemSearchState {
+  const names = items.lines.map((line) => line.name);
+  return { typed: find, at: 0, foundId: items.lines[itemWithWords(names, find)]?.id ?? null };
 }
 
 function whoseItems(chosen: readonly MemberOption[], meId: string): string {
@@ -475,9 +486,8 @@ function ItemRows(props: {
   chosenIds: readonly string[];
   currency: string;
   tones: ReadonlyMap<string, number>;
-  /** On a wide window: the item open beside the list, and the one under the pointer. */
   openId: string | null;
-  desk: { hoverId: string | null; onHover: (id: string | null) => void } | undefined;
+  desk: ReturnType<typeof useDesk>;
   onEdit: (id: string) => void;
   onToggle: (id: string) => void;
   members: readonly MemberOption[];
@@ -489,7 +499,10 @@ function ItemRows(props: {
     tone: props.tones.get(id) ?? 0,
   });
   // On a wide window with few members: every member's toggle on each row.
-  const toggles = rowToggles(desk !== undefined, members);
+  const toggles = rowToggles(desk.wide, members);
+  // The people can take several lines there, so a found row goes clear of them. A phone's keyboard
+  // covers the middle.
+  const snap = desk.wide ? snapToMiddle : snapToTop;
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -504,8 +517,9 @@ function ItemRows(props: {
       disabled={props.chosenIds.length === 0}
       currency={currency}
       personOf={personOf}
-      mark={desk === undefined ? null : rowMark(line.id, props.openId, desk.hoverId)}
-      onHover={desk === undefined ? undefined : (on) => desk.onHover(on ? line.id : null)}
+      mark={rowMark(line.id, desk.wide ? props.openId : null, desk.hoverId)}
+      foundRef={line.id === desk.foundId ? snap : undefined}
+      onHover={desk.wide ? (on) => desk.setHoverId(on ? line.id : null) : undefined}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
       people={
@@ -558,7 +572,10 @@ function intoView(chip: HTMLElement | null) {
   row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-/** "Choosing items for" and a chip per person that a tap turns on (dark) or off (board ScanManual). */
+/**
+ * "Choosing items for" and a chip per person that a tap turns on (dark) or off (board ScanManual).
+ * The chips and the search under them stay on top while the items scroll.
+ */
 function People(props: {
   members: readonly MemberOption[];
   tones: ReadonlyMap<string, number>;
@@ -566,6 +583,9 @@ function People(props: {
   chosenIds: readonly string[];
   onChoose: (id: string) => void;
   saved?: SavedReceipt;
+  items: ItemsDraft;
+  currency: string;
+  search: ReturnType<typeof useDesk>['search'];
 }) {
   const c = t.sheets.items;
   return (
@@ -578,18 +598,21 @@ function People(props: {
           <span className="items-view__receipt">{props.saved.title}</span>
         )}
       </div>
-      <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
-        {props.members.map((m) => (
-          <MemberChip
-            key={m.id}
-            name={m.name}
-            tone={props.tones.get(m.id) ?? 0}
-            text={m.id === props.meId ? c.you : m.name}
-            aria-pressed={props.chosenIds.includes(m.id)}
-            ref={props.chosenIds.includes(m.id) ? intoView : undefined}
-            onClick={() => props.onChoose(m.id)}
-          />
-        ))}
+      <div className="items-view__stuck">
+        <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
+          {props.members.map((m) => (
+            <MemberChip
+              key={m.id}
+              name={m.name}
+              tone={props.tones.get(m.id) ?? 0}
+              text={m.id === props.meId ? c.you : m.name}
+              aria-pressed={props.chosenIds.includes(m.id)}
+              ref={props.chosenIds.includes(m.id) ? intoView : undefined}
+              onClick={() => props.onChoose(m.id)}
+            />
+          ))}
+        </div>
+        <ItemSearch lines={props.items.lines} currency={props.currency} search={props.search} />
       </div>
     </>
   );
@@ -627,6 +650,8 @@ function ItemLine(props: {
   currency: string;
   personOf: (id: string) => Person;
   mark: 'open' | 'hover' | null;
+  /** Brings the item a search found into view. */
+  foundRef: ((row: Element | null) => void) | undefined;
   onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
   onEdit: () => void;
@@ -644,9 +669,9 @@ function ItemLine(props: {
     .join(' ')
     .trim();
   return (
-    <li aria-current={props.mark === 'open' ? 'true' : undefined}>
+    <li ref={props.foundRef} aria-current={props.mark === 'open' ? 'true' : undefined}>
       <div
-        className={`items-view__item${props.mark === null ? '' : ` items-view__item--${props.mark}`}`}
+        className={`items-view__item${props.mark === null ? '' : props.mark === 'open' ? ' items-view__item--open' : ' row-found'}`}
         onPointerEnter={() => props.onHover?.(true)}
         onPointerLeave={() => props.onHover?.(false)}
       >

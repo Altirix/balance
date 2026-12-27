@@ -5,6 +5,7 @@ import { useObjectUrl } from '../../components/useObjectUrl';
 import { t } from '../../i18n';
 import {
   joinedOf,
+  viewAt,
   type ViewerLine,
   type ViewerPhoto,
 } from '../../features/receipt-pictures/viewer';
@@ -38,6 +39,8 @@ interface Props {
   /** Null: the strips are stacked in list order. */
   placements: readonly StripPlacement[] | null;
   lines: readonly ViewerLine[];
+  /** The line of the item a search found: marked, and the picture opens close to it. */
+  foundKey?: string | null;
   /** `server`: the processed view is the photo as it will be sent; no joined view. */
   kind: 'device' | 'server' | 'stored';
   initialMode?: ViewerMode;
@@ -84,6 +87,7 @@ export function ReceiptViewer(props: Props) {
   const sent = kind === 'server';
   // None on the server path: the server reads the photo itself.
   const lineRects = sent ? [] : lineRectsOf(mode, lines, index, ready, joined.strips);
+  const foundRect = lineRects.find(({ line }) => line.key === props.foundKey)?.rect;
   const altText = altTextOf(mode, index + 1, sent);
   const status = statusOf(mode, content, processed, current.original !== null, originalSize);
 
@@ -117,7 +121,11 @@ export function ReceiptViewer(props: Props) {
       {status !== null || content === null ? (
         <p role="status">{status ?? v.loading}</p>
       ) : (
-        <ZoomBody content={content} viewKey={`${mode}:${index}:${content.width}x${content.height}`}>
+        <ZoomBody
+          content={content}
+          viewKey={`${mode}:${index}:${content.width}x${content.height}`}
+          start={foundRect === undefined ? undefined : viewAt(content, foundRect)}
+        >
           {(vb) => (
             <ViewerPicture
               mode={mode}
@@ -129,6 +137,7 @@ export function ReceiptViewer(props: Props) {
               ready={ready}
               joined={joined.strips}
               lineRects={lineRects}
+              foundKey={props.foundKey ?? null}
               onLine={onLine}
             />
           )}

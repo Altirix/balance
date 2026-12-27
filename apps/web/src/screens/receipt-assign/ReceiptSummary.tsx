@@ -1,12 +1,19 @@
 import type { ReactNode } from 'react';
 import { Notice } from '../../components/Notice';
-import { Link } from '../../app/router';
-import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
+import { Link, useLocation } from '../../app/router';
+import {
+  isOpenReceipt,
+  itemWithWords,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '@balance/core';
 import { t } from '../../i18n';
 import { OpenRow, Row, Rows } from '../../components/Card';
 import { CopyButton } from '../../components/CopyButton';
 import { formatAmount, formatPlain } from '../../components/money';
+import { snapToMiddle } from '../../components/into-view';
 import { memberName } from '../../features/expenses/data';
+import { askedItem } from '../../features/expenses/list';
 import { receiptNote } from '../../features/expenses/split';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
@@ -31,9 +38,10 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
-  // The item open in place, one at a time.
-  const opened = useOwned(() => createStore<string | null>(null));
-  const openId = opened.use();
+  const find = askedItem(useLocation().state);
+  // The item open in place, one at a time; undefined until one is tapped.
+  const opened = useOwned(() => createStore<string | null | undefined>(undefined));
+  const chosenId = opened.use();
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -45,6 +53,10 @@ export function ReceiptSummary(props: {
   const { inputs } = source;
   const { currency } = record.data;
   const { lines, view, status, tones } = receiptSummaryData(state, record, inputs);
+  // Opened from a search in Expenses: the line it met.
+  const names = lines.map((line) => line.label);
+  const foundId = lines[itemWithWords(names, find)]?.id ?? null;
+  const openId = chosenId === undefined ? foundId : chosenId;
   const open = isOpenReceipt(record.data.split);
   const money = (n: number) => formatAmount(n, currency);
   const extras = extraRows(inputs, currency, d);
@@ -75,6 +87,7 @@ export function ReceiptSummary(props: {
               tones={tones}
               cutOut={<PicturePlaces pictures={stored.pictures} places={line.places} />}
               open={line.id === openId}
+              found={line.id === foundId}
               onOpen={(next) => opened.set(next ? line.id : null)}
             />
           ))}
@@ -88,6 +101,7 @@ export function ReceiptSummary(props: {
       <StoredReceiptViewer
         pictures={stored.pictures}
         tops={stored.tops}
+        foundKey={foundId}
         lines={lines.map((l) => ({ id: l.id, label: l.label, position: l.position }))}
       />
       <div className="button-row receipt-open-note">
@@ -136,6 +150,8 @@ function ItemRow(props: {
   tones: ReadonlyMap<string, number>;
   cutOut: ReactNode;
   open: boolean;
+  /** The search came for this one: it is brought into view. */
+  found: boolean;
   onOpen: (open: boolean) => void;
 }) {
   const { line, currency, tones, open } = props;
@@ -146,10 +162,10 @@ function ItemRow(props: {
   return (
     <OpenRow
       label={
-        <>
+        <span ref={props.found ? snapToMiddle : undefined}>
           {line.label}
           {(line.quantity ?? 1) > 1 ? <span className="field__hint"> ×{line.quantity}</span> : null}
-        </>
+        </span>
       }
       sub={note === '' ? undefined : note}
       aside={

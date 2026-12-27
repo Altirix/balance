@@ -28,6 +28,17 @@
 }
 
 /*
+ * The row a search found, and on a wide window the one under the pointer: tinted across its card or
+ * list (the shadows carry the tint over the padding without moving the row).
+ */
+.row-found {
+  background: var(--color-sunken);
+  box-shadow:
+    calc(-1 * var(--card-pad-x)) 0 0 var(--color-sunken),
+    var(--card-pad-x) 0 0 var(--color-sunken);
+}
+
+/*
  * A pick sheet's choices (category, people, filters, which payment): plain rows like a List, no
  * box and no lines between them. Each row reaches 8px past the text for its tint.
  */

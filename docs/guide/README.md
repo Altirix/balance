@@ -256,6 +256,7 @@ One item listed twice is never marked. That is often a real second purchase.
 Scanned receipt lists each item with its price, then the charges, such as tax or a tip. A coloured mark says why a line needs a look.
 
 - Tap a line to open its sheet. Change the name, the price or the quantity there.
+- A receipt with more than 12 items has **"Search items"** at the top. Type a name or a price: the list and the receipt picture go to that item. It knows the short names on receipts, so "chicken breast" finds "CHKN BRST". Press Enter or the arrow for the next match. Assign items has the same search.
 - **"See the photo"** shows the picture the reader used. Tap a line to find it on the picture.
 - The card above **"Use these items"** compares the items with the printed total. When they differ, it says by how much. Fix a price, tap **"Add an adjustment line"**, or tap **"Use the sum of the lines"**.
 - When the lines do not add up and the server offers it, **"Check with the external LLM"** reads the photos again, with the text your phone found. Lines where the two readings differ are marked.

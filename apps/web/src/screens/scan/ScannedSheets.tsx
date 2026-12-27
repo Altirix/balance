@@ -13,6 +13,8 @@ export function ScannedSheets(props: {
   viewerAt: number | null;
   setViewerAt: (at: number | null) => void;
   lines: ViewerLine[];
+  /** The line of the item a search found. */
+  foundKey: string | null;
   /** How many items "Clear all" removes, and their total; null when closed. */
   clearing: { count: number; total: number | null; currency: string } | null;
   setClearing: (open: boolean) => void;
@@ -28,6 +30,7 @@ export function ScannedSheets(props: {
       : {
           ...viewer,
           lines: props.lines,
+          foundKey: props.foundKey,
           onLine: (id: string) => {
             setViewerAt(null);
             setPhotosOpen(false);
