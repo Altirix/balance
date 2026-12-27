@@ -11,11 +11,11 @@ import { positionBoxes } from '../../features/scan/keep-pictures';
 import type { ViewerLine, ViewerPhoto } from '../../features/receipt-pictures/viewer';
 import { PLACES_CONTEXT } from '../../features/receipt-pictures/peek';
 import { PlaceSwipe } from '../expenses/PlaceSwipe';
-import { PeekCanvas, type PeekTarget } from './LinePeek';
+import { PeekCanvas, type PeekTarget } from './PeekCanvas';
 import { ReceiptViewer } from './ReceiptViewer';
 import { useStoredPictures, type StoredPicture } from './useStoredPictures';
 
-export function storedPeekTarget(
+function storedPeekTarget(
   pictures: readonly StoredPicture[],
   position: ReceiptLinePosition | null | undefined,
 ): PeekTarget | null {
@@ -36,10 +36,20 @@ export function StoredPlaces(props: {
   source: StoredSource;
   line: { position?: ReceiptLinePosition; positions?: readonly ReceiptLinePosition[] };
 }) {
-  const places = linePlaces(props.line);
   const { pictures } = useStoredPictures(props.source.groupId, props.source.state, {
     receipt_pictures: props.source.pictures,
   });
+  return <PicturePlaces pictures={pictures} places={linePlaces(props.line)} />;
+}
+
+/** The cut-outs of a line's places from these pictures: several are swiped through. */
+export function PicturePlaces({
+  pictures,
+  places,
+}: {
+  pictures: readonly StoredPicture[];
+  places: readonly ReceiptLinePosition[];
+}) {
   if (places.length === 0) return null;
   return (
     <PlaceSwipe

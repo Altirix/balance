@@ -1,80 +1,5 @@
 /* The receipt pictures: the peek of a line and the viewer of what the reader sees. */
 
-/* A row that holds a peek: the panel is placed against it, above or below. */
-.line-peek-row {
-  position: relative;
-}
-
-.line-peek {
-  flex: none;
-  display: inline-flex;
-}
-
-.line-peek__handle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--size-touch);
-  min-height: var(--size-touch);
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-accent-text);
-  cursor: zoom-in;
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.line-peek__handle[aria-pressed='true'] {
-  background: var(--color-info-bg);
-  border-color: var(--color-primary);
-}
-
-.line-peek__icon {
-  width: 22px;
-  height: 22px;
-}
-
-.line-peek__pop {
-  position: absolute;
-  inset-inline: 0;
-  z-index: 30;
-  max-width: 28rem;
-  padding: var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
-  pointer-events: none;
-}
-
-.line-peek__pop--above {
-  bottom: 100%;
-  margin-bottom: var(--space-1);
-}
-
-.line-peek__pop--below {
-  top: 100%;
-  margin-top: var(--space-1);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .line-peek__pop {
-    animation: line-peek-in var(--motion-quick) var(--ease-out);
-  }
-}
-
-@keyframes line-peek-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .line-peek__canvas {
   display: block;
   width: 100%;
@@ -113,19 +38,4 @@
 /* The link to the viewer on the scan screens and the expense. */
 .receipt-viewer-open {
   justify-self: start;
-}
-
-/* A saved receipt line with a handle: the name takes the room between the handle and the price. */
-.receipt-item--peek > .card__who {
-  flex: 1 1 auto;
-}
-
-.receipt-item--peek {
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.receipt-item__name {
-  user-select: text;
-  -webkit-touch-callout: default;
 }

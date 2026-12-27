@@ -9,6 +9,9 @@ export const receipt = {
   detail: {
     assignButton: 'Assign items',
     itemsHeading: 'Receipt items',
+    /** In an item that is open: the name as the receipt has it, to copy. */
+    onReceipt: 'On the receipt',
+    whoHadIt: 'Who had it',
     memberWeight: (name: string, weight: number, total: number) => `${name} ${weight} of ${total}`,
     taxCode: (code: string, rate: string | null) =>
       rate === null ? `Tax code ${code}` : `Tax ${code} ${rate}%`,

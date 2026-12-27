@@ -371,6 +371,22 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* A row open in place (OpenRow's detail): what it shows sits under it, across the row. */
+.split-line--opened {
+  display: block;
+}
+
+.split-line--opened > .open-row {
+  width: 100%;
+  min-height: 46px;
+}
+
+.split-line__detail {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
 .split-line__who {
   display: flex;
   flex: 1;

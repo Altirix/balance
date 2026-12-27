@@ -253,6 +253,13 @@ function RowsPart() {
               <span>Value</span>
             </Row>
             <OpenRow label="OpenRow" sub="Opens something" onClick={noop} />
+            <OpenRow
+              label="OpenRow, open in place"
+              value="12.00"
+              expanded
+              onClick={noop}
+              detail="What the row shows under itself"
+            />
             <SelectRow
               id="parts-select"
               label="SelectRow"

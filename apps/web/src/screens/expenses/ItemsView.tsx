@@ -10,7 +10,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
 import { PrintedName } from '../../components/PrintedName';
 import { Tick } from '../../components/Tick';
-import { amountToInputText, formatAmount } from '../../components/money';
+import { formatAmount, formatPlain } from '../../components/money';
 import {
   countOf,
   type ExtraKey,
@@ -109,12 +109,7 @@ export interface SavedReceipt {
 export function ItemsView(props: ItemsViewProps) {
   const { items, members, evaluation, total, currency, saved } = props;
   const c = t.sheets.items;
-  const [pickedIds, setPickedIds] = useState<readonly string[]>([props.meId]);
-  // Someone who left the list is no longer chosen.
-  const chosen = members.filter((m) => pickedIds.includes(m.id));
-  const chosenIds = chosen.map((m) => m.id);
-  const choose = (id: string) =>
-    setPickedIds(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  const { chosen, chosenIds, choose } = useChosen(members, props.meId);
   const frame = useFormDeskState();
   const inline = props.inline === true ? frame : null;
   const row = useOpenRow(items, currency, props.onChange, inline);
@@ -239,6 +234,17 @@ const LimitReached = () => (
     {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
   </p>
 );
+
+/** The people that items are chosen for, `meId` at first; a tap on a chip adds or drops one. */
+function useChosen(members: readonly MemberOption[], meId: string) {
+  const [pickedIds, setPickedIds] = useState<readonly string[]>([meId]);
+  // Someone who left the list is no longer chosen.
+  const chosen = members.filter((m) => pickedIds.includes(m.id));
+  const chosenIds = chosen.map((m) => m.id);
+  const choose = (id: string) =>
+    setPickedIds(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  return { chosen, chosenIds, choose };
+}
 
 function whoseItems(chosen: readonly MemberOption[], meId: string): string {
   const c = t.sheets.items;
@@ -739,9 +745,7 @@ function ItemLine(props: {
           </span>
         )}
         <span className="items-view__price" aria-hidden="true">
-          {props.price === null
-            ? line.price
-            : `${props.price < 0 ? '−' : ''}${amountToInputText(props.price, props.currency)}`}
+          {props.price === null ? line.price : formatPlain(props.price, props.currency)}
         </span>
         {/* The row ticks the item for the chosen people; only Edit opens it. */}
         <button
