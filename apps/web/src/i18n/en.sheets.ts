@@ -161,6 +161,9 @@ export const sheets = {
   item: {
     title: 'Item',
     name: 'Item name',
+    copyName: 'Copy name',
+    copied: 'Name copied.',
+    copyFailed: 'Could not copy. Select the name and copy it.',
     peek: 'Where this line was read on the receipt',
     // Several places of one item on the receipt (board ScanItemsCombine).
     places: {

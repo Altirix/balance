@@ -185,7 +185,11 @@ export function LinePeek({ target, holdTarget }: LinePeekProps) {
       [
         'pointerdown',
         (event) => {
-          if ('button' in event && event.button === 0) pressStart();
+          if (!('button' in event) || event.button !== 0) return;
+          // A hold on the name selects its text.
+          if (event.target instanceof Element && event.target.closest('.receipt-item__name'))
+            return;
+          pressStart();
         },
       ],
       ['pointerup', up],

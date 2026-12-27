@@ -452,6 +452,7 @@ flowchart LR
 | F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and Scanned receipt says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
 | F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
 | F14-A15 | Each receipt can say how each charge is split: by item value (the default), equally between everyone with an item, or one person pays it all. A receipt can have several named fees, each with its own split. The choice is the "Split it" row of the charge's sheet, on Scanned receipt and in Assign items. It is kept when the expense is edited. |
+| F14-A17 | An item's name can be copied from its sheet with one tap, and selected as text on the saved expense, to look the item up. |
 
 ### F15 Category and spending summaries
 

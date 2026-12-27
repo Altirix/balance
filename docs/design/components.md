@@ -837,9 +837,9 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 <a id="part-pills"></a>
 
-Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it.
+Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it. CopyButton is the bare icon beside a value typed in place (an item's name in its sheet); it turns into a check once copied.
 
-Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`.
+Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`, `.copy-button`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/pills.light.webp" width="300" alt="Copy pill, light"></td><td><img src="parts/pills.dark.webp" width="300" alt="Copy pill, dark"></td></tr></table>
@@ -870,6 +870,17 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.c
 | `text` | `string` |  |
 | `label` | `string` |  |
 | `onClick` | `() => void` |  |
+
+### `CopyButton`
+
+[components/CopyButton.tsx](../../apps/web/src/components/CopyButton.tsx). 1 files: screens/expenses.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+| `label` | `string` | Accessible name, such as "Copy name". |
+| `copied` | `string` |  |
+| `copyFailed` | `string` |  |
 
 ## Notices and errors
 
