@@ -6,18 +6,31 @@ import type { ScanStage } from '../../features/scan/run';
 import { ProgressBar } from '../../components/ProgressBar';
 import { focusTitle } from './scan-screen';
 
+interface At {
+  index: number;
+  count: number;
+}
+
 interface ProgressViewProps {
   stage: ScanStage | DeviceStage;
   path?: 'device' | 'server';
   share?: number | null;
-  /** 1-based; null for one photo. */
-  photo?: { index: number; count: number } | null;
+  /** 1-based; null for one photo. The page while a PDF is read. */
+  photo?: At | null;
   /** On the server path. More than 1 changes the words of two stages. */
   photos?: number;
   onCancel: () => void;
 }
 
-function stageText(stage: ScanStage | DeviceStage, percent: number | null, photos = 1): string {
+const isPage = (stage: ScanStage | DeviceStage) =>
+  stage === 'page_reading' || stage === 'page_drawing';
+
+function stageText(
+  stage: ScanStage | DeviceStage,
+  percent: number,
+  photos: number,
+  { index, count }: At,
+): string {
   const p = t.scan.progress;
   if (photos > 1 && stage === 'preparing') return p.preparingMany(photos);
   if (photos > 1 && stage === 'uploading') return p.uploadingMany(photos);
@@ -26,6 +39,10 @@ function stageText(stage: ScanStage | DeviceStage, percent: number | null, photo
       return p.download(readerDownloadMb(), percent);
     case 'reading':
       return p.reading(percent);
+    case 'page_reading':
+      return p.pageReading(index, count);
+    case 'page_drawing':
+      return p.pageDrawing(index, count);
     case 'loading':
       return p.loading;
     default:
@@ -48,13 +65,13 @@ export function ProgressView({
       <PageHeader title={p.title} titleId="scan-title" titleRef={focusTitle} titleFocusable />
       <div className="stack">
         <ProgressBar label={p.label} value={percent ?? undefined} />
-        {photo !== null && photo.count > 1 ? (
+        {photo !== null && photo.count > 1 && !isPage(stage) ? (
           <p role="status" className="scan-stage" data-testid="scan-photo-progress">
             {p.photo(photo.index, photo.count)}
           </p>
         ) : null}
         <p role="status" className="scan-stage" data-stage={stage}>
-          {stageText(stage, percent, photos)}
+          {stageText(stage, percent ?? 0, photos, photo ?? { index: 1, count: 1 })}
         </p>
         <p className="field__hint">{path === 'device' ? p.noteDevice : p.note}</p>
         <button type="button" className="button button--secondary button--block" onClick={onCancel}>

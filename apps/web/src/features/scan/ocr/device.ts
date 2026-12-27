@@ -1,6 +1,7 @@
 import type { OcrPage } from '@balance/receipt-reader';
 import { useEffect, useState } from 'react';
 import { isRecord } from '../../../workers/owner-message';
+import { READER_LOAD_TIMEOUT_MS, withinTime } from '../time-limit';
 import {
   downloadFileSet,
   fileSetBytes,
@@ -62,7 +63,7 @@ export function createDeviceReader(deps: DeviceReaderDeps = {}) {
 
   const load = () => {
     loading ??= (async () => {
-      const module = await loadModule();
+      const module = await withinTime(loadModule(), READER_LOAD_TIMEOUT_MS);
       loaded = { module, engine: module.createEngine((deps.facts ?? deviceFacts)()) };
       return loaded;
     })();

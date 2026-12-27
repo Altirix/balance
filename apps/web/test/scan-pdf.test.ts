@@ -279,6 +279,27 @@ describe('readPdf: a PDF to parts', () => {
     expect(out.pieces.every((p) => p.read === null)).toBe(true);
   });
 
+  it('tells which page it is on, and how far the whole PDF is', async () => {
+    const fake = fakeDoc([{ items: till(NARROW) }, { items: till(NARROW) }]);
+    const told: unknown[] = [];
+    await readPdf(
+      {
+        file: pdfFile(),
+        currency: 'GBP',
+        signal: new AbortController().signal,
+        onStage: (stage, share, page) => told.push([stage, share, page?.index]),
+      },
+      depsOf(fake.doc),
+    );
+    expect(told).toEqual([
+      ['opening', 0, undefined],
+      ['page_reading', 0, 1],
+      ['page_reading', 0.25, 2],
+      ['page_drawing', 0.5, 1],
+      ['page_drawing', 0.75, 2],
+    ]);
+  });
+
   it('says why a PDF cannot be read', async () => {
     const signal = new AbortController().signal;
     const big = {
