@@ -38,7 +38,7 @@ function identities(base: FormBase) {
 
 /** The name as it was read, or as the person changed it: a suggestion is no change. */
 const readName = (line: ItemLineDraft) =>
-  line.namedBy === 'person' ? line.name : (line.printed ?? line.name);
+  line.namedBy === 'app' || line.namedBy === 'llm' ? line.printed : line.name;
 
 const sameRead = (a: ItemLineDraft, b: ItemLineDraft) =>
   readName(a) === readName(b) && READ_FIELDS.every((f) => a[f] === b[f]);

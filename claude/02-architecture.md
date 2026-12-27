@@ -170,7 +170,7 @@ Zod schemas and their types, plus small runtime helpers. `index.ts` loads `zod-c
 | `group-delete.ts` | Delete and keep requests, typed name check, status codes |
 | `rates.ts` | `/rates` query and response. Range at most 120 days. Cache age 900 s. |
 | `attachment-upload.ts` | Upload header, error codes, side limit |
-| `scan.ts` | `ScanDraft` (with tax codes, coupons, tax groups), job and status responses, failure reasons, the JSON schema the model must follow |
+| `scan.ts` | `ScanDraft` (with tax codes, coupons, tax groups), job and status responses, failure reasons, the JSON schema the model must follow; the request and answer of the naming call |
 | `categories.ts`, `currencies.ts` | Fixed category list with its default sub-categories (D37), currency list |
 | `export.ts` | Export file format `balance-export`, version 1 |
 | `zod-config.ts` | Turns off the Zod code generation path. A strict CSP then sees no `new Function` (D24). |
@@ -183,7 +183,7 @@ Pure functions only. The client and the server share them.
 |---|---|---|
 | `money` | Integer minor units, currencies | `money`, `add`, `allocate`, `formatMoney`, `parseMoney`, `divRound` |
 | `split` | Shares for five methods | `computeShares`, `SPLIT_HANDLERS`, `itemShares`, `itemSplitPreview`, `itemAssignmentIssue`, `splitAmongPayers` |
-| `receipt` | Scan draft to item split expense, tap-to-assign, tax codes and tax groups, name likeness. Reading receipts is in `packages/receipt-reader`, which core never imports. | `receiptDraftFromScan`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon` |
+| `receipt` | Scan draft to item split expense, tap-to-assign, tax codes and tax groups, name likeness, readable item names. Reading receipts is in `packages/receipt-reader`, which core never imports. | `receiptDraftFromScan`, `checkReceiptTotal`, `buildReceiptExpense`, `receiptAssignView`, `itemsAssignedBodies`, `applyItemAssignments`, `scanTaxWarnings`, `inferTaxMode`, `inferTaxCodes`, `attachCoupon`, `readableName`, `knownNames`, `itemNameIdFor` |
 | `refund` | Linked refunds of an expense (D39, I29): the link rules the fold checks, the refund state, and the refund plan | `planRefund`, `refundStatus`, `refundOriginal`, `liveRefunds`, `refundLinkViolations` |
 | `projection` | Fold of events into state, rollback plan, rate claims | `project`, `applyEvent`, `applyEvents`, `ProjectionBuilder`, `applyPending`, `planRollback`, `stampEvent` |
 | `balance` | Net balance per member | `computeBalances`, `applyTransfers`, `checkOverpayment` |
@@ -391,6 +391,7 @@ All paths start with `/v1`. "Token" means `Authorization: Bearer <group token>`.
 | GET | `/rates?from=&to=` | Public rates by date, as decimal strings. Range at most 120 days. `ETag`, `max-age`, 304. | None, `ratesPerIp` |
 | GET | `/scan/status` | `enabled`, and when on the provider, `max_photos`, and the public image limits | None, `ratesPerIp` |
 | POST | `/groups/{id}/scan` | One receipt photo as the raw body, or several as `multipart/form-data` parts named `photo`, optionally followed by the device's OCR lines (a part named `ocr`). 202 with `job_id`. Absent (404) when the scan is off. | Token, grant, scan budgets (section 13) |
+| POST | `/groups/{id}/scan/names` | Item names as printed, in JSON. Answers with a readable name or null for each, in order. No job: the call waits for the model. 503 `scan_busy` when the model gives no answer. Absent (404) when the scan is off. | Token, grant, scan budgets: a call costs one photo |
 | GET | `/groups/{id}/scan/{jobId}` | Job status. A finished job answers once, then 404. | Token, grant, pull budget |
 | POST | `/accounts/options/create`, `/accounts/options/sign-in` | Passkey options with a one-use challenge, 5 minutes (D52). Absent (404) when `PASSKEY_ORIGIN` is unset. | None, `accountPerIp` |
 | POST | `/accounts`, `/accounts/sign-in` | Make an account with its first passkey, or sign in. Body: the passkey answer and a new session made on the device. | None, `accountPerIp` |
@@ -1511,6 +1512,10 @@ A server provider is one module that exports a `ScanProvider` (`apps/api/src/sca
 These come from the registry: `SCAN_PROVIDERS`, the error text of `SCAN_PROVIDER`, and the keys checked with the scan off. A provider whose model writes the JSON of the scan schema wraps its call in `readerFromAnswers`. It parses and builds the draft as the Claude API provider does. Adding a provider: [Developer guide](../docs/guide/developer-guide.md), "Adding a receipt reader".
 
 Item assignment after the scan uses `expense.items_assigned` ([03 Data model](03-data-model.md) section 4b).
+
+#### Naming items (D65)
+
+`POST /groups/{id}/scan/names` asks the same provider for readable item names. `ScanReader.nameItems` sends the printed names as numbered lines with its own prompt (`SCAN_NAMES_SYSTEM_PROMPT`), and the model answers by line number, or null for a name it cannot tell. The answer must match `ScanNamesModelOutput`; a line it leaves out counts as null. The call takes a free place of the scan queue and one photo of the budgets, and is not stored or logged. The prompt has no eval yet.
 
 ### 13.3 Guided camera
 

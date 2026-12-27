@@ -52,7 +52,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Landing](#landing) (7)
 - [Balances](#balances) (7)
 - [Add](#add) (18)
-- [Scan](#scan) (16)
+- [Scan](#scan) (18)
 - [Settle](#settle) (9)
 - [Expenses](#expenses) (21)
 - [Edit](#edit) (7)
@@ -77,6 +77,7 @@ the same data (`docs/design/fixture.json`). Accepted drift and its reasons: `doc
 - [Members](#members) (2)
 - [Presets](#presets) (1)
 - [Preset](#preset) (1)
+- [Item](#item) (2)
 - [Categories](#categories) (4)
 - [Category](#category) (5)
 - [Recurring](#recurring) (7)
@@ -444,6 +445,26 @@ Route `/group/scan` · Scanned receipt read from two drawn photos: Latte, Croiss
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsList.png" width="320" alt="Board ScanItemsList"></td><td><img src="app/light/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, light"></td><td>0.5%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsListDark.png" width="320" alt="Board ScanItemsListDark"></td><td><img src="app/dark/mobile/scan-scanned.webp" width="320" alt="App, scan-scanned, dark"></td><td>0.4%</td></tr>
+</table>
+
+### scan-names
+
+Route `/group/scan` · a receipt of shorthand: one readable name suggested, two left for the LLM
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNames.png" width="320" alt="Board ScanItemsNames"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesDark.png" width="320" alt="Board ScanItemsNamesDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### scan-names-item
+
+Route `/group/scan` · the item with a suggested name, open
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ScanItemsNamesSheet.png" width="320" alt="Board ScanItemsNamesSheet"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsNamesSheetDark.png" width="320" alt="Board ScanItemsNamesSheetDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ### scan-scanned-clear
@@ -1742,6 +1763,28 @@ Route `/more/presets/:presetId`
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/mobile/PresetEditor.png" width="320" alt="Board PresetEditor"></td><td><img src="app/light/mobile/preset-editor.webp" width="320" alt="App, preset-editor, light"></td><td>0.1%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/mobile/PresetEditorDark.png" width="320" alt="Board PresetEditorDark"></td><td><img src="app/dark/mobile/preset-editor.webp" width="320" alt="App, preset-editor, dark"></td><td>0%</td></tr>
+</table>
+
+## Item
+
+### item-names
+
+Route `/more/item-names`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNames.png" width="320" alt="Board ItemNames"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNamesDark.png" width="320" alt="Board ItemNamesDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+</table>
+
+### item-name-editor
+
+Route `/more/item-names/:nameId`
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/mobile/ItemNameEditor.png" width="320" alt="Board ItemNameEditor"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/mobile/ItemNameEditorDark.png" width="320" alt="Board ItemNameEditorDark"></td><td><em>Not captured by spec 49</em></td><td></td></tr>
 </table>
 
 ## Categories

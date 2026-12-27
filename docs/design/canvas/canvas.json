@@ -4761,6 +4761,78 @@
    "h": 334,
    "title": "Part: drop area, dark",
    "page": "parts"
+  },
+  "ItemNames.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "ItemNamesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item names, dark",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "ItemNameEditor.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item name",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "ItemNameEditorDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "itemnames",
+   "title": "Item name, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "ScanItemsNames.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanitems",
+   "title": "Scanned receipt, readable names",
+   "w": 390,
+   "x": 0,
+   "y": 23400
+  },
+  "ScanItemsNamesDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanitems",
+   "title": "Scanned receipt, readable names, dark",
+   "w": 390,
+   "x": 470,
+   "y": 23400
+  },
+  "ScanItemsNamesSheet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanitems",
+   "title": "Item with a suggested name",
+   "w": 390,
+   "x": 940,
+   "y": 23400
+  },
+  "ScanItemsNamesSheetDark.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "page": "scanitems",
+   "title": "Item with a suggested name, dark",
+   "w": 390,
+   "x": 1410,
+   "y": 23400
   }
  },
  "createdOnFiles": {
@@ -6953,7 +7025,15 @@
   "PersonRemind.dc.html",
   "PersonRemindDark.dc.html",
   "PersonRemindShare.dc.html",
-  "PersonRemindShareDark.dc.html"
+  "PersonRemindShareDark.dc.html",
+  "ItemNames.dc.html",
+  "ItemNamesDark.dc.html",
+  "ItemNameEditor.dc.html",
+  "ItemNameEditorDark.dc.html",
+  "ScanItemsNames.dc.html",
+  "ScanItemsNamesDark.dc.html",
+  "ScanItemsNamesSheet.dc.html",
+  "ScanItemsNamesSheetDark.dc.html"
  ],
  "pages": [
   {
@@ -7059,6 +7139,10 @@
   {
    "id": "preseteditor",
    "name": "Preset editor"
+  },
+  {
+   "id": "itemnames",
+   "name": "Item names"
   },
   {
    "id": "recurring",

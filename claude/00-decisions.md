@@ -3,7 +3,7 @@
 > Part of the developer docs, which describe how Balance is built. Start with the [developer guide](../docs/guide/developer-guide.md). To use the app, read the [user guide](../docs/guide/README.md).
 
 This file holds the glossary, the feature IDs, and the decisions that shape Balance.
-Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D64, and questions O1 to O10.
+Other documents refer to them by ID. Features are F01 to F16, decisions D01 to D37 and D39 to D65, and questions O1 to O10.
 
 ## 1. Glossary
 
@@ -171,6 +171,7 @@ Each row says what was decided, why, and what follows from it. IDs are stable. T
 | D62 | With `SSO_ONLY=true` the provider signs people in and out: Your account goes there by itself when signed out, and has no sign-out. Where passkeys sign in too, nothing changes. | The owner asked that SSO controls it (2026-12-25), as in Finance. | It goes once per tab until a sign-in works, so a failure cannot loop. The trip opens an existing account and never makes one (`existing_only`, result `no_account`), so an account made before SSO can still be linked. Sessions with no end get `SSO_SESSION_DAYS`. A link-only device keeps its sign-out: a passkey opened it, not the provider. |
 | D63 | A group can turn on weekly reminders to pay, for everyone in it. The worker reminds each member who owes, in the morning of the group, on the devices that take reminders. A device gets at most one a day over all its groups. | The owner asked for automatic reminders, with at most one a day for a person (2026-12-25). Weekly keeps them from nagging. | The switch is `pay_reminders` in `group.updated`, so it needs no migration, works offline and shows in Activity. Apps on 0.8 cannot read it. It is a switch of the group and not of the member who is owed, because the worker has no account session to act for a linked member (D52), so the message names nobody as asking. |
 | D64 | Where only the operator makes groups (`GROUP_CREATION=operator`), a new passkey account needs the link of a group on that server. The demo's link does not count. | A security test (2026-12-26) found that a stranger could still make accounts on a closed server. An account is only of use in a group. | The app sends the links of its groups only after the server asks for one. Accounts through the SSO provider need none: the provider decides who gets in. Apps before 0.9 cannot make an account on such a server until they update. |
+| D65 | An item keeps two names: a readable one, shown first, and the one its receipt prints. Readable names come from the group's own list, then from word rules on the device, then, on a tap, from the server's LLM. | The owner asked for readable names with the receipt's kept, for the LLM to fill the gaps, and for a list the group can edit (2026-12-27). | A guess fills in only when every word is known. The LLM gets the names and nothing else, never by itself. `printed_name` and `item_name.set` are new, so apps before them cannot read a group that has them until they update. How well the LLM names items has not been measured. |
 
 ## 4. Stack
 

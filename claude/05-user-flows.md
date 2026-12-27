@@ -470,7 +470,7 @@ flowchart TD
   G --> H["System posts expenses on each date"]
 ```
 
-A row in the list opens the editor. Pause, Resume, and Delete are in the editor. Presets work the same way: tap a preset to edit it, and Delete is in the editor.
+A row in the list opens the editor. Pause, Resume, and Delete are in the editor. Presets work the same way: tap a preset to edit it, and Delete is in the editor. So do Item names, where each row has the readable name and the receipt's name under it.
 
 Day 31 moves to the last day of shorter months (D18). Posted expenses show the author "System" in the activity log.
 

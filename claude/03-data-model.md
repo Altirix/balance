@@ -195,7 +195,7 @@ Every group table has a foreign key to `groups` with `on delete cascade`. The pu
 | `group_id` | UUID | Server | From the token hash. Client value must match. |
 | `seq` | bigint | Server | Gap-free order in the group. Starts at 1. |
 | `type` | text | Client | Event type from the catalogue. |
-| `entity_type` | text | Client | `group`, `member`, `expense`, `settlement`, `preset`, `recurring`, `category`, `attachment`, `batch`, `budget`. |
+| `entity_type` | text | Client | `group`, `member`, `expense`, `settlement`, `preset`, `recurring`, `category`, `attachment`, `batch`, `budget`, `comment`, `item_name`. |
 | `entity_id` | UUID | Client | Entity that the event changes. |
 | `base_version` | int | Client | Entity version the author saw. 0 for create. |
 | `entity_version` | int | Server | New entity version. Current version plus 1. |
@@ -252,6 +252,8 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | `comment.removed` | none | D60 |
 | `budget.set` | category_id (null for the whole group), amount | F15 |
 | `budget.cleared` | none | F15 |
+| `item_name.set` | printed_name, name | F14 (D65) |
+| `item_name.cleared` | none | F14 (D65) |
 | `import.committed` | source (`splitwise` or `settleup`), file_sha256, event_count | F13 |
 | `entity.rolled_back` | target_event_id | F08 (D05) |
 | `batch.rolled_back` | target_batch_id | F08, F13 |
@@ -291,6 +293,9 @@ Entity events carry the full new state, not a patch. This makes last writer wins
 | Budget entity ID | Derived from the group ID and the scope (core `budgetEntityId`), so two devices that set the same budget offline write to one entity. The second first set gets version 2 and the conflict flag. A group restored from a JSON export keeps its mapped IDs, so a device uses the budget the state already has for the scope (`budgetIdFor`). |
 | `budget.cleared` | Sets the tombstone `cleared`. The scope has no budget until the next `budget.set`. A rollback can bring the amount back. |
 | Budget scope (I22) | One budget entity for each scope. The scope of a budget never changes. A custom category scope must exist (`UNKNOWN_REFERENCE`); an archived one is allowed. A batch cannot hold a budget event (`BATCH_INVALID`). |
+| `item_name.set` | The group's readable `name` for what a receipt prints (`printed_name`). A later one replaces the name and clears the tombstone, last writer wins (D07). The ID is derived from the group ID and the printed name in capitals without spaces (core `itemNameIdFor`), so two offline devices that name one item write to one entity. A restored group keeps its mapped IDs. |
+| `item_name.cleared` | Sets the tombstone `cleared`. Saved expenses keep the name. |
+| `items[].printed_name` | Optional. What the receipt prints, when `label` is a readable name for it. |
 | `entity.rolled_back` | Entity state becomes the state after `target_event_id`. Version increments. |
 | `batch.rolled_back` | Entities created in the batch become deleted. Members from the batch become archived (D14). |
 | `batch.rolled_back` of an open batch | Closes the batch (an abandoned import). Its stored events never apply. The batch record gets version 1, `data` null, no entities. Send it with `base_version` 0. |
@@ -499,6 +504,7 @@ Version 1 declared six projection stores (`members`, `expenses`, and others) tha
 | I27 | Categories have one level. A custom category's `parent_id` names a top-level category (a default without a parent, or a custom category without `parent_id`), never itself. A category that is the parent of another has no parent. | schema, core |
 | I29 | Linked refunds (D39): the link is set at create and never changes. A live refund names an expense of the group that exists, is not deleted, is not a refund (amount above 0, no link), and has the same currency. The live refunds of one expense sum to at most its amount, and give each member back at most their share. An expense with live refunds stays live and keeps these rules on every update, rate confirmation, tap-to-assign, and rollback: delete its refunds first. A `batch.rolled_back` is the one path that may delete an imported expense with refunds; the refunds then stay. | schema, core |
 | I30 | Comments (D60): a comment names an expense and a member of the group. Outside an import batch, the event's author is the comment's writer, both to add and to remove it. In a batch the writer is the one the backup names. The expense may be deleted already, since the comment can come from a device that was offline. A comment has no update and no `entity.rolled_back`; `batch.rolled_back` removes the comments of its batch. | core |
+| I31 | Item names (D65): the printed name of an item name never changes. Another printed name is another entity. | core |
 
 Rounding and conversion details are in [04 Algorithms](04-algorithms.md).
 
