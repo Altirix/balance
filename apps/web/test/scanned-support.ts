@@ -23,6 +23,13 @@ export function itemRowNames(): string[] {
   return itemRows().map(rowName);
 }
 
+/** The rows whose item is described with `flag`, as `itemRowNames` reads them. */
+export function flaggedRowNames(flag: string): string[] {
+  return itemRows()
+    .filter((row) => within(row).queryByRole('button', { description: flag }) !== null)
+    .map(rowName);
+}
+
 function itemRows(): HTMLElement[] {
   return [...itemsCard().querySelectorAll<HTMLElement>('.items-view__item')];
 }

@@ -10,6 +10,7 @@ import { choosePhotos, photo, readOnServerOnly } from './scan-screen-support';
 import {
   closeItem,
   expectScanned,
+  flaggedRowNames,
   itemRowNames,
   openItem,
   sc,
@@ -83,11 +84,12 @@ describe('lines read twice', () => {
     await openReview(draftOf([A, B, C, D, B, C, E], 1270));
     expect(itemRowNames()).toEqual([
       'Milk 2L 1.50',
-      `Bread ×2${sc.flags.twice} 2.40`,
-      `Eggs 12 ×2${sc.flags.twice} 6.00`,
+      'Bread ×2 2.40',
+      'Eggs 12 ×2 6.00',
       'Apples 2.50',
       'Cheese 4.50',
     ]);
+    expect(flaggedRowNames(sc.flags.twice)).toEqual(['Bread ×2 2.40', 'Eggs 12 ×2 6.00']);
     // The lines come to £ 4.20 more than the printed total: the red total card says so.
     expect(totalCheckSentence()).toBe(sc.totalCheck.more('£ 4.20'));
     const user = userEvent.setup();
@@ -98,11 +100,12 @@ describe('lines read twice', () => {
     }
     expect(itemRowNames()).toEqual([
       'Milk 2L 1.50',
-      `Bread${sc.flags.twice} 1.20`,
-      `Eggs 12${sc.flags.twice} 3.00`,
+      'Bread 1.20',
+      'Eggs 12 3.00',
       'Apples 2.50',
       'Cheese 4.50',
     ]);
+    expect(flaggedRowNames(sc.flags.twice)).toEqual(['Bread 1.20', 'Eggs 12 3.00']);
     expect(totalCheckSentence()).toBeNull();
   }, 20_000);
 
@@ -110,10 +113,11 @@ describe('lines read twice', () => {
     await openReview(draftOf([A, B, C, B, C, D], 1240));
     expect(itemRowNames()).toEqual([
       'Milk 2L 1.50',
-      `Bread ×2${sc.flags.twice} 2.40`,
-      `Eggs 12 ×2${sc.flags.twice} 6.00`,
+      'Bread ×2 2.40',
+      'Eggs 12 ×2 6.00',
       'Apples 2.50',
     ]);
+    expect(flaggedRowNames(sc.flags.twice)).toEqual(['Bread ×2 2.40', 'Eggs 12 ×2 6.00']);
     expect(totalCheckSentence()).toBeNull();
   }, 20_000);
 
