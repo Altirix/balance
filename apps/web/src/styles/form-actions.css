@@ -1,5 +1,4 @@
-/* The sticky form footer (Shared parts "Sticky form footer"): used by the expense forms, Settle up,
-   the deleted view and Member detail. */
+/* The sticky form footer (Shared parts "Sticky form footer"): drawn by FormFooter. */
 /* Save bar: stays above the bottom navigation while the form scrolls. It never covers a field
    (it sits in the flow after the last one) and gives way while a field has focus, so the
    on-screen keyboard keeps the room. */
@@ -40,8 +39,9 @@ html:has(.form-actions) {
   background: var(--color-surface);
 }
 
-/* On desktop there is no tab bar under it either: the same room below its button. */
-.app-shell--wide .form-actions {
+/* On desktop, and before a group is open, there is no tab bar under it either: the same room below
+   its button. */
+:is(.app-shell--wide, .app-shell--entry) .form-actions {
   padding-bottom: var(--space-3);
 }
 

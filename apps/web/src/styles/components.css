@@ -1134,8 +1134,10 @@ details[open] > summary::after {
 }
 
 /* Full-screen sheets (Add expense, Edit expense, Settle up): no tab bar. With no room kept for
-   it, every sticky footer (form actions, split bar, receipt bar) sits at the bottom edge. */
-.app-shell--sheet {
+   it, every sticky footer (form actions, split bar, receipt bar) sits at the bottom edge. The
+   screens before a group (Create group, Restore a backup) have no tab bar either. */
+.app-shell--sheet,
+.app-shell--entry {
   --size-nav-space: 0px;
 }
 

@@ -63,6 +63,7 @@ import { UpdateCard } from '../../components/UpdateBanner';
 import { ReadLine } from '../../components/ReadLine';
 import { Panel } from '../../components/Panel';
 import { FootPage } from '../../components/FootPage';
+import { FormFooter } from '../../components/FormFooter';
 import { PillActions } from '../../components/PillActions';
 import { CheckMark } from '../../components/CheckMark';
 import { DetailField } from '../../components/DetailField';
@@ -77,7 +78,6 @@ import '../../styles/category-tile.css';
 import '../../styles/category-picker.css';
 import '../../styles/details-card.css';
 import '../../styles/expenses.css';
-import '../../styles/form-actions.css';
 import '../../styles/balances.css';
 import '../../styles/money-hero.css';
 import '../../styles/receipt.css';
@@ -931,18 +931,16 @@ function FooterPart() {
     <Part id="footer" title="Sticky form footer">
       <State name="Summary line and the action">
         <div className="parts__frame">
-          <div className="form-actions">
-            <p className="text-meta form-actions__summary">Split equally between 3 people</p>
+          <FormFooter summary="Split equally between 3 people">
             <button type="button" className="button button--block">
               Save expense
             </button>
-          </div>
+          </FormFooter>
         </div>
       </State>
       <State name="Two buttons (Assign items of a saved receipt)">
         <div className="parts__frame">
-          <div className="form-actions">
-            <p className="text-meta form-actions__summary">4 items left. Not in balances yet.</p>
+          <FormFooter summary="4 items left. Not in balances yet.">
             <div className="button-row button-row--fill">
               <button type="button" className="button button--secondary">
                 Split the rest
@@ -951,19 +949,16 @@ function FooterPart() {
                 Done
               </button>
             </div>
-          </div>
+          </FormFooter>
         </div>
       </State>
       <State name="A problem replaces the summary">
         <div className="parts__frame">
-          <div className="form-actions">
-            <p role="alert" className="text-meta form-actions__problem">
-              Fix the fields marked in red.
-            </p>
+          <FormFooter problem="Fix the fields marked in red.">
             <button type="button" className="button button--block">
               Save expense
             </button>
-          </div>
+          </FormFooter>
         </div>
       </State>
     </Part>
