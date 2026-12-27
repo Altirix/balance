@@ -31,7 +31,7 @@ describe('Assign items: the name of an item', () => {
   it('says so when the browser refuses to copy', async () => {
     const user = userEvent.setup();
     const sheet = await openPizza(user);
-    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('refused'));
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('refused'));
     await user.click(sheet.getByRole('button', { name: item.copyName }));
     expect(await sheet.findByText(item.copyFailed)).toBeVisible();
   });
