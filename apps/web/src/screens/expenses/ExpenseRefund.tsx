@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { useState } from 'react';
 import { Card, Row, Rows } from '../../components/Card';
@@ -164,14 +165,11 @@ function RefundStep({ ctx, record, remaining }: RefundStepProps) {
           onReceivers={(receivers) => patch({ receivers })}
         />
 
-        <Notice tone="error" role="alert">
-          {saving.problem && s.failed}
-        </Notice>
-        <div className="form-actions">
+        <FormFooter problem={saving.problem && s.failed}>
           <button type="submit" className="button button--block" disabled={saving.busy}>
             {saving.busy ? t.common.saving : s.save}
           </button>
-        </div>
+        </FormFooter>
       </form>
     </section>
   );

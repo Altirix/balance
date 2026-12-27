@@ -63,21 +63,20 @@ export function PaymentDetail({
     label: fromExpenses ? c.backToExpenses : fromElsewhere ? c.back : c.backToBalances,
   };
   if (payment === undefined) return <NotFound body={s.paymentMissing} back={back} />;
-  const line = lineOf(payment, g.view.currency);
   return (
     <section aria-labelledby="screen-title" className="balances payment-detail">
       <PageHeader
         title={c.payment}
         backTo={back.to}
         backLabel={back.label}
-        action={<DeletePayment g={g} payment={payment} line={line} />}
+        action={<DeletePayment g={g} payment={payment} />}
       />
-      <PaymentBody g={g} payment={payment} line={line} />
+      <PaymentBody g={g} payment={payment} />
     </section>
   );
 }
 
-function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem; line: string }) {
+function PaymentBody({ g, payment }: { g: GroupView; payment: PaymentItem }) {
   const goUp = useGoUp('/group');
   const { record } = payment;
   const { data } = record;
@@ -144,7 +143,7 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
         ownerId={record.id}
       />
       <SaveRow
-        summary={line}
+        summary={lineOf(payment, g.view.currency)}
         problem={saving.problem ? c.changeNotSaved : null}
         busy={saving.busy}
         label={saving.problem ? c.tryAgain : t.expenses.form.saveChanges}
@@ -154,7 +153,7 @@ function PaymentBody({ g, payment, line }: { g: GroupView; payment: PaymentItem;
 }
 
 /** The trash in the header and its confirm sheet (board PaymentDelete). */
-function DeletePayment({ g, payment, line }: { g: GroupView; payment: PaymentItem; line: string }) {
+function DeletePayment({ g, payment }: { g: GroupView; payment: PaymentItem }) {
   const goUp = useGoUp('/group');
   const [open, setOpen] = useState(false);
   const trash = useRef<HTMLButtonElement>(null);
@@ -176,7 +175,7 @@ function DeletePayment({ g, payment, line }: { g: GroupView; payment: PaymentIte
             <ConfirmSheet
               title={s.deleteTitle}
               closeLabel={c.keepIt}
-              name={line}
+              name={lineOf(payment, g.view.currency)}
               meta={formatShortDate(record.data.settled_date, g.today)}
               yes={s.deleteConfirm}
               yesIcon={<TrashIcon className="icon" />}

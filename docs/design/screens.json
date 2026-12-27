@@ -2951,7 +2951,8 @@
           "name": "Name"
         },
         {
-          "text": "Active periods"
+          "role": "button",
+          "name": "Join date"
         },
         {
           "role": "button",

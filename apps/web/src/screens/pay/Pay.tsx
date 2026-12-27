@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { readUkBank, ukBankText } from '@balance/core';
 import type { PaymentHandle } from '@balance/schema';
@@ -136,7 +137,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           }}
         />
       ) : (
-        <div className="form-actions">
+        <FormFooter>
           <button
             type="button"
             className="button button--block"
@@ -144,7 +145,7 @@ function PayForm({ g, from, to }: { g: GroupView; from: string; to: string }) {
           >
             {t.common.markAsPaid}
           </button>
-        </div>
+        </FormFooter>
       )}
     </>
   );
@@ -170,7 +171,7 @@ function PayPrompt({
   const ok = form.amount.minor !== null;
   return (
     <form
-      className="stack pay__prompt"
+      className="stack"
       noValidate
       aria-labelledby="pay-prompt-title"
       onSubmit={(e) => {
@@ -178,40 +179,43 @@ function PayPrompt({
         form.markPaid(e.currentTarget);
       }}
     >
-      <h2 id="pay-prompt-title" ref={focusOnMount} tabIndex={-1}>
-        {s.promptTitle}
-      </h2>
-      <AmountField
-        id="pay-amount"
-        label={s.paidLabel}
-        value={form.text}
-        currency={form.currency}
-        onChange={form.setText}
-        error={form.error}
-        hint={s.promptHint}
-      />
-      <RateSection {...form.rateProps} />
-      <FieldError>{form.rateError}</FieldError>
-      {form.preview && ok ? (
-        <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
-      ) : null}
-      <Notice tone="warning" role="alert">
-        {form.confirming && ok && s.overTitle}
-      </Notice>
-      <FieldError>{form.failed && t.balances.settle.saveFailed}</FieldError>
-      <div className="button-row">
-        <button type="button" className="button button--secondary" onClick={props.onNotYet}>
-          {s.notYet}
-        </button>
-        <button type="submit" className="button" disabled={form.busy}>
-          {form.confirming ? s.overYes : s.yes}
-        </button>
+      <div className="stack pay__prompt">
+        <h2 id="pay-prompt-title" ref={focusOnMount} tabIndex={-1}>
+          {s.promptTitle}
+        </h2>
+        <AmountField
+          id="pay-amount"
+          label={s.paidLabel}
+          value={form.text}
+          currency={form.currency}
+          onChange={form.setText}
+          error={form.error}
+          hint={s.promptHint}
+        />
+        <RateSection {...form.rateProps} />
+        <FieldError>{form.rateError}</FieldError>
+        {form.preview && ok ? (
+          <p aria-live="polite">{t.balances.settle.remaining(form.preview.remaining.length)}</p>
+        ) : null}
+        <Notice tone="warning" role="alert">
+          {form.confirming && ok && s.overTitle}
+        </Notice>
+        {form.amount.minor !== null && form.foreign && form.baseMinor !== null ? (
+          <p className="field__hint">
+            {formatWithBase(form.amount.minor, form.currency, form.baseMinor, props.baseCurrency)}
+          </p>
+        ) : null}
       </div>
-      {form.amount.minor !== null && form.foreign && form.baseMinor !== null ? (
-        <p className="field__hint">
-          {formatWithBase(form.amount.minor, form.currency, form.baseMinor, props.baseCurrency)}
-        </p>
-      ) : null}
+      <FormFooter problem={form.failed && t.balances.settle.saveFailed}>
+        <div className="button-row button-row--fill">
+          <button type="button" className="button button--secondary" onClick={props.onNotYet}>
+            {s.notYet}
+          </button>
+          <button type="submit" className="button" disabled={form.busy}>
+            {form.confirming ? s.overYes : s.yes}
+          </button>
+        </div>
+      </FormFooter>
     </form>
   );
 }

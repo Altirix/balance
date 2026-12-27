@@ -11,6 +11,7 @@ import {
   evaluateRecurring,
   lastPostedRun,
   liveBills,
+  listedBills,
   newRecurringDraft,
   pastRuns,
   pauseRecurring,
@@ -253,6 +254,26 @@ describe('schedule from local state', () => {
     bill = state.recurring[id];
     if (bill === undefined) throw new Error('no bill');
     expect(billSchedule(state, bill, TODAY)).toMatchObject({ status: 'ended', next: null });
+  });
+
+  it('lists active bills first, then paused, then ended, each by title', async () => {
+    const g = await world().save();
+    const over = { title: 'A ended', anchor_date: '2026-01-01', end_date: '2026-01-01' };
+    const ended = await saveBill(g, over);
+    await postRun(g, ended, '2026-01-01');
+    const paused = await saveBill(g, { title: 'B paused' });
+    await saveBill(g, { title: 'D active' });
+    await saveBill(g, { title: 'C active' });
+    const bill = (await loadState(g.groupId)).recurring[paused];
+    if (bill === undefined) throw new Error('no bill');
+    await pauseRecurring(g.who, bill);
+    const listed = listedBills(await loadState(g.groupId), '2026-12-04');
+    expect(listed.map((b) => b.bill.data.title)).toEqual([
+      'C active',
+      'D active',
+      'B paused',
+      'A ended',
+    ]);
   });
 
   it('counts past runs with the worker cap', async () => {

@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { useState, type ReactNode } from 'react';
 import type { Transfer } from '@balance/core';
 import { newId } from '@balance/schema';
@@ -163,12 +164,7 @@ function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pai
           {form.overConfirm === null ? null : (
             <OverSheet {...form.overConfirm} view={view} pair={pair} form={form} />
           )}
-          <div className="form-actions">
-            {form.failed ? (
-              <p role="alert" className="text-meta form-actions__problem">
-                {s.saveFailed}
-              </p>
-            ) : null}
+          <FormFooter problem={form.failed && s.saveFailed}>
             <button
               type="submit"
               className="button button--block"
@@ -177,7 +173,7 @@ function SettleForm({ g, ids, fixed }: { g: GroupView; ids: string[]; fixed: Pai
               <CheckIcon className="icon" />
               {form.failed ? t.common.tryAgain : t.common.markAsPaid}
             </button>
-          </div>
+          </FormFooter>
         </form>
       </section>
       {/* Kept mounted while Settle up shows, so photos picked there stay with the payment. */}

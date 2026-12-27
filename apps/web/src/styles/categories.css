@@ -243,16 +243,3 @@
 .cat-choose__add {
   margin-top: var(--space-4);
 }
-
-.cat-editor__failed {
-  margin: var(--space-3) 0 0;
-}
-
-.cat-editor__confirm {
-  margin-top: var(--space-4);
-}
-
-.cat-editor__confirm > p {
-  margin: 0;
-  font-size: var(--text-sm);
-}

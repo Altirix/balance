@@ -1346,7 +1346,7 @@ async function growGroup(page: Page): Promise<void> {
     await page.getByLabel('Name', { exact: true }).fill(name);
     // One moved in earlier, so a payer-left state can sit in the past.
     if (movedInDaysAgo !== undefined)
-      await page.getByLabel('Move in date').fill(daysAgo(movedInDaysAgo));
+      await page.getByLabel('Join date').fill(daysAgo(movedInDaysAgo));
     await page.getByRole('button', { name: 'Add member' }).click();
     await page.getByText(`${name} was added.`).waitFor();
   }
@@ -2505,6 +2505,31 @@ function unevenCardInsets(): string[] {
     });
 }
 
+/**
+ * Main actions a person has to scroll for: on a screen taller than the window, the button that
+ * saves or goes on is in the sticky footer (FormFooter), and that footer is in the window. While a
+ * field has focus the footer gives way to the keyboard. A sheet keeps its own buttons. Runs in
+ * the page.
+ */
+function actionsOutOfReach(): string[] {
+  const root = document.documentElement;
+  // Beside a list on a desktop, the screen is its panel: the list may scroll on its own.
+  const scrolls = (button: Element) =>
+    (button.closest('.desk-panel') ?? root).scrollHeight > root.clientHeight + 1;
+  if (document.activeElement?.matches('input, select, textarea') === true) return [];
+  const main =
+    '.button--block:not(.button--secondary), .button[type="submit"], .pill-actions__main';
+  return [...document.querySelectorAll(`main :is(${main})`)]
+    .filter((button) => button.getBoundingClientRect().height > 0 && scrolls(button))
+    .filter((button) => button.closest('[role="dialog"], [role="alertdialog"]') === null)
+    .filter((button) => {
+      if (button.closest('.form-actions') === null) return true;
+      const { top, bottom } = button.getBoundingClientRect();
+      return top < 0 || bottom > root.clientHeight;
+    })
+    .map((button) => (button.textContent ?? '').trim());
+}
+
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
   const width = await page.evaluate(() => ({
@@ -2521,6 +2546,9 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // Every card on a screen keeps one side inset, so rows in stacked cards line up.
   const insets = await page.evaluate(unevenCardInsets);
   expect.soft(insets, `${screen.id}: card inset differs`).toEqual([]);
+  // The person found a Save button that had to be scrolled to while others float.
+  const outOfReach = await page.evaluate(actionsOutOfReach);
+  expect.soft(outOfReach, `${screen.id}: main action not in the floating footer`).toEqual([]);
   const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
   for (const element of required) {
     await expect
