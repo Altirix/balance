@@ -8,6 +8,7 @@ import { MemberChip } from '../../components/MemberChip';
 import { snapToMiddle, snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
+import { PrintedName } from '../../components/PrintedName';
 import { Tick } from '../../components/Tick';
 import { formatAmount, formatPlain } from '../../components/money';
 import {
@@ -17,6 +18,8 @@ import {
   hadBy,
   type ItemLineDraft,
   itemLineProblems,
+  namesText,
+  printedBeside,
   itemsAtLimit,
   type ItemsDraft,
   itemsGap,
@@ -106,12 +109,7 @@ export interface SavedReceipt {
 export function ItemsView(props: ItemsViewProps) {
   const { items, members, evaluation, total, currency, saved } = props;
   const c = t.sheets.items;
-  const [pickedIds, setPickedIds] = useState<readonly string[]>([props.meId]);
-  // Someone who left the list is no longer chosen.
-  const chosen = members.filter((m) => pickedIds.includes(m.id));
-  const chosenIds = chosen.map((m) => m.id);
-  const choose = (id: string) =>
-    setPickedIds(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  const { chosen, chosenIds, choose } = useChosen(members, props.meId);
   const frame = useFormDeskState();
   const inline = props.inline === true ? frame : null;
   const row = useOpenRow(items, currency, props.onChange, inline);
@@ -169,11 +167,7 @@ export function ItemsView(props: ItemsViewProps) {
         onPick={row.pick}
         onMenu={() => setOpen(null)}
       />
-      {row.atLimit ? (
-        <p className="field__hint" role="status">
-          {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
-        </p>
-      ) : null}
+      {row.atLimit ? <LimitReached /> : null}
     </>
   );
   const openItem =
@@ -227,10 +221,21 @@ export function ItemsView(props: ItemsViewProps) {
   );
 }
 
-/** The search as it opens: at the item that `find` found this receipt by. */
-function startOf(items: ItemsDraft, find = ''): ItemSearchState {
-  const names = items.lines.map((line) => line.name);
-  return { typed: find, at: 0, foundId: items.lines[itemWithWords(names, find)]?.id ?? null };
+const LimitReached = () => (
+  <p className="field__hint" role="status">
+    {t.expenses.items.limitReached(MAX_RECEIPT_ITEMS)}
+  </p>
+);
+
+/** The people that items are chosen for, `meId` at first; a tap on a chip adds or drops one. */
+function useChosen(members: readonly MemberOption[], meId: string) {
+  const [pickedIds, setPickedIds] = useState<readonly string[]>([meId]);
+  // Someone who left the list is no longer chosen.
+  const chosen = members.filter((m) => pickedIds.includes(m.id));
+  const chosenIds = chosen.map((m) => m.id);
+  const choose = (id: string) =>
+    setPickedIds(chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id]);
+  return { chosen, chosenIds, choose };
 }
 
 function whoseItems(chosen: readonly MemberOption[], meId: string): string {
@@ -239,6 +244,12 @@ function whoseItems(chosen: readonly MemberOption[], meId: string): string {
   if (first === undefined) return c.noOnes;
   if (chosen.length > 1) return c.several(chosen.length);
   return first.id === meId ? c.yours : c.theirs(first.name);
+}
+
+/** The search as it opens: at the item that `find` found this receipt by. */
+function startOf(items: ItemsDraft, find = ''): ItemSearchState {
+  const names = items.lines.map(namesText);
+  return { typed: find, at: 0, foundId: items.lines[itemWithWords(names, find)]?.id ?? null };
 }
 
 function ItemsHeader(props: {
@@ -690,6 +701,7 @@ function ItemLine(props: {
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
+          <PrintedName name={printedBeside(line)} />
           {props.note === '' ? null : (
             <span id={noteId} className="field__hint items-view__note">
               {props.note}

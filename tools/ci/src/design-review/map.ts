@@ -82,7 +82,9 @@ export interface DesignFixture {
   importRepeatsFile: { path: string };
   offlineExpense: { title: string; amount: string; paidBy: string };
   newcomer: string;
-  receipts: Record<'desk' | 'phone' | 'groceries', { photos: ReceiptRow[][] }>;
+  /** The group's own item names: receipt name, readable name (board ItemNames). */
+  itemNames: [string, string][];
+  receipts: Record<'desk' | 'phone' | 'groceries' | 'names', { photos: ReceiptRow[][] }>;
   /** The groups of one phone, for the total on the start page. */
   severalGroups: { name: string; you: string; others: string[]; expenses: DesignExpense[] }[];
   aloneGroup: { name: string; you: string };

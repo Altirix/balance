@@ -7,7 +7,7 @@ import type {
   ScanWarning,
 } from '@balance/schema';
 import type { LimitsConfig } from '../config';
-import { buildDraft, parseModelOutput } from './output';
+import { buildDraft, parseModelOutput, readableNames } from './output';
 
 // A server reader (D20, 02 Architecture 13.2): one module exporting a `ScanProvider`, listed in
 // `SCAN_PROVIDER_REGISTRY` and chosen by `SCAN_PROVIDER`. The service knows only this interface.
@@ -85,6 +85,8 @@ export interface ScanReader {
     options: ScanReadOptions,
     signal: AbortSignal,
   ): Promise<ScanReadResult>;
+  /** A readable name for each printed one, or null where the model is not sure. */
+  nameItems(names: readonly string[], signal: AbortSignal): Promise<(string | null)[]>;
 }
 
 export interface ScanProvider {
@@ -114,11 +116,19 @@ export interface ScanRuntime {
     signal: AbortSignal,
     ocr?: ScanOcrLines | null,
   ): Promise<string>;
+  /** The text the model wrote for a list of printed names, with no photo. */
+  nameItems?(names: readonly string[], signal: AbortSignal): Promise<string>;
 }
 
 /** A reader for a model that writes the JSON of the scan schema; anything else is `bad_output`. */
 export function readerFromAnswers(runtime: ScanRuntime): ScanReader {
   return {
+    async nameItems(names, signal) {
+      if (runtime.nameItems === undefined) throw new ScanRuntimeError('internal');
+      const readable = readableNames(await runtime.nameItems(names, signal), names);
+      if (readable === null) throw new ScanRuntimeError('bad_output');
+      return readable;
+    },
     maxPhotos: runtime.maxPhotos,
     async read(images, options, signal) {
       const ocr = options.ocr ?? null;

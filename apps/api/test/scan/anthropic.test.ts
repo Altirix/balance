@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SCAN_MAX_PHOTOS } from '@balance/schema';
+import { SCAN_MAX_PHOTOS, scanModelJsonSchema } from '@balance/schema';
 import {
   ANTHROPIC_API_VERSION,
-  anthropicOutputSchema,
   createAnthropicRuntime,
   type AnthropicRuntimeOptions,
 } from '../../src/scan/anthropic';
+import { stripSchemaObject } from '../../src/scan/http';
 import { SCAN_SYSTEM_PROMPT } from '../../src/scan/prompt';
 import { ScanRuntimeError, type ScanImage } from '../../src/scan/provider';
 
@@ -249,7 +249,7 @@ describe('createAnthropicRuntime request', () => {
     await rt.infer([photo(1)], signal());
     const format = (calls[0] as Call).body.output_config?.format;
     expect(format?.type).toBe('json_schema');
-    expect(format?.schema).toEqual(anthropicOutputSchema());
+    expect(format?.schema).toEqual(stripSchemaObject(scanModelJsonSchema()));
     const text = JSON.stringify(format?.schema);
     for (const word of ['maxLength', 'maxItems', 'minimum', 'maximum', '$schema']) {
       expect(text).not.toContain(`"${word}"`);

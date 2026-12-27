@@ -8,6 +8,7 @@ import {
   itemShareOutcome,
   itemSplitMemberIds,
   itemSplitPreview,
+  keepsPrinted,
   type ItemSplitPreview,
   money,
   nameProblem,
@@ -28,6 +29,7 @@ import {
 } from '@balance/core';
 import { amountToInputText, formatAmount, formatScaled } from '../../components/money';
 import {
+  type Item,
   ItemId,
   type ItemTaxGroup,
   MAX_ITEM_LABEL_LENGTH,
@@ -52,6 +54,10 @@ import { formatShortDate } from '../../group/format';
 export interface ItemLineDraft {
   id: string;
   name: string;
+  /** A line read from a receipt: its name there, however `name` is changed. */
+  printed?: string;
+  /** Draft only: `name` was worked out by the app or the LLM, or typed over the one read. */
+  namedBy?: 'app' | 'llm' | 'person';
   price: string;
   assignees: string[];
   /** By member: 2 of 3 beers is 2; no entry is 1. Kept from a saved receipt, never reset. */
@@ -153,6 +159,24 @@ export function newSplitDraft(memberIds: readonly string[]): SplitDraft {
 
 export function newItemLine(name = ''): ItemLineDraft {
   return { id: newId(), name, price: '', assignees: [] };
+}
+
+/** The receipt's own name of a line, when it shows beside `name`; else null. */
+export function printedBeside(line: Pick<ItemLineDraft, 'name' | 'printed'>): string | null {
+  const { name, printed } = line;
+  return printed !== undefined && keepsPrinted(printed, name) ? printed : null;
+}
+
+/** Both names of a line, for a search. */
+export const namesText = (line: ItemLineDraft): string =>
+  [line.name, printedBeside(line) ?? ''].join(' ').trim();
+
+/** The names of a line as a saved row keeps them. */
+export function savedNames(line: ItemLineDraft): Pick<Item, 'label' | 'printed_name'> {
+  return {
+    label: line.name.trim(),
+    ...present({ printed_name: printedBeside(line)?.trim() }),
+  };
 }
 
 /** The line to open once `id` is deleted: the one after, else the one before, else null. */
@@ -562,15 +586,21 @@ function shortScaled(value: number, decimals: number): string {
   return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
 }
 
-/** Rebuild a draft from a saved split and the labels of the saved expense items. */
-export function draftFromSplit(
-  split: Split,
-  currency: string,
-  labels: Readonly<Record<string, string>>,
-): SplitDraft {
+type LineNames = Readonly<Record<string, Pick<ItemLineDraft, 'name' | 'printed'>>>;
+
+/** The names of the saved expense items, by item. */
+export const lineNamesOf = (rows: readonly Item[]): LineNames =>
+  Object.fromEntries(rows.map((r) => [r.id, rowNames(r)]));
+
+export const rowNames = (row: Item) => ({
+  name: row.label,
+  ...present({ printed: row.printed_name }),
+});
+
+/** Rebuild a draft from a saved split and the names of the saved expense items. */
+export function draftFromSplit(split: Split, currency: string, names: LineNames): SplitDraft {
   const base = newSplitDraft([]);
-  if (split.method === 'item')
-    return { ...base, ...itemsFromSplit(split.inputs, currency, labels) };
+  if (split.method === 'item') return { ...base, ...itemsFromSplit(split.inputs, currency, names) };
   const byMember = <P extends { member_id: string }>(list: readonly P[], text: (p: P) => string) =>
     Object.fromEntries(list.map((p) => [p.member_id, text(p)]));
   const included = split.inputs.participants.map((p) => p.member_id);
@@ -610,7 +640,7 @@ export function draftFromSplit(
 function itemsFromSplit(
   inputs: Extract<Split, { method: 'item' }>['inputs'],
   currency: string,
-  labels: Readonly<Record<string, string>>,
+  names: LineNames,
 ): Pick<SplitDraft, 'method' | 'included' | 'items'> {
   const optional = (n: number) => (n === 0 ? '' : amountToInputText(n, currency));
   const copies = <T extends object>(list: readonly T[] | undefined) =>
@@ -622,11 +652,15 @@ function itemsFromSplit(
     items: {
       lines: inputs.items.map((i) => ({
         id: i.item_id,
-        name: labels[i.item_id] ?? '',
+        name: names[i.item_id]?.name ?? '',
         price: amountToInputText(i.price, currency),
         assignees: i.assignees.map((a) => a.member_id),
         weights: Object.fromEntries(i.assignees.map((a) => [a.member_id, a.weight])),
         ...present({
+          // A line with a place on the receipt was read there, so an unchanged name is printed.
+          printed:
+            names[i.item_id]?.printed ??
+            (i.position === undefined ? undefined : names[i.item_id]?.name),
           quantity: i.quantity,
           taxCode: i.tax_code,
           coupon: i.coupon,

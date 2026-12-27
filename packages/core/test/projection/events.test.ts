@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   everyExpense,
   budgetIdFor,
+  itemNameIdFor,
   computeBalances,
   defaultParticipants,
   isMemberActiveOn,
@@ -430,6 +431,26 @@ describe('one test for each event type', () => {
     log.add(id, body('budget.set', { category_id: IDS.category, amount: 5_000 }));
     log.add(id, body('budget.cleared'));
     expect(log.state.budgets[id]).toMatchObject({ version: 2, cleared: true });
+  });
+
+  eventTest('item_name.set', () => {
+    const { log } = richGroup();
+    const id = itemNameIdFor(log.state, 'KS TWL 12PK');
+    log.add(id, body('item_name.set', { printed_name: 'KS TWL 12PK', name: 'Towels' }));
+    log.add(id, body('item_name.set', { printed_name: 'KS TWL 12PK', name: 'Paper towels' }));
+    expect(log.state.itemNames[id]).toMatchObject({
+      version: 2,
+      cleared: false,
+      data: { name: 'Paper towels' },
+    });
+  });
+
+  eventTest('item_name.cleared', () => {
+    const { log } = richGroup();
+    const id = itemNameIdFor(log.state, 'KS TWL 12PK');
+    log.add(id, body('item_name.set', { printed_name: 'KS TWL 12PK', name: 'Towels' }));
+    log.add(id, body('item_name.cleared'));
+    expect(log.state.itemNames[id]).toMatchObject({ version: 2, cleared: true });
   });
 
   eventTest('import.committed', () => {

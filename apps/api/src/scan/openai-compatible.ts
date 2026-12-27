@@ -1,11 +1,5 @@
 import { isRecord } from '@balance/core';
-import {
-  SCAN_MAX_PHOTOS,
-  SCAN_SENT_TO_MAX_LENGTH,
-  scanModelJsonSchema,
-  ScanSentTo,
-  type ScanOcrLines,
-} from '@balance/schema';
+import { SCAN_MAX_PHOTOS, SCAN_SENT_TO_MAX_LENGTH, ScanSentTo } from '@balance/schema';
 import type { Get } from '../env';
 import {
   checkApiKey,
@@ -14,14 +8,12 @@ import {
   jsonPostRuntime,
   readBaseUrl,
   readHostedLimits,
-  stripSchemaObject,
+  type ScanAsk,
   type ScanHttpOptions,
 } from './http';
-import { SCAN_SYSTEM_PROMPT } from './prompt';
 import {
   ScanRuntimeError,
   type ScanConfig,
-  type ScanImage,
   type ScanRuntime,
   type ScanSharedSettings,
 } from './provider';
@@ -81,17 +73,15 @@ export function createOpenAiCompatibleRuntime(
 ): ScanRuntime {
   const { config } = options;
   const url = `${config.baseUrl}/chat/completions`;
-  const schema =
-    config.responseFormat === 'json_schema' ? stripSchemaObject(scanModelJsonSchema()) : null;
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (config.apiKey !== null) headers.authorization = `Bearer ${config.apiKey}`;
 
-  function body(images: readonly ScanImage[], ocr: ScanOcrLines | null): string {
+  function body({ system, name, schema, images, lines }: ScanAsk): string {
     return JSON.stringify({
       model: config.model,
       max_tokens: config.maxTokens,
       messages: [
-        { role: 'system', content: SCAN_SYSTEM_PROMPT },
+        { role: 'system', content: system },
         {
           role: 'user',
           content: [
@@ -101,14 +91,13 @@ export function createOpenAiCompatibleRuntime(
                 url: `data:${image.mime};base64,${Buffer.from(image.bytes).toString('base64')}`,
               },
             })),
-            // The JSON array keeps the lines data.
-            ...(ocr === null ? [] : [{ type: 'text', text: JSON.stringify(ocr) }]),
+            ...(lines === null ? [] : [{ type: 'text', text: JSON.stringify(lines) }]),
           ],
         },
       ],
-      ...(schema === null
-        ? {}
-        : { response_format: { type: 'json_schema', json_schema: { name: 'receipt', schema } } }),
+      ...(config.responseFormat === 'json_schema'
+        ? { response_format: { type: 'json_schema', json_schema: { name, schema } } }
+        : {}),
     });
   }
 

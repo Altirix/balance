@@ -1,4 +1,4 @@
-import { inferTaxCodes, scanTaxWarnings, parseAmountText } from '@balance/core';
+import { type KnownNames, inferTaxCodes, scanTaxWarnings, parseAmountText } from '@balance/core';
 import type { CompareRow } from '@balance/receipt-reader';
 import { newId, type ScanDraft, type ScanWarning } from '@balance/schema';
 import { amountToInputText } from '../../components/money';
@@ -6,7 +6,7 @@ import { type ItemLineDraft, type ItemsDraft } from '../expenses/split';
 import { partsOf } from './combine';
 import type { CompareSession } from './compare';
 import { copyRuns, type DuplicateGroup } from './duplicates';
-import { printedTotalGap, type ScanHandOff } from './hand-off';
+import { namesOfRead, printedTotalGap, type ScanHandOff } from './hand-off';
 import { LIVE_TAX_WARNINGS, scanLineFields, type ReviewLine, type ReviewState } from './review';
 
 // Why a line of a reading needs a look, in the form (board ScanItemsFlags). The device reader is
@@ -175,9 +175,14 @@ export function flagsOfLine(flags: ScanFlags, line: ItemLineDraft): LineFlag[] {
   return partsOf(line).flatMap((p) => flags.lines[p.id] ?? []);
 }
 
-export function useRead(items: ItemsDraft, lineId: string, value: ReadValue): ItemsDraft {
+export function useRead(
+  items: ItemsDraft,
+  lineId: string,
+  value: ReadValue,
+  names: KnownNames,
+): ItemsDraft {
   const patch = {
-    name: value.name,
+    ...namesOfRead(value.name, names),
     price: value.price,
     ...(value.quantity > 1 ? { quantity: value.quantity } : {}),
   };
@@ -185,11 +190,11 @@ export function useRead(items: ItemsDraft, lineId: string, value: ReadValue): It
   return { ...items, lines };
 }
 
-export function addGhost(form: ScanHandOff, ghost: GhostLine): ScanHandOff {
+export function addGhost(form: ScanHandOff, ghost: GhostLine, names: KnownNames): ScanHandOff {
   const id = newId();
   const line: ItemLineDraft = {
     id,
-    name: ghost.value.name,
+    ...namesOfRead(ghost.value.name, names),
     price: ghost.value.price,
     assignees: [],
     ...(ghost.value.quantity > 1 ? { quantity: ghost.value.quantity } : {}),

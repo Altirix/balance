@@ -1,9 +1,10 @@
+import { ItemLabel } from '@balance/schema';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type RouteObject } from '../src/app/router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routes } from '../src/app/routes';
-import { deleteExpense, updateExpense } from '../src/features/expenses/data';
+import { addExpense, deleteExpense, updateExpense } from '../src/features/expenses/data';
 import { ASSIGN_ROUTE_PATTERN } from '../src/features/receipt-assign/constants';
 import { ReceiptAssign } from '../src/screens/receipt-assign';
 import { loadState } from '../src/group/local';
@@ -471,6 +472,27 @@ describe('assign screen: changing the receipt', () => {
     expect(await amountOf(g)).toBe(3450);
     // Its own save is not another device's change.
     expect(screen.queryByText(s.editedNotice)).toBeNull();
+  });
+
+  it('a name typed over a receipt name joins the list of the group', async () => {
+    const g = await seedReceipt();
+    const printed = g.payload.items.map((i) =>
+      i.label === 'Pizza' ? { ...i, printed_name: ItemLabel.parse('PZZA MRG') } : i,
+    );
+    const { entity_id } = await addExpense(
+      { groupId: g.groupId, memberId: g.ana },
+      { ...g.payload, items: printed },
+    );
+    renderAssign(entity_id);
+    await userEvent.click(await screen.findByRole('button', { name: items.editName('Pizza') }));
+    await userEvent.clear(field(sheet.name));
+    await userEvent.type(field(sheet.name), 'Pizza margherita');
+    await close();
+    await waitFor(async () =>
+      expect(
+        Object.values((await loadState(g.groupId)).itemNames).map((n) => n.data),
+      ).toMatchObject([{ printed_name: 'PZZA MRG', name: 'Pizza margherita' }]),
+    );
   });
 
   it('a new item joins the receipt, and the taps made before it stay', async () => {

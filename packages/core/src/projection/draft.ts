@@ -10,6 +10,7 @@ import {
   type BudgetRecord,
   type CategoryRecord,
   type CommentRecord,
+  type ItemNameRecord,
   type ConflictNotice,
   type ExpenseRecord,
   type GroupRecord,
@@ -39,6 +40,7 @@ interface MapEntries {
   batches: BatchRecord;
   budgets: BudgetRecord;
   comments: CommentRecord;
+  itemNames: ItemNameRecord;
   occurrences: string;
 }
 interface ListItems {
@@ -172,6 +174,7 @@ export class Draft implements IndexedState {
       d.setEntry('budgets', r.id, r);
     },
     comment: (d, r) => d.setEntry('comments', r.id, r),
+    item_name: (d, r) => d.setEntry('itemNames', r.id, r),
   };
 
   declare groupId: string | null;
@@ -187,6 +190,7 @@ export class Draft implements IndexedState {
   declare batches: RecordMap<BatchRecord>;
   declare budgets: RecordMap<BudgetRecord>;
   declare comments: RecordMap<CommentRecord>;
+  declare itemNames: RecordMap<ItemNameRecord>;
   declare history: Readonly<Record<string, readonly Revision[]>>;
   declare stagedBatches: Readonly<Record<string, readonly AppliedEvent[]>>;
   declare conflicts: readonly ConflictNotice[];

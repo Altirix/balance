@@ -31,6 +31,7 @@ budgets:
   00000000-0000-7a5c-b1f7-7cf1e3ceba0c {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":22705,"category_id":"00000000-0000-7000-8000-000000000001"},"id":"00000000-0000-7a5c-b1f7-7cf1e3ceba0c","lastEventId":"00000004-0000-7000-8000-000000002607","lastSeq":7,"version":1}
   00000000-0000-79e5-bcae-bb8b853df747 {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":38674,"category_id":null},"id":"00000000-0000-79e5-bcae-bb8b853df747","lastEventId":"00000004-0000-7000-8000-000000002618","lastSeq":24,"version":1}
 comments:
+itemNames:
 history: "left out: its records are the states after each event"
 stagedBatches:
   00000005-0000-7000-8000-00000000271b [{"author_kind":"member","author_member_id":"00000002-0000-7000-8000-000000000001","base_version":0,"batch_id":"00000005-0000-7000-8000-00000000271b","client_ts":"2026-01-01T00:00:00.000Z","conflict":false,"device_id":"deviceAAAA","entity_id":"00000002-0000-7000-8000-00000000271c","entity_type":"member","entity_version":1,"group_id":"00000001-0000-7000-8000-000000000001","id":"00000004-0000-7000-8000-000000002619","payload":{"name":"Imp12","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"schema_version":1,"seq":25,"server_ts":"2026-01-02T00:00:00.000Z","type":"member.added"}]

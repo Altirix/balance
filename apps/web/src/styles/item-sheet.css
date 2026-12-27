@@ -66,6 +66,25 @@
   height: 18px;
 }
 
+/* Under a readable name: what the receipt prints, with Copy right after it. */
+.item-sheet__printed {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.item-sheet__printed .copy-button {
+  /* Its touch size stays; it takes no more height than the line. */
+  margin-block: calc((1lh - var(--size-touch)) / 2);
+  margin-inline: calc(-1 * var(--space-2));
+  vertical-align: middle;
+}
+
+.item-sheet__printed .copy-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
 /* No price yet: £0.00 greys like an empty amount (money-hero.css), holding the total's room. */
 .item-sheet__each {
   /* Kept one line tall at a quantity of 1 too, so a count past one does not push the sheet down. */

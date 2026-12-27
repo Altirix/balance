@@ -1,3 +1,4 @@
+import { useScanAuth } from '../../features/scan/reader';
 import { useContext, useMemo, useState } from 'react';
 import { InPanel } from '../../components/HeaderSlot';
 import { useScanPlace } from '../../features/layout/scan-panel';
@@ -6,12 +7,7 @@ import { useGroupView, type GroupView } from '../../features/settlements/group-v
 import { useReaderState } from '../../features/scan/ocr/device';
 import { useHeldPictures } from '../../features/receipt-pictures/bitmap';
 import { photosInMemory } from '../../features/scan/results';
-import {
-  handOverScan,
-  useScanAuth,
-  useScanSession,
-  type ScanEnv,
-} from '../../features/scan/session';
+import { handOverScan, useScanSession, type ScanEnv } from '../../features/scan/session';
 import type { CameraErrorCode } from '../../features/scan/camera/source';
 import { CameraView } from './CameraView';
 import { CompareConsent } from './CompareConsent';

@@ -13,6 +13,7 @@ export const ENTITY_TYPES = [
   'batch',
   'budget',
   'comment',
+  'item_name',
 ] as const;
 /** Entity type enum schema. */
 export const EntityType = z.enum(ENTITY_TYPES);

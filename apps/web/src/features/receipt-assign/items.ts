@@ -5,7 +5,13 @@ import {
   ItemId,
   MemberId,
 } from '@balance/schema';
-import { countOf, draftFromSplit, type ItemLineDraft, type ItemsDraft } from '../expenses/split';
+import {
+  countOf,
+  draftFromSplit,
+  lineNamesOf,
+  type ItemLineDraft,
+  type ItemsDraft,
+} from '../expenses/split';
 import type { ItemInputs } from './model';
 
 /* A saved receipt's items as the drafts Assign items edits, and what a change of them means. */
@@ -13,8 +19,7 @@ import type { ItemInputs } from './model';
 /** The saved items with the taps so far. A fee is named by its place, so its row keeps its key. */
 export function receiptItems(record: ExpenseRecord, inputs: ItemInputs): ItemsDraft {
   const { currency, items } = record.data;
-  const labels = Object.fromEntries(items.map((i) => [i.id, i.label]));
-  const draft = draftFromSplit({ method: 'item', inputs }, currency, labels).items;
+  const draft = draftFromSplit({ method: 'item', inputs }, currency, lineNamesOf(items)).items;
   // One order on every phone (G5), whoever tapped first.
   const lines = draft.lines.map((line) => ({
     ...line,
@@ -73,6 +78,6 @@ export function contentOf({ split, items }: ExpenseCreatedPayload): string {
   if (split.method !== 'item') return '';
   return JSON.stringify([
     { ...split.inputs, items: split.inputs.items.map(nobodyOn) },
-    items.filter((i) => i.kind === 'item').map((i) => i.label),
+    items.filter((i) => i.kind === 'item').map((i) => [i.label, i.printed_name]),
   ]);
 }

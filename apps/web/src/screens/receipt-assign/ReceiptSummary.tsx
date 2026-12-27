@@ -12,6 +12,7 @@ import { OpenRow, Row, Rows } from '../../components/Card';
 import { CopyButton } from '../../components/CopyButton';
 import { formatAmount, formatPlain } from '../../components/money';
 import { snapToMiddle } from '../../components/into-view';
+import { PrintedName } from '../../components/PrintedName';
 import { memberName } from '../../features/expenses/data';
 import { askedItem } from '../../features/expenses/list';
 import { receiptNote } from '../../features/expenses/split';
@@ -54,7 +55,7 @@ export function ReceiptSummary(props: {
   const { currency } = record.data;
   const { lines, view, status, tones } = receiptSummaryData(state, record, inputs);
   // Opened from a search in Expenses: the line it met.
-  const names = lines.map((line) => line.label);
+  const names = lines.map((line) => `${line.label} ${line.printed ?? ''}`);
   const foundId = lines[itemWithWords(names, find)]?.id ?? null;
   const openId = chosenId === undefined ? foundId : chosenId;
   const open = isOpenReceipt(record.data.split);
@@ -165,6 +166,7 @@ function ItemRow(props: {
         <span ref={props.found ? snapToMiddle : undefined}>
           {line.label}
           {(line.quantity ?? 1) > 1 ? <span className="field__hint"> ×{line.quantity}</span> : null}
+          <PrintedName name={line.printed} />
         </span>
       }
       sub={note === '' ? undefined : note}
@@ -199,14 +201,15 @@ function ItemDetail(props: { line: ReceiptLineView; who: string; cutOut: ReactNo
   const { line } = props;
   const d = t.receipt.detail;
   const s = t.sheets.item;
+  const printed = line.printed ?? line.label;
   return (
     <>
       <div className="receipt-items__fact">
-        <span>{line.places.length === 0 ? s.name : d.onReceipt}</span>
+        <span>{line.places.length === 0 && line.printed === null ? s.name : d.onReceipt}</span>
         <span className="receipt-items__value">
-          <span dir="auto">{line.label}</span>
+          <span dir="auto">{printed}</span>
           <CopyButton
-            text={line.label}
+            text={printed}
             label={s.copyName}
             copied={s.copied}
             copyFailed={s.copyFailed}

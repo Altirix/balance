@@ -22,6 +22,7 @@ import {
 } from './limits';
 import {
   CurrencyCode,
+  ItemLabel,
   MinorAmount,
   NonNegativeMinorAmount,
   PositiveMinorAmount,
@@ -184,11 +185,45 @@ export type ScanModelOutput = z.infer<typeof ScanModelOutput>;
  * JSON Schema of `ScanModelOutput`, for the structured output of a provider that supports it. Built
  * from the Zod schema, so the two cannot drift.
  */
-export function scanModelJsonSchema(): Record<string, unknown> {
-  const schema: Record<string, unknown> = { ...z.toJSONSchema(ScanModelOutput, { io: 'input' }) };
+export const scanModelJsonSchema = () => jsonSchemaOf(ScanModelOutput);
+export const scanNamesJsonSchema = () => jsonSchemaOf(ScanNamesModelOutput);
+
+function jsonSchemaOf(output: z.ZodMiniType): Record<string, unknown> {
+  const schema: Record<string, unknown> = { ...z.toJSONSchema(output, { io: 'input' }) };
   delete schema.$schema;
   return schema;
 }
+
+/*
+ * Readable names for printed ones (`POST /v1/groups/{id}/scan/names`): text only, no photo. The
+ * names are as untrusted as a photo, and so is what the model writes.
+ */
+
+/** The printed names of receipt lines that the app could not read, each once. */
+export const ScanNamesRequest = z.strictObject({
+  names: z.array(ItemLabel).check(z.minLength(1), z.maxLength(SCAN_MAX_ITEMS, { abort: true })),
+});
+export type ScanNamesRequest = z.infer<typeof ScanNamesRequest>;
+
+/** A readable name for each name of the request, in order; null when the model was not sure. */
+export const ScanNamesResponse = z.strictObject({
+  names: z.array(z.nullable(ItemLabel)).check(z.maxLength(SCAN_MAX_ITEMS, { abort: true })),
+});
+export type ScanNamesResponse = z.infer<typeof ScanNamesResponse>;
+
+/** What the model writes: `line` is the place of the name in the list it was given, from 0. */
+export const ScanNamesModelOutput = z.strictObject({
+  names: z
+    .array(
+      z.strictObject({
+        line: z.int().check(z.gte(0), z.lt(SCAN_MAX_ITEMS)),
+        name: z.nullable(
+          z.string().check(z.maxLength(SCAN_MAX_MODEL_TEXT_LENGTH, { abort: true })),
+        ),
+      }),
+    )
+    .check(z.maxLength(SCAN_MAX_ITEMS, { abort: true })),
+});
 
 /** One line of the draft. `line_minor` is the amount to split. */
 export const ScanDraftItem = z.strictObject({

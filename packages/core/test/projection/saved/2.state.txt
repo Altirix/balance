@@ -37,6 +37,7 @@ batches:
 budgets:
 comments:
   00000003-0000-7000-8000-000000002723 {"batchId":null,"conflict":false,"data":{"expense_id":"00000003-0000-7000-8000-000000002722","member_id":"00000002-0000-7000-8000-000000000002","text":"Was this the big shop?","written_at":"2026-01-11T09:30:00.000Z"},"id":"00000003-0000-7000-8000-000000002723","lastEventId":"00000004-0000-7000-8000-000000002356","lastSeq":27,"removed":false,"version":1}
+itemNames:
 history: "left out: its records are the states after each event"
 stagedBatches:
 conflicts:

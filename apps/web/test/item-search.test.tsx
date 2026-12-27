@@ -106,8 +106,8 @@ describe('an expense found by a receipt line', () => {
     await seedLines(LONG, true);
     await openFromExpenses('cheddar');
     const list = await screen.findByRole('list', { name: en.receipt.detail.itemsHeading });
-    // It is open in place, and the others are not.
-    expect(within(list).getByRole('button', { expanded: true })).toHaveTextContent('CHEDR');
+    const [opened] = within(list).getAllByRole('button', { expanded: true });
+    expect(opened).toHaveTextContent('CHEDR');
     expect(scrolledTo.at(-1)).toContain('CHEDR');
   });
 

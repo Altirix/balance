@@ -103,6 +103,12 @@ class FakeScanServer {
   statusReads = 0;
   /** While closed, a sent scan waits before the server takes it (the upload is on its way). */
   readonly upload = new Gate();
+  /** What the LLM calls each printed name; one it does not know is left out. */
+  readonly itemNames = new Map<string, string>();
+  /** The LLM gives no answer for names. */
+  namesFail = false;
+  /** Every list of names the server got. */
+  readonly namesAsked: (readonly string[])[] = [];
   private queue: Answer[] = [];
   private jobs = new Map<string, Answer>();
   /** Answers queued and not given yet. */
@@ -111,6 +117,9 @@ class FakeScanServer {
   reset(status: ScanStatusResponse | Error = ONE_PHOTO): void {
     this.status = status;
     this.received.length = 0;
+    this.itemNames.clear();
+    this.namesFail = false;
+    this.namesAsked.length = 0;
     this.statusReads = 0;
     this.queue = [];
     this.jobs.clear();
@@ -174,6 +183,12 @@ class FakeScanServer {
         ? Promise.reject(this.status)
         : Promise.resolve(this.status);
     },
+    askItemNames: (_groupId: string, _auth: unknown, names: readonly string[]) => {
+      this.namesAsked.push(names);
+      return this.namesFail
+        ? Promise.reject(new ApiError('http', 503, 'scan_busy'))
+        : Promise.resolve(names.map((name) => this.itemNames.get(name) ?? null));
+    },
     startScan: async (
       _groupId: string,
       _auth: unknown,
@@ -218,6 +233,8 @@ export const scanServer = new FakeScanServer();
 /** The module `api/scan` answered by `scanServer`. */
 export const scanApi = {
   getScanStatus: () => scanServer.api.getScanStatus(),
+  askItemNames: (...args: Parameters<FakeScanServer['api']['askItemNames']>) =>
+    scanServer.api.askItemNames(...args),
   startScan: (...args: Parameters<FakeScanServer['api']['startScan']>) =>
     scanServer.api.startScan(...args),
   readScanJob: (...args: Parameters<FakeScanServer['api']['readScanJob']>) =>

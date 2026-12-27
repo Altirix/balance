@@ -3,8 +3,8 @@ import { t } from '../i18n';
 import { FormFooter } from './FormFooter';
 
 interface SaveRowProps {
-  /** What is about to be saved, such as the split. */
-  summary: ReactNode;
+  /** What is about to be saved, such as the split; none when the fields say it all. */
+  summary?: ReactNode;
   /** Fields to fix after a try, or why a save failed: in place of the summary, in red. */
   problem: string | null;
   busy: boolean;
@@ -19,13 +19,14 @@ interface SaveRowProps {
  * the screen (Shared parts "Sticky form footer"). The button says Saving… while it runs.
  */
 export function SaveRow({ summary, problem, busy, label, blockedBy, disabled }: SaveRowProps) {
+  const says = problem !== null || summary !== undefined ? 'save-summary' : undefined;
   return (
     <FormFooter lineId="save-summary" summary={summary} problem={problem}>
       <button
         type="submit"
         className="button button--block"
         disabled={busy || disabled === true || blockedBy !== undefined}
-        aria-describedby={blockedBy ?? 'save-summary'}
+        aria-describedby={blockedBy ?? says}
       >
         {busy ? t.common.saving : label}
       </button>

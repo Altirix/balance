@@ -1,4 +1,4 @@
-import { receiptSplitInputs } from '@balance/core';
+import { type KnownNames, readableName, receiptSplitInputs } from '@balance/core';
 import { newId } from '@balance/schema';
 import { newExpenseDraft, type ExpenseDraft } from '../expenses/form';
 import { amountToInputText } from '../../components/money';
@@ -31,8 +31,9 @@ export type KeepChoices = Pick<ReviewState, 'keepPicture' | 'keepWhole' | 'keepO
 /**
  * The expense form's draft of a reading, its lines on the Items split with no one on them. When
  * every field reads, core makes the lines as a save would; otherwise each line keeps its text.
+ * A line in receipt shorthand gets a readable name when it can be worked out.
  */
-export function scanDraftOf(state: ReviewState): ScanHandOff {
+export function scanDraftOf(state: ReviewState, known: KnownNames = new Map()): ScanHandOff {
   const evaluation = evaluateReview(state);
   const base = newExpenseDraft({ date: state.date, payerId: state.payerId, participantIds: [] });
   const { draft: receipt, check } = evaluation;
@@ -41,10 +42,16 @@ export function scanDraftOf(state: ReviewState): ScanHandOff {
     ? draftFromSplit(
         { method: 'item', inputs: receiptSplitInputs(receipt) },
         state.currency,
-        Object.fromEntries(receipt.lines.map((l) => [l.item_id, l.name])),
+        Object.fromEntries(receipt.lines.map((l) => [l.item_id, { name: l.name }])),
       )
     : { ...base.split, method: 'item', included: [], items: textItems(state) };
-  const items = combineSameItems(split.items, state.currency);
+  const items = combineSameItems(
+    {
+      ...split.items,
+      lines: split.items.lines.map((line) => ({ ...line, ...namesOfRead(line.name, known) })),
+    },
+    state.currency,
+  );
   return {
     draft: {
       ...base,
@@ -64,6 +71,15 @@ export function scanDraftOf(state: ReviewState): ScanHandOff {
       keepOriginals: state.keepOriginals,
     },
   };
+}
+
+/** The names of a line read as `printed`: its readable name when there is one. */
+export function namesOfRead(
+  printed: string,
+  known: KnownNames,
+): Pick<ItemLineDraft, 'name' | 'printed' | 'namedBy'> {
+  const name = readableName(printed, known);
+  return { printed, name: name ?? printed, namedBy: name === null ? undefined : 'app' };
 }
 
 function textItems(state: ReviewState): SplitDraft['items'] {

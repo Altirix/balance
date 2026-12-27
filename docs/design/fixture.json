@@ -288,7 +288,7 @@
   },
   "newcomer": "Rui",
   "receipts": {
-    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList. `groceries` (two overlapping photos) is the bill kept with the Groceries expense (ExpenseDetailPhotos, ExpensePhotos and the bill PDF boards).",
+    "$comment": "Receipts drawn as photos and read by the real on-device reader: `desk` for the desktop scan boards (ScanItemsDesk*), `phone` (two overlapping photos) for ScanItemsList. `groceries` (two overlapping photos) is the bill kept with the Groceries expense (ExpenseDetailPhotos, ExpensePhotos and the bill PDF boards). `names` prints shorthand, for the boards of readable item names (ScanItemsNames*).",
     "desk": {
       "photos": [
         [
@@ -558,6 +558,40 @@
           ]
         ]
       ]
+    },
+    "names": {
+      "photos": [
+        [
+          [
+            "CORNER SHOP",
+            ""
+          ],
+          [
+            "Tel 0161 496 0000",
+            ""
+          ],
+          [
+            "CHKN BRST FILLET",
+            "3.50"
+          ],
+          [
+            "KS TWL 12PK",
+            "8.25"
+          ],
+          [
+            "FLAMIN CHICK",
+            "8.95"
+          ],
+          [
+            "",
+            ""
+          ],
+          [
+            "TOTAL",
+            "20.70"
+          ]
+        ]
+      ]
     }
   },
   "offlineExpense": {
@@ -708,5 +742,19 @@
       ]
     },
     "shared": "Club Sandwich"
-  }
+  },
+  "itemNames": [
+    [
+      "CHKN BRST FILLET",
+      "Chicken breast fillet"
+    ],
+    [
+      "FLAMIN CHICK",
+      "Flamin' hot chicken"
+    ],
+    [
+      "KS TWL 12PK",
+      "Paper towels"
+    ]
+  ]
 }

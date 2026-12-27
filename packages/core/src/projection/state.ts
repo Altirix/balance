@@ -4,6 +4,7 @@ import {
   type BudgetSetPayload,
   type CategoryCreatedPayload,
   type CommentAddedPayload,
+  type ItemNameSetPayload,
   type EntityType,
   type EventBody,
   type EventType,
@@ -93,6 +94,9 @@ export type AttachmentRecord = RecordOf<AttachmentAddedPayload, { removed: boole
 /** The payload names the writer and the time. Only the writer removes it (I30). */
 export type CommentRecord = RecordOf<CommentAddedPayload, { removed: boolean }>;
 
+/** The entity ID follows from the printed name (I31); `item_name.set` revives a cleared one. */
+export type ItemNameRecord = RecordOf<ItemNameSetPayload, { cleared: boolean }>;
+
 export interface EntityRef {
   readonly type: EntityType;
   readonly id: string;
@@ -120,6 +124,7 @@ export interface RecordByType {
   readonly batch: BatchRecord;
   readonly budget: BudgetRecord;
   readonly comment: CommentRecord;
+  readonly item_name: ItemNameRecord;
 }
 
 export type EntityRecord = RecordByType[EntityType];
@@ -160,6 +165,7 @@ export interface ProjectionState {
   readonly batches: RecordMap<BatchRecord>;
   readonly budgets: RecordMap<BudgetRecord>;
   readonly comments: RecordMap<CommentRecord>;
+  readonly itemNames: RecordMap<ItemNameRecord>;
   /** Every version of every entity, oldest first. */
   readonly history: Readonly<Record<string, readonly Revision[]>>;
   /** Batch events that wait for `import.committed`. */
@@ -202,6 +208,7 @@ export function emptyState(groupId: string | null = null): ProjectionState {
     batches: {},
     budgets: {},
     comments: {},
+    itemNames: {},
     history: {},
     stagedBatches: {},
     conflicts: [],
@@ -230,6 +237,7 @@ const RECORD_OF: {
   batch: (state, id) => ownEntry(state.batches, id),
   budget: (state, id) => ownEntry(state.budgets, id),
   comment: (state, id) => ownEntry(state.comments, id),
+  item_name: (state, id) => ownEntry(state.itemNames, id),
 };
 
 export function getRecord<K extends EntityType>(

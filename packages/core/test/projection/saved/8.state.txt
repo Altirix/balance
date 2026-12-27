@@ -1,0 +1,30 @@
+groupId: "00000001-0000-7000-8000-000000000001"
+lastSeq: 8
+group:
+  id "00000001-0000-7000-8000-000000000001"
+  version 1
+  lastSeq 1
+  lastEventId "00000004-0000-7000-8000-00000000015b"
+  conflict false
+  batchId null
+  data {"base_currency":"EUR","name":"Flat 3","time_zone":"Europe/Berlin"}
+members:
+  00000002-0000-7000-8000-000000000001 {"archiveReason":null,"archived":false,"batchId":null,"conflict":false,"data":{"name":"Ana","payment_handles":[],"periods":[{"join_date":"2026-01-01","leave_date":null}]},"id":"00000002-0000-7000-8000-000000000001","lastEventId":"00000004-0000-7000-8000-00000000015c","lastSeq":2,"version":1}
+expenses:
+settlements:
+presets:
+recurring:
+categories:
+attachments:
+batches:
+budgets:
+comments:
+itemNames:
+  00000000-0000-7096-bbe1-1d539742156d {"batchId":null,"cleared":true,"conflict":false,"data":{"name":"Paper towels","printed_name":"KS TWL 12PK"},"id":"00000000-0000-7096-bbe1-1d539742156d","lastEventId":"00000004-0000-7000-8000-000000003008","lastSeq":8,"version":3}
+  00000000-0000-73e1-ae14-3090d59f8201 {"batchId":null,"cleared":false,"conflict":false,"data":{"name":"Greek style yogurt","printed_name":"Grk style yog"},"id":"00000000-0000-73e1-ae14-3090d59f8201","lastEventId":"00000004-0000-7000-8000-000000003007","lastSeq":7,"version":3}
+history: "left out: its records are the states after each event"
+stagedBatches:
+conflicts:
+pendingEventIds:
+occurrences:
+refunds:

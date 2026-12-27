@@ -38,7 +38,7 @@ function leftOut(short: string, long: string): string | null {
  * (chkn, brst), or a start and then such letters (toms, yogrt). "best" is not short for "breast":
  * a print that keeps a vowel later on has dropped no consonants.
  */
-function isShortFor(short: string, long: string): boolean {
+export function isShortFor(short: string, long: string): boolean {
   if (short.length < SHORT_MIN || short.length >= long.length || short[0] !== long[0]) return false;
   let same = 1;
   while (same < short.length && short[same] === long[same]) same += 1;

@@ -23,6 +23,7 @@ attachments:
 batches:
 budgets:
 comments:
+itemNames:
 history: "left out: its records are the states after each event"
 stagedBatches:
 conflicts:

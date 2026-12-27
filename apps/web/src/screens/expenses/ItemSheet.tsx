@@ -16,7 +16,7 @@ import { CopyButton } from '../../components/CopyButton';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount } from '../../components/money';
-import { type ItemLineDraft, itemLineProblems } from '../../features/expenses/split';
+import { type ItemLineDraft, itemLineProblems, printedBeside } from '../../features/expenses/split';
 import { t } from '../../i18n';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
@@ -142,6 +142,12 @@ function ItemPanel(props: ItemSheetProps) {
   );
 }
 
+/** A typed name: the group learns it when the receipt prints another. */
+const typedName = (line: ItemLineDraft, name: string) => ({
+  name,
+  namedBy: line.printed === undefined ? undefined : ('person' as const),
+});
+
 /** What the item shows: its places, name and total, Details, Who had it and Delete item. */
 function ItemBody(props: ItemSheetProps) {
   const { line, currency } = props;
@@ -219,7 +225,11 @@ function ItemBody(props: ItemSheetProps) {
         line={line}
         currency={currency}
         nameError={props.nameError}
-        onName={(name) => props.onPatch({ name })}
+        onName={(name) => props.onPatch(typedName(line, name))}
+        onNameLeft={() => {
+          if (line.name.trim() === '' && line.printed !== undefined)
+            props.onPatch({ name: line.printed, namedBy: undefined });
+        }}
         total={{
           id: `${uid}-total`,
           value: typing.total ?? shown.total,
@@ -278,6 +288,7 @@ function ItemHero(props: {
   currency: string;
   nameError?: string | null;
   onName: (name: string) => void;
+  onNameLeft: () => void;
   total: {
     id: string;
     value: string;
@@ -289,6 +300,19 @@ function ItemHero(props: {
   const { line, currency, nameError, total } = props;
   const s = t.sheets.item;
   const n = itemNumbers(line, currency);
+  const printed = printedBeside(line);
+  // The receipt's own name is the one to look up online.
+  const text = printed ?? line.name.trim();
+  const copy =
+    text === '' ? null : (
+      <CopyButton
+        key={text}
+        text={text}
+        label={s.copyName}
+        copied={s.copied}
+        copyFailed={s.copyFailed}
+      />
+    );
   return (
     <div className="item-sheet__hero">
       <input
@@ -301,15 +325,17 @@ function ItemHero(props: {
         value={line.name}
         autoComplete="off"
         onChange={(e) => props.onName(stripForbiddenChars(e.target.value, false))}
+        onBlur={props.onNameLeft}
       />
-      {line.name.trim() === '' ? null : (
-        <CopyButton
-          key={line.name}
-          text={line.name.trim()}
-          label={s.copyName}
-          copied={s.copied}
-          copyFailed={s.copyFailed}
-        />
+      {printed === null ? (
+        copy
+      ) : (
+        <p className="item-sheet__printed">
+          {line.namedBy === 'app' || line.namedBy === 'llm'
+            ? s.suggested(printed)
+            : s.onReceipt(printed)}
+          {copy}
+        </p>
       )}
       {nameError ? (
         <p id={props.errorId} className="field__error">

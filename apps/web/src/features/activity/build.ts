@@ -248,6 +248,8 @@ const EVENTS: { [K in EventType]: EventKind<K> } = {
   'category.archived': { sentence: s.categoryArchived },
   'budget.set': { sentence: t.budget.activity.set },
   'budget.cleared': { sentence: t.budget.activity.cleared },
+  'item_name.set': { sentence: s.itemNameSet },
+  'item_name.cleared': { sentence: s.itemNameCleared, lines: 'none' },
   'attachment.added': {
     sentence: s.attachmentAdded,
     ...created,
