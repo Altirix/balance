@@ -311,6 +311,8 @@ To change the choice later, edit the expense.
 
 Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**. It is the same screen, so you can also add an item, or fix a name or a price there.
 
+Not sure what an item is? Open it with **"Edit"** and tap the copy icon beside its name, then paste the name into a web search. On a saved expense you can also hold the item's name, or drag over it with a mouse, to select it.
+
 ## 7. Balances and settling up
 
 <p align="center">

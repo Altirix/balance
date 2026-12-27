@@ -545,7 +545,7 @@
       "id": "pills",
       "name": "Copy pill",
       "board": "PartCopyPill",
-      "what": "Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it.",
+      "what": "Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it. CopyButton is the bare icon beside a value typed in place (an item's name in its sheet); it turns into a check once copied.",
       "components": [
         {
           "name": "LinkPill",
@@ -554,9 +554,13 @@
         {
           "name": "CopyPill",
           "file": "apps/web/src/components/IconCard.tsx"
+        },
+        {
+          "name": "CopyButton",
+          "file": "apps/web/src/components/CopyButton.tsx"
         }
       ],
-      "css": ["link-pill", "copy-pill"],
+      "css": ["link-pill", "copy-pill", "copy-button"],
       "measure": [
         {
           "label": "Pill",

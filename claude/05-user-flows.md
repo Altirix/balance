@@ -415,7 +415,7 @@ After "Use this result", Scanned receipt itself shows where the readers disagree
 | Lines in the viewer | In "Processed" and "Joined", each read line has an outline. A tap on it closes the viewer and opens that line's item. |
 | Peek | Each read line has a small magnifier at the start of the row, "Show where this line was read". Hold it on a phone, or hover with a mouse: a magnified crop of the receipt around that line appears above or below the row, with the line outlined and the rest dimmed. Let go to close it. A tap, Enter, or Space keeps it open; Escape or a second tap closes it. A line added by hand, or read only by the server with no device reading to match, has no magnifier. |
 | Compare | A mark that is open shows the same crop beside the two readings. |
-| After save | The expense shows the same magnifier for each line, from the kept picture, and an item's sheet in Assign items shows the crop. Holding the row itself peeks too. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
+| After save | The expense shows the same magnifier for each line, from the kept picture, and an item's sheet in Assign items shows the crop. Holding the row itself peeks too, except on the item's name: a hold there selects the name, to copy it or look it up. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
 
 #### g2. Assign items
 

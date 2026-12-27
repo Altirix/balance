@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,20 +107,25 @@ describe('the peek handle of a line', () => {
     box: { x0: 0.05, y0: 0.3, x1: 0.95, y1: 0.36 },
   };
 
+  function Row() {
+    const row = useRef<HTMLLIElement>(null);
+    return (
+      <ul>
+        <li ref={row} className="line-peek-row">
+          <LinePeek target={target} holdTarget={row} />
+          <span className="receipt-item__name">Tea</span>
+        </li>
+      </ul>
+    );
+  }
+
   function renderPeek() {
     vi.mocked(createImageBitmap).mockResolvedValue({
       width: 900,
       height: 1800,
       close: () => undefined,
     } as ImageBitmap);
-    render(
-      <ul>
-        <li className="line-peek-row">
-          <LinePeek target={target} />
-          <input aria-label="Name" defaultValue="Tea" />
-        </li>
-      </ul>,
-    );
+    render(<Row />);
     return screen.getByRole('button', { name: p.peek.handle });
   }
 
@@ -141,6 +147,14 @@ describe('the peek handle of a line', () => {
     fireEvent.pointerUp(handle, { pointerType: 'touch' });
     // The click after a hold does not pin it.
     fireEvent.click(handle);
+    expect(cutOut()).toBeNull();
+  });
+
+  it('stays closed while the name is held, which selects its text', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    renderPeek();
+    fireEvent.pointerDown(screen.getByText('Tea'), { pointerType: 'touch', button: 0 });
+    act(() => vi.advanceTimersByTime(PEEK_HOLD_MS + 10));
     expect(cutOut()).toBeNull();
   });
 

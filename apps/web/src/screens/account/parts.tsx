@@ -1,5 +1,6 @@
 import { formatRecoveryCode } from '@balance/schema';
 import { ActionRow, Card, Rows } from '../../components/Card';
+import { useCopy } from '../../components/CopyButton';
 import {
   AlertCircleIcon,
   CopyIcon,
@@ -9,7 +10,6 @@ import {
 } from '../../components/icons';
 import { accountProblem, type AccountProblem } from '../../features/account/account';
 import { useTask } from '../../components/useTask';
-import { notSaved } from '../../components/useSubmit';
 import { t } from '../../i18n';
 import { Notice } from '../../components/Notice';
 import '../../styles/details-card.css';
@@ -64,15 +64,6 @@ export function useStep(codeText?: string | null) {
       </Notice>
     ),
   };
-}
-
-/** `copied` once it worked, `failed` when the browser refused. */
-export function useCopy() {
-  const copying = useTask(notSaved);
-  const state =
-    copying.state.kind === 'done' ? 'copied' : copying.problem === null ? 'idle' : 'failed';
-  const copy = (text: string) => copying.run(() => navigator.clipboard.writeText(text));
-  return { state, copy };
 }
 
 function saveToDevice(code: string) {

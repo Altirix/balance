@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { en } from '../src/i18n/en';
 import { itemSheet, openEmptyItemEditor, typeItem } from './item-editor-support';
 
@@ -11,6 +11,31 @@ const item = en.sheets.item;
 function listed(name: string): boolean {
   return screen.queryByRole('button', { name: new RegExp(`^${name}, `) }) !== null;
 }
+
+describe('Assign items: the name of an item', () => {
+  async function openPizza(user: ReturnType<typeof userEvent.setup>) {
+    await openEmptyItemEditor(user);
+    await typeItem('Pizza', '30.00', user);
+    await user.click(screen.getByRole('button', { name: it_.editName('Pizza') }));
+    return within(itemSheet());
+  }
+
+  it('is copied with one tap', async () => {
+    const user = userEvent.setup();
+    const sheet = await openPizza(user);
+    await user.click(sheet.getByRole('button', { name: item.copyName }));
+    expect(await sheet.findByText(item.copied)).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('Pizza');
+  });
+
+  it('says so when the browser refuses to copy', async () => {
+    const user = userEvent.setup();
+    const sheet = await openPizza(user);
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('refused'));
+    await user.click(sheet.getByRole('button', { name: item.copyName }));
+    expect(await sheet.findByText(item.copyFailed)).toBeVisible();
+  });
+});
 
 describe('Assign items: a new item', () => {
   it('joins the list only once Save item is pressed', async () => {

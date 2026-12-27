@@ -57,7 +57,9 @@ export function ReceiptSummary(props: {
       <ul className="plain-list card__rows detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
           <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
-            <span className="card__who">{line.label}</span>
+            <span className="card__who">
+              <span className="receipt-item__name">{line.label}</span>
+            </span>
             <span>{money(line.price)}</span>
             <span className="field__hint card__sub">
               {line.assignees.length === 0 ? d.noOne : whoText(line)}
@@ -130,7 +132,10 @@ function peekOf(target: PeekTarget | null) {
   return (row: RefObject<HTMLLIElement | null>) => <LinePeek target={target} holdTarget={row} />;
 }
 
-/** Rows here are not edited, so holding the row peeks; the handle is the keyboard's way. */
+/**
+ * Rows here are not edited, so holding the row peeks; the handle is the keyboard's way. A hold on
+ * the name selects it instead, to copy it or look it up.
+ */
 function ItemRow({
   peek,
   children,
