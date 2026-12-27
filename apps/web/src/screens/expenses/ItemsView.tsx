@@ -128,15 +128,7 @@ export function ItemsView(props: ItemsViewProps) {
   };
   const { mine, receiptSum } = useSums(items, evaluation, chosenIds, currency);
   const gap = itemsGap(total, receiptSum);
-  const people = (
-    <People
-      {...props}
-      members={members}
-      chosenIds={chosenIds}
-      onChoose={choose}
-      search={desk.search}
-    />
-  );
+  const people = <People {...props} chosenIds={chosenIds} onChoose={choose} search={desk.search} />;
   const lists = (
     <>
       <Card
