@@ -2824,8 +2824,14 @@ for (let part = 1; part <= PARTS; part++)
         (device: Device) => serverScans(device).then(() => group(device, FIXTURE.group)),
         false,
       ],
-      ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],
-      ['I', DESK_SCAN, asAna, true],
+      // The Scanned receipt shows every member: these phones keep the boards' three.
+      [
+        'H',
+        PHOTO_SCAN,
+        (device: Device) => serverScans(device).then(() => group(device, FIXTURE.group)),
+        false,
+      ],
+      ['I', DESK_SCAN, (device: Device) => group(device, FIXTURE.group), false],
       // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
       ['G', PIN_PHONE, pinned, true],
     ] as const) {
