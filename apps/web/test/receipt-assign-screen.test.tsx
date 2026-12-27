@@ -305,7 +305,8 @@ describe('assign screen: tapping', () => {
     await screen.findByRole('button', { name: /^Pizza, / });
     const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
-    await chooseFor('Ben');
+    // Ana stays chosen and has it already, so the tap gives it to Ben too.
+    await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
     await userEvent.click(line('Pizza'));
     expect(
       screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
@@ -427,7 +428,6 @@ describe('assign screen: totals and actions', () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    const group = screen.getByRole('group', { name: items.choosing });
     await userEvent.click(line('Pizza'));
     await userEvent.click(line('Beer'));
     await chooseFor('Ben');
