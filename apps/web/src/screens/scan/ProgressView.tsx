@@ -1,22 +1,18 @@
 import { PageHeader } from '../../components/PageHeader';
 import { t } from '../../i18n';
+import type { PageAt } from '../../features/scan/pdf/read';
 import type { DeviceStage } from '../../features/scan/stitch/read-page';
 import { readerDownloadMb } from '../../features/scan/ocr/device';
 import type { ScanStage } from '../../features/scan/run';
 import { ProgressBar } from '../../components/ProgressBar';
 import { focusTitle } from './scan-screen';
 
-interface At {
-  index: number;
-  count: number;
-}
-
 interface ProgressViewProps {
   stage: ScanStage | DeviceStage;
   path?: 'device' | 'server';
   share?: number | null;
   /** 1-based; null for one photo. The page while a PDF is read. */
-  photo?: At | null;
+  photo?: PageAt | null;
   /** On the server path. More than 1 changes the words of two stages. */
   photos?: number;
   onCancel: () => void;
@@ -29,7 +25,7 @@ function stageText(
   stage: ScanStage | DeviceStage,
   percent: number,
   photos: number,
-  { index, count }: At,
+  { index, count }: PageAt,
 ): string {
   const p = t.scan.progress;
   if (photos > 1 && stage === 'preparing') return p.preparingMany(photos);
