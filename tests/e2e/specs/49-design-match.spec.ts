@@ -2785,7 +2785,6 @@ for (let part = 1; part <= PARTS; part++)
         )
       ).url;
     };
-    const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
     let removePin: (() => Promise<void>) | undefined;
     const pinned = async () => {
       removePin = await setPin(page);
