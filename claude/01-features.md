@@ -417,7 +417,7 @@ sequenceDiagram
 | Row | Content |
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
-| User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
+| User story | As a diner, I scan the receipt. I tap one or more names, then tap items. Any member can assign items for any member. |
 | In scope | Device reader (D33). Optional server reader (D20): the hosted Claude API, with one interface for other providers (D35). Guided camera. One or several photos of one receipt. A receipt PDF or a long app screenshot, read on the device. Compare of two readings. Review step. Tap-to-assign. Kept receipt pictures with line positions. Scan quota and queue. |
 | Out of scope (v1) | Scan history for model training. Scan with no review. Languages other than English. |
 | Decisions | D19, D20, D21, D33 |
@@ -452,6 +452,7 @@ flowchart LR
 | F14-A13 | The member can pick a receipt PDF. A page with text is read from that text, with no OCR, and Scanned receipt says so. A page that is only a picture is read like a photo. The PDF never leaves the device. Too big, too many pages, locked, damaged and empty files each get a plain message. |
 | F14-A14 | A long screenshot of a shop app's receipt is cut into parts at blank rows and read in order. A camera photo is never cut this way. |
 | F14-A15 | Each receipt can say how each charge is split: by item value (the default), equally between everyone with an item, or one person pays it all. A receipt can have several named fees, each with its own split. The choice is the "Split it" row of the charge's sheet, on Scanned receipt and in Assign items. It is kept when the expense is edited. |
+| F14-A17 | An item's name can be copied from its sheet with one tap, and selected as text on the saved expense, to look the item up. |
 
 ### F15 Category and spending summaries
 

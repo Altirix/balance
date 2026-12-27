@@ -10,10 +10,49 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .receipt-items__head > h2 {
   margin: 0;
+}
+
+/* The items' card, clear of the button under it. */
+.receipt-items {
+  margin-bottom: var(--space-4);
+}
+
+/* An item of the receipt: its name wraps, and its price and chevron end the row. */
+.receipt-items .split-line__name {
+  --typed: 1;
+  white-space: normal;
+}
+
+.receipt-items__price {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.receipt-items__fact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.receipt-items__fact > :first-child {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.receipt-items__value {
+  display: flex;
+  align-items: center;
+  text-align: end;
 }
 
 .assign-edited {

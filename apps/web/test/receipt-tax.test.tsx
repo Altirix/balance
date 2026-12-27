@@ -76,21 +76,30 @@ describe('assign screen with tax codes (Costco UK)', () => {
   });
 });
 
+describe('Assign items with tax codes', () => {
+  it('describes an item by its tax code and coupon', async () => {
+    const g = await seedCostco(anaA_benZ(false));
+    renderAt(`/expenses/${g.expenseId}/assign`);
+    const [dates] = await screen.findAllByRole('button', { name: /^PITD MEDJOOL DATE, / });
+    expect(dates).toHaveAccessibleDescription(
+      `${d.taxCode('Z', '0')}, ${d.coupon('-£\u202f4.50')}`,
+    );
+  });
+});
+
 describe('expense detail with tax codes', () => {
   it('lists the tax code and the coupon of each item', async () => {
     const g = await seedCostco(anaA_benZ(false));
     renderAt(`/expenses/${g.expenseId}`);
     const list = await screen.findByRole('list', { name: d.itemsHeading });
-    const rows = within(list).getAllByTestId('receipt-line-tax');
+    const rows = within(list).getAllByText(/^Tax [AZ] /);
     // Every line has a code, so every line has the note.
     expect(rows).toHaveLength(45);
     expect(rows[0]).toHaveTextContent(d.taxCode('Z', '0'));
     const dates = within(list).getAllByText('PITD MEDJOOL DATE')[0]?.closest('li') as HTMLElement;
-    expect(within(dates).getByTestId('receipt-line-tax')).toHaveTextContent(
-      `${d.taxCode('Z', '0')}, ${d.coupon('-£ 4.50')}`,
-    );
+    expect(dates).toHaveTextContent(`${d.taxCode('Z', '0')}, ${d.coupon('-£ 4.50')}`);
     const purina = within(list).getByText('PURINA ONE 7.5KG').closest('li') as HTMLElement;
-    expect(within(purina).getByTestId('receipt-line-tax')).toHaveTextContent('Tax code A, 20%');
+    expect(purina).toHaveTextContent('Tax A 20%');
   });
 });
 
@@ -230,6 +239,6 @@ describe('the item split editor keeps tax data on edit and save', () => {
     // The detail still lists the codes after the edit.
     renderAt(`/expenses/${g.expenseId}`);
     const list = await screen.findByRole('list', { name: d.itemsHeading });
-    expect(within(list).getAllByTestId('receipt-line-tax')).toHaveLength(45);
+    expect(within(list).getAllByText(/^Tax [AZ] /)).toHaveLength(45);
   });
 });

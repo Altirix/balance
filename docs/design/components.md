@@ -173,7 +173,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 34 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 21 files: components, screens/account (3), screens/balances, screens/expenses (5), screens/import (4), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: components, screens/account (3), screens/balances, screens/expenses (5), screens/import (4), screens/members (2), screens/receipt-assign, screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `OpenRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/expenses, screens/import, screens/members, screens/pay, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/expenses, screens/import, screens/members, screens/pay, screens/receipt-assign, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -208,6 +208,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `aside?` | `ReactNode` | Shown before the ›, such as small pictures. |
 | `value?` | `ReactNode` | Shown in place of the ›: the amount of a row that opens in place (a receipt's charges). |
 | `expanded?` | `boolean` | A button row that opens in place: false while it is closed (aria-expanded). |
+| `detail?` | `ReactNode` | What the row shows under itself while it is open in place (an item of a saved receipt). |
 
 ### `LinkRow`
 
@@ -627,7 +628,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberStack`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 3 files: components (2), screens/settings.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 4 files: components (2), screens/receipt-assign, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -837,9 +838,9 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 <a id="part-pills"></a>
 
-Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it.
+Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it. CopyButton is the bare icon beside a value typed in place (an item's name in its sheet); it turns into a check once copied.
 
-Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`.
+Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`, `.copy-button`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/pills.light.webp" width="300" alt="Copy pill, light"></td><td><img src="parts/pills.dark.webp" width="300" alt="Copy pill, dark"></td></tr></table>
@@ -870,6 +871,17 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.c
 | `text` | `string` |  |
 | `label` | `string` |  |
 | `onClick` | `() => void` |  |
+
+### `CopyButton`
+
+[components/CopyButton.tsx](../../apps/web/src/components/CopyButton.tsx). 2 files: screens/expenses, screens/receipt-assign.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+| `label` | `string` | Accessible name, such as "Copy name". |
+| `copied` | `string` |  |
+| `copyFailed` | `string` |  |
 
 ## Notices and errors
 

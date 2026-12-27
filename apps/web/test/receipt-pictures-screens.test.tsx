@@ -6,7 +6,6 @@ import { getDb } from '../src/db/store';
 import type { KeepSummary } from '../src/features/scan/save';
 import { resetScanStatus } from '../src/features/scan/status';
 import { en } from '../src/i18n/en';
-import { LinePeek, PEEK_HOLD_MS, type PeekTarget } from '../src/screens/receipt-pictures/LinePeek';
 import { KeepNotices } from '../src/screens/scan/ScanChecks';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
@@ -97,97 +96,6 @@ async function openReview(page = TEA_ROOM) {
 
 /** The cut-out of a line: a picture named for what it shows. */
 const cutOut = () => screen.queryByRole('img', { name: p.peek.alt });
-
-describe('the peek handle of a line', () => {
-  /** Tea, read at 30 to 36 per cent of the height of a picture 1800 pixels tall. */
-  const target: PeekTarget = {
-    picture: { image: new Blob(['x']), width: 900, height: 1800 },
-    index: 0,
-    box: { x0: 0.05, y0: 0.3, x1: 0.95, y1: 0.36 },
-  };
-
-  function renderPeek() {
-    vi.mocked(createImageBitmap).mockResolvedValue({
-      width: 900,
-      height: 1800,
-      close: () => undefined,
-    } as ImageBitmap);
-    render(
-      <ul>
-        <li className="line-peek-row">
-          <LinePeek target={target} />
-          <input aria-label="Name" defaultValue="Tea" />
-        </li>
-      </ul>,
-    );
-    return screen.getByRole('button', { name: p.peek.handle });
-  }
-
-  it('has a name, opens while held on touch, and closes when let go', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const handle = renderPeek();
-    fireEvent.pointerDown(handle, { pointerType: 'touch' });
-    expect(cutOut()).toBeNull();
-    act(() => vi.advanceTimersByTime(PEEK_HOLD_MS + 10));
-    expect(cutOut()).toBeVisible();
-    expect(handle).toHaveAttribute('aria-expanded', 'true');
-    // The crop is the line: its rows, not the whole picture.
-    await vi.waitFor(() => expect(canvasDraws).toHaveLength(1));
-    const [drawn] = canvasDraws;
-    expect(drawn?.height).toBe(1800);
-    expect(drawn?.top).toBeLessThanOrEqual(0.3 * 1800);
-    expect((drawn?.top ?? 0) + (drawn?.rows ?? 0)).toBeGreaterThanOrEqual(0.36 * 1800);
-    expect(drawn?.rows).toBeLessThan(1800 / 2);
-    fireEvent.pointerUp(handle, { pointerType: 'touch' });
-    // The click after a hold does not pin it.
-    fireEvent.click(handle);
-    expect(cutOut()).toBeNull();
-  });
-
-  it('pins open on a short tap, and a second tap closes it', () => {
-    const handle = renderPeek();
-    fireEvent.pointerDown(handle, { pointerType: 'touch' });
-    fireEvent.pointerUp(handle, { pointerType: 'touch' });
-    fireEvent.click(handle);
-    expect(cutOut()).toBeVisible();
-    expect(handle).toHaveAttribute('aria-expanded', 'true');
-    expect(document.getElementById(handle.getAttribute('aria-controls') ?? '')).toContainElement(
-      cutOut(),
-    );
-    // Pinned: it stays when the finger has gone.
-    fireEvent.pointerLeave(handle, { pointerType: 'touch' });
-    expect(cutOut()).toBeVisible();
-    fireEvent.click(handle);
-    expect(cutOut()).toBeNull();
-    expect(handle).toHaveAttribute('aria-expanded', 'false');
-    expect(handle).not.toHaveAttribute('aria-controls');
-  });
-
-  it('opens on hover with a mouse and closes when the pointer leaves', () => {
-    const handle = renderPeek();
-    fireEvent.pointerEnter(handle, { pointerType: 'mouse' });
-    expect(cutOut()).toBeVisible();
-    fireEvent.pointerLeave(handle, { pointerType: 'mouse' });
-    expect(cutOut()).toBeNull();
-  });
-
-  it('pins with Enter or Space, and Escape closes it with focus on the handle', async () => {
-    const handle = renderPeek();
-    handle.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(cutOut()).toBeVisible();
-    // Pinned: a pointer passing over and away leaves it open.
-    fireEvent.pointerLeave(handle, { pointerType: 'mouse' });
-    expect(cutOut()).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    expect(cutOut()).toBeNull();
-    expect(handle).toHaveFocus();
-    await userEvent.keyboard(' ');
-    expect(cutOut()).toBeVisible();
-    await userEvent.keyboard(' ');
-    expect(cutOut()).toBeNull();
-  });
-});
 
 /** The cut-out at the top of the open item sheet, or null. */
 const sheetPeek = () => itemSheet().queryByRole('figure', { name: en.sheets.item.peek });
@@ -340,19 +248,15 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     const id = payload.split.inputs.receipt_pictures?.[0]?.attachment_id;
     expect(id).toBeDefined();
     expect((await getDb().attachments.get(id as string))?.owner_id).toBe(event?.entity_id);
-    // The saved expense: holding the row itself peeks, and the handle stays for the keyboard.
+    // The saved expense: a tap on an item shows where the receipt has it, one item at a time.
     await act(() => router.navigate(`/expenses/${event?.entity_id}`));
-    const handles = await screen.findAllByRole('button', { name: p.peek.handle });
-    expect(handles).toHaveLength(2);
-    const cake = handles[1]?.closest('li') as HTMLElement;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fireEvent.pointerDown(cake, { pointerType: 'touch', button: 0 });
-    act(() => vi.advanceTimersByTime(PEEK_HOLD_MS + 10));
-    vi.useRealTimers();
+    const list = within(await screen.findByRole('list', { name: en.receipt.detail.itemsHeading }));
+    expect(cutOut()).toBeNull();
+    await user.click(list.getByRole('button', { name: /^Tea/ }));
+    await user.click(list.getByRole('button', { name: /^Cake/ }));
+    expect(list.getByRole('button', { name: /^Tea/ })).toHaveAttribute('aria-expanded', 'false');
     // The kept picture is read from the device, then cut.
-    expect(await within(cake).findByRole('img', { name: p.peek.alt })).toBeVisible();
-    fireEvent.pointerUp(cake, { pointerType: 'touch' });
-    expect(within(cake).queryByRole('img', { name: p.peek.alt })).toBeNull();
+    expect(await list.findAllByRole('img', { name: p.peek.alt })).toHaveLength(1);
     expect(await screen.findByRole('button', { name: p.detail.view })).toBeVisible();
   });
 
@@ -363,10 +267,19 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
     await saveScannedAsItems('Shop', user);
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));
     const event = (await outboxEvents()).find((e) => e.type === 'expense.created');
+    const where = en.sheets.item.places;
+    // On the expense, the open item swipes too.
+    await act(() => router.navigate(`/expenses/${event?.entity_id}`));
+    await user.click(await screen.findByRole('button', { name: /^Tea/ }));
+    const cut = await screen.findByRole('figure', { name: en.sheets.item.peek });
+    // jsdom knows no live pointers, so it refuses to capture one.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockReturnValue(undefined);
+    fireEvent.pointerDown(cut, { clientX: 200 });
+    fireEvent.pointerUp(cut, { clientX: 100 });
+    expect(screen.getByText(where.of(2, 2))).toBeVisible();
     await act(() => router.navigate(`/expenses/${event?.entity_id}/edit`));
     await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
     await user.click(await screen.findByRole('button', { name: en.sheets.items.editName('Tea') }));
-    const where = en.sheets.item.places;
     expect(await itemSheet().findByText(where.of(1, 2))).toBeVisible();
     expect(await itemSheet().findByRole('img', { name: p.peek.alt })).toBeVisible();
     await user.click(itemSheet().getByRole('button', { name: where.show(2, 2) }));

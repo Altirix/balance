@@ -408,11 +408,13 @@ interface OpenRowProps {
   value?: ReactNode;
   /** A button row that opens in place: false while it is closed (aria-expanded). */
   expanded?: boolean;
+  /** What the row shows under itself while it is open in place (an item of a saved receipt). */
+  detail?: ReactNode;
 }
 
 /** A card row that opens something: the label, its second line and a › (or its value). */
 export function OpenRow(props: OpenRowProps) {
-  const { lead, label, sub, to, onClick, disabled, aside, value, expanded } = props;
+  const { lead, label, sub, to, onClick, disabled, aside, value, expanded, detail } = props;
   const body = (
     <>
       {lead}
@@ -439,7 +441,13 @@ export function OpenRow(props: OpenRowProps) {
       </button>
     );
   }
-  return <li className="split-line">{row}</li>;
+  if (detail == null) return <li className="split-line">{row}</li>;
+  return (
+    <li className="split-line split-line--opened">
+      {row}
+      <div className="split-line__detail">{detail}</div>
+    </li>
+  );
 }
 
 interface FileRowProps {

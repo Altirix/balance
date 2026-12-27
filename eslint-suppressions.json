@@ -506,12 +506,9 @@
       "count": 1
     }
   },
-  "apps/web/src/screens/receipt-pictures/LinePeek.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    },
+  "apps/web/src/screens/receipt-pictures/PeekCanvas.tsx": {
     "no-restricted-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/web/src/screens/receipt-pictures/ReceiptViewer.tsx": {

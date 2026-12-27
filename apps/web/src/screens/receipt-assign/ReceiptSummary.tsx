@@ -1,17 +1,25 @@
-import { useRef, type ReactNode, type RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { Notice } from '../../components/Notice';
 import { Link } from '../../app/router';
 import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
 import { t } from '../../i18n';
-import { formatAmount } from '../../components/money';
+import { OpenRow, Row, Rows } from '../../components/Card';
+import { CopyButton } from '../../components/CopyButton';
+import { formatAmount, formatPlain } from '../../components/money';
 import { memberName } from '../../features/expenses/data';
+import { receiptNote } from '../../features/expenses/split';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
-import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
-import { MemberAvatar } from '../../components/MemberAvatar';
-import { CheckIcon } from '../../components/icons';
-import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
-import { StoredReceiptViewer, storedPeekTarget } from '../receipt-pictures/StoredPictures';
+import {
+  readReceipt,
+  receiptSummaryData,
+  whoText,
+  type ReceiptLineView,
+} from '../../features/receipt-assign/model';
+import { createStore, useOwned } from '../../state/store';
+import { MemberAvatar, MemberStack } from '../../components/MemberAvatar';
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from '../../components/icons';
+import { PicturePlaces, StoredReceiptViewer } from '../receipt-pictures/StoredPictures';
 import { useStoredPictures } from '../receipt-pictures/useStoredPictures';
 import '../../styles/badge.css';
 import '../../styles/card.css';
@@ -23,6 +31,9 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
+  // The item open in place, one at a time.
+  const opened = useOwned(() => createStore<string | null>(null));
+  const openId = opened.use();
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -54,33 +65,26 @@ export function ReceiptSummary(props: {
           {status.kind === 'open' ? d.openNotice(status.unassigned) : d.openProblem}
         </Notice>
       ) : null}
-      <ul className="plain-list card__rows detail-shares" aria-label={d.itemsHeading}>
-        {lines.map((line) => (
-          <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
-            <span className="card__who">{line.label}</span>
-            <span>{money(line.price)}</span>
-            <span className="field__hint card__sub">
-              {line.assignees.length === 0 ? d.noOne : whoText(line)}
-            </span>
-            {line.taxCode !== null || line.coupon > 0 ? (
-              <span className="field__hint card__sub" data-testid="receipt-line-tax">
-                {[
-                  line.taxCode === null ? null : d.taxCode(line.taxCode, line.rate),
-                  line.coupon > 0 ? d.coupon(`-${formatAmount(line.coupon, currency)}`) : null,
-                ]
-                  .filter((x): x is string => x !== null)
-                  .join(', ')}
-              </span>
-            ) : null}
-          </ItemRow>
-        ))}
-        {extras.map((r) => (
-          <li key={r.key} className="card__row">
-            <span>{r.label}</span>
-            <span>{r.text}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="split-card receipt-items">
+        <Rows label={d.itemsHeading}>
+          {lines.map((line) => (
+            <ItemRow
+              key={line.id}
+              line={line}
+              currency={currency}
+              tones={tones}
+              cutOut={<PicturePlaces pictures={stored.pictures} places={line.places} />}
+              open={line.id === openId}
+              onOpen={(next) => opened.set(next ? line.id : null)}
+            />
+          ))}
+          {extras.map((r) => (
+            <Row key={r.key} label={r.label}>
+              {r.text}
+            </Row>
+          ))}
+        </Rows>
+      </div>
       <StoredReceiptViewer
         pictures={stored.pictures}
         tops={stored.tops}
@@ -125,29 +129,79 @@ export function ReceiptSummary(props: {
   );
 }
 
-function peekOf(target: PeekTarget | null) {
-  if (target === null) return null;
-  return (row: RefObject<HTMLLIElement | null>) => <LinePeek target={target} holdTarget={row} />;
+/** An item: who had it and its price. A tap opens it in place, with where the receipt has it. */
+function ItemRow(props: {
+  line: ReceiptLineView;
+  currency: string;
+  tones: ReadonlyMap<string, number>;
+  cutOut: ReactNode;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  const { line, currency, tones, open } = props;
+  const d = t.receipt.detail;
+  const note = receiptNote(line, currency);
+  const who = line.assignees.length === 0 ? d.noOne : whoText(line);
+  const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
+  return (
+    <OpenRow
+      label={
+        <>
+          {line.label}
+          {(line.quantity ?? 1) > 1 ? <span className="field__hint"> ×{line.quantity}</span> : null}
+        </>
+      }
+      sub={note === '' ? undefined : note}
+      aside={
+        <>
+          <MemberStack
+            max={3}
+            members={line.assignees.map((a) => ({
+              id: a.memberId,
+              name: a.name,
+              tone: tones.get(a.memberId) ?? 0,
+            }))}
+          />
+          <span className={line.assignees.length === 0 ? 'field__hint' : 'sr-only'}>{who}</span>
+        </>
+      }
+      value={
+        <span className="receipt-items__price">
+          {formatPlain(line.price, currency)}
+          <Chevron className="icon more__row-chevron" />
+        </span>
+      }
+      expanded={open}
+      onClick={() => props.onOpen(!open)}
+      detail={open ? <ItemDetail line={line} who={who} cutOut={props.cutOut} /> : null}
+    />
+  );
 }
 
-/** Rows here are not edited, so holding the row peeks; the handle is the keyboard's way. */
-function ItemRow({
-  peek,
-  children,
-}: {
-  peek: ((row: RefObject<HTMLLIElement | null>) => ReactNode) | null;
-  children: ReactNode;
-}) {
-  const row = useRef<HTMLLIElement>(null);
-  if (peek === null) return <li className="card__row card__row--stack">{children}</li>;
+/** An open item: its name to copy, every place the receipt has it (swiped through), and who had it. */
+function ItemDetail(props: { line: ReceiptLineView; who: string; cutOut: ReactNode }) {
+  const { line } = props;
+  const d = t.receipt.detail;
+  const s = t.sheets.item;
   return (
-    <li
-      ref={row}
-      className="card__row card__row--stack line-peek-row receipt-item--peek"
-      data-testid="receipt-item-peek-row"
-    >
-      {peek(row)}
-      {children}
-    </li>
+    <>
+      <div className="receipt-items__fact">
+        <span>{line.places.length === 0 ? s.name : d.onReceipt}</span>
+        <span className="receipt-items__value">
+          <span dir="auto">{line.label}</span>
+          <CopyButton
+            text={line.label}
+            label={s.copyName}
+            copied={s.copied}
+            copyFailed={s.copyFailed}
+          />
+        </span>
+      </div>
+      {props.cutOut}
+      <div className="receipt-items__fact">
+        <span>{d.whoHadIt}</span>
+        <span className="receipt-items__value">{props.who}</span>
+      </div>
+    </>
   );
 }

@@ -15,7 +15,7 @@ import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import { sentImages, type ScanLimits } from '../../features/scan/run';
 import type { ReviewState } from '../../features/scan/review';
 import type { PeekPicture } from '../../features/receipt-pictures/peek';
-import type { PeekTarget } from '../receipt-pictures/LinePeek';
+import type { PeekTarget } from '../receipt-pictures/PeekCanvas';
 import type { SavePictures } from '../../features/scan/save';
 import type { useScanSession } from '../../features/scan/session';
 
