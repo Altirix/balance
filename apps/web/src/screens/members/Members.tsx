@@ -20,6 +20,7 @@ import {
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { PersonRow } from '../../components/PersonRow';
 import { AddRow } from '../../components/Card';
+import { FormFooter } from '../../components/FormFooter';
 import { FieldBlock } from '../../components/FieldBlock';
 import { SheetActions } from '../../components/SheetActions';
 import { SwapIcon, UsersIcon } from '../../components/icons';
@@ -540,13 +541,21 @@ function ImpactStep({ ctx, member, change, onBack, onSaved }: ImpactStepProps) {
         </>
       )}
 
-      <Notice tone="error" role="alert">
-        {saving.problem}
-      </Notice>
-      <SheetActions
-        primary={{ label: busy ? t.common.saving : i.confirm, disabled: busy, onClick: save }}
-        secondary={{ label: t.common.goBack, disabled: busy, onClick: onBack }}
-      />
+      <FormFooter problem={saving.problem}>
+        <div className="button-row button-row--fill">
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={busy}
+            onClick={onBack}
+          >
+            {t.common.goBack}
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={save}>
+            {busy ? t.common.saving : i.confirm}
+          </button>
+        </div>
+      </FormFooter>
     </section>
   );
 }

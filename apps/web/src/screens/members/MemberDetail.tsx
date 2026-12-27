@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { FieldProblems, FieldRow, problemsOf } from '../../components/FieldRow';
 import { useState, type ComponentType } from 'react';
 import type { MemberRecord } from '@balance/core';
@@ -56,7 +57,6 @@ import { DateRow } from '../../components/form/DetailsCard';
 import { Notice } from '../../components/Notice';
 import { Toast, useToast } from '../../components/Toast';
 import '../../styles/details-card.css';
-import '../../styles/form-actions.css';
 import '../../styles/account.css';
 import { PaymentHandles } from './PaymentHandles';
 
@@ -312,16 +312,11 @@ function SaveChanges(props: {
 
   if (!draft.changed && change === null) return null;
   return (
-    <div className="form-actions">
-      {saving.problem ? (
-        <p role="alert" className="text-meta form-actions__problem">
-          {t.common.changeNotSaved}
-        </p>
-      ) : null}
+    <FormFooter problem={saving.problem && t.common.changeNotSaved}>
       <button type="button" className="button button--block" disabled={saving.busy} onClick={save}>
         {t.common.save}
       </button>
-    </div>
+    </FormFooter>
   );
 }
 
