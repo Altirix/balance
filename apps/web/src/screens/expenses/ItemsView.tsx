@@ -5,7 +5,7 @@ import type { PresetRecord } from '@balance/core';
 import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { MemberChip } from '../../components/MemberChip';
-import { snapToTop } from '../../components/into-view';
+import { snapToMiddle, snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
 import { Tick } from '../../components/Tick';
@@ -125,10 +125,11 @@ export function ItemsView(props: ItemsViewProps) {
   };
   const { mine, receiptSum } = useSums(items, evaluation, chosenId, currency);
   const gap = itemsGap(total, receiptSum);
-  const people = <People {...props} members={members} chosenId={chosenId} onChoose={setChosenId} />;
+  const people = (
+    <People {...props} chosenId={chosenId} onChoose={setChosenId} search={desk.search} />
+  );
   const lists = (
     <>
-      <ItemSearch lines={items.lines} currency={currency} search={desk.search} />
       <Card
         id="items-view-whose"
         title={c.itemsOf}
@@ -486,6 +487,9 @@ function ItemRows(props: {
   });
   // On a wide window with few members: every member's toggle on each row.
   const toggles = rowToggles(desk.wide, members);
+  // The people can take several lines there, so a found row goes clear of them. A phone's keyboard
+  // covers the middle.
+  const snap = desk.wide ? snapToMiddle : snapToTop;
   return props.items.lines.map((line) => (
     <ItemLine
       key={line.id}
@@ -496,7 +500,7 @@ function ItemRows(props: {
       currency={currency}
       personOf={personOf}
       mark={rowMark(line.id, desk.wide ? props.openId : null, desk.hoverId)}
-      found={line.id === desk.foundId}
+      foundRef={line.id === desk.foundId ? snap : undefined}
       onHover={desk.wide ? (on) => desk.setHoverId(on ? line.id : null) : undefined}
       onEdit={() => props.onEdit(line.id)}
       onToggle={() => props.onToggle(line.id)}
@@ -550,7 +554,10 @@ function intoView(chip: HTMLElement | null) {
   row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-/** "Choosing items for" and a chip per person; the chosen one is dark (board ScanManual). */
+/**
+ * "Choosing items for" and a chip per person; the chosen one is dark (board ScanManual). The chips
+ * and the search under them stay on top while the items scroll.
+ */
 function People(props: {
   members: readonly MemberOption[];
   tones: ReadonlyMap<string, number>;
@@ -558,6 +565,9 @@ function People(props: {
   chosenId: string;
   onChoose: (id: string) => void;
   saved?: SavedReceipt;
+  items: ItemsDraft;
+  currency: string;
+  search: ReturnType<typeof useDesk>['search'];
 }) {
   const c = t.sheets.items;
   return (
@@ -568,18 +578,21 @@ function People(props: {
           <span className="items-view__receipt">{props.saved.title}</span>
         )}
       </div>
-      <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
-        {props.members.map((m) => (
-          <MemberChip
-            key={m.id}
-            name={m.name}
-            tone={props.tones.get(m.id) ?? 0}
-            text={m.id === props.meId ? c.you : m.name}
-            aria-pressed={m.id === props.chosenId}
-            ref={m.id === props.chosenId ? intoView : undefined}
-            onClick={() => props.onChoose(m.id)}
-          />
-        ))}
+      <div className="items-view__stuck">
+        <div role="group" aria-labelledby="items-view-choosing" className="items-view__people">
+          {props.members.map((m) => (
+            <MemberChip
+              key={m.id}
+              name={m.name}
+              tone={props.tones.get(m.id) ?? 0}
+              text={m.id === props.meId ? c.you : m.name}
+              aria-pressed={m.id === props.chosenId}
+              ref={m.id === props.chosenId ? intoView : undefined}
+              onClick={() => props.onChoose(m.id)}
+            />
+          ))}
+        </div>
+        <ItemSearch lines={props.items.lines} currency={props.currency} search={props.search} />
       </div>
     </>
   );
@@ -612,7 +625,8 @@ function ItemLine(props: {
   currency: string;
   personOf: (id: string) => Person;
   mark: 'open' | 'hover' | null;
-  found: boolean;
+  /** Brings the item a search found into view. */
+  foundRef: ((row: Element | null) => void) | undefined;
   onHover: ((on: boolean) => void) | undefined;
   onToggle: () => void;
   onEdit: () => void;
@@ -626,10 +640,7 @@ function ItemLine(props: {
   const error = nameError ?? priceError;
   const errorId = `items-view-error-${line.id}`;
   return (
-    <li
-      ref={props.found ? snapToTop : undefined}
-      aria-current={props.mark === 'open' ? 'true' : undefined}
-    >
+    <li ref={props.foundRef} aria-current={props.mark === 'open' ? 'true' : undefined}>
       <div
         className={`items-view__item${props.mark === null ? '' : props.mark === 'open' ? ' items-view__item--open' : ' row-found'}`}
         onPointerEnter={() => props.onHover?.(true)}
