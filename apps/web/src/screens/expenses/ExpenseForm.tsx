@@ -14,11 +14,9 @@ import {
   saveExpenseForm,
   saveFailureOf,
   startForm,
-  withItems,
 } from '../../features/expenses/form';
-import { membersForSplit } from '../../features/expenses/data';
+import { itemMembers } from '../../features/expenses/form';
 import { type GroupView, useGroupView } from '../../features/settlements/group-view';
-import type { SplitDraft } from '../../features/expenses/split';
 import { navigateUp } from '../../app/up';
 import { loadLazyCopy } from '../../i18n';
 import { FIELD_IDS } from '../../components/form/field-ids';
@@ -29,10 +27,10 @@ import { EXPENSE_GONE, live, useRecord } from '../RecordPage';
 import type { ScanStep } from './scan-step';
 
 // Assign items (board ScanManual) loads when first opened.
-const ItemsView = lazy(() =>
+const FormItems = lazy(() =>
   loadLazyCopy()
-    .then(() => import('./ItemsView'))
-    .then((m) => ({ default: m.ItemsView })),
+    .then(() => import('./AssignItems'))
+    .then((m) => ({ default: m.FormItems })),
 );
 
 // "Create …" in the category sheet opens the New category page; its editor loads when first used.
@@ -109,40 +107,10 @@ function ExpenseForm({
   };
   const draftTo = (change: (draft: ExpenseDraft) => ExpenseDraft) =>
     setForm((f) => ({ ...f, draft: change(f.draft) }));
-  // The items total becomes the amount when none is typed, and on a scanned or saved receipt, whose
-  // amount is its items (I14). A typed amount waits for the items to reach it (board ScanManual).
+  // The items total becomes the amount when none is typed, and on a saved receipt, whose amount is
+  // its items (I14). A typed amount waits for the items to reach it (board ScanManual).
   const amountFollowsItems =
-    form.draft.amount.trim() === '' || scan !== undefined || expense?.data.split.method === 'item';
-  const items = (inline: boolean) => (
-    <ItemsView
-      items={form.draft.split.items}
-      members={membersForSplit(ctx.state, form.draft.date, [
-        ...form.draft.split.included,
-        ...form.draft.split.items.lines.flatMap((l) => l.assignees),
-      ])}
-      tones={ctx.tones}
-      meId={ctx.memberId}
-      evaluation={evaluation.split}
-      total={amountFollowsItems ? null : evaluation.total}
-      currency={form.currency}
-      peekOf={scan?.peekOf}
-      desk={scan?.desk}
-      stored={{ groupId: ctx.groupId, state: ctx.state }}
-      presets={facts.presets}
-      inline={inline}
-      onChange={(next) => {
-        const split: SplitDraft = { ...form.draft.split, method: 'item', items: next };
-        // In place, the amount follows the items as they change, as Done does on a phone.
-        const receipt = inline && amountFollowsItems ? facts.receiptOf(split) : null;
-        draftTo((d) => withItems(d, split, receipt, rules));
-      }}
-      onDone={() => {
-        const receipt = amountFollowsItems ? evaluation.split.receiptTotal : null;
-        if (!inline) setForm((f) => itemsDone(f, receipt, rules));
-      }}
-    />
-  );
-
+    form.draft.amount.trim() === '' || expense?.data.split.method === 'item';
   if (form.view.kind === 'category') {
     return (
       <Suspense fallback={null}>
@@ -161,7 +129,30 @@ function ExpenseForm({
       </Suspense>
     );
   }
-  if (form.view.kind === 'items') return <Suspense fallback={null}>{items(false)}</Suspense>;
+  if (form.view.kind === 'items') {
+    return (
+      <Suspense fallback={null}>
+        <FormItems
+          items={form.draft.split.items}
+          members={itemMembers(ctx.state, form.draft)}
+          tones={ctx.tones}
+          meId={ctx.memberId}
+          evaluation={evaluation.split}
+          total={amountFollowsItems ? null : evaluation.total}
+          currency={form.currency}
+          stored={{ groupId: ctx.groupId, state: ctx.state }}
+          presets={facts.presets}
+          onChange={(items) =>
+            draftTo((d) => changeDraftSplit(d, { ...d.split, method: 'item', items }))
+          }
+          onDone={() => {
+            const receipt = amountFollowsItems ? evaluation.split.receiptTotal : null;
+            setForm((f) => itemsDone(f, receipt, rules));
+          }}
+        />
+      </Suspense>
+    );
+  }
   return (
     <ExpenseFormPage
       ctx={ctx}
@@ -169,7 +160,6 @@ function ExpenseForm({
       facts={facts}
       expense={expense}
       scan={scan}
-      itemsInline={facts.deskForm ? items(true) : undefined}
       onForm={setForm}
       onPatch={(change) => draftTo((d) => patchDraft(d, change, rules))}
       onDate={(date) => draftTo((d) => changeDraftDate(d, date, rules))}

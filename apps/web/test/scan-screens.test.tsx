@@ -577,7 +577,9 @@ describe('the Scanned receipt screen', () => {
     const user = userEvent.setup();
     // Beside the list the item is a column, not a modal.
     const column = () => within(screen.getByRole('region', { name: en.sheets.item.title }));
-    await user.click(within(itemsCard()).getByRole('button', { name: /^Tea/ }));
+    await user.click(
+      within(itemsCard()).getByRole('button', { name: en.sheets.items.editName('Tea') }),
+    );
     await user.click(column().getByRole('button', { name: en.sheets.item.delete }));
     expect(itemRowNames()).toEqual(['Cake 2.00']);
     expect(column().getByRole('textbox', { name: en.sheets.item.name })).toHaveValue('Cake');
@@ -682,12 +684,14 @@ describe('the Scanned receipt screen', () => {
       en.sheets.items.footerFree('£ 8.40', 2),
     );
     await user.type(screen.getByLabelText(en.common.description), 'Cafe');
-    // Who had what is chosen in Assign items: everything to Ana.
-    await user.click(screen.getByRole('button', { name: new RegExp(en.sheets.items.open) }));
+    // Who had what is chosen on the Scanned receipt, which Items opens again: everything to Ana.
+    await user.click(await screen.findByRole('button', { name: en.sheets.items.open }));
+    await expectScanned();
     for (const name of [/^Tea, /, /^Cake, /]) {
-      await user.click(await screen.findByRole('button', { name }));
+      await user.click(screen.getByRole('button', { name }));
     }
-    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
+    await useItems(user);
+    expect(screen.getByLabelText(en.common.description)).toHaveValue('Cafe');
     await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
     await waitFor(async () => expect(await outboxEvents()).toHaveLength(1));
     const payload = ExpenseCreatedPayload.parse((await outboxEvents())[0]?.payload);
@@ -791,7 +795,7 @@ describe('the Scanned receipt screen', () => {
   });
 });
 
-describe('the items of a scan given out in New expense on a wide window', () => {
+describe('the items of a scan given out on a wide window', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
@@ -802,23 +806,16 @@ describe('the items of a scan given out in New expense on a wide window', () => 
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  // No Assign items screen: the people and the items are in the form's Items tab.
-  async function openAssign(user: ReturnType<typeof userEvent.setup>) {
-    await openReview();
-    await useItems(user);
-    await screen.findByRole('group', { name: en.sheets.items.choosing });
-    expect(screen.queryByRole('button', { name: new RegExp(en.sheets.items.open) })).toBeNull();
-  }
   const rowOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}, `) });
   const peopleOf = (item: string) =>
     within(screen.getByRole('group', { name: en.sheets.items.whoHad(item) }));
 
   it('gives an item to anyone from its row, one tap each, and takes it back', async () => {
     const user = userEvent.setup();
-    await openAssign(user);
+    await openReview();
     await user.click(peopleOf('Tea').getByRole('button', { name: 'Dan' }));
     await user.click(peopleOf('Tea').getByRole('button', { name: 'Ana' }));
-    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Ana, Dan$/);
+    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Ana and Dan$/);
     expect(peopleOf('Tea').getByRole('button', { name: 'Dan' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -831,7 +828,7 @@ describe('the items of a scan given out in New expense on a wide window', () => 
 
   it('shows every member as a chip in Who had it, one tap on or off', async () => {
     const user = userEvent.setup();
-    await openAssign(user);
+    await openReview();
     await user.click(screen.getByRole('button', { name: en.sheets.items.editName('Tea') }));
     const who = within(
       within(screen.getByRole('region', { name: en.sheets.item.title })).getByRole('group', {
@@ -844,5 +841,37 @@ describe('the items of a scan given out in New expense on a wide window', () => 
     expect(rowOf('Tea')).toHaveAccessibleName(/shared by Dan$/);
     await user.click(who.getByRole('button', { name: 'Dan' }));
     expect(rowOf('Tea')).toHaveAccessibleName(/no one yet$/);
+  });
+  it('shows who had what in New expense, and Items goes back to the same screen', async () => {
+    const user = userEvent.setup();
+    await openReview();
+    await user.click(peopleOf('Tea').getByRole('button', { name: 'Dan' }));
+    await useItems(user);
+    const had = await screen.findByRole('list', { name: en.sheets.items.rows });
+    expect(had).toHaveTextContent(/Dan1 item/);
+    expect(screen.queryByRole('group', { name: en.sheets.items.choosing })).toBeNull();
+    await user.click(screen.getByRole('button', { name: en.sheets.items.open }));
+    await expectScanned();
+    expect(rowOf('Tea')).toHaveAccessibleName(/shared by Dan$/);
+  });
+
+  it('splits by the items again once one is given to someone', async () => {
+    const user = userEvent.setup();
+    await openReview();
+    await useItems(user);
+    const tab = (name: string) => screen.getByRole('tab', { name });
+    await user.click(tab(en.expenses.methods.equal));
+    await user.click(screen.getByRole('button', { name: en.common.back }));
+    await expectScanned();
+    // A name put right leaves the split picked on the form alone.
+    await user.click(screen.getByRole('button', { name: en.sheets.items.editName('Tea') }));
+    await user.type(screen.getByRole('textbox', { name: en.sheets.item.name }), ' pot');
+    await useItems(user);
+    expect(tab(en.expenses.methods.equal)).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('button', { name: en.common.back }));
+    await expectScanned();
+    await user.click(peopleOf('Tea pot').getByRole('button', { name: 'Dan' }));
+    await useItems(user);
+    expect(tab(en.sheets.items.tab)).toHaveAttribute('aria-selected', 'true');
   });
 });

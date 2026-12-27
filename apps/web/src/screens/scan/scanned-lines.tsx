@@ -12,13 +12,12 @@ import {
 import type { ReviewState } from '../../features/scan/review';
 import { PeekCanvas } from '../receipt-pictures/PeekCanvas';
 import type { ViewerLine } from '../receipt-pictures/ReceiptViewer';
-import type { ScanDesk } from '../expenses/scan-step';
-import { GhostRow, ReadsCard, TwiceCard } from './FlagPills';
+import { GhostRow, LineFlags, ReadsCard, TwiceCard } from './FlagPills';
 import { CombineRows, ItemPlaces } from './ItemPlaces';
 import { peekOf, type ReviewPictures, type ScanFlowState } from './scan-screen';
 import type { useDesk } from './ScanDesk';
 
-// What a line shows besides its name and price, for the Scanned receipt and the form's Items.
+// What a line shows besides its name and price, for the Scanned receipt.
 
 /** Each draft line where its review line was read. */
 export function viewerLinesOf(
@@ -70,6 +69,10 @@ export function lineSlots({
     if (follow !== undefined) setOpenId(lineHolding(next, follow));
   };
   const flagsOf = (line: ItemLineDraft) => flagsOfLine(flags, line);
+  const lineFlags = (line: ItemLineDraft) => {
+    const found = flagsOf(line);
+    return found.length === 0 ? undefined : <LineFlags flags={found} currency={currency} />;
+  };
   const ghostsAfter = (afterId: string | null) =>
     flags.ghosts
       .filter((g) => g.afterId === afterId)
@@ -107,17 +110,29 @@ export function lineSlots({
       </>
     );
   };
-  const placesWith = itemPlaces(form, review, pictures);
-  const placesOf = (line: ItemLineDraft) =>
-    placesWith(
-      line,
-      items,
-      (next, openId) => {
-        setItems(next);
-        setOpenId(openId);
-      },
-      desk.places,
+  const peekOfPlace = linePeek(form, review, pictures);
+  /** "1 of 3", "Not a X", "Split all"; the sheet follows the rest. On a wide window ‹ › move. */
+  const placesOf = (line: ItemLineDraft) => {
+    const splitTo = (next: ItemsDraft, place: ItemLineDraft | undefined) => {
+      setItems(next);
+      setOpenId(place === undefined ? null : lineHolding(next, place.id));
+    };
+    return (
+      <ItemPlaces
+        key={line.id}
+        line={line}
+        peekOf={peekOfPlace}
+        onSplitOff={(place) =>
+          splitTo(
+            splitOff(items, line.id, place.id, currency),
+            partsOf(line).find((p) => p.id !== place.id),
+          )
+        }
+        onSplitAll={() => splitTo(splitAll(items, line.id), partsOf(line)[0])}
+        {...(desk.places === undefined ? {} : { desk: desk.places })}
+      />
     );
+  };
   const combineOf = (line: ItemLineDraft) => (
     <CombineRows
       line={line}
@@ -128,59 +143,14 @@ export function lineSlots({
       }
     />
   );
-  return { flagsOf, ghostsAfter, readsOf, placesOf, combineOf };
-}
-
-/** "1 of 3", "Not a X", "Split all"; the sheet follows the rest. `at`: ‹ › on a wide window. */
-function itemPlaces(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
-  const peekOfPlace = linePeek(form, review, pictures);
-  const { currency } = form;
-  return (
-    line: ItemLineDraft,
-    items: ItemsDraft,
-    onItems: (next: ItemsDraft, openId: string | null) => void,
-    at?: { at: number; onAt: (index: number) => void },
-  ) => (
-    <ItemPlaces
-      key={line.id}
-      line={line}
-      peekOf={peekOfPlace}
-      onSplitOff={(place) => {
-        const rest = partsOf(line).find((p) => p.id !== place.id);
-        const next = splitOff(items, line.id, place.id, currency);
-        onItems(next, rest === undefined ? null : lineHolding(next, rest.id));
-      }}
-      onSplitAll={() => {
-        const next = splitAll(items, line.id);
-        const first = partsOf(line)[0];
-        onItems(next, first === undefined ? null : lineHolding(next, first.id));
-      }}
-      {...(at === undefined ? {} : { desk: at })}
-    />
-  );
-}
-
-/** Board ScanItemsDeskAssign: the receipt pane and places. */
-export function scanDesk(
-  form: ScanHandOff,
-  review: ReviewState,
-  pictures: ReviewPictures | null,
-): ScanDesk {
-  const viewer = pictures?.viewer ?? null;
-  return {
-    pane: (lines) =>
-      viewer === null || viewer.kind === 'server'
-        ? null
-        : { ...viewer, lines: viewerLinesOf(lines, form.lineKeys, review) },
-    places: itemPlaces(form, review, pictures),
-  };
+  return { placesOf, scanned: { flagsOf: lineFlags, ghostsAfter, readsOf, combineOf } };
 }
 
 function lineHolding(items: ItemsDraft, placeId: string): string | null {
   return items.lines.find((l) => partsOf(l).some((p) => p.id === placeId))?.id ?? null;
 }
 
-export function linePeek(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
+function linePeek(form: ScanHandOff, review: ReviewState, pictures: ReviewPictures | null) {
   return (line: ItemLineDraft, context?: number): ReactNode => {
     const key = partsOf(line)
       .map((p) => form.lineKeys[p.id])

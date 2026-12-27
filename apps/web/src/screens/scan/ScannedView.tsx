@@ -1,56 +1,74 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { DemoRefusal, useIsDemoGroup } from '../../features/demo';
-import { evaluateExpense } from '../../features/expenses/form';
-import { amountToInputText } from '../../components/money';
-import { newItemLine } from '../../features/expenses/split';
+import {
+  evaluateExpense,
+  itemMembers,
+  withItemsDone,
+  withScannedItems,
+} from '../../features/expenses/form';
+import { formatAmount } from '../../components/money';
+import { PageHeader } from '../../components/PageHeader';
+import { type ItemsOpen, newItemLine } from '../../features/expenses/split';
+import { livePresets } from '../../features/presets';
 import type { ScanHandOff } from '../../features/scan/hand-off';
-import { appliedOf, photosInMemory } from '../../features/scan/results';
-import { scanFlags } from '../../features/scan/flags';
+import { namesToAsk, withAskedNames } from '../../features/scan/names';
+import { appliedOf } from '../../features/scan/results';
+import { scanFlags, type ScanFlags } from '../../features/scan/flags';
 import type { ReviewState } from '../../features/scan/review';
 import { scanKeepSummary } from '../../features/scan/save';
 import { t } from '../../i18n';
+import { ItemsCount, ItemsView, useItemsState } from '../expenses/ItemsView';
+import { AskNames } from '../item-names/AskNames';
 import { KeepNotices, ScanChecks } from './ScanChecks';
-import { ScannedReceipt } from './ScannedReceipt';
 import { ScannedSheets } from './ScannedSheets';
 import { ScanReceiptCard } from './ScanReceiptCard';
-import {
-  compareOffered,
-  type ReviewPictures,
-  type ScanFlowState,
-  useScanScreen,
-} from './scan-screen';
+import { compareWays, focusTitle, paneOf, type ReviewPictures, useScanScreen } from './scan-screen';
 import { lineSlots, viewerLinesOf } from './scanned-lines';
 import { totalCheckOf } from './TotalCheck';
-import { DeskFrame, useDesk } from './ScanDesk';
+import { DeskFrame } from './ScanDesk';
 import type { usePhotoThumbs } from './usePhotoThumbs';
 
-/** Scanned receipt (boards ScanItemsList, ScanItemsClear): the items, edited in place. */
-export function ScannedView({
-  review,
-  pictures,
-  thumbs,
-}: {
+interface ScannedViewProps {
   review: ReviewState;
   pictures: ReviewPictures | null;
   thumbs: ReturnType<typeof usePhotoThumbs>;
-}) {
+}
+
+export function ScannedView(props: ScannedViewProps) {
+  const { form } = useScanScreen().flow.snapshot;
+  return form === null ? null : <ScannedItems {...props} form={form} />;
+}
+
+/**
+ * Scanned receipt (boards ScanItemsList, ScanItemsClear): the items screen with what the reader
+ * found: each line's flags and places, the Receipt card, the checks, and "Use these items" into the
+ * form.
+ */
+function ScannedItems({
+  review,
+  pictures,
+  thumbs,
+  form,
+}: ScannedViewProps & { form: ScanHandOff }) {
   const { ctx, flow } = useScanScreen();
   const { session, snapshot } = flow;
-  const form = snapshot.form;
-  const { firstNew, openId, setOpenId } = useOpenId(form);
+  const { currency, draft } = form;
+  const { items } = draft.split;
+  const state = useItemsState(useFirstOpen(form), true);
+  const { desk, openId } = state;
+  const setOpenId = (id: string | null) => state.setOpen(id === null ? null : { line: id });
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
-  const demo = useIsDemoGroup();
+  // The demo group keeps no pictures.
+  const kept = useIsDemoGroup() ? null : pictures;
   const groupMemberIds = useMemo(() => Object.keys(ctx.state.members), [ctx.state.members]);
-  const desk = useDesk(openId);
-  if (form === null) return null;
-  const { currency } = form;
-  const items = form.draft.split.items;
-  const receiptTotal = evaluateExpense(form.draft, { currency, groupMemberIds }).split.receiptTotal;
+  // The scan may be saved before every item has someone.
+  const evaluation = evaluateExpense(draft, { currency, groupMemberIds, openReceipt: true }).split;
+  const { receiptTotal } = evaluation;
   const flags = scanFlags(form, review, appliedOf(snapshot.compare), receiptTotal);
   const lines = viewerLinesOf(items.lines, form.lineKeys, review);
-  const foundLine = lines.find((line) => line.key === desk.foundId);
-  const slots = lineSlots({
+  const openViewer = () => setViewerAt(lines.find((l) => l.key === desk.foundId)?.page ?? 0);
+  const { placesOf, scanned } = lineSlots({
     form,
     review,
     flags,
@@ -60,14 +78,8 @@ export function ScannedView({
     setOpenId,
     desk,
   });
-  const inMemory = photosInMemory(snapshot.list.photos, snapshot.photo).length > 0;
-  const toward = review.source === 'device' ? 'server' : 'device';
-  const offered = compareOffered(review, flow.reader.limits !== null);
-  const viewer = pictures?.viewer ?? null;
-  const keep = scanKeepSummary(form, review, {
-    save: demo ? null : (pictures?.save ?? null),
-    originals: demo ? [] : (pictures?.originals ?? []),
-  });
+  const compare = compareWays(flow, review);
+  const pane = paneOf(pictures, lines, setOpenId);
   const fold = desk.wide && openId !== null;
   const totalCheck = totalCheckOf({ form, receiptTotal, session, flags, review, fold, setOpenId });
 
@@ -77,61 +89,70 @@ export function ScannedView({
         desk={desk}
         openId={openId}
         side={desk.wide ? totalCheck : undefined}
-        pane={
-          viewer === null || viewer.kind === 'server'
-            ? null
-            : {
-                ...viewer,
-                lines,
-                onLine: setOpenId,
-                onOpen: () => setViewerAt(foundLine?.page ?? 0),
-              }
-        }
+        pane={pane === null ? null : { ...pane, onOpen: openViewer }}
       >
-        <ScannedReceipt
+        <ItemsView
+          state={state}
           items={items}
+          members={itemMembers(ctx.state, draft)}
+          tones={ctx.tones}
+          meId={ctx.memberId}
+          evaluation={evaluation}
+          total={null}
           currency={currency}
-          receiptTotal={receiptTotal}
-          printedTotal={form.printedTotal}
-          receipt={
-            <ScanReceiptCard
+          presets={livePresets(ctx.state)}
+          onChange={(next) => session.editDraft((d) => withScannedItems(d, next))}
+          placesOf={placesOf}
+          scanned={{
+            ...scanned,
+            names: (
+              <AskNames
+                groupId={ctx.groupId}
+                names={namesToAsk(items)}
+                onNamed={(asked, given) =>
+                  session.editDraft((d) =>
+                    withScannedItems(d, withAskedNames(d.split.items, asked, given)),
+                  )
+                }
+              />
+            ),
+          }}
+          header={<ScannedHeader count={items.lines.length} />}
+          more={() => (
+            <ScanParts
               form={form}
               review={review}
-              pictures={demo ? null : pictures}
-              thumbs={thumbs}
-              openViewer={() => setViewerAt(foundLine?.page ?? 0)}
-              compare={offered && inMemory ? { toward, onStart: session.startCompare } : undefined}
-            />
-          }
-          checks={
-            <>
-              {demo ? (
-                <DemoRefusal reason={t.demo.refused.pictures} />
-              ) : (
-                <KeepNotices keep={keep} />
-              )}
-              <ScanChecks
-                checks={flags.checks}
-                state={review}
-                flow={flow}
-                compareByPick={offered && !inMemory ? toward : null}
+              pictures={kept}
+              checks={flags.checks}
+              byPick={compare.byPick}
+              onClear={() => setClearing(true)}
+            >
+              <ScanReceiptCard
+                form={form}
+                review={review}
+                pictures={kept}
+                thumbs={thumbs}
+                openViewer={openViewer}
+                compare={compare.start}
               />
-            </>
-          }
-          totalCheck={desk.wide ? undefined : totalCheck}
-          {...slots}
-          openId={openId}
-          firstNew={firstNew}
-          onOpen={setOpenId}
-          onClear={() => setClearing(true)}
-          onUse={() => applyTheseItems(session, receiptTotal, currency)}
-          desk={desk.desk}
-          hoverId={desk.hoverId}
-          search={desk.search}
+            </ScanParts>
+          )}
+          footer={({ receiptSum }) => (
+            <UseFooter
+              total={receiptSum}
+              printedTotal={form.printedTotal}
+              currency={currency}
+              totalCheck={desk.wide ? null : totalCheck}
+              onUse={() => {
+                session.editDraft((d) => withItemsDone(d, receiptTotal, currency));
+                session.toForm();
+              }}
+            />
+          )}
         />
       </DeskFrame>
       <ScannedSheets
-        viewer={viewer}
+        viewer={pictures?.viewer ?? null}
         viewerAt={viewerAt}
         setViewerAt={setViewerAt}
         lines={lines}
@@ -144,24 +165,93 @@ export function ScannedView({
   );
 }
 
-/** The form's amount becomes what the items add up to now, then the form opens. */
-function applyTheseItems(
-  session: ScanFlowState['session'],
-  receiptTotal: number | null,
-  currency: string,
-): void {
-  if (receiptTotal !== null) {
-    const amount = amountToInputText(receiptTotal, currency);
-    session.editDraft((d) => ({ ...d, amount }));
-  }
-  session.toForm();
+function ScannedHeader({ count }: { count: number }) {
+  return (
+    <PageHeader
+      title={t.scan.scanned.title}
+      titleRef={focusTitle}
+      onBack={useScanScreen().back}
+      action={<ItemsCount count={count} />}
+    />
+  );
 }
 
-/** A receipt typed by hand starts on a new item, to type it in. */
-function useOpenId(form: ScanHandOff | null) {
-  const [firstNew] = useState(() =>
-    (form?.draft.split.items.lines.length ?? 0) === 0 ? newItemLine() : null,
+/** What opens with the screen: the item the form went back to, or a new one to type in by hand. */
+function useFirstOpen(form: ScanHandOff): ItemsOpen {
+  const { firstItem } = useScanScreen();
+  const [first] = useState(() => {
+    if (form.draft.split.items.lines.length > 0) {
+      return firstItem === null ? null : { line: firstItem };
+    }
+    const line = newItemLine();
+    return { line: line.id, draft: line };
+  });
+  return first;
+}
+
+/** Under the charges: the Receipt card, Clear all, and what the reader could not be sure of. */
+function ScanParts(props: {
+  form: ScanHandOff;
+  review: ReviewState;
+  pictures: ReviewPictures | null;
+  checks: ScanFlags['checks'];
+  byPick: 'device' | 'server' | null;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  const { form, review, pictures } = props;
+  const { flow } = useScanScreen();
+  const keep = scanKeepSummary(form, review, {
+    save: pictures?.save ?? null,
+    originals: pictures?.originals ?? [],
+  });
+  return (
+    <>
+      {props.children}
+      <button
+        type="button"
+        className="button button--secondary button--delete button--lone"
+        onClick={props.onClear}
+      >
+        {t.scan.scanned.clearAll}
+      </button>
+      {useIsDemoGroup() ? (
+        <DemoRefusal reason={t.demo.refused.pictures} />
+      ) : (
+        <KeepNotices keep={keep} />
+      )}
+      <ScanChecks checks={props.checks} state={review} flow={flow} compareByPick={props.byPick} />
+    </>
   );
-  const [openId, setOpenId] = useState<string | null>(firstNew?.id ?? null);
-  return { firstNew, openId, setOpenId };
+}
+
+/** "Items £x · receipt total £y" over "Use these items". */
+function UseFooter(props: {
+  total: number;
+  printedTotal: number | null;
+  currency: string;
+  /** The red total card, in place of the summary line (board ScanItemsFlags). */
+  totalCheck: ReactNode;
+  onUse: () => void;
+}) {
+  const s = t.scan.scanned;
+  const money = (amount: number) => formatAmount(amount, props.currency);
+  return (
+    <div className="form-actions">
+      {props.totalCheck ?? (
+        <p role="status" className="text-meta form-actions__summary">
+          {s.footer} <strong>{money(props.total)}</strong>
+          {props.printedTotal === null ? null : (
+            <>
+              {' · '}
+              {s.footerTotal} <strong>{money(props.printedTotal)}</strong>
+            </>
+          )}
+        </p>
+      )}
+      <button type="button" className="button button--block" onClick={props.onUse}>
+        {s.use}
+      </button>
+    </div>
+  );
 }

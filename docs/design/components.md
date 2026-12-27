@@ -69,7 +69,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/item-names, screens/members, screens/presets (2), screens/recurring (2), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/item-names, screens/members, screens/presets (2), screens/recurring (2), screens/scan (2), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -173,7 +173,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `PrintedName`
 
-[components/PrintedName.tsx](../../apps/web/src/components/PrintedName.tsx). 3 files: screens/expenses, screens/receipt-assign, screens/scan.
+[components/PrintedName.tsx](../../apps/web/src/components/PrintedName.tsx). 2 files: screens/expenses, screens/receipt-assign.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -278,7 +278,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 19 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/item-names (2), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2), screens/who-are-you.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 18 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/item-names (2), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1283,7 +1283,7 @@ Canvas board: **PartSheetActions** (page "Shared parts"). Classes: `.button-row`
 
 ### `SheetActions`
 
-[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 7 files: screens/attachments, screens/expenses, screens/import, screens/members, screens/presets, screens/receipt-assign, screens/scan.
+[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 6 files: screens/attachments, screens/expenses, screens/import, screens/members, screens/presets, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1444,7 +1444,7 @@ Canvas board: **ScanItemsDesk** (page "Shared parts"). Classes: `.read-line`.
 
 <a id="part-panel"></a>
 
-A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the split-the-rest picker, the compare view's readings, totals panel and totals choice. look="tight" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.
+A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the compare view's readings, totals panel and totals choice. look="tight" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.
 
 Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
@@ -1458,7 +1458,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 6 files: components, screens/members, screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 5 files: components, screens/members, screens/receipt-assign, screens/scan (2).
 
 ## Whole-row link
 

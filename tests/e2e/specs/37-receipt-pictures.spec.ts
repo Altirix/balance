@@ -11,11 +11,11 @@ import {
 import {
   expectScanned,
   receiptCard,
+  openFirstItem,
   saveScanned,
   openPhotos,
   scannedFooter,
   scannedLines,
-  scannedRows,
 } from '../support/scanned.ts';
 import { PHONE, expect, test } from '../support/fixtures.ts';
 
@@ -153,8 +153,7 @@ test('a scanned line peeks into the processed picture, which is kept cut at the 
   );
 
   // The item sheet of the first line shows its cut-out: the box where ARTICHOKES is on photo 1.
-  await scannedRows(a.page).first().click();
-  const sheet = a.page.getByRole('dialog', { name: 'Item' });
+  const sheet = await openFirstItem(a.page);
   const canvas = sheet.getByTestId('line-peek-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready');
   await expect(canvas).toHaveAttribute('data-picture', '0');

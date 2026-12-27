@@ -158,7 +158,7 @@ function ItemRow(props: {
   const { line, currency, tones, open } = props;
   const d = t.receipt.detail;
   const note = receiptNote(line, currency);
-  const who = line.assignees.length === 0 ? d.noOne : whoText(line);
+  const who = line.assignees.length === 0 ? d.noOne : whoText(line.assignees);
   const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
   return (
     <OpenRow

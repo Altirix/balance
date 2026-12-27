@@ -10,7 +10,6 @@ import { KeepNotices } from '../src/screens/scan/ScanChecks';
 import { outboxEvents } from './expenses-support';
 import { resetAll } from './helpers';
 import {
-  backToScanned,
   closeItem,
   expectScanned,
   itemSheet,
@@ -227,14 +226,10 @@ describe('the Scanned receipt with the pictures of a device reading', () => {
   it('saves the processed picture cut to the totals, and Assign items and the expense peek at it', async () => {
     const router = await openReview();
     const user = userEvent.setup();
-    // Assign items of the form: the item sheet shows where the line was read.
-    await useItems(user);
-    await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
-    await user.click(await screen.findByRole('button', { name: en.sheets.items.editName('Tea') }));
+    // The item sheet shows where the line was read.
+    await openItem('Tea', user);
     expect(sheetPeek()).not.toBeNull();
     await closeItem(user);
-    await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
-    await backToScanned(user);
     canvasDraws.length = 0;
     await saveScannedAsItems('Shop', user);
     await waitFor(() => expect(router.state.location.pathname).toBe('/expenses'));

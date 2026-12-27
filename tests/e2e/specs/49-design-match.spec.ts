@@ -294,25 +294,25 @@ async function scannedForm(page: Page): Promise<void> {
 }
 
 /**
- * Assign items from the boards' scan form (ScanItemsAssign): Latte to you, Croissant ×3 to you
+ * The boards' Scanned receipt with its items given out (ScanItemsAssign): Latte to you, Croissant ×3 to you
  * and Ben. The draft is kept between states, so a row is tapped only when it lacks the person.
  */
 async function scannedAssign(page: Page): Promise<void> {
   await reopenScan(page);
-  const use = page.getByRole('button', { name: 'Use these items' });
-  if (await use.isVisible()) await use.click();
-  await page.getByRole('button', { name: 'Open items' }).click();
-  const give = async (who: string, name: string, item: string) => {
-    await page.getByRole('button', { name: who, exact: true }).click();
+  const open = page.getByRole('button', { name: 'Open items' });
+  if (await open.isVisible()) await open.click();
+  await page.getByRole('heading', { level: 1, name: 'Scanned receipt' }).waitFor();
+  const give = async (name: string, item: string) => {
+    await chooseItemsFor(page, name);
     const row = page.getByRole('button', { name: new RegExp(`^${item}, `) });
     if (!(await row.getAttribute('aria-label'))?.includes(name)) await row.click();
   };
-  await give('Ben', 'Ben', 'Croissant');
-  await give('You', 'Ana', 'Latte');
-  await give('You', 'Ana', 'Croissant');
+  await give('Ben', 'Croissant');
+  await give('Ana', 'Latte');
+  await give('Ana', 'Croissant');
 }
 
-/** An item's sheet from the boards' Assign items, scrolled to its Who had it card. */
+/** An item's sheet from the boards' Scanned receipt, scrolled to its Who had it card. */
 async function openWho(page: Page, item: string): Promise<Locator> {
   await scannedAssign(page);
   await page.getByRole('button', { name: `Change ${item}` }).click();
@@ -1815,7 +1815,7 @@ const NAMES_SCAN: Record<string, Reach> = {
     await scanPhotos(page, 'names');
   },
   'scan-names-item': async (page) => {
-    await page.getByRole('button', { name: /^Chicken breast fillet/ }).click();
+    await page.getByRole('button', { name: /^Change Chicken breast fillet/ }).click();
     await page.getByRole('dialog', { name: 'Item' }).waitFor();
     await picturesReady(page);
   },
@@ -1855,25 +1855,31 @@ const DESK_SCAN: Record<string, Reach> = {
   },
   'scan-desk-item': async (page) => {
     await page
-      .getByRole('button', { name: /^Croissant/ })
+      .getByRole('button', { name: /^Change Croissant/ })
       .first()
       .click();
     // On a wide window the item opens in the column beside the list, not in a sheet.
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);
   },
+  'scan-desk-assign': async (page) => {
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    // Every member's toggle is on the row: Latte to you, the Croissants to you and Ben.
+    for (const [item, name] of [
+      ['Latte', 'Ana'],
+      ['Croissant', 'Ana'],
+      ['Croissant', 'Ben'],
+    ]) {
+      const who = page.getByRole('group', { name: `Who had ${item}` });
+      await who.getByRole('button', { name, exact: true }).click();
+    }
+    await picturesReady(page);
+  },
   'scan-desk-form': async (page) => {
-    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Use these items' }).click();
     // New expense keeps the receipt on the left, and the picture it keeps first under Photos.
     await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
     await page.locator('.receipt-pane').waitFor();
-    await picturesReady(page);
-  },
-  'scan-desk-assign': async (page) => {
-    // A wide window gives out the items in the form: no Assign items screen.
-    await page.getByRole('button', { name: 'Change Croissant' }).click();
-    await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);
   },
 };
@@ -2044,7 +2050,7 @@ const OPEN_RECEIPT: Record<string, Reach> = {
     await openSplitOf(page);
     await chooseItemsFor(page, FIXTURE.group.you);
     for (const { name } of r.lines) await receiptLine(page, name).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these items' }).click();
     await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
     await openTab(page, 'Expenses');
     await expenseRow(page, r.title).click();

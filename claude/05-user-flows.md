@@ -23,7 +23,8 @@ flowchart TD
   H --> A["Add expense"]
   A --> SE["Split card: Equal, Shares, Exact, Items"]
   SE -->|"Open items"| IC["Assign items"]
-  A -->|"Scan receipt"| IC
+  A -->|"Scan receipt"| SR["Scanned receipt"]
+  SR -->|"Use these items"| A
   A -->|"Preset ▾"| P["Presets"]
   H --> ED["Expense detail"]
   ED -->|"Edit expense"| A
@@ -300,12 +301,12 @@ flowchart TD
   S -->|"Server (when on)"| D["Upload. Server queues a scan job"]
   R --> P["Progress screen"]
   D --> P
-  P -->|"Done"| E["Scanned receipt: check items and charges"]
+  P -->|"Done"| E["Scanned receipt: check items and charges, tap name, tap items"]
   P -->|"Failed or timeout"| M["Member types items by hand on Scanned receipt"]
   E --> U["Use these items: Add expense, split on Items"]
   M --> U
-  U --> F["Assign items over the form: tap name, tap items"]
-  F --> G["Charges shared as each charge says"]
+  U -->|"Open items"| E
+  U --> G["Charges shared as each charge says"]
   G --> H["Save expense with receipt attached"]
 ```
 
@@ -336,7 +337,8 @@ The scan screen is at `/group/scan`, a sheet path with no tab bar. After a readi
 |---|---|
 | Header | "Scanned receipt" and the item count. "Clear all" asks first ("Clear the scanned receipt?") and then throws the reading away. |
 | Receipt card | How it was read: "read with on-device OCR", "read with the LLM", or "typed in". "See the photo" opens the viewer (g1b); a tap on a line there finds it. With photos in memory, "Photos" with small pictures opens the Photos sheet: add, retake, or remove a photo reads the receipt again, and the member's edits are kept. "Compare with the LLM" or "Compare with on-device OCR" reads it again with the other reader (g1a). The keep switches (see Keep the pictures). Typed by hand with nothing to show, the card is hidden. |
-| Items card | One row for each item: name, price, and a flag when it needs a look. "Add item". A tap opens the Item sheet: name, total, quantity, and the places of the item on the receipt. A combined item can be swiped through its places, split off with "Not a …", split with "Split all", or joined with "Combine with…". |
+| Choosing items for | One chip for each member, as in Assign items (g2). It is the same screen: a tap on an item gives it to everyone chosen or takes it back. On a wide window each row also has a toggle for every member of a small group. |
+| Items card | One row for each item: a tick, name, who had it, price, and a flag when it needs a look. "Add item". "Edit" opens the Item sheet: name, total, quantity, and the places of the item on the receipt. A combined item can be swiped through its places, split off with "Not a …", split with "Split all", or joined with "Combine with…". |
 | Charges card | Tax, tip, discount, and named fees. "Add tax, tip or charge" offers Tax, Tip, "Fee or charge", and Discount. Each charge opens its own sheet. Tax has "Rate %", "Already in the prices", and "Applies to" all items or some items. A fee has a name typed in place ("Service charge" when it has none). Tax, tip, a discount, and each fee have "Split it": By item value (the default), Equally, or One person. |
 | Flags | A coloured mark on a line says why it needs a look: "Maybe £ 2.75?" (the price that makes the total add up), "Hard to read", "Read twice?", "OCR and LLM differ", "Only the LLM found this", "Only OCR found this", or "Tax B?". |
 | What each reader found | After a compare, a line the readers disagree on shows what each reader read, with "Use what … read" for each. A line only one reader found can be added or left out. |
@@ -350,7 +352,7 @@ The scan screen is at `/group/scan`, a sheet path with no tab bar. After a readi
 |---|---|
 | Form | Add expense, as in c, with the amount set to the items and charges. The amount follows the items while the split is on Items. The split includes the members active on the date. |
 | Scan pill | In the header, "Scan" goes back to Scanned receipt with the form kept. |
-| Open items | Opens Assign items over the form (g2): choose a member, tap their items, "Who had it" in an item's sheet, "Split the rest", "Done". |
+| Items tab | Who had what so far, read only. "Open items" goes back to Scanned receipt with the form kept, to give out the items. Giving one to someone puts the split back on Items. |
 | Save | Saves the expense with the receipt. With items that have no member yet it is an open receipt, and its row in the list says how many items are left to assign. |
 
 | Refusal or failure | Message ends with |
@@ -418,7 +420,7 @@ After "Use this result", Scanned receipt itself shows where the readers disagree
 
 #### g2. Assign items
 
-The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. It is the Assign items of a new expense, as a full-screen sheet over the expense. There is no Save button: each tap is saved on the device at once, and a change of an item or a charge when its sheet closes.
+The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an expense before every line has a member (open receipt, D21). Any member opens the screen and taps. It is the items screen of a new expense and of a scan, as a full-screen sheet over the expense. There is no Save button: each tap is saved on the device at once, and a change of an item or a charge when its sheet closes.
 
 | Part | What the member sees and does |
 |---|---|
@@ -430,7 +432,7 @@ The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
 | Footer | "3 items left. Not in balances yet." or "All assigned", over "Split the rest" and "Done". |
 | Split the rest | Gives each line with no member to every member who was active on the expense date, with equal shares. |
-| Split the rest among some members | The same, with a choice of members. |
+| Give me the rest | Gives each line with no member to the chosen members only. The text says "Give Ben the rest" when Ben is chosen, and "Split the rest among the 2 chosen" when two are. |
 | Clear my items | Removes the chosen members from every line. The text says "Clear Ben's items" when Ben is chosen, and "Clear 2 people's items" when two are. |
 
 | State of the receipt | Shares | Balances | List and home |

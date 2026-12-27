@@ -35,6 +35,7 @@ function ScanFlow({ ctx, auth }: { ctx: GroupView; auth: ScanEnv['auth'] }) {
   const [choice, setChoice] = useState<CaptureChoice>({ mode: 'device', both: false });
   const [problem, setProblem] = useState<CameraErrorCode | null>(null);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [firstItem, setFirstItem] = useState<string | null>(null);
   const reader = useReaderState();
   // The decodes stay for the peeks while the flow is open; a replaced picture lets go at once.
   useHeldPictures([...snapshot.prepared.values()].map((p) => p.image));
@@ -52,7 +53,19 @@ function ScanFlow({ ctx, auth }: { ctx: GroupView; auth: ScanEnv['auth'] }) {
     onPick(files);
     return Promise.resolve();
   });
-  const screen: ScanScreen = { ctx, flow, back, photosOpen, setPhotosOpen };
+  const toItems = (itemId: string | null) => {
+    setFirstItem(itemId);
+    session.backToReview();
+  };
+  const screen: ScanScreen = {
+    ctx,
+    flow,
+    back,
+    photosOpen,
+    setPhotosOpen,
+    firstItem,
+    toItems,
+  };
   return (
     <ScanScreenContext.Provider value={screen}>
       <PhaseView capture={{ choice, setChoice, problem, setProblem, onPick, reader }} />

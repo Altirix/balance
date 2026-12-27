@@ -54,7 +54,7 @@ async function addTakeaway(
     await page.getByRole('radio', { name: payer, exact: true }).check();
   }
   await closeCharge(page);
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Use these items' }).click();
   const list = whoHadWhat(page);
   for (const [member, amount] of Object.entries(owes)) {
     await expect(list.getByRole('listitem').filter({ hasText: member })).toContainText(amount);

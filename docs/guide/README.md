@@ -191,8 +191,9 @@ To scan a receipt:
    - On a computer, drop photos or a PDF on the window, paste a screenshot, or click **"Choose files"**.
 3. Wait while the app reads the receipt. Keep the screen open.
 4. The **"Scanned receipt"** screen lists the items and the charges. Check every line. A mark such as **"Hard to read"** or **"Read twice?"** shows the lines that need a look.
-5. Tap **"Use these items"**. Add expense opens with the total filled in and the items on the **Items** tab of the split card.
-6. Add a description, check **Paid by**, and say who had what, as in [section 6](#6-say-who-had-what). Then tap **"Save expense"**.
+5. On the same screen, tap who had each item, as in [section 6](#6-say-who-had-what). You can also leave this for later.
+6. Tap **"Use these items"**. Add expense opens with the total filled in and who had what on the **Items** tab of the split card.
+7. Add a description and check **Paid by**. Then tap **"Save expense"**.
 
 If the scan does not work, tap **"Enter the items by hand"**. You then type each item on the same Scanned receipt screen.
 
@@ -255,7 +256,7 @@ One item listed twice is never marked. That is often a real second purchase.
 
 Scanned receipt lists each item with its price, then the charges, such as tax or a tip. A coloured mark says why a line needs a look.
 
-- Tap a line to open its sheet. Change the name, the price or the quantity there.
+- Tap **"Edit"** on a line to open its sheet. Change the name, the price or the quantity there.
 - A receipt with more than 12 items has **"Search items"** at the top. Type a name or a price: the list and the receipt picture go to that item. It knows the short names on receipts, so "chicken breast" finds "CHKN BRST". Press Enter or the arrow for the next match. Assign items has the same search.
 - **"See the photo"** shows the picture the reader used. Tap a line to find it on the picture.
 - The card above **"Use these items"** compares the items with the printed total. When they differ, it says by how much. Fix a price, tap **"Add an adjustment line"**, or tap **"Use the sum of the lines"**.
@@ -297,14 +298,12 @@ The demo group keeps no photos, and says so in place of the switch.
   <img src="../design/app/light/mobile/scan-assign.webp" width="240" alt="Assigning receipt items to members">
 </p>
 
-After a scan, or after you enter the items by hand, you say who had each item. On Add expense, the **Items** tab of the split card shows who had what so far.
+After a scan, or after you enter the items by hand, you say who had each item on the Scanned receipt screen itself. On Add expense, the **Items** tab of the split card shows who had what so far, and **"Open items"** goes back to the same screen.
 
-1. Tap **"Open items"**. The "Assign items" screen opens over the form.
-2. Under **"Choosing items for"**, tap a name to choose it, and tap it again to leave it out. **"You"** is you, and is chosen at the start. Choose two or more people for items they shared.
-3. Tap each item those people had. Tap again to take them off.
-4. To change who had one item, or how many each had, tap its name. Its sheet has **"Who had it"**, with a count for each person.
-5. To give everything left to everyone, tap **"Split the rest"**.
-6. Tap **"Done"**, then **"Save expense"**.
+1. Under **"Choosing items for"**, tap a name to choose it, and tap it again to leave it out. **"You"** is you, and is chosen at the start. Choose two or more people for items they shared.
+2. Tap each item those people had. Tap again to take them off.
+3. To change who had one item, or how many each had, tap **"Edit"** on it. Its sheet has **"Who had it"**, with a count for each person.
+4. Tap **"Use these items"**, then **"Save expense"**.
 
 Everyone can choose their own items on their own phone at the same time. Tax and tip are shared in proportion to the items.
 
@@ -318,7 +317,7 @@ For example, Ana had 30.00 and Ben had 10.00, and the service charge is 4.00. By
 
 To change the choice later, edit the expense.
 
-Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**. It is the same screen, so you can also add an item, or fix a name or a price there.
+Until every item has someone, the expense shows **"Open receipt"** and does not count in the balances. To come back later, open the expense and tap **"Assign items"**. It is the same screen, so you can also add an item, or fix a name or a price there. There, **"Split the rest"** gives everything left to everyone. The button under the totals gives it only to the people you chose.
 
 Not sure what an item is? Open it with **"Edit"** and tap the copy icon beside its name, then paste the name into a web search. On a saved expense, tap the item under **"Receipt items"** and then the copy icon. It also shows where the item is on the receipt.
 

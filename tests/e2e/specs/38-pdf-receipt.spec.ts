@@ -11,11 +11,11 @@ import {
 import {
   clearAll,
   expectScanned,
+  openFirstItem,
   openScannedItem,
   saveScanned,
   scannedFooter,
   scannedLines,
-  scannedRows,
 } from '../support/scanned.ts';
 import { expect, test } from '../support/fixtures.ts';
 import {
@@ -113,8 +113,7 @@ test('a till PDF is read from its own text, peeks, is kept as a picture, and syn
   await expect(a.page.getByTestId('scan-server-offer')).toHaveCount(0);
 
   // The item sheet of the first line: the rendered page, with the box on the item's row.
-  await scannedRows(a.page).first().click();
-  const canvas = a.page.getByRole('dialog', { name: 'Item' }).getByTestId('line-peek-canvas');
+  const canvas = (await openFirstItem(a.page)).getByTestId('line-peek-canvas');
   await expect(canvas).toHaveAttribute('data-state', 'ready');
   await expect(canvas).toHaveAttribute('data-picture', '0');
   const [x0, y0, x1, y1] = ((await canvas.getAttribute('data-box')) ?? '').split(',').map(Number);

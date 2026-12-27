@@ -17,18 +17,17 @@ afterEach(() => vi.unstubAllGlobals());
 function frame(openId: string | null) {
   const desk = renderHook(() => useDesk(openId)).result.current;
   return render(
-    <DeskFrame desk={desk} openId={openId} pane={null} head={<p>People</p>}>
+    <DeskFrame desk={desk} openId={openId} pane={null}>
       <p>List</p>
     </DeskFrame>,
   ).container;
 }
 
 describe('DeskFrame', () => {
-  it('puts the head over the list, with a column for the open item', () => {
+  it('shows the list, with a column for the open item', () => {
     windowWide(true);
     const closed = frame(null);
     const grid = closed.querySelector('.scan-desk');
-    expect(grid?.querySelector('.scan-desk__head')).toHaveTextContent('People');
     expect(grid?.querySelector('.scan-desk__list')).toHaveTextContent('List');
     expect(grid?.querySelector('.scan-desk__item')).toHaveAttribute('hidden');
     expect(frame('a').querySelector('.scan-desk__item')).not.toHaveAttribute('hidden');
@@ -47,10 +46,10 @@ describe('DeskFrame', () => {
     expect(side?.lastElementChild).toHaveClass('scan-desk__item');
   });
 
-  it('is just the head and the list on a phone', () => {
+  it('is just the list on a phone', () => {
     windowWide(false);
     const phone = frame('a');
     expect(phone.querySelector('.scan-desk')).toBeNull();
-    expect(phone).toHaveTextContent('PeopleList');
+    expect(phone).toHaveTextContent('List');
   });
 });

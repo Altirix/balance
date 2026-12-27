@@ -952,7 +952,7 @@
       "id": "panel",
       "name": "Panel",
       "board": "ScanItemsAssign",
-      "what": "A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the split-the-rest picker, the compare view's readings, totals panel and totals choice. look=\"tight\" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.",
+      "what": "A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the compare view's readings, totals panel and totals choice. look=\"tight\" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.",
       "components": [{ "name": "Panel", "file": "apps/web/src/components/Panel.tsx" }],
       "css": ["panel"],
       "measure": [

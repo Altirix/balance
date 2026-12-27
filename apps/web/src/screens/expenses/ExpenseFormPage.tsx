@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense } from 'react';
 import { refundStatus, type ExpenseRecord } from '@balance/core';
 import { preloaded } from '../../app/lazy';
 import { Link, useLocation } from '../../app/router';
@@ -45,6 +45,7 @@ import {
 } from '../../features/presets';
 import { PresetNotes } from '../presets/PresetNotes';
 import { memberName, membersForSplit } from '../../features/expenses/data';
+import { itemMembers } from '../../features/expenses/form';
 import type { GroupView } from '../../features/settlements/group-view';
 import { originState } from '../../app/up';
 import { SCAN_ROUTE } from '../../features/scan/constants';
@@ -75,8 +76,6 @@ export interface FormPageProps {
   facts: FormFacts;
   expense: ExpenseRecord | undefined;
   scan: ScanStep | undefined;
-  /** A scan's form on a wide window: the items to give out in place (board DesktopScanForm). */
-  itemsInline: ReactNode;
   /** A change of the form's own state: the rate field, held photos, the view. */
   onForm: (change: (form: Form) => Form) => void;
   onPatch: (change: Partial<ExpenseDraft>) => void;
@@ -182,17 +181,11 @@ export function ExpenseFormPage(props: FormPageProps) {
       />
     </form>
   );
-  // A tap on a read line of the receipt opens its item: the Items tab when the items are in
-  // place, else Assign items.
-  const onLine = () =>
-    facts.deskForm
-      ? props.onSplit({ ...draft.split, method: 'item' })
-      : props.onForm((f) => ({ ...f, view: { kind: 'items' } }));
   return (
     <section aria-labelledby="screen-title">
       <FormHeader page={props} />
       {/* On a wide window a scan's form sits in its desk frame, beside the receipt. */}
-      {scan === undefined ? page : scan.frame(page, draft.split.items.lines, onLine)}
+      {scan === undefined ? page : scan.frame(page)}
     </section>
   );
 }
@@ -291,11 +284,6 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
   const split = draft.split;
   const counts = splitCounts(state, ctx.memberId);
   const members = membersForSplit(state, draft.date, split.included);
-  // Everyone on a line of the receipt, also those who left since.
-  const itemMembers = membersForSplit(state, draft.date, [
-    ...split.included,
-    ...split.items.lines.flatMap((l) => l.assignees),
-  ]);
   const activeIds = membersForSplit(state, draft.date, []).map((m) => m.id);
 
   const shares = presetSplitOf(evaluation.split.split);
@@ -343,20 +331,19 @@ function SplitSection({ page, error }: { page: FormPageProps; error: string | nu
       }
       items={
         <Suspense fallback={null}>
-          {page.itemsInline ?? (
-            <ItemsCard
-              split={split}
-              evaluation={evaluation.split}
-              currency={currency}
-              members={itemMembers}
-              onOpen={() => page.onForm((f) => ({ ...f, view: { kind: 'items' } }))}
-              scan={
-                expense || scan !== undefined ? null : (
-                  <ScanEntry groupId={ctx.groupId} form={form} row />
-                )
-              }
-            />
-          )}
+          <ItemsCard
+            split={split}
+            evaluation={evaluation.split}
+            currency={currency}
+            members={itemMembers(state, draft)}
+            // A scan's items are given out where they were read.
+            onOpen={scan?.onBack ?? (() => page.onForm((f) => ({ ...f, view: { kind: 'items' } })))}
+            scan={
+              expense || scan !== undefined ? null : (
+                <ScanEntry groupId={ctx.groupId} form={form} row />
+              )
+            }
+          />
         </Suspense>
       }
       error={error}

@@ -519,7 +519,7 @@ Route `/group/scan` · The form step after a reload: its edits are kept
 
 ### scan-assign
 
-Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben
+Route `/group/scan` · Scanned receipt with its items given out: Latte to you, Croissant ×3 to you and Ben
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -527,24 +527,24 @@ Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant 
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>0.2%</td></tr>
 </table>
 
-### scan-desk-form
-
-Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>1.6%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>1.8%</td></tr>
-</table>
-
 ### scan-desk-assign
 
-Route `/group/scan` · New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right
+Route `/group/scan` · The items given out on a desktop window: Latte to you, Croissant ×3 to you and Ben, a toggle per member on each row
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>1.2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>1.2%</td></tr>
+</table>
+
+### scan-desk-form
+
+Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with who had what in its Items tab, the receipt on the left, the kept picture first under Photos
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>1.6%</td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>1.8%</td></tr>
 </table>
 
 ### scan-who

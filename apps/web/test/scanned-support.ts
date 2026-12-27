@@ -24,14 +24,12 @@ export function itemRowNames(): string[] {
 }
 
 function itemRows(): HTMLElement[] {
-  return within(itemsCard())
-    .getAllByRole('button')
-    .filter((b) => b.classList.contains('scanned__row'));
+  return [...itemsCard().querySelectorAll<HTMLElement>('.items-view__item')];
 }
 
 function rowName(row: HTMLElement): string {
-  return [...row.children]
-    .map((part) => part.textContent ?? '')
+  return ['.items-view__name', '.items-view__price']
+    .map((part) => row.querySelector(part)?.textContent ?? '')
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -46,7 +44,8 @@ export function itemSheet() {
 export async function openItem(name: string, user = userEvent.setup()) {
   const row = itemRows().find((b) => rowName(b).startsWith(name));
   if (row === undefined) throw new Error(`no item ${name}`);
-  await user.click(row);
+  // Its name starts with the word on it.
+  await user.click(within(row).getByText(en.common.edit));
   return itemSheet();
 }
 
@@ -94,19 +93,13 @@ export async function backToScanned(user = userEvent.setup()): Promise<void> {
   await expectScanned();
 }
 
-/** "Use these items", then gives every item to the one member shown first and saves. */
+/** Gives every item to you, the one chosen at first, then "Use these items" and saves. */
 export async function saveScannedAsItems(title: string, user = userEvent.setup()): Promise<void> {
+  const rows = itemRows();
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) await user.click(row.querySelector('.items-view__line') ?? row);
   await useItems(user);
   await user.type(screen.getByLabelText(en.common.description), title);
-  await user.click(await screen.findByRole('button', { name: new RegExp(en.sheets.items.open) }));
-  // The Items screen loads on first use: wait for it, or no row is there yet to tap.
-  await screen.findByRole('button', { name: en.sheets.items.done });
-  const rows = screen
-    .getAllByRole('button')
-    .filter((b) => b.classList.contains('items-view__line'));
-  expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows) await user.click(row);
-  await user.click(screen.getByRole('button', { name: en.sheets.items.done }));
   await user.click(screen.getByRole('button', { name: en.expenses.form.save }));
 }
 
