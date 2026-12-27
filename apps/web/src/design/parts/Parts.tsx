@@ -1064,11 +1064,7 @@ function FieldBlockPart() {
         </FieldBlock>
       </State>
       <State name="Error under the hint">
-        <FieldBlock
-          id="parts-block-date"
-          label="Move-in date"
-          error="Pick a day from 2000 to 2099."
-        >
+        <FieldBlock id="parts-block-date" label="Join date" error="Pick a day from 2000 to 2099.">
           {(aria) => (
             <input id="parts-block-date" className="input" defaultValue="1999-12-31" {...aria} />
           )}

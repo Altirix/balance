@@ -1345,7 +1345,7 @@ async function growGroup(page: Page): Promise<void> {
     await page.getByLabel('Name', { exact: true }).fill(name);
     // One moved in earlier, so a payer-left state can sit in the past.
     if (movedInDaysAgo !== undefined)
-      await page.getByLabel('Move in date').fill(daysAgo(movedInDaysAgo));
+      await page.getByLabel('Join date').fill(daysAgo(movedInDaysAgo));
     await page.getByRole('button', { name: 'Add member' }).click();
     await page.getByText(`${name} was added.`).waitFor();
   }

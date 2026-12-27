@@ -80,7 +80,7 @@ export const members = {
   status: {
     activeUntil: (date: string) => `Active. Last day ${date}`,
     left: (date: string) => `Left. Last day ${date}`,
-    upcoming: (date: string) => `Moves in on ${date}`,
+    upcoming: (date: string) => `Joins on ${date}`,
   },
   filterPlaceholder: 'Type a name',
   add: {
@@ -114,12 +114,15 @@ export const members = {
   },
   impact: {
     title: 'Check the change',
+    joins: (name: string, date: string) => `${name} will be active from ${date}.`,
+    joinsEarlier: (name: string) =>
+      `${name} is not added to any expense. To share an earlier one with them, edit that expense.`,
     leaves: (name: string, date: string) => `${name} will be active up to and including ${date}.`,
     leaveRemoved: (name: string) => `${name} will have no last day and stays active.`,
     rejoins: (name: string, date: string) => `${name} will be active again from ${date}.`,
     owes: (name: string, amount: string) => `${name} still owes ${amount}. The balance stays.`,
     owed: (name: string, amount: string) => `${name} is still owed ${amount}. The balance stays.`,
-    newlyOutside: (name: string) => `Expenses that include ${name} after the new dates`,
+    newlyOutside: (name: string) => `Expenses that include ${name} outside the new dates`,
     alreadyOutside: (name: string) => `Already outside the active days of ${name}`,
     none: 'No expenses are affected.',
     historyNote: 'Nothing in the past changes. These expenses keep their split and their balances.',
@@ -153,9 +156,9 @@ export const members = {
   errors: {
     DATE_INVALID: 'Enter a valid date.',
     UNKNOWN_MEMBER: 'This member was not found. Go back to the list and try again.',
-    NO_PERIODS: 'A member needs a move in date.',
+    NO_PERIODS: 'A member needs a join date.',
     TOO_MANY_PERIODS: (max: number) => `A member can have up to ${max} active periods.`,
-    LEAVE_BEFORE_JOIN: 'The last day cannot be before the move in date.',
+    LEAVE_BEFORE_JOIN: 'The last day cannot be before the join date.',
     PERIODS_OVERLAP: 'These dates overlap another active period. Pick a later date.',
     NO_OPEN_PERIOD: 'This member has already left.',
     NO_CLOSED_PERIOD: 'This member has no last day to change.',
