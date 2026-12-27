@@ -79,7 +79,7 @@ describe('flags of a reading in the form', () => {
 
     // Add puts the line under Cake, and the ghost becomes a line only the server found.
     const ghost = flags.ghosts[0] as (typeof flags.ghosts)[number];
-    const added = addGhost(form, ghost);
+    const added = addGhost(form, ghost, new Map());
     expect(added.draft.split.items.lines.map((l) => [l.name, l.price])).toEqual([
       ['Tea', '5.00'],
       ['Cake', '2.00'],
@@ -93,13 +93,18 @@ describe('flags of a reading in the form', () => {
 
     // Use takes one reader's value into the line.
     const cakeId = form.draft.split.items.lines[1]?.id as string;
-    const used = useRead(form.draft.split.items, cakeId, { ...cake, price: '2.75' });
+    const used = useRead(form.draft.split.items, cakeId, { ...cake, price: '2.75' }, new Map());
     expect(used.lines.map((l) => l.price)).toEqual(['5.00', '2.75']);
-    const many = useRead(form.draft.split.items, cakeId, {
-      name: 'Cakes',
-      price: '4.00',
-      quantity: 2,
-    });
+    const many = useRead(
+      form.draft.split.items,
+      cakeId,
+      {
+        name: 'Cakes',
+        price: '4.00',
+        quantity: 2,
+      },
+      new Map(),
+    );
     expect(many.lines[1]).toMatchObject({ name: 'Cakes', quantity: 2 });
     // A line found only by the device, and a ghost at the top of the list.
     const only = scanned(
@@ -116,7 +121,7 @@ describe('flags of a reading in the form', () => {
     );
     const [bun] = scanFlags(top.form, top.review, top.compare, null).ghosts;
     expect(bun).toMatchObject({ value: { name: 'Bun' }, afterId: null });
-    const withBun = addGhost(top.form, bun as GhostLine);
+    const withBun = addGhost(top.form, bun as GhostLine, new Map());
     expect(withBun.draft.split.items.lines.map((l) => l.name)).toEqual(['Bun', 'Cake']);
   });
 

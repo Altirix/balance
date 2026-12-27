@@ -400,7 +400,7 @@ function touchedByRestore(state: ProjectionState, batch: BatchRecord): Touched[]
     .sort((a, b) => b.order - a.order);
 }
 
-/** The undo of one touched entity on `state`: a rollback, a cleared budget, or nothing. */
+/** The undo of one touched entity on `state`: a rollback, a cleared budget or item name, or nothing. */
 function undoTouched(state: ProjectionState, touched: Touched): UndoBody | null {
   const id = newId();
   const { entityId, entityType, earlier } = touched;
@@ -412,15 +412,16 @@ function undoTouched(state: ProjectionState, touched: Touched): UndoBody | null 
       return null; // Already back as it was, or changed so that it can no longer go back.
     }
   }
-  const budget = entityType === 'budget' ? state.budgets[entityId] : undefined;
-  if (budget === undefined || budget.cleared) return null;
-  const type = 'budget.cleared';
+  if (entityType !== 'budget' && entityType !== 'item_name') return null;
+  const record = getRecord(state, entityType, entityId);
+  if (record === undefined || record.cleared) return null;
   return {
     id,
     entity_id: entityId,
-    base_version: budget.version,
-    type,
-    entity_type: 'budget',
+    base_version: record.version,
+    ...(entityType === 'budget'
+      ? { type: 'budget.cleared', entity_type: entityType }
+      : { type: 'item_name.cleared', entity_type: entityType }),
     payload: {},
   };
 }

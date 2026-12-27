@@ -8,6 +8,7 @@ import { MemberChip } from '../../components/MemberChip';
 import { snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
 import { PencilIcon } from '../../components/icons';
+import { PrintedName } from '../../components/PrintedName';
 import { Tick } from '../../components/Tick';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
@@ -17,6 +18,8 @@ import {
   hadBy,
   type ItemLineDraft,
   itemLineProblems,
+  namesText,
+  printedBeside,
   itemsAtLimit,
   type ItemsDraft,
   itemsGap,
@@ -238,7 +241,7 @@ function whoseItems(chosen: readonly MemberOption[], meId: string): string {
 
 /** The search as it opens: at the item that `find` found this receipt by. */
 function startOf(items: ItemsDraft, find = ''): ItemSearchState {
-  const names = items.lines.map((line) => line.name);
+  const names = items.lines.map(namesText);
   return { typed: find, at: 0, foundId: items.lines[itemWithWords(names, find)]?.id ?? null };
 }
 
@@ -681,6 +684,7 @@ function ItemLine(props: {
           {(line.quantity ?? 1) > 1 ? (
             <span className="items-view__qty"> ×{line.quantity}</span>
           ) : null}
+          <PrintedName name={printedBeside(line)} />
           {props.note === '' ? null : (
             <span id={noteId} className="field__hint items-view__note">
               {props.note}

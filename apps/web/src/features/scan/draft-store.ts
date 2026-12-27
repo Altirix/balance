@@ -162,6 +162,8 @@ const texts = z.record(z.string(), z.string());
 const StoredFormLine = z.object({
   id: z.string(),
   name: z.string(),
+  printed: z.optional(z.string()),
+  namedBy: z.optional(z.enum(['app', 'person'])),
   price: z.string(),
   assignees: z.array(z.string()),
   weights: z.optional(z.record(z.string(), whole)),

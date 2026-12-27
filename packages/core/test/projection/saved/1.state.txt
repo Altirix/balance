@@ -27,6 +27,7 @@ batches:
 budgets:
   00000000-0000-7a5c-b1f7-7cf1e3ceba0c {"batchId":null,"cleared":false,"conflict":false,"data":{"amount":21866,"category_id":"00000000-0000-7000-8000-000000000001"},"id":"00000000-0000-7a5c-b1f7-7cf1e3ceba0c","lastEventId":"00000004-0000-7000-8000-000000000167","lastSeq":13,"version":1}
 comments:
+itemNames:
 history: "left out: its records are the states after each event"
 stagedBatches:
 conflicts:

@@ -54,7 +54,7 @@ export function withParts(
 
 function sameItemKey(line: ItemLineDraft, currency: string): string | null {
   const price = linePrice(line, currency);
-  const name = line.name.trim().toLocaleLowerCase();
+  const name = (line.printed ?? line.name).trim().toLocaleLowerCase();
   if (line.apart === true || line.parts !== undefined || line.assignees.length > 0) return null;
   if (name === '' || price === null || price <= 0) return null;
   return JSON.stringify([name, price, line.taxCode ?? '', line.coupon ?? 0]);

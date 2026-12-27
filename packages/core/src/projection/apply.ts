@@ -15,6 +15,7 @@ import { rateDateInWindow } from '../fx';
 import { isRecord, ownEntry } from '../lookup';
 import { isCurrencyCode } from '../money/currency';
 import { applyItemAssignments } from '../receipt/assign';
+import { printedKey } from '../receipt/readable';
 import { refundLinkViolations } from '../refund/rules';
 import { SplitError } from '../split/errors';
 import { tailIndex, type Draft } from './draft';
@@ -394,6 +395,7 @@ const INITIAL_FLAGS = {
   attachment: { removed: false },
   budget: { cleared: false },
   comment: { removed: false },
+  item_name: { cleared: false },
 } as const satisfies { [K in DataEntity]: Flags<K> };
 
 const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
@@ -491,6 +493,20 @@ const EVENT_RULES: { readonly [T in EntityEventType]: EventRule<T> } = {
     stored: (_state, next, _prev, event) => checkCommentWriter(next.data, event),
     flags: () => ({ removed: true }),
   },
+  // Creates the name, or replaces it and clears the tombstone (D07).
+  'item_name.set': {
+    revive: true,
+    check: (state, data, event) => {
+      const prev = getRecord(state, 'item_name', event.entity_id);
+      if (
+        prev !== undefined &&
+        printedKey(prev.data.printed_name) !== printedKey(data.printed_name)
+      ) {
+        violate('I31', 'the printed name of an item name never changes', event);
+      }
+    },
+  },
+  'item_name.cleared': { flags: () => ({ cleared: true }) },
 };
 
 type AnyRecord = RecordByType[DataEntity];
@@ -770,13 +786,15 @@ function checkGroup(state: ProjectionState, event: AppliedEvent): void {
 
 /**
  * A create needs a free ID and version 1, as do a rollback of an open batch and the first
- * `budget.set` of a scope (two devices may both send one; the later applies as an update).
+ * `set` of a budget or an item name (two devices may both send one; the later applies as an
+ * update).
  */
 function checkEntity(state: ProjectionState, event: AppliedEvent): void {
   if (
     CREATE_EVENT_TYPES.has(event.type) ||
     closesOpenBatch(state, event) ||
-    (event.type === 'budget.set' && ownEntry(state.budgets, event.entity_id) === undefined)
+    ((event.type === 'budget.set' || event.type === 'item_name.set') &&
+      getRecord(state, event.entity_type, event.entity_id) === undefined)
   ) {
     if (isPrototypeKey(event.entity_id)) {
       fail('ENTITY_EXISTS', `${event.entity_id} is not a free ID`, event);

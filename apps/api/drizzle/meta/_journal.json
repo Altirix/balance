@@ -134,6 +134,13 @@
       "when": 1798157894104,
       "tag": "0018_sso_existing_only",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798401279967,
+      "tag": "0019_narrow_sersi",
+      "breakpoints": true
     }
   ]
 }

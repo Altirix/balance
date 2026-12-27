@@ -5,10 +5,12 @@ import { MAX_RECEIPT_ITEMS } from '@balance/schema';
 import { AddRow, Card } from '../../components/Card';
 import { snapToTop } from '../../components/into-view';
 import { PageHeader } from '../../components/PageHeader';
+import { PrintedName } from '../../components/PrintedName';
 import { amountToInputText, formatAmount } from '../../components/money';
 import {
   addFee,
   type ItemLineDraft,
+  printedBeside,
   type ItemsDraft,
   lineAfterDelete,
   linePrice,
@@ -297,6 +299,7 @@ function ItemRows(props: {
               {(line.quantity ?? 1) > 1 ? (
                 <span className="split-line__sub"> ×{line.quantity}</span>
               ) : null}
+              <PrintedName name={printedBeside(line)} />
             </span>
             <LineFlags flags={props.flagsOf(line)} currency={props.currency} />
           </span>

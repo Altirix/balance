@@ -108,6 +108,8 @@ export const activity = {
     attachmentAdded: (who: string, owner: string) => `${who} added a file to ${owner}`,
     attachmentRemoved: (who: string, owner: string) => `${who} removed a file from ${owner}`,
     commentAdded: (who: string, title: string) => `${who} commented on ${title}`,
+    itemNameSet: (who: string, printed: string) => `${who} named ${printed}`,
+    itemNameCleared: (who: string, printed: string) => `${who} removed the name for ${printed}`,
     commentRemoved: (who: string, title: string) => `${who} deleted a comment on ${title}`,
     importCommitted: (who: string, source = 'splitwise', what?: string) =>
       source === 'backup'

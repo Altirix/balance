@@ -95,7 +95,10 @@ export function queryDocOf(
   const lines = data === undefined ? [] : [...data.payers, ...data.shares];
   const lineNames = lines.filter((l) => l.amount !== 0).map((l) => memberName(state, l.member_id));
   const names = new Set([...row.payerNames, ...lineNames]);
-  const items = (data?.items ?? []).map((i) => i.label);
+  const items = (data?.items ?? []).flatMap((i) => [
+    i.label,
+    ...(i.printed_name === undefined ? [] : [i.printed_name]),
+  ]);
   const words = [row.title, row.category.label, row.currency];
   words.push(...marks.filter(([on]) => on).map(([, mark]) => mark));
   words.push(...(data?.note == null ? [] : [data.note]), ...items, ...names);

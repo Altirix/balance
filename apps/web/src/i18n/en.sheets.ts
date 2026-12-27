@@ -168,6 +168,8 @@ export const sheets = {
     title: 'Item',
     name: 'Item name',
     copyName: 'Copy name',
+    onReceipt: (printed: string) => `On receipt: ${printed}`,
+    suggested: (printed: string) => `Suggested · on receipt: ${printed}`,
     copied: 'Name copied.',
     copyFailed: 'Could not copy. Select the name and copy it.',
     peek: 'Where this line was read on the receipt',

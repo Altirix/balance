@@ -13,7 +13,7 @@ export interface FormBase {
   form: ScanHandOff;
 }
 
-const READ_FIELDS = ['name', 'price', 'quantity', 'taxCode', 'coupon'] as const;
+const READ_FIELDS = ['name', 'printed', 'price', 'quantity', 'taxCode', 'coupon'] as const;
 
 const ROW = 'row:';
 
@@ -40,7 +40,7 @@ const sameRead = (a: ItemLineDraft, b: ItemLineDraft) => READ_FIELDS.every((f) =
 
 function readInto(place: ItemLineDraft, from: ItemLineDraft): ItemLineDraft {
   const out: ItemLineDraft = { ...place, name: from.name, price: from.price };
-  for (const f of ['quantity', 'taxCode', 'coupon'] as const) {
+  for (const f of ['printed', 'namedBy', 'quantity', 'taxCode', 'coupon'] as const) {
     if (from[f] === undefined) delete out[f];
     else Object.assign(out, { [f]: from[f] });
   }

@@ -102,6 +102,8 @@ interface LineAssignee {
 export interface ReceiptLineView {
   id: ItemId;
   label: string;
+  /** The receipt's own name of the line, when `label` is a readable one. */
+  printed: string | null;
   price: number;
   quantity: number | null;
   assignees: LineAssignee[];
@@ -120,9 +122,7 @@ export function receiptLines(
   record: ExpenseRecord,
   inputs: ItemInputs,
 ): ReceiptLineView[] {
-  const labels = new Map(
-    record.data.items.filter((i) => i.kind === 'item').map((i) => [i.id, i.label]),
-  );
+  const rows = new Map(record.data.items.map((i) => [i.id, i]));
   const taxes = safeAssignView(inputs, [])?.lines ?? [];
   return inputs.items.map((line, index) => {
     const lineTax = taxes[index];
@@ -136,10 +136,12 @@ export function receiptLines(
         name: memberName(state, a.member_id),
         weight: a.weight,
       }));
-    const label = labels.get(line.item_id)?.trim();
+    const row = rows.get(line.item_id);
+    const label = row?.label.trim();
     return {
       id: line.item_id,
       label: label === undefined || label === '' ? `Item ${index + 1}` : label,
+      printed: row?.printed_name ?? null,
       price: line.price,
       quantity: line.quantity ?? null,
       assignees,

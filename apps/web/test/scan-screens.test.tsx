@@ -541,7 +541,7 @@ describe('the Scanned receipt screen', () => {
     await user.clear(sheet.getByRole('textbox', { name: en.sheets.item.name }));
     await user.type(sheet.getByRole('textbox', { name: en.sheets.item.name }), 'Green tea');
     await closeItem(user);
-    expect(itemRowNames()[0]).toBe('Green tea ×2 6.00');
+    expect(itemRowNames()[0]).toBe('Green tea ×2 Tea 6.00');
     expect(totalCheckSentence()).toBe(tc.more('£ 1.00'));
   });
 
@@ -752,7 +752,7 @@ describe('the Scanned receipt screen', () => {
     document.body.innerHTML = '';
     renderAt('/group/scan');
     await expectScanned();
-    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake slice 2.00']);
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake slice Cake 2.00']);
   });
 
   it('keeps the form after a reload once the items are used', async () => {

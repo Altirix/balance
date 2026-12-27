@@ -45,6 +45,9 @@ import { amountToInputText } from '../../components/money';
 import {
   defaultServiceSplit,
   draftFromSplit,
+  lineNamesOf,
+  rowNames,
+  savedNames,
   evaluateSplit,
   extraAmount,
   feeAmounts,
@@ -63,6 +66,7 @@ import {
   updateExpense,
 } from './data';
 import { t } from '../../i18n';
+import { learnItemNames } from '../item-names';
 import { dateInZone } from '../../group/events';
 import { discardDrafts, releaseDrafts, removePhoto } from '../attachments/photos';
 import { kickUploads } from '../attachments/queue';
@@ -356,7 +360,7 @@ export function newExpenseDraft(input: {
 
 /** Form values of a saved expense, for the edit screen. */
 export function draftFromExpense(data: ExpenseCreatedPayload, currency: string): ExpenseDraft {
-  const labels = Object.fromEntries(data.items.map((i) => [i.id, i.label]));
+  const names = lineNamesOf(data.items);
   return {
     amount: amountToInputText(data.amount, currency),
     refund: data.amount < 0,
@@ -367,9 +371,9 @@ export function draftFromExpense(data: ExpenseCreatedPayload, currency: string):
     categoryTouched: true,
     split:
       data.split.method === 'item'
-        ? draftFromSplit(data.split, currency, labels)
+        ? draftFromSplit(data.split, currency, names)
         : {
-            ...draftFromSplit(data.split, currency, labels),
+            ...draftFromSplit(data.split, currency, names),
             items: itemsFromRows(data.items, currency),
           },
     presetId: data.preset_id,
@@ -433,7 +437,7 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
     const rows = draft.items.lines.map((line, i) => ({
       id: inputs.items[i]?.item_id ?? ItemId.parse(newId()),
       kind: 'item' as const,
-      label: line.name.trim(),
+      ...savedNames(line),
       amount: inputs.items[i]?.price ?? 0,
       assignee_ids: inputs.items[i]?.assignees.map((a) => a.member_id) ?? [],
     }));
@@ -444,10 +448,10 @@ function itemRows(draft: SplitDraft, evaluation: SplitEvaluation, currency: stri
   }
   const { items } = draft;
   const rows = items.lines.flatMap((line): Item[] => {
-    const label = line.name.trim();
+    const names = savedNames(line);
     const amount = linePrice(line, currency);
-    if (label === '' || amount === null) return [];
-    return [{ id: ItemId.parse(line.id), kind: 'item', label, amount, assignee_ids: [] }];
+    if (names.label === '' || amount === null) return [];
+    return [{ id: ItemId.parse(line.id), kind: 'item', ...names, amount, assignee_ids: [] }];
   });
   if (rows.length === 0) return [];
   return [
@@ -475,7 +479,7 @@ function itemsFromRows(rows: readonly Item[], currency: string): ItemsDraft {
       .filter((r) => r.kind === 'item')
       .map((r) => ({
         id: r.id,
-        name: r.label,
+        ...rowNames(r),
         price: `${r.amount < 0 ? '-' : ''}${amountToInputText(r.amount, currency)}`,
         assignees: [],
       })),
@@ -1005,6 +1009,7 @@ export async function saveExpenseForm(
     await kept?.store({ ...who, expenseId: photoOwnerId });
     clearParkedAdd();
   }
+  if (payload.items.length > 0) await learnItemNames(who, form.draft.split.items.lines);
   // The expense is queued: its photos may upload now. The expense never waits for them.
   await releaseDrafts(getDb(), photoOwnerId);
   kickUploads(who.groupId);

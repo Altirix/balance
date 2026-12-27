@@ -332,6 +332,17 @@ export const samples: Record<string, { entity_type: string; valid: unknown; inva
       ],
     },
     'budget.cleared': { entity_type: 'budget', valid: {}, invalid: [{ amount: 1 }] },
+    'item_name.set': {
+      entity_type: 'item_name',
+      valid: { printed_name: 'KS TWL 12PK', name: 'Paper towels' },
+      invalid: [
+        { printed_name: '', name: 'Paper towels' },
+        { printed_name: 'KS TWL 12PK', name: '' },
+        { printed_name: 'KS TWL 12PK', name: 'x'.repeat(201) },
+        { name: 'Paper towels' },
+      ],
+    },
+    'item_name.cleared': { entity_type: 'item_name', valid: {}, invalid: [{ name: 'x' }] },
     'comment.added': {
       entity_type: 'comment',
       valid: comment,

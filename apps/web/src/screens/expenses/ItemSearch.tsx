@@ -2,7 +2,7 @@ import { findItems } from '@balance/core';
 import { ChevronDownIcon } from '../../components/icons';
 import { formatAmount } from '../../components/money';
 import { SearchBar } from '../../components/SearchBar';
-import { type ItemLineDraft, linePrice } from '../../features/expenses/split';
+import { type ItemLineDraft, linePrice, namesText } from '../../features/expenses/split';
 import { FILTER_FROM } from '../../features/roster';
 import { t } from '../../i18n';
 import type { ItemSearchState } from '../scan/ScanDesk';
@@ -23,7 +23,7 @@ export function ItemSearch({ lines, currency, search }: SearchProps) {
   if (lines.length <= FILTER_FROM) return null;
   const items = lines.map((line) => {
     const price = linePrice(line, currency);
-    return { name: line.name, price: price === null ? '' : formatAmount(price, currency) };
+    return { name: namesText(line), price: price === null ? '' : formatAmount(price, currency) };
   });
   const found = findItems(items, typed);
   const next = found.length === 0 ? 0 : (at + 1) % found.length;

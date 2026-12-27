@@ -540,11 +540,16 @@ export type Payer = z.infer<typeof Payer>;
 export const ItemKind = z.enum(['item', 'discount', 'tax', 'service', 'tip']);
 export type ItemKind = z.infer<typeof ItemKind>;
 
+/** The name of a receipt item. */
+export const ItemLabel = label(MAX_ITEM_LABEL_LENGTH);
+
 /** One expense item row as shown on the expense (data model `expense_items` table). */
 export const Item = z.strictObject({
   id: ItemId,
   kind: ItemKind,
-  label: label(MAX_ITEM_LABEL_LENGTH),
+  label: ItemLabel,
+  /** A receipt line's name as printed, when `label` is a readable name for it. */
+  printed_name: z.optional(ItemLabel),
   amount: MinorAmount,
   assignee_ids: z.array(MemberId).check(z.maxLength(MAX_MEMBERS_PER_GROUP, { abort: true })),
 });

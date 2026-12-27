@@ -16,6 +16,7 @@ import { receiptNote } from '../../features/expenses/split';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
+import { PrintedName } from '../../components/PrintedName';
 import { MemberAvatar } from '../../components/MemberAvatar';
 import { CheckIcon } from '../../components/icons';
 import { LinePeek, type PeekTarget } from '../receipt-pictures/LinePeek';
@@ -44,7 +45,7 @@ export function ReceiptSummary(props: {
   const { currency } = record.data;
   const { lines, view, status, tones } = receiptSummaryData(state, record, inputs);
   // Opened from a search in Expenses: the line it met.
-  const names = lines.map((line) => line.label);
+  const names = lines.map((line) => `${line.label} ${line.printed ?? ''}`);
   const foundId = lines[itemWithWords(names, find)]?.id ?? null;
   const open = isOpenReceipt(record.data.split);
   const money = (n: number) => formatAmount(n, currency);
@@ -74,7 +75,10 @@ export function ReceiptSummary(props: {
             peek={peekOf(storedPeekTarget(stored.pictures, line.position))}
           >
             <span className="card__who" ref={line.id === foundId ? snapToMiddle : undefined}>
-              <span className="receipt-item__name">{line.label}</span>
+              <span className="receipt-item__name">
+                {line.label}
+                <PrintedName name={line.printed} />
+              </span>
             </span>
             <span>{money(line.price)}</span>
             <span className="field__hint card__sub">

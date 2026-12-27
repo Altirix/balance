@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CompareSide, MergeChoices } from '@balance/receipt-reader';
+import { knownNames, type KnownNames } from '@balance/core';
 import type { ScanOcrLines } from '@balance/schema';
 import type { ExpenseDraft } from '../expenses/form';
 import type { GroupView } from '../settlements/group-view';
@@ -293,7 +294,10 @@ export class ScanSession {
     };
   };
 
-  private formOf = (review: ReviewState): ScanHandOff => scanDraftOf(review);
+  /** The readable names the group gave to receipt lines. */
+  names = (): KnownNames => knownNames(this.env.ctx.state);
+
+  private formOf = (review: ReviewState): ScanHandOff => scanDraftOf(review, this.names());
 
   private set = (patch: Partial<SessionState>) => {
     const was = this.state;

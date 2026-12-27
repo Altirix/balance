@@ -452,6 +452,11 @@ const ENTITIES: { [K in EntityType]: EntityKind<RecordByType[K]['data']> } = {
     created: (x, ctx) => [t.budget.activity.amount(groupMoney(ctx, x.amount))],
     diff: [{ label: t.budget.activity.amountLabel, show: (x, ctx) => groupMoney(ctx, x.amount) }],
   },
+  item_name: {
+    label: (x) => x.printed_name,
+    created: (x) => [x.name],
+    diff: [{ label: t.common.name, show: (x) => x.name }],
+  },
   batch: { label: () => '' },
 };
 

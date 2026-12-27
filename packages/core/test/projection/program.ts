@@ -3,6 +3,7 @@ import { DEFAULT_CATEGORIES, categoryById } from '@balance/schema';
 import {
   allocate,
   budgetIdFor,
+  itemNameIdFor,
   categoryParentProblem,
   liveRefunds,
   planRefund,
@@ -38,7 +39,7 @@ export interface Step {
 export function steps(max = 30): fc.Arbitrary<Step[]> {
   return fc.array(
     fc.record({
-      op: fc.nat({ max: 22 }),
+      op: fc.nat({ max: 23 }),
       a: fc.nat({ max: 1000 }),
       b: fc.nat({ max: 1000 }),
       amount: fc.integer({ min: -50_000, max: 50_000 }),
@@ -551,6 +552,15 @@ export function runProgram(
         else if (refundLinkViolations(st, { ...rec, deleted: false }, rec).length === 0) {
           add(r, body('expense.restored'));
         }
+        break;
+      }
+      case 23: {
+        // Item names of a few prints; some come from a device that saw no name yet (D07).
+        const printed = `PRNT ${s.a % 4}`;
+        const id = itemNameIdFor(st, printed);
+        const old = s.a % 3 === 0 ? { baseVersion: 0 } : {};
+        if (s.flag && st.itemNames[id] !== undefined) add(id, body('item_name.cleared'), old);
+        else add(id, body('item_name.set', { printed_name: printed, name: `Name ${s.b}` }), old);
         break;
       }
       case 22: {

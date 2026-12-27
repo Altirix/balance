@@ -3,8 +3,10 @@ import {
   budgetIdFor,
   computeShares,
   convertExpenseLines,
+  itemNameIdFor,
   itemShareOutcome,
   joinDateFixes,
+  liveItemNames,
   mappedTwice,
   splitMemberIds,
   validateExpenseInvariants,
@@ -41,7 +43,7 @@ export interface ReplacePlan {
   readonly before: readonly ClientEvent[];
   /** The backup's entries as one import batch, `import.committed` last. */
   readonly batch: readonly ClientEvent[];
-  /** Archives and pauses of the new entries, and the budgets, sent after the batch. */
+  /** Archives and pauses of the new entries, the budgets and the item names, sent after the batch. */
   readonly after: readonly ClientEvent[];
   /** Photos of the file with their IDs in this group, for `restorePhotos`. */
   readonly photos: ReturnType<typeof mapPhotos>;
@@ -242,7 +244,7 @@ function backupBatch(p: Planning): ClientEvent[] {
   ];
 }
 
-/** Step 3: what a create event cannot say (archived, paused, resumed), then the budgets. */
+/** Step 3: what a create event cannot say (archived, paused, resumed), then the budgets and item names. */
 function afterBatch(p: Planning): ClientEvent[] {
   const { backup, toHere, event } = p;
   const after: ClientEvent[] = [];
@@ -265,7 +267,7 @@ function afterBatch(p: Planning): ClientEvent[] {
       after.push(event('recurring', toHere(r.id), 'recurring.resumed', resume, 2));
     }
   }
-  return [...after, ...budgets(p)];
+  return [...after, ...budgets(p), ...itemNames(p)];
 }
 
 /** The backup's budgets on this group's budget entities; budgets it does not have are cleared. */
@@ -283,6 +285,23 @@ function budgets(p: Planning): ClientEvent[] {
     if (!b.cleared && !kept.has(b.id)) {
       events.push(p.event('budget', b.id, 'budget.cleared', {}, b.version));
     }
+  }
+  return events;
+}
+
+/** The backup's item names on this group's entities; names it does not have are cleared. */
+function itemNames(p: Planning): ClientEvent[] {
+  const events: ClientEvent[] = [];
+  const kept = new Set<string>();
+  for (const { data } of liveItemNames(p.backup)) {
+    const id = itemNameIdFor(p.current, data.printed_name);
+    kept.add(id);
+    const version = p.current.itemNames[id]?.version ?? 0;
+    events.push(p.event('item_name', id, 'item_name.set', data, version));
+  }
+  for (const r of liveItemNames(p.current)) {
+    if (!kept.has(r.id))
+      events.push(p.event('item_name', r.id, 'item_name.cleared', {}, r.version));
   }
   return events;
 }
