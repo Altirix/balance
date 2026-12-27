@@ -91,10 +91,10 @@ export const ROUTES: readonly Route[] = [
     demoRefused: true,
     body: 'raw',
   }),
-  // Same budgets as a scan of one photo, in the handler.
+  // The handler also takes the budgets of a scan of one photo, once the body is read.
   route('POST /groups/:id/scan/names', grant, nameItems, {
+    ...guarded,
     when: scanOn,
-    demoRefused: true,
     body: ScanNamesRequest,
   }),
   route('GET /groups/:id/scan/:jobId', grant, readScan, { when: scanOn, rate: 'pull' }),
