@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { todayOf } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
 import { useRef, type RefObject } from 'react';
@@ -15,7 +16,7 @@ import {
   UsersIcon,
 } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
-import { FieldError, Notice } from '../../components/Notice';
+import { Notice } from '../../components/Notice';
 import { useHandedFile, useOnHandedFile } from '../../features/data-file';
 import { useIsDemoGroup } from '../../features/demo';
 import { useGroupView, type GroupView } from '../../features/settlements/group-view';
@@ -167,26 +168,29 @@ function RestoreSteps({ ctx }: { ctx: GroupView }) {
           json={file.photos === null}
         />
       )}
-      <FieldError>
-        {!planned.ok &&
-          planned.code !== 'members' &&
-          replaceRefusalText(planned.code, file.prepared, ctx.currency)}
-      </FieldError>
       {firstStep || phase.name === 'check' ? (
-        <div className="button-row">
-          <button
-            ref={firstStep ? undefined : buttonRef}
-            type="button"
-            className="button"
-            disabled={!planned.ok}
-            onClick={() => (firstStep ? restore.next() : restore.confirm(true))}
-          >
-            {firstStep ? s.next : s.replace(groupName)}
-          </button>
-          <button type="button" className="button button--secondary" onClick={restore.another}>
-            {t.common.chooseAnotherFile}
-          </button>
-        </div>
+        <FormFooter
+          problem={
+            !planned.ok &&
+            planned.code !== 'members' &&
+            replaceRefusalText(planned.code, file.prepared, ctx.currency)
+          }
+        >
+          <div className="button-row button-row--fill">
+            <button type="button" className="button button--secondary" onClick={restore.another}>
+              {t.common.chooseAnotherFile}
+            </button>
+            <button
+              ref={firstStep ? undefined : buttonRef}
+              type="button"
+              className="button"
+              disabled={!planned.ok}
+              onClick={() => (firstStep ? restore.next() : restore.confirm(true))}
+            >
+              {firstStep ? s.next : s.replace(groupName)}
+            </button>
+          </div>
+        </FormFooter>
       ) : null}
       {plan === null ? null : <RunStatus phase={phase} onRetry={restore.start} />}
       {view.confirming && plan !== null ? (

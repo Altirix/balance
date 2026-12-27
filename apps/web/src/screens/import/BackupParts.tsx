@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import type { ComponentType, ReactNode } from 'react';
 import { Card, FileRow, Row, Rows } from '../../components/Card';
 import { MemberAvatar } from '../../components/MemberAvatar';
@@ -158,18 +159,17 @@ interface StoppedProps {
 /** What stopped a restore, with the ways on. */
 export function RestoreStopped({ why, stalled, onRetry, other }: StoppedProps) {
   return (
-    <div className="stack">
-      <FieldError>{why}</FieldError>
-      <div className="button-row">
+    <FormFooter problem={why}>
+      <div className="button-row button-row--fill">
+        <button type="button" className="button button--secondary" onClick={other.onClick}>
+          {other.label}
+        </button>
         {stalled ? (
           <button type="button" className="button" onClick={onRetry}>
             {t.common.tryAgain}
           </button>
         ) : null}
-        <button type="button" className="button button--secondary" onClick={other.onClick}>
-          {other.label}
-        </button>
       </div>
-    </div>
+    </FormFooter>
   );
 }

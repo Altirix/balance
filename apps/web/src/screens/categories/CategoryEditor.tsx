@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { Rows, SectionLabel } from '../../components/Card';
 import { useRef, useState, type RefObject } from 'react';
 import { hasSubcategories, type CategoryRecord, type ProjectionState } from '@balance/core';
@@ -35,11 +36,9 @@ import { CategoryChooser, nameErrorOf } from './CategoryChooser';
 import { CatRow, RowCard } from './CategoryRows';
 import { IconGrid } from './IconGrid';
 
-import { Notice } from '../../components/Notice';
 import { notSaved, useSubmit } from '../../components/useSubmit';
 import { FieldProblems, problemsOf } from '../../components/FieldRow';
 import { TextRow } from '../../components/form/DetailsCard';
-import { PillActions } from '../../components/PillActions';
 import '../../styles/details-card.css';
 
 const NAME_ID = 'category-name';
@@ -151,13 +150,11 @@ export function CategoryEditor({ state, who, budgets, editing, onDone }: Categor
         <CatRow name={c.pages.monthlyBudget} meta={budgetMeta} onClick={() => setSheet('budget')} />
       </RowCard>
 
-      <Notice tone="error" role="alert" className="cat-editor__failed">
-        {saving.problem && t.common.changeNotSaved}
-      </Notice>
       <EditorActions
         own={own}
         create={createLabel(draft)}
         busy={saving.busy || problem.empty}
+        problem={saving.problem && t.common.changeNotSaved}
         question={own === null ? '' : deleteQuestion(state, own)}
         onDelete={remove}
       />
@@ -353,37 +350,60 @@ function EditorActions(props: {
   own: CategoryRecord | null;
   create: string;
   busy: boolean;
+  /** A save or delete that failed. */
+  problem: string | null;
   question: string;
   onDelete: (category: CategoryRecord) => void;
 }) {
   const e = t.categories.editor;
   const [confirm, setConfirm] = useState(false);
   const own = props.own;
-  if (own !== null && confirm) {
+  if (own === null)
     return (
-      <div className="cat-editor__confirm" role="group" aria-label={props.question}>
-        <p>{props.question}</p>
-        <PillActions
-          way={{ label: t.common.keepIt, danger: true, onClick: () => setConfirm(false) }}
-          main={{ label: e.confirmYes, danger: true, onClick: () => props.onDelete(own) }}
-        />
-      </div>
+      <FormFooter problem={props.problem}>
+        <button type="submit" className="button button--block" disabled={props.busy}>
+          {props.create}
+        </button>
+      </FormFooter>
     );
-  }
+  if (confirm)
+    return (
+      <FormFooter summary={props.question} problem={props.problem}>
+        <div className="button-row button-row--fill" role="group" aria-label={props.question}>
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setConfirm(false)}
+          >
+            {t.common.keepIt}
+          </button>
+          <button
+            type="button"
+            className="button button--danger"
+            disabled={props.busy}
+            onClick={() => props.onDelete(own)}
+          >
+            {e.confirmYes}
+          </button>
+        </div>
+      </FormFooter>
+    );
   return (
-    <PillActions
-      way={
-        own === null
-          ? null
-          : {
-              label: t.common.delete,
-              danger: true,
-              name: e.deleteLabel(own.data.name),
-              onClick: () => setConfirm(true),
-            }
-      }
-      main={{ label: own === null ? props.create : t.common.save, disabled: props.busy }}
-    />
+    <FormFooter problem={props.problem}>
+      <div className="button-row button-row--fill">
+        <button
+          type="button"
+          className="button button--secondary button--delete"
+          aria-label={e.deleteLabel(own.data.name)}
+          onClick={() => setConfirm(true)}
+        >
+          {t.common.delete}
+        </button>
+        <button type="submit" className="button" disabled={props.busy}>
+          {t.common.save}
+        </button>
+      </div>
+    </FormFooter>
   );
 }
 

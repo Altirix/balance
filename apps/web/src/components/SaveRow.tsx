@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { t } from '../i18n';
-import '../styles/form-actions.css';
+import { FormFooter } from './FormFooter';
 
 interface SaveRowProps {
   /** What is about to be saved, such as the split. */
@@ -20,16 +20,7 @@ interface SaveRowProps {
  */
 export function SaveRow({ summary, problem, busy, label, blockedBy, disabled }: SaveRowProps) {
   return (
-    <div className="form-actions">
-      {problem === null ? (
-        <p id="save-summary" className="text-meta form-actions__summary">
-          {summary}
-        </p>
-      ) : (
-        <p id="save-summary" role="alert" className="text-meta form-actions__problem">
-          {problem}
-        </p>
-      )}
+    <FormFooter lineId="save-summary" summary={summary} problem={problem}>
       <button
         type="submit"
         className="button button--block"
@@ -38,6 +29,6 @@ export function SaveRow({ summary, problem, busy, label, blockedBy, disabled }: 
       >
         {busy ? t.common.saving : label}
       </button>
-    </div>
+    </FormFooter>
   );
 }

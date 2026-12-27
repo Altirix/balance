@@ -28,7 +28,7 @@ import { deviceTimeZone } from '../../group/events';
 import { t } from '../../i18n';
 import { PageHeader } from '../../components/PageHeader';
 import { TextRow } from '../../components/form/DetailsCard';
-import { Notice } from '../../components/Notice';
+import { FormFooter } from '../../components/FormFooter';
 import '../../styles/details-card.css';
 import '../../styles/create-group.css';
 import { ShareStep } from './ShareStep';
@@ -147,12 +147,11 @@ export function CreateGroup() {
           problems={problemsOf([{ id: 'other-members', error: errors.otherMembers }])}
         />
 
-        <Notice tone="error" role="alert">
-          {sending.problem}
-        </Notice>
-        <button type="submit" className="button button--block" disabled={sending.busy}>
-          {sending.busy ? s.submitting : t.common.createGroup}
-        </button>
+        <FormFooter problem={sending.problem}>
+          <button type="submit" className="button button--block" disabled={sending.busy}>
+            {sending.busy ? s.submitting : t.common.createGroup}
+          </button>
+        </FormFooter>
       </form>
     </section>
   );
