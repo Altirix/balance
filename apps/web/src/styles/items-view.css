@@ -32,7 +32,8 @@
 .items-view__stuck {
   position: sticky;
   top: calc(var(--size-header-space) + env(safe-area-inset-top));
-  z-index: 6;
+  /* Under the footer bar (form-actions.css), which it passes on the way up. */
+  z-index: 3;
   container-type: scroll-state;
   background: var(--color-bg);
 }

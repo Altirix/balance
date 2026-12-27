@@ -306,6 +306,21 @@ test('the people stay on top while the items scroll in a scan on a wide window',
   const people = page.getByRole('group', { name: 'Choosing items for' });
   await expect(people).toBeVisible();
 
+  // Behind the footer bar they are under it, not over Save.
+  const save = page.getByRole('button', { name: 'Save expense' });
+  const middle = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    return box.y + box.height / 2;
+  };
+  const by = (await people.evaluate(middle)) - (await save.evaluate(middle));
+  await page.evaluate((top) => window.scrollBy(0, top), by);
+  const saveShows = save.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return el.contains(at);
+  });
+  expect(await saveShows, 'Save is over the people').toBe(true);
+
   // The end of the items, at the top of the window.
   await page
     .getByRole('button', { name: 'Add tax, tip or charge' })
