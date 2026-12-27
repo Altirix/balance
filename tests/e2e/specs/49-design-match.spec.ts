@@ -2002,13 +2002,11 @@ const OPEN_RECEIPT: Record<string, Reach> = {
     await page.getByRole('link', { name: 'Assign items' }).click();
     await page.getByRole('heading', { level: 1, name: 'Assign items' }).waitFor();
     await page.getByRole('button', { name: 'Clear my items' }).click();
-    const chooser = page.getByRole('group', { name: 'Choosing items for' });
-    const you = FIXTURE.group.you;
     for (const [member, items] of Object.entries(r.items)) {
-      await chooser.getByRole('button', { name: member === you ? 'You' : member }).click();
+      await chooseItemsFor(page, member);
       for (const item of items) await receiptLine(page, item).click();
     }
-    await chooser.getByRole('button', { name: 'You' }).click();
+    await chooseItemsFor(page, FIXTURE.group.you);
     await expect(page.getByText('2 items left. Not in balances yet.')).toBeVisible();
     await expect(pill(page)).toHaveText('Synced');
     await page.evaluate(() => window.scrollTo(0, 0));

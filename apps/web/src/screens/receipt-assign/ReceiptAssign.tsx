@@ -191,12 +191,18 @@ function ReceiptItems(props: {
             <AssignTools
               data={data}
               chosen={chosen}
-              mine={chosen.id === ctx.memberId}
+              meId={ctx.memberId}
               note={note}
               onSplitRest={splitRest}
-              onClear={() =>
-                setNote(t.receipt.assign.clearDone(chosen.name, controller.clearMember(chosen.id)))
-              }
+              onClear={() => {
+                const lines = controller.clearMembers(chosen.map((m) => m.id));
+                const [only] = chosen;
+                setNote(
+                  chosen.length === 1 && only !== undefined
+                    ? t.receipt.assign.clearDone(only.name, lines)
+                    : t.receipt.assign.clearSeveralDone(chosen.length, lines),
+                );
+              }}
             />
           </>
         ),
@@ -255,11 +261,11 @@ function AssignNotices(props: {
   );
 }
 
-/** Splitting the rest among some members, and taking the chosen one off every item. */
+/** Splitting the rest among some members, and taking the chosen ones off every item. */
 function AssignTools(props: {
   data: AssignScreenData;
-  chosen: AssignMember;
-  mine: boolean;
+  chosen: readonly AssignMember[];
+  meId: string;
   note: string;
   onSplitRest: (memberIds: readonly string[]) => void;
   onClear: () => void;
@@ -268,7 +274,16 @@ function AssignTools(props: {
   const { data, chosen } = props;
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const none = data.view.unassigned.length === 0;
-  const has = data.lines.some((l) => l.assignees.some((a) => a.memberId === chosen.id));
+  const has = data.lines.some((l) =>
+    l.assignees.some((a) => chosen.some((m) => m.id === a.memberId)),
+  );
+  const [first] = chosen;
+  const clearLabel =
+    first === undefined || (chosen.length === 1 && first.id === props.meId)
+      ? s.clearMine
+      : chosen.length === 1
+        ? s.clearFor(first.name)
+        : s.clearSeveral(chosen.length);
   return (
     <div className="button-row button-row--stack">
       {none ? null : (
@@ -299,7 +314,7 @@ function AssignTools(props: {
         disabled={!has}
         onClick={props.onClear}
       >
-        {props.mine ? s.clearMine : s.clearFor(chosen.name)}
+        {clearLabel}
       </button>
       <p role="status" className="field__hint">
         {props.note}

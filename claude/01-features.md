@@ -417,7 +417,7 @@ sequenceDiagram
 | Row | Content |
 |---|---|
 | Goal | Turn a receipt photo into items. Assign each item to members. |
-| User story | As a diner, I scan the receipt. I tap a name, then tap items. Any member can assign items for any member. |
+| User story | As a diner, I scan the receipt. I tap one or more names, then tap items. Any member can assign items for any member. |
 | In scope | Device reader (D33). Optional server reader (D20): the hosted Claude API, with one interface for other providers (D35). Guided camera. One or several photos of one receipt. A receipt PDF or a long app screenshot, read on the device. Compare of two readings. Review step. Tap-to-assign. Kept receipt pictures with line positions. Scan quota and queue. |
 | Out of scope (v1) | Scan history for model training. Scan with no review. Languages other than English. |
 | Decisions | D19, D20, D21, D33 |

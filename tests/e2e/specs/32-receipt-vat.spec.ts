@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import {
+  chooseItemsFor,
   expectBalances,
   expenseRow,
   openTab,
@@ -55,14 +56,6 @@ const MODEL_ANSWER = JSON.stringify({
 // The fake scan of the harness is one switch for all phones, so this file runs one test at a time.
 test.describe.configure({ mode: 'serial' });
 
-/** Chooses the member whose items the next taps set. */
-async function choose(page: Page, member: string): Promise<void> {
-  await page
-    .getByRole('group', { name: 'Choosing items for' })
-    .getByRole('button', { name: member })
-    .click();
-}
-
 test('a receipt with VAT codes: scanned, assigned, and a member of zero rated lines owes no VAT', async ({
   newDevice,
   watch,
@@ -116,7 +109,7 @@ test('a receipt with VAT codes: scanned, assigned, and a member of zero rated li
   // Ana takes only zero rated lines. Ben takes the two A lines.
   await receiptLine(page, 'Chicken').click();
   await receiptLine(page, 'Bread').click();
-  await choose(page, 'Ben');
+  await chooseItemsFor(page, 'Ben');
   await receiptLine(page, 'Batteries').click();
   await receiptLine(page, 'Shampoo').click();
   await expect(page.getByText('All assigned')).toBeVisible();

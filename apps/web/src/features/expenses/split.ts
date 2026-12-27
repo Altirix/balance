@@ -1085,16 +1085,27 @@ export function patchedLine(
   return { ...items, lines: items.lines.map((l) => (l.id === id ? next(l) : l)) };
 }
 
-/** The items with this one given to the person, or taken back from them. */
+/** Whether all of these people have the item, some of them (`mixed`), or none. */
+export function hadBy(line: ItemLineDraft, memberIds: readonly string[]): boolean | 'mixed' {
+  const having = memberIds.filter((id) => line.assignees.includes(id)).length;
+  if (having === 0) return false;
+  return having === memberIds.length ? true : 'mixed';
+}
+
+/** The items with this one given to all of these people, or taken back once they all have it. */
 export function toggledItem(
   items: ItemsDraft,
   id: string,
-  memberId: string,
+  memberIds: readonly string[],
   members: readonly MemberOption[],
 ): ItemsDraft {
   const order = members.map((m) => m.id);
-  const line = items.lines.find((l) => l.id === id);
-  return line === undefined ? items : patchedLine(items, id, toggleAssignee(line, memberId, order));
+  return patchedLine(items, id, (line) => {
+    const all = hadBy(line, memberIds) === true;
+    return memberIds
+      .filter((memberId) => all || !line.assignees.includes(memberId))
+      .reduce((next, memberId) => ({ ...next, ...toggleAssignee(next, memberId, order) }), line);
+  });
 }
 
 /** True when a wide window shows every member's toggle on each row. */

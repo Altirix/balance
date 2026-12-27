@@ -41,9 +41,14 @@ export async function typeItem(name: string, price: string, user = userEvent.set
   await user.click(sheet.getByRole('button', { name: en.sheets.item.save }));
 }
 
-/** The person whose items a tap changes: "You" for Ana. */
+/** Only this person's items change with a tap: "You" for Ana. */
 export async function chooseFor(name: string, user = userEvent.setup()) {
-  await user.click(screen.getByRole('button', { name: name === 'Ana' ? items.you : name }));
+  const chips = within(screen.getByRole('group', { name: items.choosing }));
+  const chip = chips.getByRole('button', { name: name === 'Ana' ? items.you : name });
+  if (chip.getAttribute('aria-pressed') === 'false') await user.click(chip);
+  for (const other of chips.getAllByRole('button', { pressed: true })) {
+    if (other !== chip) await user.click(other);
+  }
 }
 
 /** "Add tax, tip or charge", one of its menu, and its amount (boards ScanManualExtras, ScanManualCharges). */

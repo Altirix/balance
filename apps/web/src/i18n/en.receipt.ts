@@ -48,7 +48,10 @@ export const receipt = {
       `${itemsPhrase(items)} split among ${members === 1 ? '1 member' : `${members} members`}.`,
     clearMine: 'Clear my items',
     clearFor: (name: string) => `Clear ${name}'s items`,
+    clearSeveral: (n: number) => `Clear ${n} people's items`,
     clearDone: (name: string, n: number) => `${name} was removed from ${itemsPhrase(n)}.`,
+    clearSeveralDone: (people: number, n: number) =>
+      `${people} people were removed from ${itemsPhrase(n)}.`,
     tapFailed: 'A tap could not be saved. Check the list and tap again.',
     editFailed: 'The change was not saved. Use Edit on the expense.',
     tooLarge:

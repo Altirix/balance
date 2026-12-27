@@ -25,6 +25,7 @@ import {
   tickTaxItem,
   tidiedFor,
   toggledItem,
+  countOf,
   typeTaxAmount,
   typeTaxRate,
   withoutEmptyExtras,
@@ -64,11 +65,23 @@ describe('Assign items rules (features/expenses/items-view)', () => {
   });
 
   it('gives an item to a person in group order and takes it back', () => {
-    const given = toggledItem(receipt(), 'a', 'ben', members);
+    const given = toggledItem(receipt(), 'a', ['ben'], members);
     expect(given.lines[0]?.assignees).toEqual(['ben']);
-    const both = toggledItem(toggledItem(given, 'a', 'ana', members), 'a', 'ben', members);
+    const both = toggledItem(toggledItem(given, 'a', ['ana'], members), 'a', ['ben'], members);
     expect(both.lines[0]?.assignees).toEqual(['ana']);
-    expect(toggledItem(receipt(), 'missing', 'ana', members)).toEqual(receipt());
+    expect(toggledItem(receipt(), 'missing', ['ana'], members)).toEqual(receipt());
+  });
+
+  it('gives an item that some of the people have to the rest, and keeps the counts', () => {
+    const items = patchedLine(receipt(), 'b', { weights: { ana: 2 } });
+    const [, line] = toggledItem(items, 'b', ['ana', 'ben'], members).lines;
+    expect(line?.assignees).toEqual(['ana', 'ben']);
+    expect(countOf(line!, 'ana')).toBe(2);
+  });
+
+  it('takes an item back from all of the people once they all have it', () => {
+    const both = toggledItem(receipt(), 'a', ['ana', 'ben'], members);
+    expect(toggledItem(both, 'a', ['ana', 'ben'], members).lines[0]?.assignees).toEqual([]);
   });
 
   it('drops a tip with no amount unless it is the row about to open', () => {
