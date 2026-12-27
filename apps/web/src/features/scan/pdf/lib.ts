@@ -2,23 +2,34 @@ import { canvasPng, rgbaPng, releaseCanvas } from '../canvas';
 import type { PageViewport, PDFPageProxy } from 'pdfjs-dist';
 import { PDF_ASSET_BASE } from './constants';
 import { openPdfjs } from './open';
-import type { PdfDeps, PdfDocument } from './read';
+import { READER_LOAD_TIMEOUT_MS, withinTime } from '../time-limit';
+import { PdfReadError, type PdfDeps, type PdfDocument } from './read';
 
 // pdf.js in the app, loaded at the first PDF. Each document gets a module worker of the app's
 // own origin, and its data files come from `PDF_ASSET_BASE`. Set for the strict CSP: no font
 // faces, no scripting, no XFA; a page is only drawn to a canvas, one strip at a time.
 
-type Pdfjs = typeof import('pdfjs-dist');
+/** The worker says it is ready with its first message, once its code is here. */
+function ready(port: Worker): Promise<void> {
+  return new Promise((resolve, reject) => {
+    port.addEventListener('message', () => resolve(), { once: true });
+    port.addEventListener('error', () => reject(new PdfReadError('not_loaded')), { once: true });
+  });
+}
 
-let loaded: Promise<Pdfjs> | null = null;
-
-async function library(): Promise<Pdfjs> {
-  loaded ??= import('pdfjs-dist');
+/** The library and its worker, before the time limits of the document start. */
+async function loadPdfjs(signal?: AbortSignal) {
+  const port = new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'pdfjs',
+  });
   try {
-    return await loaded;
-  } catch (error) {
-    loaded = null;
-    throw error;
+    const both = Promise.all([import('pdfjs-dist'), ready(port)]);
+    const [pdfjs] = await withinTime(both, READER_LOAD_TIMEOUT_MS, signal);
+    return { pdfjs, port };
+  } catch {
+    port.terminate();
+    throw new PdfReadError('not_loaded');
   }
 }
 
@@ -49,11 +60,7 @@ async function renderStrip(
 }
 
 async function openPdf(bytes: Uint8Array, signal?: AbortSignal): Promise<PdfDocument> {
-  const pdfjs = await library();
-  const port = new Worker(new URL('./pdf.worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'pdfjs',
-  });
+  const { pdfjs, port } = await loadPdfjs(signal);
   const worker = pdfjs.PDFWorker.create({ port });
   const endWorker = () => {
     worker.destroy();

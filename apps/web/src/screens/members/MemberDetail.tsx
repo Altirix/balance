@@ -39,6 +39,7 @@ import { notSaved } from '../../components/useSubmit';
 import {
   archiveMember,
   checkMemberName,
+  joinDateOf,
   lastDayOf,
   memberBalance,
   planPeriods,
@@ -47,6 +48,7 @@ import {
   rosterMessage,
   statusText,
   type PeriodChange,
+  type PeriodPicks,
 } from '../../features/roster';
 import { formatDateTime, shortDatesFor } from '../../group/format';
 import { t } from '../../i18n';
@@ -76,7 +78,7 @@ const d = t.members.detail;
 const a = t.members.archive;
 
 /**
- * One member (board MemberDetail): a Details card (name typed in place, status, periods, last day),
+ * One member (board MemberDetail): a Details card (name typed in place, status, join date, last day),
  * the account, payment details, then archive or restore.
  */
 export function MemberDetail(props: MemberDetailProps) {
@@ -138,22 +140,23 @@ type DetailsProps = MemberDetailProps & {
 function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProps) {
   const today = ctx.today;
   const { periods } = member.data;
+  const joined = joinDateOf(periods);
   const lastDay = lastDayOf(periods);
   const leaving = periods.some((p) => p.leave_date === null);
   const periodDay = shortDatesFor(
     periods.flatMap((p) => (p.leave_date === null ? [p.join_date] : [p.join_date, p.leave_date])),
     today,
   );
-  const [errors, setErrors] = useState<{ last?: string; rejoin?: string }>({});
-  const pickedLeave = picked !== null && picked.kind !== 'rejoin';
+  const [errors, setErrors] = useState<Partial<Record<keyof PeriodPicks, string>>>({});
+  const { join, leave, rejoin } = picked?.picks ?? {};
 
-  function review(kind: PeriodChange['kind'], date: string | null) {
+  // A join date waits together with a last day or a rejoin; those two replace each other.
+  function pick(row: keyof PeriodPicks, picks: PeriodPicks) {
     try {
-      onPick(planPeriods(member, kind, date));
+      onPick(planPeriods(member, { join, ...picks }));
       setErrors({});
     } catch (caught) {
-      // Last day errors show on its row, whether it moves out or changes the day.
-      setErrors({ [kind === 'rejoin' ? 'rejoin' : 'last']: rosterMessage(caught) });
+      setErrors({ [row]: rosterMessage(caught) });
     }
   }
 
@@ -191,32 +194,45 @@ function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProp
               {statusText(member, today)}
             </span>
           </Row>
-          <Row label={d.periodsHeading} className="split-line--wrap">
-            <span className="details-card__value member-detail__value member-periods">
-              {periods.map((p) => (
-                <span key={p.join_date}>
-                  {d.period(
-                    periodDay(p.join_date),
-                    p.leave_date === null ? null : periodDay(p.leave_date),
-                  )}
-                </span>
-              ))}
-            </span>
-          </Row>
+          {/* The date rows below say it all for one period. */}
+          {member.archived || periods.length > 1 ? (
+            <Row label={d.periodsHeading} className="split-line--wrap">
+              <span className="details-card__value member-detail__value member-periods">
+                {periods.map((p) => (
+                  <span key={p.join_date}>
+                    {d.period(
+                      periodDay(p.join_date),
+                      p.leave_date === null ? null : periodDay(p.leave_date),
+                    )}
+                  </span>
+                ))}
+              </span>
+            </Row>
+          ) : null}
+          {member.archived ? null : (
+            <DateRow
+              {...dateRow}
+              id="join-date"
+              label={t.common.joinDate}
+              date={join ?? joined ?? ''}
+              error={errors.join ?? null}
+              onDate={(day) => pick('join', { leave, rejoin, join: day })}
+            />
+          )}
           {member.archived || (lastDay === null && !leaving) ? null : (
             <DateRow
               {...dateRow}
               id="leave-date"
               label={d.leaveLabel}
               sub={d.leaveSub}
-              date={pickedLeave ? (picked.date ?? '') : (lastDay ?? '')}
-              error={errors.last ?? null}
+              date={(leave === undefined ? lastDay : leave) ?? ''}
+              error={errors.leave ?? null}
               none={
-                lastDay === null || (pickedLeave && picked.date === null)
+                lastDay === null || leave === null
                   ? undefined
-                  : { label: d.removeLeave, onUse: () => review('editLeave', null) }
+                  : { label: d.removeLeave, onUse: () => pick('leave', { leave: null }) }
               }
-              onDate={(day) => review(lastDay === null ? 'leave' : 'editLeave', day)}
+              onDate={(day) => pick('leave', { leave: day })}
             />
           )}
           {member.archived || leaving ? null : (
@@ -225,9 +241,9 @@ function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProp
               id="rejoin-date"
               label={d.rejoinLabel}
               sub={d.rejoinSub}
-              date={picked?.kind === 'rejoin' ? (picked.date ?? '') : ''}
+              date={rejoin ?? ''}
               error={errors.rejoin ?? null}
-              onDate={(day) => review('rejoin', day)}
+              onDate={(day) => pick('rejoin', { rejoin: day })}
             />
           )}
         </Rows>
@@ -235,7 +251,8 @@ function DetailsCard({ ctx, member, locked, named, picked, onPick }: DetailsProp
       <FieldProblems
         problems={problemsOf([
           { id: 'rename-field', value: named.name, error: locked ? null : named.error },
-          { id: 'leave-date', error: errors.last },
+          { id: 'join-date', error: errors.join },
+          { id: 'leave-date', error: errors.leave },
           { id: 'rejoin-date', error: errors.rejoin },
         ])}
       />

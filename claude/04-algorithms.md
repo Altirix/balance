@@ -1066,6 +1066,7 @@ An expense may have a date after today (the local date in the group time zone). 
 | Period | `{ join: Date, leave: Date or null }`. Both dates inclusive. `null` means still active. |
 | Several periods | Allowed. Periods of one member must not overlap. |
 | Active on D | `join <= D` and (`leave == null` or `D <= leave`) for some period. |
+| Join date | The first join date can move, earlier or later. No expense, share or balance changes with it. Expenses that fall outside are listed first. |
 | Delete | Not possible. A member stays in history. |
 
 ### 6.2 Default participants on date D (D15)

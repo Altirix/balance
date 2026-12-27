@@ -56,7 +56,7 @@ describe('expense detail', () => {
     renderAt(`/expenses/${g.expenseId}`);
     expect(await screen.findByText(r.detail.openNotice(2))).toBeVisible();
     const list = screen.getByRole('list', { name: r.detail.itemsHeading });
-    expect(within(list).getByText('Pizza')).toBeVisible();
+    expect(within(list).getByRole('button', { name: /^Pizza/ })).toBeVisible();
     expect(within(list).getByText('Ana 2 of 3 and Ben 1 of 3')).toBeVisible();
     expect(within(list).getAllByText(r.detail.noOne)).toHaveLength(2);
     // The extras and their names.

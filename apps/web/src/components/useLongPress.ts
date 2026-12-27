@@ -19,7 +19,7 @@ function createTimer() {
 }
 
 /** A timeout of this component, stopped when it goes. */
-export function useTimer() {
+function useTimer() {
   const timer = useOwned(createTimer);
   useEffect(() => timer.stop, [timer]);
   return timer;

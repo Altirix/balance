@@ -1,6 +1,7 @@
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { formatSignInCode, normalizeSignInCode } from '@balance/schema';
 import { ActionRow, Card, Row, Rows } from '../../components/Card';
+import { useCopy } from '../../components/CopyButton';
 import { CopyIcon, RepeatIcon } from '../../components/icons';
 import {
   accountProblem,
@@ -11,7 +12,7 @@ import {
 } from '../../features/account/account';
 import { useAsyncEffect, useTask } from '../../components/useTask';
 import { t } from '../../i18n';
-import { problemText, useCopy } from './parts';
+import { problemText } from './parts';
 import { CodeCard } from '../../components/CodeCard';
 import { Notice } from '../../components/Notice';
 

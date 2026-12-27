@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { todayOf } from '../../group/events';
 import { shortDatesFor } from '../../group/format';
 import { useNavigate } from '../../app/router';
@@ -20,7 +21,6 @@ import {
   restoreHeader,
   type Fact,
 } from './BackupParts';
-import { FieldError } from '../../components/Notice';
 import {
   ActivityIcon,
   BanknoteIcon,
@@ -34,7 +34,6 @@ import { t } from '../../i18n';
 import { useOwned, useView } from '../../state/store';
 import { ShareStep } from '../create-group/ShareStep';
 import '../../styles/export.css';
-import { SheetActions } from '../../components/SheetActions';
 
 /**
  * Restore screen: pick a backup zip or JSON file that Balance exported, see what it holds, and
@@ -107,12 +106,16 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
   switch (phase.name) {
     case 'preview':
       return (
-        <div className="stack">
-          <SheetActions
-            primary={{ label: s.confirm, onClick: onStart }}
-            secondary={{ label: t.common.chooseAnotherFile, onClick: onCancel }}
-          />
-        </div>
+        <FormFooter>
+          <div className="button-row button-row--fill">
+            <button type="button" className="button button--secondary" onClick={onCancel}>
+              {t.common.chooseAnotherFile}
+            </button>
+            <button type="button" className="button" onClick={onStart}>
+              {s.confirm}
+            </button>
+          </div>
+        </FormFooter>
       );
     case 'running':
       return phase.creating ? (
@@ -127,12 +130,11 @@ function PhaseStep({ phase, onStart, onCancel, onOpen }: PhaseStepProps) {
       );
     case 'create-failed':
       return (
-        <div className="stack">
-          <FieldError>{s.failedCreate}</FieldError>
-          <button type="button" className="button" onClick={onStart}>
+        <FormFooter problem={s.failedCreate}>
+          <button type="button" className="button button--block" onClick={onStart}>
             {t.common.tryAgain}
           </button>
-        </div>
+        </FormFooter>
       );
     case 'incomplete':
       return (

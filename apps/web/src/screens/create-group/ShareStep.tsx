@@ -1,3 +1,4 @@
+import { FormFooter } from '../../components/FormFooter';
 import { focusOnMount } from '../../features/layout/focus';
 import { t } from '../../i18n';
 import { CodeCard } from '../../components/CodeCard';
@@ -55,9 +56,11 @@ export function ShareStep(props: {
           </button>
         </div>
       ) : null}
-      <button type="button" className="button button--block" onClick={onContinue}>
-        {s.shareContinue}
-      </button>
+      <FormFooter>
+        <button type="button" className="button button--block" onClick={onContinue}>
+          {s.shareContinue}
+        </button>
+      </FormFooter>
     </section>
   );
 }

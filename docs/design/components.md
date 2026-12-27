@@ -173,7 +173,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Rows`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 34 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/recurring (3), screens/scan (2), screens/security, screens/settings.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 35 files: components, screens/account (4), screens/balances (2), screens/categories (2), screens/create-group, screens/expenses (6), screens/import (6), screens/members (2), screens/pay, screens/presets (2), screens/receipt-assign, screens/recurring (3), screens/scan (2), screens/security, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `Row`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 21 files: components, screens/account (3), screens/balances, screens/expenses (5), screens/import (4), screens/members (2), screens/recurring (3), screens/scan (2).
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 22 files: components, screens/account (3), screens/balances, screens/expenses (5), screens/import (4), screens/members (2), screens/receipt-assign, screens/recurring (3), screens/scan (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `OpenRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 5 files: screens/expenses, screens/import, screens/members, screens/pay, screens/scan.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 6 files: screens/expenses, screens/import, screens/members, screens/pay, screens/receipt-assign, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -208,6 +208,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 | `aside?` | `ReactNode` | Shown before the ›, such as small pictures. |
 | `value?` | `ReactNode` | Shown in place of the ›: the amount of a row that opens in place (a receipt's charges). |
 | `expanded?` | `boolean` | A button row that opens in place: false while it is closed (aria-expanded). |
+| `detail?` | `ReactNode` | What the row shows under itself while it is open in place (an item of a saved receipt). |
 
 ### `LinkRow`
 
@@ -627,7 +628,7 @@ Canvas board: **PartAvatars** (page "Shared parts"). Classes: `.member-avatar`, 
 
 ### `MemberStack`
 
-[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 3 files: components (2), screens/settings.
+[components/MemberAvatar.tsx](../../apps/web/src/components/MemberAvatar.tsx). 4 files: components (2), screens/receipt-assign, screens/settings.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -837,9 +838,9 @@ Canvas board: **PartAmounts** (page "Shared parts"). Classes: `.money-field`, `.
 
 <a id="part-pills"></a>
 
-Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it.
+Text that copies itself when tapped (group link, IBAN): the whole pill is one button with the copy icon, a status line under it. CopyPill is the round pill of a card (the group link on Invite the others), with no label above it. CopyButton is the bare icon beside a value typed in place (an item's name in its sheet); it turns into a check once copied.
 
-Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`.
+Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.copy-pill`, `.copy-button`.
 
 <table><tr><th>Light</th><th>Dark</th></tr>
 <tr><td><img src="parts/pills.light.webp" width="300" alt="Copy pill, light"></td><td><img src="parts/pills.dark.webp" width="300" alt="Copy pill, dark"></td></tr></table>
@@ -871,6 +872,17 @@ Canvas board: **PartCopyPill** (page "Shared parts"). Classes: `.link-pill`, `.c
 | `label` | `string` |  |
 | `onClick` | `() => void` |  |
 
+### `CopyButton`
+
+[components/CopyButton.tsx](../../apps/web/src/components/CopyButton.tsx). 2 files: screens/expenses, screens/receipt-assign.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `text` | `string` |  |
+| `label` | `string` | Accessible name, such as "Copy name". |
+| `copied` | `string` |  |
+| `copyFailed` | `string` |  |
+
 ## Notices and errors
 
 <a id="part-notices"></a>
@@ -888,7 +900,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `Notice`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 45 files: components (3), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (3), screens/create-group (2), screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/push (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 43 files: components (3), screens/account (5), screens/activity (2), screens/attachments (2), screens/balances, screens/categories (2), screens/create-group, screens/expenses (5), screens/import (2), screens/members (2), screens/pay, screens/presets, screens/push (2), screens/receipt-assign (2), screens/recurring (2), screens/scan (8), screens/security (2).
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -901,7 +913,7 @@ Canvas board: **PartNotices** (page "Shared parts"). Classes: `.notice`, `.toast
 
 ### `FieldError`
 
-[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 19 files: features/retention, screens/balances, screens/expenses, screens/export, screens/import (9), screens/members, screens/pay, screens/push (2), screens/settings, screens/who-are-you.
+[components/Notice.tsx](../../apps/web/src/components/Notice.tsx). 17 files: features/retention, screens/balances, screens/expenses, screens/export, screens/import (7), screens/members, screens/pay, screens/push (2), screens/settings, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1145,7 +1157,7 @@ Canvas board: **PartDropArea** (page "Shared parts"). Classes: `.drop-area`.
 
 <a id="part-footer"></a>
 
-The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. On Assign items of a saved receipt and the import steps two buttons share the row (`button-row--fill`), the main one last. SaveRow is the footer of a form that saves. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.
+The bottom of a full-screen form (Add expense, Edit, Refund, Items): one muted mono summary line, centred, then the block button. On Assign items of a saved receipt and the import steps two buttons share the row (`button-row--fill`), the main one last. A screen or form that ends in a main action ends in FormFooter, so the button floats while the screen scrolls; SaveRow is the FormFooter of a form that saves. A sheet, and a page of one field, keep the button in place. A problem (fix the fields, a failed save) replaces the summary line: the same centred line in red, no box (16 Dec). `form-actions--end` is the foot of a screen that is not a form (an expense, a deleted item), at the bottom of its column wherever it is shown.
 
 Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 
@@ -1156,6 +1168,17 @@ Canvas board: **PartFooter** (page "Shared parts"). Classes: `.form-actions`.
 | --- | --- |
 | Footer | padding 8px 24px · gap normal |
 | Summary | font-size 12px · color rgb(102, 100, 110) |
+
+### `FormFooter`
+
+[components/FormFooter.tsx](../../apps/web/src/components/FormFooter.tsx). 10 files: components, screens/balances, screens/categories, screens/create-group (2), screens/expenses, screens/import (3), screens/pay.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `summary?` | `ReactNode` | One muted line over the buttons: what the action does. |
+| `problem?` | `ReactNode` | What to fix, or why the action failed: in place of the summary, in red. |
+| `lineId?` | `string` | An id for the line, when a button is described by it. |
+| `children` | `ReactNode` | One block button, or two in a `button-row--fill` with the main one last. |
 
 ### `SaveRow`
 
@@ -1252,7 +1275,7 @@ Canvas board: **PartSheetActions** (page "Shared parts"). Classes: `.button-row`
 
 ### `SheetActions`
 
-[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 8 files: screens/attachments, screens/expenses, screens/import (2), screens/members, screens/presets, screens/receipt-assign, screens/scan.
+[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 7 files: screens/attachments, screens/expenses, screens/import, screens/members, screens/presets, screens/receipt-assign, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1490,7 +1513,7 @@ Canvas board: **CategoryBudget** (page "Shared parts"). Classes: `.pill-actions`
 
 ### `PillActions`
 
-[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 4 files: components, screens/categories (2), screens/search.
+[components/PillActions.tsx](../../apps/web/src/components/PillActions.tsx). 3 files: components, screens/categories, screens/search.
 
 | Prop | Type | |
 | --- | --- | --- |

@@ -1,7 +1,6 @@
 /** Strings of the receipt pictures: the viewer, the peek of a line, and the keep choices. */
 export const pictures = {
   peek: {
-    handle: 'Show where this line was read',
     alt: 'Where this line was read on the receipt',
     loading: 'Loading the receipt picture',
     unavailable: 'The receipt picture is not available.',

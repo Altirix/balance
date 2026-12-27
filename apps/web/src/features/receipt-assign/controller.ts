@@ -26,7 +26,7 @@ export interface AssignController {
   /** Who had what, as rows; a weight of 0 removes the member. */
   assign: (rows: readonly ItemAssignmentChange[]) => void;
   /** Returns how many lines. */
-  clearMember: (memberId: string) => number;
+  clearMembers: (memberIds: readonly string[]) => number;
   /** Returns how many lines. */
   splitRest: (memberIds: readonly string[]) => number;
   /** `failed`: the database refused it; `too_large`: not sent (M5 review, U1). */
@@ -102,15 +102,16 @@ export function useAssignController(options: AssignControllerOptions): AssignCon
   return {
     inputs: current(),
     assign: send,
-    clearMember: (memberId) => {
+    clearMembers: (memberIds) => {
       const now = current();
       if (now === null) return 0;
-      const member = MemberId.parse(memberId);
-      const rows = now.items
-        .filter((line) => line.assignees.some((a) => a.member_id === member))
-        .map((line) => ({ item_id: line.item_id, member_id: member, weight: 0 }));
+      const rows = now.items.flatMap((line) =>
+        line.assignees
+          .filter((a) => memberIds.includes(a.member_id))
+          .map((a) => ({ item_id: line.item_id, member_id: a.member_id, weight: 0 })),
+      );
       send(rows);
-      return rows.length;
+      return new Set(rows.map((r) => r.item_id)).size;
     },
     splitRest: (memberIds) => {
       const now = current();

@@ -413,9 +413,8 @@ After "Use this result", Scanned receipt itself shows where the readers disagree
 |---|---|
 | Viewer | "See what the reader sees" on the camera review, and "See the photo" on Scanned receipt. It opens on a dark screen. "Original" shows the photo with the paper outline. "Processed" shows the flattened, straightened picture the reader read, with the steps in words. "Joined" shows all processed pictures one under another in receipt order. Zoom with the buttons, a pinch, or the keys; drag to pan; "Next" and "Previous" move between photos. Escape closes it. On the server path the viewer is called "See what will be sent" and shows exactly the pictures that go to the server. |
 | Lines in the viewer | In "Processed" and "Joined", each read line has an outline. A tap on it closes the viewer and opens that line's item. |
-| Peek | Each read line has a small magnifier at the start of the row, "Show where this line was read". Hold it on a phone, or hover with a mouse: a magnified crop of the receipt around that line appears above or below the row, with the line outlined and the rest dimmed. Let go to close it. A tap, Enter, or Space keeps it open; Escape or a second tap closes it. A line added by hand, or read only by the server with no device reading to match, has no magnifier. |
 | Compare | A mark that is open shows the same crop beside the two readings. |
-| After save | The expense shows the same magnifier for each line, from the kept picture, and an item's sheet in Assign items shows the crop. Holding the row itself peeks too. "See the receipt picture" opens the joined pictures. Every member sees them after sync. A picture that was removed shows no peek. |
+| After save | A tap on an item of the expense opens it in place: its name as the receipt has it with a copy button, the crop of the kept picture around its line, and who had it. An item read in several places has a crop for each: swipe it, or tap a dot. One item is open at a time. An item's sheet in Assign items shows the same crop. "See the receipt picture" opens the joined pictures. Every member sees them after sync. An item added by hand, or whose picture was removed, shows no crop. |
 
 #### g2. Assign items
 
@@ -424,15 +423,15 @@ The assign screen is at `/expenses/:expenseId/assign`. A receipt is stored as an
 | Part | What the member sees and does |
 |---|---|
 | Header | Back to the expense, title "Assign items", and "7 items". |
-| Choosing items for | The name of the receipt, and one chip for each member. This device's member ("You") is chosen at the start. Tap another chip to assign for that member. The chips stay under the header. |
-| Item rows | A tick circle, the name, the initials of who had it, and the price. A tap adds the chosen member to the line, or removes them. Several members on one line share it equally. |
+| Choosing items for | The name of the receipt, and one chip for each member. This device's member ("You") is chosen at the start. A tap on a chip chooses that member too, or leaves them out, so several can be chosen at once. With no one chosen the label says "Choose who had the items" and the rows take no tap. The chips stay under the header. |
+| Item rows | A tick circle, the name, the tax code and coupon under it if the receipt has them, the initials of who had it, and the price. A tap adds every chosen member to the line. When all of them have it, a tap removes them. The tick shows when all of them have it. Several members on one line share it equally. |
 | Edit | Opens the item's sheet: name, amounts, who had it and how many each had ("Ana 2 of 3"), the receipt picture, delete. |
 | Add item, and the Charges card | As on a new expense. The amount of the expense follows the items and charges. |
 | Totals | Each member's total with the parts (items, discount, tax, service, tip), the part that no one has yet, and the receipt total. They update with each tap. |
 | Footer | "3 items left. Not in balances yet." or "All assigned", over "Split the rest" and "Done". |
 | Split the rest | Gives each line with no member to every member who was active on the expense date, with equal shares. |
 | Split the rest among some members | The same, with a choice of members. |
-| Clear my items | Removes the chosen member from every line. The text says "Clear Ben's items" when Ben is chosen. |
+| Clear my items | Removes the chosen members from every line. The text says "Clear Ben's items" when Ben is chosen, and "Clear 2 people's items" when two are. |
 
 | State of the receipt | Shares | Balances | List and home |
 |---|---|---|---|

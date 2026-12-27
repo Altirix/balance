@@ -32,6 +32,7 @@
 }
 
 .item-sheet__hero {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-1);
@@ -46,6 +47,23 @@
   font: inherit;
   font-size: var(--text-lg);
   text-align: center;
+}
+
+/* Copy sits at the end of the name's line; the same room at its start keeps the name centred. */
+.item-sheet__name:has(+ .copy-button) {
+  padding-inline: var(--space-8);
+}
+
+.item-sheet__hero > .copy-button {
+  position: absolute;
+  top: -2px;
+  inset-inline-end: calc(-1 * var(--space-2));
+  color: var(--color-text-muted);
+}
+
+.item-sheet__hero > .copy-button .icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* No price yet: £0.00 greys like an empty amount (money-hero.css), holding the total's room. */

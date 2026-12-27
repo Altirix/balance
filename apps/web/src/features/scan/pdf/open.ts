@@ -13,6 +13,7 @@ import {
   PDF_MAX_PAGE_TEXT_ITEMS,
   PDF_STEP_TIMEOUT_MS,
 } from './constants';
+import { GivenUpError, withinTime } from '../time-limit';
 import { PdfReadError, type PdfDocument, type PdfPageData, type RgbaPicture } from './read';
 
 // The one way the app opens PDF bytes with pdf.js, shared with the eval package so both read a PDF
@@ -267,34 +268,15 @@ function stepper(stop: () => void, ms: number, signal: AbortSignal | undefined) 
     ended = true;
     stop();
   };
-  const run = <T>(work: () => Promise<T>): Promise<T> => {
-    if (ended || signal?.aborted === true) {
-      end();
-      return Promise.reject(new PdfReadError('damaged'));
+  const run = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      if (ended) throw new GivenUpError();
+      return await withinTime(work(), ms, signal);
+    } catch (error) {
+      if (error instanceof GivenUpError) end();
+      else if (error instanceof Error) throw error;
+      throw new PdfReadError('damaged');
     }
-    return new Promise<T>((resolve, reject) => {
-      const over = () => {
-        done();
-        end();
-        reject(new PdfReadError('damaged'));
-      };
-      const timer = setTimeout(over, ms);
-      signal?.addEventListener('abort', over);
-      const done = () => {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', over);
-      };
-      work().then(
-        (value) => {
-          done();
-          resolve(value);
-        },
-        (error: unknown) => {
-          done();
-          reject(error instanceof Error ? error : new PdfReadError('damaged'));
-        },
-      );
-    });
   };
   return { run, end, ended: () => ended };
 }

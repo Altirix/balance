@@ -10,7 +10,7 @@ import {
   type ScanFlags,
 } from '../../features/scan/flags';
 import type { ReviewState } from '../../features/scan/review';
-import { PeekCanvas } from '../receipt-pictures/LinePeek';
+import { PeekCanvas } from '../receipt-pictures/PeekCanvas';
 import type { ViewerLine } from '../receipt-pictures/ReceiptViewer';
 import type { ScanDesk } from '../expenses/scan-step';
 import { GhostRow, ReadsCard, TwiceCard } from './FlagPills';

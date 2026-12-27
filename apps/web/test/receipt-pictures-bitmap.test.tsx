@@ -6,7 +6,7 @@ import {
   pictureBitmap,
   useHeldPictures,
 } from '../src/features/receipt-pictures/bitmap';
-import { PeekCanvas } from '../src/screens/receipt-pictures/LinePeek';
+import { PeekCanvas } from '../src/screens/receipt-pictures/PeekCanvas';
 
 /*
  * Decoded receipt pictures are closed when the last holder lets go: the scan flow, the saved

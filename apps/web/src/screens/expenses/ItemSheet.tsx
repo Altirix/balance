@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { createPortal } from 'react-dom';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Card, Rows, Row, SelectRow } from '../../components/Card';
+import { CopyButton } from '../../components/CopyButton';
 import { CloseIcon, PlusIcon, TrashIcon } from '../../components/icons';
 import { useModal } from '../../components/useModal';
 import { amountToInputText, formatAmount } from '../../components/money';
@@ -301,6 +302,15 @@ function ItemHero(props: {
         autoComplete="off"
         onChange={(e) => props.onName(stripForbiddenChars(e.target.value, false))}
       />
+      {line.name.trim() === '' ? null : (
+        <CopyButton
+          key={line.name}
+          text={line.name.trim()}
+          label={s.copyName}
+          copied={s.copied}
+          copyFailed={s.copyFailed}
+        />
+      )}
       {nameError ? (
         <p id={props.errorId} className="field__error">
           {nameError}

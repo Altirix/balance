@@ -4,7 +4,7 @@ import type { PhotoList, PhotoRead } from '../stitch/photos';
 import type { StitchPieces } from '../stitch/draft';
 import { decodeWithCanvas, rgbaPng } from '../canvas';
 import { browserPdf } from './lib';
-import { readPdf, splitTallFile, type PdfDeps, type TallDeps } from './read';
+import { readPdf, splitTallFile, type PdfDeps, type ReadPdfInput, type TallDeps } from './read';
 
 type PickedPlan =
   | { kind: 'photos' }
@@ -30,16 +30,13 @@ const browserTall: TallDeps = { decode: decodeWithCanvas, encode: rgbaPng };
  */
 export async function planPicked(
   files: readonly File[],
-  input: { currency: string; signal: AbortSignal },
+  input: Omit<ReadPdfInput, 'file'>,
   deps: { pdf?: PdfDeps; tall?: TallDeps } = {},
 ): Promise<PickedPlan> {
   const pdf = files.find(isPdfFile);
   if (pdf !== undefined) {
     if (files.length > 1) return { kind: 'failed', failure: { kind: 'pdf_mixed' } };
-    const out = await readPdf(
-      { file: pdf, currency: input.currency, signal: input.signal },
-      deps.pdf ?? browserPdf,
-    );
+    const out = await readPdf({ ...input, file: pdf }, deps.pdf ?? browserPdf);
     if (out.kind !== 'ok') return out;
     const prepared = out.pieces.flatMap((p) =>
       p.prepared === null ? [] : [[p.file, p.prepared] as const],

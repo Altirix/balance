@@ -9,9 +9,12 @@ export const receipt = {
   detail: {
     assignButton: 'Assign items',
     itemsHeading: 'Receipt items',
+    /** In an item that is open: the name as the receipt has it, to copy. */
+    onReceipt: 'On the receipt',
+    whoHadIt: 'Who had it',
     memberWeight: (name: string, weight: number, total: number) => `${name} ${weight} of ${total}`,
     taxCode: (code: string, rate: string | null) =>
-      rate === null ? `Tax code ${code}` : `Tax code ${code}, ${rate}%`,
+      rate === null ? `Tax code ${code}` : `Tax ${code} ${rate}%`,
     coupon: (amount: string) => `Coupon ${amount}`,
     discount: 'Discount',
     tax: 'Tax',
@@ -48,7 +51,10 @@ export const receipt = {
       `${itemsPhrase(items)} split among ${members === 1 ? '1 member' : `${members} members`}.`,
     clearMine: 'Clear my items',
     clearFor: (name: string) => `Clear ${name}'s items`,
+    clearSeveral: (n: number) => `Clear ${n} people's items`,
     clearDone: (name: string, n: number) => `${name} was removed from ${itemsPhrase(n)}.`,
+    clearSeveralDone: (people: number, n: number) =>
+      `${people} people were removed from ${itemsPhrase(n)}.`,
     tapFailed: 'A tap could not be saved. Check the list and tap again.',
     editFailed: 'The change was not saved. Use Edit on the expense.',
     tooLarge:
