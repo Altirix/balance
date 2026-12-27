@@ -82,7 +82,7 @@ describe('members screen', () => {
     renderAt('/more/members');
     await openAdd();
     await userEvent.type(await screen.findByLabelText(en.common.name), 'Dan');
-    setDate(en.common.moveInDate, '2025-11-16');
+    setDate(en.common.joinDate, '2025-11-16');
     await userEvent.click(screen.getByRole('button', { name: m.add.submit }));
 
     expect(await screen.findByText(m.add.added('Dan'))).toBeVisible();

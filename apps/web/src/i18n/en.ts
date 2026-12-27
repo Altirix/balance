@@ -111,7 +111,7 @@ const eager = {
     members: 'Members',
     more: 'More…',
     moreText: 'More',
-    moveInDate: 'Move in date',
+    joinDate: 'Join date',
     name: 'Name',
     newCategory: 'New category',
     newPreset: 'New preset',

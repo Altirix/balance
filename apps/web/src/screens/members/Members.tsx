@@ -396,7 +396,7 @@ function AddMemberForm({
           />
         )}
       </FieldBlock>
-      <FieldBlock id="member-move-in" label={t.common.moveInDate} error={dateError}>
+      <FieldBlock id="member-move-in" label={t.common.joinDate} error={dateError}>
         {(aria) => (
           <input
             ref={dateRef}
