@@ -6,7 +6,7 @@
  */
 .search-bar {
   position: sticky;
-  top: calc(var(--size-header-space) + env(safe-area-inset-top));
+  top: calc(var(--size-header-space) + env(safe-area-inset-top) + var(--search-bar-below, 0px));
   z-index: 3;
   container-type: scroll-state;
   margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-2)) 0;
@@ -27,6 +27,41 @@
 @container scroll-state(stuck: top) {
   .search-bar::after {
     opacity: 1;
+  }
+}
+
+/* A row a search goes to stops under the bar. */
+.search-bar ~ .card-section .split-card__rows > li {
+  scroll-margin-top: calc(
+    var(--size-header-space) + env(safe-area-inset-top) + 2 * var(--space-4) + var(--size-touch)
+  );
+}
+
+/* The search of the items sticks under the people; in the form's card (inline) it has none over it
+   while stuck, and is on the card's colour. */
+.items-view > .search-bar {
+  --search-bar-below: calc(var(--space-0-5) + var(--size-touch) + var(--space-2));
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.items-view--inline > .search-bar {
+  --search-bar-below: var(--space-2);
+  background: var(--color-surface);
+}
+
+.items-view--inline > .search-bar::after {
+  background: linear-gradient(var(--color-surface), transparent);
+}
+
+/* The page's own scroll padding (below) has the header and the people. */
+.items-view > .search-bar ~ .card-section .split-card__rows > li {
+  scroll-margin-top: calc(var(--size-touch) + var(--space-2));
+}
+
+@media (max-height: 480px) {
+  .items-view > .search-bar {
+    --search-bar-below: 0px;
   }
 }
 
@@ -57,6 +92,11 @@
   width: 16px;
   height: 16px;
   stroke-width: 1.8;
+}
+
+/* "2 of 5" at the field's end. */
+.search-bar__field > [role='status'] {
+  flex: none;
 }
 
 .search-bar__input {

@@ -1,3 +1,4 @@
+import { foldText } from '@balance/core';
 import { t } from '../../../i18n';
 import { currencyPrefix } from '../../../components/money';
 import { shiftDay } from '../../../group/format';
@@ -6,11 +7,6 @@ import { shiftDay } from '../../../group/format';
  * The values of the expense search (project file balance-design/build/search-syntax.md): folded
  * words, dates and amounts; how a chip shows them, and how an operator writes them back.
  */
-
-/** Lower case with accents removed, so "Café" and "cafe" are the same. */
-export function foldText(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-}
 
 /** A name or label as the search compares it: folded, with hyphens for spaces. */
 export function handleOf(text: string): string {

@@ -78,6 +78,12 @@ export const sheets = {
     tab: 'Items',
     empty: 'No items yet. Add each item and tap who had it; tax and tip are shared like the items.',
     add: 'Add item',
+    search: {
+      label: 'Search items',
+      place: (n: number, total: number) => `${n} of ${total}`,
+      next: 'Next item found',
+      none: (words: string) => `No item matches “${words}”.`,
+    },
     scan: 'Scan the receipt',
     rows: 'Who had what',
     count: (n: number) => (n === 1 ? '1 item' : `${n} items`),

@@ -68,10 +68,13 @@ export function StoredReceiptViewer({
   pictures,
   tops,
   lines,
+  foundKey,
 }: {
   pictures: readonly StoredPicture[];
   tops: readonly number[];
   lines: readonly StoredLine[];
+  /** The line a search found: the picture opens at it. */
+  foundKey: string | null;
 }) {
   // The picture open in the sheet; null while it is closed.
   const [at, setAt] = useState<number | null>(null);
@@ -108,6 +111,7 @@ export function StoredReceiptViewer({
           photos={photos}
           placements={placements}
           lines={viewerLines}
+          foundKey={foundKey}
           kind="stored"
           initialMode="joined"
           index={at}

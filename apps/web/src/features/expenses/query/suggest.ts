@@ -1,3 +1,4 @@
+import { foldText } from '@balance/core';
 import { t } from '../../../i18n';
 import { shiftDay } from '../../../group/format';
 import { findCategory, findMember, type QueryContext } from './keys';
@@ -10,7 +11,6 @@ import {
   amountToken,
   dayLabel,
   dayToken,
-  foldText,
   latest,
   parseAmount,
   readDate,

@@ -304,6 +304,15 @@ export interface ExpenseList {
   rowsFor: (query: string) => readonly ListEntry[];
 }
 
+/** Router state of an expense opened from a search: the words its receipt line may have met. */
+export const findState = (words: string) => (words === '' ? undefined : { findItem: words });
+
+/** The words of `findState`, for the screen it opened; '' without. */
+export function askedItem(state: unknown): string {
+  const asked = typeof state === 'object' && state !== null && 'findItem' in state;
+  return asked && typeof state.findItem === 'string' ? state.findItem : '';
+}
+
 /** Results kept for each list: the search and the counts of the filter sheets. */
 const KEPT_QUERIES = 200;
 

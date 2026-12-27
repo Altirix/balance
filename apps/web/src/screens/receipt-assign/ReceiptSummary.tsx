@@ -1,10 +1,17 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { Notice } from '../../components/Notice';
-import { Link } from '../../app/router';
-import { isOpenReceipt, type ExpenseRecord, type ProjectionState } from '@balance/core';
+import { Link, useLocation } from '../../app/router';
+import {
+  isOpenReceipt,
+  itemWithWords,
+  type ExpenseRecord,
+  type ProjectionState,
+} from '@balance/core';
 import { t } from '../../i18n';
+import { snapToMiddle } from '../../components/into-view';
 import { formatAmount } from '../../components/money';
 import { memberName } from '../../features/expenses/data';
+import { askedItem } from '../../features/expenses/list';
 import { extraRows } from '../../features/receipt-assign/extras';
 import { assignPath } from '../../features/receipt-assign/constants';
 import { readReceipt, receiptSummaryData, whoText } from '../../features/receipt-assign/model';
@@ -23,6 +30,7 @@ export function ReceiptSummary(props: {
   groupId?: string;
 }) {
   const { state, record } = props;
+  const find = askedItem(useLocation().state);
   const source = readReceipt(state, record.id);
   const stored = useStoredPictures(
     props.groupId ?? '',
@@ -34,6 +42,9 @@ export function ReceiptSummary(props: {
   const { inputs } = source;
   const { currency } = record.data;
   const { lines, view, status, tones } = receiptSummaryData(state, record, inputs);
+  // Opened from a search in Expenses: the line it met.
+  const names = lines.map((line) => line.label);
+  const foundId = lines[itemWithWords(names, find)]?.id ?? null;
   const open = isOpenReceipt(record.data.split);
   const money = (n: number) => formatAmount(n, currency);
   const extras = extraRows(inputs, currency, d);
@@ -56,8 +67,14 @@ export function ReceiptSummary(props: {
       ) : null}
       <ul className="plain-list card__rows detail-shares" aria-label={d.itemsHeading}>
         {lines.map((line) => (
-          <ItemRow key={line.id} peek={peekOf(storedPeekTarget(stored.pictures, line.position))}>
-            <span className="card__who">{line.label}</span>
+          <ItemRow
+            key={line.id}
+            found={line.id === foundId}
+            peek={peekOf(storedPeekTarget(stored.pictures, line.position))}
+          >
+            <span className="card__who" ref={line.id === foundId ? snapToMiddle : undefined}>
+              {line.label}
+            </span>
             <span>{money(line.price)}</span>
             <span className="field__hint card__sub">
               {line.assignees.length === 0 ? d.noOne : whoText(line)}
@@ -84,6 +101,7 @@ export function ReceiptSummary(props: {
       <StoredReceiptViewer
         pictures={stored.pictures}
         tops={stored.tops}
+        foundKey={foundId}
         lines={lines.map((l) => ({ id: l.id, label: l.label, position: l.position }))}
       />
       <div className="button-row receipt-open-note">
@@ -132,18 +150,23 @@ function peekOf(target: PeekTarget | null) {
 
 /** Rows here are not edited, so holding the row peeks; the handle is the keyboard's way. */
 function ItemRow({
+  found,
   peek,
   children,
 }: {
+  found: boolean;
   peek: ((row: RefObject<HTMLLIElement | null>) => ReactNode) | null;
   children: ReactNode;
 }) {
   const row = useRef<HTMLLIElement>(null);
-  if (peek === null) return <li className="card__row card__row--stack">{children}</li>;
+  const look = `card__row card__row--stack${found ? ' row-found' : ''}`;
+  if (peek === null) {
+    return <li className={look}>{children}</li>;
+  }
   return (
     <li
       ref={row}
-      className="card__row card__row--stack line-peek-row receipt-item--peek"
+      className={`${look} line-peek-row receipt-item--peek`}
       data-testid="receipt-item-peek-row"
     >
       {peek(row)}

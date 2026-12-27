@@ -21,6 +21,7 @@ import {
   sumOf,
 } from '../../features/expenses/list';
 import {
+  itemWordsOf,
   noResultsText,
   parseSearch,
   suggestFilter,
@@ -79,6 +80,8 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
   // With the "Filter instead?" card shown, an empty list says one quiet line (board SearchBOver).
   const offered = dismissed !== query && suggestFilter(query, queryCtx) !== null;
 
+  const find = itemWordsOf(parseSearch(query, queryCtx)).join(' ');
+
   if (rows.length === 0 && payments.length === 0) return <NoExpenses />;
   return (
     // Busy while the list still shows the search before the last key press.
@@ -136,7 +139,7 @@ function ExpensesBody({ ctx }: { ctx: GroupView }) {
               isPayment(row) ? (
                 <PaymentListRow row={row} today={today} open={row.id === openId} />
               ) : (
-                <ExpenseListRow row={row} today={today} open={row.id === openId} />
+                <ExpenseListRow row={row} today={today} find={find} open={row.id === openId} />
               )
             }
             openKey={openId}

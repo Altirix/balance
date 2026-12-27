@@ -8,6 +8,8 @@ interface SearchBarProps {
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
+  /** Enter in the field; without it, nothing. */
+  onEnter?: () => void;
   inputRef?: Ref<HTMLInputElement>;
   id?: string;
   describedBy?: string;
@@ -20,7 +22,7 @@ interface SearchBarProps {
 }
 
 /**
- * The search of a list (Expenses, Activity): a pill field with the search icon, on a band that
+ * The search of a list (Expenses, Activity, a receipt's items): a pill field with the search icon, on a band that
  * stays stuck under the header pill while the list scrolls, with the day heads stuck under it.
  */
 export function SearchBar(props: SearchBarProps) {
@@ -44,7 +46,9 @@ export function SearchBar(props: SearchBarProps) {
           onFocus={props.onFocus}
           onChange={(e) => props.onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault();
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            props.onEnter?.();
           }}
         />
         {props.end}

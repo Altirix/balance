@@ -16,15 +16,16 @@ import { usePanZoom } from './useViewer';
 export function ZoomBody(props: {
   /** In the picture's own units. */
   content: { width: number; height: number };
-  /** Names what shows: a new one starts fitted. */
+  /** Names what shows: a new one starts fitted, or at `start`. */
   viewKey: string;
+  start?: ViewBox | undefined;
   children: (view: ViewBox, zoomed: boolean) => ReactNode;
 }) {
   const { content } = props;
   const bodyRef = useRef<HTMLDivElement>(null);
-  const panZoom = usePanZoom(content, props.viewKey, bodyRef);
+  const panZoom = usePanZoom(content, props.viewKey, bodyRef, props.start);
   const { zoom, fit, toggle, fitted, pointers } = panZoom;
-  const vb = clampView(panZoom.view ?? fitView(content), content);
+  const vb = clampView(panZoom.view ?? props.start ?? fitView(content), content);
 
   const keys: Record<string, () => void> = {
     '+': () => zoom(ZOOM_STEP),

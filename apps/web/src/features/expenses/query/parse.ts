@@ -1,5 +1,5 @@
 import { SYNTAX, readFilter, specOf, type Filter, type QueryContext } from './keys';
-import { foldText } from './values';
+import { foldText } from '@balance/core';
 
 /**
  * Parser of the expense search (project file balance-design/build/search-syntax.md). Terms next
@@ -24,7 +24,8 @@ export interface Lexeme {
 
 /** The parsed query. `start` and `end` are where the node's words stand in the query. */
 export type QueryNode =
-  | { kind: 'text'; text: string; start: number; end: number }
+  /** `exact`: in quotes, so a receipt's shorthand of it does not count. */
+  | { kind: 'text'; text: string; exact: boolean; start: number; end: number }
   | { kind: 'filter'; filter: Filter; raw: string; start: number; end: number }
   | { kind: 'not'; child: QueryNode; start: number; end: number }
   | { kind: 'or'; children: QueryNode[]; start: number; end: number }
@@ -176,7 +177,7 @@ export function parseSearch(query: string, ctx: QueryContext): ParsedQuery {
     if (reading.kind === 'filter') return { ...reading, raw: lexeme.text, start, end };
     if (reading.kind === 'unknown-key') hint({ kind: 'unknownKey', key: reading.key });
     const text = foldText(lexeme.text);
-    return text === '' ? null : { kind: 'text', text, start, end };
+    return text === '' ? null : { kind: 'text', text, exact: lexeme.kind === 'phrase', start, end };
   }
 
   return { terms: sequence(), hints };

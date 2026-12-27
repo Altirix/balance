@@ -7,3 +7,4 @@ export * from './outlier';
 export * from './repeats';
 export * from './tax';
 export * from './names';
+export * from './find';
