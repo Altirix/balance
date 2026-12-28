@@ -2524,7 +2524,7 @@ function actionsOutOfReach(): string[] {
     (button.closest('.desk-panel') ?? root).scrollHeight > root.clientHeight + 1;
   if (document.activeElement?.matches('input, select, textarea') === true) return [];
   const main =
-    '.button--block:not(.button--secondary), .button[type="submit"], .pill-actions__main';
+    ':is(.button--block, .button[type="submit"]):not(.button--secondary), .pill-actions__main';
   return [...document.querySelectorAll(`main :is(${main})`)]
     .filter((button) => button.getBoundingClientRect().height > 0 && scrolls(button))
     .filter((button) => button.closest('[role="dialog"], [role="alertdialog"]') === null)
@@ -2537,6 +2537,16 @@ function actionsOutOfReach(): string[] {
 }
 
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
+  // Its elements first: until they show, the page may still be loading and not laid out.
+  const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
+  for (const element of required) {
+    await expect
+      .soft(
+        locate(page, element).first(),
+        `${screen.id} (board ${screen.boards.light}): ${describeElement(element)}`,
+      )
+      .toBeVisible({ timeout: 5_000 });
+  }
   // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
   const width = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -2555,15 +2565,6 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // The person found a Save button that had to be scrolled to while others float.
   const outOfReach = await page.evaluate(actionsOutOfReach);
   expect.soft(outOfReach, `${screen.id}: main action not in the floating footer`).toEqual([]);
-  const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
-  for (const element of required) {
-    await expect
-      .soft(
-        locate(page, element).first(),
-        `${screen.id} (board ${screen.boards.light}): ${describeElement(element)}`,
-      )
-      .toBeVisible({ timeout: 5_000 });
-  }
   for (const element of (screen.elements ?? []).filter((e) => e.drift !== undefined)) {
     test.info().annotations.push({
       type: 'design drift',
