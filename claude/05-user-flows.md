@@ -335,7 +335,7 @@ The scan screen is at `/group/scan`, a sheet path with no tab bar. After a readi
 
 | Scanned receipt part | What the member can do |
 |---|---|
-| Header | "Scanned receipt" and the item count. "Clear all" asks first ("Clear the scanned receipt?") and then throws the reading away. |
+| Header | "Scanned receipt" and the item count. The red trash, "Clear all", asks first ("Clear the scanned receipt?") and then throws the reading away. |
 | Receipt card | How it was read: "read with on-device OCR", "read with the LLM", or "typed in". "See the photo" opens the viewer (g1b); a tap on a line there finds it. With photos in memory, "Photos" with small pictures opens the Photos sheet: add, retake, or remove a photo reads the receipt again, and the member's edits are kept. "Compare with the LLM" or "Compare with on-device OCR" reads it again with the other reader (g1a). The keep switches (see Keep the pictures). Typed by hand with nothing to show, the card is hidden. |
 | Choosing items for | One chip for each member, as in Assign items (g2). It is the same screen: a tap on an item gives it to everyone chosen or takes it back. On a wide window each row also has a toggle for every member of a small group. |
 | Items card | One row for each item: a tick, name, who had it, price, and a flag when it needs a look. "Add item". "Edit" opens the Item sheet: name, total, quantity, and the places of the item on the receipt. A combined item can be swiped through its places, split off with "Not a …", split with "Split all", or joined with "Combine with…". |

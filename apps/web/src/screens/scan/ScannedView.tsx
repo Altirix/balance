@@ -7,6 +7,7 @@ import {
   withScannedItems,
 } from '../../features/expenses/form';
 import { formatAmount } from '../../components/money';
+import { HeaderDelete } from '../../components/HeaderButton';
 import { PageHeader } from '../../components/PageHeader';
 import { type ItemsOpen, newItemLine } from '../../features/expenses/split';
 import { livePresets } from '../../features/presets';
@@ -117,7 +118,7 @@ function ScannedItems({
               />
             ),
           }}
-          header={<ScannedHeader count={items.lines.length} />}
+          header={<ScannedHeader count={items.lines.length} onClear={() => setClearing(true)} />}
           more={() => (
             <ScanParts
               form={form}
@@ -125,7 +126,6 @@ function ScannedItems({
               pictures={kept}
               checks={flags.checks}
               byPick={compare.byPick}
-              onClear={() => setClearing(true)}
             >
               <ScanReceiptCard
                 form={form}
@@ -165,13 +165,19 @@ function ScannedItems({
   );
 }
 
-function ScannedHeader({ count }: { count: number }) {
+/** The item count, and "Clear all": it throws the whole reading away, as Delete on a payment. */
+function ScannedHeader({ count, onClear }: { count: number; onClear: () => void }) {
   return (
     <PageHeader
       title={t.scan.scanned.title}
       titleRef={focusTitle}
       onBack={useScanScreen().back}
-      action={<ItemsCount count={count} />}
+      action={
+        <>
+          <ItemsCount count={count} />
+          <HeaderDelete label={t.scan.scanned.clearAll} onClick={onClear} />
+        </>
+      }
     />
   );
 }
@@ -189,14 +195,13 @@ function useFirstOpen(form: ScanHandOff): ItemsOpen {
   return first;
 }
 
-/** Under the charges: the Receipt card, Clear all, and what the reader could not be sure of. */
+/** Under the charges: the Receipt card, and what the reader could not be sure of. */
 function ScanParts(props: {
   form: ScanHandOff;
   review: ReviewState;
   pictures: ReviewPictures | null;
   checks: ScanFlags['checks'];
   byPick: 'device' | 'server' | null;
-  onClear: () => void;
   children: ReactNode;
 }) {
   const { form, review, pictures } = props;
@@ -208,13 +213,6 @@ function ScanParts(props: {
   return (
     <>
       {props.children}
-      <button
-        type="button"
-        className="button button--secondary button--delete button--lone"
-        onClick={props.onClear}
-      >
-        {t.scan.scanned.clearAll}
-      </button>
       {useIsDemoGroup() ? (
         <DemoRefusal reason={t.demo.refused.pictures} />
       ) : (
