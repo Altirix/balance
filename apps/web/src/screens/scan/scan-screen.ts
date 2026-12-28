@@ -7,10 +7,11 @@ import type { StitchPieces } from '../../features/scan/stitch/draft';
 import { previewPhoto, type PreparedPhoto } from '../../features/scan/stitch/read-page';
 import {
   viewerProcessed,
+  type ViewerLine,
   type ViewerPhoto,
   type ViewerProcessed,
 } from '../../features/receipt-pictures/viewer';
-import { readingsOf } from '../../features/scan/results';
+import { photosInMemory, readingsOf } from '../../features/scan/results';
 import { SCAN_MAX_PHOTOS } from '../../features/scan/constants';
 import { sentImages, type ScanLimits } from '../../features/scan/run';
 import type { ReviewState } from '../../features/scan/review';
@@ -30,6 +31,10 @@ export interface ScanScreen {
   /** The Photos sheet stays open while a change reads the receipt, and is there on return. */
   photosOpen: boolean;
   setPhotosOpen: (open: boolean) => void;
+  /** The item the Scanned receipt opens on when the form goes back to it, or null. */
+  firstItem: string | null;
+  /** From the form back to the Scanned receipt, at an item or at the list. */
+  toItems: (itemId: string | null) => void;
 }
 
 export const ScanScreenContext = createContext<ScanScreen | null>(null);
@@ -116,6 +121,16 @@ export function viewerPhotos(
   });
 }
 
+/** The receipt beside the list on a wide window; none for photos the server read. */
+export function paneOf(
+  pictures: ReviewPictures | null,
+  lines: readonly ViewerLine[],
+  onLine: (id: string) => void,
+) {
+  const viewer = pictures?.viewer ?? null;
+  return viewer === null || viewer.kind === 'server' ? null : { ...viewer, lines, onLine };
+}
+
 /** Null for a review typed by hand or with no photo in memory. */
 export function reviewPicturesOf(input: {
   review: ReviewState | null;
@@ -147,10 +162,20 @@ export function reviewPicturesOf(input: {
   };
 }
 
-/** "Compare with ...": a scanned receipt that the other reader can read too. */
-export function compareOffered(review: ReviewState, serverAvailable: boolean): boolean {
-  if (!review.scanned) return false;
-  return review.source === 'server' || (review.source === 'device' && serverAvailable);
+/**
+ * "Compare with ...": a scanned receipt that the other reader can read too, at once (`start`) or,
+ * with its photos no longer in memory, once they are chosen again (`byPick`).
+ */
+export function compareWays(flow: ScanFlowState, review: ReviewState) {
+  const { session, snapshot, reader } = flow;
+  const toward = review.source === 'device' ? ('server' as const) : ('device' as const);
+  const offered =
+    review.scanned &&
+    (review.source === 'server' || (review.source === 'device' && reader.limits !== null));
+  if (!offered) return { start: undefined, byPick: null };
+  return photosInMemory(snapshot.list.photos, snapshot.photo).length > 0
+    ? { start: { toward, onStart: session.startCompare }, byPick: null }
+    : { start: undefined, byPick: toward };
 }
 
 /** The Photos sheet: photos of a path that reads several, and not parts of a PDF. */

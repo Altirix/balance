@@ -57,11 +57,13 @@ import {
   newSplitDraft,
   type SplitDraft,
   type SplitEvaluation,
+  tidiedFor,
 } from './split';
 import {
   addExpense,
   memberName,
   type MemberOption,
+  membersForSplit,
   selectableMembers,
   updateExpense,
 } from './data';
@@ -814,16 +816,38 @@ export function changeFormCurrency(
   };
 }
 
-/** A new item split; `receipt`, the items' total, becomes the amount as Done does. */
-export function withItems(
+/**
+ * Everyone who can have an item of the draft: who is in the split on its date, and anyone on a line
+ * of the receipt, also those who left since.
+ */
+export function itemMembers(state: ProjectionState, draft: ExpenseDraft): MemberOption[] {
+  const { included, items } = draft.split;
+  return membersForSplit(state, draft.date, [
+    ...included,
+    ...items.lines.flatMap((l) => l.assignees),
+  ]);
+}
+
+/**
+ * Items changed on Scanned receipt. Giving one to someone splits the expense by its items, whatever
+ * split was picked on the form; a name or a price put right leaves that split alone.
+ */
+export function withScannedItems(draft: ExpenseDraft, items: ItemsDraft): ExpenseDraft {
+  const had = new Map(draft.split.items.lines.map((l) => [l.id, l.assignees.join()]));
+  const given = items.lines.some((l) => l.assignees.join() !== (had.get(l.id) ?? ''));
+  if (given) return changeDraftSplit(draft, { ...draft.split, method: 'item', items });
+  return { ...draft, split: { ...draft.split, items } };
+}
+
+/** Leaving the items: charges left empty go, and what the items add up to is the amount. */
+export function withItemsDone(
   draft: ExpenseDraft,
-  split: SplitDraft,
   receipt: number | null,
-  rules: DraftRules,
+  currency: string,
 ): ExpenseDraft {
-  const next = changeDraftSplit(draft, split);
-  if (receipt === null || receipt <= 0) return next;
-  return patchDraft(next, { amount: amountToInputText(receipt, rules.currency) }, rules);
+  const items = tidiedFor(draft.split.items, currency, null);
+  const amount = receipt === null ? draft.amount : amountToInputText(receipt, currency);
+  return { ...draft, amount, split: { ...draft.split, items } };
 }
 
 /** Done on Assign items: back to the form, the items' total as the amount when it follows them. */
@@ -832,10 +856,11 @@ export function itemsDone(
   receipt: number | null,
   rules: DraftRules,
 ): ExpenseForm {
+  const settled = withItemsDone(form.draft, null, form.currency);
   const draft =
     receipt !== null && receipt > 0
-      ? patchDraft(form.draft, { amount: amountToInputText(receipt, form.currency) }, rules)
-      : form.draft;
+      ? patchDraft(settled, { amount: amountToInputText(receipt, form.currency) }, rules)
+      : settled;
   return { ...form, view: { kind: 'form' }, draft };
 }
 

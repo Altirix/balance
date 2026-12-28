@@ -44,9 +44,9 @@ export const receipt = {
     unassignedAmount: (count: number, amount: string) =>
       `${itemsPhrase(count)} with no one yet, ${amount}`,
     splitRest: 'Split the rest among everyone',
-    splitRestChoose: 'Split the rest among some members',
-    splitRestGroup: 'Split the rest among',
-    splitRestMemberNeeded: 'Choose at least one member.',
+    restMine: 'Give me the rest',
+    restFor: (name: string) => `Give ${name} the rest`,
+    restSeveral: (n: number) => `Split the rest among the ${n} chosen`,
     splitDone: (items: number, members: number) =>
       `${itemsPhrase(items)} split among ${members === 1 ? '1 member' : `${members} members`}.`,
     clearMine: 'Clear my items',

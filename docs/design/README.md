@@ -483,8 +483,8 @@ Route `/group/scan` · Scanned receipt on a desktop window: the list in a wider 
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>6.8%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>7.6%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDesk.png" width="320" alt="Board ScanItemsDesk"></td><td><img src="app/light/desktop/scan-desk.webp" width="320" alt="App, scan-desk, light"></td><td>6.8%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskDark.png" width="320" alt="Board ScanItemsDeskDark"></td><td><img src="app/dark/desktop/scan-desk.webp" width="320" alt="App, scan-desk, dark"></td><td>7.6%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
 </table>
 
 ### scan-desk-item
@@ -493,8 +493,8 @@ Route `/group/scan` · An item open on a desktop window: a column beside the lis
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>6.7%<br>accepted 10%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>7.6%<br>accepted 11%:<br><em>Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskItem.png" width="320" alt="Board ScanItemsDeskItem"></td><td><img src="app/light/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, light"></td><td>6.7%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskItemDark.png" width="320" alt="Board ScanItemsDeskItemDark"></td><td><img src="app/dark/desktop/scan-desk-item.webp" width="320" alt="App, scan-desk-item, dark"></td><td>7.6%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
 </table>
 
 ### scan-form
@@ -519,7 +519,7 @@ Route `/group/scan` · The form step after a reload: its edits are kept
 
 ### scan-assign
 
-Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben
+Route `/group/scan` · Scanned receipt with its items given out: Latte to you, Croissant ×3 to you and Ben
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
@@ -527,24 +527,24 @@ Route `/group/scan` · Assign items from the scan form: Latte to you, Croissant 
 <tr><th>Dark</th><td><img src="boards/dark/mobile/ScanItemsAssignDark.png" width="320" alt="Board ScanItemsAssignDark"></td><td><img src="app/dark/mobile/scan-assign.webp" width="320" alt="App, scan-assign, dark"></td><td>2.2%</td></tr>
 </table>
 
+### scan-desk-assign
+
+Route `/group/scan` · The items given out on a desktop window: Latte to you, Croissant ×3 to you and Ben, a toggle per member on each row
+
+<table>
+<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
+<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>2.5%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>2.7%<br>accepted 8%:<br><em>Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that.</em></td></tr>
+</table>
+
 ### scan-desk-form
 
-Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos
+Route `/group/scan` · Use these items on a desktop window: New expense in the list's column with who had what in its Items tab, the receipt on the left, the kept picture first under Photos
 
 <table>
 <tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
 <tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskForm.png" width="320" alt="Board ScanItemsDeskForm"></td><td><img src="app/light/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, light"></td><td>2%</td></tr>
 <tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskFormDark.png" width="320" alt="Board ScanItemsDeskFormDark"></td><td><img src="app/dark/desktop/scan-desk-form.webp" width="320" alt="App, scan-desk-form, dark"></td><td>2.4%</td></tr>
-</table>
-
-### scan-desk-assign
-
-Route `/group/scan` · New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right
-
-<table>
-<tr><th></th><th>Board</th><th>App</th><th>Drift</th></tr>
-<tr><th>Light</th><td><img src="boards/light/desktop/ScanItemsDeskAssign.png" width="320" alt="Board ScanItemsDeskAssign"></td><td><img src="app/light/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, light"></td><td>2.5%</td></tr>
-<tr><th>Dark</th><td><img src="boards/dark/desktop/ScanItemsDeskAssignDark.png" width="320" alt="Board ScanItemsDeskAssignDark"></td><td><img src="app/dark/desktop/scan-desk-assign.webp" width="320" alt="App, scan-desk-assign, dark"></td><td>2.7%</td></tr>
 </table>
 
 ### scan-who

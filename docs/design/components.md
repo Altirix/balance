@@ -69,7 +69,7 @@ Canvas board: **PartCard** (page "Shared parts"). Classes: `.card-section`, `.se
 
 ### `Card`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 37 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/item-names, screens/members, screens/presets (2), screens/recurring (2), screens/scan (3), screens/security, screens/settings, screens/summary.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 36 files: components (4), screens/account (3), screens/balances (3), screens/categories, screens/create-group, screens/expenses (7), screens/import (6), screens/item-names, screens/members, screens/presets (2), screens/recurring (2), screens/scan (2), screens/security, screens/settings, screens/summary.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -173,7 +173,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `PrintedName`
 
-[components/PrintedName.tsx](../../apps/web/src/components/PrintedName.tsx). 3 files: screens/expenses, screens/receipt-assign, screens/scan.
+[components/PrintedName.tsx](../../apps/web/src/components/PrintedName.tsx). 2 files: screens/expenses, screens/receipt-assign.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -278,7 +278,7 @@ Canvas board: **PartRows** (page "Shared parts"). Classes: `.split-line`, `.open
 
 ### `AddRow`
 
-[components/Card.tsx](../../apps/web/src/components/Card.tsx). 19 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/item-names (2), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan (2), screens/who-are-you.
+[components/Card.tsx](../../apps/web/src/components/Card.tsx). 18 files: screens/account, screens/categories, screens/create-group, screens/expenses (4), screens/item-names (2), screens/members (3), screens/presets (2), screens/recurring (2), screens/scan, screens/who-are-you.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -453,7 +453,7 @@ Canvas board: **PartTabs** (page "Shared parts"). Classes: `.split-card__methods
 
 <a id="part-buttons"></a>
 
-Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line). `button--delete` keeps a secondary pill's words red (Delete, Remove); `button--lone` centres a lone action under a card (Delete item, Clear all). A button never looks like a card.
+Pills. Primary is the accent fill, secondary a grey fill with no frame, danger the error fill, ghost words only. Block buttons fill the width (form footers). Icon buttons are 44px round, framed in headers. Disabled is the same look at 45% opacity. A screen's main actions sit in MainActions (Add expense, Scan receipt: 52 high, the first filling the phone's row). `button--icon` is a bare icon on a row, a 44px target with no pill of its own (the shares ⚖ of an Assign items line). `button--delete` keeps a secondary pill's words red (Delete, Remove); `button--lone` centres a lone action under a card (Delete item, Delete charge). A button never looks like a card.
 
 Canvas board: **PartButtons** (page "Shared parts"). Classes: `.button`, `.icon-button`, `.header-add`, `.main-actions`.
 
@@ -988,7 +988,7 @@ Canvas board: **PartEmpty** (page "Shared parts"). Classes: `.empty-state`, `.st
 
 <a id="part-header"></a>
 
-The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). The group name, with switch arrows after it, links to Your groups (GroupName). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place ("‹ Members", board JoinFromSettings). The group home's head is GreetingHero (meta line, "Hi, <name>", the amount), and a framed icon button at the end of the pill is HeaderButton.
+The screen's bar in the floating header pill: a framed back button, the title in Maple Mono, at most one action at the end (a framed + to add). On the five group tabs the back button goes to the previous screen (TabBack). The group name, with switch arrows after it, links to Your groups (GroupName). Where the way back is a place in words, a text link `screen-bar__text-back` takes the back button's place ("‹ Members", board JoinFromSettings). The group home's head is GreetingHero (meta line, "Hi, <name>", the amount), and a framed icon button at the end of the pill is HeaderButton. HeaderDelete is the red trash there that removes what the whole screen shows and asks first (Delete on a payment, Clear all on Scanned receipt).
 
 Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.page-header`, `.app-header`, `.header-tabs`, `.greeting-hero`.
 
@@ -1048,6 +1048,16 @@ Canvas board: **PartHeader** (page "Shared parts"). Classes: `.screen-bar`, `.pa
 | `label` | `string` |  |
 | `Icon` | `ComponentType<{ className?: string }>` |  |
 | `onClick` | `() => void` |  |
+
+### `HeaderDelete`
+
+[components/HeaderButton.tsx](../../apps/web/src/components/HeaderButton.tsx). 3 files: screens/balances, screens/expenses, screens/scan.
+
+| Prop | Type | |
+| --- | --- | --- |
+| `label` | `string` |  |
+| `onClick` | `() => void` |  |
+| `ref?` | `Ref<HTMLButtonElement>` |  |
 
 ### `GreetingHero`
 
@@ -1283,7 +1293,7 @@ Canvas board: **PartSheetActions** (page "Shared parts"). Classes: `.button-row`
 
 ### `SheetActions`
 
-[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 7 files: screens/attachments, screens/expenses, screens/import, screens/members, screens/presets, screens/receipt-assign, screens/scan.
+[components/SheetActions.tsx](../../apps/web/src/components/SheetActions.tsx). 6 files: screens/attachments, screens/expenses, screens/import, screens/members, screens/presets, screens/scan.
 
 | Prop | Type | |
 | --- | --- | --- |
@@ -1444,7 +1454,7 @@ Canvas board: **ScanItemsDesk** (page "Shared parts"). Classes: `.read-line`.
 
 <a id="part-panel"></a>
 
-A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the split-the-rest picker, the compare view's readings, totals panel and totals choice. look="tight" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.
+A framed surface box of content that is not rows, its heading inside: Assign items' totals and charges, the compare view's readings, totals panel and totals choice. look="tight" gives even padding; plain drops the fill; as = div | section | fieldset. A list of rows is a Card.
 
 Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
@@ -1458,7 +1468,7 @@ Canvas board: **ScanItemsAssign** (page "Shared parts"). Classes: `.panel`.
 
 ### `Panel`
 
-[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 6 files: components, screens/members, screens/receipt-assign (2), screens/scan (2).
+[components/Panel.tsx](../../apps/web/src/components/Panel.tsx). 5 files: components, screens/members, screens/receipt-assign, screens/scan (2).
 
 ## Whole-row link
 

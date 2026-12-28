@@ -23,7 +23,8 @@ const NO_SEARCH: ItemSearchState = { typed: '', at: 0, foundId: null };
 
 /**
  * What a wide window adds to the scan's lists (boards ScanItemsDesk, ScanItemsDeskItem). On a
- * phone (or with `on` false) `desk` and `places` are undefined. `search` is what the search over the items starts with.
+ * phone (or with `on` false) `desk` and `places` are undefined. `search` is what the search over the
+ * items starts with.
  */
 export function useDesk(openId: string | null, on = true, search = NO_SEARCH) {
   const wide = useWide() && on;
@@ -49,27 +50,18 @@ export function useDesk(openId: string | null, on = true, search = NO_SEARCH) {
   };
 }
 
-/** `head` sits over the list, so the item and the receipt line up with its first card. */
+/** On a wide window: the receipt, the list and the open item, side by side. */
 export function DeskFrame(props: {
   desk: ReturnType<typeof useDesk>;
   openId: string | null;
   pane: Pick<PaneProps, 'photos' | 'placements' | 'lines' | 'onLine' | 'onOpen'> | null;
-  head?: ReactNode;
   side?: ReactNode;
   children: ReactNode;
 }) {
   const { desk, openId, pane } = props;
-  if (!desk.wide) {
-    return (
-      <>
-        {props.head}
-        {props.children}
-      </>
-    );
-  }
+  if (!desk.wide) return props.children;
   return (
     <div className="scan-desk">
-      <div className="scan-desk__head">{props.head}</div>
       <div className="scan-desk__list">{props.children}</div>
       <div className="scan-desk__side">
         {props.side}

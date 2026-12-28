@@ -2548,21 +2548,38 @@
     {
       "id": "scan-assign",
       "route": "/group/scan",
-      "state": "Assign items from the scan form: Latte to you, Croissant ×3 to you and Ben",
+      "state": "Scanned receipt with its items given out: Latte to you, Croissant ×3 to you and Ben",
       "boards": {
         "light": "ScanItemsAssign",
         "dark": "ScanItemsAssignDark"
       },
       "elements": [
-        { "role": "heading", "level": 1, "name": "Assign items" },
-        { "role": "button", "name": "/^Croissant, .*Ana, Ben/" },
-        { "role": "button", "name": "Done" }
+        { "role": "heading", "level": 1, "name": "Scanned receipt" },
+        { "role": "button", "name": "/^Croissant, .*Ana and Ben/" },
+        { "role": "button", "name": "Use these items" }
+      ]
+    },
+    {
+      "id": "scan-desk-assign",
+      "route": "/group/scan",
+      "state": "The items given out on a desktop window: Latte to you, Croissant ×3 to you and Ben, a toggle per member on each row",
+      "wide": true,
+      "boards": {
+        "light": "ScanItemsDeskAssign",
+        "dark": "ScanItemsDeskAssignDark"
+      },
+      "elements": [
+        { "role": "heading", "level": 1, "name": "Scanned receipt" },
+        { "role": "group", "name": "Choosing items for" },
+        { "role": "button", "name": "/^Croissant, .*Ana and Ben/" },
+        { "role": "button", "name": "Use these items" },
+        { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
     {
       "id": "scan-desk-form",
       "route": "/group/scan",
-      "state": "Use these items on a desktop window: New expense in the list's column with the items given out in its Items tab, the receipt on the left, the kept picture first under Photos",
+      "state": "Use these items on a desktop window: New expense in the list's column with who had what in its Items tab, the receipt on the left, the kept picture first under Photos",
       "wide": true,
       "boards": {
         "light": "ScanItemsDeskForm",
@@ -2570,27 +2587,10 @@
       },
       "elements": [
         { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "group", "name": "Choosing items for" },
+        { "role": "list", "name": "Who had what" },
+        { "role": "button", "name": "Open items" },
         { "role": "button", "name": "The scanned receipt, kept when you save" },
         { "role": "button", "name": "Save expense" }
-      ]
-    },
-    {
-      "id": "scan-desk-assign",
-      "route": "/group/scan",
-      "state": "New expense of a scan on a desktop window: the items given out in its Items tab, the receipt on the left, the open item on the right",
-      "wide": true,
-      "boards": {
-        "light": "ScanItemsDeskAssign",
-        "dark": "ScanItemsDeskAssignDark"
-      },
-      "elements": [
-        { "role": "heading", "level": 1, "name": "New expense" },
-        { "role": "group", "name": "Choosing items for" },
-        { "role": "region", "name": "Item" },
-        { "role": "region", "name": "Who had it" },
-        { "role": "button", "name": "Save expense" },
-        { "role": "group", "name": "All processed pictures joined in receipt order" }
       ]
     },
     {

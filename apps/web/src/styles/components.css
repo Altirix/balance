@@ -263,7 +263,7 @@ a.app-brand:hover .app-brand__switch {
   color: var(--color-error);
 }
 
-/* A lone action under a card (Delete item, Clear all): a pill in the middle, never a card. */
+/* A lone action under a card (Delete item, Delete charge): a pill in the middle, never a card. */
 .button.button--lone {
   align-self: center;
   justify-self: center;
@@ -1356,7 +1356,7 @@ details[open] > summary::after {
   height: 18px;
 }
 
-/* Delete on Edit expense: a framed round button with a red trash (board EditExpense). */
+/* HeaderDelete: a framed round button with a red trash (board EditExpense). */
 .icon-button.header-delete {
   background: var(--color-chip-error-bg);
   color: var(--color-error);

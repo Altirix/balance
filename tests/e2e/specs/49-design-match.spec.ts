@@ -294,25 +294,25 @@ async function scannedForm(page: Page): Promise<void> {
 }
 
 /**
- * Assign items from the boards' scan form (ScanItemsAssign): Latte to you, Croissant ×3 to you
+ * The boards' Scanned receipt with its items given out (ScanItemsAssign): Latte to you, Croissant ×3 to you
  * and Ben. The draft is kept between states, so a row is tapped only when it lacks the person.
  */
 async function scannedAssign(page: Page): Promise<void> {
   await reopenScan(page);
-  const use = page.getByRole('button', { name: 'Use these items' });
-  if (await use.isVisible()) await use.click();
-  await page.getByRole('button', { name: 'Open items' }).click();
-  const give = async (who: string, name: string, item: string) => {
-    await page.getByRole('button', { name: who, exact: true }).click();
+  const open = page.getByRole('button', { name: 'Open items' });
+  if (await open.isVisible()) await open.click();
+  await page.getByRole('heading', { level: 1, name: 'Scanned receipt' }).waitFor();
+  const give = async (name: string, item: string) => {
+    await chooseItemsFor(page, name);
     const row = page.getByRole('button', { name: new RegExp(`^${item}, `) });
     if (!(await row.getAttribute('aria-label'))?.includes(name)) await row.click();
   };
-  await give('Ben', 'Ben', 'Croissant');
-  await give('You', 'Ana', 'Latte');
-  await give('You', 'Ana', 'Croissant');
+  await give('Ben', 'Croissant');
+  await give('Ana', 'Latte');
+  await give('Ana', 'Croissant');
 }
 
-/** An item's sheet from the boards' Assign items, scrolled to its Who had it card. */
+/** An item's sheet from the boards' Scanned receipt, scrolled to its Who had it card. */
 async function openWho(page: Page, item: string): Promise<Locator> {
   await scannedAssign(page);
   await page.getByRole('button', { name: `Change ${item}` }).click();
@@ -1815,7 +1815,7 @@ const NAMES_SCAN: Record<string, Reach> = {
     await scanPhotos(page, 'names');
   },
   'scan-names-item': async (page) => {
-    await page.getByRole('button', { name: /^Chicken breast fillet/ }).click();
+    await page.getByRole('button', { name: /^Change Chicken breast fillet/ }).click();
     await page.getByRole('dialog', { name: 'Item' }).waitFor();
     await picturesReady(page);
   },
@@ -1855,25 +1855,31 @@ const DESK_SCAN: Record<string, Reach> = {
   },
   'scan-desk-item': async (page) => {
     await page
-      .getByRole('button', { name: /^Croissant/ })
+      .getByRole('button', { name: /^Change Croissant/ })
       .first()
       .click();
     // On a wide window the item opens in the column beside the list, not in a sheet.
     await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);
   },
+  'scan-desk-assign': async (page) => {
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    // Every member's toggle is on the row: Latte to you, the Croissants to you and Ben.
+    for (const [item, name] of [
+      ['Latte', 'Ana'],
+      ['Croissant', 'Ana'],
+      ['Croissant', 'Ben'],
+    ]) {
+      const who = page.getByRole('group', { name: `Who had ${item}` });
+      await who.getByRole('button', { name, exact: true }).click();
+    }
+    await picturesReady(page);
+  },
   'scan-desk-form': async (page) => {
-    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Use these items' }).click();
     // New expense keeps the receipt on the left, and the picture it keeps first under Photos.
     await page.getByRole('heading', { level: 1, name: 'New expense' }).waitFor();
     await page.locator('.receipt-pane').waitFor();
-    await picturesReady(page);
-  },
-  'scan-desk-assign': async (page) => {
-    // A wide window gives out the items in the form: no Assign items screen.
-    await page.getByRole('button', { name: 'Change Croissant' }).click();
-    await page.getByRole('region', { name: 'Item', exact: true }).waitFor();
     await picturesReady(page);
   },
 };
@@ -2044,7 +2050,7 @@ const OPEN_RECEIPT: Record<string, Reach> = {
     await openSplitOf(page);
     await chooseItemsFor(page, FIXTURE.group.you);
     for (const { name } of r.lines) await receiptLine(page, name).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these items' }).click();
     await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
     await openTab(page, 'Expenses');
     await expenseRow(page, r.title).click();
@@ -2518,7 +2524,7 @@ function actionsOutOfReach(): string[] {
     (button.closest('.desk-panel') ?? root).scrollHeight > root.clientHeight + 1;
   if (document.activeElement?.matches('input, select, textarea') === true) return [];
   const main =
-    '.button--block:not(.button--secondary), .button[type="submit"], .pill-actions__main';
+    ':is(.button--block, .button[type="submit"]):not(.button--secondary), .pill-actions__main';
   return [...document.querySelectorAll(`main :is(${main})`)]
     .filter((button) => button.getBoundingClientRect().height > 0 && scrolls(button))
     .filter((button) => button.closest('[role="dialog"], [role="alertdialog"]') === null)
@@ -2531,6 +2537,16 @@ function actionsOutOfReach(): string[] {
 }
 
 async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
+  // Its elements first: until they show, the page may still be loading and not laid out.
+  const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
+  for (const element of required) {
+    await expect
+      .soft(
+        locate(page, element).first(),
+        `${screen.id} (board ${screen.boards.light}): ${describeElement(element)}`,
+      )
+      .toBeVisible({ timeout: 5_000 });
+  }
   // Nothing may push the page wider than the phone: a card's min-content once did (PR 81).
   const width = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -2549,15 +2565,6 @@ async function checkScreen(page: Page, screen: DesignScreen): Promise<void> {
   // The person found a Save button that had to be scrolled to while others float.
   const outOfReach = await page.evaluate(actionsOutOfReach);
   expect.soft(outOfReach, `${screen.id}: main action not in the floating footer`).toEqual([]);
-  const required = (screen.elements ?? []).filter((e) => e.drift === undefined);
-  for (const element of required) {
-    await expect
-      .soft(
-        locate(page, element).first(),
-        `${screen.id} (board ${screen.boards.light}): ${describeElement(element)}`,
-      )
-      .toBeVisible({ timeout: 5_000 });
-  }
   for (const element of (screen.elements ?? []).filter((e) => e.drift !== undefined)) {
     test.info().annotations.push({
       type: 'design drift',
@@ -2779,7 +2786,6 @@ for (let part = 1; part <= PARTS; part++)
         )
       ).url;
     };
-    const asAna = (device: Device) => joinAs(device, link, FIXTURE.group.you);
     let removePin: (() => Promise<void>) | undefined;
     const pinned = async () => {
       removePin = await setPin(page);
@@ -2818,8 +2824,14 @@ for (let part = 1; part <= PARTS; part++)
         (device: Device) => serverScans(device).then(() => group(device, FIXTURE.group)),
         false,
       ],
-      ['H', PHOTO_SCAN, (device: Device) => serverScans(device).then(() => asAna(device)), true],
-      ['I', DESK_SCAN, asAna, true],
+      // The Scanned receipt shows every member: these phones keep the boards' three.
+      [
+        'H',
+        PHOTO_SCAN,
+        (device: Device) => serverScans(device).then(() => group(device, FIXTURE.group)),
+        false,
+      ],
+      ['I', DESK_SCAN, (device: Device) => group(device, FIXTURE.group), false],
       // Last: the group keeps its PIN until the flows are done, and a PIN stops a new phone joining.
       ['G', PIN_PHONE, pinned, true],
     ] as const) {

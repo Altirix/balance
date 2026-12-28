@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { refundStatus, type ExpenseRecord, type ProjectionState } from '@balance/core';
+import { HeaderDelete } from '../../components/HeaderButton';
 import { TrashIcon } from '../../components/icons';
 import { preloaded } from '../../app/lazy';
 import { t } from '../../i18n';
@@ -28,21 +29,21 @@ export function DeleteAction(props: {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button
-        ref={ref}
-        type="button"
-        className={
-          look === 'trash'
-            ? 'icon-button icon-button--framed header-delete'
-            : 'button button--secondary button--delete'
-        }
-        aria-label={t.expenses.detail.delete}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <TrashIcon className="icon" />
-        {look === 'trash' ? null : t.common.delete}
-      </button>
+      {look === 'trash' ? (
+        <HeaderDelete ref={ref} label={t.expenses.detail.delete} onClick={() => setOpen(true)} />
+      ) : (
+        <button
+          ref={ref}
+          type="button"
+          className="button button--secondary button--delete"
+          aria-label={t.expenses.detail.delete}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <TrashIcon className="icon" />
+          {t.common.delete}
+        </button>
+      )}
       {open
         ? createPortal(
             <Suspense fallback={null}>

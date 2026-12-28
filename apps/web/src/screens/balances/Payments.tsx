@@ -7,6 +7,7 @@ import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { DateRow } from '../../components/form/DetailsCard';
 import { MoneyField } from '../../components/form/fields';
 import { amountError } from '../../features/settlements/payment-form';
+import { HeaderDelete } from '../../components/HeaderButton';
 import { TrashIcon } from '../../components/icons';
 import { LoadingScreen } from '../../components/LoadingScreen';
 import { MemberAvatar } from '../../components/MemberAvatar';
@@ -160,16 +161,7 @@ function DeletePayment({ g, payment }: { g: GroupView; payment: PaymentItem }) {
   const { record } = payment;
   return (
     <>
-      <button
-        ref={trash}
-        type="button"
-        className="icon-button icon-button--framed header-delete"
-        aria-label={s.deletePayment}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <TrashIcon className="icon" />
-      </button>
+      <HeaderDelete ref={trash} label={s.deletePayment} onClick={() => setOpen(true)} />
       {open
         ? createPortal(
             <ConfirmSheet

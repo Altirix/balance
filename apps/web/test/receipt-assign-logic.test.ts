@@ -92,23 +92,15 @@ describe('words for a line and the receipt', () => {
     expect(lines.map((l) => l.label)).toEqual(['Pizza', 'Beer', 'Salad', 'Water']);
     expect(lines[1]?.quantity).toBe(3);
 
-    const beer = lines[1];
-    if (beer === undefined) throw new Error('line expected');
-    const text = (assignees: { name: string; weight: number }[]) =>
-      whoText({
-        ...beer,
-        assignees: assignees.map((a) => ({ ...a, memberId: a.name })),
-        totalWeight: assignees.reduce((n, a) => n + a.weight, 0),
-      });
-    expect(text([{ name: 'Ana', weight: 1 }])).toBe('Ana');
+    expect(whoText([{ name: 'Ana', weight: 1 }])).toBe('Ana');
     expect(
-      text([
+      whoText([
         { name: 'Ana', weight: 1 },
         { name: 'Ben', weight: 1 },
       ]),
     ).toBe('Ana and Ben');
     expect(
-      text([
+      whoText([
         { name: 'Ana', weight: 2 },
         { name: 'Ben', weight: 1 },
       ]),
