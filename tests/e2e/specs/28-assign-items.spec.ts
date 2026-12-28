@@ -31,14 +31,14 @@ const OPEN_TEXT = '4 items left. Not in balances yet.';
 /** Every line has someone. */
 const COUNTED_TEXT = 'All assigned';
 
-/** Creates the dinner by hand, then puts every line on Ana in Assign items over the form. */
+/** Creates the dinner by hand, then puts every line on Ana on the Scanned receipt. */
 async function createDinner(page: Page): Promise<void> {
   await enterReceiptByHand(page, 'Dinner', 'Ana', LINES);
   await openSplitOf(page);
   await chooseItemsFor(page, 'Ana');
   for (const { name } of LINES) await receiptLine(page, name).click();
   await addReceiptExtra(page, 'Tip', '2.00');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'Use these items' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('31.00');
   await page.getByRole('button', { name: /^Save (expense|changes)$/ }).click();
   // A new expense saves back to the list.
@@ -98,7 +98,7 @@ test('two phones assign items at the same time, and the receipt goes from open t
   // Each phone shows its own taps at once and the other phone's taps with no reload.
   const lines = {
     Pizza: 'Pizza, £ 12.00, shared by Ana',
-    Beer: 'Beer, £ 9.00, shared by Ana, Ben',
+    Beer: 'Beer, £ 9.00, shared by Ana and Ben',
     Salad: 'Salad, £ 6.00, shared by Ben',
     Water: 'Water, £ 2.00, shared by Ben',
   };

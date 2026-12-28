@@ -13,6 +13,7 @@ import type { ScanFlowState } from './scan-screen';
 import { formatAmount } from '../../components/money';
 import { t } from '../../i18n';
 import { AddRow } from '../../components/Card';
+import '../../styles/total-check.css';
 
 interface TotalSuggestion {
   key: string;

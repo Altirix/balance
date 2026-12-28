@@ -385,15 +385,15 @@ export async function typeItemInSheet(page: Page, line: HandLine): Promise<void>
 }
 
 /**
- * After `enterReceiptByHand`: Assign items over the form, from the Items tab of its split card
- * (board ScanManual).
+ * After `enterReceiptByHand`: back to its Scanned receipt from the Items tab of the split card, to
+ * give out the items. "Use these items" ends it.
  */
 export async function openSplitOf(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Open items' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible();
 }
 
-/** In Assign items: only this person gets the items tapped next. Ana is you on device a. */
+/** Where items are given out: only this person gets the items tapped next. Ana is you on device a. */
 export async function chooseItemsFor(page: Page, name: string): Promise<void> {
   const text = name === 'Ana' ? 'You' : name;
   const chips = page.getByRole('group', { name: 'Choosing items for' });

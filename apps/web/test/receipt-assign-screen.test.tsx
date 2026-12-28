@@ -214,7 +214,7 @@ describe('assign screen: tapping', () => {
     await userEvent.click(group.getByRole('button', { name: 'Ben' }));
     expect(group.getAllByRole('button', { pressed: true })).toHaveLength(2);
     await userEvent.click(line('Pizza'));
-    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, shared by Ana, Ben');
+    expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, shared by Ana and Ben');
     await userEvent.click(line('Pizza'));
     expect(line('Pizza')).toHaveAccessibleName('Pizza, £\u202f12.00, no one yet');
   });
@@ -310,7 +310,7 @@ describe('assign screen: tapping', () => {
     await userEvent.click(within(group).getByRole('button', { name: 'Ben' }));
     await userEvent.click(line('Pizza'));
     expect(
-      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana and Ben' }),
     ).toBeVisible();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     expect(rowsOf((await tapEvents())[0])).toHaveLength(2);
@@ -335,7 +335,7 @@ describe('assign screen: tapping', () => {
     await userEvent.click(within(beer).getByRole('button', { name: en.common.done }));
     expect(
       screen.getByRole('button', {
-        name: 'Beer, £\u202f9.00, shared by Ana 2 of 3, Ben 1 of 3',
+        name: 'Beer, £\u202f9.00, shared by Ana 2 of 3 and Ben 1 of 3',
       }),
     ).toBeVisible();
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
@@ -393,36 +393,33 @@ describe('assign screen: totals and actions', () => {
     await waitFor(async () => expect(await tapEvents()).toHaveLength(1));
     const rows = rowsOf((await tapEvents())[0]);
     expect(rows).toHaveLength(1 + 3 * 4);
-    expect(line('Beer')).toHaveAccessibleName('Beer, £\u202f9.00, shared by Ana, Ben, Chloe, Dan');
+    expect(line('Beer')).toHaveAccessibleName(
+      'Beer, £\u202f9.00, shared by Ana, Ben, Chloe, and Dan',
+    );
   });
 
-  it('"Split the rest among some members" lets you choose who', async () => {
+  it('splits the rest among the chosen people', async () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    await userEvent.click(screen.getByRole('button', { name: s.splitRestChoose }));
-    const picker = screen.getByRole('group', { name: s.splitRestGroup });
-    await userEvent.click(within(picker).getByRole('checkbox', { name: 'Chloe' }));
-    await userEvent.click(within(picker).getByRole('checkbox', { name: 'Dan' }));
-    await userEvent.click(within(picker).getByRole('button', { name: en.common.splitTheRest }));
+    expect(screen.getByRole('button', { name: s.restMine })).toBeEnabled();
+    await chooseFor('Ben');
+    expect(screen.getByRole('button', { name: s.restFor('Ben') })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Chloe' }));
+    await userEvent.click(screen.getByRole('button', { name: s.restSeveral(2) }));
     expect(await screen.findByText(en.receipt.detail.allAssigned)).toBeVisible();
     expect(screen.queryByText(/Not in balances yet/)).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
+      screen.getByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ben and Chloe' }),
     ).toBeVisible();
-    void g;
   });
 
-  it('the choice needs at least one member', async () => {
+  it('gives the rest to no one while no one is chosen', async () => {
     const g = await seedReceipt();
     renderAssign(g.expenseId);
     await screen.findByRole('button', { name: /^Pizza, / });
-    await userEvent.click(screen.getByRole('button', { name: s.splitRestChoose }));
-    const picker = screen.getByRole('group', { name: s.splitRestGroup });
-    for (const box of within(picker).getAllByRole('checkbox')) await userEvent.click(box);
-    expect(within(picker).getByRole('button', { name: en.common.splitTheRest })).toBeDisabled();
-    expect(within(picker).getByText(s.splitRestMemberNeeded)).toBeVisible();
-    void g;
+    await userEvent.click(screen.getByRole('button', { name: en.sheets.items.you }));
+    expect(screen.getByRole('button', { name: s.restMine })).toBeDisabled();
   });
 
   it('"Clear my items" removes the chosen member from every line, and only them', async () => {

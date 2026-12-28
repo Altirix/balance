@@ -15,7 +15,7 @@ export async function expectScanned(page: Page, timeout?: number): Promise<void>
 
 /** The item rows of the Items card. */
 export function scannedRows(page: Page): Locator {
-  return page.locator('button.scanned__row');
+  return page.locator('.items-view__item');
 }
 
 /** Opens the item whose row starts with `name` in its sheet (board ScanItemsSheet). */
@@ -23,6 +23,16 @@ export async function openScannedItem(page: Page, name: string): Promise<Locator
   await scannedRows(page)
     .filter({ hasText: new RegExp(`^${escapeRegExp(name)}`) })
     .first()
+    .getByRole('button', { name: /^Change / })
+    .click();
+  return page.getByRole('dialog', { name: 'Item' });
+}
+
+/** Opens the first item in its sheet. */
+export async function openFirstItem(page: Page): Promise<Locator> {
+  await scannedRows(page)
+    .first()
+    .getByRole('button', { name: /^Change / })
     .click();
   return page.getByRole('dialog', { name: 'Item' });
 }
@@ -33,23 +43,20 @@ export async function useTheseItems(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
 }
 
-/** In the form step: Assign items, every item to the member chosen first (you), then Done. */
+/** Every item to the member chosen first (you). */
 async function assignAllToMe(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Open items' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Assign items' })).toBeVisible();
   const lines = page.locator('button.items-view__line');
   // Tap each row by its tick: the name and price on the row open the item instead.
   for (let i = 0; i < (await lines.count()); i += 1) {
     await lines.nth(i).click({ position: { x: 12, y: 12 } });
   }
-  await page.getByRole('button', { name: 'Done' }).click();
 }
 
-/** From the Scanned receipt: Use these items, a description, everything to you, and Save. */
+/** From the Scanned receipt: everything to you, Use these items, a description, and Save. */
 export async function saveScanned(page: Page, title: string): Promise<void> {
+  await assignAllToMe(page);
   await useTheseItems(page);
   await page.getByLabel('Description').fill(title);
-  await assignAllToMe(page);
   await page.getByRole('button', { name: 'Save expense' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
 }
@@ -65,10 +72,9 @@ export interface ScannedLine {
 export async function scannedLines(page: Page): Promise<ScannedLine[]> {
   return scannedRows(page).evaluateAll((rows) =>
     rows.map((row) => {
-      const nameLine = row.querySelector('.split-line__name');
-      const name = nameLine?.firstChild?.textContent ?? '';
-      const quantity = /×\s*(\d+)\s*$/.exec(nameLine?.textContent ?? '')?.[1] ?? '';
-      const price = row.querySelector('.scanned__price')?.textContent ?? '';
+      const name = row.querySelector('.items-view__name')?.firstChild?.textContent ?? '';
+      const quantity = row.querySelector('.items-view__qty')?.textContent ?? '';
+      const price = row.querySelector('.items-view__price')?.textContent ?? '';
       return { name: name.trim(), quantity: quantity.replace(/[^\d]/g, ''), price: price.trim() };
     }),
   );
@@ -89,13 +95,12 @@ export function receiptCard(page: Page): Locator {
 /** The footer line over "Use these items": "Items £ 6.00 · receipt total £ 6.00". */
 export function scannedFooter(page: Page): Locator {
   // With a gap, the red total card's first line names both totals in place of the summary.
-  return page.locator('.scanned :is(.form-actions__summary, .total-check__head)');
+  return page.locator('.items-view :is(.form-actions__summary, .total-check__head)');
 }
 
 /** Renames the first item in its sheet. */
 export async function renameFirstItem(page: Page, name: string): Promise<void> {
-  await scannedRows(page).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Item' });
+  const sheet = await openFirstItem(page);
   await sheet.getByLabel('Item name').fill(name);
   await sheet.getByRole('button', { name: 'Done' }).click();
 }

@@ -261,7 +261,7 @@ test('a large total on the group card keeps clear of the expense count beside it
   for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(8);
 });
 
-test("a scan's New expense on a wide window gives out the items in place, with no Assign items screen", async ({
+test('a scan on a wide window gives out its items, and New expense opens them again', async ({
   page,
 }) => {
   await page.setViewportSize(WIDE);
@@ -271,24 +271,24 @@ test("a scan's New expense on a wide window gives out the items in place, with n
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
   await item.getByRole('button', { name: 'Save item' }).click();
-  await page.getByRole('button', { name: 'Use these items' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
-
-  // The people and the items are in the form: nothing to open.
-  await expect(page.getByRole('button', { name: 'Open items' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Choosing items for' })).toBeVisible();
   const tea = page.getByRole('button', { name: /^Tea, / });
   // The row's start, by its tick: the member toggles sit on the row too.
   await tea.click({ position: { x: 12, y: 12 } });
   await expect(tea).toHaveAttribute('aria-pressed', 'true');
 
-  // Edit opens the item beside the form, which stays on screen.
+  // New expense only shows who had what.
+  await page.getByRole('button', { name: 'Use these items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Who had what' })).toContainText('Ana');
+  await expect(page.getByRole('group', { name: 'Choosing items for' })).toHaveCount(0);
+
+  // Items is the same screen again, and a price put right there is the new amount.
+  await page.getByRole('button', { name: 'Open items' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Scanned receipt' })).toBeVisible();
   await page.getByRole('button', { name: 'Change Tea' }).click();
   await item.getByRole('textbox', { name: 'Total' }).fill('4.00');
+  await page.getByRole('button', { name: 'Use these items' }).click();
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4.00');
-  await expect(page.getByRole('heading', { level: 1, name: 'New expense' })).toBeVisible();
-  await item.getByRole('button', { name: 'Done' }).click();
-  await expect(item).toHaveCount(0);
 });
 
 test('the people stay on top while the items scroll in a scan on a wide window', async ({
@@ -302,24 +302,23 @@ test('the people stay on top while the items scroll in a scan on a wide window',
   await item.getByLabel('Item name').fill('Tea');
   await item.getByRole('textbox', { name: 'Total' }).fill('3.50');
   await item.getByRole('button', { name: 'Save item' }).click();
-  await page.getByRole('button', { name: 'Use these items' }).click();
   const people = page.getByRole('group', { name: 'Choosing items for' });
   await expect(people).toBeVisible();
 
-  // Behind the footer bar they are under it, not over Save.
-  const save = page.getByRole('button', { name: 'Save expense' });
+  // Behind the footer bar they are under it, not over its button.
+  const use = page.getByRole('button', { name: 'Use these items' });
   const middle = (el: Element) => {
     const box = el.getBoundingClientRect();
     return box.y + box.height / 2;
   };
-  const by = (await people.evaluate(middle)) - (await save.evaluate(middle));
+  const by = (await people.evaluate(middle)) - (await use.evaluate(middle));
   await page.evaluate((top) => window.scrollBy(0, top), by);
-  const saveShows = save.evaluate((el) => {
+  const useShows = use.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return el.contains(at);
   });
-  expect(await saveShows, 'Save is over the people').toBe(true);
+  expect(await useShows, 'Use these items is over the people').toBe(true);
 
   // The end of the items, at the top of the window.
   await page

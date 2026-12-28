@@ -63,7 +63,7 @@ describe('Scanned receipt with tax codes (Costco UK)', () => {
     await openReview(costcoDraft());
     // 45 lines on the receipt; the same item at the same price is one row with its count.
     expect(itemRowNames()).toHaveLength(39);
-    expect(itemRowNames()).toContain('PITD MEDJOOL DATE ×2 8.98');
+    expect(itemRowNames()).toContainEqual(expect.stringMatching(/^PITD MEDJOOL DATE ×2.* 8\.98$/));
     expect(footerText()).toBe(`${sc.footer} £ 454.75 · ${sc.footerTotal} £ 454.75`);
     expect(totalCheckSentence()).toBeNull();
   });

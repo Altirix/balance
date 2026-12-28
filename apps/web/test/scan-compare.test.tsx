@@ -24,6 +24,7 @@ import { gbpDraft } from './scan-support';
 import {
   backToScanned,
   closeItem,
+  flaggedRowNames,
   footerText,
   itemRowNames,
   openItem,
@@ -428,7 +429,8 @@ describe('the flags after a compare (board ScanItemsFlags)', () => {
 
   it('flags the lines the readers read differently, and shows a line only one found', async () => {
     await flagged();
-    expect(itemRowNames()).toEqual(['Tea ×2 5.00', `Cake${sc.flags.differ} 2.00`]);
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    expect(flaggedRowNames(sc.flags.differ)).toEqual(['Cake 2.00']);
     // A line only the server found is not added: it shows dashed, with Add.
     expect(ghostRows()).toEqual([`Scone£ 1.50${sc.add}${sc.flags.onlyServer}`]);
   });
@@ -459,7 +461,8 @@ describe('the flags after a compare (board ScanItemsFlags)', () => {
     await openCompareView();
     await userEvent.click(screen.getByRole('button', { name: en.common.back }));
     await review();
-    expect(itemRowNames()).toEqual(['Tea ×2 5.00', `Cake${sc.flags.differ} 2.00`]);
+    expect(itemRowNames()).toEqual(['Tea ×2 5.00', 'Cake 2.00']);
+    expect(flaggedRowNames(sc.flags.differ)).toEqual(['Cake 2.00']);
     expect(ghostRows()).toHaveLength(1);
   });
 

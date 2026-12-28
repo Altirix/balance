@@ -132,7 +132,7 @@ describe('assign screen with a second phone', () => {
       expect(await engineFor(w, a).syncNow()).toBe('done');
     }
     expect(
-      await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana, Ben' }),
+      await screen.findByRole('button', { name: 'Pizza, £\u202f12.00, shared by Ana and Ben' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Beer, £\u202f9.00, shared by Ana' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Salad, £\u202f6.00, shared by Ben' })).toBeVisible();

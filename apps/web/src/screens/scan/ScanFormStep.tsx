@@ -4,9 +4,9 @@ import type { ScanHandOff } from '../../features/scan/hand-off';
 import type { ReviewState } from '../../features/scan/review';
 import { keepScanPictures, scanKeepSummary } from '../../features/scan/save';
 import { ScanExpenseForm } from '../expenses/ExpenseForm';
-import { type ReviewPictures, useScanScreen } from './scan-screen';
-import { linePeek, scanDesk } from './scanned-lines';
-import { ScanFormDesk } from './ScanFormDesk';
+import { paneOf, type ReviewPictures, useScanScreen } from './scan-screen';
+import { DeskFrame, useDesk } from './ScanDesk';
+import { viewerLinesOf } from './scanned-lines';
 import { ScanKeptTiles } from './ScanKeptTiles';
 
 interface ScanFormStepProps {
@@ -17,7 +17,7 @@ interface ScanFormStepProps {
 
 /** Board ScanItemsForm. The scan keeps the form, so Back and a reload keep its edits. */
 export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
-  const { ctx, flow } = useScanScreen();
+  const { ctx, flow, toItems } = useScanScreen();
   const { session } = flow;
   const location = useLocation();
   const demo = useIsDemoGroup();
@@ -27,7 +27,8 @@ export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
       ? state.parkedKey
       : undefined;
   const kept = keptOf(form, review, demo ? null : pictures);
-  const desk = scanDesk(form, review, pictures);
+  const desk = useDesk(null);
+  const lines = viewerLinesOf(form.draft.split.items.lines, form.lineKeys, review);
   return (
     <ScanExpenseForm
       ctx={ctx}
@@ -36,26 +37,25 @@ export function ScanFormStep({ review, form, pictures }: ScanFormStepProps) {
         currency: form.currency,
         parkedKey: typeof parkedKey === 'string' ? parkedKey : null,
         onChange: (draft, currency) => session.editForm((f) => ({ ...f, draft, currency })),
-        onBack: session.backToReview,
+        onBack: () => toItems(null),
         keep: (payload) =>
           keepScanPictures(payload, form, review, {
             save: demo ? null : (pictures?.save ?? null),
             originals: demo ? [] : (pictures?.originals ?? []),
           }),
         onSaved: session.finish,
-        peekOf: linePeek(form, review, pictures),
-        desk,
         kept:
           kept === undefined || kept.count === 0
             ? undefined
             : {
                 count: kept.count,
-                tiles: <ScanKeptTiles {...kept} onOpen={session.backToReview} />,
+                tiles: <ScanKeptTiles {...kept} onOpen={() => toItems(null)} />,
               },
-        frame: (children, lines, onLine) => (
-          <ScanFormDesk desk={desk} lines={lines} onLine={onLine}>
+        // A tap on a read line opens its item on the Scanned receipt.
+        frame: (children) => (
+          <DeskFrame desk={desk} openId={null} pane={paneOf(pictures, lines, toItems)}>
             {children}
-          </ScanFormDesk>
+          </DeskFrame>
         ),
       }}
     />

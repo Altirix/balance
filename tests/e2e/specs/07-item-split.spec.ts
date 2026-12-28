@@ -44,13 +44,13 @@ test('an item split saves the right shares and the other device sees them', asyn
   const { a, b } = await startFlat(newDevice, watch);
 
   // Items come from a receipt, here typed by hand. A saved receipt opens on the Items tab of the
-  // split card, and Open items shows Assign items over the form.
+  // split card, and Open items goes back to the Scanned receipt, to give them out.
   await enterReceiptByHand(a.page, 'Pizza night', 'Ana', RECEIPT);
   await openSplitOf(a.page);
 
   for (const line of RECEIPT) await assignLine(a.page, line);
   await addReceiptExtra(a.page, 'Tip', '3.30');
-  await a.page.getByRole('button', { name: 'Done', exact: true }).click();
+  await a.page.getByRole('button', { name: 'Use these items' }).click();
   await expect(a.page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true');
 
   const owes = whoHadWhat(a.page);

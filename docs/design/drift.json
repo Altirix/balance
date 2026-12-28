@@ -4,11 +4,11 @@
   "tighten": 3,
   "default": 3,
   "accepted": {
-    "activity-desktop-deleted.light": {
+    "activity-desktop-deleted.dark": {
       "max": 8,
       "why": "Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap."
     },
-    "activity-desktop-deleted.dark": {
+    "activity-desktop-deleted.light": {
       "max": 8,
       "why": "Redrawn from the app in PR 361 (change in the side panel); the full CI run can show more feed rows than a single-screen snap."
     },
@@ -20,21 +20,29 @@
       "max": 22,
       "why": "The page is drawn by pdf.js in the app, so its text edges differ a little from the board's picture of the page."
     },
+    "scan-desk-assign.dark": {
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+    },
+    "scan-desk-assign.light": {
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+    },
     "scan-desk-item.dark": {
-      "max": 11,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk-item.light": {
-      "max": 10,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk.dark": {
-      "max": 11,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-desk.light": {
-      "max": 10,
-      "why": "Redrawn from the app 18 Dec (desktop scan layout). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
+      "max": 8,
+      "why": "Redrawn from the app 27 Dec (one items screen). The receipt pane keeps the board's older strip pictures of the drawn receipt (the reader now cuts the strips at other heights), which is all of the drift; the pane moved by up to 3.2 points between two CI runs, so the limit leaves room for that."
     },
     "scan-receipt.dark": {
       "max": 6,

@@ -35,11 +35,9 @@ interface ItemSheetProps {
   currency: string;
   /** The tax groups of the receipt; the Tax row shows only when there are some. */
   taxGroups: readonly ItemTaxGroup[];
-  /** Where the line was read on the receipt photos (a peek canvas), or null. */
-  peek?: ReactNode;
   /**
-   * The places of the line in place of the peek: a scanned line's, with "Not a X" and
-   * "Split all", or the kept places of a saved line.
+   * Where the line was read on the receipt's pictures: a scanned line's places, with "Not a X"
+   * and "Split all", or the kept places of a saved line.
    */
   places?: ReactNode;
   /** What each reader found on the line, above its details (board ScanItemsReads). */
@@ -213,12 +211,7 @@ function ItemBody(props: ItemSheetProps) {
 
   return (
     <>
-      {props.places ??
-        (props.peek == null ? null : (
-          <figure className="item-sheet__peek" aria-label={s.peek}>
-            {props.peek}
-          </figure>
-        ))}
+      {props.places}
       <ItemHero
         nameRef={nameRef}
         errorId={`${uid}-name-error`}

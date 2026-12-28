@@ -24,12 +24,11 @@ import {
   type AssignScreenData,
   type ItemInputs,
 } from '../../features/receipt-assign/model';
-import { ItemsView } from '../expenses/ItemsView';
+import { AssignItems } from '../expenses/AssignItems';
+import { ItemsCount } from '../expenses/ItemsView';
 import { Totals } from './Totals';
 import { UpLink } from './UpLink';
 import { Notice } from '../../components/Notice';
-import { Panel } from '../../components/Panel';
-import { SheetActions } from '../../components/SheetActions';
 
 /** Not a tap, not a rate check. */
 const EDIT_TYPES: ReadonlySet<string> = new Set([
@@ -158,7 +157,7 @@ function ReceiptItems(props: {
     setNote(t.receipt.assign.splitDone(controller.splitRest(ids), ids.length));
   const to = `/expenses/${record.id}`;
   return (
-    <ItemsView
+    <AssignItems
       items={items}
       members={data.members}
       tones={tones}
@@ -170,56 +169,61 @@ function ReceiptItems(props: {
       presets={livePresets(ctx.state)}
       onChange={receipt.change}
       find={find}
-      saved={{
-        title,
-        backTo: to,
-        notices: (
-          <AssignNotices
-            ctx={ctx}
-            expenseId={record.id}
-            status={statusText(data.status)}
-            isOwn={receipt.isOwn}
-            problem={receipt.failed ? 'edit' : controller.problem}
+      receiptName={title}
+      header={
+        <PageHeader
+          title={t.receipt.assign.title}
+          backTo={to}
+          backLabel={t.receipt.assign.back}
+          action={<ItemsCount count={items.lines.length} />}
+        />
+      }
+      notices={
+        <AssignNotices
+          ctx={ctx}
+          expenseId={record.id}
+          status={statusText(data.status)}
+          isOwn={receipt.isOwn}
+          problem={receipt.failed ? 'edit' : controller.problem}
+        />
+      }
+      more={({ chosen }) => (
+        <>
+          <Totals
+            view={view}
+            currency={currency}
+            nameOf={(id) => memberName(ctx.state, id)}
+            tones={tones}
+            listed={new Set(data.members.map((m) => m.id))}
           />
-        ),
-        more: (chosen) => (
-          <>
-            <Totals
-              view={view}
-              currency={currency}
-              nameOf={(id) => memberName(ctx.state, id)}
-              tones={tones}
-              listed={new Set(data.members.map((m) => m.id))}
-            />
-            <AssignTools
-              data={data}
-              chosen={chosen}
-              meId={ctx.memberId}
-              note={note}
-              onSplitRest={splitRest}
-              onClear={() => {
-                const lines = controller.clearMembers(chosen.map((m) => m.id));
-                const [only] = chosen;
-                setNote(
-                  chosen.length === 1 && only !== undefined
-                    ? t.receipt.assign.clearDone(only.name, lines)
-                    : t.receipt.assign.clearSeveralDone(chosen.length, lines),
-                );
-              }}
-            />
-          </>
-        ),
-        footer: (
-          <AssignFooter
-            unassigned={view.unassigned.length}
-            onSplitRest={() => splitRest(data.everyone)}
-          >
-            <UpLink className="button" to={to}>
-              {t.common.done}
-            </UpLink>
-          </AssignFooter>
-        ),
-      }}
+          <AssignTools
+            data={data}
+            chosen={chosen}
+            meId={ctx.memberId}
+            note={note}
+            onSplitRest={() => splitRest(chosen.map((m) => m.id))}
+            onClear={() => {
+              const lines = controller.clearMembers(chosen.map((m) => m.id));
+              const [only] = chosen;
+              setNote(
+                chosen.length === 1 && only !== undefined
+                  ? t.receipt.assign.clearDone(only.name, lines)
+                  : t.receipt.assign.clearSeveralDone(chosen.length, lines),
+              );
+            }}
+          />
+        </>
+      )}
+      footer={() => (
+        <AssignFooter
+          unassigned={view.unassigned.length}
+          onSplitRest={() => splitRest(data.everyone)}
+        >
+          <UpLink className="button" to={to}>
+            {t.common.done}
+          </UpLink>
+        </AssignFooter>
+      )}
     />
   );
 }
@@ -264,52 +268,42 @@ function AssignNotices(props: {
   );
 }
 
-/** Splitting the rest among some members, and taking the chosen ones off every item. */
+/** For the chosen people: giving them the items left, and taking them off every item. */
 function AssignTools(props: {
   data: AssignScreenData;
   chosen: readonly AssignMember[];
   meId: string;
   note: string;
-  onSplitRest: (memberIds: readonly string[]) => void;
+  onSplitRest: () => void;
   onClear: () => void;
 }) {
   const s = t.receipt.assign;
   const { data, chosen } = props;
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const none = data.view.unassigned.length === 0;
+  const [first] = chosen;
   const has = data.lines.some((l) =>
     l.assignees.some((a) => chosen.some((m) => m.id === a.memberId)),
   );
-  const [first] = chosen;
-  const clearLabel =
+  const forChosen = (
+    mine: string,
+    one: (name: string) => string,
+    several: (n: number) => string,
+  ) =>
     first === undefined || (chosen.length === 1 && first.id === props.meId)
-      ? s.clearMine
+      ? mine
       : chosen.length === 1
-        ? s.clearFor(first.name)
-        : s.clearSeveral(chosen.length);
+        ? one(first.name)
+        : several(chosen.length);
   return (
     <div className="button-row button-row--stack">
-      {none ? null : (
+      {data.view.unassigned.length === 0 ? null : (
         <button
           type="button"
           className="button button--secondary"
-          aria-expanded={picked !== null}
-          onClick={() => setPicked(picked === null ? new Set(data.everyone) : null)}
+          disabled={first === undefined}
+          onClick={props.onSplitRest}
         >
-          {s.splitRestChoose}
+          {forChosen(s.restMine, s.restFor, s.restSeveral)}
         </button>
-      )}
-      {picked === null || none ? null : (
-        <SplitPicker
-          members={data.members}
-          picked={picked}
-          onChange={setPicked}
-          onApply={() => {
-            props.onSplitRest([...picked]);
-            setPicked(null);
-          }}
-          onCancel={() => setPicked(null)}
-        />
       )}
       <button
         type="button"
@@ -317,7 +311,7 @@ function AssignTools(props: {
         disabled={!has}
         onClick={props.onClear}
       >
-        {clearLabel}
+        {forChosen(s.clearMine, s.clearFor, s.clearSeveral)}
       </button>
       <p role="status" className="field__hint">
         {props.note}
@@ -348,43 +342,5 @@ function AssignFooter(props: { unassigned: number; onSplitRest: () => void; chil
         {props.children}
       </div>
     </div>
-  );
-}
-
-function SplitPicker(props: {
-  members: readonly { id: string; name: string }[];
-  picked: ReadonlySet<string>;
-  onChange: (next: ReadonlySet<string>) => void;
-  onApply: () => void;
-  onCancel: () => void;
-}) {
-  const s = t.receipt.assign;
-  return (
-    <Panel role="group" aria-label={s.splitRestGroup} look="tight" plain className="assign-picker">
-      {props.members.map((m) => (
-        <label key={m.id} className="assign-picker__row">
-          <input
-            type="checkbox"
-            checked={props.picked.has(m.id)}
-            onChange={(e) => {
-              const next = new Set(props.picked);
-              if (e.target.checked) next.add(m.id);
-              else next.delete(m.id);
-              props.onChange(next);
-            }}
-          />
-          <span>{m.name}</span>
-        </label>
-      ))}
-      {props.picked.size === 0 ? <p className="field__error">{s.splitRestMemberNeeded}</p> : null}
-      <SheetActions
-        primary={{
-          label: t.common.splitTheRest,
-          disabled: props.picked.size === 0,
-          onClick: props.onApply,
-        }}
-        secondary={{ label: t.common.cancel, onClick: props.onCancel }}
-      />
-    </Panel>
   );
 }

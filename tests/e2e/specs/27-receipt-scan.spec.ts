@@ -156,7 +156,7 @@ test('a scan, a fixed total, and two phones that assign items at the same time',
   // Both phones show the same state: every line has someone and the receipt counts.
   for (const device of [a, b]) {
     await expect(device.page.getByText('All assigned')).toBeVisible();
-    await expect(line(device.page, 'Carbonara')).toHaveAccessibleName(/Ana, Ben$/);
+    await expect(line(device.page, 'Carbonara')).toHaveAccessibleName(/Ana and Ben$/);
   }
 
   // The balances match on both phones. Ana paid 46.00 and her share is 20.75, so Ben owes her 25.25.

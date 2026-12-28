@@ -46,10 +46,6 @@
   background: inherit;
 }
 
-.items-view--inline .search-bar::after {
-  background: linear-gradient(var(--color-surface), transparent);
-}
-
 /* The page's own scroll padding (items-view.css) has the header and the people. */
 .items-view:has(.search-bar) .split-card__rows > li {
   scroll-margin-top: calc(var(--size-touch) + 2 * var(--space-2));

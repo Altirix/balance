@@ -107,7 +107,6 @@ export interface ReceiptLineView {
   price: number;
   quantity: number | null;
   assignees: LineAssignee[];
-  totalWeight: number;
   /** Already out of `price`. */
   coupon: number;
   taxCode: string | null;
@@ -145,7 +144,6 @@ export function receiptLines(
       price: line.price,
       quantity: line.quantity ?? null,
       assignees,
-      totalWeight: assignees.reduce((sum, a) => sum + a.weight, 0),
       coupon: line.coupon ?? 0,
       taxCode: line.tax_code ?? null,
       rate: exact ? lineTax.rate : null,
@@ -156,10 +154,11 @@ export function receiptLines(
 }
 
 /** "Ana and Ben", or "Ana 2 of 3 and Ben 1 of 3": never colour alone. */
-export function whoText(line: ReceiptLineView): string {
-  const even = line.assignees.every((a) => a.weight === line.assignees[0]?.weight);
-  const parts = line.assignees.map((a) =>
-    even ? a.name : t.receipt.detail.memberWeight(a.name, a.weight, line.totalWeight),
+export function whoText(assignees: readonly { name: string; weight: number }[]): string {
+  const even = assignees.every((a) => a.weight === assignees[0]?.weight);
+  const all = assignees.reduce((sum, a) => sum + a.weight, 0);
+  const parts = assignees.map((a) =>
+    even ? a.name : t.receipt.detail.memberWeight(a.name, a.weight, all),
   );
   return joinNames(parts);
 }

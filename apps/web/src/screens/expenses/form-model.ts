@@ -18,9 +18,7 @@ import {
   selectableMembers,
 } from '../../features/expenses/data';
 import type { GroupView } from '../../features/settlements/group-view';
-import type { SplitDraft } from '../../features/expenses/split';
 import { applyPresetToExpense, livePresets } from '../../features/presets';
-import { useFormDesk } from '../scan/form-desk';
 import type { ScanStep } from './scan-step';
 
 /* What the expense form derives from its state while rendering, so its parts stay layout. */
@@ -67,8 +65,6 @@ export function useFormFacts(
     rate,
     rateReady,
     rateBlocked: rateBlocks(currency, ctx.currency, rateReady, evaluation.total),
-    // A scan's form on a wide window: the receipt and the open item beside it (ScanFormDesk).
-    deskForm: useFormDesk(opened.scan?.frame !== undefined),
     payers: selectableMembers(state),
     presets: livePresets(state),
     livePreset,
@@ -82,8 +78,6 @@ export function useFormFacts(
             total: evaluation.total,
             currency,
           }),
-    receiptOf: (split: SplitDraft) =>
-      evaluateExpense({ ...draft, split }, evalCtx).split.receiptTotal,
     evalCtx,
   };
 }

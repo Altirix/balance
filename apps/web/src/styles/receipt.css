@@ -118,23 +118,6 @@
   border-top: 1px solid var(--color-border);
 }
 
-.assign-picker {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.assign-picker__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--size-touch);
-}
-
-.assign-picker__row input {
-  width: 22px;
-  height: 22px;
-}
-
 .receipt-open-note {
   margin: var(--space-3) 0;
 }

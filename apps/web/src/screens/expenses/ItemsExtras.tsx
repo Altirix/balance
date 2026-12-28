@@ -58,8 +58,6 @@ import '../../styles/item-sheet.css';
  * in a sheet. "Add tax, tip or charge" opens a menu of what can be added.
  */
 
-export { feeKey, type ExtraKey, type ExtraKind };
-
 interface ExtrasProps extends ChargeContext {
   open: ExtraKey | null;
   /** Open a row; `from` is the items to keep when they changed with it. */
