@@ -37,7 +37,7 @@ services:
   # Stops the stack when an env file still holds a placeholder password (F10). It exits at once.
   # For local work only, run with BALANCE_ENV=development to skip the check.
   preflight:
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     env_file: ../config/postgres.env
     environment:
       BALANCE_ENV: ${BALANCE_ENV:-production}
@@ -57,7 +57,7 @@ services:
         esac
 
   postgres:
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     logging: *logging
     env_file: ../config/postgres.env
     restart: unless-stopped
@@ -126,7 +126,7 @@ services:
   # APP_DB_USER it changes nothing and the API and the worker keep the DATABASE_URL they have
   # (an older config/postgres.env; deploy/README.md, "Database roles").
   db-roles:
-    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     env_file: ../config/postgres.env
     environment:
       PGHOST: postgres
