@@ -10,7 +10,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@balance/api": "workspace:*",
     "@balance/tools-ci": "workspace:*",
-    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "1.66.0",
     "drizzle-orm": "^0.45.4",
     "fflate": "0.8.4",
